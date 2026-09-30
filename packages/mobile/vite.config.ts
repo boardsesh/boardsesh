@@ -45,6 +45,10 @@ export default defineConfig({
         find: 'expo-updates',
         replacement: fileURLToPath(new URL('./test/expo-updates-stub.ts', import.meta.url)),
       },
+      {
+        find: /^(?:\.\.\/)+modules\/mobile-diagnostics\/src(?:\/index)?$/,
+        replacement: fileURLToPath(new URL('./test/mobile-diagnostics-native-stub.ts', import.meta.url)),
+      },
       // Gorhom is installed only in web-runtime so it stays outside the native
       // fingerprint graph. This resolver target lets adapter tests install a
       // hoisted module mock without making the real package visible to Vitest.

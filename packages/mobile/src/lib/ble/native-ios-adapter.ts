@@ -1,3 +1,5 @@
+import type { BleConnectionDiagnostics } from '../sentry';
+import type { DiagnosticAttributes } from '../mobile-diagnostics';
 import {
   AURORA_ADVERTISED_SERVICE_UUID,
   UART_SERVICE_UUID,
@@ -148,6 +150,31 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     }
   }
 
+  private diagnosticPhase(phase: string, attributes?: DiagnosticAttributes): void {
+    try {
+      this.options.onDiagnosticPhase?.(phase, attributes);
+    } catch {
+      /* Transport cannot fail diagnostics. */
+    }
+  }
+
+  async getConnectionDiagnostics(): Promise<BleConnectionDiagnostics | null> {
+    if (!this.connectedDeviceId || typeof boardBleNative?.getConnectedDevice !== 'function') return null;
+    const device = await boardBleNative.getConnectedDevice().catch(() => null);
+    // Do not retain native peripheral identifiers in generic diagnostic snapshots.
+    return device
+      ? {
+          characteristicProperties: device.characteristicProperties,
+          supportsWriteWithoutResponse: device.supportsWriteWithoutResponse,
+          chosenWriteType: device.chosenWriteType,
+          maxWriteWithResponse: device.maxWriteWithResponse,
+          maxWriteWithoutResponse: device.maxWriteWithoutResponse,
+          connectOrigin: device.connectOrigin,
+          implicitRelightSuppressed: device.implicitRelightSuppressed,
+        }
+      : null;
+  }
+
   async isAvailable(): Promise<boolean> {
     const native = this.requireNative();
     // The connect tap is where an iOS phone that has never answered the
@@ -260,6 +287,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
 
     // The picker opens at the tap for every connect: in `searching` with a saved
     // board, straight into the list without one.
+    this.diagnosticPhase('picker-present');
     this.devicePicker(
       (onUpdate, onScanStopped, listeners) => {
         updateListener = onUpdate;
@@ -341,6 +369,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
               // advertise Nordic UART, the original RedBearLab box its own
               // service. Filter on both when an unfiltered scan isn't available.
               [UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID];
+      this.diagnosticPhase('scan-start');
       if (typeof native.startScanWithEvidence === 'function') {
         await native.startScanWithEvidence(scanServiceUuids, evidenceCollector.scanId);
       } else {
@@ -371,6 +400,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         [...devices.values()].find((device) => device.deviceId === selectedDeviceId)?.evidence,
       );
       this.controllerEvidence = { ...this.controllerEvidence, selectedDeviceId };
+      this.diagnosticPhase('picker-selected', { devicesFound: devices.size });
     } finally {
       // A late advert after a cancel or a pick must not auto-select.
       autoSelecting = false;
@@ -440,6 +470,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // re-attribute a previous failure to this connect.
     this.lastConnectDiagnostics = null;
     try {
+      this.diagnosticPhase('native-connect');
       if (preparationGeneration !== this.preparationGeneration) {
         throw new Error('Board connection preparation superseded');
       }
@@ -469,6 +500,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
           scan: this.controllerEvidence!.scan,
         };
       }
+      this.diagnosticPhase('transport-ready');
     } catch (error) {
       // A rejected connect can't carry structured data (Expo), so on failure
       // fetch the services the board actually exposed from the module stash for

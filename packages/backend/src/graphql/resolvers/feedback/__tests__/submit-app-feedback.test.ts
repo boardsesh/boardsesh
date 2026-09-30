@@ -94,7 +94,7 @@ type StoredRow = {
   rating: number | null;
   platform: string;
   contact_consent: boolean | null;
-  context: { releaseContext?: ReleaseContext } | null;
+  context: { releaseContext?: ReleaseContext; diagnostics?: Record<string, unknown> } | null;
   screenshot_keys: string[] | null;
   github_issue_number: number | null;
   github_issue_url: string | null;
@@ -144,6 +144,34 @@ describe('submitAppFeedback', () => {
     const stored = (await readLatestRow()).context?.releaseContext;
     expect(stored).toEqual({ ...releaseContext, automaticCanary: false, canaryCheckedAt: null });
     expect(issuePayload().releaseContext).toEqual(stored);
+  });
+
+  it('persists nested private diagnostics while dropping invalid optional fields', async () => {
+    const reporter = await freshReporter();
+    await feedbackMutations.submitAppFeedback(
+      null,
+      {
+        input: bugInput({
+          context: {
+            diagnostics: {
+              schemaVersion: 1,
+              launchId: 'launch-private',
+              reportId: 'report-private',
+              previousLaunchCrashed: false,
+              otaBranch: 'x'.repeat(101),
+            },
+          },
+        }),
+      },
+      authCtx(reporter),
+    );
+    const row = await readLatestRow();
+    expect(row.context?.diagnostics).toEqual({
+      schemaVersion: 1,
+      launchId: 'launch-private',
+      reportId: 'report-private',
+      previousLaunchCrashed: false,
+    });
   });
 
   it('stores a bug report, opens an issue, and writes the issue link back onto the row', async () => {

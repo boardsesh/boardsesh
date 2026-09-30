@@ -3,6 +3,8 @@
 // worklet-serialization global-error-capture install, which must wrap Sentry's
 // handler, not the other way round.
 import { wrapWithSentry } from './lib/sentry';
+// Stamp the runtime launch before application operations begin.
+import './lib/mobile-diagnostics-bootstrap';
 // Import second: calls Observe.configure() at module scope. It MUST have run
 // before the first screen mounts — expo-observe's router integration reads
 // isInitialized() when a screen mounts and throws if it changes afterwards — so

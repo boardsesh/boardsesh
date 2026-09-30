@@ -1,3 +1,5 @@
+import { beginDiagnosticOperation, diagnosticErrorAttributes } from '../mobile-diagnostics';
+import { diagnosticGraphqlOperationName } from './request-diagnostics';
 import { CLIENT_PLATFORM_HEADER } from '@boardsesh/shared-schema';
 import { CLIENT_PLATFORM } from '../client-platform';
 import { GRAPHQL_EMPTY_RESPONSE_ERROR_NAME } from '@boardsesh/offline-sync/error-classification';
@@ -193,6 +195,9 @@ export function createGraphQLRequestGate(options: {
     options: RequestInit = {},
     timeoutMs: number | null = INTERACTIVE_GRAPHQL_REQUEST_TIMEOUT_MS,
   ): Promise<Response> {
+    const diagnostic = beginDiagnosticOperation('data', 'graphql.request', {
+      attributes: { operationName: diagnosticGraphqlOperationName(options.body) },
+    });
     const snapshot = getConnectivitySnapshot();
     if (snapshot.effectiveOffline) {
       // `reason` is non-null whenever `effectiveOffline` is — `deriveReason` in
@@ -202,17 +207,21 @@ export function createGraphQLRequestGate(options: {
       if (snapshot.reason === null && __DEV__) {
         console.warn('[connectivity] effectiveOffline with no reason — deriveReason invariant broken');
       }
+      diagnostic.finish('failure', { failureCategory: snapshot.reason ?? 'backend_unreachable' });
       throw new BackendUnavailableError(snapshot.reason ?? 'backend_unreachable');
     }
 
     try {
+      diagnostic.step('request');
       const { response, serverFailure } = await inspectWithTimeout(url, options, timeoutMs);
       // A 4xx, and a 200 carrying ordinary GraphQL errors, are SUCCESSES here: the
       // server answered. Only a 5xx or an INTERNAL_SERVER_ERROR body says the
       // backend itself is in trouble.
       reportBackendOutcome(serverFailure ? { kind: 'failure', status: response.status } : { kind: 'success' });
+      diagnostic.finish(serverFailure ? 'failure' : 'success', { status: response.status });
       return response;
     } catch (error) {
+      diagnostic.finish(options.signal?.aborted ? 'cancelled' : 'failure', diagnosticErrorAttributes(error));
       // A caller that cancelled its own request (a screen unmounting, a superseded
       // search) proves nothing about the server, and counting it would probe the
       // backend every time someone scrolls away from a list.

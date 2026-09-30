@@ -1,4 +1,6 @@
 import { AppState, Platform } from 'react-native';
+import type { BleConnectionDiagnostics } from '../sentry';
+import type { DiagnosticAttributes } from '../mobile-diagnostics';
 import { type Device, type Characteristic, type BleError } from 'react-native-ble-plx';
 import {
   UART_SERVICE_UUID,
@@ -187,12 +189,14 @@ export class RNBleAdapter implements BluetoothAdapter {
   // (133 or 147), null when Android left the status out, and undefined when no
   // retry ran. For analytics: which handshake failure the retry was spent on.
   private lastConnectFirstAttemptCode: number | null | undefined = undefined;
+  private readonly onDiagnosticPhase?: BleAdapterOptions['onDiagnosticPhase'];
 
   constructor(
     private readonly devicePicker: DevicePickerFn,
     private readonly scanFamily: BoardScanFamily = 'aurora',
     options?: BleAdapterOptions,
   ) {
+    this.onDiagnosticPhase = options?.onDiagnosticPhase;
     this.preferWriteWithResponse = options?.preferWriteWithResponse ?? false;
     this.enableAndroidConnectRetry = options?.enableAndroidConnectRetry ?? false;
   }
@@ -291,6 +295,30 @@ export class RNBleAdapter implements BluetoothAdapter {
     throw secondAttempt.error;
   }
 
+  private diagnosticPhase(phase: string, attributes?: DiagnosticAttributes): void {
+    try {
+      this.onDiagnosticPhase?.(phase, attributes);
+    } catch {
+      /* No transport side effects. */
+    }
+  }
+
+  async getConnectionDiagnostics(): Promise<BleConnectionDiagnostics | null> {
+    const characteristic = this.writeCharacteristic;
+    if (!this.connectedDevice || !characteristic) return null;
+    const usesWithoutResponse =
+      !this.preferWriteWithResponse &&
+      (this.scanFamily !== 'moonboard' || (characteristic.isWritableWithoutResponse ?? true));
+    return {
+      chosenWriteType: usesWithoutResponse ? 'withoutResponse' : 'withResponse',
+      supportsWriteWithoutResponse: characteristic.isWritableWithoutResponse,
+      supportsWriteWithResponse: characteristic.isWritableWithResponse,
+      negotiatedMtu: this.negotiatedMtu,
+      chunkSize:
+        this.scanFamily === 'moonboard' ? MAX_BLUETOOTH_MESSAGE_SIZE : effectiveChunkSizeForMtu(this.negotiatedMtu),
+    };
+  }
+
   async isAvailable(): Promise<boolean> {
     return waitForBlePoweredOn();
   }
@@ -357,6 +385,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
     // The picker opens at the tap for every connect: in `searching` with a saved
     // board, straight into the list without one.
+    this.diagnosticPhase('picker-present');
     this.devicePicker(
       (onUpdate, onScanStopped, listeners) => {
         updateListener = onUpdate;
@@ -398,6 +427,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       // actively in the foreground and merges ADV + SCAN_RSP before filtering, so
       // the native iOS path keeps its service filter on purpose.
       // High-power scan options (LowLatency on Android) — see scan-options.ts.
+      this.diagnosticPhase('scan-start');
       noteBleScanStarted(scanToken);
       void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (scanError) {
@@ -486,6 +516,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         [...devices.values()].find((device) => device.deviceId === selectedDeviceId)?.evidence,
       );
       this.controllerEvidence = { scan: evidenceCollector.snapshot(selectedDeviceId, true), selectedDeviceId };
+      this.diagnosticPhase('picker-selected', { devicesFound: devices.size });
     } finally {
       this.controllerEvidence = {
         ...this.controllerEvidence,
@@ -514,6 +545,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       }
     }
 
+    this.diagnosticPhase('native-connect');
     const { connected, retrySucceeded } = await this.connectSelectedDevice(selectedDeviceId, scanStopped);
 
     let deviceWithServices: Device;
@@ -530,6 +562,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       // fewer GATT ops we throw at it, the better.
       // `||` (not `??`) is deliberate: ble-plx types mtu as number, so the only
       // bad runtime values are falsy ones (0/NaN), which must also fall back.
+      this.diagnosticPhase('mtu-request');
       if (this.scanFamily === 'moonboard') {
         this.negotiatedMtu = DEFAULT_ATT_MTU;
       } else {
@@ -542,6 +575,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         }
       }
 
+      this.diagnosticPhase('service-discovery', { mtu: this.negotiatedMtu });
       const discoveredDevice = await connected.discoverAllServicesAndCharacteristics();
       // services() reads the already-discovered cache; telemetry cannot make a
       // usable connection fail when an older adapter does not expose it.
@@ -596,6 +630,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
     this.connectedDevice = deviceWithServices;
     this.writeCharacteristic = writeCharacteristic;
+    this.diagnosticPhase('transport-ready', { mtu: this.negotiatedMtu });
 
     this.disconnectSubscription = getBleManager().onDeviceDisconnected(selectedDeviceId, (error, _device) => {
       this.connectedDevice = null;

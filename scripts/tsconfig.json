@@ -398,6 +398,24 @@
     "__tests__/benchmark-next-static-assets.test.ts",
     "__tests__/next-static-benchmark-workflow.test.ts",
     "offline-download-audit.ts",
-    "__tests__/offline-download-audit.test.ts"
+    "__tests__/offline-download-audit.test.ts",
+    "mobile-publish.ts",
+    "mobile-publish.test.ts",
+    "mobile-upload-sourcemaps.ts",
+    "mobile-sourcemaps.test.ts",
+    "mobile-upload-dsyms.ts",
+    "mobile-dsyms.test.ts",
+    "mobile-upload-android-symbols.ts",
+    "mobile-upload-embedded-sourcemaps.ts",
+    "mobile-diagnostics-audit.ts",
+    "mobile-diagnostics-pipeline.test.ts",
+    "mobile-ota-promote.ts",
+    "mobile-ota-promote.test.ts",
+    "mobile-ota-retry.ts",
+    "mobile-ota-retry.test.ts",
+    "mobile-android-sentry-sourcemaps.test.ts",
+    "mobile-ota-publish-workflow.test.ts",
+    "lib/mobile-publish-retry.test.ts",
+    "lib/ota-branch-probe.test.ts"
   ]
 }

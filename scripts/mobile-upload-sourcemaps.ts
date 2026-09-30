@@ -9,6 +9,7 @@
  * artifact first and only then invokes the pinned installed uploader.
  */
 
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import {
@@ -18,9 +19,11 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -32,7 +35,7 @@ const DEFAULT_MOBILE_DIR = resolve(REPO_ROOT, 'packages', 'mobile');
 // a version. Main and frozen release anchors must keep their own installed SDK.
 // The audited 8.35 delegated uploader preserves bundle.map pairing,
 // debugId -> debug_id, Hermes Debug ID references, and nonzero CLI exits.
-const SUPPORTED_SENTRY_REACT_NATIVE_VERSIONS = ['7.11.0', '8.24.0', '8.32.0', '8.33.0', '8.35.0'];
+const SUPPORTED_SENTRY_REACT_NATIVE_VERSIONS = ['7.11.0', '8.24.0', '8.28.0', '8.32.0', '8.33.0', '8.35.0'];
 const VALID_DEBUG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type MobilePlatform = 'ios' | 'android';
@@ -55,6 +58,7 @@ export interface UploadSourceMapsOptions {
 export interface UploadSourceMapsDependencies {
   resolveUploader?: (mobileDir: string) => string;
   spawnUploader?: SpawnUploader;
+  resolveCli?: (mobileDir: string) => string;
   /** Waits before each retry of a nonzero uploader exit. Defaults to SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS. */
   retryDelaysMs?: readonly number[];
   sleepSync?: (milliseconds: number) => void;
@@ -332,14 +336,52 @@ export function validateSourceMapOutput(
     if (statSync(sourceMapPath).size === 0) {
       throw new Error(`Source map is empty: ${sourceMapPath}`);
     }
+    const debugId = readDebugId(sourceMapPath);
+    if (!readFileSync(bundlePath).includes(Buffer.from(debugId)))
+      throw new Error(`Bundle has no matching source-map Debug ID: ${relativeBundlePath}.`);
     return {
       bundlePath,
       sourceMapPath,
       relativeBundlePath,
       relativeSourceMapPath,
-      debugId: readDebugId(sourceMapPath),
+      debugId,
     };
   });
+}
+
+/** Inventory every archived byte, including maps, assets and export metadata. */
+export function hashSourceMapExport(outputDir: string): Record<string, string> {
+  const hashes: Record<string, string> = {};
+  const visit = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
+      left.name.localeCompare(right.name),
+    )) {
+      const filename = join(directory, entry.name);
+      if (entry.isSymbolicLink()) throw new Error('Archived export contains a symbolic link.');
+      if (entry.isDirectory()) visit(filename);
+      else if (entry.isFile())
+        hashes[relative(outputDir, filename).split(sep).join('/')] = createHash('sha256')
+          .update(readFileSync(filename))
+          .digest('hex');
+      else throw new Error('Archived export contains a non-regular entry.');
+    }
+  };
+  visit(outputDir);
+  return hashes;
+}
+export function assertSourceMapExportHashes(outputDir: string, expected: unknown): void {
+  if (
+    !isJsonObject(expected) ||
+    !Object.keys(expected).length ||
+    Object.values(expected).some((hash) => typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash))
+  )
+    throw new Error('Retained receipt has no valid complete export hash manifest.');
+  const actual = hashSourceMapExport(outputDir);
+  if (
+    Object.keys(actual).length !== Object.keys(expected).length ||
+    Object.entries(actual).some(([filename, hash]) => expected[filename] !== hash)
+  )
+    throw new Error('Retained export files differ from publication receipt.');
 }
 
 function stageValidatedArtifacts(artifacts: ValidatedSourceMapArtifact[], stagingDirectory: string): void {
@@ -394,6 +436,7 @@ export function resolveInstalledSentryUploader(mobileDirInput: string): string {
   // letting a workflow publish an OTA whose maps cannot be uploaded.
   if (
     sentryPackage.version === '8.24.0' ||
+    sentryPackage.version === '8.28.0' ||
     sentryPackage.version === '8.32.0' ||
     sentryPackage.version === '8.33.0' ||
     sentryPackage.version === '8.35.0'
@@ -414,6 +457,17 @@ export function resolveInstalledSentryUploader(mobileDirInput: string): string {
     }
   }
   return existingPathWithin(packageRoot, uploaderPath, 'Official Sentry uploader');
+}
+
+function resolveUploadCli(mobileDir: string): string {
+  const requireFromMobile = createRequire(join(mobileDir, 'package.json'));
+  const cliExport = requireFromMobile('@sentry/cli') as {
+    getPath?: () => string;
+    SentryCli?: { getPath?: () => string };
+  };
+  const getPath = cliExport.getPath ?? cliExport.SentryCli?.getPath;
+  if (!getPath) throw new Error('Installed Sentry CLI has no binary resolver.');
+  return getPath();
 }
 
 /** Shared by the OTA source-map upload and the iOS dSYM upload (mobile-upload-dsyms.ts). */
@@ -443,7 +497,8 @@ export function uploadMobileSourceMaps(
   const outputDir = resolve(options.outputDir ?? join(mobileDir, 'dist'));
   const uploaderEnvironment = createSentryUploadEnvironment(options.environment ?? process.env);
   const validatedArtifacts = validateSourceMapOutput(mobileDir, outputDir, options.platform);
-  const uploaderPath = (dependencies.resolveUploader ?? resolveInstalledSentryUploader)(mobileDir);
+  (dependencies.resolveUploader ?? resolveInstalledSentryUploader)(mobileDir);
+  const cliPath = (dependencies.resolveCli ?? resolveUploadCli)(mobileDir);
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'boardsesh-sentry-upload-'));
   const temporaryWorkingDirectory = join(temporaryRoot, 'cwd');
   const stagingDirectory = join(temporaryRoot, 'artifacts');
@@ -457,36 +512,52 @@ export function uploadMobileSourceMaps(
     stageValidatedArtifacts(validatedArtifacts, stagingDirectory);
     const spawnUploader: SpawnUploader =
       dependencies.spawnUploader ?? ((executable, args, spawnOptions) => spawnSync(executable, args, spawnOptions));
-    // Sentry ships this uploader as a Node/CommonJS entrypoint. GitHub runners
-    // and local vp installs provide Node, so keep the uploader runtime explicit
-    // and identical on both paths.
-    const retryDelaysMs = dependencies.retryDelaysMs ?? SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS;
-    const sleepSync = dependencies.sleepSync ?? blockFor;
-    const attemptTimeoutMs = dependencies.attemptTimeoutMs ?? SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS;
-    const attempts = retryDelaysMs.length + 1;
-    for (let attempt = 1; ; attempt += 1) {
-      const uploadResult = spawnUploader('node', [uploaderPath, stagingDirectory], {
-        cwd: temporaryWorkingDirectory,
-        env: uploaderEnvironment,
-        stdio: 'inherit',
-        timeout: attemptTimeoutMs,
-        killSignal: 'SIGTERM',
-      });
-      const timedOut = (uploadResult.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
-      // A missing node binary or uploader fails the same way every time.
-      if (uploadResult.error && !timedOut) {
-        throw new Error(`Could not start the official Sentry uploader: ${uploadResult.error.message}`);
+    // The pinned official uploader defines our grouping contract but cannot
+    // wait for server processing. Invoke the same validated groups with the CLI
+    // directly so accepted-but-unprocessable artifacts cannot pass publication.
+    for (const artifact of validatedArtifacts) {
+      const bundlePath = join(stagingDirectory, artifact.relativeBundlePath);
+      const sourceMapPath = join(stagingDirectory, artifact.relativeSourceMapPath);
+      const sourceMap = parseJsonObject(sourceMapPath, 'Staged source map');
+      sourceMap.debug_id = artifact.debugId;
+      writeFileSync(sourceMapPath, JSON.stringify(sourceMap));
+      const retryDelaysMs = dependencies.retryDelaysMs ?? SOURCE_MAP_UPLOAD_RETRY_DELAYS_MS;
+      const sleepSync = dependencies.sleepSync ?? blockFor;
+      const attemptTimeoutMs = dependencies.attemptTimeoutMs ?? SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS;
+      for (let attempt = 0; ; attempt += 1) {
+        const uploadResult = spawnUploader(
+          cliPath,
+          [
+            'sourcemaps',
+            'upload',
+            '--wait',
+            '--strict',
+            ...(bundlePath.endsWith('.hbc') ? ['--debug-id-reference'] : []),
+            bundlePath,
+            sourceMapPath,
+          ],
+          {
+            cwd: temporaryWorkingDirectory,
+            env: uploaderEnvironment,
+            stdio: 'inherit',
+            timeout: attemptTimeoutMs,
+            killSignal: 'SIGTERM',
+          },
+        );
+        const timedOut = (uploadResult.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+        if (uploadResult.error && !timedOut)
+          throw new Error(`Could not start the Sentry CLI uploader: ${uploadResult.error.message}`);
+        if (uploadResult.status === 0 && !timedOut) break;
+        const outcome = timedOut
+          ? `timed out after ${attemptTimeoutMs / 60_000} minutes`
+          : `failed with exit code ${uploadResult.status ?? 'unknown'}`;
+        if (attempt >= retryDelaysMs.length) throw new Error(`Sentry CLI uploader ${outcome}.`);
+        const delayMs = retryDelaysMs[attempt]!;
+        console.warn(
+          `[mobile:upload-sourcemaps] Uploader ${outcome} on attempt ${attempt + 1} of ${retryDelaysMs.length + 1}; retrying in ${delayMs / 1000}s.`,
+        );
+        sleepSync(delayMs);
       }
-      if (uploadResult.status === 0 && !timedOut) break;
-      const outcome = timedOut
-        ? `timed out after ${attemptTimeoutMs / 60_000} minutes`
-        : `failed with exit code ${uploadResult.status ?? 'unknown'}`;
-      if (attempt >= attempts) throw new Error(`Official Sentry uploader ${outcome}.`);
-      const delayMs = retryDelaysMs[attempt - 1]!;
-      console.warn(
-        `[mobile:upload-sourcemaps] Uploader ${outcome} on attempt ${attempt} of ${attempts}; retrying in ${delayMs / 1000}s.`,
-      );
-      sleepSync(delayMs);
     }
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
