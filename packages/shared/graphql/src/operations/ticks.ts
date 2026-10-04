@@ -16,6 +16,7 @@ export const GET_USER_TICKS = gql`
       effectiveDifficulty
       climbedAt
       layoutId
+      boardDisplayName
     }
   }
 `;
@@ -60,7 +61,15 @@ export const SAVE_TICK = gql`
 // Partial types matching the fields each query actually requests
 type TickFromGetUserTicks = Pick<
   Tick,
-  'climbUuid' | 'angle' | 'status' | 'attemptCount' | 'difficulty' | 'effectiveDifficulty' | 'climbedAt' | 'layoutId'
+  | 'climbUuid'
+  | 'angle'
+  | 'status'
+  | 'attemptCount'
+  | 'difficulty'
+  | 'effectiveDifficulty'
+  | 'climbedAt'
+  | 'layoutId'
+  | 'boardDisplayName'
 >;
 type TickFromSaveTick = Pick<
   Tick,
