@@ -518,6 +518,7 @@ vi.mock('../../../../src/providers/climb-search-provider', async () => {
   };
   return {
     ClimbSearchProvider: ({ children }: { children?: ReactNode }) => children,
+    useOptionalClimbSearch: () => mocks.searchState,
     useClimbSearch: () => ({
       ...useSyncExternalStore(subscribe, () => mocks.searchState),
       setFilters: vi.fn(),
