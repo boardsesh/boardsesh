@@ -411,6 +411,10 @@ export function useFirstBoardPickerEnabled(): boolean {
   return useFeatureFlag('first-board-picker-kill') !== true;
 }
 
+export function useNoBoardPreviewEnabled(): boolean {
+  return useFeatureFlag('no-board-preview-kill') !== true;
+}
+
 /**
  * Kill switch for the board picker's In range slot scanning by itself on open.
  * With it on the slot shows its Scan button and scans on a tap only. Unresolved

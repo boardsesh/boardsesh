@@ -88,6 +88,7 @@ import {
   BUILDER_PRESET_PARAM_VALUE,
   isFirstBoardMode,
   isNoBoardEntry,
+  noBoardPickerTrigger,
   type FirstBoardEntry,
 } from '../../src/lib/boards/first-board-mode';
 import { deriveLocalOnly, pickerNoticeKey } from '../../src/lib/boards/local-only';
@@ -207,6 +208,7 @@ export default function BoardSelection() {
     returnTo,
     source,
     firstBoard,
+    trigger,
     board: linkedBoardParam,
     details: linkedDetailsParam,
     review: linkedReviewParam,
@@ -216,6 +218,7 @@ export default function BoardSelection() {
     returnTo?: string;
     source?: string;
     firstBoard?: string;
+    trigger?: string;
     /**
      * A board to open on arrival, from a notification or the Climbs menu's
      * About this board: `details=1` opens its detail sheet, `review=1` its
@@ -735,6 +738,7 @@ export default function BoardSelection() {
     returnTo: boardReturnTo,
     fromOnboarding,
     fromNoBoard,
+    trigger: noBoardPickerTrigger({ source, trigger }),
     locationStatus: location.status,
     locationPermission: location.permission,
     // Outside "Where do you climb?" the picker reads the permission on open;
