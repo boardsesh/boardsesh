@@ -62,10 +62,8 @@ export type GetBoardDiscoveryQueryVariables = { input?: BoardDiscoveryInput };
  * The one board selection. Every document that returns a `UserBoard` selects
  * this, so a board read through any of them carries the same fields.
  *
- * The field ORDER is load-bearing: `GetBoard` is replayed from recorded
- * fixtures keyed on the query text (docs/qa/mobile-screenshot-fixtures.md), and
- * that set cannot be re-recorded. Append a field at the end and the screenshot
- * drift test tells you the recorded `GetBoard` no longer matches.
+ * GetBoard and GetMyBoards replay against recorded document hashes. Keep
+ * the fields in order (docs/qa/mobile-screenshot-fixtures.md).
  */
 export const BOARD_FIELDS = `
   sprayImport {
@@ -125,8 +123,7 @@ export const BOARD_FIELDS = `
 
 /**
  * `BOARD_FIELDS` plus the numeric `boardId` the wall-presence feed is keyed on.
- * Kept out of `BOARD_FIELDS` itself only because the recorded `GetBoard` text
- * does not select it.
+ * The recorded GetBoard and GetMyBoards requests omit this field.
  */
 const BOARD_FIELDS_WITH_BOARD_ID = `${BOARD_FIELDS}  boardId
 `;
@@ -165,7 +162,7 @@ export const GET_MY_BOARDS = gql`
   query GetMyBoards($input: MyBoardsInput) {
     myBoards(input: $input) {
       boards {
-        ${BOARD_FIELDS_WITH_BOARD_ID}
+        ${BOARD_FIELDS}
       }
       totalCount
       hasMore
@@ -216,7 +213,7 @@ export const SEARCH_BOARDS = gql`
   query SearchBoards($input: SearchBoardsInput!) {
     searchBoards(input: $input) {
       boards {
-        ${BOARD_FIELDS_WITH_BOARD_ID}
+        ${BOARD_FIELDS}
       }
       totalCount
       hasMore
@@ -391,7 +388,7 @@ export const GET_MY_BOARD_SERIAL_CONFIGS = gql`
 export const CREATE_BOARD = gql`
   mutation CreateBoard($input: CreateBoardInput!) {
     createBoard(input: $input) {
-      ${BOARD_FIELDS_WITH_BOARD_ID}
+      ${BOARD_FIELDS}
     }
   }
 `;

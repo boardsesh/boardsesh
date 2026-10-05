@@ -2,114 +2,73 @@ import { gql } from 'graphql-request';
 import type {
   UserProfile,
   UpdateProfileInput,
-  UserBoard,
-  UserBoardConnection,
-  Climb,
-  ClimbSearchInput,
   Grade,
   SetterAvatar,
   SetterStat,
   SetterStatsInput,
   Angle,
-  MyBoardsInput,
-  SearchBoardsInput,
-  PopularBoardConfig,
-  PopularBoardConfigsInput,
-  CreateBoardInput,
-  SessionSummary,
-  FollowConnection,
-  TickStatus,
   SessionUser,
   SessionStatus,
   SessionFeedParticipant,
   SessionGradeDistributionItem,
   SessionHealthExport,
-  UserSearchConnection,
   HoldOutlineConfigInput,
   HoldOutlineKind,
   PlacementOutline,
   UpsertHoldOutlineOverrideInput,
   DeleteHoldOutlineOverrideInput,
 } from '@boardsesh/shared-schema';
-import { BOARD_FIELDS } from '@boardsesh/graphql/operations/boards';
+import type {
+  CreateSessionInput as SharedCreateSessionInput,
+  CreateSessionResponse,
+} from '@boardsesh/graphql/operations/create-session';
 import { PLAYLIST_FIELDS } from '@boardsesh/graphql/operations/playlists';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import type { SessionWorkoutPlan } from '@boardsesh/workout-summary';
 import type { SubscriptionQueueItem } from '../queue-conversion';
-export { GET_SPRAY_CLIMB } from '@boardsesh/graphql/operations/climb-search';
 
-// ============================================
-// Field Fragments (string interpolation, not GQL fragments)
-// ============================================
-
-const CLIMB_SEARCH_FIELDS = `
-  uuid
-  boardType
-  layoutId
-  setter_username
-  userId
-  name
-  description
-  frames
-  controllerRouteUuid
-  angle
-  statsAngle
-  ascensionist_count
-  difficulty
-  quality_average
-  stars
-  difficulty_error
-  benchmark_difficulty
-  is_draft
-  is_hidden
-  is_no_match
-  characteristics
-  published_at
-  created_at
-  userAscents
-  userAttempts
-  framesCount
-  framesPace
-  boardseshDifficulty
-  boardseshConfidence
-  compatibleSizeIds
-  missingHoldCount
-`;
-
-const CLIMB_DETAIL_FIELDS = `
-  uuid
-  boardType
-  layoutId
-  setter_username
-  userId
-  name
-  description
-  frames
-  controllerRouteUuid
-  angle
-  statsAngle
-  ascensionist_count
-  difficulty
-  quality_average
-  stars
-  difficulty_error
-  mirrored
-  benchmark_difficulty
-  is_no_match
-  characteristics
-  userAscents
-  userAttempts
-  is_draft
-  is_hidden
-  created_at
-  published_at
-  framesCount
-  framesPace
-  boardseshDifficulty
-  boardseshConfidence
-  compatibleSizeIds
-  missingHoldCount
-`;
+// Keep existing imports stable. Shared documents also drive the screenshot
+// fixtures, so a field change must be reviewed for every caller.
+export {
+  GET_BOARD,
+  GET_MY_BOARDS,
+  SEARCH_BOARDS,
+  GET_BOARDS_BY_SERIAL_NUMBERS,
+  GET_POPULAR_BOARD_CONFIGS,
+  CREATE_BOARD,
+  type GetBoardQueryVariables,
+  type GetBoardQueryResponse,
+  type GetMyBoardsQueryVariables,
+  type GetMyBoardsQueryResponse,
+  type SearchBoardsQueryVariables,
+  type SearchBoardsQueryResponse,
+  type GetBoardsBySerialNumbersQueryVariables,
+  type GetBoardsBySerialNumbersQueryResponse,
+  type GetPopularBoardConfigsQueryVariables,
+  type GetPopularBoardConfigsQueryResponse,
+  type CreateBoardMutationVariables,
+  type CreateBoardMutationResponse,
+} from '@boardsesh/graphql/operations/boards';
+export {
+  SEARCH_CLIMBS,
+  SEARCH_CLIMBS_COUNT,
+  GET_CLIMB,
+  GET_SPRAY_CLIMB,
+  type SearchClimbsQueryVariables,
+  type SearchClimbsQueryResponse,
+  type SearchClimbsCountQueryResponse,
+  type GetClimbQueryVariables,
+  type GetClimbQueryResponse,
+} from '@boardsesh/graphql/operations/climb-search';
+export { CREATE_SESSION } from '@boardsesh/graphql/operations/create-session';
+export {
+  END_SESSION,
+  GET_SESSION_SUMMARY,
+  type EndSessionVariables as EndSessionMutationVariables,
+  type EndSessionResponse as EndSessionMutationResponse,
+  type GetSessionSummaryVariables as GetSessionSummaryQueryVariables,
+  type GetSessionSummaryResponse as GetSessionSummaryQueryResponse,
+} from '@boardsesh/graphql/operations/sessions';
 
 // ============================================
 // User Profile Queries
@@ -191,154 +150,6 @@ export type GetAnglesQueryResponse = {
   angles: Angle[];
 };
 
-// ============================================
-// Board Entity Queries
-// ============================================
-
-export const GET_MY_BOARDS = gql`
-  query GetMyBoards($input: MyBoardsInput) {
-    myBoards(input: $input) {
-      boards {
-        ${BOARD_FIELDS}
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type GetMyBoardsQueryVariables = {
-  input?: MyBoardsInput;
-};
-
-export type GetMyBoardsQueryResponse = {
-  myBoards: UserBoardConnection;
-};
-
-// GetBoard lives in the shared package; there is one document for every caller.
-export {
-  GET_BOARD,
-  type GetBoardQueryVariables,
-  type GetBoardQueryResponse,
-} from '@boardsesh/graphql/operations/boards';
-
-export const SEARCH_BOARDS = gql`
-  query SearchBoards($input: SearchBoardsInput!) {
-    searchBoards(input: $input) {
-      boards {
-        ${BOARD_FIELDS}
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type SearchBoardsQueryVariables = {
-  input: SearchBoardsInput;
-};
-
-export type SearchBoardsQueryResponse = {
-  searchBoards: UserBoardConnection;
-};
-
-export const GET_BOARDS_BY_SERIAL_NUMBERS = gql`
-  query GetBoardsBySerialNumbers($serialNumbers: [String!]!, $boardType: String) {
-    boardsBySerialNumbers(serialNumbers: $serialNumbers, boardType: $boardType) {
-      ${BOARD_FIELDS}
-    }
-  }
-`;
-
-export type GetBoardsBySerialNumbersQueryVariables = {
-  serialNumbers: string[];
-  // The board type advertised in the BLE device name. Sent only when every
-  // serial in the request advertises the same type; a mixed scan omits it and
-  // the caller filters per serial instead. See lib/ble/advertised-board-type.ts.
-  boardType?: string;
-};
-
-export type GetBoardsBySerialNumbersQueryResponse = {
-  boardsBySerialNumbers: UserBoard[];
-};
-
-export const GET_POPULAR_BOARD_CONFIGS = gql`
-  query GetPopularBoardConfigs($input: PopularBoardConfigsInput) {
-    popularBoardConfigs(input: $input) {
-      configs {
-        boardType
-        layoutId
-        layoutName
-        sizeId
-        sizeName
-        sizeDescription
-        setIds
-        setNames
-        climbCount
-        totalAscents
-        boardCount
-        displayName
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type GetPopularBoardConfigsQueryVariables = {
-  input?: PopularBoardConfigsInput;
-};
-
-export type GetPopularBoardConfigsQueryResponse = {
-  popularBoardConfigs: {
-    configs: PopularBoardConfig[];
-    totalCount: number;
-    hasMore: boolean;
-  };
-};
-
-export const CREATE_BOARD = gql`
-  mutation CreateBoard($input: CreateBoardInput!) {
-    createBoard(input: $input) {
-      ${BOARD_FIELDS}
-    }
-  }
-`;
-
-export type CreateBoardMutationVariables = {
-  input: CreateBoardInput;
-};
-
-export type CreateBoardMutationResponse = {
-  createBoard: UserBoard;
-};
-
-// ============================================
-// Climb Queries
-// ============================================
-
-export const SEARCH_CLIMBS = gql`
-  query SearchClimbs($input: ClimbSearchInput!) {
-    searchClimbs(input: $input) {
-      climbs {
-        ${CLIMB_SEARCH_FIELDS}
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SearchClimbsQueryVariables = {
-  input: ClimbSearchInput;
-};
-
-export type SearchClimbsQueryResponse = {
-  searchClimbs: {
-    climbs: Climb[];
-    hasMore: boolean;
-  };
-};
-
 export const GET_SETTER_STATS = gql`
   query GetSetterStats($input: SetterStatsInput!) {
     setterStats(input: $input) {
@@ -383,99 +194,9 @@ export type GetSetterAvatarsQueryResponse = {
   setterAvatars: SetterAvatar[];
 };
 
-export const SEARCH_CLIMBS_COUNT = gql`
-  query SearchClimbsCount($input: ClimbSearchInput!) {
-    searchClimbs(input: $input) {
-      totalCount
-    }
-  }
-`;
-
-export type SearchClimbsCountQueryResponse = {
-  searchClimbs: {
-    totalCount: number;
-  };
-};
-
-export const GET_CLIMB = gql`
-  query GetClimb(
-    $boardName: String!
-    $layoutId: Int!
-    $sizeId: Int!
-    $setIds: String!
-    $angle: Int!
-    $climbUuid: ID!
-  ) {
-    climb(
-      boardName: $boardName
-      layoutId: $layoutId
-      sizeId: $sizeId
-      setIds: $setIds
-      angle: $angle
-      climbUuid: $climbUuid
-    ) {
-      ${CLIMB_DETAIL_FIELDS}
-    }
-  }
-`;
-
-export type GetClimbQueryVariables = {
-  sprayWallUuid?: string;
-  boardName: string;
-  layoutId: number;
-  sizeId: number;
-  setIds: string;
-  angle: number;
-  climbUuid: string;
-};
-
-export type GetClimbQueryResponse = {
-  climb: Climb | null;
-};
-
 // ============================================
 // Session Queries & Mutations
 // ============================================
-
-const SESSION_SUMMARY_FIELDS = `
-  sessionId
-  totalSends
-  totalFlashes
-  totalAttempts
-  gradeDistribution {
-    grade
-    flash
-    send
-    attempt
-  }
-  hardestClimb {
-    climbUuid
-    climbName
-    grade
-    frames
-    layoutId
-    boardType
-    renderBoard {
-      layoutId
-      sizeId
-      setIds
-    }
-    isMirror
-  }
-  participants {
-    userId
-    displayName
-    avatarUrl
-    sends
-    flashes
-    attempts
-  }
-  startedAt
-  endedAt
-  durationMinutes
-  goal
-  notes
-`;
 
 const SESSION_HEALTH_EXPORT_FIELDS = `
   sessionId
@@ -504,21 +225,6 @@ const SESSION_HEALTH_EXPORT_FIELDS = `
   healthKitWorkoutId
 `;
 
-export const CREATE_SESSION = gql`
-  mutation CreateSession($input: CreateSessionInput!) {
-    createSession(input: $input) {
-      id
-      name
-      boardPath
-      goal
-      isPublic
-      isPermanent
-      color
-      startedAt
-    }
-  }
-`;
-
 export type AppWorkoutInitialSeed = {
   queue: ClimbQueueItem[];
   currentClimbQueueItem: ClimbQueueItem | null;
@@ -527,40 +233,18 @@ export type AppWorkoutInitialSeed = {
   sessionPlan: SessionWorkoutPlan;
 };
 
-export type CreateSessionInput = {
+export type CreateSessionInput = SharedCreateSessionInput & {
   appWorkoutId?: string;
   appWorkoutSeed?: AppWorkoutInitialSeed;
-  audience?: 'public' | 'unlisted' | 'followers' | 'invite_only';
-  boardPath: string;
-  latitude: number;
-  longitude: number;
-  name?: string;
-  discoverable: boolean;
-  goal?: string;
-  isPermanent?: boolean;
-  boardIds?: number[];
-  color?: string;
-  /**
-   * Whether the session shows up in live-session listings. Absent means public
-   * server-side, so callers send it only to make a session private.
-   */
-  isPublic?: boolean;
 };
 
 export type CreateSessionMutationVariables = {
   input: CreateSessionInput;
 };
 
+// The partner-workout variant also returns the newly seeded queue.
 export type CreateSessionMutationResponse = {
-  createSession: {
-    id: string;
-    name: string | null;
-    boardPath: string;
-    goal: string | null;
-    isPublic: boolean;
-    isPermanent: boolean;
-    color: string | null;
-    startedAt: string;
+  createSession: CreateSessionResponse['createSession'] & {
     queueState?: {
       sequence: number;
       queue: SubscriptionQueueItem[];
@@ -568,42 +252,6 @@ export type CreateSessionMutationResponse = {
       historyCount?: number | null;
     } | null;
   };
-};
-
-export const END_SESSION = gql`
-  mutation EndSession($sessionId: ID!, $timezone: String, $notes: String) {
-    endSession(sessionId: $sessionId, timezone: $timezone, notes: $notes) {
-      ${SESSION_SUMMARY_FIELDS}
-    }
-  }
-`;
-
-export type EndSessionMutationVariables = {
-  sessionId: string;
-  /** IANA timezone of the ending device, for local-time export to platforms like Strava. */
-  timezone?: string;
-  /** Optional free-text end-of-session recap persisted on the session. */
-  notes?: string;
-};
-
-export type EndSessionMutationResponse = {
-  endSession: SessionSummary | null;
-};
-
-export const GET_SESSION_SUMMARY = gql`
-  query GetSessionSummary($sessionId: ID!) {
-    sessionSummary(sessionId: $sessionId) {
-      ${SESSION_SUMMARY_FIELDS}
-    }
-  }
-`;
-
-export type GetSessionSummaryQueryVariables = {
-  sessionId: string;
-};
-
-export type GetSessionSummaryQueryResponse = {
-  sessionSummary: SessionSummary | null;
 };
 
 export const GET_SESSION_HEALTH_EXPORT = gql`
@@ -795,69 +443,6 @@ export type GetSessionQueueStateQueryResponse = {
   } | null;
 };
 
-// ============================================
-// Tick Queries & Mutations
-// ============================================
-
-export const SAVE_TICK = gql`
-  mutation SaveTick($input: SaveTickInput!) {
-    saveTick(input: $input) {
-      uuid
-      climbUuid
-      angle
-      isMirror
-      status
-      attemptCount
-      quality
-      difficulty
-      comment
-      climbedAt
-    }
-  }
-`;
-
-export type SaveTickMutationVariables = {
-  input: {
-    /**
-     * Client-generated tick id. The offline adapter stamps it before the local
-     * write so the SQLite row, the queued replay and any network fall-through
-     * all name the same server row — `saveTick` returns the existing tick for a
-     * repeat uuid instead of logging a second send.
-     */
-    uuid?: string;
-    boardType: string;
-    climbUuid: string;
-    angle: number;
-    isMirror: boolean;
-    status: TickStatus;
-    attemptCount: number;
-    quality?: number | null;
-    difficulty?: number | null;
-    isBenchmark: boolean;
-    comment: string;
-    climbedAt: string;
-    sessionId?: string;
-    layoutId?: number;
-    sizeId?: number;
-    setIds?: string;
-  };
-};
-
-export type SaveTickMutationResponse = {
-  saveTick: {
-    uuid: string;
-    climbUuid: string;
-    angle: number;
-    isMirror: boolean;
-    status: string;
-    attemptCount: number;
-    quality: number | null;
-    difficulty: number | null;
-    comment: string;
-    climbedAt: string;
-  };
-};
-
 // ToggleFavorite mutation + types live in @boardsesh/graphql/operations/favorites.
 // Re-exported here so existing mobile imports (`from './operations'`) keep
 // working without changing every call site at once. New code should import
@@ -869,220 +454,12 @@ export {
 } from '@boardsesh/graphql/operations/favorites';
 
 // ============================================
-// Queue Mutations
-// ============================================
-
-export const ADD_QUEUE_ITEM = gql`
-  mutation AddQueueItem($item: ClimbQueueItemInput!, $position: Int) {
-    addQueueItem(item: $item, position: $position) {
-      uuid
-      climb {
-        uuid
-        name
-        frames
-      }
-    }
-  }
-`;
-
-export type AddQueueItemMutationVariables = {
-  item: {
-    uuid: string;
-    climb: {
-      uuid: string;
-      name: string;
-      frames: string;
-      setter_username: string;
-      angle: number;
-      ascensionist_count: number;
-      difficulty: string;
-      quality_average: string;
-      stars: number;
-      difficulty_error: string;
-      benchmark_difficulty: string | null;
-    };
-  };
-  position?: number;
-};
-
-export type AddQueueItemMutationResponse = {
-  addQueueItem: {
-    uuid: string;
-    climb: { uuid: string; name: string; frames: string };
-  };
-};
-
-export const REMOVE_QUEUE_ITEM = gql`
-  mutation RemoveQueueItem($uuid: ID!) {
-    removeQueueItem(uuid: $uuid)
-  }
-`;
-
-export type RemoveQueueItemMutationVariables = {
-  uuid: string;
-};
-
-export type RemoveQueueItemMutationResponse = {
-  removeQueueItem: boolean;
-};
-
-export const SET_CURRENT_CLIMB = gql`
-  mutation SetCurrentClimb($item: ClimbQueueItemInput, $shouldAddToQueue: Boolean, $correlationId: ID) {
-    setCurrentClimb(item: $item, shouldAddToQueue: $shouldAddToQueue, correlationId: $correlationId) {
-      uuid
-      climb {
-        uuid
-        name
-        frames
-      }
-    }
-  }
-`;
-
-export type SetCurrentClimbMutationVariables = {
-  item: {
-    uuid: string;
-    climb: {
-      uuid: string;
-      name: string;
-      frames: string;
-      setter_username: string;
-      angle: number;
-      ascensionist_count: number;
-      difficulty: string;
-      quality_average: string;
-      stars: number;
-      difficulty_error: string;
-      benchmark_difficulty: string | null;
-    };
-  } | null;
-  shouldAddToQueue?: boolean;
-  correlationId?: string;
-};
-
-export type SetCurrentClimbMutationResponse = {
-  setCurrentClimb: {
-    uuid: string;
-    climb: { uuid: string; name: string; frames: string };
-  } | null;
-};
-
-// ============================================
-// Social Queries
-// ============================================
-
-export const GET_FOLLOWERS = gql`
-  query GetFollowers($input: FollowListInput!) {
-    followers(input: $input) {
-      users {
-        id
-        displayName
-        avatarUrl
-        followerCount
-        followingCount
-        isFollowedByMe
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type GetFollowersQueryVariables = {
-  input: { userId: string; limit?: number; offset?: number };
-};
-
-export type GetFollowersQueryResponse = {
-  followers: FollowConnection;
-};
-
-export const GET_FOLLOWING = gql`
-  query GetFollowing($input: FollowListInput!) {
-    following(input: $input) {
-      users {
-        id
-        displayName
-        avatarUrl
-        followerCount
-        followingCount
-        isFollowedByMe
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type GetFollowingQueryVariables = {
-  input: { userId: string; limit?: number; offset?: number };
-};
-
-export type GetFollowingQueryResponse = {
-  following: FollowConnection;
-};
-
-export const SEARCH_USERS = gql`
-  query SearchUsers($input: SearchUsersInput!) {
-    searchUsers(input: $input) {
-      results {
-        user {
-          id
-          displayName
-          avatarUrl
-          followerCount
-          followingCount
-          isFollowedByMe
-        }
-        recentAscentCount
-        matchReason
-      }
-      totalCount
-      hasMore
-    }
-  }
-`;
-
-export type SearchUsersQueryVariables = {
-  input: { query: string; boardType?: string; limit?: number; offset?: number };
-};
-
-export type SearchUsersQueryResponse = {
-  searchUsers: UserSearchConnection;
-};
-
-export const FOLLOW_USER = gql`
-  mutation FollowUser($input: FollowInput!) {
-    followUser(input: $input)
-  }
-`;
-
-export type FollowUserMutationVariables = {
-  input: { userId: string };
-};
-
-export type FollowUserMutationResponse = {
-  followUser: boolean;
-};
-
-export const UNFOLLOW_USER = gql`
-  mutation UnfollowUser($input: FollowInput!) {
-    unfollowUser(input: $input)
-  }
-`;
-
-export type UnfollowUserMutationVariables = {
-  input: { userId: string };
-};
-
-export type UnfollowUserMutationResponse = {
-  unfollowUser: boolean;
-};
-
-// ============================================
 // Subscription Operations
 //
 // Subscriptions are plain strings (not gql-tagged) because they go
 // through graphql-ws, not graphql-request's HTTP transport.
+// Keep the recorded SessionUpdates and QueueUpdates variants here until
+// the shared test harness and backend field-contract checks use their shapes.
 // ============================================
 
 export const SESSION_UPDATES_SUBSCRIPTION = `
@@ -1550,365 +927,6 @@ export const GET_SESSION_QUEUE_STATE_NOW_SLOT = gql`
     }
   }
 `;
-
-export const NOTIFICATION_RECEIVED_SUBSCRIPTION = `
-  subscription NotificationReceived {
-    notificationReceived {
-      notification {
-        uuid
-        type
-        actorId
-        actorDisplayName
-        actorAvatarUrl
-        entityType
-        entityId
-        commentBody
-        climbName
-        climbUuid
-        boardType
-        proposalUuid
-        isRead
-        createdAt
-      }
-    }
-  }
-`;
-
-// ============================================
-// Sync Pull Queries
-// ============================================
-
-export type SyncCursorInput = {
-  updatedAt: string;
-  syncSeq: string;
-};
-
-export type SyncCursor = {
-  updatedAt: string;
-  syncSeq: string;
-};
-
-export type SyncResult = {
-  documents: Record<string, unknown>[];
-  cursor: SyncCursor;
-  hasMore: boolean;
-};
-
-export type SyncDeletionRecord = {
-  tableName: string;
-  recordId: string;
-  deletedAt: string;
-};
-
-export type SyncDeletionsResult = {
-  deletions: SyncDeletionRecord[];
-  cursor: SyncCursor;
-  hasMore: boolean;
-};
-
-export const SYNC_TICKS = gql`
-  query SyncTicks($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncTicks(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncTicksQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncTicksQueryResponse = {
-  syncTicks: SyncResult;
-};
-
-export const SYNC_PLAYLISTS = gql`
-  query SyncPlaylists($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncPlaylists(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncPlaylistsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncPlaylistsQueryResponse = {
-  syncPlaylists: SyncResult;
-};
-
-export const SYNC_PLAYLIST_CLIMBS = gql`
-  query SyncPlaylistClimbs($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncPlaylistClimbs(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncPlaylistClimbsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncPlaylistClimbsQueryResponse = {
-  syncPlaylistClimbs: SyncResult;
-};
-
-export const SYNC_FAVORITES = gql`
-  query SyncFavorites($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncFavorites(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncFavoritesQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncFavoritesQueryResponse = {
-  syncFavorites: SyncResult;
-};
-
-export const SYNC_USER_FOLLOWS = gql`
-  query SyncUserFollows($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncUserFollows(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncUserFollowsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncUserFollowsQueryResponse = {
-  syncUserFollows: SyncResult;
-};
-
-export const SYNC_SETTER_FOLLOWS = gql`
-  query SyncSetterFollows($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncSetterFollows(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncSetterFollowsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncSetterFollowsQueryResponse = {
-  syncSetterFollows: SyncResult;
-};
-
-export const SYNC_PLAYLIST_FOLLOWS = gql`
-  query SyncPlaylistFollows($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncPlaylistFollows(cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncPlaylistFollowsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncPlaylistFollowsQueryResponse = {
-  syncPlaylistFollows: SyncResult;
-};
-
-export const SYNC_CLIMBS = gql`
-  query SyncClimbs($boardType: String!, $cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncClimbs(boardType: $boardType, cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncClimbsQueryVariables = {
-  boardType: string;
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncClimbsQueryResponse = {
-  syncClimbs: SyncResult;
-};
-
-export const SYNC_CLIMB_STATS = gql`
-  query SyncClimbStats($boardType: String!, $cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncClimbStats(boardType: $boardType, cursor: $cursor, limit: $limit) {
-      documents
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncClimbStatsQueryVariables = {
-  boardType: string;
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncClimbStatsQueryResponse = {
-  syncClimbStats: SyncResult;
-};
-
-export const SYNC_DELETIONS = gql`
-  query SyncDeletions($cursor: SyncCursorInput, $limit: Int! = 500) {
-    syncDeletions(cursor: $cursor, limit: $limit) {
-      deletions {
-        tableName
-        recordId
-        deletedAt
-      }
-      cursor {
-        updatedAt
-        syncSeq
-      }
-      hasMore
-    }
-  }
-`;
-
-export type SyncDeletionsQueryVariables = {
-  cursor?: SyncCursorInput;
-  limit?: number;
-};
-
-export type SyncDeletionsQueryResponse = {
-  syncDeletions: SyncDeletionsResult;
-};
-
-// ============================================
-// Push Token Mutations
-// ============================================
-
-export const REGISTER_ACTIVITY_PUSH_TOKEN = gql`
-  mutation RegisterActivityPushToken($sessionId: ID!, $token: String!) {
-    registerActivityPushToken(sessionId: $sessionId, token: $token)
-  }
-`;
-
-export type RegisterActivityPushTokenMutationVariables = {
-  sessionId: string;
-  token: string;
-};
-
-export type RegisterActivityPushTokenMutationResponse = {
-  registerActivityPushToken: boolean;
-};
-
-export const UNREGISTER_ACTIVITY_PUSH_TOKEN = gql`
-  mutation UnregisterActivityPushToken($sessionId: ID!, $token: String!) {
-    unregisterActivityPushToken(sessionId: $sessionId, token: $token)
-  }
-`;
-
-export type UnregisterActivityPushTokenMutationVariables = {
-  sessionId: string;
-  token: string;
-};
-
-export type UnregisterActivityPushTokenMutationResponse = {
-  unregisterActivityPushToken: boolean;
-};
-
-// ============================================
-// Favorite Mutations (Idempotent)
-// ============================================
-
-export type AddFavoriteInput = {
-  boardName: string;
-  climbUuid: string;
-  angle: number;
-};
-
-export type RemoveFavoriteInput = {
-  boardName: string;
-  climbUuid: string;
-  angle: number;
-};
-
-export const ADD_FAVORITE = gql`
-  mutation AddFavorite($input: AddFavoriteInput!) {
-    addFavorite(input: $input)
-  }
-`;
-
-export type AddFavoriteMutationVariables = {
-  input: AddFavoriteInput;
-};
-
-export type AddFavoriteMutationResponse = {
-  addFavorite: boolean;
-};
-
-export const REMOVE_FAVORITE = gql`
-  mutation RemoveFavorite($input: RemoveFavoriteInput!) {
-    removeFavorite(input: $input)
-  }
-`;
-
-export type RemoveFavoriteMutationVariables = {
-  input: RemoveFavoriteInput;
-};
-
-export type RemoveFavoriteMutationResponse = {
-  removeFavorite: boolean;
-};
 
 // ============================================
 // Hold Outline Overrides (admin outline editor)

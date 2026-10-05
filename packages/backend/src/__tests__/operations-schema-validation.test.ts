@@ -191,7 +191,10 @@ describe('all mobile operation strings satisfy the shared transport limits', () 
       match[2],
     ]),
   );
-  templates.set('BOARD_FIELDS', publicOperations.BOARD_FIELDS);
+  templates.set('PLAYLIST_FIELDS', publicOperations.PLAYLIST_FIELDS);
+  for (const [, name, literal] of source.matchAll(/export const (\w+) = (\d+);/g)) {
+    templates.set(name, literal);
+  }
 
   function resolveTemplate(template: string, resolving: Set<string> = new Set()): string {
     return template.replace(/\$\{(\w+)\}/g, (_placeholder, name: string) => {
@@ -203,9 +206,18 @@ describe('all mobile operation strings satisfy the shared transport limits', () 
     });
   }
 
-  const operations = [...templates].filter(([, template]) => /^\s*(query|mutation|subscription)\b/.test(template));
-  it('finds the complete mobile operations file', () => {
-    expect(operations.length).toBeGreaterThan(50);
+  const operations = [...templates].filter(([, template]) => /^\s*(query|mutation|subscription)\b/m.test(template));
+  it('finds mobile-only operations including subscriptions and fragment-prefixed queries', () => {
+    // Re-exported documents are checked in publicOperations above.
+    expect(operations.length).toBeGreaterThan(20);
+    expect(operations.map(([name]) => name)).toEqual(
+      expect.arrayContaining([
+        'GET_PROFILE',
+        'CREATE_PARTNER_WORKOUT_SESSION',
+        'QUEUE_UPDATES_SUBSCRIPTION',
+        'GET_LIBRARY_PLAYLISTS_WITH_COVER',
+      ]),
+    );
   });
   for (const [name, template] of operations) {
     it(`${name} validates with depth and cost limits`, () => {
@@ -336,11 +348,7 @@ describe('mobile plain-string subscription documents validate against the execut
     );
   }
 
-  const mobilePlainOperationNames = [
-    'SESSION_UPDATES_SUBSCRIPTION',
-    'QUEUE_UPDATES_SUBSCRIPTION',
-    'NOTIFICATION_RECEIVED_SUBSCRIPTION',
-  ] as const;
+  const mobilePlainOperationNames = ['SESSION_UPDATES_SUBSCRIPTION', 'QUEUE_UPDATES_SUBSCRIPTION'] as const;
 
   const operationEntries: Array<[string, string]> = mobilePlainOperationNames.map((constName) => [
     constName,
@@ -369,53 +377,6 @@ describe('mobile plain-string subscription documents validate against the execut
   }
 });
 
-// Regression guard for #4494. `CLIMB_SEARCH_FIELDS` — the selection set behind
-// SEARCH_CLIMBS, which is how every climb reaches the Climbs list and, through
-// it, the play drawer — deliberately omitted `description` on the premise that
-// "no list UI renders them". The play drawer DOES render it now (setter notes),
-// so re-slimming the list would silently blank that section for every climb
-// opened from search while leaving deep-linked climbs fine. Same technique as
-// queue-climb-field-contract.test.ts: read the hand-maintained template out of
-// mobile's source and assert on the parsed field set.
-describe('CLIMB_SEARCH_FIELDS carries the fields the play drawer renders', () => {
-  // The shared document nests the list under `searchClimbs { climbs { ... } }`,
-  // so collect by the `climbs` parent rather than the `climb` one climbFieldNames uses.
-  function searchResultClimbFields(operationSource: string): Set<string> {
-    const fields = new Set<string>();
-    visit(parse(operationSource), {
-      Field(node) {
-        if (node.name.value !== 'climbs' || !node.selectionSet) {
-          return;
-        }
-        for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') {
-            fields.add(selection.name.value);
-          }
-        }
-      },
-    });
-    return fields;
-  }
-
-  const mobileSearchFields = climbFieldNames(
-    `{ climb { ${extractTemplateConst(readMobileOperationsSource(), 'CLIMB_SEARCH_FIELDS')} } }`,
-  );
-  const sharedSearchFields = searchResultClimbFields(publicOperations.SEARCH_CLIMBS);
-
-  it('both copies select a non-empty field set', () => {
-    expect(mobileSearchFields.size).toBeGreaterThan(0);
-    expect(sharedSearchFields.size).toBeGreaterThan(0);
-  });
-
-  it('mobile selects description, so the play drawer can show the setter notes (#4494)', () => {
-    expect(mobileSearchFields.has('description')).toBe(true);
-  });
-
-  it('the shared search operation selects description too, so a future web caller starts correct', () => {
-    expect(sharedSearchFields.has('description')).toBe(true);
-  });
-});
-
 // The server half of this contract is guarded by resolver-climb-fields.test.ts.
 // This is the client half, and it is the half the user sees: a resolver can
 // project `characteristics` perfectly and the play drawer still prints "Matching
@@ -427,6 +388,13 @@ describe('CLIMB_SEARCH_FIELDS carries the fields the play drawer renders', () =>
 // description convention — a no-op on Woods and MoonBoard — whenever the parent
 // did not select `characteristics`.
 describe('climb-list documents select the rule fields the play drawer renders', () => {
+  // #4494: Search results populate setter notes in the play drawer without a second query.
+  it('selects the setter notes and controller route for every search result', () => {
+    const fields = climbsSelectionFields(publicOperations.SEARCH_CLIMBS);
+    expect(fields.has('description')).toBe(true);
+    expect(fields.has('controllerRouteUuid')).toBe(true);
+  });
+
   function climbsSelectionFields(operationSource: string): Set<string> {
     const fields = new Set<string>();
     visit(parse(operationSource), {
@@ -447,6 +415,7 @@ describe('climb-list documents select the rule fields the play drawer renders', 
   // Every document that returns a full Climb list a client opens the play drawer
   // from without refetching. Add new ones here.
   const documents: [string, string][] = [
+    ['SEARCH_CLIMBS', publicOperations.SEARCH_CLIMBS],
     ['GET_USER_FAVORITE_CLIMBS', publicOperations.GET_USER_FAVORITE_CLIMBS],
     ['GET_PLAYLIST_CLIMBS', publicOperations.GET_PLAYLIST_CLIMBS],
     ['GET_SMART_PLAYLIST', publicOperations.GET_SMART_PLAYLIST],
