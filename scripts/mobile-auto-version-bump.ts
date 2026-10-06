@@ -232,6 +232,7 @@ async function ascFetch<T>(path: string, token: string, params?: Record<string, 
     url.searchParams.set(key, value);
   }
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(30_000),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
@@ -371,6 +372,7 @@ function createGoogleServiceAccountJwt(
 export async function createGoogleAccessToken(serviceAccount: GoogleServiceAccount): Promise<string> {
   const assertion = createGoogleServiceAccountJwt(serviceAccount);
   const response = await fetch(serviceAccount.token_uri, {
+    signal: AbortSignal.timeout(30_000),
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),

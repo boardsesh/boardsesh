@@ -71,6 +71,7 @@ import { NO_BOARD_PICKER_HREF } from '../../../src/lib/boards/first-board-mode';
 import { FollowedAuthorsUnavailableError } from '../../../src/lib/followed-authors-error';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { OnboardingTipBanner } from '../../../src/components/onboarding/OnboardingTipBanner';
+import { StoreUpdateCard } from '../../../src/components/store-update/StoreUpdateCard';
 import { FirstConnectCard } from '../../../src/components/onboarding/FirstConnectCard';
 import { usePersonalGradesActive } from '../../../src/hooks/use-personal-grades';
 import { filtersForBoard } from '../../../src/lib/climb-filter-types';
@@ -351,7 +352,7 @@ function ClimbListInner() {
       loadedCount: visibleClimbs.length,
       fetchNextPage,
     });
-  const { showRevealTip, showQuickActionsTip, connectCardBoardHasLights, dismissRevealTip, dismissQuickActionsTip } =
+  const { showRevealTip, showQuickActionsTip, connectCardBoardHasLights, dismissRevealTip, dismissQuickActionsTip, updateCardEnabled } =
     useClimbsOnboarding(activeBoard, visibleClimbs.length);
   const handleOpenBoardDetail = useCallback(() => {
     openBoardSheet();
@@ -475,6 +476,7 @@ function ClimbListInner() {
       handleOpenBoardDetail,
       dismissRevealTip,
       showQuickActionsTip,
+      updateCardEnabled,
       dismissQuickActionsTip,
       tCommon,
       boardName,

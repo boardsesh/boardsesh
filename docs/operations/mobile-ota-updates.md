@@ -3920,3 +3920,12 @@ Captured on an iPhone 17 Pro simulator running iOS 26.5:
 [automatic canary](images/whats-new-release-controls/canary-ios.png),
 [active preview](images/whats-new-release-controls/preview-ios.png), and
 [expanded options](images/whats-new-release-controls/options-ios.png).
+## Public store update reminders
+
+Accepted release anchors and publicly available update targets are separate signals.
+The Mobile Release Anchor workflow also collects public store metadata every six
+hours in an independent job. The 2.6.0 app uses that metadata for progressive,
+dismissible native-update reminders; it never treats an accepted-but-unpublished
+binary as an available update. See [mobile-store-release.md](mobile-store-release.md)
+for collector credentials, snapshot history, suppression rules, and activation
+through the release train's merge back into `main`.

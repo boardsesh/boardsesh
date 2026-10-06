@@ -1001,7 +1001,18 @@
       "syncIssues": {},
       "signOut": {}
     },
-    "previewChannels": {}
+    "previewChannels": {},
+    "storeUpdate": {
+      "weeklyTitle": "È disponibile un aggiornamento di Boardsesh",
+      "frequentTitle": "Ottieni le ultime correzioni di Boardsesh",
+      "dailyTitle": "La tua versione di Boardsesh è obsoleta",
+      "iosBody": "Aggiorna alla versione {{version}} nell’App Store per ottenere gli ultimi miglioramenti.",
+      "androidBody": "Aggiorna alla versione {{version}} su Google Play per ottenere gli ultimi miglioramenti.",
+      "update": "Aggiorna Boardsesh",
+      "later": "Più tardi",
+      "stopReminders": "Non ricordarmelo più",
+      "openFailed": "Non è stato possibile aprire lo store. Riprova."
+    }
   },
   "lightControl": {
     "turnOffAll": "Spegni tutte le luci",

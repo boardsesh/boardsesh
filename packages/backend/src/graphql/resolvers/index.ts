@@ -110,6 +110,7 @@ import { feedbackQueries } from './feedback/queries';
 import { mobileReleaseStatusQueries } from './mobile-release-status';
 import { qaMutations } from './qa/mutations';
 import { qaQueries } from './qa/queries';
+import { mobileStoreReleaseQueries } from './mobile-store-release';
 import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
 import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
@@ -213,6 +214,7 @@ export const resolvers = {
     ...qaQueries,
     ...cncPackQueries,
     ...cncComputationQueries,
+    ...mobileStoreReleaseQueries,
   },
 
   Mutation: {
