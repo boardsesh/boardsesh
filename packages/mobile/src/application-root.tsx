@@ -43,6 +43,7 @@ import { DrawerHostProvider } from './providers/drawer-host-provider';
 import { BleControlSheetProvider } from './providers/ble-control-sheet-provider';
 import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
+import { ShareReceiptProvider } from './providers/share-receipt-provider';
 import { TabBarHeightProvider } from './providers/tab-bar-height-provider';
 import { BottomChromeMetricsProvider } from './hooks/use-bottom-chrome-metrics';
 import { FeatureFlagsProvider, type FeatureFlags } from './providers/feature-flags-provider';
@@ -426,6 +427,7 @@ function RootLayout() {
                           {/* Applies Observe flags, then flushes persisted telemetry on
                           foreground transitions once PostHog resolves. Null render. */}
                           <ObserveRuntimeConfigSync />
+                          <ShareReceiptProvider>
                           <AuthProvider onReady={onAuthReady}>
                             <PartyProfileProvider>
                               {integrationSmoke ? null : <ConsentGate />}
@@ -570,6 +572,14 @@ function RootLayout() {
                                                                                 options={{
                                                                                   presentation: 'modal',
                                                                                   headerShown: false,
+                                                                                }}
+                                                                              />
+                                                                              <Stack.Screen
+                                                                                name="share-bug"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
                                                                                 }}
                                                                               />
                                                                               {/* Board selection is a modal off the Climbs capsule /
@@ -896,6 +906,7 @@ function RootLayout() {
                               </ConnectionSettingsProvider>
                             </PartyProfileProvider>
                           </AuthProvider>
+                          </ShareReceiptProvider>
                         </FeatureFlagsProvider>
                       </DialogProvider>
                     </MaterialThemeProvider>

@@ -75,6 +75,7 @@ export const ADMIN_APP_FEEDBACK = gql`
           userAgent
         }
         screenshotUrls
+        recordingUrls
       }
       totalCount
       hasMore
@@ -118,6 +119,8 @@ export const UPDATE_APP_FEEDBACK_STATUS = gql`
         automaticCanary
         canaryCheckedAt
       }
+      screenshotUrls
+      recordingUrls
       reporter {
         userId
         email

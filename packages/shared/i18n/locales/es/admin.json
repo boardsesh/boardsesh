@@ -256,7 +256,9 @@
       "canaryYes": "Sí",
       "canaryNo": "No",
       "canaryUnknown": "Desconocido",
-      "canaryCheckedAt": "Canary comprobado"
+      "canaryCheckedAt": "Canary comprobado",
+      "recordings": "Grabaciones",
+      "recordingLink": "Grabación {{index}}"
     },
     "empty": "Ningún comentario coincide con estos filtros.",
     "error": "No se pudieron cargar los comentarios.",
