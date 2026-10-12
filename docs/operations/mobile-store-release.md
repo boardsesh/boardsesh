@@ -1,5 +1,8 @@
 # Mobile store release runbook
 
+For the separate Metro-enabled iOS app, see
+[Boardsesh Dev through TestFlight](./ios-dev-client-testflight.md).
+
 Native and JavaScript work both target `main`. A native fingerprint change rebuilds
 main's open marketing version with new store build numbers for the changed platforms.
 Unchanged platforms reuse their confirmed upload. A platform's version stays open until its store accepts it;
