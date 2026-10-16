@@ -904,5 +904,31 @@
     "pending": "En attente de publication…",
     "failed": "Cette réponse n’est pas encore arrivée dans le suivi des bugs.",
     "retrySend": "Réessayer l’envoi"
+  },
+  "standings": {
+    "title": "Classements",
+    "inApp": {
+      "title": "Dans l’app",
+      "description": "S’applique à tous les classements Boardsesh, y compris aux écrans de la salle."
+    },
+    "gymScreens": {
+      "title": "Sur les écrans de la salle",
+      "description": "Les écrans de la salle peuvent afficher moins que le réglage de l’app, jamais plus. Ton nom reste masqué ici si tu choisis l’anonymat dans l’app."
+    },
+    "options": {
+      "public": {
+        "title": "Afficher mon nom",
+        "subtitle": "Les autres grimpeurs voient ton nom, ta photo et tes croix."
+      },
+      "anonymous": {
+        "title": "Compté, pas nommé",
+        "subtitle": "Tu gardes ton rang et tu comptes toujours dans le total. Les autres voient un grimpeur sans nom."
+      },
+      "off": {
+        "title": "Laisse-moi en dehors",
+        "subtitle": "Tu n’apparaîtras pas dans ce classement. Tu pourras toujours le consulter."
+      }
+    },
+    "privacyPrecedence": "Le compte privé et « Rester anonyme sur les boards qui ne m’appartiennent pas » restent prioritaires. Ces choix ne peuvent pas rendre ton activité plus publique."
   }
 }
