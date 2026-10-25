@@ -43,7 +43,7 @@ describe('recorded logbooks', () => {
     const recorded = fixture(rows);
     const original = structuredClone(recorded);
     expect(replayCompatibleFixtureResponse(GET_USER_TICKS, recorded)).toEqual({
-      response: { data: { userTicks: [tick, { ...tick, angle: 30 }] }, errors },
+      response: { data: { userTicks: [{ ...tick, boardDisplayName: null }, { ...tick, angle: 30, boardDisplayName: null }] }, errors },
     });
     expect(recorded).toEqual(original);
   });
@@ -55,6 +55,15 @@ describe('recorded logbooks', () => {
     expect(replayCompatibleFixtureResponse(GET_USER_TICKS.replace('difficulty', ''), recorded)).toBeNull();
     expect(replayCompatibleFixtureResponse(GET_USER_TICKS.replace('$userId', '$otherId'), recorded)).toBeNull();
     expect(replayCompatibleFixtureResponse(query, recorded)).toBeNull();
+  });
+
+  it('fills only missing names on recordings already without grades', () => {
+    const recorded = { ...fixture([tick]), query: GET_USER_TICKS.replace('boardDisplayName', '') };
+    expect(replayCompatibleFixtureResponse(GET_USER_TICKS, recorded)).toEqual({
+      response: { data: { userTicks: [{ ...tick, boardDisplayName: null }] }, errors },
+    });
+    const named = fixture([{ ...tick, boardDisplayName: 'Garage' }]);
+    expect(replayCompatibleFixtureResponse(GET_USER_TICKS, { ...named, query: recorded.query })).toBeNull();
   });
 
   it('rejects malformed rows or missing recorded fields', () => {
