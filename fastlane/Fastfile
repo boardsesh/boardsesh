@@ -1,22 +1,6 @@
-# Uploads native store screenshots to App Store Connect / Google Play.
-#
-# Screenshots only — no binary, no text metadata, no review submission. The
-# screenshots are captured fresh by `vp run mobile:screenshots` (see
-# scripts/mobile-screenshots.ts) into the canonical trees:
-#
-#   app-stores/apple/screenshots/<app-store-locale>/<device>/NN-name.png
-#   app-stores/google/screenshots/<device>/NN-name.png
-#
-# App Store Connect wants <screenshots_path>/<locale>/NN-name.png, so we stage
-# each locale into a flat temp path and prefix each file with its device slug to
-# avoid cross-device filename collisions. deliver routes each image to its display
-# slot by pixel dimensions; the NN- filename prefixes still set display order
-# inside each slot.
-#
-# Google Play wants metadata_path/android/<locale>/images/phoneScreenshots/*.png,
-# so we stage the captured phone screenshots into that fastlane supply layout. The
-# Play listing lanes then commit through fastlane/lib/play_listing.rb, not supply,
-# so a listing push can never cancel a release that is in review.
+# Store listing, review, screenshot and Apple Ads lanes. See fastlane/README.md.
+# Screenshot lanes stage each device tree under its store locale. Play listing
+# updates use lib/play_listing.rb to preserve releases in review.
 
 require "fileutils"
 require "tmpdir"
@@ -453,6 +437,20 @@ platform :ios do
     UI.message("iOS #{version}: #{status.fetch('status')}. #{status.fetch('reason')}")
   rescue BoardseshStoreSubmissionStatus::Error, BoardseshASC::Error => error
     UI.user_error!(error.message)
+  end
+
+  desc "Audit, plan, or reconcile code-managed Apple Ads campaigns"
+  lane :ads do |options|
+    action = (options[:action] || "plan").to_s
+    UI.user_error!("Ads action must be audit, plan, or apply") unless %w[audit plan apply].include?(action)
+    offline = options[:offline] == true || options[:offline].to_s == "true"
+    UI.user_error!("Offline mode only supports plan") if offline && action != "plan"
+    config_path = File.expand_path((options[:config] || "app-stores/apple/ads.json").to_s, REPO_ROOT)
+    arguments = ["vp", "exec", "node", "--import", "tsx", File.join(REPO_ROOT, "scripts", "apple-ads.ts"), "--action", action, "--config", config_path]
+    output = options[:output] || ENV["APPLE_ADS_OUTPUT"]
+    arguments.concat(["--output", File.expand_path(output.to_s, REPO_ROOT)]) if output && !output.to_s.empty?
+    arguments << "--offline" if offline
+    Dir.chdir(REPO_ROOT) { sh(*arguments) }
   end
 
   desc "Plan, create empty drafts, stage assets, upload, or submit board-specific custom product pages"
