@@ -186,12 +186,14 @@ export default function EditBoardForm(props: EditBoardFormProps) {
           isAngleAdjustable: board.isAngleAdjustable,
           hasLeds: board.hasLeds,
           litByWallDevice: board.litByWallDevice,
+          moonboardLinkMode: board.moonboardLinkMode ?? null,
           layoutId: board.layoutId,
           sizeId: board.sizeId,
           setIds: board.setIds,
           serialNumber: board.serialNumber ?? '',
         }}
         showSlugField
+        showMoonboardLinkMode={board.boardType === 'moonboard'}
         availableAngles={availableAngles}
         configEditable={configEditable}
         onSubmit={handleSubmit}

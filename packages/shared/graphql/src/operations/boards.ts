@@ -99,6 +99,9 @@ export const BOARD_FIELDS = `
   isAngleAdjustable
   hasLeds
   litByWallDevice
+  moonboardLinkMode
+  moonboardLinkDetected
+  moonboardLinkModeEffective
   createdAt
   layoutName
   sizeName

@@ -266,6 +266,9 @@ const GYM_BOARD_FIELDS = `
   isAngleAdjustable
   hasLeds
   litByWallDevice
+  moonboardLinkMode
+  moonboardLinkDetected
+  moonboardLinkModeEffective
   isPublic
   isUnlisted
   locationName

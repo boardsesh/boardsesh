@@ -21,3 +21,4 @@ export * from './setup-labels';
 export * from './generated-playlist-size';
 export * from './wall-match';
 export * from './quantum-art-projection';
+export * from './moonboard-link-mode';
