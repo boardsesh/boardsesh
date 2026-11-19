@@ -43,7 +43,9 @@ describe('consolidated frozen import identities', () => {
   });
   afterAll(async () => {
     await client?.end({ timeout: 1 });
-    if (created) await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    if (created) {
+      await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    }
     await admin?.end({ timeout: 1 });
   });
   it('reuses former account IDs and deletion tombstones only for the approved survivor', async () => {

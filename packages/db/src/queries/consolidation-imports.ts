@@ -30,7 +30,9 @@ export async function loadConsolidationImportHistory(
     .where(
       and(eq(accountConsolidationMembers.canonicalUserId, userId), eq(accountConsolidationMembers.status, 'applied')),
     );
-  if (!members.length) return { formerUserIds: [], formerClimbUuids: () => [], resolve: () => undefined };
+  if (!members.length) {
+    return { formerUserIds: [], formerClimbUuids: () => [], resolve: () => undefined };
+  }
   const sourcesByMerge = new Map<string, Set<string>>();
   for (const member of members) {
     const sources = sourcesByMerge.get(member.mergeId) ?? new Set<string>();
@@ -64,7 +66,9 @@ export async function loadConsolidationImportHistory(
     byKey.set(key, matches);
   };
   for (const alias of aliases) {
-    if (alias.formerUserId !== userId && !sourcesByMerge.get(alias.mergeId)?.has(alias.formerUserId)) continue;
+    if (alias.formerUserId !== userId && !sourcesByMerge.get(alias.mergeId)?.has(alias.formerUserId)) {
+      continue;
+    }
     add(`${alias.provider}:${alias.kind}:${alias.externalId}`, alias.tombstoned ? null : alias.canonicalResourceId);
     if (alias.provider === 'aurora' && alias.kind === 'climb' && !alias.tombstoned && alias.canonicalResourceId) {
       const formerUuids = formerClimbsByCanonical.get(alias.canonicalResourceId) ?? new Set<string>();
@@ -72,23 +76,31 @@ export async function loadConsolidationImportHistory(
       formerClimbsByCanonical.set(alias.canonicalResourceId, formerUuids);
     }
   }
-  for (const alias of tickAliases)
+  for (const alias of tickAliases) {
     add(`moonboard:tick:${alias.retiredUuid}`, alias.tombstoned ? null : alias.canonicalUuid);
+  }
   return {
     formerUserIds: members.map((member) => member.sourceUserId).sort(),
     formerClimbUuids(canonicalClimbUuid) {
       const formerUuids = [...(formerClimbsByCanonical.get(canonicalClimbUuid) ?? [])];
-      for (const formerUuid of formerUuids)
-        if ((byKey.get(`aurora:climb:${formerUuid}`)?.size ?? 0) > 1)
+      for (const formerUuid of formerUuids) {
+        if ((byKey.get(`aurora:climb:${formerUuid}`)?.size ?? 0) > 1) {
           throw new Error('Ambiguous consolidated import identity');
+        }
+      }
       return formerUuids;
     },
     resolve(provider, kind, externalIds) {
       const matches = new Set<string | null>();
-      for (const externalId of externalIds)
-        for (const resourceId of byKey.get(`${provider}:${kind}:${externalId}`) ?? []) matches.add(resourceId);
+      for (const externalId of externalIds) {
+        for (const resourceId of byKey.get(`${provider}:${kind}:${externalId}`) ?? []) {
+          matches.add(resourceId);
+        }
+      }
       // Distinct imported resources remain distinct. An ambiguous export cannot choose one by name.
-      if (matches.size > 1) throw new Error('Ambiguous consolidated import identity');
+      if (matches.size > 1) {
+        throw new Error('Ambiguous consolidated import identity');
+      }
       return matches.size ? [...matches][0] : undefined;
     },
   };

@@ -1338,8 +1338,11 @@ export async function importJsonExportData(
         createdAt: climb.created_at,
         isDraft: true,
       });
-      if (historicalClimb === undefined) draftRows.push(draftRow);
-      else historicalDraftRows.push({ ...draftRow, uuid: historicalClimb });
+      if (historicalClimb === undefined) {
+        draftRows.push(draftRow);
+      } else {
+        historicalDraftRows.push({ ...draftRow, uuid: historicalClimb });
+      }
     }
 
     // Build rows for published climbs that don't already exist
@@ -1432,8 +1435,11 @@ export async function importJsonExportData(
             )
             .returning({ uuid: boardClimbs.uuid });
           historicalUpdatedUuids.push(...updated.map((climb) => climb.uuid));
-          if (updated.length) result.climbs.imported++;
-          else result.climbs.skipped++;
+          if (updated.length) {
+            result.climbs.imported++;
+          } else {
+            result.climbs.skipped++;
+          }
         }
         // Insert draft climbs with upsert (re-import updates them)
         for (let i = 0; i < draftRows.length; i += BATCH_SIZE) {
@@ -1849,7 +1855,9 @@ export async function importJsonExportData(
             .from(playlists)
             .where(eq(playlists.uuid, historicalCircuit))
             .for('update');
-          if (!mapped || mapped.boardType !== boardType || mapped.auroraType !== 'circuits') return 'refused';
+          if (!mapped || mapped.boardType !== boardType || mapped.auroraType !== 'circuits') {
+            return 'refused';
+          }
         }
         const owners = await tx
           .select({ ownerUserId: playlistOwnership.userId })
@@ -1864,7 +1872,9 @@ export async function importJsonExportData(
               : eq(playlists.uuid, historicalCircuit),
           );
 
-        if (historicalCircuit !== undefined && !owners.some((owner) => owner.ownerUserId === userId)) return 'refused';
+        if (historicalCircuit !== undefined && !owners.some((owner) => owner.ownerUserId === userId)) {
+          return 'refused';
+        }
         const decision = resolveUpstreamPlaylistWrite(
           owners.map((row) => row.ownerUserId),
           userId,
@@ -1947,7 +1957,7 @@ export async function importJsonExportData(
           return 'refused';
         }
 
-        if (historicalCircuit === undefined)
+        if (historicalCircuit === undefined) {
           await tx
             .insert(playlistOwnership)
             .values({
@@ -1956,6 +1966,7 @@ export async function importJsonExportData(
               role: 'owner',
             })
             .onConflictDoNothing();
+        }
 
         // Only replace playlist climbs when we have resolved climbs to insert.
         // This avoids wiping out previously-resolved climbs if name resolution

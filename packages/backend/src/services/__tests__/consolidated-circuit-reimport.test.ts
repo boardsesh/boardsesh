@@ -95,7 +95,9 @@ describe('consolidated circuit reimports', () => {
   });
   afterAll(async () => {
     await client?.end({ timeout: 1 });
-    if (created) await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    if (created) {
+      await admin.unsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    }
     await admin?.end({ timeout: 1 });
   });
   beforeEach(async () => {
@@ -135,9 +137,12 @@ describe('consolidated circuit reimports', () => {
   it.each(['foreign-only', 'foreign-co-owner', 'unowned'] as const)(
     'refuses a mapped %s playlist without metadata or membership changes',
     async (mode) => {
-      if (mode !== 'foreign-co-owner') await client`DELETE FROM playlist_ownership`;
-      if (mode !== 'unowned')
+      if (mode !== 'foreign-co-owner') {
+        await client`DELETE FROM playlist_ownership`;
+      }
+      if (mode !== 'unowned') {
         await client`INSERT INTO playlist_ownership(playlist_id,user_id,role) SELECT id,'foreign','owner' FROM playlists`;
+      }
       expect((await reimport()).circuits).toEqual({ imported: 0, skipped: 1, failed: 0 });
       expect((await client`SELECT description,color FROM playlists`)[0]).toMatchObject({
         description: 'Original description',
@@ -145,22 +150,27 @@ describe('consolidated circuit reimports', () => {
       });
       expect(await client`SELECT climb_uuid FROM playlist_climbs`).toEqual([{ climb_uuid: 'old-climb' }]);
       expect((await client`SELECT count(*)::int AS count FROM playlists`)[0].count).toBe(1);
-      if (mode === 'foreign-only' || mode === 'unowned')
+      if (mode === 'foreign-only' || mode === 'unowned') {
         expect(
           (await client`SELECT count(*)::int AS count FROM playlist_ownership WHERE user_id='canonical'`)[0].count,
         ).toBe(0);
+      }
     },
   );
   it.each([false, true])('does not recreate a deleted resource (explicit tombstone=%s)', async (tombstone) => {
     await client`DELETE FROM playlists`;
-    if (tombstone)
+    if (tombstone) {
       await client`UPDATE account_consolidation_import_aliases SET canonical_resource_id=NULL,tombstoned=true`;
+    }
     expect((await reimport()).circuits).toEqual({ imported: 0, skipped: 1, failed: 0 });
     expect((await client`SELECT count(*)::int AS count FROM playlists`)[0].count).toBe(0);
   });
   it.each(['board', 'upstream-type'])('refuses a mapped resource with incompatible %s', async (kind) => {
-    if (kind === 'board') await client`UPDATE playlists SET board_type='kilter'`;
-    else await client`UPDATE playlists SET aurora_type='ascents'`;
+    if (kind === 'board') {
+      await client`UPDATE playlists SET board_type='kilter'`;
+    } else {
+      await client`UPDATE playlists SET aurora_type='ascents'`;
+    }
     expect((await reimport()).circuits).toEqual({ imported: 0, skipped: 1, failed: 0 });
     expect((await client`SELECT description FROM playlists`)[0].description).toBe('Original description');
   });
@@ -202,11 +212,21 @@ describe('consolidated circuit reimports', () => {
     'does not overwrite or recreate a mapped draft whose target is %s',
     async (target) => {
       await seedRetainedDraft();
-      if (target === 'deleted') await client`DELETE FROM board_climbs WHERE uuid='retained-draft'`;
-      if (target === 'foreign') await client`UPDATE board_climbs SET user_id='foreign' WHERE uuid='retained-draft'`;
-      if (target === 'board') await client`UPDATE board_climbs SET board_type='kilter' WHERE uuid='retained-draft'`;
-      if (target === 'layout') await client`UPDATE board_climbs SET layout_id=2 WHERE uuid='retained-draft'`;
-      if (target === 'published') await client`UPDATE board_climbs SET is_draft=false WHERE uuid='retained-draft'`;
+      if (target === 'deleted') {
+        await client`DELETE FROM board_climbs WHERE uuid='retained-draft'`;
+      }
+      if (target === 'foreign') {
+        await client`UPDATE board_climbs SET user_id='foreign' WHERE uuid='retained-draft'`;
+      }
+      if (target === 'board') {
+        await client`UPDATE board_climbs SET board_type='kilter' WHERE uuid='retained-draft'`;
+      }
+      if (target === 'layout') {
+        await client`UPDATE board_climbs SET layout_id=2 WHERE uuid='retained-draft'`;
+      }
+      if (target === 'published') {
+        await client`UPDATE board_climbs SET is_draft=false WHERE uuid='retained-draft'`;
+      }
       const before = await client`SELECT * FROM board_climbs ORDER BY uuid`;
       expect((await reimportDraft()).climbs).toEqual({ imported: 0, skipped: 1, failed: 0 });
       expect(await client`SELECT * FROM board_climbs ORDER BY uuid`).toEqual(before);
