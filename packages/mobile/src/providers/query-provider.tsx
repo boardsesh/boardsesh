@@ -6,6 +6,7 @@ import { startConnectivityStore } from '../lib/connectivity/start-connectivity';
 import { shouldRetryQuery } from '../lib/graphql/query-retry';
 import { watchBoardImportCompletion } from '../lib/integrations/board-import-completion';
 import { watchMoonBoardImportCompletion } from '../lib/moonboard-import/moonboard-import-completion';
+import { watchProfileEmailForDeviceTokens } from '../lib/device-token-profile-email';
 import { climbProgressCacheScopeFor } from '../lib/climb-progress-cache-owner';
 import { bindOfflineUserReadRecovery } from '../lib/graphql/offline-user-read-recovery';
 // React Query keys `refetchOnReconnect` / `refetchOnWindowFocus` off a browser's
@@ -119,6 +120,9 @@ export function createQueryClient(): QueryClient {
   watchBoardImportCompletion(queryClient);
   // The MoonBoard import can finish with no screen open; see the module for the once-per-request rule.
   watchMoonBoardImportCompletion(queryClient);
+  // Native only (a no-op on web): the signed-in profile's email names its
+  // device-token entry, so the next password sign-in can send it (#7656).
+  watchProfileEmailForDeviceTokens(queryClient);
   return queryClient;
 }
 
