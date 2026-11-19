@@ -2584,6 +2584,13 @@
       "when": 1796766318681,
       "tag": "0368_account_consolidation",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796766743164,
+      "tag": "0369_account_email_uniqueness",
+      "breakpoints": true
     }
   ]
 }
