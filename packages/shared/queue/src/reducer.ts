@@ -1010,19 +1010,17 @@ function reduceQueue<TSearchParams extends QueueSearchParams>(
       if ((state.nowSlotMode ?? false) === action.payload) {
         return state;
       }
-      // Entering the mode takes a line a restore held for it, while that line
-      // still describes this queue; otherwise it derives the line from the
-      // current climb, and the next FullSync (or restore) brings the server's
-      // or the snapshot's value. Either way the held line is spent.
+      // Never replay a move under different placement rules. Keep pending echo ids.
+      const transition = { ...state, heldHistoryLine: null, unconfirmedMove: null };
       if (!action.payload) {
-        return { ...state, nowSlotMode: false, historyCount: null, heldHistoryLine: null };
+        return { ...transition, nowSlotMode: false, historyCount: null };
       }
+      // Consume a valid restored line on entry, otherwise derive it until FullSync.
       const held = heldHistoryCount(state);
       return {
-        ...state,
+        ...transition,
         nowSlotMode: true,
         historyCount: held === null ? historyLine(state) : payloadLine(state.queue, state.currentClimbQueueItem, held),
-        heldHistoryLine: null,
       };
     }
 

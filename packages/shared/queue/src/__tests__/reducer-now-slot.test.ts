@@ -8,54 +8,12 @@ import { queueReducer, initialState, heldHistoryCount } from '../reducer';
 import { chooseQueueEvent, placeOnWall, reorderAcrossLine } from '../now-slot';
 import { computeQueueStateHashOrdered } from '../state-hash';
 import { legacyQueueReducer } from '../testing';
-import type { ClimbQueueItem, QueueAction, QueueState } from '../types';
-
-function item(uuid: string, climbUuid = `climb-${uuid}`, angle = 40): ClimbQueueItem {
-  return {
-    uuid,
-    climb: {
-      uuid: climbUuid,
-      name: `Climb ${climbUuid}`,
-      frames: 'p1r12',
-      angle,
-      setter_username: 'setter',
-      difficulty: '6a',
-      quality_average: '3',
-      stars: 3,
-      difficulty_error: '0',
-      ascensionist_count: 1,
-      mirrored: false,
-      benchmark_difficulty: null,
-    },
-    addedBy: null,
-    suggested: false,
-  };
-}
-
-const A = item('a');
-const B = item('b');
-const C = item('c');
-const D = item('d');
-const E = item('e');
+import type { ClimbQueueItem, QueueState } from '../types';
+import { A, B, C, D, E, item, openLocally, uuids } from './now-slot-fixtures';
 
 function nowSlotState(overrides: Partial<QueueState> = {}): QueueState {
   const state = queueReducer(initialState({}), { type: 'SET_NOW_SLOT_MODE', payload: true });
   return { ...state, ...overrides };
-}
-
-function uuids(state: { queue: readonly ClimbQueueItem[] }): string[] {
-  return state.queue.map(({ uuid }) => uuid);
-}
-
-function openLocally(
-  state: QueueState,
-  opened: ClimbQueueItem | null,
-  extra: Partial<Extract<QueueAction, { type: 'DELTA_UPDATE_CURRENT_CLIMB' }>['payload']> = {},
-): QueueState {
-  return queueReducer(state, {
-    type: 'DELTA_UPDATE_CURRENT_CLIMB',
-    payload: { item: opened, shouldAddToQueue: true, ...extra },
-  });
 }
 
 function serverCurrentChanged(state: QueueState, current: ClimbQueueItem | null): QueueState {
