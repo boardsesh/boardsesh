@@ -17,3 +17,4 @@ export * from './browser-renewals';
 export * from './provider-security';
 export * from './first-password';
 export * from './password-guess-windows';
+export * from './password-change-evidence';
