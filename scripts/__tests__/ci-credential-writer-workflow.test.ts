@@ -309,6 +309,7 @@ describe('owned credential writer CI boundary', () => {
       'packages/backend/test-results/junit-registration-credential-writer.xml',
       'packages/backend/test-results/junit-password-login-backend.xml',
       'packages/web/test-results/junit-registration-web-consumer.xml',
+      'packages/web/test-results/junit-registration-web-issuer.xml',
     ]);
   });
 
