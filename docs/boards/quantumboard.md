@@ -234,8 +234,11 @@ Open Graph images, and links. Issue-linked TODOs mark the temporary guards.
 ## Layer control and presence
 
 Each player controls one layer; Boardsesh supports four layers and 92 diodes per
-activation. The wire format, write modes, roster transactions and those limits
-are specified in the [Quantum BLE package](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
+activation. Those two limits live on the Quantum capability row as
+`maxActiveWallClimbs` and `maxLightsPerWallClimb`; a `@boardsesh/board-layers`
+test pins them to the Bluetooth protocol's player and diode caps. The wire format,
+write modes and roster transactions are specified in the
+[Quantum BLE package](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
 
 Lighting uses an explicit free color and a device-local player identity. Changing
 color moves the same player. A solo climber has one local player. A shared session
@@ -271,7 +274,12 @@ live preview, frame playback, handoff, and exact-wall rules stay behind the
 corresponding control adapter.
 
 Board-layer presence and overlap filtering are generic capabilities, initially
-enabled for Quantum. Public reports contain sanitized display data and confirmed
+enabled for Quantum. The server, search and the filter sheet turn them on from the
+capability row: `maxActiveWallClimbs` above 1 plus a `maxLightsPerWallClimb` cap.
+A new layered board still needs its own controller adapter to read and report the
+roster, and a geometry binding in `board-layer-catalog.ts` before another phone's
+layer counts as occupied; an unregistered board reports unknown geometry. Public
+reports contain sanitized display data and confirmed
 placement evidence, never controller user credentials. App-authored route IDs can
 survive edits, so current catalog frames do not prove which holds another phone
 physically lit. Recovery preserves that uncertainty instead of guessing.
