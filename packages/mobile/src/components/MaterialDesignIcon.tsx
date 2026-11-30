@@ -1,15 +1,27 @@
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
-import materialDesignIconsFont from '@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf';
-import { useFonts } from 'expo-font';
-import type { ComponentProps } from 'react';
+import { useEffect, useSyncExternalStore, type ComponentProps } from 'react';
+import {
+  isMaterialDesignIconFontReady,
+  loadMaterialDesignIconFont,
+  subscribeToMaterialDesignIconFont,
+} from '../lib/material-design-icon-font';
 
 export type MaterialDesignIconProps = ComponentProps<typeof MaterialDesignIcons>;
 
-const materialDesignIconFonts = { MaterialDesignIcons: materialDesignIconsFont };
+const serverFontReady = () => false;
 
-/** Mount glyphs only after Expo registers the font, including on a cold OTA launch. */
+/** Mount glyphs only after Expo registers the font, including after a successful retry. */
 export function MaterialDesignIcon(props: MaterialDesignIconProps) {
-  const [loaded] = useFonts(materialDesignIconFonts);
+  const loaded = useSyncExternalStore(
+    subscribeToMaterialDesignIconFont,
+    isMaterialDesignIconFontReady,
+    serverFontReady,
+  );
+  useEffect(() => {
+    // The root preload reports registration failures. A new mount may retry,
+    // and shared readiness also restores icons that survived an earlier failure.
+    void loadMaterialDesignIconFont().catch(() => {});
+  }, []);
   // Mounting the pack early starts its separate native asset loader. A failed
   // load leaves persistent icons showing fallback glyphs even if our preload succeeds.
   return loaded ? <MaterialDesignIcons {...props} /> : null;

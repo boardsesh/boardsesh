@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, waitFor } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const nativeFont = vi.hoisted(() => ({
@@ -20,6 +20,7 @@ vi.mock('expo-modules-core', () => ({
   }),
   requireOptionalNativeModule: () => null,
 }));
+vi.mock('@react-native-vector-icons/common', () => ({ setDynamicLoadingErrorCallback: vi.fn() }));
 vi.mock('expo-asset', () => ({
   Asset: class {
     downloaded = true;
@@ -40,13 +41,23 @@ vi.mock('@react-native-vector-icons/material-design-icons', () => ({
 }));
 
 beforeEach(() => {
-  // Reset Expo's module-level loaded-font cache, retaining its real useFonts hook.
+  // Reset shared readiness and Expo's loaded-font cache, retaining its real asset loader.
   vi.resetModules();
   vi.clearAllMocks();
   nativeFont.registered = false;
 });
 
 describe('MaterialDesignIcon font readiness', () => {
+  it('does not register fonts or mount native glyphs during server rendering', async () => {
+    const { renderToString } = await vi.importActual<{ renderToString: (node: ReactNode) => string }>(
+      'react-dom/server',
+    );
+    const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+    expect(renderToString(<MaterialDesignIcon name="home" />)).toBe('');
+    expect(nativeFont.loadAsync).not.toHaveBeenCalled();
+    expect(nativeFont.mountIcon).not.toHaveBeenCalled();
+  });
+
   it('waits for native font registration, then mounts persistent icons with their original props', async () => {
     let finishRegistration!: () => void;
     nativeFont.loadAsync.mockImplementation(
@@ -71,6 +82,74 @@ describe('MaterialDesignIcon font readiness', () => {
     });
     expect(container.querySelector('[data-glyph="home"]')).not.toBeNull();
     expect(nativeFont.mountIcon).toHaveBeenCalledWith(props);
+  });
+
+  it('shares a pending registration between concurrently mounted icons', async () => {
+    let finishRegistration!: () => void;
+    nativeFont.loadAsync.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRegistration = resolve;
+        }),
+    );
+    const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+    const { container } = render(
+      <>
+        <MaterialDesignIcon name="home" />
+        <MaterialDesignIcon name="magnify" />
+      </>,
+    );
+    await waitFor(() => expect(nativeFont.loadAsync).toHaveBeenCalledTimes(1));
+    expect(nativeFont.mountIcon).not.toHaveBeenCalled();
+    await act(async () => {
+      nativeFont.registered = true;
+      finishRegistration();
+    });
+    expect(container.querySelectorAll('[data-glyph]')).toHaveLength(2);
+    expect(nativeFont.loadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores an existing tab when a later icon retries a failed registration', async () => {
+    let finishRetry!: () => void;
+    nativeFont.loadAsync.mockRejectedValueOnce(new Error('Transient font registration failure')).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRetry = resolve;
+        }),
+    );
+    const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+    const existingTab = render(<MaterialDesignIcon name="home" />);
+    await act(async () => {});
+    expect(nativeFont.loadAsync).toHaveBeenCalledTimes(1);
+    expect(nativeFont.mountIcon).not.toHaveBeenCalled();
+
+    const laterIcon = render(<MaterialDesignIcon name="magnify" />);
+    await waitFor(() => expect(nativeFont.loadAsync).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      nativeFont.registered = true;
+      finishRetry();
+    });
+    // The original render stays mounted: no parent rerender or replacement key.
+    expect(existingTab.container.querySelector('[data-glyph="home"]')).not.toBeNull();
+    expect(laterIcon.container.querySelector('[data-glyph="magnify"]')).not.toBeNull();
+  });
+
+  it('restores an existing tab when the root preload succeeds on a later retry', async () => {
+    nativeFont.loadAsync.mockRejectedValueOnce(new Error('Transient registration failure'));
+    const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+    const { container } = render(<MaterialDesignIcon name="home" />);
+    await act(async () => {});
+    expect(nativeFont.mountIcon).not.toHaveBeenCalled();
+
+    nativeFont.loadAsync.mockImplementationOnce(async () => {
+      nativeFont.registered = true;
+    });
+    const { loadRequiredFonts } = await import('../../lib/required-fonts');
+    await act(async () => {
+      await loadRequiredFonts();
+    });
+    expect(nativeFont.loadAsync).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[data-glyph="home"]')).not.toBeNull();
   });
 
   it('never mounts fallback glyphs when native font registration rejects', async () => {

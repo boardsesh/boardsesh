@@ -39,7 +39,11 @@ vi.mock('expo-symbols', () => ({
     }),
 }));
 
-vi.mock('expo-font', () => ({ useFonts: () => [true, null] }));
+vi.mock('../../lib/material-design-icon-font', () => ({
+  isMaterialDesignIconFontReady: () => true,
+  subscribeToMaterialDesignIconFont: () => () => {},
+  loadMaterialDesignIconFont: () => Promise.resolve(),
+}));
 
 vi.mock('@react-native-vector-icons/material-design-icons', () => ({
   MaterialDesignIcons: ({

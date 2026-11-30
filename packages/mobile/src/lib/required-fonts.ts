@@ -1,6 +1,5 @@
-import { loadAsync } from 'expo-font';
 import { setDynamicLoadingErrorCallback } from '@react-native-vector-icons/common';
-import materialDesignIconsFont from '@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf';
+import { loadMaterialDesignIconFont } from './material-design-icon-font';
 
 const reportedFontFamilies = new Set<string>();
 
@@ -17,5 +16,5 @@ export async function loadRequiredFonts(
       onDynamicFontError(error, fontFamily);
     });
   }
-  await loadAsync({ MaterialDesignIcons: materialDesignIconsFont });
+  await loadMaterialDesignIconFont();
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../../src/components/MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 vi.mock('../../../../src/components/AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
@@ -61,6 +62,7 @@ const capturedEditRows = vi.hoisted(() => [] as CapturedPlaylistEditClimbRowProp
 
 // ── React Native ──────────────────────────────────────────────────────────────
 vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
   useWindowDimensions: () => ({ fontScale: 1 }),
   RefreshControl: () => null,
   View: ({

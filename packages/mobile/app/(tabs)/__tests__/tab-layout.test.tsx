@@ -230,7 +230,11 @@ vi.mock('../../../src/components/navigation/MaterialTabBar', () => ({
   MaterialTabBar: () => createElement('nav', { 'data-material-tab-bar': 'true' }),
 }));
 
-vi.mock('expo-font', () => ({ useFonts: () => [cfg.fontsLoaded, null] }));
+vi.mock('../../../src/lib/material-design-icon-font', () => ({
+  isMaterialDesignIconFontReady: () => cfg.fontsLoaded,
+  subscribeToMaterialDesignIconFont: () => () => {},
+  loadMaterialDesignIconFont: () => Promise.resolve(),
+}));
 vi.mock('@react-native-vector-icons/material-design-icons', () => ({
   MaterialDesignIcons: ({ name, color, size }: { name: string; color: string; size: number }) => {
     if (!cfg.fontsLoaded) throw new Error('The icon font is not registered yet');
