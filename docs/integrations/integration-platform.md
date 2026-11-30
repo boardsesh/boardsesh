@@ -2688,10 +2688,11 @@ before milestone 2 opens registration, against the read replica numbers in
 - Every `/v1` and `/api/auth/oauth2` log line carries `clientId` and `requestId`. The
   self-asserted `x-boardsesh-client` header is ignored here; the token says
   who is calling.
-- A per-minute per-app summary, the same shape as `Client Usage Summary` in
-  `services/client-usage.ts`: request count, 4xx/5xx/429 counts, p95.
-  PostHog event `Public API Usage Summary`, no climber ids (backend PostHog
-  events carry no personal data; [analytics-consent.md](../analytics/analytics-consent.md)).
+- Structured logs contain a per-minute per-app summary: request count,
+  4xx/5xx/429 counts, connection-cap refusals, pending-auth address refusals and
+  p95. These operational summaries stay out of PostHog; use logs for routine
+  diagnostics and Sentry for the threshold alerts below
+  ([backend logging](../backend/logging.md#partner-api-diagnostics)).
 - Alert on an app whose error or 429 ratio is far above the others, and on
   the new-connection cap being hit (possible phishing).
 - Alert when the oldest running write transaction is more than 5 minutes old

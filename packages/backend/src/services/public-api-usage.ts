@@ -1,4 +1,3 @@
-import { captureBackendEvent } from './analytics/posthog';
 import { logger } from '../utils/logger';
 
 const FLUSH_INTERVAL_MS = 60_000;
@@ -99,10 +98,6 @@ export function flushPublicApiUsage(): void {
       p95_ms: bucket.requests === 0 ? 0 : LATENCY_BOUNDS_MS[Math.max(0, percentileIndex)],
     };
     logger.info('[public-api-usage] per-minute summary', summary);
-    captureBackendEvent('Public API Usage Summary', {
-      systemDistinctId: 'system:public-api-usage',
-      properties: summary,
-    });
     // A minimum sample prevents one expired token or one retry paging operators.
     if (
       bucket.connectionCapRefusals > 0 ||

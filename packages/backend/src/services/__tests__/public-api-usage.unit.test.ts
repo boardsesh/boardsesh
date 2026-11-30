@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe('gym MCP pending authentication usage counter', () => {
-  it('aggregates refusals in one fixed anonymous MCP summary without per-request analytics events', () => {
+  it('aggregates refusals in one fixed anonymous MCP log summary without analytics events', () => {
     for (let refusal = 0; refusal < 7; refusal += 1) {
       recordGymMcpPendingAuthAddressRefusal();
       recordPublicApiRequest(undefined, 'mcp', 429, 2);
@@ -35,10 +35,7 @@ describe('gym MCP pending authentication usage counter', () => {
       pending_auth_address_refusals: 7,
       p95_ms: 10,
     };
-    expect(fixtures.capture).toHaveBeenCalledExactlyOnceWith('Public API Usage Summary', {
-      systemDistinctId: 'system:public-api-usage',
-      properties: summary,
-    });
+    expect(fixtures.capture).not.toHaveBeenCalled();
     expect(fixtures.log).toHaveBeenCalledExactlyOnceWith('[public-api-usage] per-minute summary', summary);
   });
 
@@ -49,9 +46,9 @@ describe('gym MCP pending authentication usage counter', () => {
     recordPublicApiRequest(undefined, 'api', 429, 2);
     recordPublicApiRequest(undefined, 'oauth', 429, 2);
     flushPublicApiUsage();
-    expect(fixtures.capture).toHaveBeenCalledTimes(4);
-    for (const event of fixtures.capture.mock.calls) {
-      const summary = event[1].properties as Record<string, unknown>;
+    expect(fixtures.log).toHaveBeenCalledTimes(4);
+    for (const [, loggedSummary] of fixtures.log.mock.calls) {
+      const summary = loggedSummary as Record<string, unknown>;
       expect(summary.pending_auth_address_refusals).toBe(
         summary.client_id === '(unauthenticated)' && summary.surface === 'mcp' ? 1 : 0,
       );
@@ -63,10 +60,8 @@ describe('gym MCP pending authentication usage counter', () => {
     flushPublicApiUsage();
     recordPublicApiRequest(undefined, 'mcp', 429, 2);
     flushPublicApiUsage();
-    expect(fixtures.capture.mock.calls.map((event) => event[1].properties.pending_auth_address_refusals)).toEqual([
-      1, 0,
-    ]);
-    expect(fixtures.capture.mock.calls[1]?.[1].properties.rate_limited).toBe(1);
+    expect(fixtures.log.mock.calls.map(([, summary]) => summary.pending_auth_address_refusals)).toEqual([1, 0]);
+    expect(fixtures.log.mock.calls[1]?.[1].rate_limited).toBe(1);
   });
 
   it('preserves the single anonymous MCP bucket even after dynamic app cardinality fills', () => {
@@ -75,8 +70,8 @@ describe('gym MCP pending authentication usage counter', () => {
     recordGymMcpPendingAuthAddressRefusal();
     recordPublicApiRequest(undefined, 'mcp', 429, 2);
     flushPublicApiUsage();
-    expect(fixtures.capture.mock.calls.length).toBeLessThanOrEqual(1004);
-    const summaries = fixtures.capture.mock.calls.map((event) => event[1].properties as Record<string, unknown>);
+    expect(fixtures.log.mock.calls.length).toBeLessThanOrEqual(1004);
+    const summaries = fixtures.log.mock.calls.map(([, summary]) => summary as Record<string, unknown>);
     expect(summaries.filter((summary) => summary.pending_auth_address_refusals !== 0)).toEqual([
       expect.objectContaining({
         client_id: '(unauthenticated)',
