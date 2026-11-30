@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const nativeFont = vi.hoisted(() => ({
   registered: false,
   loadAsync: vi.fn(),
+  downloadAsset: vi.fn(),
   mountIcon: vi.fn(),
 }));
 
@@ -15,7 +16,7 @@ vi.mock('expo-modules-core', () => ({
   CodedError: class extends Error {},
   UnavailabilityError: class extends Error {},
   requireNativeModule: () => ({
-    getLoadedFonts: () => [],
+    getLoadedFonts: () => (nativeFont.registered ? ['MaterialDesignIcons'] : []),
     loadAsync: nativeFont.loadAsync,
   }),
   requireOptionalNativeModule: () => null,
@@ -28,7 +29,9 @@ vi.mock('expo-asset', () => ({
     static fromModule() {
       return new this();
     }
-    async downloadAsync() {}
+    async downloadAsync() {
+      nativeFont.downloadAsset();
+    }
   },
 }));
 vi.mock('@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf', () => ({ default: 7 }));
@@ -48,15 +51,32 @@ beforeEach(() => {
 });
 
 describe('MaterialDesignIcon font readiness', () => {
-  it('does not register fonts or mount native glyphs during server rendering', async () => {
-    const { renderToString } = await vi.importActual<{ renderToString: (node: ReactNode) => string }>(
-      'react-dom/server',
-    );
+  it('renders an embedded glyph immediately without downloading or registering its font', async () => {
+    nativeFont.registered = true;
     const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
-    expect(renderToString(<MaterialDesignIcon name="home" />)).toBe('');
+    const props = { name: 'home' as const, color: '#A78BFA', size: 28, accessible: false };
+    const { container } = render(<MaterialDesignIcon {...props} />);
+
+    expect(container.querySelector('[data-glyph="home"]')).not.toBeNull();
+    expect(nativeFont.mountIcon).toHaveBeenCalledWith(props);
+    expect(nativeFont.downloadAsset).not.toHaveBeenCalled();
     expect(nativeFont.loadAsync).not.toHaveBeenCalled();
-    expect(nativeFont.mountIcon).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])(
+    'does not load or mount glyphs during server rendering with embedded font readiness %s',
+    async (registered) => {
+      nativeFont.registered = registered;
+      const { renderToString } = await vi.importActual<{ renderToString: (node: ReactNode) => string }>(
+        'react-dom/server',
+      );
+      const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+      expect(renderToString(<MaterialDesignIcon name="home" />)).toBe('');
+      expect(nativeFont.downloadAsset).not.toHaveBeenCalled();
+      expect(nativeFont.loadAsync).not.toHaveBeenCalled();
+      expect(nativeFont.mountIcon).not.toHaveBeenCalled();
+    },
+  );
 
   it('waits for native font registration, then mounts persistent icons with their original props', async () => {
     let finishRegistration!: () => void;
@@ -161,5 +181,23 @@ describe('MaterialDesignIcon font readiness', () => {
     expect(nativeFont.loadAsync).toHaveBeenCalledTimes(1);
     expect(nativeFont.mountIcon).not.toHaveBeenCalled();
     expect(container.querySelector('[data-glyph]')).toBeNull();
+  });
+
+  it('restores an existing tab when another loader registers the font after a failed attempt', async () => {
+    nativeFont.loadAsync.mockRejectedValueOnce(new Error('Transient registration failure'));
+    const { MaterialDesignIcon } = await import('../MaterialDesignIcon');
+    const { container } = render(<MaterialDesignIcon name="home" />);
+    await act(async () => {});
+    expect(container.querySelector('[data-glyph]')).toBeNull();
+
+    nativeFont.registered = true;
+    const { loadRequiredFonts } = await import('../../lib/required-fonts');
+    await act(async () => {
+      await loadRequiredFonts();
+    });
+
+    expect(container.querySelector('[data-glyph="home"]')).not.toBeNull();
+    expect(nativeFont.loadAsync).toHaveBeenCalledTimes(1);
+    expect(nativeFont.downloadAsset).toHaveBeenCalledTimes(1);
   });
 });

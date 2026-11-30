@@ -347,7 +347,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.8.0',
+    version: '2.8.2',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
@@ -625,6 +625,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
       'expo-secure-store',
+      // Register core glyphs in the binary so they are ready on offline cold
+      // starts. Expo fingerprints this font's bytes as a native config input.
+      // Keep the icon pack excluded from autolinking: expo-font owns the copy.
+      [
+        'expo-font',
+        {
+          fonts: ['./node_modules/@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf'],
+        },
+      ],
       // Native Sign in with Apple (adds the entitlement alongside usesAppleSignIn).
       'expo-apple-authentication',
       // Native Google Sign-In — only when an iosUrlScheme is resolvable (see above).

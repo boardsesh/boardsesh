@@ -90,10 +90,18 @@ setting. Supply the selected check through the configured icon renderer, disable
 the automatic check, and use a configured app-bar action for the back arrow.
 Keep the shared back icon's right-to-left behavior.
 
-Keep the font pack excluded from native autolinking because this app ships its
-font as an OTA asset. Do not add a native font-copy plugin or a `/static` import
-without reviewing compatibility. `loadRequiredFonts` still preloads the family
-and reports failures through the app's error reporter with `source: icon-font`.
+The `expo-font` config plugin embeds `MaterialDesignIcons.ttf` in iOS and Android
+store builds. Expo recognizes the registered `MaterialDesignIcons` family
+synchronously, so icons can render immediately without an asset download or
+asynchronous registration. Keep the font pack excluded from native autolinking:
+`expo-font` owns the native font copy. Keep the root import rather than `/static`
+so the browser and builds without the embedded font retain the Expo asset fallback.
+`loadRequiredFonts` only preloads an unregistered family and reports failures
+through the app's error reporter with `source: icon-font`.
+
+The plugin's font file is a native fingerprint input, including its bytes. A font
+or glyph-map update must ship in a compatible native build; do not send new glyphs
+to an older runtime whose embedded font does not contain them.
 
 The wrapper's readiness check is required even with the root preload: child
 icon effects can run before that preload finishes. The scoped pack's dynamic

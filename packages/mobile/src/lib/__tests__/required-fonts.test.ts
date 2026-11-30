@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fontLoader = vi.hoisted(() => ({
+  isLoaded: vi.fn().mockReturnValue(false),
   loadAsync: vi.fn().mockResolvedValue(undefined),
   setDynamicLoadingErrorCallback: vi.fn(),
 }));
-vi.mock('expo-font', () => ({ loadAsync: fontLoader.loadAsync }));
+vi.mock('expo-font', () => ({ isLoaded: fontLoader.isLoaded, loadAsync: fontLoader.loadAsync }));
 vi.mock('@react-native-vector-icons/common', () => ({
   setDynamicLoadingErrorCallback: fontLoader.setDynamicLoadingErrorCallback,
 }));
@@ -15,10 +16,18 @@ let loadRequiredFonts: typeof import('../required-fonts').loadRequiredFonts;
 beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
+  fontLoader.isLoaded.mockReturnValue(false);
   ({ loadRequiredFonts } = await import('../required-fonts'));
 });
 
 describe('loadRequiredFonts', () => {
+  it('uses the embedded font without loading its asset again', async () => {
+    fontLoader.isLoaded.mockReturnValue(true);
+    await loadRequiredFonts();
+    expect(fontLoader.isLoaded).toHaveBeenCalledWith('MaterialDesignIcons');
+    expect(fontLoader.loadAsync).not.toHaveBeenCalled();
+  });
+
   it('preloads the scoped pack under its exact font family before first paint', async () => {
     await loadRequiredFonts();
     expect(fontLoader.loadAsync).toHaveBeenCalledExactlyOnceWith({ MaterialDesignIcons: 7 });
