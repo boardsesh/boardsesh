@@ -123,6 +123,13 @@ production-web` by hand. So every population filters on both.
 The internal cohort held one person at the 2026-09-20 audit. Excluding it does
 not prove every test identity is excluded.
 
+Routine backend diagnostics belong in structured logs and Sentry, not PostHog.
+The client-usage, public-API usage and partner-feed health reporters no longer
+send PostHog events. Historical events remain available, but their volume
+measures reporting buckets or health probes, not people or product adoption.
+Client/version operation counts remain in the per-minute logs; threshold
+failures still reach Sentry. See [Backend logging](../backend/logging.md).
+
 ### www page groups
 
 Locale prefixes (`/es`, `/fr`, `/de`) come first where present; strip them

@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { executeFirstRow } from '@boardsesh/db/client';
 import { db, type Database } from '../../db/client';
-import { captureBackendEvent } from '../analytics/posthog';
 import { logger } from '../../utils/logger';
 let lastHorizonAlertAt = 0;
 
@@ -33,7 +32,7 @@ export async function reportPartnerFeedHealth(database: Database = db): Promise<
     oldest_write_seconds: oldestWriteSeconds,
     change_horizon_xid_distance: Number(distance > 0n ? distance : 0n),
   };
-  captureBackendEvent('Public API Feed Health', { systemDistinctId: 'system:public-api-feed', properties: summary });
+  logger.info('[PartnerFeed] feed health', summary);
   if (oldestWriteSeconds > 300 && Date.now() - lastHorizonAlertAt >= 15 * 60_000) {
     lastHorizonAlertAt = Date.now();
     logger.error('[PartnerFeed] Write transaction holds the feed horizon', {

@@ -194,16 +194,31 @@ anonymous-cap rejection and `[rate-limit] rejected` log lines carry it as
 version and transport (`http` from a Yoga plugin, `ws` from the graphql-ws
 per-operation `context` hook). Once a minute each replica logs one
 `[client-usage] per-minute summary` line with the 50 busiest buckets, a
-`droppedBuckets` count and `totalOperations`. In production it also sends one
-`Client Usage Summary` PostHog event per reported bucket (`client_name`,
-`client_version`, `transport`, `operations`). Every event uses the distinctId
-`system:client-usage` and sets `$process_person_profile=false`, so it creates no
-person profile. A minute with no operations emits nothing. The version is client-authored, so the counter map holds at most
+`droppedBuckets` count and `totalOperations`. These operational summaries go
+to structured logs only, not PostHog. A minute with no operations emits
+nothing. The version is client-authored, so the counter map holds at most
 1,000 buckets between flushes; new keys past that fold into a `(overflow)`
 bucket. The counters are per replica: sum across replicas for a fleet total.
 
 Known gap: Live Activity requests made from Swift or Kotlin send no identity,
 so their operations count as `unknown`.
+
+## Partner API diagnostics
+
+`services/public-api-usage.ts` logs `[public-api-usage] per-minute summary`
+for each app and surface, including request counts, 4xx/5xx/429 counts,
+connection-cap refusals, pending-auth address refusals and bounded p95 latency.
+`services/partner-webhooks/feed-health.ts` logs `[PartnerFeed] feed health`
+with the oldest running write's age and the change-log horizon distance.
+Neither routine diagnostic stream sends PostHog events.
+
+The existing alerts remain: high API error or rate-limit ratios,
+connection-cap refusals, and write transactions older than five minutes use
+`logger.error` with an `Error`, so the Sentry transport captures them in
+production. Their 15-minute cooldowns keep repeated failures from flooding
+Sentry. Use structured logs for routine diagnostics and Sentry for these
+actionable failures; business events and aggregate growth snapshots remain in
+PostHog.
 
 ## Out of scope
 
