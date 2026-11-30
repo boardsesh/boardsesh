@@ -1,17 +1,16 @@
 import { useMemo, type ReactNode } from 'react';
-import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
+import { MaterialDesignIcon } from '../components/MaterialDesignIcon';
 import { PaperProvider } from 'react-native-paper';
 import { useTheme } from './theme-provider';
 import { buildPaperTheme } from '../theme/paper-theme';
 
 type PaperIconProps = { name: string; color?: string; size: number };
 
-// Paper and the app share Expo's recommended scoped icon pack and font family.
-// Its internal controls also resolve this package directly, without a Metro alias.
+// Paper and the app wait for the same Expo-managed icon font before mounting glyphs.
 function paperIcon({ name, color, size }: PaperIconProps) {
   return (
-    <MaterialDesignIcons
-      name={name as React.ComponentProps<typeof MaterialDesignIcons>['name']}
+    <MaterialDesignIcon
+      name={name as React.ComponentProps<typeof MaterialDesignIcon>['name']}
       color={color}
       size={size}
     />

@@ -19,6 +19,7 @@ import { Stepper } from '../../Stepper';
 import { SwitchRow } from '../../SwitchRow';
 import { RestLengthPicker } from '../../queue-control/RestLengthPicker';
 import { Text } from '../../Text';
+import { MaterialDesignIcon } from '../../MaterialDesignIcon';
 import { useTheme } from '../../../providers/theme-provider';
 import { createVariantComponent, selectByVariant } from '../../../theme/variants';
 import { hapticSelection } from '../../../lib/haptics';
@@ -71,11 +72,27 @@ type ChipProps = {
 export const Chip = createVariantComponent('Chip', { liquidGlass: ChipGlass, material: ChipMaterial });
 
 function ChipMaterial({ label, selected, onPress, accessibilityLabel, hitSlop, disabled = false }: ChipProps) {
+  const { m3 } = useTheme();
   return (
     <PaperChip
       mode="flat"
       selected={selected}
-      showSelectedCheck
+      // Paper's automatic selected check bypasses its configured icon renderer.
+      showSelectedCheck={false}
+      icon={
+        selected
+          ? ({ size }) => (
+              <MaterialDesignIcon
+                name="check"
+                size={size}
+                color={disabled ? m3.onSurfaceDisabled : m3.onSecondaryContainer}
+                aria-hidden
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            )
+          : undefined
+      }
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={() => {

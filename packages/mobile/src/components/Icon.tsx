@@ -1,4 +1,4 @@
-import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
+import { MaterialDesignIcon } from './MaterialDesignIcon';
 import { SymbolView, type SymbolWeight, type SymbolScale } from 'expo-symbols';
 import { Platform, I18nManager, useWindowDimensions, type ColorValue } from 'react-native';
 import { useBoldText } from '../hooks/use-bold-text';
@@ -79,7 +79,7 @@ export function Icon({
   }
 
   return (
-    <MaterialDesignIcons
+    <MaterialDesignIcon
       name={
         I18nManager.isRTL && (name === 'back' || name === 'chevron.left')
           ? name === 'back'

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 // The filter chip's disabled state: a choice that does not apply (a climb bias
 // signed out) is dimmed, says so to VoiceOver and does nothing when tapped, on
 // both the Liquid Glass pill and the Material Paper chip.

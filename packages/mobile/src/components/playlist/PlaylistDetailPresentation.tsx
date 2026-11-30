@@ -36,6 +36,7 @@ import { selectByVariant } from '../../theme/variants';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { ButtonSurfaceProvider } from '../Button.surface';
+import { MaterialAppbarBackAction } from '../chrome/MaterialAppbarBackAction';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
@@ -639,7 +640,7 @@ export function PlaylistDetailPresentation({
             mode="small"
             style={{ height: NAV_BAR_HEIGHT, backgroundColor: systemColors.secondaryBackground }}
           >
-            <Appbar.BackAction
+            <MaterialAppbarBackAction
               onPress={onBack}
               color={systemColors.label as string}
               rippleColor={withAlpha(accent, 0.16)}

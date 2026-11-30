@@ -1,4 +1,4 @@
-import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
+import { MaterialDesignIcon } from '../MaterialDesignIcon';
 import { memo, useCallback, useMemo, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -26,7 +26,7 @@ import { Text } from '../Text';
  * Material tab bar there, so the phone UI is unchanged.
  */
 
-type MaterialIconName = ComponentProps<typeof MaterialDesignIcons>['name'];
+type MaterialIconName = ComponentProps<typeof MaterialDesignIcon>['name'];
 
 type RailDestination = {
   /** Tab route segment under `(tabs)` — also the active-state key. */
@@ -76,7 +76,7 @@ const RailItem = memo(function RailItem({
       style={styles.item}
     >
       <View style={[styles.indicator, focused ? { backgroundColor: m3.secondaryContainer } : null]}>
-        <MaterialDesignIcons name={glyph} size={RAIL_ICON_SIZE} color={iconColor} />
+        <MaterialDesignIcon name={glyph} size={RAIL_ICON_SIZE} color={iconColor} />
       </View>
       <Text variant="caption2" color={labelColor} numberOfLines={2} style={styles.label}>
         {destination.label}

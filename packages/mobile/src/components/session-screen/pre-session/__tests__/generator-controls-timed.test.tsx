@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 // The timed blocks' fields: their counts with the bounds the player and the
 // partner API need, and their rests on the rest timer's own picker, where a
 // stage rest can be Off (no rest) and an interval cannot.

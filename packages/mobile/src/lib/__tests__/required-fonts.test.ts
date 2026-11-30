@@ -10,10 +10,12 @@ vi.mock('@react-native-vector-icons/common', () => ({
 }));
 vi.mock('@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf', () => ({ default: 7 }));
 
-import { loadRequiredFonts } from '../required-fonts';
+let loadRequiredFonts: typeof import('../required-fonts').loadRequiredFonts;
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
   vi.clearAllMocks();
+  ({ loadRequiredFonts } = await import('../required-fonts'));
 });
 
 describe('loadRequiredFonts', () => {

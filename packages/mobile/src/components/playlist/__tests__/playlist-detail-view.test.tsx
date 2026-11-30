@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
