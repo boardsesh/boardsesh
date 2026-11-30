@@ -17,7 +17,8 @@ vi.mock('../posthog-client', () => ({
   subscribePosthogInitialized: posthogClientMocks.subscribePosthogInitialized,
 }));
 
-vi.mock('@boardsesh/analytics', () => ({
+vi.mock('@boardsesh/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/analytics')>()),
   createAnalytics: () => ({
     track: vi.fn(),
     capture: vi.fn(),

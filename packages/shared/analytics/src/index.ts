@@ -13,6 +13,11 @@ export {
   type CreateAnalyticsOptions,
 } from './create-analytics';
 export {
+  createSessionEventSampler,
+  type AnalyticsEventSampler,
+  type AnalyticsEventSamplingResult,
+} from './event-sampling';
+export {
   reconcileAnalyticsIdentity,
   type AnalyticsIdentityAction,
   type IdentityClient,

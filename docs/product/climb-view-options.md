@@ -478,7 +478,8 @@ player's card back (`forgetPreviewFirstTip`).
 
 - `Wall Control Shown {state, climbUuid}`: `connect` once per player open, `put_on_wall` once per climb per open, only
   while drawn (`use-wall-control-shown.ts`, `isWallControlDrawn`). The iPad pane counts an open as the stretch it
-  shows a climb.
+  shows a climb. Collection is limited to the shared 10% session impression sample; taps remain full-rate.
+  Match exposure/action sessions using the [sampling contract](../analytics/event-sampling.md).
 - `Wall Control Tapped {state, action, control}`: every tap on any view, `control` saying which: `button` (the wall
   button, full width or in a workout's top row), `bulb`, or `mini_bar` (the MiniPlayer's bulb standing in for a
   tablet or open-Duo player's). A tap on Disconnect board logs `{state: 'lit', action: 'disconnect'}`; a tap on
@@ -1096,6 +1097,8 @@ This fixed-angle capture has no Angle action; its three optional actions keep th
 It waits for native layout measurements, excludes loading placeholders, board-mismatch scrims, open sheets and
 MiniPlayer-delegated rows, and captures through the existing analytics-consent gate. Ordinary renders and scroll
 frames do not emit events. A visible climb/layout transition or foreground resume can emit a new exposure.
+Collection is limited to the same deterministic 10% of sessions as `Wall Control Shown`. Action events stay
+full-rate and carry the sample-cohort metadata through the shared capture wrapper.
 
 The exposure and drawer-origin action events carry `player_layout_version: 3`, `player_previous_next`,
 `player_board_control`, `player_tick_size`, and ordered `player_primary_slots` / `player_secondary_actions`.
@@ -1104,7 +1107,9 @@ marks an empty primary position. `player_visible_actions` includes only actions 
 `player_tick_visible` and `player_share_visible` as direct filters. Draft Share placeholders never count.
 
 Compare unique sessions using Share or Tick with unique sessions shown that action in the same layout cohort,
-and report the exposed sample size. Use the drawer-specific source/surface filters so menu and MiniPlayer use
+restrict both sides to the included sampling cohort, and match the SDK session ID and exposure order as
+specified in [Product event sampling](../analytics/event-sampling.md). Report the exposed sample size.
+Use the drawer-specific source/surface filters so menu and MiniPlayer use
 does not inflate button usage. Share still records opening the share flow, not a completed share or a referral.
 The old `Board Connect Tapped` series remains historical connect intent; new wall-button taps carry the layout
 context on `Wall Control Tapped`. Never add those two event counts together.
