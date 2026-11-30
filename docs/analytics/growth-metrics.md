@@ -104,6 +104,12 @@ observations labelled separately.
 
 ## Populations
 
+Mobile samples `Play Drawer Actions Shown` and `Wall Control Shown` at 10% of
+SDK sessions. Product outcomes and growth events keep their existing collection
+rules. Exposure/action comparisons must use the same observed, sampled sessions;
+see [Product event sampling](event-sampling.md) for the metadata, rollout and
+weighting rules. Never compare full-traffic actions to sampled impressions.
+
 A PostHog event says who sent it through two properties: `$lib` (which SDK) and
 `environment` (which build). Neither one is enough alone. `environment =
 production` covers native, www and backend events at once, and two www events

@@ -1,6 +1,6 @@
 import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import type { PostHog } from 'posthog-react-native';
-import { createAnalytics, type GlowFalloffSource } from '@boardsesh/analytics';
+import { createAnalytics, createSessionEventSampler, type GlowFalloffSource } from '@boardsesh/analytics';
 import { resetScreenSessionGate, shouldEmitScreenForSession } from './analytics-screen-session-gate';
 import { getPostHogClient, registerAppSuperProperties } from './posthog-client';
 import { registerConnectivitySuperProperty } from './analytics-connectivity';
@@ -318,6 +318,7 @@ export function subscribePosthogFeatureFlags(onChange: () => void): () => void {
 
 const analytics = createAnalytics(() => (isProductAnalyticsGranted() ? getClient() : null), {
   onDebug: __DEV__ ? (name, properties) => console.info('[analytics]', name, properties ?? {}) : undefined,
+  eventSampler: createSessionEventSampler(() => getClient()?.getSessionId()),
 });
 
 export const { track, capture, setPersonProperties } = analytics;
