@@ -3,9 +3,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { Children, createElement, isValidElement, useEffect, type ReactNode } from 'react';
 
+type MaterialScreenOptions = {
+  lazy?: boolean;
+  href?: string | null;
+  tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode;
+};
+
 const accessoryMounts = vi.hoisted(() => ({ count: 0 }));
 
 const cfg = vi.hoisted(() => ({
+  fontsLoaded: true,
   jsQueueReserve: 0,
   bluetoothConnected: false,
   sessionId: null as string | null,
@@ -49,7 +56,7 @@ const cfg = vi.hoisted(() => ({
   // native-tab-content-inset-store, which the vertical-rail tests publish to.
   windowHeight: 1366,
   windowInsets: { left: 0, right: 0 },
-  materialScreens: [] as Array<{ name: string; options?: { lazy?: boolean; href?: string | null } }>,
+  materialScreens: [] as Array<{ name: string; options?: MaterialScreenOptions }>,
 }));
 
 vi.mock('react-native', () => ({
@@ -206,7 +213,7 @@ vi.mock('expo-router', () => {
         children,
       ),
     {
-      Screen: ({ name, options }: { name: string; options?: { lazy?: boolean } }) => {
+      Screen: ({ name, options }: { name: string; options?: MaterialScreenOptions }) => {
         const screen = { name, options };
         const existingIndex = cfg.materialScreens.findIndex((entry) => entry.name === name);
         if (existingIndex === -1) cfg.materialScreens.push(screen);
@@ -223,8 +230,12 @@ vi.mock('../../../src/components/navigation/MaterialTabBar', () => ({
   MaterialTabBar: () => createElement('nav', { 'data-material-tab-bar': 'true' }),
 }));
 
+vi.mock('expo-font', () => ({ useFonts: () => [cfg.fontsLoaded, null] }));
 vi.mock('@react-native-vector-icons/material-design-icons', () => ({
-  MaterialDesignIcons: () => createElement('span', { 'data-icon': 'mci' }),
+  MaterialDesignIcons: ({ name, color, size }: { name: string; color: string; size: number }) => {
+    if (!cfg.fontsLoaded) throw new Error('The icon font is not registered yet');
+    return createElement('span', { 'data-glyph': name, 'data-color': color, 'data-size': size });
+  },
 }));
 
 vi.mock('expo-router/native-tabs', () => {
@@ -337,6 +348,7 @@ import { setSetting as setLoadedSetting } from '../../../src/settings/hooks';
 describe('TabLayout', () => {
   beforeEach(() => {
     cfg.jsQueueReserve = 0;
+    cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
     cfg.sessionId = null;
     cfg.nativeAccessoryActive = true;
@@ -358,6 +370,47 @@ describe('TabLayout', () => {
     cfg.windowInsets = { left: 0, right: 0 };
     resetNativeTabContentInsetForTests();
     cfg.materialScreens = [];
+  });
+
+  it('keeps every Material tab glyph unmounted until its font is ready, then restores both states', () => {
+    cfg.platformOS = 'android';
+    cfg.variant = 'material';
+    cfg.fontsLoaded = false;
+    render(<TabLayout />);
+    const expectedGlyphs = [
+      ['home', 'home-outline'],
+      ['record-circle', 'record-circle-outline'],
+      ['bookmark-multiple', 'bookmark-multiple-outline'],
+      ['account-circle', 'account-circle-outline'],
+      ['magnify', 'magnify'],
+    ];
+    expect(cfg.materialScreens).toHaveLength(5);
+    const tabIcons = cfg.materialScreens.flatMap((screen) => {
+      const icon = screen.options?.tabBarIcon;
+      expect(icon).toBeTypeOf('function');
+      return [
+        icon!({ focused: true, color: '#A78BFA', size: 28 }),
+        icon!({ focused: false, color: '#C9C2D4', size: 24 }),
+      ];
+    });
+    const icons = render(<>{tabIcons}</>);
+    expect(icons.container.querySelector('[data-glyph]')).toBeNull();
+
+    cfg.fontsLoaded = true;
+    icons.rerender(
+      <>
+        {cfg.materialScreens.flatMap((screen) => [
+          screen.options!.tabBarIcon!({ focused: true, color: '#A78BFA', size: 28 }),
+          screen.options!.tabBarIcon!({ focused: false, color: '#C9C2D4', size: 24 }),
+        ])}
+      </>,
+    );
+    const glyphs = Array.from(icons.container.querySelectorAll('[data-glyph]'));
+    expect(glyphs.map((glyph) => glyph.getAttribute('data-glyph'))).toEqual(expectedGlyphs.flat());
+    for (const [index, glyph] of glyphs.entries()) {
+      expect(glyph.getAttribute('data-color')).toBe(index % 2 === 0 ? '#A78BFA' : '#C9C2D4');
+      expect(glyph.getAttribute('data-size')).toBe(index % 2 === 0 ? '28' : '24');
+    }
   });
 
   it('selects Climbs by default without changing the tab order', () => {

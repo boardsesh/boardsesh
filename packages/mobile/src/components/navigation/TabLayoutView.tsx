@@ -1,4 +1,4 @@
-import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons';
+import { MaterialDesignIcon } from '../MaterialDesignIcon';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { ComponentProps } from 'react';
@@ -11,7 +11,7 @@ import { WALL_COLUMN_WIDTH } from '../../theme/size-class';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 
 type TabIconProps = { focused: boolean; color: ColorValue; size: number };
-type MaterialIconName = ComponentProps<typeof MaterialDesignIcons>['name'];
+type MaterialIconName = ComponentProps<typeof MaterialDesignIcon>['name'];
 
 // Material (MaterialDesignIcons) glyphs for the JS tab bar, mirroring the
 // SF Symbols / md hints used by the native tab bar. Rendered on all platforms in
@@ -19,7 +19,7 @@ type MaterialIconName = ComponentProps<typeof MaterialDesignIcons>['name'];
 const materialTabIcon =
   (active: MaterialIconName, inactive: MaterialIconName) =>
   ({ focused, color, size }: TabIconProps) => (
-    <MaterialDesignIcons name={focused ? active : inactive} color={color} size={size} />
+    <MaterialDesignIcon name={focused ? active : inactive} color={color} size={size} />
   );
 
 // HIG Tab bars: a selected tab shows the filled variant of its SF Symbol, an

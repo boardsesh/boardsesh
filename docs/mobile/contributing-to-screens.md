@@ -80,22 +80,34 @@ Every visible string goes in every locale: en-US, es, fr and de. Catalogs live i
 
 ## Icons
 
-Use Expo's recommended scoped `@react-native-vector-icons/material-design-icons`
-pack through its root import for Material icons. The shared `Icon` component
-selects Expo SF Symbols on iOS and this pack on Android. SwiftUI controls use
-`systemName` or `systemImage`, and native tabs use `expo-router/native-tabs` with
-`sf` names. Use logical `chevron.forward` / `chevron.backward` for navigation so
-arrows mirror in right-to-left layouts. MUI belongs to the web app.
+Use the app-owned `MaterialDesignIcon` wrapper for Material glyphs. It waits for
+Expo's `useFonts` to register the `MaterialDesignIcons` family before mounting the
+scoped `@react-native-vector-icons/material-design-icons` component. The shared
+`Icon` component selects Expo SF Symbols on iOS and this wrapper on Android;
+Material tabs, the tablet rail and Paper controls use the same wrapper.
 
-The root import uses Expo's dynamic font loader. The pack is excluded from
-native autolinking because this app ships its font as an OTA asset; do not add
-a native font-copy plugin or a `/static` import without reviewing compatibility.
-`loadRequiredFonts` preloads the `MaterialDesignIcons` family, and mounting-time
-load failures go to the app's error reporter with `source: icon-font`.
+Keep the font pack excluded from native autolinking because this app ships its
+font as an OTA asset. Do not add a native font-copy plugin or a `/static` import
+without reviewing compatibility. `loadRequiredFonts` still preloads the family
+and reports failures through the app's error reporter with `source: icon-font`.
+
+The wrapper's readiness check is required even with the root preload: child
+icon effects can run before that preload finishes. The scoped pack's dynamic
+loader resolves Android resource names through React Native's image resolver,
+then treats them as download URLs. On an OTA launch that can fail instead of
+using Expo's local asset lookup. It marks loading complete after a failed load,
+so a persistent tab icon can retain a fallback glyph after the root preload
+succeeds. Mounting the icon only after Expo confirms registration avoids that
+loader path. Keep regression coverage for delayed and failed registration.
+
+SwiftUI controls use `systemName` or `systemImage`, and native tabs use
+`expo-router/native-tabs` with `sf` names. Use logical `chevron.forward` /
+`chevron.backward` for navigation so arrows mirror in right-to-left layouts.
+MUI belongs to the web app.
 
 [Expo's icon migration guidance](https://expo.dev/blog/moving-away-from-expo-vector-icons)
-explains the scoped packages and the supported Expo loader. This migration alone
-does not prove that a device-specific missing-icon report is resolved.
+explains the scoped packages and the supported Expo loader. Registration-order
+coverage does not substitute for verification on a reporter's affected device.
 
 ## JS or native
 
