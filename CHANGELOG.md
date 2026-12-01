@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-01
+
+### Fixed
+
+- Tab and climb-action icons appear immediately, even when you start offline. ([#8298](https://github.com/boardsesh/boardsesh/pull/8298))
+
 ## 2026-11-30
 
 ### Fixed

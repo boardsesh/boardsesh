@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-01T00:04:22.860Z",
+  "generatedAt": "2026-12-01T01:47:33.481Z",
   "entries": [
+    {
+      "prNumber": 8298,
+      "category": "fixed",
+      "title": "Tab and climb-action icons appear immediately, even when you start offline.",
+      "mergedAt": "2026-12-01T01:24:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8298"
+    },
     {
       "prNumber": 8291,
       "category": "fixed",
