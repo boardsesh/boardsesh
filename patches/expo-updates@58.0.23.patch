@@ -1,5 +1,5 @@
 diff --git a/utils/build/createManifestForBuildAsync.d.ts b/utils/build/createManifestForBuildAsync.d.ts
-index d0bc958..cf6a18a 100644
+index d0bc958cd9..cf6a18a3c7 100644
 --- a/utils/build/createManifestForBuildAsync.d.ts
 +++ b/utils/build/createManifestForBuildAsync.d.ts
 @@ -1 +1,7 @@
@@ -11,7 +11,7 @@ index d0bc958..cf6a18a 100644
 + */
 +export declare function resolveEmbeddedCommitTime(projectRoot: string, now?: number): number;
 diff --git a/utils/build/createManifestForBuildAsync.js b/utils/build/createManifestForBuildAsync.js
-index 2eb3031..81d72eb 100644
+index 2eb3031e09..81d72eb60c 100644
 --- a/utils/build/createManifestForBuildAsync.js
 +++ b/utils/build/createManifestForBuildAsync.js
 @@ -8,6 +8,11 @@ Object.defineProperty(exports, "createManifestForBuildAsync", {

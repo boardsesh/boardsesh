@@ -61,7 +61,7 @@ export const RULES: readonly NativeDepRule[] = [
   {
     trigger: '@sentry/react-native',
     tools: ['@sentry/cli'],
-    triggerToolResolutionVersions: ['8.24.0', '8.32.0', '8.33.0', '8.35.0'],
+    triggerToolResolutionVersions: ['8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'],
   },
 ];
 

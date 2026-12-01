@@ -153,7 +153,8 @@ so events group in Sentry: `react-query`, `native-auth`, `queue-mutation`,
 
 ### Android unwinder dependency floor
 
-Sentry React Native 8.35.0 includes Android SDK 8.64.0 and native SDK 0.17.6.
+Sentry React Native 8.37.0 includes Android SDK 8.66.0 and Cocoa SDK 9.36.0.
+The Android SDK is above the audited 8.63.0 floor for native unwinder fixes.
 The native SDK catches allocation failures while unwinding a crash and initializes
 the handler thread's exception state before crash handling. Earlier versions could
 abort inside the reporter and replace the original crash with an unwinder failure.
@@ -170,10 +171,12 @@ These native changes require a new store binary. An OTA cannot replace the nativ
 crash handler on an installed binary. The unwinder fix preserves the original
 failure; it does not resolve an application's underlying out-of-memory condition.
 
-Worklets 0.13.1 is a compatible patch for Reanimated 4.7.2 and React Native 0.88.1.
-It is explicitly excluded from Expo's exact 0.13.0 recommendation while the Expo
-58 native patch set stays coordinated. This patch updates Jest package resolution;
-it is not an out-of-memory fix.
+Worklets 0.14.0 pairs with Reanimated 4.8.0; both published compatibility maps
+support React Native 0.88.1. They retain the existing exclusions from Expo's exact
+0.13.0 and 4.7.1 recommendations. Keep the isolated browser runtime on Reanimated
+4.8.0 as well, and rebuild both native binaries before distributing this runtime.
+The earlier 0.13.1 patch only updated Jest resolution; these upgrades do not claim
+to fix an application's out-of-memory condition.
 
 ### Symbol uploads
 
