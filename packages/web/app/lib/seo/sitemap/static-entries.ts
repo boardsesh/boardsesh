@@ -1,6 +1,6 @@
 import { developerDocsIndexable } from '@/app/lib/developer-apps/docs-access';
 import type { SitemapItem } from './entries';
-import { GUIDE_SLUGS } from '@/app/developers/guide-documents';
+import { GUIDE_SLUGS } from '@boardsesh/developer-docs';
 
 /**
  * Hardcoded dates are the page's last meaningful copy edit. We don't track that

@@ -1,7 +1,12 @@
 import { getServerTranslationForLocale } from '@/app/lib/i18n/server';
 import { getDeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
-import { EXAMPLE_URL, GUIDE_SLUGS } from '../developers/guide-documents';
-import { OPENAPI_URL } from '../developers/developers-docs-samples';
+import {
+  EXAMPLE_URL,
+  GUIDE_SLUGS,
+  OPENAPI_URL,
+  EARLY_ACCESS_LIVE_CLIMBERS,
+  EARLY_ACCESS_NEW_PER_DAY,
+} from '@boardsesh/developer-docs';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +31,7 @@ export async function GET(): Promise<Response> {
     'Start at https://www.boardsesh.com/developers. Register at https://www.boardsesh.com/developers/apps.',
     'API: https://api.boardsesh.com. OAuth issuer: https://api.boardsesh.com/api/auth. Resource: https://api.boardsesh.com/v1.',
     'Discovery: https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth.',
-    'Defaults: 25 active climbers and 20 new connections per app per rolling 24 hours. Use only documented scopes.',
+    `Defaults: ${EARLY_ACCESS_LIVE_CLIMBERS} active climbers and ${EARLY_ACCESS_NEW_PER_DAY} new connections per app per rolling 24 hours. Use only documented scopes.`,
     '',
     '## Guides',
     '',

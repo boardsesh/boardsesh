@@ -9,7 +9,6 @@ import { getServerTranslation } from '@/app/lib/i18n/server';
 import { getDeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
 import { NOINDEX_FOLLOW_ROBOTS, createNoIndexMetadata, createPageMetadata } from '@/app/lib/seo/metadata';
 import DocsCodeBlock from '@/app/developers/docs-code-block';
-import { GUIDE_SLUGS } from '@/app/developers/guide-documents';
 import {
   API_PER_APP,
   API_PER_CLIMBER,
@@ -19,6 +18,7 @@ import {
   EARLY_ACCESS_LIVE_CLIMBERS,
   EARLY_ACCESS_NEW_PER_DAY,
   ERRORS,
+  GUIDE_SLUGS,
   OPENAPI_URL,
   REDIRECT_URIS_PER_APP,
   REFRESH_PER_CLIMBER,
@@ -29,7 +29,7 @@ import {
   TOKEN_EXCHANGE_PER_APP_AND_IP,
   TOKEN_RESPONSE_SAMPLE,
   TOKEN_SAMPLE,
-} from '@/app/developers/developers-docs-samples';
+} from '@boardsesh/developer-docs';
 
 // The page's state comes from PARTNER_OAUTH_MODE at request time, so it must
 // not be prerendered with the mode the build happened to see.

@@ -1,5 +1,7 @@
 'use client';
 
+import { APPS_PER_DEVELOPER, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY } from '@boardsesh/developer-docs';
+
 import React, { useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -43,11 +45,6 @@ import AppFormDialog from './app-form-dialog';
 import ConfirmActionDialog from './confirm-action-dialog';
 import SecretDialog, { type RevealedCredentials } from './secret-dialog';
 import SignInAgainDialog from './sign-in-again-dialog';
-
-/** Decision 22's launch caps and the per-developer cap, as the backend applies them. */
-const APPS_PER_DEVELOPER = 10;
-const LAUNCH_ACTIVE_CONNECTIONS = 25;
-const LAUNCH_NEW_CONNECTIONS_PER_DAY = 20;
 
 type FormTarget = { kind: 'create' } | { kind: 'edit'; app: OAuthClient };
 type PendingAction = { kind: 'rotate' | 'delete'; app: OAuthClient };
@@ -333,8 +330,8 @@ export default function DeveloperAppsContent() {
         <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 18rem' }}>
           {t('page.limits', {
             apps: APPS_PER_DEVELOPER,
-            connections: LAUNCH_ACTIVE_CONNECTIONS,
-            perDay: LAUNCH_NEW_CONNECTIONS_PER_DAY,
+            connections: EARLY_ACCESS_LIVE_CLIMBERS,
+            perDay: EARLY_ACCESS_NEW_PER_DAY,
           })}
         </Typography>
         {apps && apps.length > 0 ? (

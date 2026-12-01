@@ -10,8 +10,14 @@ import { getDeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
 import { NOINDEX_FOLLOW_ROBOTS, createNoIndexMetadata, createPageMetadata } from '@/app/lib/seo/metadata';
 import { PUBLIC_API_CHANGELOG, generatePublicApiDocument } from '@boardsesh/public-api';
 import DocsCodeBlock from './docs-code-block';
-import { EXAMPLE_URL, GUIDE_SECTIONS, GUIDE_SLUGS, guideCode, type GuideSlug } from './guide-documents';
-import { OPENAPI_URL } from './developers-docs-samples';
+import {
+  EXAMPLE_URL,
+  GUIDE_SECTIONS,
+  GUIDE_SLUGS,
+  OPENAPI_URL,
+  guideCode,
+  type GuideSlug,
+} from '@boardsesh/developer-docs';
 import PartnerApiReference from './partner-api-reference';
 
 export async function guideMetadata(slug: GuideSlug): Promise<Metadata> {

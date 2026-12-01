@@ -1588,6 +1588,15 @@ importers:
         specifier: ~7.0.2
         version: 7.0.2
 
+  packages/shared/developer-docs:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.5
+        version: 25.9.5
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/shared/directory-moderation:
     dependencies:
       '@boardsesh/board-config':
@@ -2158,6 +2167,9 @@ importers:
       '@boardsesh/db':
         specifier: workspace:*
         version: link:../db
+      '@boardsesh/developer-docs':
+        specifier: workspace:*
+        version: link:../shared/developer-docs
       '@boardsesh/directory-moderation':
         specifier: workspace:*
         version: link:../shared/directory-moderation

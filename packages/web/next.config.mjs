@@ -407,6 +407,7 @@ const nextConfig = {
   // Transpile internal monorepo packages from TypeScript source
   // This eliminates the need to pre-build packages before running the web app
   transpilePackages: [
+    '@boardsesh/developer-docs',
     '@boardsesh/store-links',
     '@boardsesh/auth-protocol',
     '@boardsesh/text-redaction',

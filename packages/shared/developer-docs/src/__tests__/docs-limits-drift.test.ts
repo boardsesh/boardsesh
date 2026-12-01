@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import * as page from '../developers-docs-samples';
+import * as page from '../samples';
 
 // The page states numbers the backend owns, and none of them lives in a package
 // the web may import. Reading the backend source here (never importing it into

@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
-import { EXAMPLE_URL, GUIDE_SLUGS, guideDocument, MOCK_COMMAND } from '../guide-documents';
+import { EXAMPLE_URL, GUIDE_SLUGS, MOCK_COMMAND } from '@boardsesh/developer-docs';
+import { guideDocument } from '../guide-documents';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/app/lib/i18n/server', () => ({

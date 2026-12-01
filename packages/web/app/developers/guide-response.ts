@@ -1,6 +1,7 @@
 import { getServerTranslationForLocale } from '@/app/lib/i18n/server';
 import { getDeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
-import { guideDocument, type GuideSlug } from './guide-documents';
+import type { GuideSlug } from '@boardsesh/developer-docs';
+import { guideDocument } from './guide-documents';
 
 /** Machine clients get English canonical docs without cookies or client rendering. */
 export async function guideMarkdownResponse(slug: GuideSlug): Promise<Response> {
