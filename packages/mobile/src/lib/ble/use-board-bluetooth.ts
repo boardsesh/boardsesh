@@ -2796,7 +2796,9 @@ export function useBoardBluetooth({
       }
 
       const adapter = createBluetoothAdapter(
-        devicePicker,
+        // Adoption does not open a picker. Keep the adapter's optional abort
+        // signal separate from the UI picker's evidence getter if it does.
+        (subscribe, targetSearch) => devicePicker(subscribe, targetSearch),
         scanFamilyForBoard(boardName),
         adapterOptionsForBoard(boardName),
       );

@@ -1,5 +1,7 @@
 # Bluetooth controller evidence
 
+[Boards and hardware](README.md)
+
 Issue #7950 investigates MoonBoard's documented twelve-digit controller
 identifier. Its actual encoding remains unverified. The instrumentation also
 collects evidence for other supported climbing-board families.

@@ -28,6 +28,7 @@ a production rollout or a physical-device result.
 | [Rogue Fitness Timer — Bluetooth LE Protocol Spec](ROGUE_TIMER_BLE_SPEC.md) | `ROGUE_TIMER_BLE_SPEC.md` |
 | [Woods Board Bluetooth Protocol Specification](WOODS_BLUETOOTH_PROTOCOL_SPEC.md) | `WOODS_BLUETOOTH_PROTOCOL_SPEC.md` |
 | [Board connection holder — "who's connected / writing to the wall"](board-connection-holder.md) | `board-connection-holder.md` |
+| [Bluetooth controller evidence](bluetooth-controller-evidence.md) | `bluetooth-controller-evidence.md` |
 | [Board identity repair](board-identity-repair.md) | `board-identity-repair.md` |
 | [Board merge tombstones and serial-board dedupe](board-merge-tombstones.md) | `board-merge-tombstones.md` |
 | [Embedded Architecture](embedded-architecture.md) | `embedded-architecture.md` |
