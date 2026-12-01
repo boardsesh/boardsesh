@@ -609,7 +609,7 @@
   },
   {
     "name": "@expo/cli",
-    "version": "58.1.21",
+    "version": "58.1.22",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -625,7 +625,7 @@
   },
   {
     "name": "@expo/config",
-    "version": "58.0.12",
+    "version": "58.0.13",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -641,7 +641,7 @@
   },
   {
     "name": "@expo/config-plugins",
-    "version": "58.0.13",
+    "version": "58.0.14",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -689,7 +689,7 @@
   },
   {
     "name": "@expo/fingerprint",
-    "version": "0.21.10",
+    "version": "0.22.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -705,7 +705,7 @@
   },
   {
     "name": "@expo/inline-modules",
-    "version": "0.2.10",
+    "version": "0.2.11",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -721,7 +721,7 @@
   },
   {
     "name": "@expo/local-build-cache-provider",
-    "version": "58.0.12",
+    "version": "58.0.13",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -753,7 +753,7 @@
   },
   {
     "name": "@expo/metro-config",
-    "version": "58.0.23",
+    "version": "58.0.24",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -761,7 +761,7 @@
   },
   {
     "name": "@expo/metro-file-map",
-    "version": "58.0.6",
+    "version": "58.0.7",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -801,14 +801,6 @@
   },
   {
     "name": "@expo/plist",
-    "version": "0.10.1",
-    "license": "MIT",
-    "repository": "https://github.com/expo/expo",
-    "publisher": null,
-    "licenseText": "The MIT License (MIT)\n\nCopyright (c) 2015-present 650 Industries, Inc. (aka Expo)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
-  },
-  {
-    "name": "@expo/plist",
     "version": "0.10.2",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
@@ -817,19 +809,11 @@
   },
   {
     "name": "@expo/prebuild-config",
-    "version": "58.0.20",
+    "version": "58.0.21",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
     "licenseText": "The MIT License (MIT)\n\nCopyright (c) 2015-present 650 Industries, Inc. (aka Expo)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
-  },
-  {
-    "name": "@expo/require-utils",
-    "version": "58.0.5",
-    "license": "MIT",
-    "repository": "https://github.com/expo/expo",
-    "publisher": null,
-    "licenseText": "The MIT License (MIT)\n\nCopyright (c) 2025-present 650 Industries, Inc. (aka Expo)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
   },
   {
     "name": "@expo/require-utils",
@@ -841,7 +825,7 @@
   },
   {
     "name": "@expo/router-server",
-    "version": "58.0.23",
+    "version": "58.0.24",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -881,7 +865,7 @@
   },
   {
     "name": "@expo/ui",
-    "version": "58.0.29",
+    "version": "58.0.30",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -1377,7 +1361,7 @@
   },
   {
     "name": "@sentry/expo-upload-sourcemaps",
-    "version": "8.35.0",
+    "version": "8.37.0",
     "license": "MIT",
     "repository": "https://github.com/getsentry/sentry-react-native",
     "publisher": "Sentry",
@@ -1401,7 +1385,7 @@
   },
   {
     "name": "@sentry/react-native",
-    "version": "8.35.0",
+    "version": "8.37.0",
     "license": "MIT",
     "repository": "https://github.com/getsentry/sentry-react-native",
     "publisher": "Sentry",
@@ -1769,7 +1753,7 @@
   },
   {
     "name": "agent-cli-detector",
-    "version": "0.1.7",
+    "version": "0.1.8",
     "license": "MIT",
     "repository": "https://github.com/expo/agent-cli-detector",
     "publisher": null,
@@ -1953,7 +1937,7 @@
   },
   {
     "name": "babel-preset-expo",
-    "version": "58.0.26",
+    "version": "58.0.27",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -2665,7 +2649,7 @@
   },
   {
     "name": "expo",
-    "version": "58.0.26",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -2673,7 +2657,7 @@
   },
   {
     "name": "expo-app-metrics",
-    "version": "58.0.15",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2737,7 +2721,7 @@
   },
   {
     "name": "expo-crypto",
-    "version": "58.0.8",
+    "version": "58.0.9",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2745,7 +2729,7 @@
   },
   {
     "name": "expo-dev-client",
-    "version": "58.0.21",
+    "version": "58.0.22",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2753,7 +2737,7 @@
   },
   {
     "name": "expo-dev-launcher",
-    "version": "58.0.21",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2801,7 +2785,7 @@
   },
   {
     "name": "expo-file-system",
-    "version": "58.0.14",
+    "version": "58.0.15",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2817,7 +2801,7 @@
   },
   {
     "name": "expo-glass-effect",
-    "version": "58.0.5",
+    "version": "58.0.6",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2833,7 +2817,7 @@
   },
   {
     "name": "expo-image",
-    "version": "58.0.18",
+    "version": "58.0.19",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2905,7 +2889,7 @@
   },
   {
     "name": "expo-location",
-    "version": "58.0.22",
+    "version": "58.0.23",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2945,7 +2929,7 @@
   },
   {
     "name": "expo-modules-core",
-    "version": "58.1.0",
+    "version": "58.2.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2953,7 +2937,7 @@
   },
   {
     "name": "expo-modules-jsi",
-    "version": "58.0.23",
+    "version": "58.0.24",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2969,7 +2953,7 @@
   },
   {
     "name": "expo-notifications",
-    "version": "58.1.9",
+    "version": "58.1.10",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2977,7 +2961,7 @@
   },
   {
     "name": "expo-observe",
-    "version": "58.0.19",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2985,7 +2969,7 @@
   },
   {
     "name": "expo-router",
-    "version": "58.0.32",
+    "version": "58.0.33",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -3017,7 +3001,7 @@
   },
   {
     "name": "expo-sharing",
-    "version": "58.0.23",
+    "version": "58.0.24",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -3025,7 +3009,7 @@
   },
   {
     "name": "expo-splash-screen",
-    "version": "58.0.14",
+    "version": "58.0.15",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -3073,7 +3057,7 @@
   },
   {
     "name": "expo-updates",
-    "version": "58.0.22",
+    "version": "58.0.23",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -3734,14 +3718,6 @@
     "repository": "https://github.com/Rich-Harris/magic-string",
     "publisher": "Rich Harris",
     "licenseText": "Copyright 2018 Rich Harris\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
-  },
-  {
-    "name": "makeerror",
-    "version": "1.0.12",
-    "license": "BSD-3-Clause",
-    "repository": "https://github.com/daaku/nodejs-makeerror",
-    "publisher": "Naitik Shah",
-    "licenseText": "BSD License\n\nCopyright (c) 2014, Naitik Shah. All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n * Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n * Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\n * Neither the name Naitik Shah nor the names of its contributors may be used to\n   endorse or promote products derived from this software without specific\n   prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
   },
   {
     "name": "mdn-data",
@@ -4585,7 +4561,7 @@
   },
   {
     "name": "react-native-qrcode-svg",
-    "version": "6.3.54",
+    "version": "6.3.56",
     "license": "MIT",
     "repository": "https://github.com/Expensify/react-native-qrcode-svg",
     "publisher": "Expensify",
@@ -4593,7 +4569,7 @@
   },
   {
     "name": "react-native-reanimated",
-    "version": "4.7.2",
+    "version": "4.8.0",
     "license": "MIT",
     "repository": "https://github.com/software-mansion/react-native-reanimated",
     "publisher": "Krzysztof Magiera",
@@ -4625,7 +4601,7 @@
   },
   {
     "name": "react-native-worklets",
-    "version": "0.13.1",
+    "version": "0.14.0",
     "license": "MIT",
     "repository": "https://github.com/software-mansion/react-native-reanimated",
     "publisher": null,
@@ -5144,14 +5120,6 @@
     "licenseText": "MIT License\n\nCopyright (c) 2024 Madeline Gurriarán\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
   },
   {
-    "name": "tmpl",
-    "version": "1.0.5",
-    "license": "BSD-3-Clause",
-    "repository": "https://github.com/daaku/nodejs-tmpl",
-    "publisher": "Naitik Shah",
-    "licenseText": "BSD License\n\nCopyright (c) 2014, Naitik Shah. All rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification,\nare permitted provided that the following conditions are met:\n\n * Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n * Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\n * Neither the name Naitik Shah nor the names of its contributors may be used to\n   endorse or promote products derived from this software without specific\n   prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND\nANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\nWARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR\nANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;\nLOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON\nANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\nSOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
-  },
-  {
     "name": "to-regex-range",
     "version": "5.0.1",
     "license": "MIT",
@@ -5334,14 +5302,6 @@
     "repository": "https://github.com/Rich-Harris/vlq",
     "publisher": "Rich Harris",
     "licenseText": "Copyright (c) 2017 [these people](https://github.com/Rich-Harris/vlq/graphs/contributors)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
-  },
-  {
-    "name": "walker",
-    "version": "1.0.8",
-    "license": "Apache-2.0",
-    "repository": "https://github.com/daaku/nodejs-walker",
-    "publisher": "Naitik Shah",
-    "licenseText": "Copyright 2013 Naitik Shah\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n  http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License."
   },
   {
     "name": "warn-once",
