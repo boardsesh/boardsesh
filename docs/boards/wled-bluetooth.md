@@ -79,10 +79,18 @@ password; both are prefilled with WLED's defaults.
      Android 9 and older are not supported: the screen tells the owner to join
      `WLED-AP` by hand, open `4.3.2.1` and put WLED on a Wi-Fi network instead.
    - **iOS** shows "Boardsesh wants to join Wi-Fi network WLED-AP" from
-     `NEHotspotConfiguration` (`joinOnce`). iOS cannot bind requests to one
-     network, so the join only counts once a Wi-Fi interface has an address on
-     `4.3.2.0/24`. Then `4.3.2.1` is on the local subnet and never reached over
-     mobile data.
+     `NEHotspotConfiguration` (`joinOnce`). The join only counts once a Wi-Fi
+     interface has an address on `4.3.2.0/24`. iOS cannot bind `fetch` or an
+     upload task to one network, so every request to `4.3.2.1` (reads, settings
+     writes and the firmware upload) goes through the wifi-join module's own
+     HTTP/1.1 client on Network.framework instead: Wi-Fi only, cellular
+     prohibited, and the connection's local endpoint bound to the phone's own
+     `4.3.2.x` address. If the hotspot drops between a check and a request, that
+     address is gone and the request fails; it cannot leave over mobile data or
+     another Wi-Fi network. Leaving the hotspot cancels requests in flight. An iOS
+     binary without this transport refuses hotspot requests rather than fall back
+     to `fetch`. Android binds the whole process to the hotspot network, so its
+     requests already stay on it.
    `4.3.2.1` is a public internet address, so every installer request to it is
    refused unless the phone is on the hotspot at that moment.
 3. **Inspect, back up, upload, restart, check** run unchanged against
