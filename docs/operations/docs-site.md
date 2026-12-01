@@ -83,6 +83,9 @@ Publish and verify help, developer HTML, Markdown and API reference pages before
 merging the mobile or www cut-over. Keep cross-origin www redirects temporary
 (307) for **14 days after their production deployment**. Record that deployment
 date in the cleanup PR; only then may the prepared permanence change merge.
+Only explicit locale-prefixed URLs become permanent (308) after that soak.
+Unprefixed URLs, including cookie-selected languages and the English fallback,
+stay temporary (307) so changing or clearing the language preference takes effect.
 Do not remove an existing www page before its matching docs page is live.
 
 Add the docs property to Search Console after the public content deployment.

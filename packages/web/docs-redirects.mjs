@@ -5,10 +5,10 @@ import {
   buildDocsUrl,
 } from '../shared/docs-links/src/index.mjs';
 
-// Keep this false for 14 days after the cut-over deployment. The cleanup PR
-// records the date and makes only explicit locale-prefixed URLs permanent after
-// checking for 404s. Unprefixed language negotiation always stays temporary.
-export const DOCS_REDIRECTS_PERMANENT = false;
+// Merge this cleanup only after 14 days from the cut-over deployment and its
+// 404 checks. Only URL-prefixed routes become permanent; language negotiation
+// must remain temporary so changed or cleared cookies take effect.
+export const DOCS_REDIRECTS_PERMANENT = true;
 
 function destinationForPath(pathname, locale) {
   // Agent documents remain English-only, just as they were on www.

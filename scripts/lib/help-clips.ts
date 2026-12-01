@@ -13,14 +13,14 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const HELP_CLIP_RAW_DIR = resolve(REPO_ROOT, '.boardsesh/help-clips/raw');
 
 /** Shipped video pair, one `<name>.mp4` + `<name>.webm` per clip. */
-export const HELP_CLIP_VIDEO_DIR = resolve(REPO_ROOT, 'packages/web/public/videos/help');
+export const HELP_CLIP_VIDEO_DIR = resolve(REPO_ROOT, 'packages/docs/media/videos/help');
 
 /**
  * Poster frames. They live under `images/` rather than beside the videos so the
  * static-asset catalog's existing webp walk picks them up with no special case,
  * and so a poster is served by the same image pipeline as a help still.
  */
-export const HELP_CLIP_POSTER_DIR = resolve(REPO_ROOT, 'packages/web/public/images/help/clips');
+export const HELP_CLIP_POSTER_DIR = resolve(REPO_ROOT, 'packages/docs/media/images/help/clips');
 
 /**
  * ffmpeg and ffprobe, wherever this machine keeps them. `FFMPEG_BIN` /

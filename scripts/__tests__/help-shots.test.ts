@@ -8,6 +8,7 @@ import {
   HELP_SHOTS,
   helpCaptureName,
   helpShotAsset,
+  helpShotOutputPath,
   parseHelpShotArgs,
   resolveHelpShotSet,
 } from '../lib/help-shots';
@@ -32,6 +33,12 @@ vi.mock('node:fs', () => ({
 vi.mock('../lib/dev-object-store', () => ({ createDevObjectPublisher: () => storage.upload }));
 
 const captureDir = '/captures';
+
+it('writes help stills into docs while keeping shared marketing captures in www', () => {
+  expect(helpShotOutputPath('preview')).toMatch(/packages\/docs\/media\/images\/help\/preview\.webp$/);
+  expect(helpShotOutputPath('logbook')).toMatch(/packages\/web\/public\/images\/help\/logbook\.webp$/);
+  expect(helpShotOutputPath('live-sessions')).toMatch(/packages\/web\/public\/images\/help\/live-sessions\.webp$/);
+});
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const existing = {
   '01-discover': { url: 'https://dev.example/old-discover', sha256: 'old', bytes: 8 },

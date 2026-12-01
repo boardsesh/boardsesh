@@ -14,8 +14,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const STAGE_DIR = resolve(REPO_ROOT, 'marketing/spray-walkthrough');
 const RAW_DIR = resolve(REPO_ROOT, '.boardsesh/help-clips/raw');
 const WORK_DIR = resolve(REPO_ROOT, '.boardsesh/spray-walkthrough');
-const VIDEO_DIR = resolve(REPO_ROOT, 'packages/web/public/videos/help');
-const POSTER_DIR = resolve(REPO_ROOT, 'packages/web/public/images/help/clips');
+const VIDEO_DIR = resolve(REPO_ROOT, 'packages/docs/media/videos/help');
+const POSTER_DIR = resolve(REPO_ROOT, 'packages/docs/media/images/help/clips');
 const NAME = 'spray-walls-walkthrough';
 
 const FPS = 30;

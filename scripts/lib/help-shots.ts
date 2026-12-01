@@ -23,7 +23,7 @@ export const HELP_SHOT_MANIFEST_PATH = resolve(REPO_ROOT, 'docs/marketing/help-s
 /** Human-readable twin of the manifest — the table a PR reviewer clicks through. */
 export const HELP_SHOT_INDEX_PATH = resolve(REPO_ROOT, 'docs/marketing/help-screenshots.md');
 /** Where `help:convert-shots` writes the webp assets the help page actually ships. */
-export const HELP_WEBP_DIR = resolve(REPO_ROOT, 'packages/web/public/images/help');
+export const HELP_WEBP_DIR = resolve(REPO_ROOT, 'packages/docs/media/images/help');
 
 /**
  * The capture → shipped-asset mapping, in Maestro capture order. This is the
@@ -57,6 +57,16 @@ export const HELP_SHOTS = [
   { capture: '12-preview', asset: 'preview' },
   { capture: '15-board-lighting', asset: 'board-lighting' },
 ] as const;
+
+/** Marketing still uses these captures; all help-only stills belong to docs. */
+const SHARED_HELP_SHOTS = new Set(['logbook', 'live-sessions']);
+
+export function helpShotOutputPath(asset: string): string {
+  const directory = SHARED_HELP_SHOTS.has(asset)
+    ? resolve(REPO_ROOT, 'packages/web/public/images/help')
+    : HELP_WEBP_DIR;
+  return resolve(directory, `${asset}.webp`);
+}
 
 /** Sharp settings are fixed by prior art — see docs/design/marketing-campaign-assets.md. */
 export const HELP_WEBP_RESIZE = { height: 1600, withoutEnlargement: true } as const;
@@ -209,8 +219,9 @@ function renderIndex(links: Record<string, HelpShotLink>): string {
     'objects are retained, and content-hashed keys keep shared links stable.',
     '',
     '`vp run help:convert-shots` turns the same directory into',
-    '`packages/web/public/images/help/<name>.webp`. It requires the complete set and',
-    'names every absent capture rather than shipping a short one.',
+    '`packages/docs/media/images/help/<name>.webp`. Shared `logbook.webp` and',
+    '`live-sessions.webp` stay in www. It requires the complete set and names every',
+    'absent capture rather than shipping a short one.',
     '',
     'Gestures a still cannot teach — a long press, a swipe, a drag across the board —',
     'ship as short silent screen recordings instead, through a separate pipeline:',

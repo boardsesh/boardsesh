@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -143,6 +143,31 @@ function createFixtureRepo(files: readonly string[]): string {
 }
 
 describe('static asset discovery', () => {
+  it('keeps an immutable key when help media moves from www to docs', () => {
+    const repoRoot = createFixtureRepo(['packages/web/public/images/help/preview.webp']);
+    const original = discoverStaticAssetSources(repoRoot).find(
+      (source) => source.logicalPath === '/images/help/preview.webp',
+    )!;
+    const originalBytes = readFileSync(join(repoRoot, original.sourcePath));
+    const before = createStaticAssetRecord(original, originalBytes);
+    const destination = join(repoRoot, 'packages/docs/media/images/help/preview.webp');
+    mkdirSync(join(destination, '..'), { recursive: true });
+    renameSync(join(repoRoot, original.sourcePath), destination);
+    const moved = discoverStaticAssetSources(repoRoot).find((source) => source.logicalPath === original.logicalPath)!;
+    expect(moved.sourcePath).toBe('packages/docs/media/images/help/preview.webp');
+    expect(createStaticAssetRecord(moved, readFileSync(destination))).toEqual(before);
+  });
+
+  it('refuses duplicate logical media paths across www and docs', () => {
+    const repoRoot = createFixtureRepo([
+      'packages/web/public/images/help/logbook.webp',
+      'packages/docs/media/images/help/logbook.webp',
+    ]);
+    expect(() => discoverStaticAssetSources(repoRoot)).toThrow(
+      'Duplicate static asset path: /images/help/logbook.webp',
+    );
+  });
+
   it('catalogs both encodings of a help clip alongside its poster', () => {
     const repoRoot = createFixtureRepo([
       'packages/web/public/images/help/clips/hold-filter-paint.webp',

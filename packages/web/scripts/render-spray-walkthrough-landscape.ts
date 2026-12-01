@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const workDir = resolve(root, '.boardsesh/spray-walkthrough/landscape');
-const source = resolve(root, 'packages/web/public/videos/help/spray-walls-walkthrough.mp4');
+const source = resolve(root, 'packages/docs/media/videos/help/spray-walls-walkthrough.mp4');
 const photo = resolve(root, 'marketing/spray-walkthrough/wall-photo.jpg');
-const mp4 = resolve(root, 'packages/web/public/videos/help/spray-walls-walkthrough-landscape.mp4');
-const webm = resolve(root, 'packages/web/public/videos/help/spray-walls-walkthrough-landscape.webm');
-const poster = resolve(root, 'packages/web/public/images/help/clips/spray-walls-walkthrough-landscape.webp');
+const mp4 = resolve(root, 'packages/docs/media/videos/help/spray-walls-walkthrough-landscape.mp4');
+const webm = resolve(root, 'packages/docs/media/videos/help/spray-walls-walkthrough-landscape.webm');
+const poster = resolve(root, 'packages/docs/media/images/help/clips/spray-walls-walkthrough-landscape.webp');
 
 const width = 1280;
 const height = 720;

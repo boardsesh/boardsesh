@@ -51,7 +51,7 @@ describe('www docs cut-over', () => {
         ).toEqual({
           source: `${prefix}${oldPath}`,
           destination: `${DOCS_ORIGIN}${languagePrefix}${newPath}`,
-          permanent: false,
+          permanent: prefix !== '',
         });
       }
     },
@@ -74,6 +74,25 @@ describe('www docs cut-over', () => {
       expect(docsRedirects.some((rule) => rule.source.startsWith(`/${locale}/`) && 'has' in rule)).toBe(false);
     },
   );
+
+  it('keeps language negotiation temporary when the preference changes or clears', () => {
+    for (const [locale, language] of [
+      [undefined, 'en'],
+      ['es', 'es'],
+      ['de', 'de'],
+      [undefined, 'en'],
+    ]) {
+      const rule = docsRedirects.find(
+        (candidate) => candidate.source === '/help' && (!('has' in candidate) || candidate.has?.[0].value === locale),
+      );
+      expect(rule).toMatchObject({ destination: `${DOCS_ORIGIN}/${language}/help`, permanent: false });
+      expect(docsRedirects.find((candidate) => candidate.source === '/es/help' && !('has' in candidate))).toEqual({
+        source: '/es/help',
+        destination: `${DOCS_ORIGIN}/es/help`,
+        permanent: true,
+      });
+    }
+  });
 
   it('never makes an unprefixed source permanent, including cookie rules and defaults', () => {
     for (const oldPath of Object.keys(EXPECTED_PATHS)) {

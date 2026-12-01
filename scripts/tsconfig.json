@@ -162,6 +162,7 @@
     "../packages/web/scripts/render-showcase-video.ts",
     "__tests__/showcase-video*.test.ts",
     "__tests__/help-shots.test.ts",
+    "__tests__/help-shot-web-assets.test.ts",
     "discord-feedback-scan.ts",
     "lib/discord-feedback.ts",
     "lib/discord-feedback-issue.ts",

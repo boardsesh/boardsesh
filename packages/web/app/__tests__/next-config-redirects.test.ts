@@ -9,10 +9,12 @@
  *     Next i18n routing — locales are a middleware prefix — so `source: '/x'`
  *     never matches `/es/x`. A rule without its locale twins silently 404s all
  *     quarters of the audience.
- *  2. **`permanent: false` for cross-origin destinations.** A permanent
+ *  2. **Temporary redirects for app destinations and negotiated locales.** A permanent
  *     cross-origin redirect is cached by the browser indefinitely, and there is
  *     no server-side hatch to take it back. Until the app route is proven in
- *     production, every hop to `app.boardsesh.com` must stay recoverable.
+ *     production, every hop to `app.boardsesh.com` must stay recoverable. Docs
+ *     URLs with an explicit locale may become permanent after the soak; all
+ *     unprefixed docs sources stay temporary so language cookies can change.
  */
 import { describe, expect, it } from 'vite-plus/test';
 import { existsSync } from 'node:fs';
@@ -114,9 +116,10 @@ describe('next.config redirects', () => {
     }
   });
 
-  it('never makes a cross-origin redirect permanent', () => {
+  it('keeps app cross-origin redirects temporary after the docs soak', () => {
     const permanentCrossOrigin = redirects.filter(
-      (redirect) => isCrossOrigin(redirect.destination) && redirect.permanent,
+      (redirect) =>
+        isCrossOrigin(redirect.destination) && !redirect.destination.startsWith(DOCS_ORIGIN) && redirect.permanent,
     );
 
     expect(permanentCrossOrigin).toEqual([]);

@@ -6,6 +6,7 @@ import {
   assertPngBytes,
   DEFAULT_HELP_SHOT_DIR,
   HELP_WEBP_DIR,
+  helpShotOutputPath,
   HELP_WEBP_ENCODE,
   HELP_WEBP_EXPECTED_MAX_BYTES,
   HELP_WEBP_RESIZE,
@@ -51,7 +52,8 @@ async function main(): Promise<void> {
     // Only proportional downsampling and webp encoding — no crops, no composited
     // chrome. Same call as the marketing assets so the two sets look like one set.
     const webp = await sharp(png).resize(HELP_WEBP_RESIZE).webp(HELP_WEBP_ENCODE).toBuffer();
-    const target = resolve(HELP_WEBP_DIR, `${capture.asset}.webp`);
+    const target = helpShotOutputPath(capture.asset);
+    mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, webp);
     const oversize = webp.length > HELP_WEBP_EXPECTED_MAX_BYTES ? '  <- larger than the marketing assets' : '';
     if (oversize) oversized += 1;
