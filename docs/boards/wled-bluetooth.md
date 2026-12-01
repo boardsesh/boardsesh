@@ -181,12 +181,15 @@ which also needs the **Hotspot Configuration** capability enabled on the
 `com.boardsesh.app` App ID in the Apple Developer portal; and Android's
 `CHANGE_NETWORK_STATE` (a normal permission, no prompt) plus a runtime
 permission the installer asks for right before joining: precise location on
-Android 10–12 (asked together with approximate, as Android 12+ requires) and
-Nearby Wi-Fi devices (`NEARBY_WIFI_DEVICES`, declared in `app.config.ts`) on
-13+. Without it the join fails as if `WLED-AP` were not there. Joining is a native
-change, so it ships with a new store build, not over the air. Real-device
-Android and iOS joins, restarts and releases are untested until the
-GL-C-015WL-D arrives.
+Android 10–12 (asked together with approximate, as Android 12+ requires), and
+only Nearby Wi-Fi devices (`NEARBY_WIFI_DEVICES`, declared in `app.config.ts`) on
+13+, never location. Nearby Wi-Fi shares Android's "Nearby devices" group with
+Bluetooth, so an app that already has Bluetooth access gets it without a prompt.
+Without it the join fails as if `WLED-AP` were not there. Joining is a native
+change, so it ships with a new store build, not over the air. On Android 17
+(Nothing Phone A059) with a GL-C-015WL-D, the join works with location denied,
+and opening LED setup over the installer leaves the hotspot. iOS joins are
+untested on a real iPhone.
 
 ## Climber control
 

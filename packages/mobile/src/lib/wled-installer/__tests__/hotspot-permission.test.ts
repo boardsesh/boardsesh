@@ -43,14 +43,20 @@ beforeEach(() => {
 
 describe('hotspot join permission', () => {
   it('asks nothing when the app already holds it', async () => {
-    android.held.add('fine');
+    android.held.add('nearby');
+    expect(await ensureHotspotPermission()).toBe(true);
+    android.version = 31;
+    android.held = new Set(['fine']);
     expect(await ensureHotspotPermission()).toBe(true);
     expect(android.requested).toEqual([]);
   });
-  it('asks for Nearby Wi-Fi on Android 13+, with precise and approximate location in one request', async () => {
+  it('asks only for Nearby Wi-Fi on Android 13+, never for location', async () => {
+    android.held.add('fine');
     android.answers = { nearby: 'granted' };
     expect(await ensureHotspotPermission()).toBe(true);
-    expect(android.requested).toEqual([['fine', 'coarse', 'nearby']]);
+    expect(android.requested).toEqual([['nearby']]);
+    android.answers = {};
+    expect(await ensureHotspotPermission()).toBe(false);
   });
   it('asks for precise location on Android 10–12, and approximate alone is not enough', async () => {
     android.version = 31;
