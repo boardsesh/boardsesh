@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-01T04:08:58.296Z",
+  "generatedAt": "2026-12-01T22:22:42.924Z",
   "entries": [
+    {
+      "prNumber": 8315,
+      "category": "fixed",
+      "title": "Light every LED on your single-strip Spraywall, including strips with 31–60 LEDs.",
+      "mergedAt": "2026-12-01T22:17:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8315"
+    },
+    {
+      "prNumber": 8324,
+      "category": "fixed",
+      "title": "Connect a gym assistant with five minutes to finish sign-in.",
+      "mergedAt": "2026-12-01T11:47:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8324"
+    },
+    {
+      "prNumber": 8314,
+      "category": "new",
+      "title": "Add boards to your gym and update their setup through your connected assistant.",
+      "mergedAt": "2026-12-01T08:42:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8314"
+    },
+    {
+      "prNumber": 8288,
+      "category": "new",
+      "title": "Installing Bluetooth on a Gledopto controller can now set it to your Spraywall's LED count, so every hold lights.",
+      "mergedAt": "2026-12-01T08:18:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8288"
+    },
     {
       "prNumber": 8205,
       "category": "fixed",
@@ -10841,6 +10869,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-01T03:48:59Z",
+      "sha": "8faf8f44a0c70c35f93c909b7b3638a64da849b9",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "b86bb66e600fe2566b99f4c50c3bfdd02b0d3dc6"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-01T01:24:34Z",

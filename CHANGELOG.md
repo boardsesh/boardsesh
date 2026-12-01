@@ -10,8 +10,15 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 A new version shipped to the App Store and Play Store.
 
+### New
+
+- Add boards to your gym and update their setup through your connected assistant. ([#8314](https://github.com/boardsesh/boardsesh/pull/8314))
+- Installing Bluetooth on a Gledopto controller can now set it to your Spraywall's LED count, so every hold lights. ([#8288](https://github.com/boardsesh/boardsesh/pull/8288))
+
 ### Fixed
 
+- Light every LED on your single-strip Spraywall, including strips with 31–60 LEDs. ([#8315](https://github.com/boardsesh/boardsesh/pull/8315))
+- Connect a gym assistant with five minutes to finish sign-in. ([#8324](https://github.com/boardsesh/boardsesh/pull/8324))
 - Find nearby boards and gyms with approximate location, allowed only while using Boardsesh. ([#8205](https://github.com/boardsesh/boardsesh/pull/8205))
 - Tab and climb-action icons appear immediately, even when you start offline. ([#8298](https://github.com/boardsesh/boardsesh/pull/8298))
 
