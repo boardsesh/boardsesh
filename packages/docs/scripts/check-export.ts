@@ -1,5 +1,6 @@
 import { DEVELOPER_DOCS_PUBLICATION } from '../lib/publication';
 import { checkDeveloperExport } from './check-developer-export';
+import { checkAgentExport } from './check-agent-export';
 import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
@@ -129,6 +130,7 @@ for (const lang of DOCS_LANGUAGES) {
 }
 const sitemap = await readFile(join(output, 'sitemap.xml'), 'utf8');
 if (DEVELOPER_DOCS_PUBLICATION !== 'open') assert.doesNotMatch(sitemap, /\/(developers|api\/partner)(?:[</])/);
+await checkAgentExport(output);
 console.log(
   `Docs export verified: ${pageCount} pages, search bytes by language ${JSON.stringify(searchSizes)}, seven matching brand assets.`,
 );

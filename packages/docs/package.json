@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prebuild": "tsx scripts/prepare.ts",
-    "build": "next build && tsx scripts/check-export.ts",
+    "build": "next build && tsx scripts/finalize-agent-export.ts && tsx scripts/check-export.ts",
     "dev": "tsx scripts/prepare.ts && next dev --port 3002",
     "typecheck": "fumadocs-mdx && tsc --noEmit",
     "postinstall": "node --input-type=module -e \"import { existsSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; if (existsSync('source.config.ts')) { const generation = spawnSync('fumadocs-mdx', { stdio: 'inherit', shell: true }); if (generation.error) throw generation.error; process.exitCode = generation.status ?? 1; }\""

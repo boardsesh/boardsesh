@@ -1,0 +1,44 @@
+import {
+  EARLY_ACCESS_LIVE_CLIMBERS,
+  EARLY_ACCESS_NEW_PER_DAY,
+  EXAMPLE_URL,
+  OPENAPI_URL,
+} from '@boardsesh/developer-docs';
+import type { DeveloperDocsPublication } from './publication';
+
+export function buildAgentIndex(pageIndex: string, publication: DeveloperDocsPublication): string {
+  if (publication === 'unavailable') {
+    return ['# Boardsesh Docs', '', '> Help with your boards.', '', pageIndex, ''].join('\n');
+  }
+  const invitation =
+    publication === 'invitation'
+      ? 'Registration is invite-only. Email support@boardsesh.com for access.'
+      : publication === 'open'
+        ? 'Register a public/native app for a CLI. Developer email proof is required.'
+        : 'Partner developer documentation is currently unavailable.';
+  return [
+    '# Boardsesh Docs',
+    '',
+    '> Help with your boards and the public APIs for apps.',
+    '',
+    invitation,
+    '',
+    'Developer console: https://www.boardsesh.com/developers/apps.',
+    'API: https://api.boardsesh.com. OAuth issuer: https://api.boardsesh.com/api/auth. Resource: https://api.boardsesh.com/v1.',
+    'Discovery: https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth.',
+    `Defaults: ${EARLY_ACCESS_LIVE_CLIMBERS} active climbers and ${EARLY_ACCESS_NEW_PER_DAY} new connections per app per rolling 24 hours. Use only documented scopes.`,
+    '',
+    pageIndex,
+    '',
+    '## Files',
+    '',
+    `- [OpenAPI 3.1](${OPENAPI_URL}): canonical REST schemas and examples.`,
+    `- [Standalone Node CLI](${EXAMPLE_URL}): PKCE loopback login, serialized refresh, durable JSON sync and disconnect. Node 22.18 or newer.`,
+    '',
+    'Never ask for Boardsesh passwords. Use the system browser, verify state and iss, and use PKCE S256.',
+    'The first sync is a staged full replacement. Commit ticks and cursors atomically. A 410 requires a new full replacement.',
+    'A 401 gets one refresh; invalid_grant requires reconnect. Honor Retry-After. Unknown fields and event types are additive.',
+    'Support: support@boardsesh.com. Keep all credentials out of logs and source control.',
+    '',
+  ].join('\n');
+}

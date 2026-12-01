@@ -1,3 +1,5 @@
+import { GUIDE_SLUGS } from '../../../packages/shared/developer-docs/src/guides';
+import { agentHeaders } from '../../../packages/docs/lib/agent-headers';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'yaml';
@@ -68,6 +70,29 @@ describe('docs Pages deployment', () => {
       proxied: true,
     });
     expect(DOCS_PAGES_CNAME_TARGET).toBe('boardsesh-docs.pages.dev');
+  });
+
+  it('ships the exact agent headers for every Markdown guide and both indexes', () => {
+    const contents = readFileSync(resolve(import.meta.dirname, '../_headers'), 'utf8');
+    const blocks = new Map<string, Record<string, string>>();
+    for (const section of contents.split(/\n\s*\n/)) {
+      const lines = section.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#'));
+      if (!lines.length) continue;
+      blocks.set(
+        lines[0],
+        Object.fromEntries(
+          lines.slice(1).map((line) => {
+            const separator = line.indexOf(':');
+            return [line.slice(0, separator).trim().toLowerCase(), line.slice(separator + 1).trim()];
+          }),
+        ),
+      );
+    }
+    for (const slug of [...GUIDE_SLUGS, '']) {
+      const paths = slug ? [`/developers/${slug}.md`] : ['/llms.txt', '/llms-full.txt'];
+      for (const path of paths)
+        expect(blocks.get(path), path).toEqual(Object.fromEntries(new Headers(agentHeaders(slug))));
+    }
   });
 
   it('caches only content-hashed Next chunks indefinitely', () => {
