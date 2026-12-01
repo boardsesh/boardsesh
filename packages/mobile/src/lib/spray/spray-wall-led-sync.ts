@@ -320,6 +320,8 @@ async function mergeServerAnswer(
   let layoutChanged = false;
   if (!unsent.layout) {
     layoutChanged = await applyServerLayout(wallUuid, serverLayout);
+    if (!isCurrent()) return;
+    reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
   } else {
     const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
     const cached = readTnutLayout(stored);
@@ -333,6 +335,8 @@ async function mergeServerAnswer(
         if (!isCurrent()) return;
         await removePreference(sprayWallLedUnsentKey('layout', wallUuid));
         uploads.get(wallUuid)?.dirty.delete('layout');
+        if (!isCurrent()) return;
+        reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
       } else {
         const merged = keepLedLinksFromOlderApp(
           keepLedPairsFromOlderApp(cached, capabilities.ledGroups, serverLayout),
@@ -355,6 +359,8 @@ function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> 
     if (forEditing) inFlight.boundNetworkWait();
     return inFlight.promise;
   }
+  // An older successful read cannot authorize promotion after this refresh fails.
+  reconciledLegacyLayouts.delete(wallUuid);
   const startedAt = { epoch, generation: generationOf(wallUuid) };
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   let rejectDeadline!: (error: Error) => void;
@@ -442,7 +448,8 @@ export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
   if (isLocalOnlyWall(wallUuid)) return;
   const cacheGeneration = sprayWallLedCacheGeneration(wallUuid);
   const { getConnectivitySnapshot } = await import('../connectivity/connectivity-store');
-  if (!getConnectivitySnapshot().effectiveOffline || fetches.has(wallUuid)) {
+  const refreshing = !getConnectivitySnapshot().effectiveOffline || fetches.has(wallUuid);
+  if (refreshing) {
     await refreshFromServer(wallUuid, true);
     void retryUnsent(wallUuid);
   }
@@ -452,15 +459,13 @@ export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
   if (
     stored !== null &&
     !modernLayout(capabilities) &&
-    reconciledLegacyLayouts.get(wallUuid) !== fieldGenerationOf(wallUuid, 'layout')
+    (!refreshing || reconciledLegacyLayouts.get(wallUuid) !== fieldGenerationOf(wallUuid, 'layout'))
   ) {
-    // Unlike playback/retry, an editor cannot treat an unreadable dirty flag
-    // as a clean legacy copy and promote it to a modern authored layout.
+    // Even a clean pre-upgrade copy can predate another phone's strip or link
+    // edits. Only this admission's authoritative refresh permits promotion.
     const pending = await getPreference<unknown>(sprayWallLedUnsentKey('layout', wallUuid), { strictParsing: true });
     if (pending !== null && typeof pending !== 'boolean') throw new Error('Invalid saved LED layout flag');
-    if (pending === true || (typeof stored === 'object' && Object.hasOwn(stored, LEGACY_CAPABILITIES_KEY))) {
-      throw new Error('Refresh the saved LED layout before editing');
-    }
+    throw new Error('Refresh the saved LED layout before editing');
   }
   if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED setup access changed');
 }
