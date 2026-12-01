@@ -1,33 +1,3 @@
-Novedades de la versión 2.8.0
+Novedades de la versión 2.8.1
 
-Boardsesh ya está disponible en chino simplificado.
-
-MÁS FORMAS DE ENTRENAR
-
-Crea entrenamientos de 4x4, Al límite y Al minuto, además de Volumen, Pirámide, Escalera y Grado fijo. Previsualiza los bloques y descansos antes de empezar. Las pirámides pueden bajar por los mismos bloques. Elige las vibraciones de la cuenta atrás y si mostrar el descanso en la pantalla de bloqueo desde Ajustes > Temporizadores.
-
-RETOMA DONDE LO DEJASTE
-
-Inicio reúne tu semana de escalada, bloques de tu nivel y proyectos para volver a intentar. Consulta tu último entrenamiento e inicia una sesión desde la tarjeta de Sesión. Personaliza las secciones que ves. Con la ubicación activada, el selector acerca los plafones cercanos y los de tu rocódromo. Encuentra tus propios bloques en Descubrir.
-
-Ilumina tu Spraywall
-
-Conecta tu Spraywall a WLED por Wi-Fi. Marca agujeros, LED y cable en una foto ampliable, prueba cada presa y guarda la configuración para tu equipo. Busca controladores en tu Wi-Fi, ajusta el brillo y elige cuándo apagar automáticamente la iluminación por Wi-Fi.
-
-Los controladores compatibles con soporte Bluetooth de Boardsesh también pueden iluminar bloques por Bluetooth. La instalación de ese soporte sigue siendo una beta opcional para controladores compatibles, con comprobaciones de compatibilidad y consentimiento por separado.
-
-ENCUENTRA Y COMPARTE TU PRÓXIMO BLOQUE
-
-Los bloques Verificados de Kilter tienen su propio filtro rápido junto a Grado. Comparte playlists, perfiles, sesiones, rocódromos y plafones con un bloque iluminado en la vista previa del enlace. Las cabeceras de las playlists ponen Compartir a mano.
-
-MÁS FÁCIL DE LEER Y RECORRER
-
-El renderizado del plafón acelerado por GPU ofrece transiciones más fluidas entre bloques en plafones y dispositivos compatibles.
-
-Los colores y diseños renovados dejan más espacio a tus bloques. El texto se adapta mejor al tamaño elegido en tu iPhone y VoiceOver anuncia el nuevo bloque tras deslizar. Las transiciones respetan Reducir movimiento. Los nombres largos vuelven a desplazarse y cambiar el filtro de grado mantiene la lista de Bloques en pantalla.
-
-CONECTA CON APPS DE ENTRENAMIENTO
-
-Abre en Boardsesh entrenamientos de apps de terceros compatibles y permite que las apps lean tu logbook con tu autorización. Información para desarrolladores: https://www.boardsesh.com/developers/
-
-Gratis, sin anuncios y de código abierto.
+Los iconos de las pestañas y de las acciones de los bloques aparecen al instante, incluso al abrir Boardsesh sin conexión.
