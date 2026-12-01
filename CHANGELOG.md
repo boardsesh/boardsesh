@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Find nearby boards and gyms with approximate location, allowed only while using Boardsesh. ([#8205](https://github.com/boardsesh/boardsesh/pull/8205))
 - Tab and climb-action icons appear immediately, even when you start offline. ([#8298](https://github.com/boardsesh/boardsesh/pull/8298))
 
 ## 2026-11-30

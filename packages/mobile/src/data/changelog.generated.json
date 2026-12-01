@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-01T02:24:54.036Z",
+  "generatedAt": "2026-12-01T04:08:58.296Z",
   "entries": [
+    {
+      "prNumber": 8205,
+      "category": "fixed",
+      "title": "Find nearby boards and gyms with approximate location, allowed only while using Boardsesh.",
+      "mergedAt": "2026-12-01T03:47:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8205"
+    },
     {
       "prNumber": 8298,
       "category": "fixed",
