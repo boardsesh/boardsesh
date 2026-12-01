@@ -854,6 +854,9 @@ importers:
       '@boardsesh/directory-moderation':
         specifier: workspace:*
         version: link:../shared/directory-moderation
+      '@boardsesh/docs-links':
+        specifier: workspace:*
+        version: link:../shared/docs-links
       '@boardsesh/frosted-bokeh':
         specifier: workspace:*
         version: link:../shared/frosted-bokeh
