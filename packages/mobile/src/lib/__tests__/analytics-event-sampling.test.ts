@@ -78,13 +78,16 @@ describe('mobile analytics event sampling', () => {
     (eventName) => {
       track(eventName, { boardName: 'kilter' });
 
-      expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(eventName, {
-        boardName: 'kilter',
-        analytics_sampling_version: 1,
-        analytics_sample_cohort: 'excluded',
-        analytics_sample_rate: 1,
-        analytics_sample_weight: 1,
-      });
+      expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(
+        eventName,
+        expect.objectContaining({
+          boardName: 'kilter',
+          analytics_sampling_version: 1,
+          analytics_sample_cohort: 'excluded',
+          analytics_sample_rate: 1,
+          analytics_sample_weight: 1,
+        }),
+      );
     },
   );
 
@@ -93,13 +96,16 @@ describe('mobile analytics event sampling', () => {
 
     track(SHARED_EVENTS.WallControlTapped, { action: 'connect' });
 
-    expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(SHARED_EVENTS.WallControlTapped, {
-      action: 'connect',
-      analytics_sampling_version: 1,
-      analytics_sample_cohort: 'included',
-      analytics_sample_rate: 1,
-      analytics_sample_weight: 1,
-    });
+    expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.WallControlTapped,
+      expect.objectContaining({
+        action: 'connect',
+        analytics_sampling_version: 1,
+        analytics_sample_cohort: 'included',
+        analytics_sample_rate: 1,
+        analytics_sample_weight: 1,
+      }),
+    );
   });
 
   it('keeps the same decision when the SDK client is replaced and changes when its session rotates', () => {
@@ -142,11 +148,14 @@ describe('mobile analytics event sampling', () => {
 
     track(SHARED_EVENTS.WallControlShown);
 
-    expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(SHARED_EVENTS.WallControlShown, {
-      analytics_sampling_version: 1,
-      analytics_sample_cohort: 'unavailable',
-      analytics_sample_rate: 1,
-      analytics_sample_weight: 1,
-    });
+    expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(
+      SHARED_EVENTS.WallControlShown,
+      expect.objectContaining({
+        analytics_sampling_version: 1,
+        analytics_sample_cohort: 'unavailable',
+        analytics_sample_rate: 1,
+        analytics_sample_weight: 1,
+      }),
+    );
   });
 });

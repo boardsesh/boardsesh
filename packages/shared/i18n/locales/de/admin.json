@@ -170,6 +170,17 @@
       "reporter": "Konto-ID der meldenden Person",
       "needsReply": "Antwort ausstehend",
       "clearReporter": "Alle meldenden Personen anzeigen"
+    },
+    "diagnostics": {
+      "title": "Private Diagnosedaten",
+      "context": "Telemetriekontext",
+      "copy": "Diagnosedaten kopieren",
+      "copied": "Diagnosedaten kopiert",
+      "sentryQuery": "Sentry-Startabfrage",
+      "previousSentryQuery": "Vorherige Sentry-Startabfrage",
+      "posthogQuery": "PostHog-Identitätsfilter",
+      "observeQuery": "Observe-Gerätefilter",
+      "openSentry": "Diesen Start in Sentry suchen"
     }
   },
   "retention": {

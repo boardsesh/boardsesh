@@ -3867,3 +3867,31 @@ Captured on an iPhone 17 Pro simulator running iOS 26.5:
 [automatic canary](images/whats-new-release-controls/canary-ios.png),
 [active preview](images/whats-new-release-controls/preview-ios.png), and
 [expanded options](images/whats-new-release-controls/options-ios.png).
+
+## Diagnostic publication gate
+
+A self-hosted publish now exports once with source maps, validates each bundle's
+Debug ID against its map, and waits for Sentry map acceptance before acquiring
+the publication lease. It publishes the same exported bytes using the archived
+protocol uploader; the pinned eoas CLI has no skip-export option. Production,
+staging, and trusted previews share this gate. Existing schema compatibility,
+native fingerprint, signing, trust, and concurrency checks remain required.
+
+Failed uploads/publication retain private diagnostic artifacts for 30 days.
+`vp run mobile:ota-retry --
+packages/mobile/diagnostic-artifacts/ios/receipt.json` verifies the archived
+hashes and Debug IDs, retries acceptance, and publishes the archive without
+running Metro again. Keep receipts and artifacts private and untracked. A retry
+preserves its original branch, runtime, commit, and message. Do not rebuild an
+archive and assume its maps describe previously exported bytes.
+
+Existing v1 controller checkpoints without export file hashes remain readable
+for monitoring and rollback. Starting a new publication requires its original
+verified file-hash manifest; restage an older candidate with current tooling.
+Do not create trusted receipts by hashing an unverified retained archive.
+
+Native SDK/capture changes alter the native runtime and require store binaries.
+Older release backports retain the audited Sentry 7.11 uploader; new binaries
+use SDK 8.35. Neither path may publish when required artifacts are missing or
+uploads fail. Deploy the feedback GraphQL SDL before clients adding diagnostic
+fields; the nullable JSONB fields themselves require no database migration.

@@ -9,6 +9,7 @@ import { initialStableState } from './lib/ota-stable';
 import { tickStable, prepareStable, abortStable, parseStableArgs, saveState, readState } from './mobile-ota-stable';
 import type { XpremAdminClient } from './lib/xprem-admin.mts';
 import { activeFixture, candidateFixture } from './__tests__/helpers/ota-stable-fixtures';
+import { hashSourceMapExport } from './mobile-upload-sourcemaps';
 import { desiredOtaState } from '../infra/ota/config';
 
 const mocks = vi.hoisted(() => ({ baseline: vi.fn(), promote: vi.fn(), validate: vi.fn(), unchanged: vi.fn() }));
@@ -347,6 +348,7 @@ describe('stable controller execution', () => {
           }),
         );
         writeFileSync(join(root, platform, 'expoConfig.json'), JSON.stringify(expoConfig));
+        candidate.receipt.platforms[platform].fileHashes = hashSourceMapExport(join(root, platform));
       }
       options.state.candidate = candidate;
       options.now = new Date('2026-10-08T22:00:00Z');
@@ -1311,6 +1313,27 @@ describe('checkpoint file and command safety', () => {
     expect(() => parseStableArgs(['tick', ...paths, '--expected-sha', 'a'.repeat(40)])).toThrow('only supported');
     expect(parseStableArgs(['force-release', ...paths, '--expected-sha', 'a'.repeat(40)]).apply).toBe(false);
     expect(parseStableArgs(['start', ...paths, '--apply']).command).toBe('start');
+  });
+  it('retains and reverts a prior-main v1 checkpoint without export hash manifests', async () => {
+    const { root, options, client } = fixture();
+    options.state.candidate = candidateFixture();
+    options.state.candidate.receipt.commitHash = 'f'.repeat(40);
+    for (const candidate of [options.state.candidate, options.state.active!.candidate]) {
+      for (const platform of ['ios', 'android'] as const) delete candidate.receipt.platforms[platform].fileHashes;
+    }
+    const path = join(root, 'state.json');
+    saveState(path, options.state, '201');
+    const original = readFileSync(path, 'utf8');
+    options.state = readState(path);
+    expect(options.state.active?.updateIds).toEqual({ ios: '31', android: '32' });
+    expect(options.state.candidate?.receipt.commitHash).toBe('f'.repeat(40));
+    saveState(path, options.state, '201');
+    expect(readFileSync(path, 'utf8')).toBe(original);
+    expect(original).not.toContain('fileHashes');
+    await abortStable(options);
+    expect(client.revertUpdateRollout).toHaveBeenCalledTimes(2);
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
   });
   it('atomically round-trips a validated checkpoint and rejects corrupt files', () => {
     const { root } = fixture();

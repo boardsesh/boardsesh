@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+// Compile against the exact Android SDK supplied by the installed RNSentry.
+// A compile-only dependency adds no second runtime copy.
+def sentryReactNativeGradle = file('../../../node_modules/@sentry/react-native/android/build.gradle')
+def sentryAndroidVersionMatch = (sentryReactNativeGradle.text =~ /(?m)^\s*def sentryAndroidVersion\s*=\s*['"](\d+\.\d+\.\d+)['"]/)
+if (sentryAndroidVersionMatch.size() != 1) {
+  throw new GradleException('Expected one pinned Android SDK version in RNSentry build.gradle')
+}
+def sentryAndroidVersion = sentryAndroidVersionMatch[0][1]
+
+dependencies {
+  compileOnly "io.sentry:sentry-android:${sentryAndroidVersion}"
+  testImplementation 'junit:junit:4.13.2'
+}
+group = 'com.boardsesh'
+version = '0.1.0'
+android {
+  namespace 'com.boardsesh.diagnostics'
+  defaultConfig { minSdk 24; versionCode 1; versionName '0.1.0' }
+  externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+}
