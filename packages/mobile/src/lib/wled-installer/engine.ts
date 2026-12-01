@@ -479,16 +479,17 @@ const isDigitalLedType = (type: unknown) => typeof type === 'number' && type >= 
 export type LedOutputChange = {
   /** What the installer writes through /json/cfg. */
   changes: JsonObject;
-  /** LEDs and outputs the controller is set to now. */
+  /** LEDs the selected output is set to now. */
   current: number;
+  /** Number of configured outputs, for the replacement warning. */
   outputs: number;
   /** The kept output's data pin. */
   pin: number;
 };
 /**
- * When the controller drives fewer LEDs than the wall's wiring needs: one output, the one that starts
+ * When the selected output drives fewer LEDs than the wall's wiring needs: the one that starts
  * at LED 0, with every other setting of it kept, set to `required` LEDs. WLED rebuilds every output from
- * the list it receives, so the others go. `null` when the controller already drives enough, or when
+ * the list it receives, so the others go. `null` when that output already drives enough, or when
  * its outputs are not something the app should rewrite.
  */
 export function ledOutputChange(config: JsonObject, required: number): LedOutputChange | null {
@@ -496,11 +497,11 @@ export function ledOutputChange(config: JsonObject, required: number): LedOutput
   const led = isObject(config.hw) && isObject(config.hw.led) ? config.hw.led : null;
   const outputs = led && Array.isArray(led.ins) ? led.ins.filter(isObject) : [];
   if (!led || outputs.length === 0) return null;
-  const current = outputs.reduce((sum, output) => sum + (typeof output.len === 'number' ? output.len : 0), 0);
-  if (current >= required) return null;
   const first = outputs.find((output) => (output.start ?? 0) === 0);
   const pins = Array.isArray(first?.pin) ? first.pin : [];
   if (!first || !isDigitalLedType(first.type) || typeof pins[0] !== 'number') return null;
+  const current = first.len;
+  if (typeof current !== 'number' || !Number.isSafeInteger(current) || current < 0 || current >= required) return null;
   return {
     changes: { hw: { led: { total: required, ins: [{ ...first, start: 0, len: required }] } } },
     current,

@@ -138,14 +138,14 @@ describe('WLED owner installer', () => {
     );
     expect(io.clearJournal).toHaveBeenCalledOnce();
   });
-  it('sizes the controller to the wall when the owner confirms, and checks the new LED count', async () => {
+  it.each([31, 40, 60, 214])('sizes the selected output to %i LEDs and checks the new count', async (required) => {
     const output = { start: 0, len: 30, pin: [16], type: 22, order: 0, maxpwr: 850 };
     const twoOutputs = {
       ...config,
       hw: { ...config.hw, led: { total: 60, ins: [output, { ...output, start: 30, pin: [2] }] } },
     };
-    const resized = { ...config, hw: { ...config.hw, led: { total: 214, ins: [{ ...output, len: 214 }] } } };
-    for (const reported of [214, 60]) {
+    const resized = { ...config, hw: { ...config.hw, led: { total: required, ins: [{ ...output, len: required }] } } };
+    for (const reported of required === 60 ? [required] : [required, 60]) {
       const { io, installer } = setup();
       vi.mocked(io.readJson).mockImplementation(async (url) => {
         const uploaded = vi.mocked(io.upload).mock.calls.length > 0;
@@ -168,14 +168,14 @@ describe('WLED owner installer', () => {
         };
       });
       await installer.inspect();
-      await installer.install(true, false, false, undefined, false, 214);
+      await installer.install(true, false, false, undefined, false, required);
       expect(io.writeConfig).toHaveBeenCalledWith(
         'http://192.168.1.5',
-        { hw: { led: { total: 214, ins: [{ ...output, len: 214 }] } } },
+        { hw: { led: { total: required, ins: [{ ...output, len: required }] } } },
         expect.anything(),
       );
-      if (reported === 214) expect(installer.getSnapshot()).toMatchObject({ stage: 'complete' });
-      // WLED kept the old count: the add-on runs, and the owner sees the count among the differences.
+      if (reported === required) expect(installer.getSnapshot()).toMatchObject({ stage: 'complete' });
+      // WLED reports a different count: the add-on runs, and the owner sees the difference.
       else {
         expect(installer.getSnapshot()).toMatchObject({ stage: 'interrupted', error: 'preservation' });
         expect(installer.getSnapshot().differences).toContain('leds.count');

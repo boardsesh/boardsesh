@@ -131,15 +131,30 @@ describe('sizing the controller to the wall', () => {
   const factory = factoryConfig as JsonObject;
   it("turns Gledopto's two 30-LED outputs into one output of what the wiring needs", () => {
     const change = ledOutputChange(factory, 214);
-    expect(change).toMatchObject({ current: 60, outputs: 2, pin: 16 });
+    expect(change).toMatchObject({ current: 30, outputs: 2, pin: 16 });
     const led = (change!.changes.hw as JsonObject).led as JsonObject;
     expect(led.total).toBe(214);
     // Every other setting of the first output is kept, so WLED's defaults never replace them.
     expect(led.ins).toEqual([{ ...((factory.hw as JsonObject).led as { ins: JsonObject[] }).ins[0], len: 214 }]);
   });
-  it('leaves a controller alone that already drives enough LEDs, or one it should not rewrite', () => {
-    expect(ledOutputChange(factory, 60)).toBeNull();
-    expect(ledOutputChange(factory, 40)).toBeNull();
+  it.each(Array.from({ length: 30 }, (_, index) => index + 31))(
+    'offers %i LEDs when only the unrelated output makes the total sufficient',
+    (required) => {
+      const change = ledOutputChange(factory, required);
+      expect(change).toMatchObject({ current: 30, outputs: 2, pin: 16 });
+      const led = (change!.changes.hw as JsonObject).led as JsonObject;
+      expect(led.total).toBe(required);
+      expect(led.ins).toEqual([{ ...((factory.hw as JsonObject).led as { ins: JsonObject[] }).ins[0], len: required }]);
+    },
+  );
+  it('selects the output starting at zero regardless of configuration order', () => {
+    const reordered = structuredClone(factory) as { hw: { led: { ins: JsonObject[] } } };
+    reordered.hw.led.ins.reverse();
+    expect(ledOutputChange(reordered as unknown as JsonObject, 40)).toMatchObject({ current: 30, pin: 16 });
+  });
+  it('leaves a sufficient selected output alone, or one it should not rewrite', () => {
+    expect(ledOutputChange(factory, 30)).toBeNull();
+    expect(ledOutputChange(factory, 29)).toBeNull();
     expect(ledOutputChange(factory, 5000)).toBeNull();
     expect(ledOutputChange(factory, 0)).toBeNull();
     const analog = structuredClone(factory) as { hw: { led: { ins: { type: number }[] } } };

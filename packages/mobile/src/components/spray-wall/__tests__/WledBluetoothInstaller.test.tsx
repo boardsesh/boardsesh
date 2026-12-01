@@ -14,6 +14,7 @@ const runtime = vi.hoisted(() => ({
   hotspotCreated: vi.fn(),
   publish: null as ((snapshot: InstallerSnapshot) => void) | null,
   joining: false,
+  translate: vi.fn((key: string, _options?: Record<string, unknown>) => key),
   appStateListener: null as ((state: string) => void) | null,
 }));
 vi.mock('../../../lib/wled-installer/native', () => ({ nativeInstallerIO: {} }));
@@ -51,7 +52,7 @@ vi.mock('../../../lib/wled-installer/engine', async (importOriginal) => {
   };
 });
 vi.mock('../../../lib/privacy/privacy-cache', () => ({ subscribeToCredentialChanges: () => () => undefined }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: runtime.translate }) }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   Linking: { openURL: vi.fn() },
@@ -292,7 +293,7 @@ describe('WLED install over the controller hotspot', () => {
     expect(retry.disabled).toBe(false);
   });
 
-  it("offers to size the controller to the wall's wiring, and sends the count only when confirmed", async () => {
+  it.each([31, 40, 60, 214])('offers %i LEDs on the selected output only with owner consent', async (required) => {
     const output = { start: 0, len: 30, pin: [16], type: 22 };
     runtime.snapshot = {
       ...readySnapshot(),
@@ -302,9 +303,14 @@ describe('WLED install over the controller hotspot', () => {
         presets: {},
       },
     };
-    render(<WledBluetoothInstaller url="192.168.1.5" requiredLedCount={214} disabled={false} />);
+    render(<WledBluetoothInstaller url="192.168.1.5" requiredLedCount={required} disabled={false} />);
     await inspect();
     expect(screen.getByText('sprayLed.installer.ledOutputs.needed')).toBeTruthy();
+    expect(runtime.translate).toHaveBeenCalledWith('sprayLed.installer.ledOutputs.needed', {
+      current: 30,
+      required,
+      pin: 16,
+    });
     expect(screen.getByText('sprayLed.installer.ledOutputs.otherOutputs')).toBeTruthy();
     fireEvent.click(checkbox('confirmModel'));
     fireEvent.click(checkbox('confirmBeta'));
@@ -315,7 +321,7 @@ describe('WLED install over the controller hotspot', () => {
     expect(runtime.install).toHaveBeenLastCalledWith(true, false, true, '', false, undefined);
     fireEvent.click(resize);
     fireEvent.click(install);
-    expect(runtime.install).toHaveBeenLastCalledWith(true, false, true, '', false, 214);
+    expect(runtime.install).toHaveBeenLastCalledWith(true, false, true, '', false, required);
   });
 
   it('says nothing about LED outputs when the controller already drives enough', async () => {
