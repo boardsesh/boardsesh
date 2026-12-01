@@ -1,0 +1,113 @@
+---
+title: "将应用连接到攀岩者日志"
+description: "攀岩者授权后，训练规划工具、日志应用或你自己的脚本即可读取其 Boardsesh 攀爬记录。他们可随时断开连接。"
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"注册需受邀"} invitation={`测试期间注册需受邀。每个应用初始可同时连接 ${EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，每天新增 ${EARLY_ACCESS_NEW_PER_DAY} 位。申请访问请发邮件至： support@boardsesh.com`} openTitle={"注册你的应用"} open={"登录、验证开发者邮箱并接受开发者条款，即可在管理台创建应用。你会获得客户端 ID；若由服务器交换授权码，还会获得客户端密钥。无需邀请。"} action={"打开开发者管理台"} />
+
+## 应用可以做什么 [#capabilities]
+
+- 读取攀岩者在所有训练板上的每条记录，包括在 Boardsesh 中设为私密的记录。
+- 先完整下载一次日志，之后仅获取变化。修改通常会在一秒内出现。
+- 申请相应权限后，可读取显示名称和头像。
+- 攀岩者可随时在“设置 › 已连接应用”中断开连接。之后你的下次请求会失败，请删除已存储内容。
+- 完整同步攀爬活动和训练需要 sessions:read 权限。不包含攀爬方法视频和训练板控制。
+
+## 使用流程 [#steps]
+
+1. 在开发者管理台注册应用，保存客户端 ID。
+2. 在系统浏览器中引导攀岩者打开授权 URL，登录并点击允许。
+3. 将重定向 URI 收到的授权码交换为访问令牌和刷新令牌。
+4. 不带游标调用 changes 端点，逐页请求，直到 hasMore 为 false，即获得完整日志。
+5. 之后携带最后的游标调用，获取新增、编辑和删除的记录。
+
+## 权限范围 [#scopes]
+
+只申请所需的最小权限集。授权页面会用通俗语言逐项说明。
+
+- `logbook:read`: 所有训练板上的每条记录，包括攀岩者设为私密的记录。
+- `sessions:read`: 已完成的攀爬活动、私密总结笔记、已记录的时长和完整训练内容，包括来自其他应用的训练。需同时拥有 logbook:read。
+- `profile:read`: 显示名称和头像。
+- `offline_access`: 获取刷新令牌，在攀岩者离线时继续读取；此权限本身不开放任何数据。
+
+## 开发者容易遗漏的规则 [#rules]
+
+- 无客户端密钥的应用及所有原生应用，每次授权都会显示授权页面。prompt=none 不会返回授权码，而会返回 error=consent_required。请保留刷新令牌，避免再次授权。仅使用 https 重定向的机密网页应用会被记住。
+- 重定向 URI 必须精确匹配，每个应用最多 {REDIRECT_URIS_PER_APP} 个。可使用 https、回环地址（http://127.0.0.1 或 http://[::1]，端口忽略）或含点号的私有协议。拒绝 http://localhost 和通配符。
+- 添加或替换重定向 URI 后，所有已授权攀岩者都需重新授权。移除 URI、修改名称或链接不会触发。已有令牌在再次要求攀岩者授权前仍可使用。
+- 添加、替换或移除重定向 URI、轮换客户端密钥及删除应用，都需要最近 {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} 分钟内的登录验证。超过时限，管理台会要求重新登录。
+- 重定向 URI 更改、密钥轮换、应用删除或账号注册新应用时，你会收到邮件。
+- 所有应用都必须使用 S256 PKCE。授权、交换授权码及刷新时均发送 resource=https://api.boardsesh.com/v1。不带此值签发的令牌会被 API 拒绝。
+- 授权码有效期 {CODE_SECONDS} 秒，仅能使用一次。重复提交还会使其已签发的令牌失效，因此请重新授权，不要重试交换。
+- 访问令牌有效一小时，刷新令牌有效 {REFRESH_TOKEN_DAYS} 天，且每次使用都会更换。使用新访问令牌前先存储新的刷新令牌，绝不要为同一攀岩者并行刷新。
+- 若攀岩者上次登录已超过 30 天，或发生在最近一次修改密码之前，需在授权页面前重新登录。
+- 攀岩者断开连接、重置密码或删除账号后，API 返回 401 invalid_token，刷新返回 invalid_grant。请显示重新连接 Boardsesh 的提示，停止为该攀岩者请求，并删除存储内容。
+
+## 首次连接 [#requests]
+
+请在系统浏览器中打开授权 URL，切勿使用嵌入式网页视图。替换为你自己的客户端 ID、重定向 URI、state 和授权码。
+
+引导攀岩者打开：
+
+<CodeSample id="authorize" title={"授权请求"} />
+
+重定向 URI 会收到授权码，请交换：
+
+<CodeSample id="token" title={"令牌请求"} />
+
+<CodeSample id="tokenResponse" title={"令牌响应"} />
+
+在服务器保存客户端密钥的机密应用，还需按注册方式在正文中发送 client_secret（client_secret_post），或使用 HTTP Basic（client_secret_basic）。公开应用只发送 client_id。
+
+然后读取日志。首次不传 cursor，并沿每次响应中的游标继续请求。攀岩者打开应用时同步；后台每位攀岩者最多每 15 分钟同步一次。
+
+<CodeSample id="sync" title={"日志变化请求与响应"} />
+
+## 限制 [#limits]
+
+- API：每位攀岩者每分钟 {API_PER_CLIMBER} 次请求，每个应用每分钟 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。
+- 令牌端点：每位攀岩者每分钟 {REFRESH_PER_CLIMBER} 次刷新；每个应用与客户端 IP 组合每分钟 {TOKEN_EXCHANGE_PER_APP_AND_IP} 次授权码交换或撤销。
+- 启动完整下载：每位攀岩者每分钟两次。下载返回带 Retry-After 的 503 时，至少等待所示时长。
+- limit 范围为 1 到 200，默认 100。页面可能为空且仍有 hasMore: true。
+- 变化保留 90 天。更旧的游标返回 410 cursor_expired，请不带游标重新完整下载。
+- 请求正文超过 64 KB 时返回 413。
+- 早期访问：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。
+- 每个响应都包含 Boardsesh-Request-Id 和 RateLimit 请求头。429 响应包含以秒计的 Retry-After。
+
+## 错误 [#errors]
+
+错误以 JSON 返回，包含 error、message 和 requestId。先按 HTTP 状态分支处理；之后可能增加新错误码。
+
+- `401 invalid_token`: 访问令牌已过期或被撤销。刷新一次后重试；若刷新失败，请让攀岩者重新连接。
+- `403 insufficient_scope`: 令牌未包含此调用所需权限。
+- `410 cursor_expired`: 游标过旧或已失效。请不带游标重新完整下载。
+- `429 rate_limited`: 超出限制，请等待 Retry-After 所示秒数。
+- `503`: Boardsesh 正忙或暂时暂停应用访问。按 Retry-After 等待后重试，此情况并不表示攀岩者断开了连接。
+
+## 版本 [#versions]
+
+版本位于路径中，即 /v1。v1 可直接增加字段、路由、权限和枚举值，不另通知；请读取已知内容并忽略其他内容。删除或重命名字段会发布 v2，v1 将至少继续运行六个月，并在每个响应包含 Sunset 请求头。
+
+所有路由的 OpenAPI 3.1 描述：
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## 继续阅读 [#related]
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [线路与难度的公开读取 API](https://www.boardsesh.com/docs)
+- [Boardsesh 如何处理你的数据](https://www.boardsesh.com/zh-CN/privacy)
+- [条款与商标使用](https://www.boardsesh.com/zh-CN/legal)
+- [咨询 Boardsesh 团队](https://www.boardsesh.com/zh-CN/support)
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>

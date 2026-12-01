@@ -135,6 +135,9 @@ jobs:
               - '!packages/board-controller/**'
               - '!embedded/**'
             docs:
+              - 'packages/shared/auth-protocol/**'
+              - 'packages/shared/developer-docs/**'
+              - 'packages/shared/public-api/**'
               - 'packages/shared/store-links/**'
               - 'deploy/docs-subdomain/**'
               - 'packages/docs/**'

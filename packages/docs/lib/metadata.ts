@@ -1,3 +1,4 @@
+import { isPageIndexable } from './publication';
 import type { Metadata } from 'next';
 import { DOCS_ORIGIN } from '@boardsesh/docs-links';
 import { pageLanguageAlternates, type PageLookup } from './alternates';
@@ -25,7 +26,7 @@ export function pageMetadata(
       canonical: url,
       languages: pageLanguageAlternates(slugs, lookup),
     },
-    robots: { index: true, follow: true },
+    robots: { index: isPageIndexable(slugs), follow: true },
     openGraph: {
       type: 'website',
       siteName: 'Boardsesh Docs',

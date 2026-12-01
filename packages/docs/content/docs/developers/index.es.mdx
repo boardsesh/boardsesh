@@ -1,0 +1,113 @@
+---
+title: "Conecta una app al logbook de un escalador"
+description: "Deja que un planificador de entrenamiento, un logbook o tu propio script lea las entradas del logbook de Boardsesh de un escalador cuando este lo apruebe. Puede desconectarlo en cualquier momento."
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"El registro es por invitación"} invitation={`El registro es por invitación mientras hacemos pruebas. Cada app empieza con espacio para ${EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y ${EARLY_ACCESS_NEW_PER_DAY} nuevos al día. Para pedir acceso, escribe a: support@boardsesh.com`} openTitle={"Registra tu app"} open={"Inicia sesión, verifica tu correo de desarrollador y acepta los términos para crear una aplicación en la consola. Recibirás un client ID y, si el intercambio ocurre en tu servidor, un client secret. No necesitas una invitación."} action={"Abre la consola de desarrolladores"} />
+
+## Qué puede hacer una app [#capabilities]
+
+- Leer cada entrada que el escalador ha registrado, en todos los plafones, incluidas las que mantiene privadas en Boardsesh.
+- Descargar el logbook entero una vez y después pedir solo lo que cambió. Un cambio suele aparecer en menos de un segundo.
+- Leer su nombre visible y su avatar, si pides ese permiso.
+- El escalador puede desconectar tu app en cualquier momento en Ajustes, Apps conectadas. Tu siguiente llamada falla y borras lo que guardaste.
+- La sincronización completa de sesiones y entrenamientos requiere sessions:read. No incluye vídeos de beta ni el control del plafón.
+
+## Cómo funciona [#steps]
+
+1. Registra una app en la consola de desarrolladores y guarda el client ID.
+2. Envía al escalador a la URL de autorización en el navegador del sistema. Inicia sesión y toca Permitir.
+3. Cambia el código que recibe tu redirect URI por un access token y un refresh token.
+4. Llama al endpoint de cambios sin cursor y sigue todas las páginas hasta que hasMore sea false. Ese es el logbook completo.
+5. A partir de ahí, llámalo con tu último cursor para recibir entradas nuevas, editadas y borradas.
+
+## Permisos (scopes) [#scopes]
+
+Pide el conjunto más pequeño que necesites. La pantalla de consentimiento muestra cada uno con palabras claras.
+
+- `logbook:read`: Cada entrada en todos los plafones, incluidas las que el escalador mantiene privadas.
+- `sessions:read`: Sesiones completadas, notas privadas del resumen, duración registrada y entrenamientos completos, incluidos los de otras aplicaciones. Requiere logbook:read.
+- `profile:read`: Nombre visible y avatar.
+- `offline_access`: Un refresh token, para que puedas seguir leyendo mientras el escalador no está. Por sí solo no da acceso a ningún dato.
+
+## Reglas que sorprenden a los desarrolladores [#rules]
+
+- Una app sin client secret, y toda app nativa, muestra la pantalla de consentimiento en cada autorización. prompt=none nunca devuelve un código; devuelve error=consent_required. Guarda el refresh token en lugar de autorizar de nuevo. Solo se recuerda una app web confidencial con redirección https.
+- Los redirect URI se comparan como cadenas exactas, hasta {REDIRECT_URIS_PER_APP} por app. Usa https, una dirección loopback (http://127.0.0.1 o http://[::1], se ignora el puerto) o un esquema privado que contenga un punto. http://localhost y los comodines se rechazan.
+- Añadir o reemplazar un redirect URI hace que todos los escaladores que aprobaron tu app tengan que aprobarla otra vez. Quitar uno, o editar el nombre o los enlaces, no. Los tokens que ya tienes siguen funcionando hasta que se le vuelva a preguntar al escalador.
+- Añadir, reemplazar o quitar un redirect URI, rotar el client secret y borrar una app exigen cada uno haber iniciado sesión en los últimos {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minutos. Si tu inicio de sesión es más antiguo, la consola te pide iniciar sesión de nuevo.
+- Recibes un correo cuando cambian los redirect URI, se rota el secret, se borra una app o se registra una app nueva en tu cuenta.
+- PKCE con S256 es obligatorio para toda app. Envía resource=https://api.boardsesh.com/v1 al autorizar, al intercambiar un código y al renovar. La API rechaza los tokens emitidos sin él.
+- Un código dura {CODE_SECONDS} segundos y sirve una sola vez. Enviarlo dos veces también termina los tokens que emitió, así que reinicia la autorización en vez de reintentar.
+- Un access token dura 1 hora. Un refresh token dura {REFRESH_TOKEN_DAYS} días y cambia en cada uso: guarda el nuevo antes de usar el nuevo access token y nunca renueves en paralelo para un mismo escalador.
+- Un escalador que inició sesión por última vez hace más de 30 días, o antes de su último cambio de contraseña, vuelve a iniciar sesión antes de ver la pantalla de consentimiento.
+- Si un escalador desconecta tu app, restablece su contraseña o borra su cuenta, la API responde 401 invalid_token y una renovación responde invalid_grant. Muestra un estado Reconectar Boardsesh, deja de llamar por ese escalador y borra lo que guardaste.
+
+## Una primera conexión [#requests]
+
+Abre la URL de autorización en el navegador del sistema, nunca en un webview incrustado. Sustituye tu propio client ID, redirect URI, state y código.
+
+Envía al escalador aquí:
+
+<CodeSample id="authorize" title={"Solicitud de autorización"} />
+
+Tu redirect URI recibe un código. Intercámbialo:
+
+<CodeSample id="token" title={"Solicitud de token"} />
+
+<CodeSample id="tokenResponse" title={"Respuesta de token"} />
+
+Una app confidencial, que guarda un client secret en su servidor, envía además client_secret en el cuerpo (client_secret_post) o como HTTP Basic (client_secret_basic), el método que registró. Una app pública envía solo client_id.
+
+Después lee el logbook. La primera vez omite cursor y sigue el cursor de cada respuesta. Sincroniza cuando el escalador abra tu app y, en segundo plano, como máximo cada 15 minutos por escalador.
+
+<CodeSample id="sync" title={"Solicitud y respuesta de cambios del logbook"} />
+
+## Límites [#limits]
+
+- API: {API_PER_CLIMBER} solicitudes por minuto por escalador y {new Intl.NumberFormat('es').format(API_PER_APP)} por minuto por app.
+- Endpoint de tokens: {REFRESH_PER_CLIMBER} renovaciones por minuto por escalador, y {TOKEN_EXCHANGE_PER_APP_AND_IP} intercambios de código o revocaciones por minuto por app y por IP de cliente.
+- Iniciar una descarga completa: 2 por minuto por escalador. Un 503 con Retry-After en una descarga significa que esperes al menos ese tiempo.
+- limit va de 1 a 200 y por defecto es 100. Una página puede venir vacía y aun así tener hasMore: true.
+- Los cambios se guardan 90 días. Un cursor más antiguo responde 410 cursor_expired; empieza una descarga completa sin cursor.
+- Un cuerpo de solicitud de más de 64 KB responde 413.
+- Acceso anticipado: {APPS_PER_DEVELOPER} apps por cuenta de desarrollador y, por app, {EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y {EARLY_ACCESS_NEW_PER_DAY} nuevos en 24 horas.
+- Cada respuesta lleva Boardsesh-Request-Id y las cabeceras RateLimit. Un 429 lleva Retry-After en segundos.
+
+## Errores [#errors]
+
+Los errores son JSON con error, message y requestId. Decide primero por el estado HTTP; pueden aparecer códigos nuevos.
+
+- `401 invalid_token`: El access token caducó o fue revocado. Renueva una vez y reintenta. Si la renovación falla, pide al escalador que reconecte.
+- `403 insufficient_scope`: El token no incluye el permiso que necesita esta llamada.
+- `410 cursor_expired`: El cursor es demasiado antiguo o ya no es válido. Empieza una descarga completa sin cursor.
+- `429 rate_limited`: Superaste un límite. Espera los segundos que indica Retry-After.
+- `503`: Boardsesh está ocupado o pausó el acceso de apps un momento. Espera Retry-After y reintenta. Nunca significa que el escalador se desconectó.
+
+## Versiones [#versions]
+
+La versión va en la ruta, /v1. Los campos, rutas, permisos y valores de enumeración nuevos llegan a v1 sin aviso, así que lee lo que conoces e ignora el resto. Quitar o renombrar un campo pasa a ser v2, y v1 sigue funcionando al menos seis meses con una cabecera Sunset en cada respuesta.
+
+La descripción OpenAPI 3.1 de cada ruta:
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## Sigue leyendo [#related]
+
+- [Conecta a un escalador con OAuth](/es/developers/auth)
+- [Mantén sincronizado el diario completo](/es/developers/sync)
+- [Gestiona errores y límites de la API](/es/developers/errors)
+- [Referencia de la API para aplicaciones](/es/developers/reference)
+- [Historial de la API de Boardsesh](/es/developers/changelog)
+- [La API pública de lectura de bloques y grados](https://www.boardsesh.com/docs)
+- [Cómo trata Boardsesh tus datos](https://www.boardsesh.com/es/privacy)
+- [Términos y uso de marcas](https://www.boardsesh.com/es/legal)
+- [Pregunta al equipo de Boardsesh](https://www.boardsesh.com/es/support)
+
+<a href={EXAMPLE_URL}>Descargar el ejemplo de sincronización</a>

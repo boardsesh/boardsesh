@@ -1,0 +1,43 @@
+---
+title: "Handle API failures and limits"
+description: "Know when to refresh, rebuild a logbook, wait or ask the climber to reconnect."
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} />
+
+[Read as Markdown](https://www.boardsesh.com/developers/errors.md)
+
+## Branch on HTTP status first [#status]
+
+400 means a malformed request or cursor. 401 invalid_token means refresh once and retry; invalid_grant during refresh means reconnect. 403 insufficient_scope needs authorization for that scope. 404 hides resources owned by another app or climber. 409 means a conflict, including a reused externalRef or cancelling a started workout. 410 cursor_expired means a full replacement sync. 413 means a body larger than 64 KB; 422 means validation or idempotency mismatch.
+
+429 and 5xx are retryable. Honor Retry-After and use bounded exponential backoff. Network failures do not prove revocation. Error codes and fields can grow on v1, so tolerate new ones. Errors carry error, message and requestId; validation errors may add field. OAuth uses error and error_description.
+
+## Read the response headers [#limits]
+
+API calls allow {new Intl.NumberFormat('en-US').format(API_PER_CLIMBER)} requests per minute per app/climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} per app. Refresh allows {new Intl.NumberFormat('en-US').format(REFRESH_PER_CLIMBER)} per minute per connection. Code exchange and revoke allow {new Intl.NumberFormat('en-US').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} per minute per app/client IP. A new app allows {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_LIVE_CLIMBERS)} active climbers and {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_NEW_PER_DAY)} new connections per rolling 24 hours. An administrator may adjust an app’s connection caps.
+
+RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset describe the tightest request limit; Retry-After gives the wait in seconds. Boardsesh-Request-Id identifies the request in support logs. Never send access tokens, refresh tokens, codes or client secrets to support.
+
+## Expect additive changes [#versions]
+
+v1 can add fields, routes, scopes, event types and enum values. Ignore what you do not understand. Removing or renaming a field requires v2; v1 continues for at least six months with a Sunset header. Every contract change is listed in the developer changelog.
+
+Use the OpenAPI 3.1 document to generate a client or mock the API offline. The mock demonstrates response shapes, not OAuth security or real cursor semantics. Test authorization and synchronization against your own account before shipping.
+
+## Keep reading [#related]
+
+<a href={OPENAPI_URL}>Download OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Download the logbook-sync example</a>
+
+- [Connect a climber with OAuth](/en/developers/auth)
+- [Keep a complete logbook in sync](/en/developers/sync)
+- [Boardsesh partner API reference](/en/developers/reference)
+- [Boardsesh API changelog](/en/developers/changelog)
+- [Developer overview](/en/developers)

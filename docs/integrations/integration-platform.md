@@ -2753,6 +2753,22 @@ changes:
 - **Turning on** (`off` to `allowlist`): the web first, then the backend.
 - **Turning off** (to `off`): the backend first, then the web.
 
+The public docs at `docs.boardsesh.com` use the committed
+`DEVELOPER_DOCS_PUBLICATION` value in `packages/docs/lib/publication.ts`, not a
+runtime environment variable. After changing the web/backend modes in the order
+above, set publication in a separate reviewed PR using this mapping:
+
+- Both services `off`: `unavailable`. Keep `unavailable` while either service is
+  still `off` during a transition.
+- Neither service `off`, with either `allowlist` or `hold`: `invitation`.
+- Both services `open`: `open`.
+
+`invitation` builds the guides with `noindex, follow` and excludes them from the
+sitemap. `unavailable` leaves the guides out of the static export. The same gate
+also omits their agent files after slice 6 (#8306) adds them. After a shutdown,
+merge the matching `unavailable` publication change and deploy docs. Never set
+publication to `open` during the `off` → `allowlist` rollout.
+
 While the web reads `off` it neither guards OAuth account links nor marks new
 sign-ins `link_guarded`, and consent requires that mark. So a mismatch fails
 closed: the www sign-in and consent pages show "isn't available" to every climber,

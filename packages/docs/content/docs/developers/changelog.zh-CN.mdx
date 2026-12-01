@@ -1,0 +1,32 @@
+---
+title: "Boardsesh API 更新日志"
+description: "查看版本化 API 契约的变化，最新条目在前。"
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+import { ApiChangelog } from '@/components/api-changelog';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](https://www.boardsesh.com/developers/changelog.md)
+
+## 契约变化 [#contract]
+
+条目来自同一份已提交的更新日志，CI 会将其与生成的 OpenAPI 文档校验。新增字段和路由仍属于 v1，删除和重命名则需要新的主版本。更新客户端时请查看此页。
+
+<ApiChangelog />
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [开发者概览](/zh-CN/developers)

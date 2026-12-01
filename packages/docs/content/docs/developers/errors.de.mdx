@@ -1,0 +1,43 @@
+---
+title: "Behandle API-Fehler und Grenzen"
+description: "Erkenne, wann du erneuern, das Logbuch neu laden, warten oder neu verbinden musst."
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+[Als Markdown lesen](https://www.boardsesh.com/developers/errors.md)
+
+## Prüfe zuerst den HTTP-Status [#status]
+
+400 steht für eine ungültige Anfrage oder einen Cursor. Bei 401 invalid_token einmal erneuern; invalid_grant beim Erneuern verlangt eine neue Verbindung. 403 insufficient_scope erfordert diesen Scope. 404 verbirgt fremde Ressourcen. 409 bedeutet Konflikt, etwa wiederverwendetes externalRef oder Abbruch eines gestarteten Trainings. 410 cursor_expired verlangt einen kompletten Sync. 413 bedeutet mehr als 64 KB; 422 ungültige Felder oder widersprüchliche Idempotenz.
+
+Wiederhole 429 und 5xx mit Retry-After und begrenzter exponentieller Wartezeit. Netzwerkfehler beweisen keinen Widerruf. Toleriere neue Codes und Felder in v1. Fehler enthalten error, message und requestId, optional field. OAuth nutzt error und error_description.
+
+## Lies die Antwort-Header [#limits]
+
+Die API erlaubt {new Intl.NumberFormat('de').format(API_PER_CLIMBER)} Anfragen pro Minute je App/Konto und {new Intl.NumberFormat('de').format(API_PER_APP)} je App. Erneuerung: {new Intl.NumberFormat('de').format(REFRESH_PER_CLIMBER)} pro Minute je Verbindung. Codeaustausch und Widerruf: {new Intl.NumberFormat('de').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} pro Minute je App/IP. Neue Apps erlauben {new Intl.NumberFormat('de').format(EARLY_ACCESS_LIVE_CLIMBERS)} aktive und {new Intl.NumberFormat('de').format(EARLY_ACCESS_NEW_PER_DAY)} neue Verbindungen in 24 Stunden. Globale Admins können die Grenzen ändern.
+
+RateLimit-Limit, RateLimit-Remaining und RateLimit-Reset beschreiben die strengste Grenze. Retry-After nennt die Wartezeit in Sekunden. Boardsesh-Request-Id hilft dem Support, die Anfrage zu finden. Teile niemals Tokens, Codes oder Secrets mit dem Support.
+
+## Rechne mit Ergänzungen [#versions]
+
+v1 kann Felder, Routen, Scopes, Ereignisse und Enum-Werte ergänzen. Ignoriere Unbekanntes. Entfernen oder Umbenennen erfordert v2; v1 läuft mit Sunset-Header mindestens sechs Monate weiter. Jede Vertragsänderung steht im Änderungsprotokoll.
+
+Generiere einen Client oder simuliere die API mit OpenAPI 3.1. Die Simulation zeigt Formate, keine OAuth-Sicherheit und keine echten Cursor. Teste Autorisierung und Sync vor Veröffentlichung mit deinem Konto.
+
+## Weiterlesen [#related]
+
+<a href={OPENAPI_URL}>OpenAPI 3.1 herunterladen</a>
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>
+
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Halte das ganze Logbuch synchron](/de/developers/sync)
+- [Boardsesh-API-Referenz für Apps](/de/developers/reference)
+- [Boardsesh-API-Änderungsprotokoll](/de/developers/changelog)
+- [Entwicklerübersicht](/de/developers)

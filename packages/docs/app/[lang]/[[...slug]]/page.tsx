@@ -1,12 +1,13 @@
 import { notFound } from 'next/navigation';
 import { DocsPage, DocsBody, DocsTitle, DocsDescription } from 'fumadocs-ui/page';
+import { isPagePublished } from '../../../lib/publication';
 import { pageMetadata } from '../../../lib/metadata';
 import { source } from '../../../lib/source';
 import { getMDXComponents } from '../../../mdx-components';
 
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return source.generateParams();
+  return source.generateParams().filter((page) => isPagePublished(page.slug ?? []));
 }
 export default async function Page({ params }: { params: Promise<{ lang: string; slug?: string[] }> }) {
   const { lang, slug } = await params;

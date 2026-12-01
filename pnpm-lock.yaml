@@ -562,12 +562,21 @@ importers:
 
   packages/docs:
     dependencies:
+      '@boardsesh/auth-protocol':
+        specifier: workspace:*
+        version: link:../shared/auth-protocol
+      '@boardsesh/developer-docs':
+        specifier: workspace:*
+        version: link:../shared/developer-docs
       '@boardsesh/docs-links':
         specifier: workspace:*
         version: link:../shared/docs-links
       '@boardsesh/i18n':
         specifier: workspace:*
         version: link:../shared/i18n
+      '@boardsesh/public-api':
+        specifier: workspace:*
+        version: link:../shared/public-api
       '@boardsesh/static-assets':
         specifier: workspace:*
         version: link:../shared/static-assets

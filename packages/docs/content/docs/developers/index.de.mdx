@@ -1,0 +1,113 @@
+---
+title: "Verbinde eine App mit dem Routenbuch einer Kletterer*in"
+description: "Lass einen Trainingsplaner, ein Routenbuch oder dein eigenes Skript die Boardsesh-Einträge einer Kletterer*in lesen, sobald sie zugestimmt hat. Sie kann die Verbindung jederzeit trennen."
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"Die Registrierung läuft per Einladung"} invitation={`Während der Tests ist die Registrierung nur auf Einladung möglich. Jede App startet mit Platz für ${EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Personen und ${EARLY_ACCESS_NEW_PER_DAY} neue pro Tag. Für Zugang schreib an: support@boardsesh.com`} openTitle={"Registriere deine App"} open={"Melde dich an, bestätige deine Entwickler-E-Mail und akzeptiere die Bedingungen, um eine App in der Konsole anzulegen. Du erhältst eine Client-ID und, wenn dein Server den Code eintauscht, ein Client-Secret. Eine Einladung ist nicht nötig."} action={"Entwickler-Konsole öffnen"} />
+
+## Was eine App kann [#capabilities]
+
+- Jeden Eintrag lesen, den die Kletterer*in eingetragen hat, an jedem Board, auch die, die sie in Boardsesh privat hält.
+- Das ganze Routenbuch einmal herunterladen und danach nur noch Änderungen abrufen. Eine Änderung erscheint meist innerhalb einer Sekunde.
+- Ihren Anzeigenamen und ihr Avatar lesen, wenn du diesen Scope anfragst.
+- Die Kletterer*in kann deine App jederzeit unter Einstellungen, Verbundene Apps trennen. Dein nächster Aufruf schlägt dann fehl, und du löschst, was du gespeichert hast.
+- Die vollständige Synchronisierung von Sessions und Workouts benötigt sessions:read. Beta-Videos und Board-Steuerung sind ausgeschlossen.
+
+## So läuft es ab [#steps]
+
+1. Registriere in der Entwickler-Konsole eine App und behalte die Client-ID.
+2. Schick die Kletterer*in im Systembrowser zur Autorisierungs-URL. Sie meldet sich an und tippt auf Erlauben.
+3. Tausche den Code, den deine Redirect-URI bekommt, gegen ein Access-Token und ein Refresh-Token.
+4. Ruf den Changes-Endpunkt ohne Cursor auf und folge jeder Seite, bis hasMore false ist. Das ist das komplette Routenbuch.
+5. Danach rufst du ihn mit deinem letzten Cursor auf und bekommst neue, geänderte und gelöschte Einträge.
+
+## Scopes [#scopes]
+
+Frag nur das Nötigste an. Der Zustimmungsbildschirm listet jeden Scope in einfachen Worten.
+
+- `logbook:read`: Jeder Eintrag an jedem Board, auch die, die die Kletterer*in privat hält.
+- `sessions:read`: Abgeschlossene Sessions, private Rückblicknotizen, aufgezeichnete Dauer und vollständige Workouts, auch aus anderen Apps. Benötigt logbook:read.
+- `profile:read`: Anzeigename und Avatar.
+- `offline_access`: Ein Refresh-Token, damit du weiterlesen kannst, während die Kletterer*in nicht da ist. Für sich öffnet es keine Daten.
+
+## Regeln, über die Entwickler*innen stolpern [#rules]
+
+- Eine App ohne Client-Secret und jede native App zeigt bei jeder Autorisierung den Zustimmungsbildschirm. prompt=none liefert nie einen Code, sondern error=consent_required. Behalte das Refresh-Token, statt neu zu autorisieren. Gemerkt wird nur eine vertrauliche Web-App mit https-Weiterleitung.
+- Redirect-URIs werden als exakte Zeichenketten verglichen, höchstens {REDIRECT_URIS_PER_APP} pro App. Nimm https, eine Loopback-Adresse (http://127.0.0.1 oder http://[::1], der Port wird ignoriert) oder ein privates Schema mit einem Punkt. http://localhost und Platzhalter werden abgelehnt.
+- Wenn du eine Redirect-URI hinzufügst oder ersetzt, müssen alle Kletterer*innen, die deine App freigegeben haben, erneut zustimmen. Beim Entfernen einer URI oder beim Ändern von Name und Links nicht. Tokens, die du schon hast, funktionieren weiter, bis die Kletterer*in erneut gefragt wird.
+- Eine Redirect-URI hinzufügen, ersetzen oder entfernen, das Client-Secret erneuern und eine App löschen verlangen jeweils eine Anmeldung innerhalb der letzten {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} Minuten. Ist deine älter, bittet dich die Konsole, dich erneut anzumelden.
+- Du bekommst eine E-Mail, wenn sich Redirect-URIs ändern, das Secret erneuert wird, eine App gelöscht wird oder eine neue App in deinem Konto registriert wird.
+- PKCE mit S256 ist für jede App Pflicht. Sende resource=https://api.boardsesh.com/v1 beim Autorisieren, beim Eintauschen eines Codes und beim Erneuern. Tokens, die ohne es ausgestellt wurden, lehnt die API ab.
+- Ein Code gilt {CODE_SECONDS} Sekunden und nur einmal. Wird er zweimal gesendet, enden auch die Tokens, die er ausgestellt hat. Starte die Autorisierung also neu, statt es nochmal zu versuchen.
+- Ein Access-Token gilt 1 Stunde. Ein Refresh-Token gilt {REFRESH_TOKEN_DAYS} Tage und ändert sich bei jeder Nutzung: Speichere das neue, bevor du das neue Access-Token benutzt, und erneuere für eine Kletterer*in nie parallel.
+- Eine Kletterer*in, die sich zuletzt vor mehr als 30 Tagen oder vor der letzten Passwortänderung angemeldet hat, meldet sich vor dem Zustimmungsbildschirm erneut an.
+- Trennt eine Kletterer*in die Verbindung, setzt ihr Passwort zurück oder löscht ihr Konto, antwortet die API mit 401 invalid_token und eine Erneuerung mit invalid_grant. Zeig den Zustand Boardsesh neu verbinden, hör auf, für sie anzufragen, und lösch, was du gespeichert hast.
+
+## Die erste Verbindung [#requests]
+
+Öffne die Autorisierungs-URL im Systembrowser, nie in einer eingebetteten Webview. Setz deine eigene Client-ID, Redirect-URI, deinen state und Code ein.
+
+Schick die Kletterer*in hierhin:
+
+<CodeSample id="authorize" title={"Autorisierungsanfrage"} />
+
+Deine Redirect-URI bekommt einen Code. Tausche ihn ein:
+
+<CodeSample id="token" title={"Token-Anfrage"} />
+
+<CodeSample id="tokenResponse" title={"Token-Antwort"} />
+
+Eine vertrauliche App, die ein Client-Secret auf ihrem Server hält, sendet zusätzlich client_secret im Body (client_secret_post) oder als HTTP Basic (client_secret_basic), je nachdem, was sie registriert hat. Eine öffentliche App sendet nur client_id.
+
+Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst dem Cursor jeder Antwort. Synchronisiere, wenn die Kletterer*in deine App öffnet, und im Hintergrund höchstens alle 15 Minuten pro Kletterer*in.
+
+<CodeSample id="sync" title={"Anfrage und Antwort für Routenbuch-Änderungen"} />
+
+## Limits [#limits]
+
+- API: {API_PER_CLIMBER} Anfragen pro Minute pro Kletterer*in und {new Intl.NumberFormat('de').format(API_PER_APP)} pro Minute pro App.
+- Token-Endpunkt: {REFRESH_PER_CLIMBER} Erneuerungen pro Minute pro Kletterer*in und {TOKEN_EXCHANGE_PER_APP_AND_IP} Code-Tausche oder Widerrufe pro Minute pro App und Client-IP.
+- Einen kompletten Download starten: 2 pro Minute pro Kletterer*in. Ein 503 mit Retry-After bei einem Download heißt: mindestens so lange warten.
+- limit reicht von 1 bis 200 und ist standardmäßig 100. Eine Seite kann leer sein und trotzdem hasMore: true haben.
+- Änderungen werden 90 Tage aufbewahrt. Ein älterer Cursor antwortet mit 410 cursor_expired; starte einen kompletten Download ohne Cursor.
+- Ein Anfrage-Body über 64 KB antwortet mit 413.
+- Früher Zugang: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden.
+- Jede Antwort trägt Boardsesh-Request-Id und RateLimit-Header. Ein 429 trägt Retry-After in Sekunden.
+
+## Fehler [#errors]
+
+Fehler sind JSON mit error, message und requestId. Entscheide zuerst nach dem HTTP-Status; neue Codes können dazukommen.
+
+- `401 invalid_token`: Das Access-Token ist abgelaufen oder widerrufen. Erneuere einmal und versuch es nochmal. Schlägt die Erneuerung fehl, bitte die Kletterer*in, sich neu zu verbinden.
+- `403 insufficient_scope`: Dem Token fehlt der Scope, den dieser Aufruf braucht.
+- `410 cursor_expired`: Der Cursor ist zu alt oder nicht mehr gültig. Starte einen kompletten Download ohne Cursor.
+- `429 rate_limited`: Ein Limit ist überschritten. Warte die Sekunden aus Retry-After ab.
+- `503`: Boardsesh ist ausgelastet oder hat den App-Zugang kurz pausiert. Warte Retry-After ab und versuch es erneut. Das heißt nie, dass die Kletterer*in die Verbindung getrennt hat.
+
+## Versionen [#versions]
+
+Die Version steht im Pfad, /v1. Neue Felder, Routen, Scopes und Enum-Werte kommen ohne Ankündigung in v1; lies also, was du kennst, und ignorier den Rest. Wird ein Feld entfernt oder umbenannt, entsteht v2, und v1 läuft mindestens sechs Monate weiter, mit einem Sunset-Header in jeder Antwort.
+
+Die OpenAPI-3.1-Beschreibung jeder Route:
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## Weiterlesen [#related]
+
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Halte das ganze Logbuch synchron](/de/developers/sync)
+- [Behandle API-Fehler und Grenzen](/de/developers/errors)
+- [Boardsesh-API-Referenz für Apps](/de/developers/reference)
+- [Boardsesh-API-Änderungsprotokoll](/de/developers/changelog)
+- [Die öffentliche Lese-API für Boulder und Grade](https://www.boardsesh.com/docs)
+- [Wie Boardsesh mit deinen Daten umgeht](https://www.boardsesh.com/de/privacy)
+- [Bedingungen und Markennutzung](https://www.boardsesh.com/de/legal)
+- [Frag das Boardsesh-Team](https://www.boardsesh.com/de/support)
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>

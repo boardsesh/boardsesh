@@ -1,0 +1,35 @@
+---
+title: "Référence de l’API pour applications"
+description: "Explore l’API REST avec scopes et télécharge son contrat OpenAPI 3.1."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} />
+
+[Lire en Markdown](https://www.boardsesh.com/developers/reference.md)
+
+## Utilise le contrat publié [#contract]
+
+L’hôte est https://api.boardsesh.com. /v1 utilise un jeton Bearer opaque pour la ressource https://api.boardsesh.com/v1. Les endpoints OAuth et leurs métadonnées sont distincts du contrat REST. Utilise le lien ci-dessous pour ouvrir la référence complète de l’API pour les applications.
+
+Génère un client ou lance la simulation Prism. Les exemples sont illustratifs. La simulation n’autorise pas d’application, ne renouvelle pas de jeton, ne maintient pas d’instantané et ne contrôle pas la propriété. Teste ces parcours avec ton compte.
+
+<CodeSample id="mock" title={"Utilise le contrat publié"} />
+
+[Référence de l’API pour applications](https://www.boardsesh.com/fr/developers/reference)
+
+## Pour aller plus loin [#related]
+
+<a href={OPENAPI_URL}>Télécharger OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Télécharger l’exemple de synchronisation</a>
+
+- [Connecte un compte avec OAuth](/fr/developers/auth)
+- [Synchronise le carnet complet](/fr/developers/sync)
+- [Gère les erreurs et limites de l’API](/fr/developers/errors)
+- [Historique de l’API Boardsesh](/fr/developers/changelog)
+- [Présentation développeur](/fr/developers)

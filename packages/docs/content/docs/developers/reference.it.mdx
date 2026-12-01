@@ -1,0 +1,35 @@
+---
+title: "Riferimento API Boardsesh per le app"
+description: "Esplora l’API REST con scope e scarica il contratto OpenAPI 3.1."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"La registrazione è su invito. Scrivi a support@boardsesh.com per richiedere l’accesso."} />
+
+[Leggi in Markdown](https://www.boardsesh.com/developers/reference.md)
+
+## Usa il contratto pubblicato [#contract]
+
+L’host è https://api.boardsesh.com. /v1 usa un token Bearer opaco per la risorsa https://api.boardsesh.com/v1. Gli endpoint OAuth e i metadati sono separati dal contratto REST. Usa il link qui sotto per aprire il riferimento completo dell’API per le app.
+
+Genera un client o avvia la simulazione Prism. Gli esempi sono illustrativi. La simulazione non autorizza app, rinnova token, mantiene istantanee o controlla la proprietà. Prova questi flussi con il tuo account.
+
+<CodeSample id="mock" title={"Usa il contratto pubblicato"} />
+
+[Riferimento API Boardsesh per le app](https://www.boardsesh.com/it/developers/reference)
+
+## Continua a leggere [#related]
+
+<a href={OPENAPI_URL}>Scarica OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Scarica l’esempio di sincronizzazione</a>
+
+- [Collega un account con OAuth](/it/developers/auth)
+- [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Gestisci errori e limiti dell’API](/it/developers/errors)
+- [Cronologia API Boardsesh](/it/developers/changelog)
+- [Panoramica sviluppatori](/it/developers)

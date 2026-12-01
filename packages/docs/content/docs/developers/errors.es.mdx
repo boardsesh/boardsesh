@@ -1,0 +1,43 @@
+---
+title: "Gestiona errores y límites de la API"
+description: "Distingue cuándo renovar, reconstruir el diario, esperar o volver a conectar."
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"El registro es por invitación. Escribe a support@boardsesh.com para solicitar acceso."} />
+
+[Leer en Markdown](https://www.boardsesh.com/developers/errors.md)
+
+## Comprueba primero el estado HTTP [#status]
+
+400 indica una petición o cursor incorrectos. Ante 401 invalid_token, renueva una vez; invalid_grant al renovar exige volver a conectar. 403 insufficient_scope requiere autorizar ese alcance. 404 oculta recursos de otras aplicaciones o escaladores. 409 indica conflicto, como externalRef repetido o cancelar un entrenamiento iniciado. 410 cursor_expired exige sincronización completa. 413 indica más de 64 KB; 422, validación o discrepancia de idempotencia.
+
+Reintenta 429 y 5xx respetando Retry-After y con esperas exponenciales limitadas. Un fallo de red no demuestra revocación. Tolera nuevos códigos y campos en v1. Los errores llevan error, message y requestId; la validación puede añadir field. OAuth usa error y error_description.
+
+## Lee las cabeceras de respuesta [#limits]
+
+La API permite {new Intl.NumberFormat('es').format(API_PER_CLIMBER)} peticiones por minuto y aplicación/escalador, y {new Intl.NumberFormat('es').format(API_PER_APP)} por aplicación. Renovación: {new Intl.NumberFormat('es').format(REFRESH_PER_CLIMBER)} por minuto y conexión. Intercambio y revocación: {new Intl.NumberFormat('es').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} por minuto y aplicación/IP. Cada aplicación nueva admite {new Intl.NumberFormat('es').format(EARLY_ACCESS_LIVE_CLIMBERS)} escaladores activos y {new Intl.NumberFormat('es').format(EARLY_ACCESS_NEW_PER_DAY)} conexiones nuevas cada 24 horas. Un administrador puede ajustar esos límites.
+
+RateLimit-Limit, RateLimit-Remaining y RateLimit-Reset describen el límite más estricto. Retry-After indica segundos de espera. Boardsesh-Request-Id identifica la petición para soporte. Nunca envíes tokens, códigos ni secretos a soporte.
+
+## Acepta cambios aditivos [#versions]
+
+v1 puede añadir campos, rutas, alcances, eventos y valores de enumeraciones. Ignora lo desconocido. Eliminar o renombrar campos requiere v2; v1 continúa al menos seis meses con una cabecera Sunset. Cada cambio del contrato aparece en el historial.
+
+Genera clientes o simula la API con OpenAPI 3.1. La simulación muestra formatos, no seguridad OAuth ni cursores reales. Prueba la autorización y sincronización con tu propia cuenta antes de publicar.
+
+## Sigue leyendo [#related]
+
+<a href={OPENAPI_URL}>Descargar OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Descargar el ejemplo de sincronización</a>
+
+- [Conecta a un escalador con OAuth](/es/developers/auth)
+- [Mantén sincronizado el diario completo](/es/developers/sync)
+- [Referencia de la API para aplicaciones](/es/developers/reference)
+- [Historial de la API de Boardsesh](/es/developers/changelog)
+- [Resumen para desarrolladores](/es/developers)

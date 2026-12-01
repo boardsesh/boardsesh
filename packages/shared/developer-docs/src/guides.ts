@@ -10,7 +10,7 @@ export const GUIDE_SECTIONS = {
 export type GuideSlug = keyof typeof GUIDE_SECTIONS;
 export const GUIDE_SLUGS = Object.keys(GUIDE_SECTIONS) as GuideSlug[];
 export const EXAMPLE_URL = 'https://raw.githubusercontent.com/boardsesh/boardsesh/main/examples/logbook-sync.ts';
-export const MOCK_COMMAND = `# Prism requires Node 24.18 or newer.\nvp dlx @stoplight/prism-cli@5.16.0 mock ${OPENAPI_URL}`;
+export const MOCK_COMMAND = `# Prism requires Node 24.18 or newer.\nnpm exec --yes @stoplight/prism-cli@5.16.0 -- mock ${OPENAPI_URL}`;
 export const EXAMPLE_COMMAND = 'node logbook-sync.ts connect --client-id YOUR_CLIENT_ID --file /private/boardsesh.json';
 
 export function guideCode(slug: GuideSlug, section: string): string | undefined {

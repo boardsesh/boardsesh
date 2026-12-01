@@ -1,0 +1,67 @@
+---
+title: "同步完整攀爬日志"
+description: "下载完整快照，将变化与游标一起提交，并在过期后安全恢复。"
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](https://www.boardsesh.com/developers/sync.md)
+
+## 先建立替换副本 [#snapshot]
+
+不带游标的 GET /v1/logbook/changes 会启动完整快照，包括未修改的旧记录以及 API 推出前的记录。沿每个游标继续请求，直到 hasMore 为 false；最后一页快照会进入增量追赶阶段，仍有 hasMore: true。空页也可能有 hasMore: true。limit 默认 100，范围 1 到 200。
+
+另建一个替换副本。在同一个持久事务中发布新副本及最终游标，在此之前保留旧副本。首次同步中崩溃后，应丢弃未完成的替换副本，并不带游标重新开始。绝不要把快照页当作增量变化应用到旧的在线副本。
+
+<CodeSample id="sync" title={"先建立替换副本"} />
+
+## 将每页变化与游标一起应用 [#changes]
+
+拥有 logbook:read 时，按 tick.id 更新或插入 tick 条目，按 id 移除 tick.deleted 条目，即使之前未见过该记录。按顺序应用条目，忽略未知变化类型，并保留尚不理解的字段。每页修改和游标必须原子保存，同一攀岩者的同步必须串行执行。
+
+一条记录包含攀岩者自己的尝试次数、难度、星级和评论。目录难度可能在记录未变时改变。不要根据空的增量页面推断删除。GET /v1/me 返回的账号 ID 对你的应用在重新连接后保持稳定，但不同应用会获得不同 ID；请按应用和账号隔离副本。
+
+## 同步已完成的攀爬活动和训练 [#sessions]
+
+申请 logbook:read sessions:read offline_access，以导入已完成的个人攀爬活动、自动推断的攀爬活动，以及攀岩者参与过的共享攀爬活动。不包含正在进行的活动或岩馆常驻活动。活动记录包含总结、已保存的开始和结束时间、durationSeconds，以及攀岩者的完整训练计划和结果，包括其他应用提供的训练。若已记录的时间缺失，或结束时间早于开始时间，时长为 null；切勿根据攀爬记录估算时长。不会提供其他活动创建者的私密总结和标签。不包含攀爬方法链接和岩点位置。
+
+按 session.id 更新或插入 session 条目，按 id 移除 session.deleted 条目，并通过 tick.sessionId 将线路归入对应活动。引用的条目可能出现在不同页面。GET /v1/logbook/sessions/\{id\} 可读取一场有权查看的活动。将两种实体保存在同一个替换副本中，并与游标一起提交。
+
+现有仅能读取攀爬记录的令牌不会自动获得此权限。请携带 sessions:read 重新申请用户同意，替换已保存的令牌对，并且不使用旧游标，重新执行完整替换导入。使用原访问权限级别的游标会返回 410。替换导入包含接入集成前的旧活动；缺失的历史训练计划或时间戳无法重建。
+
+## 遇到 410 时保留旧副本并恢复 [#recovery]
+
+410 cursor_expired 要求完整替换，绝不能只对旧副本重置游标。下次请求前，先持久保存需要完整同步的标记。快照游标一小时后过期，且仅属于一个应用连接。增量保留由清理水位控制，不能仅按游标年龄判定过期。
+
+示例客户端将凭证、记录、游标和完整同步标记保存在一个私有 JSON 文件中。命令运行期间持有独占锁，以原子重命名写入替换内容，串行刷新，并对网络错误、429 和 5xx 进行退避重试。命令崩溃后，先确认它已停止，再移除遗留的 .lock 文件。
+
+<CodeSample id="example" title={"遇到 410 时保留旧副本并恢复"} />
+
+## 在攀岩者需要时轮询 [#poll]
+
+攀岩者打开应用时同步。后台同步每位攀岩者最多每 15 分钟一次。遇到 429 和临时 503 响应时遵守 Retry-After。可选的 logbook.changed Webhook 用于通知你运行同样的同步，并不替代变化流。
+
+私密攀爬记录在你的应用中也必须保持私密。他人非公开喷点墙上的记录会隐藏线路名称和墙面身份。不得根据日志建立线路目录，或发布其他定线员的草稿及不公开线路。
+
+## 注明 Boardsesh 来源并链接回攀爬活动 [#attribution]
+
+每场导入活动的主视图都必须清楚注明 Boardsesh 来源。在较小的页脚或脚注中显示“Boardsesh”或“使用 Boardsesh 记录”即可。仅在省略号菜单中显示来源标注不符合要求。
+
+我们也建议提供“在 Boardsesh 中打开”操作，使用活动的 url 或 appUrl。此操作可以放在省略号菜单中，无需作为主要操作。打开历史活动链接时，用户必须使用记录或参与过该活动的账号登录；链接只打开只读详情，绝不会加入活动。请确保未安装应用时仍可使用 HTTPS 备用链接。
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [开发者概览](/zh-CN/developers)

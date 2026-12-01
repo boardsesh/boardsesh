@@ -11,8 +11,11 @@
     "postinstall": "node --input-type=module -e \"import { existsSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; if (existsSync('source.config.ts')) { const generation = spawnSync('fumadocs-mdx', { stdio: 'inherit', shell: true }); if (generation.error) throw generation.error; process.exitCode = generation.status ?? 1; }\""
   },
   "dependencies": {
+    "@boardsesh/auth-protocol": "workspace:*",
+    "@boardsesh/developer-docs": "workspace:*",
     "@boardsesh/docs-links": "workspace:*",
     "@boardsesh/i18n": "workspace:*",
+    "@boardsesh/public-api": "workspace:*",
     "@boardsesh/static-assets": "workspace:*",
     "@boardsesh/store-links": "workspace:*",
     "@boardsesh/velvet-tokens": "workspace:*",

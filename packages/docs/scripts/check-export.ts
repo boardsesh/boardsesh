@@ -1,3 +1,5 @@
+import { DEVELOPER_DOCS_PUBLICATION } from '../lib/publication';
+import { checkDeveloperExport } from './check-developer-export';
 import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
@@ -71,9 +73,17 @@ for (const filePath of await htmlFiles(output)) {
   for (const language of DOCS_LANGUAGES) await access(exportedPage(language));
   for (const relation of ['icon', 'apple-touch-icon', 'manifest'])
     assert.match(html, new RegExp(`rel="${relation}"`), `Missing ${relation} link: ${filePath}`);
+  const pagePath = relative(output, filePath);
+  if (
+    DEVELOPER_DOCS_PUBLICATION === 'invitation' &&
+    /^(en|es|fr|de|it|zh-CN)\/(developers(?:\/|\.html)|api\/partner(?:\/|\.html))/.test(pagePath)
+  ) {
+    assert.match(html, /name="robots" content="noindex, follow"/, `Invitation page is indexable: ${filePath}`);
+  }
   pageCount++;
 }
 for (const lang of DOCS_LANGUAGES) await access(join(output, `${lang}.html`));
+await checkDeveloperExport(output, DEVELOPER_DOCS_PUBLICATION);
 const originalFetch = globalThis.fetch;
 const searchSizes: Record<string, number> = {};
 try {
@@ -117,6 +127,8 @@ for (const lang of DOCS_LANGUAGES) {
     for (const anchor of anchors) assert.ok(html.includes(`id="${anchor}"`), `${lang}/${page} is missing #${anchor}`);
   }
 }
+const sitemap = await readFile(join(output, 'sitemap.xml'), 'utf8');
+if (DEVELOPER_DOCS_PUBLICATION !== 'open') assert.doesNotMatch(sitemap, /\/(developers|api\/partner)(?:[</])/);
 console.log(
   `Docs export verified: ${pageCount} pages, search bytes by language ${JSON.stringify(searchSizes)}, seven matching brand assets.`,
 );

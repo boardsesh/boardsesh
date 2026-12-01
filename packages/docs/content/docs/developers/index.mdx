@@ -1,0 +1,113 @@
+---
+title: "Connect an app to a climber's logbook"
+description: "Let a training planner, a logbook or your own script read a climber's Boardsesh ticks once they approve it. They can disconnect it at any time."
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in, verify your developer email and accept the developer terms to create an app in the console. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
+
+## What an app can do [#capabilities]
+
+- Read every tick the climber has logged, on every board, including ticks they keep private on Boardsesh.
+- Download the whole logbook once, then fetch only what changed. A change usually shows up within a second.
+- Read their display name and avatar, if you ask for that scope.
+- The climber can disconnect your app at any time in Settings, Connected apps. Your next call then fails, and you delete what you stored.
+- Full session and workout sync needs sessions:read. Beta videos and board control are not included.
+
+## How it works [#steps]
+
+1. Register an app in the developer console and keep the client ID.
+2. Send the climber to the authorize URL in their system browser. They sign in and tap Allow.
+3. Swap the code your redirect URI receives for an access token and a refresh token.
+4. Call the changes endpoint with no cursor and follow every page until hasMore is false. That is the full logbook.
+5. From then on, call it with your last cursor to get new, edited and deleted ticks.
+
+## Scopes [#scopes]
+
+Ask for the smallest set you need. The consent screen lists each one in plain words.
+
+- `logbook:read`: Every tick on every board, including ones the climber keeps private.
+- `sessions:read`: Completed sessions, private recap notes, recorded duration and full workouts, including workouts from other apps. Requires logbook:read.
+- `profile:read`: Display name and avatar.
+- `offline_access`: A refresh token, so you can keep reading while the climber is away. It opens no data by itself.
+
+## Rules that catch developers out [#rules]
+
+- An app without a client secret, and every native app, shows the consent screen on every authorization. prompt=none never returns a code; it returns error=consent_required. Keep the refresh token instead of authorizing again. Only a confidential web app with an https redirect is remembered.
+- Redirect URIs match as exact strings, up to {REDIRECT_URIS_PER_APP} per app. Use https, a loopback address (http://127.0.0.1 or http://[::1], port ignored) or a private-use scheme with a dot in it. http://localhost and wildcards are refused.
+- Adding or replacing a redirect URI asks every climber who approved your app to approve it again. Removing one, or editing the name or links, does not. Tokens you already hold keep working until the climber is asked again.
+- Adding, replacing or removing a redirect URI, rotating the client secret and deleting an app each need a sign-in within the last {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minutes. If yours is older, the console asks you to sign in again.
+- You get an email when redirect URIs change, the secret rotates, an app is deleted or a new app is registered on your account.
+- PKCE with S256 is required for every app. Send resource=https://api.boardsesh.com/v1 when you authorize, exchange a code and refresh. Tokens issued without it are refused by the API.
+- A code lasts {CODE_SECONDS} seconds and works once. Sending it twice also ends the tokens it issued, so restart authorization instead of retrying.
+- An access token lasts 1 hour. A refresh token lasts {REFRESH_TOKEN_DAYS} days and changes on every use: store the new one before you use the new access token, and never refresh for one climber in parallel.
+- A climber who last signed in more than 30 days ago, or before their last password change, signs in again before the consent screen.
+- If a climber disconnects, resets their password or deletes their account, the API answers 401 invalid_token and a refresh answers invalid_grant. Show a Reconnect Boardsesh state, stop calling for that climber and delete what you stored.
+
+## A first connection [#requests]
+
+Open the authorize URL in the system browser, never in an embedded web view. Swap in your own client ID, redirect URI, state and code.
+
+Send the climber here:
+
+<CodeSample id="authorize" title={"Authorize request"} />
+
+Your redirect URI gets a code. Exchange it:
+
+<CodeSample id="token" title={"Token request"} />
+
+<CodeSample id="tokenResponse" title={"Token response"} />
+
+A confidential app, one that keeps a client secret on its server, also sends client_secret in the body (client_secret_post) or as HTTP Basic (client_secret_basic), whichever it registered. A public app sends only client_id.
+
+Then read the logbook. Leave cursor out the first time and follow the cursor in each answer. Sync when the climber opens your app, and in the background no more than every 15 minutes per climber.
+
+<CodeSample id="sync" title={"Logbook changes request and response"} />
+
+## Limits [#limits]
+
+- API: {API_PER_CLIMBER} requests a minute per climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} a minute per app.
+- Token endpoint: {REFRESH_PER_CLIMBER} refreshes a minute per climber, and {TOKEN_EXCHANGE_PER_APP_AND_IP} code exchanges or revokes a minute per app per client IP.
+- Starting a full download: 2 a minute per climber. A 503 with Retry-After on a download means wait at least that long.
+- limit runs from 1 to 200 and defaults to 100. A page can be empty and still have hasMore: true.
+- Changes are kept for 90 days. An older cursor answers 410 cursor_expired; start a full download without a cursor.
+- A request body over 64 KB answers 413.
+- Early access: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours.
+- Every response carries Boardsesh-Request-Id and RateLimit headers. A 429 carries Retry-After in seconds.
+
+## Errors [#errors]
+
+Errors are JSON with error, message and requestId. Branch on the HTTP status first; new codes can appear.
+
+- `401 invalid_token`: The access token expired or was revoked. Refresh once and retry. If the refresh fails, ask the climber to reconnect.
+- `403 insufficient_scope`: The token doesn't carry the scope this call needs.
+- `410 cursor_expired`: The cursor is too old or no longer valid. Start a full download without a cursor.
+- `429 rate_limited`: Over a limit. Wait for the seconds in Retry-After.
+- `503`: Boardsesh is busy or paused app access for a moment. Wait for Retry-After and retry. It never means the climber disconnected.
+
+## Versions [#versions]
+
+The version is in the path, /v1. New fields, routes, scopes and enum values arrive on v1 without notice, so read what you know and ignore the rest. Removing or renaming a field becomes v2, and v1 keeps running for at least six months with a Sunset header on every response.
+
+The OpenAPI 3.1 description of every route:
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## Keep reading [#related]
+
+- [Connect a climber with OAuth](/en/developers/auth)
+- [Keep a complete logbook in sync](/en/developers/sync)
+- [Handle API failures and limits](/en/developers/errors)
+- [Boardsesh partner API reference](/en/developers/reference)
+- [Boardsesh API changelog](/en/developers/changelog)
+- [The public read API for climbs and grades](https://www.boardsesh.com/docs)
+- [How Boardsesh handles your data](https://www.boardsesh.com/privacy)
+- [Terms and trademark use](https://www.boardsesh.com/legal)
+- [Ask the Boardsesh team](https://www.boardsesh.com/support)
+
+<a href={EXAMPLE_URL}>Download the logbook-sync example</a>

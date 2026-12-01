@@ -1,0 +1,43 @@
+---
+title: "处理 API 故障与限制"
+description: "了解何时刷新、重建日志、等待或请攀岩者重新连接。"
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](https://www.boardsesh.com/developers/errors.md)
+
+## 先按 HTTP 状态处理 [#status]
+
+400 表示请求或游标格式错误。401 invalid_token 表示刷新一次后重试；刷新时的 invalid_grant 表示需要重新连接。403 insufficient_scope 表示需取得对应权限的授权。404 会隐藏属于其他应用或攀岩者的资源。409 表示冲突，包括复用 externalRef 或取消已开始训练。410 cursor_expired 表示需完整替换同步。413 表示正文超过 64 KB；422 表示验证失败或幂等不匹配。
+
+429 和 5xx 可重试。遵守 Retry-After，并使用有上限的指数退避。网络故障不能证明授权被撤销。v1 可能增加错误码和字段，请兼容未知项。错误包含 error、message 和 requestId；验证错误可能增加 field。OAuth 使用 error 和 error_description。
+
+## 读取响应头 [#limits]
+
+API 每个应用与攀岩者组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(API_PER_CLIMBER)} 次请求，每个应用允许 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。每个连接每分钟允许 {new Intl.NumberFormat('zh-CN').format(REFRESH_PER_CLIMBER)} 次刷新。每个应用与客户端 IP 组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} 次授权码交换和撤销。新应用默认允许 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，每滚动 24 小时新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。管理员可调整应用连接上限。
+
+RateLimit-Limit、RateLimit-Remaining 和 RateLimit-Reset 描述最严格的请求限制；Retry-After 给出需等待的秒数。Boardsesh-Request-Id 用于在支持日志中定位请求。绝不要向支持人员发送访问令牌、刷新令牌、授权码或客户端密钥。
+
+## 兼容新增变化 [#versions]
+
+v1 可以增加字段、路由、权限、事件类型和枚举值。请忽略不理解的内容。删除或重命名字段需要 v2；v1 会继续运行至少六个月，并附带 Sunset 请求头。每次契约变化都会记入开发者更新日志。
+
+可使用 OpenAPI 3.1 文档生成客户端或离线模拟 API。模拟仅演示响应格式，不证明 OAuth 安全性或真实游标语义。发布前，请使用自己的账号测试授权和同步。
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [开发者概览](/zh-CN/developers)
