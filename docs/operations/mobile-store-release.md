@@ -13,13 +13,14 @@ app for review. TestFlight beta review is a separate, automatic tester-distribut
 
 ### Embedded icon font patch
 
-The 2.8.2 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
+The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
 platforms. The font is registered before JavaScript renders icons; Expo's asset
 loader remains available for browsers and binaries without that registration.
 The plugin hashes the font file into each native runtime, so this requires new
 store binaries. Existing installs retain their compatible icon-loading fix from
-#8291 until they update. Version 2.8.1 already has tester build tags; this patch
-uses 2.8.2 to avoid reusing those uploads.
+#8291 until they update. Version 2.8.1 has not been publicly released; its existing
+tester uploads do not change this patch target. The coordinator assigns new
+store build numbers rather than reusing those uploads.
 
 For this patch, the requested rollout is 100% after store approval. Use the exact
 validated build pair with Manual build-pair submission below; do not use the
