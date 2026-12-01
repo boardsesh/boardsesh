@@ -370,35 +370,35 @@ describe('taking the editor\u2019s initial layout snapshot', () => {
     expect(storage.records.get(LAYOUT_KEY)).toEqual(layout('new-server-copy'));
   });
 
-  it('opens the cached layout immediately when already offline without a pending refresh', async () => {
-    storage.records.set(LAYOUT_KEY, layout('offline-copy'));
+  it('opens a modern cached layout immediately when already offline without a pending refresh', async () => {
+    storage.records.set(LAYOUT_KEY, uploaded(layout('offline-copy')));
     connectivity.effectiveOffline = true;
     await prepareSprayWallLedEdit(WALL);
     expect(backend.request).not.toHaveBeenCalled();
-    expect(storage.records.get(LAYOUT_KEY)).toEqual(layout('offline-copy'));
+    expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-copy')));
   });
 
-  it('keeps the cached layout when the backend refresh fails', async () => {
-    storage.records.set(LAYOUT_KEY, layout('offline-copy'));
+  it('keeps a modern cached layout when the backend refresh fails', async () => {
+    storage.records.set(LAYOUT_KEY, uploaded(layout('offline-copy')));
     backend.request.mockRejectedValueOnce(new Error('offline'));
     await prepareSprayWallLedEdit(WALL);
-    expect(storage.records.get(LAYOUT_KEY)).toEqual(layout('offline-copy'));
+    expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-copy')));
   });
 
   it('bounds a stalled refresh and never applies its late answer over the editor', async () => {
     vi.useFakeTimers();
     try {
-      storage.records.set(LAYOUT_KEY, layout('offline-copy'));
+      storage.records.set(LAYOUT_KEY, uploaded(layout('offline-copy')));
       const answer = deferred<unknown>();
       backend.request.mockReturnValueOnce(answer.promise);
       const editing = prepareSprayWallLedEdit(WALL);
       await vi.waitFor(() => expect(backend.request).toHaveBeenCalledTimes(1));
       await vi.advanceTimersByTimeAsync(20_000);
       await editing;
-      expect(storage.records.get(LAYOUT_KEY)).toEqual(layout('offline-copy'));
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-copy')));
       answer.resolve(answering(true, rowFor({ layout: layout('late-server-copy') })));
       await vi.advanceTimersByTimeAsync(0);
-      expect(storage.records.get(LAYOUT_KEY)).toEqual(layout('offline-copy'));
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-copy')));
     } finally {
       vi.useRealTimers();
     }
@@ -761,6 +761,148 @@ describe('replaying layouts saved before modern LED assignments', () => {
     storage.records.set(UNSENT_BRIGHTNESS, true);
     storage.records.set(UNSENT_AUTO_OFF, true);
   }
+
+  it.each([
+    { offline: true, priorRefresh: 'none' },
+    { offline: false, priorRefresh: 'none' },
+    { offline: true, priorRefresh: 'playback' },
+    { offline: false, priorRefresh: 'playback' },
+    { offline: true, priorRefresh: 'editor' },
+    { offline: false, priorRefresh: 'editor' },
+  ])(
+    'keeps another phone’s strips and links with offline=$offline after prior $priorRefresh refresh',
+    async ({ offline, priorRefresh }) => {
+      // Phone A last synchronized before strip/link capabilities existed. It
+      // has neither an unsent mark nor provenance added by modern replay.
+      const cleanLegacy = layout('phone-a-old-photo');
+      storage.records.set(LAYOUT_KEY, cleanLegacy);
+      expect(storage.records.has(UNSENT_LAYOUT)).toBe(false);
+      expect(cleanLegacy).not.toHaveProperty('_legacyLedCapabilities');
+
+      if (priorRefresh !== 'none') {
+        backend.request.mockResolvedValue(answering(true, rowFor({ layout: cleanLegacy })));
+        if (priorRefresh === 'playback') {
+          await prepareSprayWallLedRead(WALL, 'layout');
+        } else {
+          await loadSprayWallTnutLayout(WALL, { forEditing: true });
+        }
+        await settle();
+        backend.request.mockClear();
+        storage.writes.length = 0;
+      }
+
+      // Phone B has since replaced the physical LEDs with strips and links.
+      const configured = stripes();
+      const [lower, upper] = configured.ledPositions ?? [];
+      if (!lower || !upper) throw new Error('Missing fixture LEDs');
+      const phoneBLayout = uploaded({
+        ...configured,
+        tnutLeds: [{ hole: configured.holes[0], ledIds: [lower.id], aboveLedIds: [upper.id] }],
+        holdAboveLeds: [{ holdId: 11, ledIds: [upper.id] }],
+      });
+      expect(readTnutLayout(phoneBLayout)).not.toBeNull();
+      let serverLayout = structuredClone(phoneBLayout);
+      let serverAvailable = false;
+      backend.request.mockImplementation(async (document: unknown, variables: { input?: { layout?: TnutLayout } }) => {
+        if (!serverAvailable) throw new Error('offline');
+        if (String(document).includes('mutation')) {
+          if (variables.input?.layout) serverLayout = uploaded(variables.input.layout);
+          return { saveSprayWallLedSetup: rowFor({ layout: serverLayout }) };
+        }
+        return answering(true, rowFor({ layout: serverLayout }));
+      });
+      connectivity.effectiveOffline = offline;
+
+      // Follow the actual admission -> load -> save pipeline. A rejected
+      // admission never gives the editor a snapshot it can modernize on save.
+      const opening = await loadSprayWallTnutLayout(WALL, { forEditing: true })
+        .then(async (snapshot) => {
+          if (!snapshot) throw new Error('Missing cached layout');
+          await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'phone-a-edited-photo' });
+          return null;
+        })
+        .catch((error: unknown) => error);
+      await settle();
+      const savedBeforeReconnect = structuredClone(storage.records.get(LAYOUT_KEY));
+      const writesBeforeReconnect = [...storage.writes];
+      const requestsBeforeReconnect = backend.request.mock.calls.length;
+
+      // Reconnect and restart so any incorrectly authored modern copy would
+      // retry through the real upload path and overwrite phone B's setup.
+      resetSprayWallLedSyncForTests();
+      connectivity.effectiveOffline = false;
+      serverAvailable = true;
+      await prepareSprayWallLedRead(WALL, 'layout');
+      await settle();
+
+      expect(opening).toBeInstanceOf(Error);
+      expect(opening).toHaveProperty('message', 'Refresh the saved LED layout before editing');
+      expect(savedBeforeReconnect).toEqual(cleanLegacy);
+      for (const capability of ['ledGroups', 'tnutLeds', 'holdAboveLeds', 'ledStripes']) {
+        expect(savedBeforeReconnect).not.toHaveProperty(capability);
+      }
+      expect(writesBeforeReconnect).toEqual([]);
+      if (offline) expect(requestsBeforeReconnect).toBe(0);
+      expect(saves()).toEqual([]);
+      expect(storage.records.has(UNSENT_LAYOUT)).toBe(false);
+      expect(serverLayout).toEqual(phoneBLayout);
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(readTnutLayout(phoneBLayout));
+    },
+  );
+
+  it('allows a clean legacy layout after an authoritative refresh confirms the same legacy setup', async () => {
+    const cleanLegacy = layout();
+    storage.records.set(LAYOUT_KEY, cleanLegacy);
+    backend.request.mockImplementation(async (document: unknown) =>
+      String(document).includes('mutation')
+        ? { saveSprayWallLedSetup: rowFor() }
+        : answering(true, rowFor({ layout: cleanLegacy })),
+    );
+    const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
+    expect(snapshot).toEqual(cleanLegacy);
+    if (!snapshot) throw new Error('Missing refreshed layout');
+    await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'authorized-edit' });
+    await settle();
+    expect(saves()).toEqual([{ boardUuid: WALL, layout: uploaded(layout('authorized-edit')) }]);
+  });
+
+  it('allows a complete modern cache to be edited and saved offline', async () => {
+    const modern = uploaded(layout());
+    storage.records.set(LAYOUT_KEY, modern);
+    connectivity.effectiveOffline = true;
+    backend.request.mockRejectedValue(new Error('offline'));
+    const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
+    expect(snapshot).toEqual(readTnutLayout(modern));
+    if (!snapshot) throw new Error('Missing modern layout');
+    await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'offline-modern-edit' });
+    await settle();
+    expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-modern-edit')));
+    expect(storage.records.get(UNSENT_LAYOUT)).toBe(true);
+    expect(operations()).not.toContain('GetSprayWallLedSetup');
+  });
+
+  it('allows a brand-new null cache to create its first layout offline', async () => {
+    connectivity.effectiveOffline = true;
+    backend.request.mockRejectedValue(new Error('offline'));
+    await expect(loadSprayWallTnutLayout(WALL, { forEditing: true })).resolves.toBeNull();
+    expect(backend.request).not.toHaveBeenCalled();
+    await saveSprayWallTnutLayout(WALL, layout('first-photo'));
+    await settle();
+    expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('first-photo')));
+    expect(storage.records.get(UNSENT_LAYOUT)).toBe(true);
+  });
+
+  it.each(['true', 1, {}, []])('fails closed for an invalid clean legacy dirty flag %j', async (invalidFlag) => {
+    const cleanLegacy = layout();
+    storage.records.set(LAYOUT_KEY, cleanLegacy);
+    storage.records.set(UNSENT_LAYOUT, invalidFlag);
+    connectivity.effectiveOffline = true;
+    await expect(loadSprayWallTnutLayout(WALL, { forEditing: true })).rejects.toThrow('Invalid saved LED layout flag');
+    expect(storage.beforeRead).toHaveBeenCalledWith(UNSENT_LAYOUT, { strictParsing: true });
+    expect(storage.records.get(LAYOUT_KEY)).toEqual(cleanLegacy);
+    expect(storage.writes).toEqual([]);
+    expect(backend.request).not.toHaveBeenCalled();
+  });
 
   it.each([null, []])(
     'retains an older writer’s explicit pair marker %j across retry and restart',

@@ -527,6 +527,12 @@ for outstanding disk writes and prevents old saves from uploading afterwards.
 Queued legacy layouts retain the capabilities of the app that authored them.
 The local-only `_legacyLedCapabilities` provenance is never sent to the backend;
 a new editor save atomically replaces it with the current capability keys.
+Before editing a cached layout that lacks any current capability key, reconnect
+so that opening the editor can check the server's latest setup. This applies to
+clean caches too: another phone may have added strips or assignments since the
+copy was downloaded. A successful read from an earlier editor or playback does
+not authorize a later offline or failed-refresh edit. Layouts already known to
+support every current capability remain editable offline, as do new empty setups.
 An authoritative strip layout replaces refused legacy geometry without clearing
 dirty brightness, auto-off or controller settings. Non-strip reconciliation
 preserves newer manual assignments before the editor takes its snapshot.
