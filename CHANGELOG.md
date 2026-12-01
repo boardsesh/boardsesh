@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-01
 
+### App update
+
+A new version shipped to the App Store.
+
 ### Fixed
 
 - Tab and climb-action icons appear immediately, even when you start offline. ([#8298](https://github.com/boardsesh/boardsesh/pull/8298))
