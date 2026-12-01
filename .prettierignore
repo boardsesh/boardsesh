@@ -73,3 +73,9 @@ packages/shared/hold-detection/src/__tests__/fixtures/*.json
 
 # Exact published migration evidence; retain the original journal bytes.
 packages/backend/src/auth/authority/__tests__/fixtures/historical-private-browser-v1/_journal.json
+
+*.mdx
+
+packages/docs/.source/
+packages/docs/public/
+packages/docs/app/velvet.generated.css

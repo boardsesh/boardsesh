@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       anyJs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.anyJs }}
+      docs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.docs }}
       web: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.web }}
       publicOverflow: ${{ github.event_name == 'pull_request' && steps.filter.outputs.publicOverflow || 'false' }}
       backend: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.backend }}
@@ -133,6 +134,20 @@ jobs:
               - '**/*.cjs'
               - '!packages/board-controller/**'
               - '!embedded/**'
+            docs:
+              - 'packages/docs/**'
+              - 'packages/shared/docs-links/**'
+              - 'packages/shared/i18n/**'
+              - 'packages/shared/velvet-tokens/**'
+              - 'packages/shared/static-assets/**'
+              - 'packages/web/app/favicon.ico'
+              - 'packages/web/app/icon.png'
+              - 'packages/web/public/brand/**'
+              - 'packages/web/public/icons/**'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'vite.config.ts'
+              - '.github/workflows/ci.yml'
             web:
               - 'packages/web/**'
             publicOverflow:
@@ -2312,6 +2327,26 @@ jobs:
             " "$openapi_path"
           '
 
+  # Verify the static docs export; full history supplies content lastModified dates.
+  docs-build:
+    needs: [changes]
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - run: vp install --frozen-lockfile
+      - run: vp run build:docs
+      - run: vp test run --project docs --project docs-links --reporter=agent
+
   # The required context must aggregate every gating job. The guards job includes
   # the ungated large-files check; do not restore the retired standalone jobs.
   # scripts/__tests__/ci-status-rollup.test.ts checks the current job graph.
@@ -2335,6 +2370,7 @@ jobs:
       - test-location-sync-integration
       - mobile-bundle
       - docker-web
+      - docs-build
       - renderer-rust
     if: always()
     runs-on: ubuntu-latest

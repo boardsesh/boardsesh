@@ -212,6 +212,8 @@
     }
   ],
   "ignorePatterns": [
+    "packages/docs/.source/**",
+    "packages/docs/public/**",
     "dist/**",
     "node_modules/**",
     ".next/**",
