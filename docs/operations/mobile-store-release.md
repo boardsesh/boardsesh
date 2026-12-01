@@ -11,6 +11,15 @@ Public store submission is manual. Merging a PR, completing a native build, crea
 an automatic store draft, or merging the retired release branch never submits the live
 app for review. TestFlight beta review is a separate, automatic tester-distribution step.
 
+Final public iOS App Review submission is always the release owner's click in
+App Store Connect. Agents prepare the release and hand off its exact version,
+build number, source SHA, and readiness results. Never submit the app version
+through an API, CLI, or workflow, or enable `STORE_AUTO_SUBMIT`. "Ship", "release
+it as a patch", and general autonomy authorize preparation only. A
+`workflow_dispatch` can be invoked by an agent and does not prove human approval.
+The existing submission machinery remains present; this is an operating rule,
+not a new technical gate. TestFlight beta review remains automatic.
+
 ### Embedded icon font patch
 
 The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
@@ -23,7 +32,7 @@ tester uploads do not change this patch target. The coordinator assigns new
 store build numbers rather than reusing those uploads.
 
 For this patch, the requested rollout is 100% after store approval. Use the exact
-validated build pair with Manual build-pair submission below; do not use the
+validated build pair with Build-pair plan and manual iOS handoff below; do not use the
 phased-release procedure for this release.
 
 After a native fingerprint change, older binaries keep their last compatible OTA.
@@ -715,10 +724,10 @@ fingerprints, and checks source ancestry in main. New unrelated main commits do 
 invalidate that pin. Drafts prepare metadata and screenshots; they do not submit review
 or start a public rollout. Another open App Store version can prevent drafting.
 
-### Manual build-pair submission
+### Build-pair plan and manual iOS handoff
 
-Dispatch **Mobile Store Submission** (`mobile-store-submit.yml`) from main with all
-four exact inputs: `release_sha`, `version`, `ios_build_number`, and
+For a read-only plan, dispatch **Mobile Store Submission**
+(`mobile-store-submit.yml`) from main with all four exact inputs: `release_sha`, `version`, `ios_build_number`, and
 `android_version_code`. Its default `action=plan` reads stores and validates the pair.
 There is no push trigger, schedule, merge-back discovery, or automatic public retry.
 
@@ -728,19 +737,21 @@ gh workflow run mobile-store-submit.yml --ref main \
   -f ios_build_number=<build> -f android_version_code=<version-code>
 ```
 
-Inspect that plan, then dispatch the same explicit inputs with `action=submit`.
-`STORE_AUTO_SUBMIT=off` is a repository-scoped emergency stop: even a submit dispatch
-becomes read-only while it is set. Clear it only when intentionally enabling manual
-public submissions. The selected source must be in main, each immutable tester build
-must be contained in that source, and both platform fingerprints must match. A newer
-build is never silently substituted for a requested build.
+Agents hand off that plan to the release owner, who makes the final iOS submission
+by clicking in App Store Connect. Use the separate draft and metadata workflows
+for preparation; do not dispatch the combined workflow with `action=submit`.
+That existing write path sets iOS to AFTER_APPROVAL and submits its review snapshot,
+so it bypasses the required owner click. It also releases Android at 100%; use
+Android Production Release below for an independent Play submission.
 
-The iOS path prepares the exact build, reads readiness, sets AFTER_APPROVAL, reads that
-back, plans a review snapshot, and submits that exact snapshot. Android releases the
-exact selected internal versionCode to production at 100%, preserving Play review and
-managed-publishing requirements. If a newer tester upload replaced the selected
-internal build, choose the current candidate or use Play Console; the workflow stops.
-A busy store is reported as deferred; retry requires another explicit dispatch.
+Keep `STORE_AUTO_SUBMIT=off`. This repository-scoped emergency stop makes even a
+combined submit dispatch read-only. It does not disable every other submission
+tool, so agents must also obey the owner-click rule. The selected source must be
+in main, each immutable tester build must be contained in that source, and both
+platform fingerprints must match. A newer build is never silently substituted
+for a requested build. If a newer tester upload replaced the selected internal
+build, choose the current candidate or use Play Console; the workflow stops.
+A busy store is reported as deferred.
 
 All public writes keep their existing queued store locks and identity checks. Rejected
 versions, custom product pages, staged rollouts, and release-control changes remain
@@ -749,11 +760,11 @@ workflow: see Phased release: hold at 5% (below).
 
 ### Submitting by hand
 
-The manual tools remain for anything the combined manual workflow does not cover:
+The release owner can use these tools for the final submission:
 
-- **App Store Connect:** confirm the attached TestFlight build, metadata and
-  screenshots, then submit it for review (or use App Store Review Submission,
-  below).
+- **App Store Connect:** the release owner confirms the attached TestFlight build,
+  metadata and screenshots, then clicks the final submission for review.
+  App Store Review Submission, below, can prepare a read-only app-version plan.
 - **Google Play:** dispatch **Android Production Release**
   (`mobile-store-android-production.yml`) on `main` with the exact published
   internal versionCode. Its default is a GET-only plan; select `apply` to
@@ -837,16 +848,15 @@ The combined Mobile Store Submission (above) can't start a phased release: it
 releases Android at 100%, and Android Production Release can't shrink a completed
 release afterwards. Listing text pushes keep an App Store phased release the
 version already has (#7226) but never create one. So a phased release goes
-through the two single-store workflows, Android first:
+through Android Production Release and App Store Connect, Android first:
 
 1. **Release Android at 5%.** Dispatch Android Production Release (above) with
    the exact versionCode, `rollout_percent=5` and `apply`, before anything else
-   writes Android production. If the combined submission runs for the same build
-   pair later, it reports Android `done` (production already carries the build)
-   and leaves Android alone.
-2. **Submit iOS with phased release on.** Turn on phased release for automatic
-   updates on the version in App Store Connect, then submit with App Store Review
-   Submission (below). Later listing text pushes keep it on (#7226); each run's
+   writes Android production. Keep the combined submission workflow plan-only;
+   its submit action also submits the iOS app version.
+2. **Submit iOS with phased release on.** The release owner turns on phased release
+   for automatic updates on the version in App Store Connect, then clicks the final
+   review submission there. Later listing text pushes keep it on (#7226); each run's
    step summary says "Phased release: on for <version>". Don't switch it while a
    listing push is running, because the push reads it once at the start, and
    check it is still on right before you submit. Apple's percentage covers
@@ -900,12 +910,15 @@ the alert source's SQL, and the `2.6.0` floor on the dashboard's charts. What
 each chart and prop means: `docs/analytics/growth-metrics.md`, "Connect release watch
 (2.7)".
 
-### Submit reviewed Apple content
+### Plan reviewed Apple content and submit CPP-only changes
 
-The combined manual submission (above) runs these same helpers: the release control
-helper in its after-approval mode (`STORE_RELEASE_TYPE=AFTER_APPROVAL`), then the
-review helper with `release_type:AFTER_APPROVAL`. Everything below describes the
-hand-run flow, which still holds the release for a manual release (`MANUAL`).
+For a public app version, use these helpers only to prepare a plan and handoff;
+the release owner clicks final review submission in App Store Connect. The
+combined workflow's existing `action=submit` path is not part of this handoff.
+CPP-only reviews do not submit the app version and may still use the separate
+owner-operated submission tool described below. The hand-run helpers default to
+holding the approved app for manual release (`MANUAL`); release timing is separate
+from the final review-submission click.
 
 If the independent audit reports `AFTER_APPROVAL`, dispatch **Apple Manual Release
 Control** (`mobile-store-release-control.yml`) on `main` with the exact version and
@@ -927,10 +940,12 @@ and four device slots. Every image must have a source checksum and be fully
 processed. A valid snapshot does not substitute for visual review or comparison
 with the expected source checksums.
 
-Submit with the same selection and the artifact's `snapshotSha256`. The helper
-rechecks exact metadata, image order/checksums, attached build, current CPP versions,
-keyword membership and review membership before submitting. Submissions containing
-the app version require that exact version as their review context. Standalone CPP
+When the selection includes `default`, hand off the plan for the owner's final
+click in App Store Connect. Never pass `action=submit` for an app-version selection.
+For CPP-only changes (no `default`), the release owner may dispatch `action=submit`
+with the same selection and the artifact's `snapshotSha256`. The helper rechecks
+exact metadata, image order/checksums, attached build, current CPP versions,
+keyword membership and review membership before submitting. Standalone CPP
 submissions use the latest approved app version's review information, as described
 in [Apple's review information rules](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 Every CPP-only plan and submission requires `cpp_review_context_version_id`, the exact approved
@@ -1007,9 +1022,9 @@ after the shipped fingerprint moves on.
 2. Check Discord Users assignment, beta-review state, and Android tester availability.
 3. QA the exact uploaded candidates and inspect their drafts, listing, and screenshots.
 4. Plan the explicit build pair, then submit it in phases: Android at 5% through
-   Android Production Release first, then iOS with phased release on through App
-   Store Review Submission (Phased release: hold at 5%, above). The combined manual
-   workflow releases Android at 100%.
+   Android Production Release first, then the release owner submits iOS in App
+   Store Connect with phased release on (Phased release: hold at 5%, above).
+   Keep the combined workflow plan-only; its submit action submits iOS too.
 5. Confirm public availability and immutable accepted-build anchors after store approval.
    The anchor closes the version; the next native merge opens the next patch.
 6. Hold the phased release at 5% until the connect alerts stay quiet for 48 hours
