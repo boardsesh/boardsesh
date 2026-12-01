@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-11-30
+
+### Fixed
+
+- Android tab and climb-action icons recover after a temporary loading failure. ([#8291](https://github.com/boardsesh/boardsesh/pull/8291))
+
 ## 2026-11-28
 
 ### New
