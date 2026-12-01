@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as consentModel from '@boardsesh/consent';
 import * as consentState from '../consent-state';
 import { normalizeScreenPath } from '../analytics-screen-path';
+import { beginDiagnosticOperation } from '../mobile-diagnostics';
 import { trackScreen as trackProductScreen } from '../analytics';
 import { resetScreenSessionGate } from '../analytics-screen-session-gate';
 import { grantedConsent } from '../../../test/consent-fixture';
@@ -82,6 +83,7 @@ const { AnalyticsScreenTracker } = compileProductionModule('../../components/ana
   '../../lib/analytics': { trackScreen },
   '../../lib/analytics-screen-path': { normalizeScreenPath },
   '../../lib/consent-hooks': compiledHooks,
+  '../../lib/mobile-diagnostics': { beginDiagnosticOperation },
 }) as { AnalyticsScreenTracker: () => null };
 
 function grantReadyAnalytics(): void {

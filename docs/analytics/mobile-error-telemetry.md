@@ -15,11 +15,12 @@ captures errors. Two reasons Sentry owns crashes:
 
 The Expo plugin starts native Sentry before React in release binaries; Debug
 builds remain silent. `src/lib/sentry.ts` initializes the JS SDK (gated
-`!!dsn && !__DEV__`) and skips duplicate native initialization only when the
-running binary exposes the versioned `MobileDiagnostics` capability. Older
-binaries keep their existing JS-driven native initialization. It owns the global
-`ErrorUtils` handler and exposes `captureToSentry` and `wrapWithSentry`. `app/_layout.tsx` imports it first (init before any other
-module side-effect) and wraps the root with `wrapWithSentry`.
+`!!dsn && !__DEV__`) and leaves native initialization to the existing privacy
+initializer with `autoInitializeNativeSdk: false`. The `MobileDiagnostics`
+capability adds startup correlation without starting a second SDK. The JS module
+owns the global `ErrorUtils` handler and exposes `captureToSentry` and
+`wrapWithSentry`. `src/application-root.tsx` imports it before application
+side effects and wraps the root with `wrapWithSentry`.
 
 ## Privacy and release boundary
 

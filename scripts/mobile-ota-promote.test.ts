@@ -107,6 +107,14 @@ function stageFixture() {
   return { root, receiptPath, hashes, iosExport: join(root, 'ios'), androidExport: join(root, 'android') };
 }
 
+function refreshStageFileHashes(fixture: ReturnType<typeof stageFixture>): void {
+  const receipt = parseStageReceipt(JSON.parse(readFileSync(fixture.receiptPath, 'utf8')) as unknown);
+  for (const platform of ['ios', 'android'] as const) {
+    receipt.platforms[platform].fileHashes = hashSourceMapExport(join(fixture.root, platform));
+  }
+  writeFileSync(fixture.receiptPath, JSON.stringify(receipt));
+}
+
 /** Put a Hermes map next to each staged bundle, where `expo export --dump-sourcemap` leaves it. */
 function writeSourcemaps(fixture: ReturnType<typeof stageFixture>) {
   const write = (platform: 'ios' | 'android') => {
@@ -115,7 +123,9 @@ function writeSourcemaps(fixture: ReturnType<typeof stageFixture>) {
     writeFileSync(join(fixture.root, platform, path), bytes);
     return { path, bytes };
   };
-  return { ios: write('ios'), android: write('android') };
+  const maps = { ios: write('ios'), android: write('android') };
+  refreshStageFileHashes(fixture);
+  return maps;
 }
 
 function fetchServer(
@@ -361,6 +371,23 @@ describe('stage receipt and export validation', () => {
     ).toMatchObject({ appId: APP_ID, out: 'ota-stage/baseline.json' });
   });
 
+  it('reads a legacy receipt but blocks publication before any server request', async () => {
+    const fixture = stageFixture();
+    const receipt = parseStageReceipt(JSON.parse(readFileSync(fixture.receiptPath, 'utf8')) as unknown);
+    for (const platform of ['ios', 'android'] as const) delete receipt.platforms[platform].fileHashes;
+    writeFileSync(fixture.receiptPath, JSON.stringify(receipt));
+    expect(parseStageReceipt(receipt)).toEqual(receipt);
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(
+      promoteArchivedOta({
+        ...fixture,
+        manifestUrl: 'https://updates.example/manifest',
+        token: 'test-token',
+        fetchImpl,
+      }),
+    ).rejects.toThrow('Retained receipt has no valid complete export hash manifest');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('rejects a bundle whose bytes differ from the receipt', () => {
     const fixture = stageFixture();
     writeFileSync(join(fixture.iosExport, '_expo/static/js/ios/main.hbc'), 'modified after staging');
@@ -682,6 +709,7 @@ describe('exact-byte production promotion', () => {
     const fixture = stageFixture();
     const maps = writeSourcemaps(fixture);
     rmSync(join(fixture.root, 'android', maps.android.path));
+    refreshStageFileHashes(fixture);
     const server = fetchServer(fixture);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -2102,8 +2130,9 @@ describe('promotion as a rollout', () => {
 });
 
 describe('archived OTA publication', () => {
-  it('uses the target branch route and uploads the exact archived bytes', async () => {
+  it.each([false, true])('publishes exact archived bytes with source map present=%s', async (hasSourceMap) => {
     const fixture = stageFixture();
+    const maps = hasSourceMap ? writeSourcemaps(fixture) : null;
     const received: Array<{ url: URL; init: RequestInit }> = [];
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = requestUrl(input);
@@ -2117,6 +2146,17 @@ describe('archived OTA publication', () => {
               fileName: 'main.hbc',
               filePath: '_expo/static/js/ios/main.hbc',
             },
+            ...(maps
+              ? [
+                  {
+                    requestUploadUrl: 'https://bucket.example/map',
+                    fileName: 'main.hbc.map',
+                    filePath: maps.ios.path,
+                    originalFileName: maps.ios.path,
+                    hash: createHash('sha256').update(maps.ios.bytes).digest('base64url'),
+                  },
+                ]
+              : []),
           ],
         });
       return new Response('', { status: 200 });
@@ -2136,6 +2176,19 @@ describe('archived OTA publication', () => {
       }),
     ).resolves.toBe('published');
     expect(received[0].url.pathname).toContain('/requestUploadUrl/pr-5885');
+    const leaseBody = JSON.parse(received[0].init.body as string) as { sourcemap?: unknown; files: { path: string }[] };
+    if (maps) {
+      expect(leaseBody.sourcemap).toEqual({
+        path: maps.ios.path,
+        hash: createHash('sha256').update(maps.ios.bytes).digest('base64url'),
+      });
+      expect(leaseBody.files.map((file) => file.path)).not.toContain(maps.ios.path);
+      const mapUpload = received.find((call) => call.url.pathname === '/map');
+      expect(Buffer.from(mapUpload?.init.body as Buffer)).toEqual(maps.ios.bytes);
+    } else {
+      expect(leaseBody).not.toHaveProperty('sourcemap');
+    }
+
     expect(received.at(-1)?.url.pathname).toContain('/markUpdateAsUploaded/pr-5885');
     const upload = received.find((call) => call.init.method === 'PUT');
     expect(Buffer.from(upload?.init.body as Buffer)).toEqual(

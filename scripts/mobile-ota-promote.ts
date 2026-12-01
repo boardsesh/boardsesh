@@ -72,7 +72,7 @@ export type { OtaPlatform } from './lib/ota-publish-protocol.ts';
 export interface StageReceipt {
   commitHash: string;
   message: string;
-  platforms: Record<OtaPlatform, { runtimeVersion: string; bundleSha256: string; fileHashes: Record<string, string> }>;
+  platforms: Record<OtaPlatform, { runtimeVersion: string; bundleSha256: string; fileHashes?: Record<string, string> }>;
   baselineProductionUpdateIds: Record<OtaPlatform, string | null>;
 }
 
@@ -118,13 +118,24 @@ export function parseStageReceipt(input: unknown): StageReceipt {
     if (!/^[0-9a-f]{40}$/i.test(runtimeVersion))
       throw new Error(`${platform} runtimeVersion must be a fingerprint SHA.`);
     if (!SHA256.test(bundleSha256)) throw new Error(`${platform} bundleSha256 must be a SHA-256 digest.`);
-    const fileHashes = object(entry.fileHashes, `${platform} complete export hash manifest`);
+    // Version-1 controller checkpoints predate complete export manifests. Keep
+    // their receipt shape intact for monitoring and rollback; publication below
+    // still requires verified file hashes before contacting the upload server.
+    const fileHashes =
+      entry.fileHashes === undefined
+        ? undefined
+        : object(entry.fileHashes, `${platform} complete export hash manifest`);
     if (
-      !Object.keys(fileHashes).length ||
-      Object.values(fileHashes).some((hash) => typeof hash !== 'string' || !SHA256.test(hash))
+      fileHashes !== undefined &&
+      (!Object.keys(fileHashes).length ||
+        Object.values(fileHashes).some((hash) => typeof hash !== 'string' || !SHA256.test(hash)))
     )
       throw new Error(`${platform} complete export hash manifest is invalid.`);
-    parsedPlatforms[platform] = { runtimeVersion, bundleSha256, fileHashes: fileHashes as Record<string, string> };
+    parsedPlatforms[platform] = {
+      runtimeVersion,
+      bundleSha256,
+      ...(fileHashes === undefined ? {} : { fileHashes: fileHashes as Record<string, string> }),
+    };
   }
   const baseline = object(raw.baselineProductionUpdateIds, 'Stage baselineProductionUpdateIds');
   const baselineProductionUpdateIds = {} as StageReceipt['baselineProductionUpdateIds'];
@@ -548,6 +559,7 @@ async function publishArchivedOtaOnce(options: {
     publishGroup: randomUUID(),
     rolloutPercentage: null,
     files: buildUploadFiles(archive),
+    sourcemap: buildSourcemapUpload(archive),
     message: options.message,
   });
   if (response.status === 406) {
@@ -981,6 +993,28 @@ async function main(): Promise<void> {
   const unlockPath = process.env.OTA_UNLOCK_RECEIPT;
   if (unlockPath && process.env.GITHUB_REF !== 'refs/heads/main')
     throw new Error('Unlock receipt publication requires the trusted main workflow.');
+  const unlockAuthorization = unlockPath
+    ? {
+        receipt: JSON.parse(readFileSync(unlockPath, 'utf8')) as unknown,
+        proof: {
+          repository: process.env.GITHUB_REPOSITORY ?? '',
+          requestId: process.env.OTA_UNLOCK_REQUEST_ID ?? '',
+          runId: Number(process.env.OTA_UNLOCK_RUN_ID),
+          headSha: process.env.OTA_UNLOCK_HEAD_SHA ?? '',
+        },
+      }
+    : undefined;
+  // Reject invalid controller proof before any authenticated symbol upload.
+  if (unlockAuthorization) {
+    validateUnlockReceipt(unlockAuthorization.receipt, unlockAuthorization.proof, {
+      appId: validateExport(args.iosExport, 'ios', receipt.platforms.ios.bundleSha256).appId,
+      runtimes: {
+        ios: receipt.platforms.ios.runtimeVersion,
+        android: receipt.platforms.android.runtimeVersion,
+      },
+      baselines: receipt.baselineProductionUpdateIds,
+    });
+  }
   // A promotion is a publication too: re-confirm processing for the exact
   // archived maps before any production upload lease can be requested.
   assertSourceMapExportHashes(args.iosExport, receipt.platforms.ios.fileHashes);
@@ -994,19 +1028,7 @@ async function main(): Promise<void> {
     uploadMobileSourceMaps({ platform, mobileDir, outputDir });
   }
   await promoteArchivedOta({
-    ...(unlockPath
-      ? {
-          unlockAuthorization: {
-            receipt: JSON.parse(readFileSync(unlockPath, 'utf8')) as unknown,
-            proof: {
-              repository: process.env.GITHUB_REPOSITORY ?? '',
-              requestId: process.env.OTA_UNLOCK_REQUEST_ID ?? '',
-              runId: Number(process.env.OTA_UNLOCK_RUN_ID),
-              headSha: process.env.OTA_UNLOCK_HEAD_SHA ?? '',
-            },
-          },
-        }
-      : {}),
+    ...(unlockAuthorization ? { unlockAuthorization } : {}),
     receiptPath: args.receipt,
     iosExport: args.iosExport,
     androidExport: args.androidExport,

@@ -2,9 +2,17 @@ plugins {
   id 'com.android.library'
   id 'expo-module-gradle-plugin'
 }
+// Compile against the exact Android SDK supplied by the installed RNSentry.
+// A compile-only dependency adds no second runtime copy.
+def sentryReactNativeGradle = file('../../../node_modules/@sentry/react-native/android/build.gradle')
+def sentryAndroidVersionMatch = (sentryReactNativeGradle.text =~ /(?m)^\s*def sentryAndroidVersion\s*=\s*['"](\d+\.\d+\.\d+)['"]/)
+if (sentryAndroidVersionMatch.size() != 1) {
+  throw new GradleException('Expected one pinned Android SDK version in RNSentry build.gradle')
+}
+def sentryAndroidVersion = sentryAndroidVersionMatch[0][1]
+
 dependencies {
-  // Exact SDK versions supplied by RNSentry 8.28.0; no second runtime copy.
-  compileOnly 'io.sentry:sentry-android:8.57.0'
+  compileOnly "io.sentry:sentry-android:${sentryAndroidVersion}"
   testImplementation 'junit:junit:4.13.2'
 }
 group = 'com.boardsesh'

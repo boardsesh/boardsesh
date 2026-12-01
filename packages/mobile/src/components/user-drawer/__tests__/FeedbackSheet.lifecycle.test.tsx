@@ -420,7 +420,7 @@ it('files feedback and closes the sheet when optional telemetry fails', async ()
         context: { diagnostics: { schemaVersion: 1, reportId: 'report-test-id' } },
       },
     });
-    expect(showToast).toHaveBeenCalledWith('feedbackDialog.successBug', 'success');
+    expect(showToast).toHaveBeenCalledWith('feedbackDialog.successBugSignedIn', 'success');
   } finally {
     setDiagnosticSink(undefined);
     setDiagnosticIdentityReader(undefined);

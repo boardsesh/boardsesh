@@ -3885,6 +3885,11 @@ running Metro again. Keep receipts and artifacts private and untracked. A retry
 preserves its original branch, runtime, commit, and message. Do not rebuild an
 archive and assume its maps describe previously exported bytes.
 
+Existing v1 controller checkpoints without export file hashes remain readable
+for monitoring and rollback. Starting a new publication requires its original
+verified file-hash manifest; restage an older candidate with current tooling.
+Do not create trusted receipts by hashing an unverified retained archive.
+
 Native SDK/capture changes alter the native runtime and require store binaries.
 Older release backports retain the audited Sentry 7.11 uploader; new binaries
 use SDK 8.35. Neither path may publish when required artifacts are missing or

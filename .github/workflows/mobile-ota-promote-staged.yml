@@ -40,6 +40,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.x'
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: true
+      - name: Install trusted diagnostics uploader dependencies
+        run: vp install --frozen-lockfile
       - name: Restore pinned trusted staging artifact
         id: artifacts
         env:
@@ -77,6 +83,7 @@ jobs:
       - name: Promote exact staged iOS and Android exports to production
         id: promote
         env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
           EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL || 'https://updates.boardsesh.com/manifest' }}
           OTA_UNLOCK_RECEIPT: ${{ runner.temp }}/ota-unlock-receipt.json

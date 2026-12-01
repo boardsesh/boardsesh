@@ -2876,8 +2876,8 @@ export function useBoardBluetooth({
         return;
       }
 
-      const adapter = createBluetoothAdapter(
-        devicePicker,
+      const adapter: BluetoothAdapter = createBluetoothAdapter(
+        (subscribe, targetSearch) => devicePicker(subscribe, targetSearch, () => adapter.getControllerEvidence?.()),
         scanFamilyForBoard(boardName),
         adapterOptionsForBoard(boardName),
       );

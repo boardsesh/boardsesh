@@ -286,7 +286,10 @@ export async function enqueueTickOutboxOnly(
           diagnostic.step('transaction', { attempt });
           await db.withExclusiveTransactionAsync(async (txn) => {
             await beginImmediateWrite(txn, OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS);
-            const dependsOnKey = input.boardType === 'spray' ? await getLatestClimbMutationKey(txn, input.boardType, input.climbUuid) : null;
+            const dependsOnKey =
+              input.boardType === 'spray'
+                ? await getLatestClimbMutationKey(txn, input.boardType, input.climbUuid)
+                : null;
             await enqueue(txn, 'boardsesh_ticks', 'create', input, tickUuid, dependsOnKey ? { dependsOnKey } : {});
           });
         },

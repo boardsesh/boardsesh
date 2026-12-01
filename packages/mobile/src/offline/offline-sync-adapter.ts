@@ -907,60 +907,62 @@ export function drainMutationQueue(
   options?: Partial<Omit<DrainOptions, 'getSignedInUserId'>>,
 ): Promise<void> {
   const sourceGeneration = captureAuthCredentialGeneration();
-  return runDiagnosticOperation('data', 'sync.outbox', async () => drainMutationQueueCore(db, queryClient, graphqlFetch, {
-    ...options,
-    beforeMutationAcknowledged: async (mutation, fetch) => {
-      await acknowledgeClimbWrite(db, mutation, fetch);
-      await options?.beforeMutationAcknowledged?.(mutation, fetch);
-    },
-    isOnline: options?.isOnline ?? isOnline,
-    // Whose account the server will file these sends under (#6824). The token
-    // the HTTP client attaches, read the same way, so the check and the send
-    // cannot disagree about who is signed in.
-    getSignedInUserId: readSignedInUserId,
-    onOutboxOwnerRefused: (reason) => {
-      try {
-        options?.onOutboxOwnerRefused?.(reason);
-      } finally {
-        reportOutboxOwnerRefused(reason);
-      }
-    },
-    // A 5xx is not a reason to burn a queued write's retry budget (#4862): the
-    // request was fine, the server was not. The store answers from its backoff
-    // ladder when an outage is already known, so this costs a probe only when
-    // the failure is the first news of one.
-    confirmServerAvailability: options?.confirmServerAvailability ?? confirmBackendAvailability,
-    // A probe that throws is "server down" for the drain's purposes, but never
-    // silently: a probe broken on every call would end every 5xx cycle with no
-    // strike and no operator signal. Warning level — it is handled — tagged so
-    // it can be split from real network noise.
-    onServerAvailabilityProbeError:
-      options?.onServerAvailabilityProbeError ??
-      ((error) =>
-        reportHandledError(error, {
-          level: 'warning',
-          tags: { source: 'offline-sync', kind: 'availability-probe' },
-        })),
-    onMutationStatusError: options?.onMutationStatusError ?? reportMutationStatusListenerFailure,
-    onMutationStatus: (event) => {
-      if (!isAuthCredentialGenerationCurrent(sourceGeneration)) return;
-      try {
-        options?.onMutationStatus?.(event);
-      } finally {
-        if (isAuthCredentialGenerationCurrent(sourceGeneration)) publishMutationDelivery(event);
-      }
-    },
-    // Composed, not defaulted (unlike the reporters above): telemetry for a
-    // permanently lost write must not be something a call site can opt out of
-    // by passing its own handler.
-    onMutationDeadLettered: (info) => {
-      try {
-        options?.onMutationDeadLettered?.(info);
-      } finally {
-        reportMutationDeadLettered(info);
-      }
-    },
-  }));
+  return runDiagnosticOperation('data', 'sync.outbox', async () =>
+    drainMutationQueueCore(db, queryClient, graphqlFetch, {
+      ...options,
+      beforeMutationAcknowledged: async (mutation, fetch) => {
+        await acknowledgeClimbWrite(db, mutation, fetch);
+        await options?.beforeMutationAcknowledged?.(mutation, fetch);
+      },
+      isOnline: options?.isOnline ?? isOnline,
+      // Whose account the server will file these sends under (#6824). The token
+      // the HTTP client attaches, read the same way, so the check and the send
+      // cannot disagree about who is signed in.
+      getSignedInUserId: readSignedInUserId,
+      onOutboxOwnerRefused: (reason) => {
+        try {
+          options?.onOutboxOwnerRefused?.(reason);
+        } finally {
+          reportOutboxOwnerRefused(reason);
+        }
+      },
+      // A 5xx is not a reason to burn a queued write's retry budget (#4862): the
+      // request was fine, the server was not. The store answers from its backoff
+      // ladder when an outage is already known, so this costs a probe only when
+      // the failure is the first news of one.
+      confirmServerAvailability: options?.confirmServerAvailability ?? confirmBackendAvailability,
+      // A probe that throws is "server down" for the drain's purposes, but never
+      // silently: a probe broken on every call would end every 5xx cycle with no
+      // strike and no operator signal. Warning level — it is handled — tagged so
+      // it can be split from real network noise.
+      onServerAvailabilityProbeError:
+        options?.onServerAvailabilityProbeError ??
+        ((error) =>
+          reportHandledError(error, {
+            level: 'warning',
+            tags: { source: 'offline-sync', kind: 'availability-probe' },
+          })),
+      onMutationStatusError: options?.onMutationStatusError ?? reportMutationStatusListenerFailure,
+      onMutationStatus: (event) => {
+        if (!isAuthCredentialGenerationCurrent(sourceGeneration)) return;
+        try {
+          options?.onMutationStatus?.(event);
+        } finally {
+          if (isAuthCredentialGenerationCurrent(sourceGeneration)) publishMutationDelivery(event);
+        }
+      },
+      // Composed, not defaulted (unlike the reporters above): telemetry for a
+      // permanently lost write must not be something a call site can opt out of
+      // by passing its own handler.
+      onMutationDeadLettered: (info) => {
+        try {
+          options?.onMutationDeadLettered?.(info);
+        } finally {
+          reportMutationDeadLettered(info);
+        }
+      },
+    }),
+  );
 }
 
 /**
