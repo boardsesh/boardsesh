@@ -23,9 +23,11 @@ export const PARTNER_SCOPES = [
   'offline_access',
 ];
 
-/** The consent link is signed with `codeExpiresIn`, so it stays 600 and the code row is cut to 60 s at issuance. */
+/** Consent links keep their own signing window; issued codes use the audience-specific limits below. */
 export const PARTNER_SIGNED_QUERY_LIFETIME_SECONDS = 600;
 export const PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS = 60;
+/** Remote assistant sign-in may require transferring a loopback callback between devices. */
+export const GYM_MCP_AUTHORIZATION_CODE_LIFETIME_SECONDS = 5 * 60;
 
 const MINIMUM_SECRET_LENGTH = 32;
 /**

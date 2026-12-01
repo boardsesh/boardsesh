@@ -73,6 +73,12 @@ the confirmation experience; MCP annotations and acknowledgement parameters do
 not prove that a person approved a request. Boardsesh enforces current grants,
 gym roles and resource permissions itself.
 
+New gym MCP authorization codes can be exchanged for five minutes after approval.
+This gives remote clients time to transfer a loopback callback between devices.
+Codes still require the original PKCE verifier and work exactly once; disconnecting
+the app invalidates an outstanding code immediately. The consent link has its own
+ten-minute signing window. Ordinary partner API codes keep their one-minute expiry.
+
 Tool results go to the chosen assistant. The user's Boardsesh password is
 entered only on the Boardsesh sign-in page. Disconnecting in Settings →
 Connected apps stops future tool calls and refreshes. Information already
