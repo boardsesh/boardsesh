@@ -97,7 +97,11 @@ password; both are prefilled with WLED's defaults.
      installer records it in the journal, posts `{"ota":{"same-subnet":false}}` to
      `/json/cfg` before the upload, and posts `true` again after verification, or
      after a refused upload. The screen says so before the install tap. WLED 0.15
-     has no such check, so nothing is written there.
+     has no such check, so nothing is written there. Putting it back counts only
+     once `cfg.json` reads `true` (three writes and read-backs, 2 s apart).
+     Until then the install is neither done nor abandoned: the journal stays, the
+     screen shows the `protection` error, and **Check installation** tries again.
+     An owner who ticked it in WLED by hand passes on the read-back alone.
    - **Controller name.** The owner names the controller (prefilled with the
      wall's name). The installer writes it as WLED's device name (`id.name`) before
      the upload, trimmed as the add-on trims it: whole characters within 22 UTF-8
@@ -147,13 +151,18 @@ password; both are prefilled with WLED's defaults.
    the hotspot never returns, the install is marked unconfirmed (`hotspotLost`)
    with the journal kept, and **Check installation** rejoins and verifies. That
    check stops as soon as the original firmware answers, puts the same-network
-   setting back, and takes a fresh backup for the next attempt.
+   setting back, and takes a fresh backup for the next attempt. A pending journal
+   needs no internet: **Download and connect** then skips the manifest and image
+   downloads and goes straight to the hotspot, so a gym without Wi-Fi can check
+   an install after the app restarted. If that check finds the original firmware,
+   the next offer needs the internet again ("Download and connect").
 5. **Back to normal.** The app leaves the hotspot (Android unbinds and drops the
    request; iOS removes the configuration) and points the owner to Bluetooth →
    Find Bluetooth controller.
 
 The hotspot is released on success, failure, cancel, sign-out, leaving the
-screen and backgrounding. Android reports its own join sheet as backgrounding,
+screen (including opening another screen over it, such as LED setup, whose
+requests need the internet) and backgrounding. Android reports its own join sheet as backgrounding,
 so a background event during a join is ignored; a join that lands while the
 app is really in the background is undone. A JS reload or app teardown releases
 it natively too. A WLED PIN or OTA lock cannot be opened from the app in this
@@ -161,7 +170,7 @@ route, because a browser does not use the app's hotspot binding: the owner
 joins `WLED-AP` in Wi-Fi settings and unlocks it at `4.3.2.1/settings/sec`.
 
 Error states: hotspot not found (Android also reports a refused sheet and a
-wrong password this way), refused (iOS), timeout, invalid password (WPA2 needs
+wrong password this way), refused (iOS), permission refused (Android), timeout, invalid password (WPA2 needs
 8 to 63 characters), unsupported phone, and hotspot lost after the restart.
 Each has a retry. All hotspot installs share the `4.3.2.1` journal; one for a
 different controller is refused by its hardware ID, as on Wi-Fi.
@@ -170,7 +179,11 @@ Native requirements: the iOS entitlement
 `com.apple.developer.networking.HotspotConfiguration` (in `app.config.ts`),
 which also needs the **Hotspot Configuration** capability enabled on the
 `com.boardsesh.app` App ID in the Apple Developer portal; and Android's
-`CHANGE_NETWORK_STATE` (a normal permission, no prompt). Joining is a native
+`CHANGE_NETWORK_STATE` (a normal permission, no prompt) plus a runtime
+permission the installer asks for right before joining: precise location on
+Android 10–12 (asked together with approximate, as Android 12+ requires) and
+Nearby Wi-Fi devices (`NEARBY_WIFI_DEVICES`, declared in `app.config.ts`) on
+13+. Without it the join fails as if `WLED-AP` were not there. Joining is a native
 change, so it ships with a new store build, not over the air. Real-device
 Android and iOS joins, restarts and releases are untested until the
 GL-C-015WL-D arrives.

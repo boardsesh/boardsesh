@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useFocusEffect } from 'expo-router';
 import { normalizeLocalControllerUrl } from '@boardsesh/led-controller';
 import {
   blocksHotspotUpdate,
@@ -121,6 +122,15 @@ export function WledBluetoothInstaller({
     });
     return () => subscription.remove();
   }, []);
+  // Opening another screen (LED setup, say) keeps this one mounted; its requests need the internet.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (link.current) installer.current?.release();
+      },
+      [],
+    ),
+  );
 
   async function inspect() {
     if (disabled || busy || inspecting.current || !active.current) return;
@@ -175,6 +185,7 @@ export function WledBluetoothInstaller({
   const hotspotErrorText = {
     hotspotNotFound: t('sprayLed.installer.hotspot.notFound', { ssid: hotspot.ssid }),
     hotspotDenied: t('sprayLed.installer.hotspot.denied'),
+    hotspotPermission: t('sprayLed.installer.hotspot.permission'),
     hotspotTimeout: t('sprayLed.installer.hotspot.timeout'),
     hotspotPassword: t('sprayLed.installer.hotspot.password'),
     hotspotUnsupported: t('sprayLed.installer.hotspot.unsupported', { ssid: hotspot.ssid }),
@@ -195,7 +206,10 @@ export function WledBluetoothInstaller({
         ? t('sprayLed.installer.betaReady')
         : snapshot.release
           ? t('sprayLed.installer.ready')
-          : t('sprayLed.installer.unqualified'),
+          : // Recovered over the hotspot before any download: the offer needs the internet first.
+            snapshot.needsDownload
+            ? t('sprayLed.installer.hotspot.recovered')
+            : t('sprayLed.installer.unqualified'),
     downloading: hotspotMode ? t('sprayLed.installer.hotspot.downloading') : t('sprayLed.installer.downloading'),
     connecting: t('sprayLed.installer.hotspot.connecting'),
     uploading:
@@ -205,7 +219,11 @@ export function WledBluetoothInstaller({
     rebooting: hotspotMode ? t('sprayLed.installer.hotspot.rebooting') : t('sprayLed.installer.rebooting'),
     verifying: t('sprayLed.installer.verifying'),
     complete: hotspotMode ? t('sprayLed.installer.hotspot.complete') : t('sprayLed.installer.complete'),
-    interrupted: hotspotMessage ?? t('sprayLed.installer.interrupted'),
+    interrupted:
+      hotspotMessage ??
+      (snapshot.error === 'protection'
+        ? t('sprayLed.installer.protectionFailed')
+        : t('sprayLed.installer.interrupted')),
     failed:
       hotspotMessage ??
       (snapshot.error === 'checksum'

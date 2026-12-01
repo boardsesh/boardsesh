@@ -80,6 +80,8 @@ export type InstallerError =
   | 'checksum'
   | 'imageSize'
   | 'preservation'
+  /** "Only allow update from same network/WiFi" could not be turned back on. */
+  | 'protection'
   | 'verification'
   | 'cancelled'
   | 'hotspotNotFound'
@@ -87,6 +89,7 @@ export type InstallerError =
   | 'hotspotTimeout'
   | 'hotspotPassword'
   | 'hotspotUnsupported'
+  | 'hotspotPermission'
   | 'hotspotLost';
 export type InstallerSnapshot = {
   stage: InstallerStage;
@@ -97,6 +100,8 @@ export type InstallerSnapshot = {
   error?: InstallerError;
   /** Dotted paths of the settings that differed, when the read-back check failed. */
   differences?: string[];
+  /** Back at the original firmware over the hotspot with nothing downloaded: a new offer needs the internet. */
+  needsDownload?: boolean;
 };
 export interface InstallerIO {
   readJson(this: void, url: string, signal: AbortSignal): Promise<unknown>;
@@ -515,6 +520,9 @@ function expectedLedCount(pending: InstallJournal): number {
   return typeof led?.total === 'number' ? led.total : pending.before.ledCount;
 }
 
+/** Writes and read-backs of "same network" before the installer reports it could not restore it. */
+const RESTORE_ATTEMPTS = 3;
+
 type PreparedImage = { uri: string; bytes: number; sha256: string };
 function checkImage(release: FirmwareRelease, image: PreparedImage) {
   if (image.bytes !== release.imageBytes || image.bytes > WLED_APP_SLOT_BYTES)
@@ -621,22 +629,38 @@ function createSession(
     ensureCurrent(signal);
     return { config: requireObject(config), presets: requireObject(presets) };
   }
-  /** Puts the owner's update protection back. Best effort: a failure must not hide a good install. */
+  /**
+   * Puts the owner's update protection back and reads it back. Until it reads back on, the journal
+   * stays and the install is neither done nor abandoned: a later check tries again, and an owner
+   * who turned it on in WLED by hand passes on the read-back alone.
+   */
   async function restoreSameSubnet(pending: InstallJournal, signal: AbortSignal) {
     if (!pending.restoreSameSubnet) return;
-    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt++) {
+      ensureCurrent(signal);
       try {
         await io.writeConfig(url, { ota: { 'same-subnet': true } }, signal);
-        return;
       } catch {
-        // Retried once; WLED answers again after its settings write.
+        // WLED may still be saving; the read-back decides.
       }
+      try {
+        const { config } = await readSettings(signal);
+        if (isObject(config.ota) && config.ota['same-subnet'] === true) return;
+      } catch (error) {
+        if (error instanceof WledInstallerError && (error.code === 'cancelled' || isHotspotError(error.code)))
+          throw error;
+      }
+      if (attempt < RESTORE_ATTEMPTS - 1) await io.wait(2000, signal);
     }
+    throw new WledInstallerError('protection');
   }
   /** Against the backup, the installer's own writes and what the source firmware was measured to change. */
   function differencesFor(pending: InstallJournal, config: JsonObject, presets: JsonObject) {
     const profile = sourceProfileFor(pending.release, pending.before);
-    return settingsDifferences(pending.backup, config, presets, pending.changes, profile?.settingsChanges);
+    const differences = settingsDifferences(pending.backup, config, presets, pending.changes, profile?.settingsChanges);
+    // The installer's own switch-off is temporary: restoring it is checked by its read-back, so it may
+    // already be back on here (the owner ticked it, or an earlier restore landed).
+    return pending.restoreSameSubnet ? differences.filter((path) => path !== 'ota.same-subnet') : differences;
   }
   function isInstalled(identity: ControllerIdentity, pending: InstallJournal) {
     const caps = identity.capabilities;
@@ -709,7 +733,7 @@ function createSession(
       } catch (error) {
         if (
           error instanceof WledInstallerError &&
-          (['preservation', 'verification'].includes(error.code) || isHotspotError(error.code))
+          (['preservation', 'protection', 'verification'].includes(error.code) || isHotspotError(error.code))
         )
           throw error;
       }
@@ -733,11 +757,20 @@ function createSession(
         const current = await readSettings(signal);
         const backup = { ...current, uri: await io.saveBackup(originalFirmware, current.config, current.presets) };
         await io.checkUpdateAccess(url, signal);
-        releases = await compatibleWith(originalFirmware, signal);
+        // On the hotspot without a prepared manifest (recovered before any download), the next
+        // offer needs the internet: "Download and connect" fetches it.
+        const needsDownload = link !== null && !offlineManifest;
+        releases = needsDownload ? [] : await compatibleWith(originalFirmware, signal);
         ensureCurrent(signal);
         await io.clearJournal(url);
         journal = null;
-        update({ stage: 'ready', identity: originalFirmware, backup, release: preferredRelease(releases) });
+        update({
+          stage: 'ready',
+          identity: originalFirmware,
+          backup,
+          release: preferredRelease(releases),
+          ...(needsDownload ? { needsDownload } : {}),
+        });
         return;
       }
     }
@@ -759,7 +792,9 @@ function createSession(
         if (link) {
           // A repeated check starts from the phone's own internet, not the hotspot.
           await releaseLink();
-          await prepareOffline(signal, betaConfirmed);
+          // A pending install is checked over the hotspot alone: no internet needed.
+          if (!(await io.readJournal(url))) await prepareOffline(signal, betaConfirmed);
+          ensureCurrent(signal);
           update({ stage: 'connecting' });
           await link.join(signal);
           ensureCurrent(signal);
@@ -854,9 +889,9 @@ function createSession(
         ensureCurrent(signal);
         // Nothing has been uploaded yet: a refusal here leaves no install to confirm.
         const abandon = async (error: unknown): Promise<never> => {
-          const abandoned = journal;
+          // A failed restore keeps the journal (and throws 'protection'), so a later check retries it.
+          if (journal) await restoreSameSubnet(journal, signal);
           journal = null;
-          if (abandoned) await restoreSameSubnet(abandoned, signal);
           await io.clearJournal(url).catch(() => undefined);
           throw error;
         };
