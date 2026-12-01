@@ -59,6 +59,23 @@ describe('gym MCP board setup catalogue', () => {
     expect(Object.values(options.sets).flat().length).toBeGreaterThan(0);
   });
 
+  it('offers all four released Quantum sizes and excludes Belay from creation and edits', () => {
+    const options = getGymBoardSetupOptions('quantum');
+    expect(options.layouts).toEqual([
+      { id: 9101, name: 'Standard' },
+      { id: 9104, name: 'S Fitness' },
+    ]);
+    expect(options.sizes['quantum-9101'].map(({ id, name }) => ({ id, name }))).toEqual([
+      { id: 9201, name: 'XL' },
+      { id: 9202, name: 'L' },
+      { id: 9203, name: 'M' },
+    ]);
+    expect(options.sizes['quantum-9104']).toEqual([expect.objectContaining({ id: 9204, name: 'S Fitness' })]);
+    expect(Object.keys(options.sets)).toHaveLength(4);
+    for (const holdSets of Object.values(options.sets)) expect(holdSets).toEqual([{ id: 1, name: 'Default' }]);
+    expect(options.sizes).not.toHaveProperty('quantum-9105');
+  });
+
   it('returns an actionable error for a board without a static catalogue', () => {
     expect(() => getGymBoardSetupOptions('spray')).toThrow(
       'Spray walls have no static catalogue. Open the selected spray wall’s management page to edit its photo and holds.',

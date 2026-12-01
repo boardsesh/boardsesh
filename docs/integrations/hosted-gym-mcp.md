@@ -79,6 +79,41 @@ Connected apps stops future tool calls and refreshes. Information already
 shared with the assistant remains with it. The same Connected apps scope
 descriptions appear on web and mobile.
 
+## Creating and editing boards
+
+Use `get_board_setup_options` to read the current layout, size and hold-set
+choices. `create_gym_board` creates a catalogue board directly at a managed gym;
+`update_gym_board` modifies an existing board attached to that gym. Both require
+`gyms:write` and keep the normal board and gym permissions.
+
+For creation, supply `gymUuid`, a fresh UUID `idempotencyKey`, `boardType`,
+`layoutId`, `sizeId`, `setIds` and `name` as top-level arguments. Other normal
+creation fields, such as `angle`, description and visibility, are optional. The
+signed-in account owns the new board. Gym owners/admins can add one without
+coordinates; other managers still need the normal public-gym proximity checks.
+The tool does not invent a controller serial or location.
+
+For an edit, read `get_gym_board` first, then send `gymUuid`, `boardUuid`, a fresh
+UUID `idempotencyKey` and only the changed fields in `changes`. Names, slugs,
+descriptions, locations, angles and physical setups are supported. Nullable
+fields can be cleared with `null`; omitted fields stay unchanged. Gym editors
+cannot edit boards, and privacy or serial edits remain board-owner-only. A board
+from another gym is refused.
+
+The shared catalogue includes Quantum XL, L, M and S Fitness, with Belay excluded.
+The existing `quantum-board` app rollout remains separate. Board limits,
+catalogue validation and duplicate checks are shared with the ordinary app.
+The existing-wall check defaults to `REJECT_IF_FOUND`, including for a null input.
+Creation overrides (`allowDuplicateConfig`, `allowDuplicateSerial`, or
+`existingWallCheck=CONFIRMED_SEPARATE`) and editing's `allowDuplicateConfig`
+require `confirm=true`. Confirming never replaces the resolver's existing-wall
+acknowledgement checks.
+
+Reuse the exact retry key and arguments after an interrupted call to avoid a
+second board. Creation returns `createBoard`, and editing returns `updateBoard`;
+each includes the saved `slug` for `https://www.boardsesh.com/b/{slug}` and omits
+pairing serials. Read back with `get_gym_board` or `list_gym_boards`.
+
 ## Administrative duplicate repairs
 
 Global administrators can explicitly consent to `gyms:admin:read` and
