@@ -152,6 +152,7 @@ export default defineConfig({
       './packages/mcp/vite.config.ts',
       './packages/web/vite.config.ts',
       './packages/docs/vite.config.ts',
+      './deploy/docs-subdomain/vite.config.ts',
       './packages/shared/docs-links/vite.config.ts',
       './packages/backend/vite.config.ts',
       './packages/backend/vite.serial.config.ts',

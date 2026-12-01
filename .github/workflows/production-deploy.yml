@@ -108,6 +108,7 @@ jobs:
       critical_ota: ${{ steps.critical-ota.outputs.critical_ota }}
       cloudflare_changed: ${{ steps.changes.outputs.cloudflare }}
       static_assets_changed: ${{ steps.changes.outputs.static_assets }}
+      docs_changed: ${{ steps.changes.outputs.docs }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -1422,6 +1423,99 @@ jobs:
           ALLOW_ZONE_SSL: ${{ inputs.cloudflare_allow_zone_ssl && '--allow-zone-ssl' || '' }}
         run: vp run cf:apply -- --apply $ALLOW_ZONE_SSL
 
+  # Independent docs export. The hold is a repository variable, read before
+  # attaching the Production environment. Set it before a dashboard rollback.
+  deploy-docs:
+    needs: [detect-changes, sync-static-assets]
+    if: always() && needs.detect-changes.outputs.docs_changed == 'true' && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped') && vars.DOCS_DEPLOY_HOLD == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+      - name: Build and check the docs export
+        env:
+          NEXT_PUBLIC_APP_STORE_PROVIDER_ID: ${{ vars.NEXT_PUBLIC_APP_STORE_PROVIDER_ID }}
+        run: vp run build:docs
+      - name: Add Pages routing and response headers
+        run: |
+          cp deploy/docs-subdomain/_headers packages/docs/out/_headers
+          cp deploy/docs-subdomain/_redirects packages/docs/out/_redirects
+          cp deploy/docs-subdomain/_routes.json packages/docs/out/_routes.json
+      - name: Publish docs to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          vp dlx wrangler@4 pages deploy "$GITHUB_WORKSPACE/packages/docs/out" \
+            --cwd "$GITHUB_WORKSPACE/deploy/docs-subdomain" \
+            --project-name=boardsesh-docs --branch=main
+      - name: Check docs language redirects, static pages and real 404s
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin = 'https://docs.boardsesh.com';
+          const root = await fetch(origin, { redirect: 'manual', headers: { 'Accept-Language': 'en' } });
+          assert.equal(root.status, 302);
+          assert.equal(new URL(root.headers.get('location'), origin).pathname, '/en');
+          assert.match(root.headers.get('cache-control') ?? '', /no-store/);
+          const german = await fetch(origin, { redirect: 'manual', headers: { 'Accept-Language': 'de' } });
+          assert.equal(german.status, 302);
+          assert.equal(new URL(german.headers.get('location'), origin).pathname, '/de');
+          assert.equal((await fetch(`${origin}/en`)).status, 200);
+          assert.equal((await fetch(`${origin}/favicon.ico`)).status, 200);
+          assert.equal((await fetch(`${origin}/en/__deploy-smoke-missing`)).status, 404);
+          NODE
+            then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Docs smoke failed after 60 seconds of edge propagation.'
+          exit 1
+
+  notify-docs-held:
+    needs: [detect-changes, sync-static-assets]
+    if: >-
+      !cancelled()
+      && needs.detect-changes.result == 'success'
+      && needs.detect-changes.outputs.docs_changed == 'true'
+      && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped')
+      && vars.DOCS_DEPLOY_HOLD != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    steps:
+      - name: Show the docs deployment hold
+        run: echo 'docs.boardsesh.com deploy held by DOCS_DEPLOY_HOLD. Clear it and dispatch Production Deploy on main to resume.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Notify Discord (docs.boardsesh.com deploy held)
+        env:
+          DISCORD_DEPLOY_WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$DISCORD_DEPLOY_WEBHOOK" ]; then
+            echo "DISCORD_DEPLOY_WEBHOOK not set — skipping notification"
+            exit 0
+          fi
+          CONTENT=$(printf '🧊 **docs.boardsesh.com deploy held** on `%s`\nDOCS_DEPLOY_HOLD is set, so this commit did NOT ship to docs. The site stays on its current deployment.\nClear `DOCS_DEPLOY_HOLD` and dispatch Production Deploy on main to resume.\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$RUN_URL")
+          jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
+              echo "::warning::Failed to post Discord notification (see status above)"
+
   # Manual deploy freeze for app.boardsesh.com. Pages exposes no rollback signal
   # this workflow can read, so without the hold a dashboard rollback of the
   # subdomain is silently clobbered by the next merge touching packages/mobile,
@@ -1902,6 +1996,7 @@ jobs:
         deploy-production-backend,
         deploy-cloudflare,
         deploy-app-web,
+        deploy-docs,
       ]
     if: >-
       always()
@@ -1925,6 +2020,7 @@ jobs:
           DEPLOY_BACKEND: ${{ needs.deploy-production-backend.result }}
           DEPLOY_CLOUDFLARE: ${{ needs.deploy-cloudflare.result }}
           DEPLOY_APP_WEB: ${{ needs.deploy-app-web.result }}
+          DEPLOY_DOCS: ${{ needs.deploy-docs.result }}
           STAGE_MOBILE_OTA: ${{ needs.stage-mobile-ota.result }}
           PROMOTE_MOBILE_OTA: ${{ needs.promote-mobile-ota.result }}
           EARLY_MOBILE_OTA: ${{ needs.promote-early-mobile-ota.result }}
@@ -1937,8 +2033,8 @@ jobs:
             exit 0
           fi
           # URL wrapped in <…> so Discord suppresses the inline preview embed.
-          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• publish-next-assets: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• deploy-app-web: %s\n<%s>' \
-            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$PUBLISH_NEXT_ASSETS" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$DEPLOY_APP_WEB" "$RUN_URL")
+          CONTENT=$(printf '🚨 **Production deploy failed** on \`%s\`\n• detect-changes: %s\n• stage-mobile-ota: %s\n• promote-mobile-ota: %s\n• promote-early-mobile-ota: %s\n• verify-mobile-ota: %s\n• resolve-web-targets: %s\n• sync-static-assets: %s\n• build-web: %s\n• publish-next-assets: %s\n• build-backend: %s\n• migrate: %s\n• verify-serial-plan: %s\n• deploy-web-railway: %s\n• deploy-production-backend: %s\n• deploy-cloudflare: %s\n• deploy-app-web: %s\n• deploy-docs: %s\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$DETECT_CHANGES" "$STAGE_MOBILE_OTA" "$PROMOTE_MOBILE_OTA" "$EARLY_MOBILE_OTA" "$VERIFY_MOBILE_OTA" "$RESOLVE_WEB_TARGETS" "$SYNC_STATIC_ASSETS" "$BUILD_WEB" "$PUBLISH_NEXT_ASSETS" "$BUILD_BACKEND" "$MIGRATE" "$VERIFY_SERIAL_PLAN" "$DEPLOY_WEB_RAILWAY" "$DEPLOY_BACKEND" "$DEPLOY_CLOUDFLARE" "$DEPLOY_APP_WEB" "$DEPLOY_DOCS" "$RUN_URL")
           # --fail-with-body surfaces Discord's status + error body (e.g. 429,
           # rotated webhook) in the log instead of failing silently. Don't let a
           # webhook hiccup fail the job — the alert is best-effort.
@@ -1972,6 +2068,7 @@ jobs:
         deploy-production-backend,
         deploy-cloudflare,
         deploy-app-web,
+        deploy-docs,
       ]
     # deploy-app-web is both a dependency and a success trigger: a mobile-only
     # push deploys app.boardsesh.com while the web/backend deploys skip, and without
@@ -1984,7 +2081,7 @@ jobs:
       && !contains(needs.*.result, 'cancelled')
       && (needs.deploy-web-railway.result == 'success' ||
       needs.deploy-production-backend.result == 'success' || needs.deploy-cloudflare.result == 'success' ||
-      needs.deploy-app-web.result == 'success' || needs.promote-mobile-ota.result == 'success' || needs.promote-early-mobile-ota.result == 'success')
+      needs.deploy-app-web.result == 'success' || needs.deploy-docs.result == 'success' || needs.promote-mobile-ota.result == 'success' || needs.promote-early-mobile-ota.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: Production
@@ -2017,6 +2114,8 @@ jobs:
           BACKEND_RESULT: ${{ needs.deploy-production-backend.result }}
           CLOUDFLARE_RESULT: ${{ needs.deploy-cloudflare.result }}
           APP_WEB_RESULT: ${{ needs.deploy-app-web.result }}
+          DOCS_RESULT: ${{ needs.deploy-docs.result }}
+          DOCS_HELD: ${{ needs.deploy-docs.result == 'skipped' && needs.detect-changes.outputs.docs_changed == 'true' }}
           OTA_RESULT: ${{ needs.promote-mobile-ota.result }}
           EARLY_OTA_RESULT: ${{ needs.promote-early-mobile-ota.result }}
           CRITICAL_OTA: ${{ needs.detect-changes.outputs.critical_ota }}
@@ -2072,6 +2171,12 @@ jobs:
           elif [ "$APP_WEB_HELD" = "true" ]; then
             APP_WEB_LINE="held (APP_WEB_DEPLOY_HOLD set)"
           fi
+          DOCS_LINE="unchanged"
+          if [ "$DOCS_RESULT" = "success" ]; then
+            DOCS_LINE="deployed"
+          elif [ "$DOCS_HELD" = "true" ]; then
+            DOCS_LINE="held (DOCS_DEPLOY_HOLD set)"
+          fi
           OTA_LINE="unchanged"
           if [ "$EARLY_OTA_RESULT" = "success" ]; then OTA_LINE="early updates promoted"; fi
           if [ "$OTA_RESULT" = "success" ]; then
@@ -2112,8 +2217,8 @@ jobs:
           fi
 
           # RUN_URL wrapped in <…> so Discord suppresses the inline preview embed.
-          CONTENT=$(printf '✅ **Production deployed** on `%s`\n• web: %s\n• backend: %s\n• Cloudflare: %s\n• app.boardsesh.com: %s\n• mobile OTA: %s%s\n<%s>' \
-            "${COMMIT_SHA:0:7}" "$WEB_LINE" "$BACKEND_LINE" "$CLOUDFLARE_LINE" "$APP_WEB_LINE" "$OTA_LINE" "$SHIPPED_SECTION" "$RUN_URL")
+          CONTENT=$(printf '✅ **Production deployed** on `%s`\n• web: %s\n• backend: %s\n• Cloudflare: %s\n• app.boardsesh.com: %s\n• docs.boardsesh.com: %s\n• mobile OTA: %s%s\n<%s>' \
+            "${COMMIT_SHA:0:7}" "$WEB_LINE" "$BACKEND_LINE" "$CLOUDFLARE_LINE" "$APP_WEB_LINE" "$DOCS_LINE" "$OTA_LINE" "$SHIPPED_SECTION" "$RUN_URL")
           # allowed_mentions.parse=[] blocks @everyone/@here/role/user pings —
           # critical here because PR titles flow straight into $content.
           jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \

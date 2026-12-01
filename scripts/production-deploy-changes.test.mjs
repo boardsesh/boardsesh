@@ -17,6 +17,69 @@ import {
 const BASE_SHA = '1111111111111111111111111111111111111111';
 const HEAD_SHA = '2222222222222222222222222222222222222222';
 
+void test('docs-only edits deploy docs without rebuilding either application or the backend', () => {
+  for (const filePath of [
+    'packages/docs/content/docs/help/index.mdx',
+    'packages/docs/app/layout.tsx',
+    'deploy/docs-subdomain/functions/index.ts',
+    'deploy/docs-subdomain/_headers',
+    'deploy/docs-subdomain/_redirects',
+    'deploy/docs-subdomain/_routes.json',
+  ]) {
+    assert.deepEqual(
+      classifyChangedFiles([filePath]),
+      {
+        web: false,
+        backend: false,
+        app: false,
+        ota: false,
+        cloudflare: false,
+        staticAssets: false,
+        docs: true,
+      },
+      filePath,
+    );
+  }
+});
+
+void test('docs media uploads before docs deploys without rebuilding either application', () => {
+  for (const filename of ['preview.webp', 'gesture.mp4', 'gesture.webm']) {
+    assert.deepEqual(classifyChangedFiles([`packages/docs/media/images/help/${filename}`]), {
+      web: false,
+      backend: false,
+      app: false,
+      ota: false,
+      cloudflare: false,
+      staticAssets: true,
+      docs: true,
+    });
+  }
+  assert.equal(classifyChangedFiles(['packages/docs/media/raw.mov']).staticAssets, false);
+});
+
+void test('docs rebuilds for its shared content, brand, schema and dependency inputs', () => {
+  for (const filePath of [
+    'packages/shared/docs-links/src/index.mjs',
+    'packages/shared/developer-docs/src/index.ts',
+    'packages/shared/auth-protocol/src/index.ts',
+    'packages/shared/graphql/src/index.ts',
+    'packages/shared/i18n/locales/de/marketing.json',
+    'packages/shared/velvet-tokens/src/index.ts',
+    'packages/shared/static-assets/src/generated/shell.ts',
+    'packages/shared/store-links/src/index.ts',
+    'packages/shared/web-api-docs/src/index.ts',
+    'packages/shared/public-api/src/index.ts',
+    'packages/shared-schema/src/schema.ts',
+    'packages/web/app/favicon.ico',
+    'packages/web/public/icons/apple-touch-icon.png',
+    'packages/web/public/brand/boardsesh-mark.webp',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'vite.config.ts',
+  ])
+    assert.equal(classifyChangedFiles([filePath]).docs, true, filePath);
+});
+
 function runsPayload(workflowRuns) {
   return { workflow_runs: workflowRuns };
 }
@@ -169,6 +232,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: false,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
   assert.deepEqual(classifyChangedFiles(['packages/backend/src/index.ts']), {
     web: true,
@@ -177,6 +241,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: false,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
   assert.deepEqual(classifyChangedFiles(['packages/mobile/app/index.tsx']), {
     web: false,
@@ -185,6 +250,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: true,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
   assert.deepEqual(classifyChangedFiles(['packages/shared-schema/src/schema.ts']), {
     web: true,
@@ -193,6 +259,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: true,
     cloudflare: false,
     staticAssets: false,
+    docs: true,
   });
   assert.deepEqual(classifyChangedFiles(['scripts/production-backend-smoke.mjs']), {
     web: false,
@@ -201,6 +268,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: false,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
   assert.deepEqual(classifyChangedFiles(['scripts/production-backend-smoke.test.mjs']), {
     web: false,
@@ -209,6 +277,7 @@ void test('classifies changed paths with the production workflow semantics', () 
     ota: false,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
 });
 
@@ -226,6 +295,7 @@ void test('the deploy watchdog never queues a deploy of its own', () => {
       ota: false,
       cloudflare: false,
       staticAssets: false,
+      docs: false,
     });
   }
 });
@@ -289,10 +359,11 @@ void test('a watchdog file alongside real code still deploys the real code', () 
     ota: false,
     cloudflare: false,
     staticAssets: false,
+    docs: false,
   });
   assert.deepEqual(
     classifyChangedFiles(['.github/workflows/production-deploy-watchdog.yml', 'packages/mobile/app/index.tsx']),
-    { web: false, backend: true, app: true, ota: true, cloudflare: false, staticAssets: false },
+    { web: false, backend: true, app: true, ota: true, cloudflare: false, staticAssets: false, docs: false },
   );
 });
 
@@ -305,6 +376,7 @@ void test('treats the production workflow and its detector as affecting every ta
       ota: true,
       cloudflare: true,
       staticAssets: true,
+      docs: true,
     });
   }
 });
@@ -336,6 +408,7 @@ void test('keeps production deploy unit tests CI-only', () => {
       ota: false,
       cloudflare: false,
       staticAssets: false,
+      docs: false,
     });
   }
 });
@@ -353,6 +426,7 @@ for (const filePath of [
       ota: false,
       cloudflare: false,
       staticAssets: false,
+      docs: false,
     });
   });
 }
@@ -388,6 +462,7 @@ void test('script tests alongside deploy controls still affect every target', ()
       ota: true,
       cloudflare: true,
       staticAssets: true,
+      docs: true,
     });
   }
 });
@@ -406,6 +481,7 @@ void test('treats every input of the app.boardsesh.com export as app-affecting',
       ota: false,
       cloudflare: false,
       staticAssets: false,
+      docs: false,
     });
   }
 
@@ -417,6 +493,7 @@ void test('treats every input of the app.boardsesh.com export as app-affecting',
       ota: true,
       cloudflare: false,
       staticAssets: false,
+      docs: true,
     });
   }
 
@@ -427,6 +504,7 @@ void test('treats every input of the app.boardsesh.com export as app-affecting',
     ota: true,
     cloudflare: false,
     staticAssets: false,
+    docs: true,
   });
 });
 
@@ -508,6 +586,7 @@ void test('treats every deployed Cloudflare Pages config file as app-affecting',
       ota: false,
       cloudflare: false,
       staticAssets: false,
+      docs: false,
     });
   }
 });
@@ -540,7 +619,7 @@ void test('a Cloudflare zone-config change converges the edge without a web depl
   ]) {
     assert.deepEqual(
       classifyChangedFiles([filePath]),
-      { web: false, backend: false, app: false, ota: false, cloudflare: true, staticAssets: false },
+      { web: false, backend: false, app: false, ota: false, cloudflare: true, staticAssets: false, docs: false },
       `${filePath} must converge Cloudflare and nothing else`,
     );
   }
@@ -568,7 +647,7 @@ void test('routes every web deploy input at the web target and nothing else', ()
   ]) {
     assert.deepEqual(
       classifyChangedFiles([filePath]),
-      { web: true, backend: false, app: false, ota: false, cloudflare: false, staticAssets: false },
+      { web: true, backend: false, app: false, ota: false, cloudflare: false, staticAssets: false, docs: false },
       filePath,
     );
   }
@@ -595,6 +674,7 @@ void test('the shared Railway deployment controls deploy both services', () => {
         ota: false,
         cloudflare: false,
         staticAssets: false,
+        docs: false,
       },
       filePath,
     );
@@ -617,6 +697,7 @@ void test('keeps every backend build and runtime control path backend-affecting'
       ota: isRootInstallInput,
       cloudflare: false,
       staticAssets: false,
+      docs: isRootInstallInput,
     });
   }
 });
@@ -758,7 +839,7 @@ void test('compares the successful deployment baseline through the current head'
   ]);
   assert.equal(
     formatGitHubOutputs(result),
-    `web=true\nbackend=true\napp=false\nota=false\ncloudflare=false\nstatic_assets=false\ndeployment_base_sha=${BASE_SHA}`,
+    `web=true\nbackend=true\napp=false\nota=false\ncloudflare=false\nstatic_assets=false\ndocs=false\ndeployment_base_sha=${BASE_SHA}`,
   );
 });
 
@@ -792,7 +873,7 @@ void test('the human-readable summary names every target the outputs do', () => 
   });
 
   const summary = summariseTargets(result);
-  for (const target of ['web', 'backend', 'app', 'cloudflare']) {
+  for (const target of ['web', 'backend', 'app', 'cloudflare', 'docs']) {
     assert.ok(summary.includes(`${target}=`), `summary must name ${target}: ${summary}`);
   }
   // And it must not leak the base sha, which the caller prints separately.
@@ -814,6 +895,7 @@ void test('the OTA ownership switch converges the tunnel DNS without rebuilding 
       ota: false,
       cloudflare: true,
       staticAssets: false,
+      docs: false,
     });
   }
 });

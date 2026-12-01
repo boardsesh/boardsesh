@@ -135,6 +135,7 @@ jobs:
               - '!packages/board-controller/**'
               - '!embedded/**'
             docs:
+              - 'deploy/docs-subdomain/**'
               - 'packages/docs/**'
               - 'packages/shared/docs-links/**'
               - 'packages/shared/i18n/**'
@@ -963,7 +964,7 @@ jobs:
         id: deploy-config
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.deployConfig == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: |
-          vp test run --project deploy-app-subdomain
+          vp test run --project deploy-app-subdomain --project deploy-docs-subdomain
           vp test run --project scripts \
             scripts/__tests__/dockerfile-web-no-expo-export.test.ts \
             scripts/__tests__/build-expo-web-export.test.ts \
@@ -2345,7 +2346,7 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' }}
       - run: vp install --frozen-lockfile
       - run: vp run build:docs
-      - run: vp test run --project docs --project docs-links --reporter=agent
+      - run: vp test run --project docs --project docs-links --project deploy-docs-subdomain --reporter=agent
 
   # The required context must aggregate every gating job. The guards job includes
   # the ungated large-files check; do not restore the retired standalone jobs.

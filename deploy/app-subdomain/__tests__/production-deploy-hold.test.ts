@@ -79,8 +79,8 @@ describe('production-deploy.yml: the app.boardsesh.com deploy hold', () => {
     expect(deployJob).toContain('--project-name=boardsesh-app');
     expect(deployJob).toContain('pages deploy');
     expect(
-      (workflow.match(/pages deploy/g) ?? []).length,
-      'exactly one Cloudflare Pages publish, and it must sit inside the gated job',
+      (workflow.match(/--project-name=boardsesh-app(?=\s|$)/g) ?? []).length,
+      'exactly one app Cloudflare Pages publish, and it must sit inside the gated job',
     ).toBe(1);
   });
 
