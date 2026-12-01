@@ -1,0 +1,149 @@
+---
+title: "Put a climb on your board"
+description: "Connect Boardsesh to a Kilter, Tension or MoonBoard, learn what driving the wall means, swipe the wall button to keep climbs lighting, and fix a board that won't connect."
+---
+
+A tap previews a climb. Put on board lights it, and the wall follows your picks for a while.
+
+<span id="two-boards" />
+
+<span id="listed-twice" />
+
+## Board won’t light up? [#failed]
+
+The Couldn't connect alert names the problem.
+
+- Couldn't find your board. Check it's on and you're near it. If another phone is connected, disconnect there first.
+- Couldn't connect. Move closer and try again.
+- Connected, but the board didn't respond. Turn the board off and on.
+- Bluetooth is off. Turn it on.
+- On Android, if nothing is found, tap Allow Location or Turn on Location at the bottom of the sheet.
+
+Two boards in range? Yours is listed first. Read the serial before you tap. A Board configuration doesn't match alert means the controller has a different setup. Pick Cancel, Connect anyway or Switch board setup.
+
+Same board listed twice? Two serials are two controllers. A row reading only Kilter Board is a newer LED box, and more signal bars usually means your wall. If the wrong wall lights, tap Disconnect board in Board controls.
+
+A board twice under Your boards is different. Tap Edit, then Delete or Unfollow.
+
+Kilter or MoonBoard app not working? Compare the apps for [Kilter](https://www.boardsesh.com/apps/kilter) and [MoonBoard](https://www.boardsesh.com/apps/moonboard).
+
+## Put a climb on the wall [#connect]
+
+A tap shows you the climb. Put on board connects if needed and lights it.
+
+<HelpClip name={"put-on-board-timed-drive"} alt={"Tapping Put on board starts a timed drive, shown by a clock and shrinking frost"} caption={"Tap Put on board. The clock starts, and each new climb you pick refills it."} unsupported={"Your browser can't play this clip."} />
+
+<Steps>
+<Step>In a climb, tap the large Put on board button.</Step>
+<Step>First time only, pick your board from the list. Don't see it? Tap Search for any board.</Step>
+<Step>Allow Bluetooth when asked. Android asks for Nearby devices, or Location on Android 11 and older.</Step>
+</Steps>
+
+A climb from another board at your gym shows Put on Tension, or that board's name. Tap it to move there and light the climb.
+
+At a different wall? Change board is the first row behind your avatar.
+
+## Driving the wall [#driving]
+
+When you are driving the wall, every climb you pick lights at once.
+
+<HelpClip name={"wall-swipe-to-drive"} alt={"Swiping the wall button left to start driving, then tapping it to stop"} caption={"Swipe left and let go to light every climb. Tap You are driving the wall to stop."} unsupported={"Your browser can't play this clip."} />
+
+Tap <UiLabel>You are driving the wall</UiLabel> to stop driving.
+
+Otherwise a tap opens a preview, and the wall keeps its climb.
+
+Three ways to start driving:
+
+1. Put on board lights the climb, then drives for a set time: 45 seconds unless you change it. Each pick restarts the clock.
+2. Swipe the wall button left until it reads Let go to light every climb, then let go. Or, once connected, hold it and pick Light every climb. You drive until you tap You are driving the wall.
+3. Turn on Always drive the wall in Settings, then Board. Whenever your phone holds the board, you drive. A tap pauses it until the board disconnects or you tap Put on board.
+
+**Read the wall button**
+
+## Three states of the wall button [#driving-states-title]
+
+A frosted wall button reading You are driving the wall means you are driving.
+
+<WallButtonStates states={[{"shot":"preview","driving":false,"label":"Looking","title":"Put on board","body":"Nothing lights until you tap it.","alt":"Player showing a preview: the top bar reads Preview · not on the wall and the button reads Put on board"},{"shot":"drive-timed","driving":true,"label":"Timed drive","title":"Clock counts down","body":"The clock counts down after Put on board.","alt":"Player while driving with a clock: the button reads You are driving the wall · 0:28"},{"shot":"drive-open","driving":true,"label":"Swipe to drive","title":"No clock","body":"It lights until you tap.","alt":"Player while driving with no clock: the button reads You are driving the wall"}]} />
+
+<Callout>
+
+A clock beside the label means a timed drive, and the frost shrinks as time runs out. No clock means it lasts until you tap. On the mini player, the bulb turns amber while you drive.
+
+</Callout>
+
+## A drive ends when [#driving-ends-title]
+
+- You tap You are driving the wall.
+- The clock runs out. Timed drives only.
+- A crewmate puts a climb up. Timed drives only.
+- You tap Turn off all lights, the connection drops, or you switch boards or sessions.
+
+After a drive, your next pick opens as a preview again.
+
+## What's on the wall now [#board-history]
+
+Board history lists every climb this wall has lit, whoever lit it, newest first.
+
+Tap the clock in the Climbs header to open it. Tap a climb to preview it. Your queue's History is a separate list.
+
+The Climbs header capsule shows the wall's climb while a connected phone has it lit, or for an hour after it went up. You can hide it until a different climb goes up.
+
+## Board controls and settings [#hold-the-lightbulb]
+
+While connected, hold the wall button to open Board controls.
+
+<Screenshot shot={"board-sheet"} alt={"Board controls for a connected board"} caption={"Re-light, turn off all lights or disconnect."} />
+
+- Stop driving after. Change the drive time, or pick Right away.
+- Re-light board. Sends the climb to the LEDs again.
+- Turn off all lights. This also stops driving.
+- Disconnect board. Use it when you connected to the wrong wall.
+- Light the hold above. MoonBoard only.
+
+<details>
+
+<summary>Settings, then Board holds the rest:</summary>
+
+<Screenshot shot={"board-lighting"} alt={"Board lighting settings with drive duration and automatic lighting controls"} caption={"Settings, then Board: when driving stops."} />
+
+Settings, then Board holds the rest:
+
+- Stop driving after: Right away, 30 seconds up to 5 minutes, or Until I stop.
+- Always drive the wall: off by default.
+- Disconnect Bluetooth when driving ends: off by default. It frees the board for the next climber.
+- In a session too: on by default. It lets you drive in a crew.
+
+Prefer a lightbulb? Set Board control to Lightbulb under ⋯, View options, Buttons.
+
+</details>
+
+## When another phone has the board [#someone-else]
+
+A Kilter or Tension board talks to one phone at a time, and a new connection drops the old one.
+
+MoonBoard V3+ takes several phones. The original MoonBoard box keeps the first phone, and may need a controller restart.
+
+In a crew, only the phone holding the board connects. Your Put on board goes through that phone, and its face shows on your wall button. [More on sharing a wall](/en/help/sessions)
+
+## Lock screen and Dynamic Island [#live-activity]
+
+Start a session, alone is fine, and your lock screen gets board controls.
+
+On iPhone, a Live Activity shows the climb on the wall and its grade. While your phone holds the board it adds Previous, Next and a lightbulb that re-lights the wall.
+
+Next steps your queue, not the list you were swiping, and lights that climb at once. Like Put on board, it starts or extends a drive.
+
+Android shows the same controls in a notification. Locking the screen never disconnects the board.
+
+## Get the app [#get-the-app]
+
+Lighting the wall, logging sends and crew sessions all happen in the app.
+
+<InstallLinks placement={"help"} iosLabel={"Download on the App Store"} androidLabel={"Get it on Google Play"} />
+
+## Keep going [#next]
+
+- [Find something to put on the wall](/en/help/finding-climbs)
+- [All help topics](/en/help)

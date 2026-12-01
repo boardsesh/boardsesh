@@ -66,6 +66,7 @@
     "@boardsesh/shared-schema": "workspace:*",
     "@boardsesh/spray-wall-geometry": "workspace:*",
     "@boardsesh/static-assets": "workspace:*",
+    "@boardsesh/store-links": "workspace:*",
     "@boardsesh/sync-runtime": "workspace:*",
     "@boardsesh/text-redaction": "workspace:*",
     "@boardsesh/velvet-tokens": "workspace:*",

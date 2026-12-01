@@ -20,7 +20,7 @@ export default async function Layout({ children, params }: { children: ReactNode
         <RootProvider
           i18n={i18nProvider(translations, lang)}
           theme={{ forcedTheme: 'dark' }}
-          search={{ options: { type: 'static' } }}
+          search={{ options: { type: 'static', api: `/api/search/${lang}` } }}
         >
           <DocsLayout tree={source.getPageTree(lang)} {...baseOptions(lang)}>
             {children}

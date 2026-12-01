@@ -571,6 +571,9 @@ importers:
       '@boardsesh/static-assets':
         specifier: workspace:*
         version: link:../shared/static-assets
+      '@boardsesh/store-links':
+        specifier: workspace:*
+        version: link:../shared/store-links
       '@boardsesh/velvet-tokens':
         specifier: workspace:*
         version: link:../shared/velvet-tokens
@@ -2019,6 +2022,12 @@ importers:
         specifier: ~7.0.2
         version: 7.0.2
 
+  packages/shared/store-links:
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/shared/text-redaction:
     devDependencies:
       typescript:
@@ -2215,6 +2224,9 @@ importers:
       '@boardsesh/static-assets':
         specifier: workspace:*
         version: link:../shared/static-assets
+      '@boardsesh/store-links':
+        specifier: workspace:*
+        version: link:../shared/store-links
       '@boardsesh/sync-runtime':
         specifier: workspace:*
         version: link:../sync-runtime

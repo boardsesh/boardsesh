@@ -135,6 +135,7 @@ jobs:
               - '!packages/board-controller/**'
               - '!embedded/**'
             docs:
+              - 'packages/shared/store-links/**'
               - 'deploy/docs-subdomain/**'
               - 'packages/docs/**'
               - 'packages/shared/docs-links/**'
@@ -393,6 +394,9 @@ jobs:
             # sees. The unconditional main-push build is the backstop.
             dockerWeb:
               - 'packages/web/**'
+              - 'packages/shared/store-links/**'
+              - 'packages/shared/developer-docs/**'
+              - 'packages/shared/web-api-docs/**'
               - 'packages/aurora-sync/**'
               - 'packages/board-constants/**'
               - 'packages/shared/board-art-geometry/**'

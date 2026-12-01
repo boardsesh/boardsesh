@@ -74,20 +74,49 @@ for (const filePath of await htmlFiles(output)) {
   pageCount++;
 }
 for (const lang of DOCS_LANGUAGES) await access(join(output, `${lang}.html`));
-const searchIndex = await readFile(join(output, 'api/search'), 'utf8');
-const exportedIndex: unknown = JSON.parse(searchIndex);
-assert.ok(exportedIndex && typeof exportedIndex === 'object');
 const originalFetch = globalThis.fetch;
+const searchSizes: Record<string, number> = {};
 try {
-  globalThis.fetch = async () => new Response(searchIndex, { headers: { 'Content-Type': 'application/json' } });
-  const results = await staticClient({ from: `${DOCS_ORIGIN}/api/search`, locale: 'zh-CN' }).search('帮助');
-  assert.ok(
-    results.some((result) => result.url.startsWith('/zh-CN')),
-    'Chinese search did not return a Chinese page',
-  );
+  for (const lang of DOCS_LANGUAGES) {
+    const searchIndex = await readFile(join(output, 'api/search', lang), 'utf8');
+    searchSizes[lang] = Buffer.byteLength(searchIndex);
+    assert.doesNotMatch(
+      searchIndex,
+      /<\/?(?:UiLabel|Step|HelpClip|HelpWalkthrough|Screenshot|WallButtonStates|InstallLinks|SwipeDiagram)\b/,
+      'Search index exposes MDX components',
+    );
+    assert.ok(searchSizes[lang] <= 1_048_576, `${lang} search index exceeds 1 MiB`);
+    globalThis.fetch = async () => new Response(searchIndex, { headers: { 'Content-Type': 'application/json' } });
+    const query = lang === 'zh-CN' ? '帮助' : lang === 'de' ? 'Driving' : lang === 'en' ? 'driving' : 'Boardsesh';
+    const results = await staticClient({ from: `${DOCS_ORIGIN}/api/search/${lang}`, locale: lang }).search(query);
+    assert.ok(
+      results.some((result) => result.url.startsWith(`/${lang}`)),
+      `${lang} static search returned no localized hit`,
+    );
+    assert.ok(
+      results.every((result) => result.url.startsWith(`/${lang}`)),
+      `${lang} search leaked another language`,
+    );
+    if (lang === 'en' || lang === 'de')
+      assert.ok(
+        results.some((result) => result.url.includes('#driving')),
+        `${lang} driving search missed its anchor`,
+      );
+  }
 } finally {
   globalThis.fetch = originalFetch;
 }
+for (const lang of DOCS_LANGUAGES) {
+  for (const [page, anchors] of Object.entries({
+    'help/board-and-bluetooth': ['driving'],
+    help: ['climb-counts'],
+    'help/finding-climbs': ['climb-menu', 'playlists'],
+    'help/logbook': ['beta-videos'],
+  })) {
+    const html = await readFile(join(output, lang, `${page}.html`), 'utf8');
+    for (const anchor of anchors) assert.ok(html.includes(`id="${anchor}"`), `${lang}/${page} is missing #${anchor}`);
+  }
+}
 console.log(
-  `Docs export verified: ${pageCount} pages, ${Buffer.byteLength(searchIndex)} search bytes, seven matching brand assets.`,
+  `Docs export verified: ${pageCount} pages, search bytes by language ${JSON.stringify(searchSizes)}, seven matching brand assets.`,
 );

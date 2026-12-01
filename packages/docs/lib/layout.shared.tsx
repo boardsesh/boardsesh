@@ -26,6 +26,10 @@ const chromeKeys = [
   'Copied Text(code block)(aria-label)',
   'Copy Anchor Link(heading anchor)(aria-label)',
   'Copied Anchor Link(heading anchor)(aria-label)',
+  'Collapse Sidebar(sidebar)(aria-label)',
+  'Hide Sidebar(sidebar)',
+  'Show Sidebar(sidebar)',
+  'Close Sidebar(aria-label)',
 ] as const satisfies readonly (keyof Translations)[];
 const chrome: Record<Locale, readonly string[]> = {
   'en-US': [
@@ -48,6 +52,10 @@ const chrome: Record<Locale, readonly string[]> = {
     'Copied text',
     'Copy anchor link',
     'Copied anchor link',
+    'Collapse sidebar',
+    'Hide sidebar',
+    'Show sidebar',
+    'Close sidebar',
   ],
   es: [
     'Buscar',
@@ -69,6 +77,10 @@ const chrome: Record<Locale, readonly string[]> = {
     'Texto copiado',
     'Copiar enlace a la sección',
     'Enlace copiado',
+    'Contraer menú lateral',
+    'Ocultar menú lateral',
+    'Mostrar menú lateral',
+    'Cerrar menú lateral',
   ],
   fr: [
     'Rechercher',
@@ -90,6 +102,10 @@ const chrome: Record<Locale, readonly string[]> = {
     'Texte copié',
     'Copier le lien de la section',
     'Lien copié',
+    'Réduire le menu latéral',
+    'Masquer le menu latéral',
+    'Afficher le menu latéral',
+    'Fermer le menu latéral',
   ],
   de: [
     'Suchen',
@@ -111,6 +127,10 @@ const chrome: Record<Locale, readonly string[]> = {
     'Text kopiert',
     'Abschnittslink kopieren',
     'Abschnittslink kopiert',
+    'Seitenleiste einklappen',
+    'Seitenleiste ausblenden',
+    'Seitenleiste einblenden',
+    'Seitenleiste schließen',
   ],
   it: [
     'Cerca',
@@ -132,6 +152,10 @@ const chrome: Record<Locale, readonly string[]> = {
     'Testo copiato',
     'Copia link alla sezione',
     'Link copiato',
+    'Comprimi menu laterale',
+    'Nascondi menu laterale',
+    'Mostra menu laterale',
+    'Chiudi menu laterale',
   ],
   'zh-CN': [
     '搜索',
@@ -153,6 +177,10 @@ const chrome: Record<Locale, readonly string[]> = {
     '已复制文本',
     '复制章节链接',
     '已复制章节链接',
+    '收起侧边栏',
+    '隐藏侧边栏',
+    '显示侧边栏',
+    '关闭侧边栏',
   ],
 };
 export const translations = i18n

@@ -1,0 +1,124 @@
+.figure {
+  margin: 1.5rem 0;
+}
+.figure figcaption {
+  margin-top: 0.75rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+}
+.phone {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1.5rem;
+}
+.landscape {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+}
+.cropped {
+  max-height: 22rem;
+  overflow: hidden;
+}
+.states {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+.state {
+  padding: 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+}
+.state h3,
+.state p {
+  margin-block: 0.5rem;
+}
+.buttonCrop {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 697 / 92;
+  border-radius: 1rem;
+}
+.buttonCrop img {
+  position: absolute;
+  top: -1507.609%;
+  left: -2.869%;
+  width: 105.595%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+}
+.drivingLabel,
+.lookingLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-fd-muted-foreground);
+}
+.drivingLabel::before,
+.lookingLabel::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-fd-primary);
+}
+.lookingLabel::before {
+  background: var(--color-fd-muted-foreground);
+}
+.diagram {
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.flow > span:not(.arrow),
+.flow > strong {
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+.flow > strong {
+  color: var(--color-fd-primary);
+}
+.uiLabel {
+  white-space: normal;
+}
+.installLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.installLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-fd-primary);
+  border-radius: 0.75rem;
+  color: var(--color-fd-primary);
+  text-decoration: none;
+}
+@media (max-width: 40rem) {
+  .flow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .flow .arrow {
+    align-self: center;
+    transform: rotate(90deg);
+  }
+}

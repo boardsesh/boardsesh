@@ -14,6 +14,7 @@
     "@boardsesh/docs-links": "workspace:*",
     "@boardsesh/i18n": "workspace:*",
     "@boardsesh/static-assets": "workspace:*",
+    "@boardsesh/store-links": "workspace:*",
     "@boardsesh/velvet-tokens": "workspace:*",
     "fumadocs-core": "16.19.8",
     "fumadocs-mdx": "15.6.4",
