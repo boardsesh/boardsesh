@@ -1,7 +1,7 @@
 import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import * as Sentry from '@sentry/nextjs';
 import { PostHog } from 'posthog-js-lite';
-import { createAnalytics } from '@boardsesh/analytics';
+import { createAnalytics, createFeatureFlagRequestDeduplicator } from '@boardsesh/analytics';
 import { isAdminAnalyticsUrl, isProductAnalyticsFreeUrl } from './analytics-paths';
 import { searchCarriesBoardInvite } from './board-invite';
 import { redactShareCapabilities, scrubShareCapabilitiesFromEvent } from './share-capability';
@@ -86,6 +86,7 @@ export function isBackendPosthogProxy(host: string, backendUrl: string | null): 
 
 function installConsentTransport(client: PostHog, backendProxyHost: string | null): void {
   const sdkFetch = client.fetch.bind(client);
+  const requestFlags = createFeatureFlagRequestDeduplicator();
   const requests = new Set<AbortController>();
   activeRequests.set(client, requests);
   client.fetch = async (url, options) => {
@@ -125,7 +126,20 @@ function installConsentTransport(client: PostHog, backendProxyHost: string | nul
         ? { ...options.headers, [ANALYTICS_CONSENT_HEADER]: ANALYTICS_CONSENT_HEADER_GRANTED }
         : options.headers;
     try {
-      return await sdkFetch(url, { ...options, headers, signal: controller.signal });
+      const send = () => sdkFetch(url, { ...options, headers, signal: controller.signal });
+      // The SDK queues a second reload when subscriptions arrive during init.
+      // Reuse only identical targeting inputs in that burst, on this client.
+      if (flagsRequest && typeof options.body === 'string') {
+        if (controller.signal.aborted) throw new Error('Feature flag request was aborted');
+        const response = await requestFlags(
+          JSON.stringify([url, options.method, flagAccountId, hasAnalyticsConsent(), options.body]),
+          send,
+          () => controller.signal.aborted,
+        );
+        if (controller.signal.aborted) throw new Error('Feature flag request was aborted');
+        return response;
+      }
+      return await send();
     } finally {
       requests.delete(controller);
       options.signal?.removeEventListener('abort', abort);

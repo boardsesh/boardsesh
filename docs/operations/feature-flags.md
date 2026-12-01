@@ -152,6 +152,33 @@ What this means for targeting:
   Target testers and staff some other way (the QA tester gate, a build property) when it must reach
   them whatever they answered, and do not target signed-out traffic by person property or cohort.
 
+## Client request bursts
+
+www and the mobile app share `createFeatureFlagRequestDeduplicator` from
+`@boardsesh/analytics`. Each SDK client holds one in-memory entry for its
+`/flags` transport. Identical requests share an in-flight response, and a
+complete successful answer can be reused for one second after it arrives.
+This removes duplicate requests queued by initialization and subscriptions;
+later subscriptions still request refreshed flags.
+
+The key includes the exact URL and rewritten request body, the selected
+account, and the effective analytics grant. Mobile also includes the full
+flag-authority snapshot, so authentication epochs and unsettled accounts
+cannot share answers. Changed inputs immediately replace the entry, including
+an account A → B → A round trip. The SDK keeps the original response request
+ID; reuse does not manufacture evidence of a newer evaluation.
+
+Failed, malformed, quota-limited and partially evaluated responses are not
+retained for subsequent calls. Capture and config requests are unaffected;
+mobile's initial `config=true` flags request remains separate from an ordinary
+flags reload. Nothing is stored on disk, no refresh timer is added, and no flag
+definition or rollout changes. A dashboard change may take up to one extra
+second to reach an otherwise identical refresh during that burst.
+
+This targets redundant API requests, which are how
+[PostHog bills feature flags](https://posthog.com/docs/feature-flags/cutting-costs).
+It does not remove flag checks or sample experiment assignments.
+
 ## Mobile flags
 
 The app keeps its own copy of the two Report a problem switches, read per climber from PostHog: `directory-reports` (`useDirectoryReportsEnabled`) and, on top of it, `directory-setup-suggestions` (`useDirectorySetupSuggestionsEnabled`): the setup menus on "Set up wrong", "Use this setup" on the review sheet and Undo on the climber-change notice. Both are positive and fail closed, so an unresolved flag shows the plain note field. The plain 100% condition that turns the server copy on turns these on too.

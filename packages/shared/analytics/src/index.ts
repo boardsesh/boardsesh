@@ -5,6 +5,11 @@
 // cross-platform event names — lives here.
 export type { AnalyticsCaptureOptions, AnalyticsProperties, AnalyticsPropertyValue, PostHogClient } from './client';
 export { sanitizeForPosthog } from './sanitize';
+export {
+  createFeatureFlagRequestDeduplicator,
+  type FeatureFlagResponse,
+  type FeatureFlagRequestDeduplicatorOptions,
+} from './feature-flag-request-deduplicator';
 export { sanitizeErrorForAnalytics } from './sanitize-error';
 export {
   createAnalytics,
