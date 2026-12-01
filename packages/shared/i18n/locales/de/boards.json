@@ -89,7 +89,7 @@
       "confirmKeepSettings": "Ich habe diese Einstellungen in WLED geprüft und will sie so behalten",
       "keepSettings": "Diese Einstellungen behalten",
       "ledOutputs": {
-        "needed": "Dieser Controller steuert {{current}} LEDs, die Verkabelung deiner Spraywall braucht aber {{required}}. LEDs ab {{current}} leuchten nicht.",
+        "needed": "Der Ausgang GPIO{{pin}} steuert {{current}} LEDs. Wenn der LED-Streifen deiner Spraywall nur an diesem Ausgang hängt, braucht seine Verkabelung {{required}} LEDs. Auf diesem Streifen bleiben alle LEDs nach Position {{current}} dunkel.",
         "confirm": "Controller auf {{required}} LEDs an seinem GPIO{{pin}}-Ausgang einstellen",
         "otherOutputs": "Seine anderen LED-Ausgänge werden entfernt. Lass das aus, wenn du absichtlich mehrere Ausgänge verkabelt hast."
       },

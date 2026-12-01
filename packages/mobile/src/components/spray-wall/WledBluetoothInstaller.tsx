@@ -403,7 +403,11 @@ export function WledBluetoothInstaller({
           {ledOutput && requiredLedCount ? (
             <>
               <Text variant="footnote" color={brandColors.error}>
-                {t('sprayLed.installer.ledOutputs.needed', { current: ledOutput.current, required: requiredLedCount })}
+                {t('sprayLed.installer.ledOutputs.needed', {
+                  current: ledOutput.current,
+                  required: requiredLedCount,
+                  pin: ledOutput.pin,
+                })}
               </Text>
               <SwitchRow
                 label={t('sprayLed.installer.ledOutputs.confirm', { required: requiredLedCount, pin: ledOutput.pin })}

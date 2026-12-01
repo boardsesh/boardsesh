@@ -89,7 +89,7 @@
       "confirmKeepSettings": "I checked these settings in WLED and want to keep them as they are now",
       "keepSettings": "Keep these settings",
       "ledOutputs": {
-        "needed": "This controller drives {{current}} LEDs, but your Spraywall’s wiring needs {{required}}. LEDs past {{current}} won’t light.",
+        "needed": "The GPIO{{pin}} output drives {{current}} LEDs. If your Spraywall strip uses only this output, its wiring needs {{required}} LEDs. LEDs past {{current}} on that strip won’t light.",
         "confirm": "Set the controller to {{required}} LEDs on its GPIO{{pin}} output",
         "otherOutputs": "Its other LED outputs are removed. Leave this off if you wired more than one output on purpose."
       },
