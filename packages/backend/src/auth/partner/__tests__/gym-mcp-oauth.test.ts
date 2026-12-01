@@ -9,6 +9,7 @@ import {
   oauthClient,
   oauthClientResource,
   oauthMcpClientPolicy,
+  oauthVerification,
 } from '@boardsesh/db/schema/auth';
 import { communityRoles } from '@boardsesh/db/schema';
 import { db, deferDatabaseEffect } from '../../../db/client';
@@ -74,7 +75,7 @@ describe('hosted gym OAuth boundaries', () => {
   });
   const target = { handler: (request: Request) => runtime.handleRequest(request) };
 
-  async function issueGymTokens() {
+  async function authorizeGymClient() {
     const owner = await environment.createClimber();
     const client: TestClient = { clientId: CLIENT_ID, redirectUri: REDIRECT_URI, owner, answersConsentScreen: true };
     const authorization = await environment.authorize(
@@ -82,11 +83,100 @@ describe('hosted gym OAuth boundaries', () => {
       { resource: GYM_MCP_RESOURCE, scopes: [...GYM_MCP_DEFAULT_SCOPES] },
       target,
     );
+    return { client, authorization, owner };
+  }
+
+  async function issueGymTokens() {
+    const { client, authorization, owner } = await authorizeGymClient();
     const issued = await environment.exchange(client, authorization, target, { resource: GYM_MCP_RESOURCE });
     expect(issued.response.status, JSON.stringify(issued.body)).toBe(200);
     expect(issued.body.access_token).toEqual(expect.any(String));
     return { client, issued: issued.body, owner };
   }
+
+  it('keeps a gym authorization code usable until just before five minutes', async () => {
+    const issuedAt = Math.floor(Date.now() / 1000) * 1000;
+    vi.useFakeTimers({ toFake: ['Date'], now: issuedAt });
+    try {
+      const { client, authorization, owner } = await authorizeGymClient();
+      const codeRows = await db.select().from(oauthVerification);
+      const code = codeRows.find((record) => {
+        const payload = JSON.parse(record.value) as { userId?: string; query?: { client_id?: string } };
+        return payload.userId === owner.userId && payload.query?.client_id === CLIENT_ID;
+      });
+      expect(code).toBeDefined();
+      expect(code!.expiresAt.getTime()).toBe(issuedAt + 300_000);
+
+      vi.setSystemTime(issuedAt + 299_999);
+      const issued = await environment.exchange(client, authorization, target, { resource: GYM_MCP_RESOURCE });
+      expect(issued.response.status, JSON.stringify(issued.body)).toBe(200);
+      expect((await runtime.gymMcpApi!.authenticate(issued.body.access_token!)).principal).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([300_000, 301_000])('rejects an unspent gym code at %i milliseconds', async (elapsed) => {
+    const issuedAt = Math.floor(Date.now() / 1000) * 1000;
+    vi.useFakeTimers({ toFake: ['Date'], now: issuedAt });
+    try {
+      const { client, authorization } = await authorizeGymClient();
+      vi.setSystemTime(issuedAt + elapsed);
+      const rejected = await environment.exchange(client, authorization, target, { resource: GYM_MCP_RESOURCE });
+      expect(rejected.response.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('enforces PKCE and single use after the first minute', async () => {
+    const issuedAt = Math.floor(Date.now() / 1000) * 1000;
+    vi.useFakeTimers({ toFake: ['Date'], now: issuedAt });
+    try {
+      const wrongVerifier = await authorizeGymClient();
+      const validCode = await authorizeGymClient();
+      vi.setSystemTime(issuedAt + 120_000);
+      const refused = await environment.exchange(wrongVerifier.client, wrongVerifier.authorization, target, {
+        resource: GYM_MCP_RESOURCE,
+        code_verifier: randomBytes(32).toString('base64url'),
+      });
+      expect(refused.response.status).toBe(400);
+      expect(refused.body.error).toBe('invalid_grant');
+
+      const issued = await environment.exchange(validCode.client, validCode.authorization, target, {
+        resource: GYM_MCP_RESOURCE,
+      });
+      expect(issued.response.status, JSON.stringify(issued.body)).toBe(200);
+      const replayed = await environment.exchange(validCode.client, validCode.authorization, target, {
+        resource: GYM_MCP_RESOURCE,
+      });
+      expect(replayed.response.status).toBe(400);
+      expect(replayed.body.error).toBe('invalid_grant');
+      expect((await runtime.gymMcpApi!.authenticate(issued.body.access_token!)).principal).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses a disconnected gym code inside the longer redemption window', async () => {
+    const issuedAt = Math.floor(Date.now() / 1000) * 1000;
+    vi.useFakeTimers({ toFake: ['Date'], now: issuedAt });
+    try {
+      const { client, authorization, owner } = await authorizeGymClient();
+      vi.setSystemTime(issuedAt + 120_000);
+      await disconnectPartnerConnection(environment.database, {
+        userId: owner.userId,
+        clientId: CLIENT_ID,
+        reason: 'climber_disconnect',
+      });
+      const rejected = await environment.exchange(client, authorization, target, { resource: GYM_MCP_RESOURCE });
+      expect(rejected.response.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('discovers public clients with server-owned policy and only the gym audience', async () => {
     const { issued } = await issueGymTokens();

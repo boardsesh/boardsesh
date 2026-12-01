@@ -201,6 +201,10 @@ inferred from library defaults. Refresh requires explicit `offline_access`;
 it remains usable after an ordinary first-party sign-out. The acceptance
 tests cover rotating refresh tokens after 90 days of continuous use.
 
+The separate [hosted gym MCP resource](hosted-gym-mcp.md) gives authorization
+codes five minutes for remote assistant sign-in. Its PKCE, single-use and
+connection-revocation checks use the same authority.
+
 RFC 7009 token revocation and disconnect are different operations. Revoking
 an opaque access token removes that token; its refresh credential may still
 work. Revoking a refresh token removes it and its associated access tokens,

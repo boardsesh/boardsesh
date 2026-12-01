@@ -11,8 +11,11 @@ import {
   oauthRefreshToken,
   oauthVerification,
 } from '@boardsesh/db/schema/auth';
-import { PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS } from './configuration';
-import { PARTNER_CONSENT_ERRORS } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  GYM_MCP_AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS,
+} from './configuration';
+import { GYM_MCP_RESOURCE, PARTNER_CONSENT_ERRORS } from '@boardsesh/auth-protocol/partner-oauth';
 import { checkConnectionCaps, type ConnectionCapRefusal } from './connection-caps';
 import { ensurePartnerSubject } from './api-access';
 import { createPartnerFamilyStore, createRefreshFamilyHooks } from './family-guard';
@@ -134,6 +137,7 @@ interface CodeOwner {
   clientId: string;
   redirectUri: string | null;
   state: string | null;
+  resources: readonly string[];
 }
 
 function parseCodeOwner(serialized: string): CodeOwner | null {
@@ -147,13 +151,15 @@ function parseCodeOwner(serialized: string): CodeOwner | null {
   const record = parsed as Record<string, unknown>;
   const query = record.query;
   if (typeof record.userId !== 'string' || typeof query !== 'object' || query === null) return null;
-  const { client_id: clientId, redirect_uri: redirectUri, state } = query as Record<string, unknown>;
+  const { client_id: clientId, redirect_uri: redirectUri, state, resource } = query as Record<string, unknown>;
   if (typeof clientId !== 'string') return null;
+  const resources: unknown[] = Array.isArray(resource) ? resource : [resource];
   return {
     userId: record.userId,
     clientId,
     redirectUri: typeof redirectUri === 'string' ? redirectUri : null,
     state: typeof state === 'string' ? state : null,
+    resources: resources.every((audience): audience is string => typeof audience === 'string') ? resources : [],
   };
 }
 
@@ -476,18 +482,21 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
             await transaction
               .insert(oauthGrants)
               .values({ authorizationCodeId, connectionId: connection.id, generation: connection.generation });
+            const codeLifetimeSeconds =
+              codeOwner.resources.length === 1 && codeOwner.resources[0] === GYM_MCP_RESOURCE
+                ? GYM_MCP_AUTHORIZATION_CODE_LIFETIME_SECONDS
+                : PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS;
             await transaction
               .update(oauthVerification)
-              .set({ expiresAt: new Date(issuedAt.getTime() + PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS * 1000) })
+              .set({ expiresAt: new Date(issuedAt.getTime() + codeLifetimeSeconds * 1000) })
               .where(eq(oauthVerification.identifier, authorizationCodeId));
           }),
         },
         ...(family.after ?? []),
         // A code became tokens: the connection goes live now, if the app's caps
         // allow, under the connection lock the redemption holds and then the
-        // app's policy row. Approvals nobody redeems hold no place: a code lives
-        // 60 seconds, and only an exchange, which a confidential app makes with
-        // its secret, can fill an app's caps.
+        // app's policy row. Unredeemed approvals hold no place: the app must
+        // finish its authenticated or PKCE-protected exchange to fill its caps.
         {
           matcher: (context) => context.path === '/oauth2/token' && context.body?.grant_type === 'authorization_code',
           handler: createAuthMiddleware(async (context) => {
