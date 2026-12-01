@@ -3140,6 +3140,31 @@ describe('useBoardBluetooth native connection adoption', () => {
     );
   });
 
+  it('keeps an adopted adapter picker abort signal separate from controller evidence', async () => {
+    const adapter = makeAdoptableAdapter();
+    vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
+    const { result } = renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1 }));
+
+    await act(async () => {});
+    await act(async () => {
+      connectedListener?.({ deviceId: 'native-dev', deviceName: 'Kilter Board#9@3' });
+    });
+
+    const adoptedPicker = vi.mocked(createBluetoothAdapter).mock.calls.at(-1)?.[0];
+    expect(adoptedPicker).toBeDefined();
+    let selection!: Promise<string>;
+    await act(async () => {
+      selection = adoptedPicker!(() => {}, undefined, new AbortController().signal);
+    });
+
+    const picker = result.current.pickerState;
+    expect(picker?.getEvidenceContext?.()).toEqual({ capability: 'unsupported' });
+    await act(async () => {
+      picker?.handleSelect('native-dev');
+      await expect(selection).resolves.toBe('native-dev');
+    });
+  });
+
   it('remembers an adopted MoonBoard by its device id (no serial)', async () => {
     const adapter = makeAdoptableAdapter();
     vi.mocked(createBluetoothAdapter).mockReturnValue(adapter as unknown as ReturnType<typeof createBluetoothAdapter>);
