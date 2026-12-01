@@ -1,6 +1,6 @@
 diff --git a/android/src/main/java/expo/modules/kotlin/views/ExpoViewCommandReceiver.kt b/android/src/main/java/expo/modules/kotlin/views/ExpoViewCommandReceiver.kt
 new file mode 100644
-index 0000000..e2001a5
+index 0000000000..e2001a5a8f
 --- /dev/null
 +++ b/android/src/main/java/expo/modules/kotlin/views/ExpoViewCommandReceiver.kt
 @@ -0,0 +1,16 @@
@@ -21,7 +21,7 @@ index 0000000..e2001a5
 +  fun receiveViewCommand(commandId: String, args: List<Any?>): Boolean
 +}
 diff --git a/android/src/main/java/expo/modules/kotlin/views/GroupViewManagerWrapper.kt b/android/src/main/java/expo/modules/kotlin/views/GroupViewManagerWrapper.kt
-index b3440d8..9b42247 100644
+index b3440d8d17..9b42247622 100644
 --- a/android/src/main/java/expo/modules/kotlin/views/GroupViewManagerWrapper.kt
 +++ b/android/src/main/java/expo/modules/kotlin/views/GroupViewManagerWrapper.kt
 @@ -2,6 +2,7 @@ package expo.modules.kotlin.views
@@ -50,7 +50,7 @@ index b3440d8..9b42247 100644
      super.onDropViewInstance(view)
      viewWrapperDelegate.onDestroy(view)
 diff --git a/android/src/main/java/expo/modules/kotlin/views/SimpleViewManagerWrapper.kt b/android/src/main/java/expo/modules/kotlin/views/SimpleViewManagerWrapper.kt
-index 1a15d12..cf7f556 100644
+index 1a15d12e91..cf7f5560cc 100644
 --- a/android/src/main/java/expo/modules/kotlin/views/SimpleViewManagerWrapper.kt
 +++ b/android/src/main/java/expo/modules/kotlin/views/SimpleViewManagerWrapper.kt
 @@ -1,6 +1,7 @@
@@ -79,7 +79,7 @@ index 1a15d12..cf7f556 100644
      super.onDropViewInstance(view)
      viewWrapperDelegate.onDestroy(view)
 diff --git a/ios/Core/AppContext.swift b/ios/Core/AppContext.swift
-index 61b1168..a1f0e34 100644
+index a49e254a56..b4ecef7e41 100644
 --- a/ios/Core/AppContext.swift
 +++ b/ios/Core/AppContext.swift
 @@ -42,6 +42,10 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
@@ -93,7 +93,7 @@ index 61b1168..a1f0e34 100644
    /**
     The legacy module registry with modules written in the old-fashioned way.
     */
-@@ -664,8 +668,10 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
+@@ -679,8 +683,10 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
      sharedObjectRegistry.clear()
      classRegistry.clear()
  
@@ -106,7 +106,7 @@ index 61b1168..a1f0e34 100644
      }
    }
  
-@@ -754,9 +760,22 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
+@@ -769,9 +775,22 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
        // Otherwise the JSCRuntime asserts may fail on deallocation.
        releaseRuntimeObjects()
      }
@@ -129,7 +129,7 @@ index 61b1168..a1f0e34 100644
    /**
     Cleans things up before deallocation.
     */
-@@ -772,9 +791,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
+@@ -787,9 +806,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
      // Post an event to the registry only if it was already created.
      // If we let it to lazy-load here, that would crash since the module registry
      // has a weak reference to the app context which is being deallocated.

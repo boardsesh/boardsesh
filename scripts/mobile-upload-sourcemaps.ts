@@ -30,9 +30,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_MOBILE_DIR = resolve(REPO_ROOT, 'packages', 'mobile');
 // Audit the official Expo uploader's pairing and Debug ID contract before adding
 // a version. Main and frozen release anchors must keep their own installed SDK.
-// The audited 8.35 delegated uploader preserves bundle.map pairing,
+// The audited 8.37 delegated uploader preserves bundle.map pairing,
 // debugId -> debug_id, Hermes Debug ID references, and nonzero CLI exits.
-const SUPPORTED_SENTRY_REACT_NATIVE_VERSIONS = ['7.11.0', '8.24.0', '8.32.0', '8.33.0', '8.35.0'];
+const SUPPORTED_SENTRY_REACT_NATIVE_VERSIONS = ['7.11.0', '8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'];
 const VALID_DEBUG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type MobilePlatform = 'ios' | 'android';
@@ -396,7 +396,8 @@ export function resolveInstalledSentryUploader(mobileDirInput: string): string {
     sentryPackage.version === '8.24.0' ||
     sentryPackage.version === '8.32.0' ||
     sentryPackage.version === '8.33.0' ||
-    sentryPackage.version === '8.35.0'
+    sentryPackage.version === '8.35.0' ||
+    sentryPackage.version === '8.37.0'
   ) {
     const requireFromSentry = createRequire(sentryPackageJsonPath);
     try {

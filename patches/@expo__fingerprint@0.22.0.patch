@@ -1,8 +1,8 @@
 diff --git a/build/hash/Hash.js b/build/hash/Hash.js
-index 6429d8a..4d96cd3 100644
+index 4a7e0d049a..cf0748c08c 100644
 --- a/build/hash/Hash.js
 +++ b/build/hash/Hash.js
-@@ -191,7 +191,7 @@ async function createFileHashResultsAsync(filePath, limiter, projectRoot, option
+@@ -192,7 +192,7 @@ async function createFileHashResultsAsync(filePath, limiter, projectRoot, option
                      } : undefined;
                      resolve({
                          type: 'file',
@@ -11,7 +11,7 @@ index 6429d8a..4d96cd3 100644
                          hex,
                          ...debugInfo ? {
                              debugInfo
-@@ -237,7 +237,7 @@ async function createDirHashResultsAsync(dirPath, limiter, projectRoot, options,
+@@ -238,7 +238,7 @@ async function createDirHashResultsAsync(dirPath, limiter, projectRoot, options,
      const hasher = (0, _crypto().createHash)(options.hashAlgorithm);
      const children = [];
      for (const result of results){
@@ -20,7 +20,7 @@ index 6429d8a..4d96cd3 100644
          hasher.update(result.hex);
          children.push(result.debugInfo);
      }
-@@ -312,9 +312,9 @@ function createSourceId(source) {
+@@ -313,9 +313,9 @@ function createSourceId(source) {
          case 'contents':
              return source.id;
          case 'file':
@@ -33,7 +33,7 @@ index 6429d8a..4d96cd3 100644
              return source.overrideHashKey ?? `${source.name}@${source.version}`;
          default:
 diff --git a/build/utils/Path.d.ts b/build/utils/Path.d.ts
-index 7f6f3ca..e53ec58 100644
+index 7f6f3caa4e..e53ec589a8 100644
 --- a/build/utils/Path.d.ts
 +++ b/build/utils/Path.d.ts
 @@ -34,6 +34,7 @@ export declare function normalizeFilePath(filePath: string, options: {
@@ -45,7 +45,7 @@ index 7f6f3ca..e53ec58 100644
  /**
   * Check if the given `filePath` exists.
 diff --git a/build/utils/Path.js b/build/utils/Path.js
-index 4e8dce8..4029360 100644
+index 4e8dce8589..40293609c2 100644
 --- a/build/utils/Path.js
 +++ b/build/utils/Path.js
 @@ -41,6 +41,9 @@ _export(exports, {

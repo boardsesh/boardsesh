@@ -337,6 +337,7 @@ export type PickerState = {
 type EvidenceDevicePickerFn = (
   subscribe: Parameters<DevicePickerFn>[0],
   targetSearch?: Parameters<DevicePickerFn>[1],
+  signal?: Parameters<DevicePickerFn>[2],
   getControllerEvidence?: () => BleConnectionEvidence | undefined,
 ) => Promise<string>;
 
@@ -1164,7 +1165,7 @@ export function useBoardBluetooth({
   // the tap in `searching` and moves to `list` or closes itself, as the adapter
   // reports (see RNBleAdapter.requestAndConnect for the state machine, #5658).
   const devicePicker = useCallback<EvidenceDevicePickerFn>(
-    (subscribe, targetSearch, getControllerEvidence) => {
+    (subscribe, targetSearch, _abortSignal, getControllerEvidence) => {
       return new Promise<string>((resolve, reject) => {
         pickerSessionCounterRef.current += 1;
         const sessionId = pickerSessionCounterRef.current;
@@ -1961,8 +1962,10 @@ export function useBoardBluetooth({
       // The picker session this connect opened (an adapter opens at most one per
       // requestAndConnect), so the catch below can scope its cleanup to it.
       let connectPickerSessionId: number | null = null;
-      const connectDevicePicker: DevicePickerFn = (subscribe, targetSearch) => {
-        const pickerPromise = devicePicker(subscribe, targetSearch, () => connectAdapter?.getControllerEvidence?.());
+      const connectDevicePicker: DevicePickerFn = (subscribe, targetSearch, abortSignal) => {
+        const pickerPromise = devicePicker(subscribe, targetSearch, abortSignal, () =>
+          connectAdapter?.getControllerEvidence?.(),
+        );
         // The picker's executor ran synchronously, so the counter now holds its session.
         connectPickerSessionId ??= pickerSessionCounterRef.current;
         return pickerPromise;
