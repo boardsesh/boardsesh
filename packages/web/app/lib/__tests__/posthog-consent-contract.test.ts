@@ -45,8 +45,12 @@ describe('installed PostHog flag reload contract', () => {
       return deduplicate(JSON.stringify([url, options.body]), network);
     };
     try {
-      await Promise.all([client.reloadFeatureFlags(), client.reloadFeatureFlags()]);
-      await vi.waitFor(() => expect(transportCalls).toHaveLength(2));
+      client.reloadFeatureFlags();
+      client.reloadFeatureFlags();
+      await vi.waitFor(() => {
+        expect(transportCalls).toHaveLength(2);
+        expect(client.getFeatureFlagDetails()?.requestId).toBe('request-1');
+      });
       expect(network).toHaveBeenCalledOnce();
       expect(client.getFeatureFlag('example-kill', { sendEvent: false })).toBe(false);
       expect(client.getFeatureFlagDetails()?.requestId).toBe('request-1');
