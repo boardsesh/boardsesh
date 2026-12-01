@@ -11,7 +11,7 @@ separately gated directory-repair tools in `admin-tools.ts`.
 | Overview | `list_managed_gyms`, `search_gyms`, `get_gym` | Management predicates run before pagination; ordinary membership alone never qualifies. |
 | Profile | `update_gym_profile`, `get_gym_upload_links`, `set_gym_image`, `remove_gym_image`, `get_gym_image_source` | Gym edit rights; private/unlisted visibility and owner-vouched website rules remain backend-owned. Local files use the existing signed-in upload page. Imports retain their source and optional credit in the directory audit. |
 | Branding | `update_gym_branding`, `reset_gym_branding`, image actions for `kind=logo` | Logo and visible primary/accent colours; unused background colour is only cleared when resetting, matching the UI. |
-| Boards | `list_gym_boards`, `get_gym_board`, `get_board_setup_options`, `list_linkable_gym_boards`, `link_owned_board_to_gym`, `list_nearby_gym_boards`, `attach_nearby_board_to_gym`, `remove_board_from_gym`, `update_gym_board`, `delete_gym_board` | Gym editors can detach but cannot edit wall setups. A climber keeps their own board; staff may delete SYSTEM boards only. The creator's removal is an unlink, matching the gym page. |
+| Boards | `list_gym_boards`, `get_gym_board`, `get_board_setup_options`, `create_gym_board`, `list_linkable_gym_boards`, `link_owned_board_to_gym`, `list_nearby_gym_boards`, `attach_nearby_board_to_gym`, `remove_board_from_gym`, `update_gym_board`, `delete_gym_board` | Creation keeps the caller as owner and applies normal gym-link, catalogue, board-limit and duplicate checks. Gym editors can detach but cannot edit wall setups. A climber keeps their own board; staff may delete SYSTEM boards only. The creator's removal is an unlink, matching the gym page. |
 | Board report review | `list_gym_board_reports`, `apply_reported_board_setup`, `keep_reported_gym_board` | Notes and setup suggestions omit reporter identities, including for globally privileged callers. Existing escalation, resolution and automatic closure rules apply. |
 | Members | `list_gym_members`, `search_gym_staff_candidates`, `grant_gym_edit_access`, `revoke_gym_edit_access`, `remove_gym_member` | Writes require the separately consented `gyms:access:write` scope. Editors cannot spread access; community leaders cannot remove arbitrary gym members or grant admin. |
 | Discussion | `list_gym_comments`, `add_gym_comment`, `update_gym_comment`, `delete_gym_comment`, `vote_on_gym_comment` | Posts use the caller's identity. A staff role does not permit editing/deleting somebody else's comment. Replies/votes bind to the selected gym. |
@@ -45,6 +45,22 @@ receipt replay uses those same shared guards without repeating the mutation.
 Deleted/unlinked replay exceptions apply only to matching operation/input
 receipts. Web and MCP iframe snippets share `@boardsesh/kiosk` builders.
 
+`create_gym_board` requires `gyms:write`, a managed `gymUuid`, a UUID
+`idempotencyKey`, and the normal board creation fields at the top level. Gym
+aliases resolve before the canonical UUID reaches `createBoard`. An owner or
+gym admin can add a board without coordinates; other managers still need the
+normal public-gym proximity permission. The shared existing-wall check defaults
+to `REJECT_IF_FOUND`, including for an explicit null input. Duplicate-config, duplicate-serial and
+`CONFIRMED_SEPARATE` overrides require `confirm=true`; the resolver still checks
+the supplied existing-wall acknowledgements.
+
+`update_gym_board` uses `boardUuid` and a partial `changes` object. Name, slug,
+description, location, angle and physical setup edits use the existing board
+writer and its permissions. Omitted fields stay unchanged, and nullable fields
+can be cleared with `null`. A board from another gym is refused before the
+writer runs. Both tools return the safe board projection, including its saved
+slug for `/b/{slug}`, without pairing serials.
+
 ## Resolver authoring inside a delegated write
 
 Gym MCP writes use one outer database transaction for authorization, the
@@ -59,6 +75,9 @@ Inside a delegated write this creates a savepoint; catching a SQL error directly
 leaves the outer PostgreSQL transaction aborted. Otherwise rethrow the error so
 the action and receipt roll back. Queue external effects with the after-commit
 helpers rather than running them before the outer transaction commits.
+Optional PostGIS geography synchronization uses a separate transaction/savepoint,
+so a missing extension or denormalized column cannot abort a delegated board
+creation/edit or its receipt.
 
 The MCP write's two-second lock timeout and ten-second statement timeout apply
 to individual database statements. They do not cap total transaction duration;

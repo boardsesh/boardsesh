@@ -3,6 +3,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { buildBoardEmbedSnippet, buildLeaderboardEmbedSnippet } from '@boardsesh/kiosk';
 import {
   UpdateGymInputSchema,
+  CreateBoardInputSchema,
   UpdateBoardInputSchema,
   CreateGymKioskInputSchema,
   UpdateGymKioskInputSchema,
@@ -272,12 +273,34 @@ export const gymMcpTools: readonly GymMcpTool[] = [
   defineTool({
     name: 'get_board_setup_options',
     category: 'boards',
-    description: 'Get valid catalogue layout, size, and hold-set choices before changing a board setup.',
+    description: 'Get valid catalogue layout, size, and hold-set choices before creating or changing a board setup.',
     schema: z.object({ ...gymIdentity, boardType: BoardNameSchema }).strict(),
     run: async ({ gymUuid, boardType }, context) => {
       await resolveGymForTool(gymUuid, context.userId!);
       return getGymBoardSetupOptions(boardType);
     },
+  }),
+  documentTool({
+    name: 'create_gym_board',
+    category: 'boards',
+    document: 'createBoard',
+    write: true,
+    description:
+      'Create a catalogue board at this gym, owned by your account. Read setup options first. Existing gym-link permissions, board limits and duplicate checks apply. Duplicate overrides require confirm=true. Returns the saved board and its slug for /b/{slug}.',
+    schema: CreateBoardInputSchema.safeExtend({
+      ...gymIdentity,
+      ...writeIdentity,
+      existingWallCheck: CreateBoardInputSchema.shape.existingWallCheck.transform((mode) => mode ?? 'REJECT_IF_FOUND'),
+      confirm: z.boolean().optional(),
+    })
+      .strict()
+      .refine(
+        ({ allowDuplicateConfig, allowDuplicateSerial, existingWallCheck, confirm }) =>
+          !(allowDuplicateConfig || allowDuplicateSerial || existingWallCheck === 'CONFIRMED_SEPARATE') ||
+          confirm === true,
+        'Confirm before overriding an existing board check.',
+      ),
+    variables: (arguments_) => ({ input: CreateBoardInputSchema.parse(arguments_) }),
   }),
   defineTool({
     name: 'list_linkable_gym_boards',
@@ -352,7 +375,7 @@ export const gymMcpTools: readonly GymMcpTool[] = [
     write: true,
     children: ['boardUuid'],
     description:
-      'Edit a gym board description, location, angle, or physical setup. Gym editors cannot edit boards. Privacy and serial changes require board ownership. Duplicate setup overrides require confirm=true.',
+      'Edit a gym board name, slug, description, location, angle, or physical setup. Read the board and setup options first; send only changed fields. Gym editors cannot edit boards. Privacy and serial changes require board ownership. Duplicate setup overrides require confirm=true.',
     schema: z
       .object({
         ...gymIdentity,

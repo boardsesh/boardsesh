@@ -24,6 +24,14 @@ const gymUuid = '00000000-0000-4000-8000-000000000001';
 const canonicalGymUuid = '00000000-0000-4000-8000-000000000002';
 const boardUuid = '00000000-0000-4000-8000-000000000003';
 const idempotencyKey = '00000000-0000-4000-8000-000000000004';
+const quantumBoard = {
+  boardType: 'quantum',
+  layoutId: 9101,
+  sizeId: 9201,
+  setIds: '1',
+  name: 'QA Quantum XL',
+  angle: 40,
+};
 const context: ConnectionContext = {
   connectionId: 'test-gym-mcp',
   transport: 'http',
@@ -59,6 +67,80 @@ describe('gym MCP action registry', () => {
     for (const name of ['grant_gym_edit_access', 'revoke_gym_edit_access', 'remove_gym_member']) {
       expect(findGymMcpTool(name)?.scope).toBe('gyms:access:write');
     }
+  });
+
+  it('requires ordinary write consent and a retry key for board creation and editing', () => {
+    for (const name of ['create_gym_board', 'update_gym_board']) {
+      expect(findGymMcpTool(name)).toMatchObject({ scope: 'gyms:write', readOnly: false, destructive: false });
+    }
+    const schema = findGymMcpTool('create_gym_board')!.inputSchema;
+    expect(schema.safeParse({ gymUuid, ...quantumBoard }).success).toBe(false);
+    expect(schema.safeParse({ idempotencyKey, ...quantumBoard }).success).toBe(false);
+    expect(schema.safeParse({ gymUuid, idempotencyKey, ...quantumBoard, ownerId: 'another-user' }).success).toBe(false);
+  });
+
+  it('creates in the canonical gym through the existing resolver without forwarding MCP metadata', async () => {
+    const created = { createBoard: { ...quantumBoard, uuid: boardUuid, slug: 'qa-quantum-xl' } };
+    domain.executeGymDocument.mockResolvedValueOnce(created);
+    await expect(
+      findGymMcpTool('create_gym_board')!.run({ gymUuid, idempotencyKey, ...quantumBoard, confirm: true }, context),
+    ).resolves.toEqual(created);
+    expect(domain.resolveGymForTool).toHaveBeenCalledWith(gymUuid, 'actor', true, true);
+    expect(domain.executeGymDocument).toHaveBeenCalledWith(
+      'createBoard',
+      { input: { gymUuid: canonicalGymUuid, ...quantumBoard, existingWallCheck: 'REJECT_IF_FOUND' } },
+      context,
+    );
+    expect(domain.assertBoardInGym).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null])('defaults an omitted or null existing-wall check to the shared guard (%s)', (mode) => {
+    const parsed = findGymMcpTool('create_gym_board')!.inputSchema.parse({
+      gymUuid,
+      idempotencyKey,
+      ...quantumBoard,
+      existingWallCheck: mode,
+    });
+    expect(parsed.existingWallCheck).toBe('REJECT_IF_FOUND');
+  });
+
+  it('preserves the shared board-specific angle refinements on creation', () => {
+    const schema = findGymMcpTool('create_gym_board')!.inputSchema;
+    expect(schema.safeParse({ gymUuid, idempotencyKey, ...quantumBoard, angle: 80 }).success).toBe(true);
+    expect(schema.safeParse({ gymUuid, idempotencyKey, ...quantumBoard, boardType: 'kilter', angle: 80 }).success).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    { allowDuplicateConfig: true },
+    { allowDuplicateSerial: true },
+    { existingWallCheck: 'CONFIRMED_SEPARATE' },
+  ])('requires acknowledgement for a board creation override (%j)', (override) => {
+    const schema = findGymMcpTool('create_gym_board')!.inputSchema;
+    const arguments_ = { gymUuid, idempotencyKey, ...quantumBoard, ...override };
+    expect(schema.safeParse(arguments_).success).toBe(false);
+    expect(schema.safeParse({ ...arguments_, confirm: false }).success).toBe(false);
+    expect(schema.safeParse({ ...arguments_, confirm: true }).success).toBe(true);
+  });
+
+  it.each([false, true])('refuses revoked gym access for board creation, including replay (%s)', async (replay) => {
+    domain.resolveGymForTool.mockRejectedValueOnce(
+      new GraphQLError('Not authorized to edit this gym', { extensions: { code: 'FORBIDDEN' } }),
+    );
+    await expect(
+      findGymMcpTool('create_gym_board')!.authorize({ gymUuid, idempotencyKey, ...quantumBoard }, context, replay),
+    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+    expect(domain.executeGymDocument).not.toHaveBeenCalled();
+  });
+
+  it('leaves creation duplicate and catalogue refusals to the existing resolver', async () => {
+    domain.executeGymDocument.mockRejectedValueOnce(
+      new GraphQLError('This board already exists', { extensions: { code: 'BOARD_ALREADY_EXISTS' } }),
+    );
+    await expect(
+      findGymMcpTool('create_gym_board')!.run({ gymUuid, idempotencyKey, ...quantumBoard }, context),
+    ).rejects.toMatchObject({ extensions: { code: 'BOARD_ALREADY_EXISTS' } });
   });
 
   it('exposes grade comparison and collection controls with read/write scopes', () => {
@@ -250,6 +332,37 @@ describe('gym MCP action registry', () => {
       { input: { boardUuid, name: 'New wall' } },
       context,
     );
+  });
+
+  it('edits only supplied board fields and preserves explicit clears and false settings', async () => {
+    const changes = { name: 'New Quantum name', description: null, angle: 30, isAngleAdjustable: false };
+    await findGymMcpTool('update_gym_board')!.run({ gymUuid, boardUuid, idempotencyKey, changes }, context);
+    expect(domain.executeGymDocument).toHaveBeenCalledWith(
+      'updateBoard',
+      { input: { boardUuid, ...changes } },
+      context,
+    );
+    expect(
+      findGymMcpTool('update_gym_board')!.inputSchema.safeParse({
+        gymUuid,
+        boardUuid,
+        idempotencyKey,
+        changes: { gymUuid: canonicalGymUuid },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('refuses edits to a board from another gym before invoking its writer', async () => {
+    domain.assertBoardInGym.mockRejectedValueOnce(
+      new GraphQLError('The gym or item is unavailable.', { extensions: { code: 'NOT_FOUND' } }),
+    );
+    await expect(
+      findGymMcpTool('update_gym_board')!.run(
+        { gymUuid, boardUuid, idempotencyKey, changes: { name: 'Wrong gym' } },
+        context,
+      ),
+    ).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
+    expect(domain.executeGymDocument).not.toHaveBeenCalled();
   });
 
   it('prepares a write once and leaves first-execution action rights to its resolver', async () => {

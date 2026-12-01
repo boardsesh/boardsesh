@@ -90,6 +90,7 @@ export const gymMcpDocuments = {
   resolveReport: `mutation GymMcpResolveReport($input: ResolveDirectoryReportInput!) { resolveDirectoryReport(input: $input) { ${MCP_REPORT_FIELDS} } }`,
   getBoards: `query GymMcpBoards($gymUuid: ID!) { gymBoards(gymUuid: $gymUuid) { ${MCP_BOARD_FIELDS} } }`,
   getBoard: `query GymMcpBoard($boardUuid: ID!) { board(boardUuid: $boardUuid) { ${MCP_BOARD_FIELDS} } }`,
+  createBoard: `mutation GymMcpCreateBoard($input: CreateBoardInput!) { createBoard(input: $input) { ${MCP_BOARD_FIELDS} } }`,
   updateBoard: `mutation GymMcpUpdateBoard($input: UpdateBoardInput!) { updateBoard(input: $input) { ${MCP_BOARD_FIELDS} } }`,
   deleteBoard: 'mutation GymMcpDeleteBoard($boardUuid: ID!) { deleteBoard(boardUuid: $boardUuid) }',
   getBoardReports: `query GymMcpBoardReports($boardUuid: ID!) { boardReports(boardUuid: $boardUuid) { ${MCP_REPORT_FIELDS} } }`,
