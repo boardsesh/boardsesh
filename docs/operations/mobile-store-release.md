@@ -11,6 +11,14 @@ Public store submission is manual. Merging a PR, completing a native build, crea
 an automatic store draft, or merging the retired release branch never submits the live
 app for review. TestFlight beta review is a separate, automatic tester-distribution step.
 
+Final public iOS App Review submission belongs to the release owner in App Store
+Connect. Agents prepare the release and hand off its exact version, build number,
+source SHA, and readiness results. "Ship", "release it as a patch", and general
+autonomy authorize preparation, not final submission or enabling `STORE_AUTO_SUBMIT`.
+Only a new explicit instruction changing this boundary can authorize an agent to
+submit. A `workflow_dispatch` can be invoked by an agent and does not prove human
+approval. The submission tools below remain available to the release owner.
+
 ### Embedded icon font patch
 
 The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
@@ -717,8 +725,8 @@ or start a public rollout. Another open App Store version can prevent drafting.
 
 ### Manual build-pair submission
 
-Dispatch **Mobile Store Submission** (`mobile-store-submit.yml`) from main with all
-four exact inputs: `release_sha`, `version`, `ios_build_number`, and
+For a read-only plan, dispatch **Mobile Store Submission**
+(`mobile-store-submit.yml`) from main with all four exact inputs: `release_sha`, `version`, `ios_build_number`, and
 `android_version_code`. Its default `action=plan` reads stores and validates the pair.
 There is no push trigger, schedule, merge-back discovery, or automatic public retry.
 
@@ -728,11 +736,15 @@ gh workflow run mobile-store-submit.yml --ref main \
   -f ios_build_number=<build> -f android_version_code=<version-code>
 ```
 
-Inspect that plan, then dispatch the same explicit inputs with `action=submit`.
+Agents hand off that plan to the release owner, who makes the final iOS submission
+in App Store Connect. If the owner chooses the combined submission tool instead,
+the owner inspects the plan and dispatches the same explicit inputs with
+`action=submit`; an agent must not dispatch this write under a broad release request.
 `STORE_AUTO_SUBMIT=off` is a repository-scoped emergency stop: even a submit dispatch
-becomes read-only while it is set. Clear it only when intentionally enabling manual
-public submissions. The selected source must be in main, each immutable tester build
-must be contained in that source, and both platform fingerprints must match. A newer
+becomes read-only while it is set. Leave it off during agent preparation; the release
+owner controls enabling public submissions. The selected source must be in main,
+each immutable tester build must be contained in that source, and both platform
+fingerprints must match. A newer
 build is never silently substituted for a requested build.
 
 The iOS path prepares the exact build, reads readiness, sets AFTER_APPROVAL, reads that
@@ -749,11 +761,11 @@ workflow: see Phased release: hold at 5% (below).
 
 ### Submitting by hand
 
-The manual tools remain for anything the combined manual workflow does not cover:
+The release owner can use these tools for the final submission:
 
-- **App Store Connect:** confirm the attached TestFlight build, metadata and
-  screenshots, then submit it for review (or use App Store Review Submission,
-  below).
+- **App Store Connect:** the release owner confirms the attached TestFlight build,
+  metadata and screenshots, then submits it for review. The owner may instead use
+  App Store Review Submission, below.
 - **Google Play:** dispatch **Android Production Release**
   (`mobile-store-android-production.yml`) on `main` with the exact published
   internal versionCode. Its default is a GET-only plan; select `apply` to
@@ -927,8 +939,9 @@ and four device slots. Every image must have a source checksum and be fully
 processed. A valid snapshot does not substitute for visual review or comparison
 with the expected source checksums.
 
-Submit with the same selection and the artifact's `snapshotSha256`. The helper
-rechecks exact metadata, image order/checksums, attached build, current CPP versions,
+The release owner can submit with the same selection and the artifact's
+`snapshotSha256`. Agents hand off the plan instead, unless a new explicit
+instruction changes the final-submission boundary above. The helper rechecks exact metadata, image order/checksums, attached build, current CPP versions,
 keyword membership and review membership before submitting. Submissions containing
 the app version require that exact version as their review context. Standalone CPP
 submissions use the latest approved app version's review information, as described
