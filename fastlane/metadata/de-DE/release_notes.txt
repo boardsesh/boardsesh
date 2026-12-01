@@ -1,33 +1,3 @@
-Neu in 2.8.0
+Neu in 2.8.1
 
-Boardsesh ist jetzt auch auf vereinfachtem Chinesisch verfügbar.
-
-MEHR MÖGLICHKEITEN ZU TRAINIEREN
-
-Erstelle Workouts mit 4x4, Am Limit und Im Minutentakt, zusätzlich zu Volumen, Pyramide, Leiter und Grad-Fokus. Schau dir Boulder und Pausen vor dem Start an. Pyramiden können auf denselben Bouldern wieder absteigen. Wähle unter Einstellungen > Timer, ob der Countdown vibriert und die Pause auf dem Sperrbildschirm erscheint.
-
-MACH WEITER, WO DU AUFGEHÖRT HAST
-
-Unter Start findest du deine Kletterwoche, Boulder auf deinem Niveau und Projekte für den nächsten Versuch. Sieh dein letztes Workout und starte eine Session über die Session-Karte. Wähle selbst, welche Bereiche du siehst. Mit aktiviertem Standort findest du in der Board-Auswahl Boards in der Nähe und die Boards deiner Halle. Deine eigenen Boulder findest du unter Entdecken.
-
-Beleuchte deine Spraywall
-
-Verbinde deine Spraywall per WLAN mit WLED. Zeichne Löcher, LEDs und Kabel auf einem zoombaren Foto ein, teste einzelne Griffe und speichere die Einrichtung für deine Crew. Finde Controller in deinem WLAN, stelle die Helligkeit ein und wähle eine automatische Abschaltzeit für die Beleuchtung über WLAN.
-
-Kompatible Controller mit Boardsesh-Bluetooth-Unterstützung können Boulder auch über Bluetooth beleuchten. Die Installation dieser Unterstützung bleibt eine freiwillige Beta für passende Controller, mit Kompatibilitätsprüfung und gesonderter Zustimmung.
-
-FINDE UND TEILE DEINEN NÄCHSTEN BOULDER
-
-Kilters verifizierte Boulder haben einen eigenen Schnellfilter neben Grad. Teile Playlists, Profile, Sessions, Hallen und Boards mit einem beleuchteten Boulder in der Linkvorschau. In Playlist-Kopfzeilen ist Teilen jetzt direkt erreichbar.
-
-BESSER LESBAR, FLÜSSIGER BLÄTTERN
-
-GPU-beschleunigte Board-Darstellung macht die Übergänge zwischen Bouldern auf unterstützten Boards und Geräten flüssiger.
-
-Neue Farben und Layouts geben deinen Bouldern mehr Platz. Text folgt der auf deinem iPhone eingestellten Schriftgröße genauer, und VoiceOver liest nach dem Wischen den neuen Boulder vor. Übergänge beachten Bewegung reduzieren. Lange Bouldernamen scrollen wieder, und die Boulder-Liste bleibt nach einem Wechsel des Gradfilters sichtbar.
-
-VERBINDE TRAININGS-APPS
-
-Öffne Workouts aus kompatiblen Trainings-Apps anderer Anbieter in Boardsesh und erlaube Apps, dein Routenbuch zu lesen. Infos für Entwickler*innen: https://www.boardsesh.com/developers/
-
-Kostenlos, ohne Werbung, Open Source.
+Die Symbole in den Tabs und bei den Boulder-Aktionen erscheinen sofort, auch wenn du Boardsesh offline öffnest.
