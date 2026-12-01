@@ -154,6 +154,7 @@ export default defineConfig({
       './packages/docs/vite.config.ts',
       './deploy/docs-subdomain/vite.config.ts',
       './packages/shared/docs-links/vite.config.ts',
+      './packages/shared/web-api-docs/vite.config.ts',
       './packages/shared/developer-docs/vite.config.ts',
       './packages/shared/store-links/vite.config.ts',
       './packages/backend/vite.config.ts',
@@ -656,6 +657,9 @@ export default defineConfig({
       },
       'typecheck:developer-docs': {
         command: 'pnpm --filter @boardsesh/developer-docs run typecheck',
+      },
+      'typecheck:web-api-docs': {
+        command: 'pnpm --filter @boardsesh/web-api-docs run typecheck',
       },
       'typecheck:docs-links': {
         command: 'pnpm --filter @boardsesh/docs-links run typecheck',
@@ -1268,6 +1272,7 @@ export default defineConfig({
           'typecheck:web',
           'typecheck:docs',
           'typecheck:docs-links',
+          'typecheck:web-api-docs',
           'typecheck:developer-docs',
           'typecheck:store-links',
           'typecheck:auth-proofs',

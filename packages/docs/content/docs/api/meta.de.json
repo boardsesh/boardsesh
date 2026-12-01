@@ -1,0 +1,4 @@
+{
+  "title": "Referenz der öffentlichen Boulder-API",
+  "pages": ["index", "rest", "partner", "graphql"]
+}

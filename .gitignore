@@ -212,3 +212,7 @@ marketing/spray-walkthrough/tokens.css
 packages/docs/.source/
 packages/docs/public/
 packages/docs/app/velvet.generated.css
+
+# Generated API operation references.
+packages/docs/content/docs/api/partner/operations/
+packages/docs/content/docs/api/rest/operations/

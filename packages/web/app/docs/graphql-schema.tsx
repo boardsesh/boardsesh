@@ -29,18 +29,13 @@ import Stack from '@mui/material/Stack';
 import { typeDefs as typeDefsArray } from '@boardsesh/shared-schema/schema';
 import { TabPanel } from '@/app/components/ui/tab-panel';
 import { themeTokens } from '@/app/theme/theme-config';
-import { tokenizeLine } from './graphql-tokenizer';
+import { parseSchema, tokenizeLine, type SchemaSection } from '@boardsesh/web-api-docs/graphql';
 import styles from './docs.module.css';
 
 const typeDefs = typeDefsArray.join('\n');
+const sections = parseSchema(typeDefs);
 
 // Typography destructuring removed - using MUI Typography directly
-
-type SchemaSection = {
-  name: string;
-  content: string;
-  type: 'type' | 'input' | 'enum' | 'query' | 'mutation' | 'subscription' | 'union' | 'scalar';
-};
 
 /**
  * Renders syntax-highlighted GraphQL code using React elements.
@@ -65,56 +60,6 @@ function highlightGraphQL(code: string): ReactNode[] {
   });
 }
 
-function parseSchema(schema: string): SchemaSection[] {
-  const sections: SchemaSection[] = [];
-  const lines = schema.split('\n');
-  let currentSection: SchemaSection | null = null;
-  let braceCount = 0;
-
-  for (const line of lines) {
-    // Detect start of a new type definition
-    const typeMatch = line.match(/^\s*("""[\s\S]*?"""\s*)?(type|input|enum|union|scalar)\s+(\w+)/);
-    const queryMatch = line.match(/^\s*("""[\s\S]*?""")?\s*type\s+(Query|Mutation|Subscription)\s*\{/);
-
-    if (queryMatch) {
-      if (currentSection && braceCount === 0) {
-        sections.push(currentSection);
-      }
-      const typeName = queryMatch[2].toLowerCase() as 'query' | 'mutation' | 'subscription';
-      currentSection = {
-        name: queryMatch[2],
-        content: line,
-        type: typeName,
-      };
-      braceCount = (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
-    } else if (typeMatch && !queryMatch) {
-      if (currentSection && braceCount === 0) {
-        sections.push(currentSection);
-      }
-      currentSection = {
-        name: typeMatch[3],
-        content: line,
-        type: typeMatch[2] as SchemaSection['type'],
-      };
-      braceCount = (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
-    } else if (currentSection) {
-      currentSection.content += '\n' + line;
-      braceCount += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
-
-      if (braceCount === 0 && line.trim() === '}') {
-        sections.push(currentSection);
-        currentSection = null;
-      }
-    }
-  }
-
-  if (currentSection) {
-    sections.push(currentSection);
-  }
-
-  return sections;
-}
-
 const chipColors: Record<
   SchemaSection['type'],
   'primary' | 'success' | 'secondary' | 'info' | 'warning' | 'error' | 'default'
@@ -127,6 +72,8 @@ const chipColors: Record<
   subscription: 'error',
   union: 'warning',
   scalar: 'default',
+  interface: 'default',
+  directive: 'default',
 };
 
 function TypeBadge({ type }: { type: SchemaSection['type'] }) {
@@ -144,7 +91,6 @@ function SchemaBlock({ content }: { content: string }) {
 export default function GraphQLSchemaViewer() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('operations');
-  const sections = parseSchema(typeDefs);
 
   const filteredSections = searchQuery
     ? sections.filter(

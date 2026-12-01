@@ -13,6 +13,11 @@ import {
 } from '@boardsesh/developer-docs';
 import { DEVELOPER_DOCS_PUBLICATION, isPagePublished } from '../lib/publication';
 
+function object(input: unknown): Record<string, unknown> {
+  assert.ok(input && typeof input === 'object' && !Array.isArray(input));
+  return input as Record<string, unknown>;
+}
+
 /** Check processed MDX itself, beyond testing the component renderer in isolation. */
 export async function checkAgentExport(output: string): Promise<void> {
   const index = await readFile(join(output, 'llms.txt'), 'utf8');
@@ -70,6 +75,24 @@ export async function checkAgentExport(output: string): Promise<void> {
   if (isPagePublished(['developers'])) {
     for (const sample of [AUTHORIZE_SAMPLE, TOKEN_SAMPLE, TOKEN_RESPONSE_SAMPLE, SYNC_SAMPLE])
       assert.ok(full.includes(sample), 'Full agent document lost a shared code sample');
+  }
+  if (isPagePublished(['api', 'partner'])) {
+    const marker = 'Source: https://docs.boardsesh.com/en/api/partner/operations/post-v1-workouts';
+    const start = full.indexOf(marker);
+    assert.ok(start >= 0, 'Full agent document omits the workout operation');
+    const end = full.indexOf('\n# ', start);
+    const section = full.slice(start, end < 0 ? undefined : end);
+    const json = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
+    assert.ok(json, 'Workout operation omits its OpenAPI document');
+    const fragment = object(JSON.parse(json));
+    const operation = object(object(object(fragment.paths)['/v1/workouts']).post);
+    const request = object(object(object(object(operation.requestBody).content)['application/json']).schema);
+    assert.equal(request.$ref, '#/components/schemas/CreateWorkout');
+    const schemas = object(object(fragment.components).schemas);
+    const fields = object(object(schemas.CreateWorkout).properties);
+    assert.ok(fields.externalRef && fields.title, 'Workout request fields are missing from the operation Markdown');
+    assert.equal(object(object(fields.blocks).items).$ref, '#/components/schemas/WorkoutBlock');
+    assert.ok(object(schemas.WorkoutBlock).oneOf, 'Nested workout block schema is missing');
   }
   if (DEVELOPER_DOCS_PUBLICATION === 'invitation') assert.match(index, /Registration is invite-only/);
   assert.doesNotMatch(

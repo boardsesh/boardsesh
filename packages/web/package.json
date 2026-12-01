@@ -72,6 +72,7 @@
     "@boardsesh/text-redaction": "workspace:*",
     "@boardsesh/velvet-tokens": "workspace:*",
     "@boardsesh/watch-pairing": "workspace:*",
+    "@boardsesh/web-api-docs": "workspace:*",
     "@boardsesh/workout-summary": "workspace:*",
     "@emoji-mart/data": "^1.2.1",
     "@emoji-mart/react": "^1.1.1",
