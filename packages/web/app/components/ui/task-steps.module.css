@@ -1,0 +1,42 @@
+.steps {
+  display: grid;
+  gap: var(--spacing-4);
+  max-width: 68ch;
+  margin: var(--spacing-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: var(--spacing-3);
+  align-items: start;
+}
+
+/* The numeral is drawn, not announced: the <ol> already tells a screen reader
+   the position, so this span is aria-hidden. */
+.stepNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--border-radius-full);
+  background: var(--semantic-surface);
+  color: var(--neutral-900);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepBody.stepBody {
+  padding-top: var(--spacing-1);
+  color: var(--neutral-900);
+  line-height: 1.6;
+}
+
+.steps + p {
+  margin-top: var(--spacing-5);
+}

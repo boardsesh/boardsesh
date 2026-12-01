@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import BoardAppGuideLink from '@/app/components/marketing/board-app-guide-link';
 import React from 'react';
 import Image from 'next/image';
@@ -18,7 +19,7 @@ export async function generateMetadata() {
 }
 
 export default async function SprayWallsPage() {
-  const [{ t }, labels] = await Promise.all([getServerTranslation('website'), getStoreButtonLabels()]);
+  const [{ t, locale }, labels] = await Promise.all([getServerTranslation('website'), getStoreButtonLabels()]);
   return (
     <PageShell title={t('sprayTitle')} lead={t('sprayLead')} width="wide">
       <StoreInstallButtons placement="spraywalls" labels={labels} align="start" />
@@ -68,7 +69,7 @@ export default async function SprayWallsPage() {
           <Prose>{t('sprayTraining')}</Prose>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'start', gap: 2, mt: 3 }}>
             <BoardAppGuideLink board="spray" />
-            <MuiLink component={LocaleLink} href="/help/spray-walls">
+            <MuiLink component={LocaleLink} href={buildDocsUrl('help/spray-walls', locale)}>
               {t('photoGuide')}
             </MuiLink>
             <MuiLink component={LocaleLink} href="/privacy">

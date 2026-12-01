@@ -27,7 +27,11 @@ describe('GET /api/health', () => {
         deploymentId: '12345678-1234-4234-8234-123456789abc',
         release: BUILD_RELEASE,
         staticAssets: { retainedNextAssets: false },
-        marketing: { enableExpoAuthBridge: false, developerHref: '/docs', hasMonthlySupport: false },
+        marketing: {
+          enableExpoAuthBridge: false,
+          developerHref: 'https://docs.boardsesh.com/en/api',
+          hasMonthlySupport: false,
+        },
       });
     } finally {
       if (previousDeploymentId === undefined) delete process.env.RAILWAY_DEPLOYMENT_ID;
@@ -48,7 +52,11 @@ describe('GET /api/health', () => {
         deploymentId: 'unknown',
         release: BUILD_RELEASE,
         staticAssets: { retainedNextAssets: false },
-        marketing: { enableExpoAuthBridge: false, developerHref: '/docs', hasMonthlySupport: false },
+        marketing: {
+          enableExpoAuthBridge: false,
+          developerHref: 'https://docs.boardsesh.com/en/api',
+          hasMonthlySupport: false,
+        },
       });
     } finally {
       if (previousDeploymentId !== undefined) process.env.RAILWAY_DEPLOYMENT_ID = previousDeploymentId;
@@ -56,10 +64,10 @@ describe('GET /api/health', () => {
   });
 
   it.each([
-    ['off', '/docs'],
-    ['hold', '/docs'],
-    ['allowlist', '/developers'],
-    ['open', '/developers'],
+    ['off', 'https://docs.boardsesh.com/en/api'],
+    ['hold', 'https://docs.boardsesh.com/en/api'],
+    ['allowlist', 'https://docs.boardsesh.com/en/developers'],
+    ['open', 'https://docs.boardsesh.com/en/developers'],
   ])('reads public configuration at request time for partner mode %s', async (mode, developerHref) => {
     const initial = (await (await GET()).json()) as HealthResponse;
     expect(initial.marketing.enableExpoAuthBridge).toBe(false);

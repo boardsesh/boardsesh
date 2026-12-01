@@ -19,8 +19,14 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_APP_ORIGIN } from '@boardsesh/shared-schema/app-origins';
+import { DOCS_ORIGIN } from '@boardsesh/docs-links';
 
-type Redirect = { source: string; destination: string; permanent: boolean };
+type Redirect = {
+  source: string;
+  destination: string;
+  permanent: boolean;
+  has?: { type: string; key: string; value: string }[];
+};
 type NextConfigWithRedirects = { redirects?: () => Promise<Redirect[]> };
 
 const configModule = await import('../../next.config.mjs');
@@ -46,7 +52,9 @@ function isCrossOrigin(destination: string): boolean {
   return destination.startsWith('http://') || destination.startsWith('https://');
 }
 
-const baseRedirects = redirects.filter((redirect) => !isLocalePrefixed(redirect.source));
+const baseRedirects = redirects.filter(
+  (redirect) => !isLocalePrefixed(redirect.source) && !redirect.destination.startsWith(DOCS_ORIGIN),
+);
 
 describe('next.config redirects', () => {
   it('ships redirect rules at all', () => {
@@ -269,26 +277,6 @@ describe('next.config redirects', () => {
       'app/components/moonboard-renderer/moonboard-renderer.tsx',
     ]) {
       expect(existsSync(resolve(webRoot, deletedPath)), deletedPath).toBe(false);
-    }
-  });
-
-  it('folds the merged help pages into their parent guides, fragment included', () => {
-    const expected = {
-      '/help/climb-actions': '/help/finding-climbs#climb-menu',
-      '/help/playlists': '/help/finding-climbs#playlists',
-      '/help/beta-videos': '/help/logbook#beta-videos',
-    };
-
-    for (const [source, destination] of Object.entries(expected)) {
-      const rule = redirects.find((candidate) => candidate.source === source);
-      expect(rule?.destination, source).toBe(destination);
-      expect(rule?.permanent, source).toBe(true);
-
-      // /it is a supported locale; the twin keeps the `#` after the prefix.
-      for (const prefix of LOCALE_PREFIXES) {
-        const twin = redirects.find((candidate) => candidate.source === `${prefix}${source}`);
-        expect(twin?.destination, `${prefix}${source}`).toBe(`${prefix}${destination}`);
-      }
     }
   });
 

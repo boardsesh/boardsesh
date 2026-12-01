@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import BoardAppGuideLink from '@/app/components/marketing/board-app-guide-link';
 import React from 'react';
 import { importPathChosen } from '@boardsesh/analytics';
@@ -11,7 +12,7 @@ import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import { createPageMetadata } from '@/app/lib/seo/metadata';
 import { getStoreButtonLabels } from '@/app/lib/store-button-labels.server';
-import HelpSteps from '@/app/help/help-steps';
+import TaskSteps from '@/app/components/ui/task-steps';
 
 export async function generateMetadata() {
   const { t, locale } = await getServerTranslation('aurora');
@@ -29,7 +30,7 @@ export default async function BringYourLogbookPage() {
   return (
     <PageShell title={t('migration.title')} lead={t('migration.lead')}>
       <PageSection title={t('migration.account.title')}>
-        <HelpSteps steps={[t('migration.account.step1'), t('migration.account.step2'), t('migration.account.step3')]} />
+        <TaskSteps steps={[t('migration.account.step1'), t('migration.account.step2'), t('migration.account.step3')]} />
         <Prose>{t('migration.account.sync')}</Prose>
         <Stack direction="row">
           <WebsiteJourneyButton
@@ -52,7 +53,7 @@ export default async function BringYourLogbookPage() {
       </PageSection>
 
       <PageSection id="old-kilter-app" title={t('migration.legacy.title')}>
-        <HelpSteps
+        <TaskSteps
           steps={[
             <>
               <strong>{t('migration.legacy.request')}</strong>
@@ -78,7 +79,7 @@ export default async function BringYourLogbookPage() {
           </MuiLink>
         </Prose>
         <Prose>
-          <MuiLink component={LocaleLink} href="/help/logbook" locale={locale}>
+          <MuiLink component={LocaleLink} href={buildDocsUrl('help/logbook', locale)} locale={locale}>
             {t('migration.logbookHelp')}
           </MuiLink>
         </Prose>

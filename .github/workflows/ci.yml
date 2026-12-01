@@ -402,6 +402,7 @@ jobs:
               - 'packages/shared/store-links/**'
               - 'packages/shared/developer-docs/**'
               - 'packages/shared/web-api-docs/**'
+              - 'packages/shared/docs-links/**'
               - 'packages/aurora-sync/**'
               - 'packages/board-constants/**'
               - 'packages/shared/board-art-geometry/**'

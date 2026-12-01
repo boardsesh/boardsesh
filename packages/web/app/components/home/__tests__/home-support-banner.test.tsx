@@ -118,7 +118,11 @@ describe('HomeSupportBanner', () => {
   it('rechecks supporter preferences when returning from the support thank-you page', async () => {
     render(
       <MarketingCapabilitiesContext.Provider
-        value={{ enableExpoAuthBridge: true, developerHref: '/docs', hasMonthlySupport: true }}
+        value={{
+          enableExpoAuthBridge: true,
+          developerHref: 'https://docs.boardsesh.com/en/api',
+          hasMonthlySupport: true,
+        }}
       >
         <RuntimeHomeSupportBanner copy={copy} />
       </MarketingCapabilitiesContext.Provider>,

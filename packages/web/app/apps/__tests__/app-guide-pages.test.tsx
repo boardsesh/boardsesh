@@ -159,9 +159,9 @@ describe('app guide pages before hydration', () => {
     expect(markup.textContent).toContain('Boardsesh is an independent app.');
     expect(markup.textContent).toMatch(/We make Boardsesh/);
     expect(markup.querySelector('main time[datetime]')?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(markup.querySelectorAll('a[href^="/help/"], a[href="/bring-your-logbook"]').length).toBeGreaterThanOrEqual(
-      2,
-    );
+    expect(
+      markup.querySelectorAll('a[href^="https://docs.boardsesh.com/en/help/"], a[href="/bring-your-logbook"]').length,
+    ).toBeGreaterThanOrEqual(2);
     expect(markup.querySelector('nav a[href="/apps"]')).toBeTruthy();
     expect(markup.textContent).not.toContain('appGuides:');
     expect(markup.textContent).not.toMatch(/\[PENDING|Source pending/);
@@ -200,7 +200,7 @@ describe('app guide pages before hydration', () => {
     expect(shared?.querySelector('td[data-product="crux"]')?.hasAttribute('data-shared-win')).toBe(true);
     expect(shared?.querySelector('td[data-product="stokt"]')?.hasAttribute('data-shared-win')).toBe(false);
     expect(markup.querySelector('#other-apps li h3')).toBeTruthy();
-    expect(markup.querySelector('a[href="/help/spray-walls"]')).toBeTruthy();
+    expect(markup.querySelector('a[href="https://docs.boardsesh.com/en/help/spray-walls"]')).toBeTruthy();
   });
 
   it('marks up Boardsesh only: dated WebPage, publisher, app, breadcrumbs and the hub list', async () => {
@@ -380,9 +380,13 @@ describe('page-level claims from the registry', () => {
   it('offers "Bring your logbook" only where an import exists, and browser lighting only where it is backed', async () => {
     for (const { id, markup } of await renderAll()) {
       if (id === 'hub') continue;
-      const cta = markup.querySelector('#logbook a[href="/bring-your-logbook"], #logbook a[href="/help/logbook"]');
+      const cta = markup.querySelector(
+        '#logbook a[href="/bring-your-logbook"], #logbook a[href="https://docs.boardsesh.com/en/help/logbook"]',
+      );
       expect(cta?.getAttribute('href'), id).toBe(
-        ['woods', 'spray-wall-apps'].includes(id) ? '/help/logbook' : '/bring-your-logbook',
+        ['woods', 'spray-wall-apps'].includes(id)
+          ? 'https://docs.boardsesh.com/en/help/logbook'
+          : '/bring-your-logbook',
       );
       const strip = markup.querySelector('ul[aria-label="Where Boardsesh runs"]')?.textContent ?? '';
       expect(strip.includes('Chrome and Edge light the board'), id).toBe(!['woods', 'spray-wall-apps'].includes(id));

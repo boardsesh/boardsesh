@@ -20,7 +20,7 @@ invited developer accounts can register; open mode requires a separate email
 verification. Each app starts with the connection caps in section 1.
 
 The developer overview, guides, reference and changelog are implemented at
-`https://www.boardsesh.com/developers`, with Markdown guides and `/llms.txt` for
+`https://docs.boardsesh.com/en/developers`, with Markdown guides and `/llms.txt` for
 coding agents. Section milestone labels record delivery order. Operator launch
 checks, partner trials and device verification still apply before rollout.
 Questions go to support@boardsesh.com. The design is in
@@ -32,7 +32,8 @@ Everything is HTTPS.
 | Host | What lives there |
 | --- | --- |
 | `https://api.boardsesh.com` | OAuth (`/api/auth/oauth2/authorize`, `/api/auth/oauth2/token`, `/api/auth/oauth2/revoke`, metadata at `/.well-known/oauth-authorization-server/api/auth`) and the API (`/v1/*`) |
-| `https://www.boardsesh.com` | What people see: app registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), workout launch links (`/w/…`), these docs |
+| `https://www.boardsesh.com` | App registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), and workout launch links (`/w/…`) |
+| `https://docs.boardsesh.com` | Help, FAQ and developer guides, plus the REST and internal GraphQL references |
 
 ## How it fits together
 
@@ -1252,7 +1253,7 @@ fields, new routes, new scopes, new event types, new enum values. Read what
 you know and ignore the rest. Anything that removes or renames a field becomes
 `v2`, with `v1` kept running for at least six months and a `Sunset` header on
 its responses for that whole time. Every contract change is listed on the
-changelog page at `https://www.boardsesh.com/developers/changelog`. That page
+changelog page at `https://docs.boardsesh.com/en/developers/changelog`. That page
 and its Markdown version are implemented from the checked-in contract changelog
 alongside the public developer guides.
 

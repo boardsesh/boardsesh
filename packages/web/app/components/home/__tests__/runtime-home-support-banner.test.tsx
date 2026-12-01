@@ -19,7 +19,11 @@ afterEach(() => {
 function ConfiguredBanner({ available }: { available: boolean }) {
   return (
     <MarketingCapabilitiesContext.Provider
-      value={{ enableExpoAuthBridge: false, developerHref: '/docs', hasMonthlySupport: available }}
+      value={{
+        enableExpoAuthBridge: false,
+        developerHref: 'https://docs.boardsesh.com/en/api',
+        hasMonthlySupport: available,
+      }}
     >
       <RuntimeHomeSupportBanner copy={frenchMarketing.home.supportBanner} />
     </MarketingCapabilitiesContext.Provider>

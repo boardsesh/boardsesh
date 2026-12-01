@@ -148,20 +148,7 @@ test('desktop preview switching persists when navigating to About', async ({ bro
 for (const width of [1440, 390]) {
   test(`marketing pages keep their dark layout and type scale at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
-    for (const route of [
-      '/',
-      '/support',
-      '/gyms/kilter',
-      '/about',
-      '/help',
-      '/help/sessions',
-      '/help/finding-climbs',
-      '/help/logbook',
-      '/help/board-and-bluetooth',
-      '/help/spray-walls',
-      '/legal',
-      '/privacy',
-    ]) {
+    for (const route of ['/', '/support', '/gyms/kilter', '/about', '/legal', '/privacy']) {
       await page.goto(route);
       await expect(page.locator('h1')).toHaveCount(1);
       await expect(page.locator('[data-testid="marketing-header"]')).toBeVisible();
@@ -178,14 +165,7 @@ for (const width of [1440, 390]) {
       await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(14, 14, 14)');
       await expect(page.locator('h1')).toHaveCSS(
         'font-size',
-        // /help pages carry the big showcase hero, the same scale as the homepage.
-        route === '/' || route.startsWith('/help')
-          ? width === 390
-            ? '40px'
-            : '64px'
-          : width === 390
-            ? '32px'
-            : '40px',
+        route === '/' ? (width === 390 ? '40px' : '64px') : width === 390 ? '32px' : '40px',
       );
     }
   });

@@ -48,8 +48,6 @@ const SITEMAP_PATHS = [
   '/',
   '/about',
   '/support',
-  '/help',
-  '/developers',
   '/boards',
   '/spraywalls',
   '/for-gyms#partners',
@@ -68,7 +66,13 @@ const SITEMAP_PATHS = [
  * is the point — folding `/gyms` into `SITEMAP_PATHS` would make that
  * constant's name a lie and quietly assert a sitemap entry that must not exist.
  */
-const FOOTER_PATHS = [...SITEMAP_PATHS.filter((path) => path !== '/'), '/gyms', '/gyms?claim=1'];
+const FOOTER_PATHS = [
+  ...SITEMAP_PATHS.filter((path) => path !== '/'),
+  '/gyms',
+  '/gyms?claim=1',
+  'https://docs.boardsesh.com/en/help',
+  'https://docs.boardsesh.com/en/developers',
+];
 
 vi.mock('@/app/lib/website-journey-analytics', () => ({
   trackWebsiteJourneyEvent: vi.fn(),
@@ -82,17 +86,21 @@ describe('SiteFooter', () => {
   });
 
   it('reconciles the static marketing docs fallback with runtime public availability', () => {
-    const view = render(<SiteFooter developerHref="/docs" />);
-    expect(view.container.querySelector('a[href="/docs"]')).toBeTruthy();
+    const view = render(<SiteFooter developerHref="https://docs.boardsesh.com/en/api" />);
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/api"]')).toBeTruthy();
     view.rerender(
       <MarketingCapabilitiesContext.Provider
-        value={{ enableExpoAuthBridge: true, developerHref: '/developers', hasMonthlySupport: false }}
+        value={{
+          enableExpoAuthBridge: true,
+          developerHref: 'https://docs.boardsesh.com/en/developers',
+          hasMonthlySupport: false,
+        }}
       >
-        <SiteFooter developerHref="/docs" />
+        <SiteFooter developerHref="https://docs.boardsesh.com/en/api" />
       </MarketingCapabilitiesContext.Provider>,
     );
-    expect(view.container.querySelector('a[href="/developers"]')).toBeTruthy();
-    expect(view.container.querySelector('a[href="/docs"]')).toBeNull();
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/developers"]')).toBeTruthy();
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/api"]')).toBeNull();
   });
 
   // Pinned here because `e2e/site-chrome.spec.ts` selects on it and e2e is
@@ -130,7 +138,13 @@ describe('SiteFooter', () => {
   // Kilter board" is the query shape, "Gyms" is not.
   it('gives wall owners direct spray, claim and partner paths', () => {
     const { container } = render(<SiteFooter />);
-    for (const href of ['/boards', '/spraywalls', '/gyms?claim=1', '/for-gyms#partners', '/developers']) {
+    for (const href of [
+      '/boards',
+      '/spraywalls',
+      '/gyms?claim=1',
+      '/for-gyms#partners',
+      'https://docs.boardsesh.com/en/developers',
+    ]) {
       expect(container.querySelector(`nav a[href="${href}"]`)).toBeTruthy();
     }
   });
@@ -158,7 +172,7 @@ describe('SiteFooter', () => {
 
   it('reports the navigation destination and app handoff placement', () => {
     const { container } = render(<SiteFooter />);
-    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="/help"]');
+    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="https://docs.boardsesh.com/en/help"]');
     expect(helpLink).toBeTruthy();
     fireEvent.click(helpLink!);
     expect(trackWebsiteJourneyLinkClick).toHaveBeenCalledWith(expect.anything(), {

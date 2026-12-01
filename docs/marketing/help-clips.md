@@ -219,45 +219,46 @@ them nothing to look at while they decide. A 6-second portrait recording lands
 around 200–600 KB. Past the budget, the usual causes are a take that should have
 been trimmed, or a full-screen board render animating through the whole clip.
 
-## Using one on a page
+## Using one on a docs page
 
-```tsx
-import { HelpClip, HelpShots } from '../help-clip';
-import { HelpScreenshot } from '../help-screenshot';
+Add the components directly to the translated MDX under
+`packages/docs/content/docs/help/`:
 
-<HelpShots>
-  <HelpClip
-    name="long-press-climb-actions"
-    alt={t('help.climbActions.menu.clipAlt')}
-    caption={t('help.climbActions.menu.clipCaption')}
-  />
-  <HelpScreenshot
-    shot="climb-actions"
-    alt={t('help.climbActions.menu.shotAlt')}
-    caption={t('help.climbActions.menu.shotCaption')}
-  />
-</HelpShots>;
+```mdx
+<HelpClip
+  name="long-press-climb-actions"
+  alt="Holding a climb row"
+  caption="Hold the row and the menu opens on its own."
+  unsupported="Your browser can't play this clip."
+/>
+
+<Screenshot
+  shot="climb-actions"
+  alt="The climb actions menu"
+  caption="Choose an action for this climb."
+/>
 ```
 
-`HelpShots` is the same grid either component sits in, re-exported from
-`help-clip.tsx` so one import gives a page both. `alt` and `caption` arrive
-already resolved by the caller's `t()`, exactly like `HelpScreenshot`'s.
+`packages/docs/mdx-components.tsx` registers `HelpClip` and `Screenshot` from
+`packages/docs/components/help.tsx`, so these MDX pages need no component import.
+Write `alt`, `caption` and the required `unsupported` fallback text in each
+page's language. The copy lives beside the MDX prose in all six locales.
 
-The component autoplays muted, looping and inline — but only after the client
-has confirmed the reader has **not** asked for reduced motion. Where they have
-(or where the browser refuses the autoplay), the clip shows its poster with
-native controls and a line telling them to press play. The server renders
-neither: just the poster in its frame, which is why the caption has to say what
-the clip shows rather than rely on the motion.
+`HelpClip` renders its poster and native video controls in the first HTML.
+The reader presses Play to start it. Clips are muted, looping and inline, with
+`preload="none"`; playback does not start automatically. `alt` supplies the
+video's accessible label, and `caption` appears below it. The required
+`unsupported` text sits inside the video element for browsers without video
+support. Agent Markdown includes the poster and links to both video formats.
 
 ## Adding a clip
 
 1. Add it to `HELP_CLIPS` in `scripts/lib/help-clips.ts` — name, source stem,
    one-line description, optional trim.
-2. Add the same name to the `HelpClipName` union in
-   `packages/web/app/lib/help-clips.ts`. A browser file cannot import from
-   `scripts/`, so the union is declared twice;
-   `scripts/__tests__/help-clips.test.ts` holds the two copies together.
+2. Add the same name to `HELP_CLIPS` in `packages/docs/lib/help-media.ts`.
+   `HelpClipName` is derived from that array. The docs package does not import
+   the capture tooling; `scripts/__tests__/help-clips.test.ts` checks that every
+   capture name is available to the docs components.
 3. Have it recorded, convert, regenerate the catalog, and reference it from a
    page.
 

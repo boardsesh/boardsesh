@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Image from 'next/image';
 import Box from '@mui/material/Box';
@@ -535,7 +536,7 @@ export function LogbookTray({ guide, t }: { guide: ComparisonGuide; t: T }) {
           />
           <Button
             component={LocaleLink}
-            href={importCta ? '/bring-your-logbook' : '/help/logbook'}
+            href={importCta ? '/bring-your-logbook' : buildDocsUrl('help/logbook')}
             locale={DEFAULT_LOCALE}
             variant="outlined"
             sx={OUTLINED_SX}

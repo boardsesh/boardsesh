@@ -105,14 +105,18 @@ describe('localized help and FAQ', () => {
     ) as {
       funding: { body: string };
       trust: { questions: Record<string, { answer: string }> };
-      help: { hub: { hero: { subtitle: string } } };
     };
     const description: unknown = JSON.parse(faq.match(/^description: (.+)$/m)?.[1] ?? 'null');
     expect(description).toBeTypeOf('string');
     for (const question of Object.values(catalog.trust.questions)) {
       expect(description).not.toBe(question.answer);
     }
-    expect(prose(faq)).not.toContain(catalog.help.hub.hero.subtitle);
+    const helpDescription: unknown = JSON.parse(
+      content('help/index', language).match(/^description: (.+)$/m)?.[1] ?? 'null',
+    );
+    expect(helpDescription).toBeTypeOf('string');
+    expect(description).not.toBe(helpDescription);
+    expect(prose(faq)).not.toContain(helpDescription);
     expect(prose(faq)).toContain(catalog.funding.body);
     expect(faq).not.toContain('FAQPage');
   });

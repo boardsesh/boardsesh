@@ -1,5 +1,6 @@
 'use client';
 
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Typography from '@mui/material/Typography';
 import MuiLink from '@mui/material/Link';
@@ -9,7 +10,7 @@ import LocaleLink from '@/app/components/i18n/locale-link';
 import { PageShell, PageSection, Prose, ProseList } from '@/app/components/ui/page-shell';
 
 export default function LegalContent() {
-  const { t } = useTranslation('marketing');
+  const { t, i18n } = useTranslation('marketing');
   return (
     <PageShell title={t('legal.intro.title')}>
       <PageSection>
@@ -78,7 +79,7 @@ export default function LegalContent() {
         <Prose>{t('legal.hostedService.p1')}</Prose>
         <Prose>
           {t('legal.hostedService.p2Start')}{' '}
-          <MuiLink component={LocaleLink} href="/docs">
+          <MuiLink component={LocaleLink} href={buildDocsUrl('api', i18n.language)}>
             {t('legal.hostedService.p2Link')}
           </MuiLink>{' '}
           {t('legal.hostedService.p2End')}

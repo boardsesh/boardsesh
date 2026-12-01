@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import localFont from 'next/font/local';
 import ApplicationProviderStack from './application-provider-stack';
@@ -36,7 +37,7 @@ export default async function ApplicationDocument({
     process.env.NODE_ENV === 'development' ? [...ROOT_NAMESPACES, 'devTools'] : ROOT_NAMESPACES,
   );
   const assetOrigin = process.env.NEXT_PUBLIC_NEXT_ASSET_BASE_URL;
-  const developerHref = getDeveloperDocsState() === 'unavailable' ? '/docs' : '/developers';
+  const developerHref = buildDocsUrl(getDeveloperDocsState() === 'unavailable' ? 'api' : 'developers', locale);
   return (
     <html className={displayFont.variable} lang={LOCALE_HTML_LANG[locale]} data-theme="dark" suppressHydrationWarning>
       <head>

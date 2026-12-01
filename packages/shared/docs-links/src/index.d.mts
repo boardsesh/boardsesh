@@ -5,4 +5,4 @@ export const DOCS_LOCALE_SEGMENTS: Readonly<Record<DocsLocale, DocsLanguage>>;
 export const DOCS_LANGUAGES: readonly DocsLanguage[];
 export const HELP_TOPIC_SLUGS: readonly ['board-and-bluetooth', 'finding-climbs', 'logbook', 'sessions', 'spray-walls'];
 export const LEGACY_DOCS_REDIRECTS: readonly { source: string; destination: string }[];
-export function buildDocsUrl(path?: string, locale?: string): string;
+export function buildDocsUrl(path?: string, locale?: string): `${typeof DOCS_ORIGIN}/${DocsLanguage}${string}`;

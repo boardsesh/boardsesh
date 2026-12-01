@@ -142,7 +142,7 @@ export const HELP_CLIPS = [
 ] as const satisfies readonly HelpClipEntry[];
 
 /**
- * The names a help page may reference. `packages/web/app/lib/help-clips.ts`
+ * The names a help page may reference. `packages/docs/lib/help-media.ts`
  * declares the same union for the browser (it cannot import from `scripts/`);
  * `scripts/__tests__/help-clips.test.ts` holds the two together.
  */

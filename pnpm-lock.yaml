@@ -2216,6 +2216,9 @@ importers:
       '@boardsesh/directory-moderation':
         specifier: workspace:*
         version: link:../shared/directory-moderation
+      '@boardsesh/docs-links':
+        specifier: workspace:*
+        version: link:../shared/docs-links
       '@boardsesh/email':
         specifier: workspace:*
         version: link:../shared/email
@@ -2351,9 +2354,6 @@ importers:
       '@types/pg':
         specifier: ^8.20.2
         version: 8.23.1
-      '@types/swagger-ui-react':
-        specifier: ^5.18.0
-        version: 5.18.0
       '@types/web-bluetooth':
         specifier: ^0.0.21
         version: 0.0.21
@@ -2459,9 +2459,6 @@ importers:
       sharp:
         specifier: ^0.34.5
         version: 0.34.5
-      swagger-ui-react:
-        specifier: ^5.32.11
-        version: 5.32.14(@types/react@19.2.18)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@8.1.1)
       undici:
         specifier: ^7.30.1
         version: 7.30.1
@@ -2554,6 +2551,7 @@ importers:
       '@rollup/rollup-linux-arm64-gnu':
         specifier: ^4.62.3
         version: 4.62.5
+
 
 packages:
 

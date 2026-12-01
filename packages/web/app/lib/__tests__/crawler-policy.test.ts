@@ -55,8 +55,8 @@ describe('automation default-deny exemptions for partner OAuth', () => {
     );
   });
 
-  describe.each(['es', 'fr', 'de', 'it'])('under the /%s locale prefix', (locale) => {
-    it.each(['/oauth/consent', '/oauth/sign-in', '/developers', '/developers/apps', '/auth/login'])(
+  describe.each(['es', 'fr', 'de', 'it', 'zh-CN'])('under the /%s locale prefix', (locale) => {
+    it.each(['/oauth/consent', '/oauth/sign-in', '/developers', '/developers/apps', '/llms.txt', '/auth/login'])(
       'lets automation reach %s',
       (path) => {
         for (const userAgent of AUTOMATED_USER_AGENTS) {

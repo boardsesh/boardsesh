@@ -130,7 +130,7 @@ describe('MarketingHeader', () => {
 
   it('reports the navigation destination and app handoff placement', () => {
     const { container } = render(<MarketingHeader />);
-    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="/help"]');
+    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="https://docs.boardsesh.com/en/help"]');
     expect(helpLink).toBeTruthy();
     fireEvent.click(helpLink!);
     expect(trackWebsiteJourneyEvent).toHaveBeenCalledWith({
@@ -176,7 +176,7 @@ describe('MarketingHeader', () => {
   // must not learn how wide the screen is).
   // -----------------------------------------------------------------------
   describe('primary nav', () => {
-    const NAV_PATHS = ['/boards', '/gyms', '/spraywalls', '/playlists', '/help'];
+    const NAV_PATHS = ['/boards', '/gyms', '/spraywalls', '/playlists', 'https://docs.boardsesh.com/en/help'];
 
     for (const [label, pathname] of [
       ['the default header', '/some-page'],

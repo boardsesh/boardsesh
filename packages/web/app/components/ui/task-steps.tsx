@@ -1,9 +1,9 @@
 import React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import styles from './help-blocks.module.css';
+import styles from './task-steps.module.css';
 
-export type HelpStepsProps = {
+export type TaskStepsProps = {
   /** One entry per step, in order, each already resolved by the caller's `t()`. */
   steps: readonly React.ReactNode[];
 };
@@ -19,9 +19,9 @@ export type HelpStepsProps = {
  * markers are hidden), so screen readers still hear "1 of 3". Server-safe.
  *
  * @example
- * <HelpSteps steps={[t('help.log.beta.step1'), t('help.log.beta.step2')]} />
+ * <TaskSteps steps={[t('migration.account.step1'), t('migration.account.step2')]} />
  */
-export default function HelpSteps({ steps }: HelpStepsProps) {
+export default function TaskSteps({ steps }: TaskStepsProps) {
   return (
     <Box component="ol" role="list" className={styles.steps}>
       {steps.map((step, index) => (

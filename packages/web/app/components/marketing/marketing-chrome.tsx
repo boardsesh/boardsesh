@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Box from '@mui/material/Box';
 import { navLinkClicked } from '@boardsesh/analytics';
@@ -23,7 +24,7 @@ export default async function MarketingChrome({
 }: {
   children: React.ReactNode;
   locale: Locale;
-  developerHref: '/developers' | '/docs';
+  developerHref: string;
 }) {
   const { t } = await getServerTranslationForLocale(locale, 'common');
   const links = [
@@ -54,7 +55,7 @@ export default async function MarketingChrome({
           {links.map(({ href, label }) => (
             <WebsiteJourneyLink
               key={href}
-              href={localeHref(href, locale)}
+              href={href === '/help' ? buildDocsUrl('help', locale) : localeHref(href, locale)}
               event={navLinkClicked('header', href)}
               color="text.secondary"
               underline="hover"
@@ -83,7 +84,7 @@ export default async function MarketingChrome({
           {links.map(({ href, label }) => (
             <WebsiteJourneyLink
               key={href}
-              href={localeHref(href, locale)}
+              href={href === '/help' ? buildDocsUrl('help', locale) : localeHref(href, locale)}
               event={navLinkClicked('header-menu', href)}
               color="text.primary"
               underline="hover"

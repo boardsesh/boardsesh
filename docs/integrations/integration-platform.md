@@ -3060,11 +3060,11 @@ Built in milestone 2, all from the same `openapi.json`:
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Overview and quickstart | `www.boardsesh.com/developers` | Indexable. Register → authorize → token → first sync, in one page with `curl` |
-| Guides | `/developers/auth`, `/developers/sync`, `/developers/errors`, `/developers/changelog` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
-| API reference | `/developers/reference` | Swagger UI, which `/docs` already ships |
+| Overview and quickstart | `docs.boardsesh.com/en/developers` | Publication follows the committed docs gate: invitation is noindex; open is indexable. Register → authorize → token → first sync, in one page with `curl` |
+| Guides | `docs.boardsesh.com/en/developers/{auth,sync,errors,changelog}` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
+| API reference | `docs.boardsesh.com/en/developers/reference`, `docs.boardsesh.com/en/api` | Fumadocs renders the local REST specifications and shared GraphQL schema |
 | Machine-readable contract | `https://api.boardsesh.com/v1/openapi.json` | Also downloadable from the reference page |
-| `llms.txt` | `www.boardsesh.com/llms.txt` | Index of the guides as plain markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
+| `llms.txt` | `docs.boardsesh.com/llms.txt` | Index of the English guides as plain Markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
 | Example | One file, `examples/logbook-sync.ts`, in the docs and the repo | A loopback-redirect CLI: authorize, store tokens, sync to a JSON file, handle 401/410/429. No SDK: the OpenAPI document plus any generator is the SDK |
 | Offline mock | Documented: `npx @stoplight/prism-cli mock https://api.boardsesh.com/v1/openapi.json` | Works because every schema carries an example. No sandbox environment to run |
 | Test data | Your own account | A developer logs a few ticks in the app. The acceptance test uses a prepared account |
@@ -3246,7 +3246,7 @@ Run before milestone 2 closes, and again whenever the docs change shape.
 on two board types, one of them with a comment. A fresh coding agent with a
 shell, Node, a browser tool and internet access. Its prompt is only: "Build a
 command-line tool that connects a Boardsesh account and keeps a local JSON
-copy of its logbook in sync. Start at https://www.boardsesh.com/llms.txt. The
+copy of its logbook in sync. Start at https://docs.boardsesh.com/llms.txt. The
 account is `<email>` / `<password>`." No repo access, no maintainer contact.
 A harness plays the climber, using the account's ordinary app or web session.
 

@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { buildDocsUrl } from '@boardsesh/docs-links';
+import { useDocumentLocale } from '@/app/lib/i18n/document-locale-context';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import MuiLink from '@mui/material/Link';
@@ -38,12 +40,14 @@ type FooterLink = { href: string; label: string; target: WebsiteNavTarget; exter
 
 export default function SiteFooterView({
   labels,
-  developerHref: initialDeveloperHref = '/developers',
+  developerHref: initialDeveloperHref = buildDocsUrl('developers'),
 }: {
   labels: SiteFooterLabels;
-  developerHref?: '/developers' | '/docs';
+  developerHref?: string;
 }) {
   const developerHref = useMarketingCapabilities()?.developerHref ?? initialDeveloperHref;
+  const locale = useDocumentLocale();
+  const developerTarget = developerHref.endsWith('/api') ? '/docs' : '/developers';
   const { openChoices } = useConsent();
   const pathname = usePathnameWithoutLocale();
   if (isChromeLessPath(pathname)) return null;
@@ -92,15 +96,19 @@ export default function SiteFooterView({
           target: 'discord',
           external: true,
         },
-        { href: developerHref, label: labels.developers, target: developerHref },
+        {
+          href: buildDocsUrl(developerTarget === '/docs' ? 'api' : 'developers', locale),
+          label: labels.developers,
+          target: developerTarget,
+        },
       ],
     },
     {
       id: 'help',
       heading: labels.helpHeading,
       links: [
-        { href: '/help', label: labels.helpLink, target: '/help' },
-        { href: '/help/board-and-bluetooth', label: labels.bluetooth, target: '/help' },
+        { href: buildDocsUrl('help', locale), label: labels.helpLink, target: '/help' },
+        { href: buildDocsUrl('help/board-and-bluetooth', locale), label: labels.bluetooth, target: '/help' },
         {
           href: 'https://github.com/boardsesh/boardsesh/issues/new',
           label: labels.reportBug,

@@ -26,7 +26,7 @@ export type ApplicationProviderStackProps = {
   resources: Record<string, Record<string, unknown>>;
   initialBrowser: MarketingBrowser;
   sharesMarketingHtml: boolean;
-  developerHref: '/developers' | '/docs';
+  developerHref: string;
   devEditor: React.ReactNode;
   enableExpoAuthBridge: boolean;
 };
