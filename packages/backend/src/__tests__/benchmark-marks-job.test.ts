@@ -71,10 +71,16 @@ async function setStats(boardType: string, name: string, benchmark: BenchmarkVal
   `);
 }
 
-async function insertHistory(boardType: string, name: string, benchmark: BenchmarkValue, createdAt: string) {
+async function insertHistory(
+  boardType: string,
+  name: string,
+  benchmark: BenchmarkValue,
+  createdAt: string,
+  angle = ANGLE,
+) {
   await db.execute(sql`
     INSERT INTO board_climb_stats_history (board_type, climb_uuid, angle, display_difficulty, benchmark_difficulty, created_at)
-    VALUES (${boardType}, ${climbUuid(name)}, ${ANGLE}, 20, ${BENCHMARK_SQL[benchmark]}, ${createdAt}::timestamp)
+    VALUES (${boardType}, ${climbUuid(name)}, ${angle}, 20, ${BENCHMARK_SQL[benchmark]}, ${createdAt}::timestamp)
   `);
 }
 
@@ -168,6 +174,24 @@ describe('refreshBenchmarkMarks', () => {
     ]);
   });
 
+  it('dates a seeded mark from its own angle only, never from other angles of the climb', async () => {
+    for (const name of ['in-first', 'later']) await insertClimb(SEEDED, name);
+    await setStats(SEEDED, 'in-first', 'real');
+    await setStats(SEEDED, 'later', 'real');
+    await setStats(SEEDED, 'later', 'zero', 45);
+    await insertHistory(SEEDED, 'in-first', 'real', FIRST_SNAPSHOT);
+    await insertHistory(SEEDED, 'later', 'nan', FIRST_SNAPSHOT);
+    // A real row at 45°, which is not marked today, must not date the 40° mark.
+    await insertHistory(SEEDED, 'later', 'real', FIRST_SNAPSHOT, 45);
+    await insertHistory(SEEDED, 'later', 'real', LATER_SNAPSHOT);
+
+    await run(SEEDED, FIRST_RUN);
+    expect((await ledger(SEEDED)).map((row) => [row.climb, row.angle, row.isBaseline, row.firstMarkedAt])).toEqual([
+      ['in-first', ANGLE, true, '2025-06-01T06:00:00.000Z'],
+      ['later', ANGLE, false, '2026-09-14T06:00:00.000Z'],
+    ]);
+  });
+
   it('stores a seeded board with no history at all as a plain baseline', async () => {
     await insertClimb(SEEDED, 'no-history');
     await setStats(SEEDED, 'no-history', 'real');
@@ -210,6 +234,33 @@ describe('refreshBenchmarkMarks', () => {
     expect(await ledger(PLAIN)).toEqual(afterRelist);
   });
 
+  it('moves a mark to its canonical climb through board_climb_aliases, keeping its date', async () => {
+    for (const name of ['kept', 'duplicate', 'canonical', 'fresh']) await insertClimb(PLAIN, name);
+    await setStats(PLAIN, 'kept', 'real');
+    await setStats(PLAIN, 'duplicate', 'real');
+    await run(PLAIN, FIRST_RUN);
+
+    // Night two: a dedup pass merges `duplicate` into `canonical` and the
+    // benchmark follows it; `fresh` is a real new benchmark.
+    await db.insert(dbSchema.boardClimbAliases).values({
+      boardType: PLAIN,
+      aliasUuid: climbUuid('duplicate').toUpperCase(),
+      canonicalUuid: climbUuid('canonical'),
+      source: 'test',
+    });
+    await setStats(PLAIN, 'duplicate', 'nan');
+    await setStats(PLAIN, 'canonical', 'real');
+    await setStats(PLAIN, 'fresh', 'real');
+    const [second] = await run(PLAIN, SECOND_RUN);
+    expect(second).toMatchObject({ inserted: 2, newMarks: 1, moves: 1, cleared: 1 });
+    expect((await ledger(PLAIN)).map((row) => [row.climb, row.isBaseline, row.firstMarkedAt, row.clearedAt])).toEqual([
+      ['canonical', true, FIRST_RUN.toISOString(), null],
+      ['duplicate', true, FIRST_RUN.toISOString(), SECOND_RUN.toISOString()],
+      ['fresh', false, SECOND_RUN.toISOString(), null],
+      ['kept', true, FIRST_RUN.toISOString(), null],
+    ]);
+  });
+
   it('trips the breaker for a flood of new marks on one layout and stores them as baseline', async () => {
     await insertClimb(PLAIN, 'seed');
     await setStats(PLAIN, 'seed', 'real');
@@ -232,7 +283,9 @@ describe('refreshBenchmarkMarks', () => {
     for (const name of flood) await setStats(PLAIN, name, 'real');
 
     const [result] = await run(PLAIN, SECOND_RUN, recordingLog);
-    expect(result.breakerTrips).toEqual([{ layoutId: LAYOUT, day: '2026-12-03', count: 201, threshold: 200 }]);
+    expect(result.breakerTrips).toEqual([
+      { reason: 'layout', layoutId: LAYOUT, day: '2026-12-03', count: 201, threshold: 200 },
+    ]);
     expect(result).toMatchObject({ inserted: 201, newMarks: 0 });
     expect(warnings).toHaveLength(1);
     const newRows = await db
