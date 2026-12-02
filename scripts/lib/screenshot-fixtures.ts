@@ -1767,6 +1767,14 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { partnerAppsEnabled: false } },
     reason: 'partner apps are off in production, where the set is recorded',
   },
+  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
+  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
+  // every night with the benchmark ledger, so a recorded copy would date the
+  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
+  GetNewBenchmarksForMe: {
+    response: { data: { newBenchmarksForMe: [] } },
+    reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
+  },
 };
 
 /** This operation's replay default, or `null` when it has none. */
