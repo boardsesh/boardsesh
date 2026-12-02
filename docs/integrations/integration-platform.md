@@ -607,7 +607,12 @@ For `/v1`, in this order:
    does not stop is a sender holding many /48s (one /32 is 65,536 of them), each
    keeping one request waiting: 18 such addresses fill the shared lane with no
    address larger than a newcomer. That is the same "many addresses" class as
-   the token endpoint's per-address limits, for a Cloudflare rule.
+   the token endpoint's per-address limits. The Cloudflare flood rule
+   ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)) caps
+   each address at 15,000 requests a minute on `api.boardsesh.com`, which stops
+   a few machines flooding the host before it reaches Railway. It cannot stop
+   this case either: each /48 sends only a few requests a second. Counting by
+   network needs Cloudflare Enterprise.
 
    Cloudflare Workers count by zone, the same `getPartnerLimitIdentity` key as
    the OAuth routes: each zone is its own address here, with its own 8 shared and
@@ -2888,6 +2893,11 @@ before milestone 2 opens registration, against the read replica numbers in
   CLI may open); issuer metadata sits under the existing `/.well-known/`. The
   Cloudflare rule reads the same constants. Its host list is `www` and `ws`, so
   it needs `api.boardsesh.com` only if that host ever joins the default-deny.
+- `boardsesh:partner-api-flood` rate-limits the whole `api.boardsesh.com` host
+  at 15,000 requests a minute per address, with Cloudflare's Worker egress
+  address exempt. It needs the Pro plan and is held back until
+  `CLOUDFLARE_ZONE_PLAN` says so
+  ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)).
 - Milestone 0 exempts `/developers/`, `/auth/login` and `/oauth/` on `www`,
   and milestone 2 adds `/llms.txt`. Coding agents fetch docs with `curl`,
   `python-requests` and the like, and drive browsers whose UA says
@@ -3117,7 +3127,7 @@ a sign-in older than 30 days never counts.
 | A | `allowlist` | The owner's test app, test accounts only | 25 live, 20 new in 24 hours | Everything in "Before the first switch-on" is done | 3 days |
 | B | `allowlist` | Sequence and DivePeaks developers, their own accounts only | 25 live, 20 new in 24 hours | Stage A clean | 7 days |
 | C | `allowlist` | Real climbers | 25 live, 20 new in 24 hours | Stage B clean | Until stage D |
-| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8); the `developer-registration` flag created at 100% in PostHog (without it, `open` registration reads as paused) | |
+| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8); the `developer-registration` flag created at 100% in PostHog (without it, `open` registration reads as paused). Not a gate: the Cloudflare flood rule, declared and held back until the zone moves to Pro; the backend's per-address and per-app limits are the launch protection, revisited after the first single-source flood | |
 
 Milestone 2 implements independent email proof for `open` registration. In
 `allowlist`, admission still uses the developer flag. Moving to stage D remains
@@ -3146,8 +3156,13 @@ is superseded by this proof.
 **Stage B.** It relies on the Cloudflare Worker egress limits (#7403) and the
 `/v1` concurrency routing (#7404), both in the fast-path stack: every
 Worker-hosted partner reaches us from one `CF-Connecting-IP`, and without them
-they would share one bucket. Many separate /48s can still fill the shared `/v1`
-lane; that needs a Cloudflare rule, which is the owner's. Then add
+they would share one bucket. The edge flood rule for `api.boardsesh.com`
+(15,000 requests a minute per address, Worker egress exempt) is declared in
+`infra/cloudflare/config.ts` and goes live once the zone is on Cloudflare Pro;
+the Free plan has no rule slot left for it
+([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)). Many
+separate /48s each sending a little can still fill the shared `/v1` lane; no
+per-address rule catches that. Then add
 the two developers' user ids to the `developer-console` flag (one PostHog edit,
 nothing to deploy), send them [partner-api.md](partner-api.md), ask them
 to connect only their own accounts, and turn every question into a doc fix.

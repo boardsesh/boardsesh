@@ -17,8 +17,12 @@ import {
   SSL_MODE_STRENGTH,
   WAF_RULE_PHASE,
   ZONE_NAME,
+  ZONE_PLANS,
+  zonePlanAllows,
 } from './config';
 import type {
+  WithheldCloudflareRule,
+  ZonePlan,
   CacheRuleDesired,
   CompressionRuleDesired,
   ConfigurationRuleDesired,
@@ -280,6 +284,70 @@ export function resolveRulePhase(resource: ManagedRuleResource): ManagedRulePhas
     );
   }
   return entry;
+}
+
+export interface ZonePlanCheck {
+  /** `error` stops the run before any write. */
+  level: 'info' | 'warn' | 'error';
+  lines: string[];
+}
+
+function describeWithheldRule(rule: WithheldCloudflareRule): string {
+  const kind = rule.phase === RATE_LIMIT_RULE_PHASE ? 'Rate-limit rule' : 'WAF rule';
+  return `${kind} "${rule.description}" needs the ${rule.minimumPlan} plan`;
+}
+
+/**
+ * Compare the plan the config declares with the one Cloudflare reports.
+ *
+ * - Live plan cheaper than declared: an error. Rules gated on the declared plan
+ *   would be refused, and a refused phase write fails the deploy halfway.
+ * - Live plan dearer: a warning naming the withheld rules it would allow, so
+ *   an upgrade that nobody followed with a config change shows up in the log.
+ * - Unreadable or unknown: a warning; the declared plan is used.
+ *
+ * Withheld rules are listed in every case, so the deploy log always says
+ * which declared rules are not live.
+ */
+export function checkZonePlan(
+  declaredPlan: ZonePlan,
+  livePlanId: string | null,
+  withheld: readonly WithheldCloudflareRule[],
+): ZonePlanCheck {
+  const withheldLines = withheld.map((rule) => `  withheld: ${describeWithheldRule(rule)}`);
+  const livePlan = ZONE_PLANS.find((plan) => plan === livePlanId);
+  if (!livePlan) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] Could not read the zone's plan (got ${livePlanId ?? 'nothing'}); ` +
+          `using CLOUDFLARE_ZONE_PLAN = '${declaredPlan}'.`,
+        ...withheldLines,
+      ],
+    };
+  }
+  if (!zonePlanAllows(livePlan, declaredPlan)) {
+    return {
+      level: 'error',
+      // No `[cf-apply]` prefix: the run throws this, and the CLI adds one.
+      lines: [
+        `The zone is on the ${livePlan} plan, but CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts ` +
+          `says '${declaredPlan}'. Cloudflare would refuse the rules that plan allows. Set it to '${livePlan}'.`,
+      ],
+    };
+  }
+  const allowedNow = withheld.filter((rule) => zonePlanAllows(livePlan, rule.minimumPlan));
+  if (allowedNow.length > 0) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] The zone is on the ${livePlan} plan, which has room for ${allowedNow.length} withheld ` +
+          `rule(s). Set CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts to '${livePlan}' to apply them.`,
+        ...withheldLines,
+      ],
+    };
+  }
+  return { level: 'info', lines: [`[cf-apply] Plan: ${livePlan}`, ...withheldLines] };
 }
 
 export interface PlanOptions {

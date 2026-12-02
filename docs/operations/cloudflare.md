@@ -510,6 +510,94 @@ curl -si https://api.boardsesh.com/health | head -1      # expect 200
 curl -si https://api.boardsesh.com/graphql | head -1     # expect 404
 ```
 
+### Partner API flood rule
+
+The stage D gate in [the rollout order](../auth/better-auth-rollout.md#a-partner-oauth-stages-a-to-d). The
+backend limits each app, connection and address (`handlers/partner-auth.ts`, `handlers/public-api/router.ts`), but
+every request it refuses still costs the `boardsesh-backend` process that also serves `ws.boardsesh.com`. This
+rule refuses a flood from one address at Cloudflare, before it reaches Railway.
+
+**Status: declared, not live.** The zone is on the Free plan. Free allows 1 rate-limit rule, which the climb-view
+rule holds, and 5 WAF custom rules, all in use. The flood rule is a second rate-limit rule and its exemption is a
+sixth custom rule, so both need Pro: 2 rate-limit rules and 20 custom rules, USD 20 a month billed yearly or 25
+billed monthly (Cloudflare's list price on 2026-12-02). `MINIMUM_PLAN_BY_RULE` in `infra/cloudflare/config.ts`
+holds both back while `CLOUDFLARE_ZONE_PLAN` is `'free'`, and every `cf:apply` run lists them as withheld.
+
+| Rule | What it does |
+| --- | --- |
+| `boardsesh:partner-api-flood` (rate limit) | Counts every request to `api.boardsesh.com` per client address per Cloudflare data centre (`ip.src`, `cf.colo.id`). Past 15,000 in 60 seconds the address gets Cloudflare's `429` on the whole host for 60 seconds, then is counted afresh |
+| `boardsesh:partner-api-flood-exempt` (WAF custom rule, first in its phase) | Skips the rate-limit phase, and nothing else, for the addresses in `PARTNER_API_FLOOD_EXEMPT_ADDRESSES` on the API host. Today that is `2a06:98c0:3600::103`, Cloudflare's Worker egress address |
+
+**Why 15,000 a minute.** The backend's limits all count per minute:
+
+| Backend limit | Per minute |
+| --- | --- |
+| One app's `/v1` calls (`API_PER_APP`) | 6,000 |
+| Refresh per app per address (`REFRESH_PER_APP_AND_IP`) | 600 |
+| Code exchange per app per address (`TOKEN_PER_APP_AND_IP`) | 60 |
+| Body reads per address (`BODY_READS_PER_IP`), the largest per-address limit | 1,200 |
+| Failed token lookups per address (`INVALID_TOKENS_PER_IP`) | 600 |
+
+One app at its whole budget from one server is 6,660 a minute. 15,000 fits two such apps behind one NAT address
+and is 12.5 times the largest per-address limit, so the rule only ever refuses traffic the backend would refuse
+anyway. One machine sending 5,000 requests a second (300,000 a minute) crosses 15,000 in 3 seconds and is then
+blocked for 60, so about 15,000 a minute, 5%, reaches Railway. `scripts/cloudflare-apply.test.ts` reads those
+backend constants from source and fails if the threshold ever drops below two full apps or ten times the largest
+per-address limit.
+
+**Who it leaves alone.**
+
+- **Server-to-server partners.** A rate limit looks at nothing but the count. No browser signal, cookie or
+  challenge is involved; `block` was chosen because an API client cannot run a challenge.
+- **Bulk logbook bootstrap.** It is bounded first by 120 requests per connection per minute and by the `/v1` lanes
+  (16 places per address), which answer `503` long before an address reaches 15,000.
+- **Cloudflare Workers.** Every Worker on another zone reaches us from `2a06:98c0:3600::103`. Counted by address,
+  one junk Worker would get every Worker-hosted partner in the same data centre blocked with it, the problem #7403
+  and #7404 fixed in the backend. The exemption skips them; the backend still counts each `CF-Worker` zone
+  separately and holds all of them together to 12 of the shared `/v1` lane's 18 places.
+
+**What it does not stop.** Many addresses that each send a little. 18 separate /48s each keeping one request
+waiting fill the shared `/v1` lane at a few requests a second each, far below any per-address threshold. Counting
+by network (ASN) needs Enterprise Advanced Rate Limiting. A Worker-borne flood is held only by the backend.
+Cloudflare does not document whether its IP counter groups an IPv6 client by /64 or counts each address; if each
+address, one host with a /64 can spread a flood over many counters. Not verified.
+
+**What a partner sees when it fires.** `429` with Cloudflare's own body, not the API's JSON error, and no
+`Boardsesh-Request-Id`; the response does carry `cf-ray`. Whether it carries `Retry-After` is not documented; the
+client in [partner-api.md](../integrations/partner-api.md) falls back to exponential backoff without one.
+
+#### Turning it on
+
+1. The owner moves `boardsesh.com` to Pro in the Cloudflare dashboard. The next `deploy-cloudflare` run logs
+   `The zone is on the pro plan, which has room for 2 withheld rule(s)` and changes nothing else.
+2. A PR sets `CLOUDFLARE_ZONE_PLAN = 'pro'`. Its merge writes both rules: one PUT to the custom-rule phase with the
+   exemption first, one PUT to the rate-limit phase. The token's existing **Zone > Zone WAF > Edit** covers both.
+3. Check: the deploy log shows `Plan: pro` and no withheld rules; Security → WAF lists both rules;
+   `curl -sS -o /dev/null -w '%{http_code}\n' https://api.boardsesh.com/health` prints `200`.
+
+If `CLOUDFLARE_ZONE_PLAN` ever names a dearer plan than the zone is on, `cf:apply` stops before writing anything,
+because Cloudflare would refuse the phase write halfway through the apply.
+
+Running the rule on Free instead would mean deleting the climb-view rate limit in the dashboard (the tool never
+deletes rules), dropping the period and the mitigation to Free's 10 seconds (2,500 per 10 seconds), and going
+without the Worker exemption, which needs a sixth custom rule. That puts every Worker-hosted partner in one bucket
+per data centre, so Pro is the recommended path.
+
+#### Loosening it, and turning it off
+
+- **For one partner:** add its server's egress address or prefix (`203.0.113.7`, `2001:db8:1234::/48`) to
+  `PARTNER_API_FLOOD_EXEMPT_ADDRESSES`, with a comment naming the app and the date. The backend's per-app limits
+  still apply.
+- **For everyone:** raise `PARTNER_API_FLOOD_REQUESTS_PER_MINUTE`.
+- **Off:** `enabled: false` on the rate-limit rule, then merge. A dashboard toggle is reverted by the next apply.
+
+#### Reading whether it fired
+
+Blocked requests never reach Railway, so the backend logs nothing for them. In the dashboard: Security → Events
+(Security Analytics on the newer dashboard), filter host `api.boardsesh.com` and source "Rate limiting rules"; the
+rule name is `boardsesh:partner-api-flood`. A partner reporting `429`s that have no `Boardsesh-Request-Id` and no
+matching backend log line hit this rule, not the backend's limits.
+
 ## www.boardsesh.com DNS, and the origin flip
 
 `www.boardsesh.com` is a proxied CNAME to the Railway `boardsesh-web` service
@@ -1009,7 +1097,10 @@ The limits, on purpose:
 The zone is on the Free plan, which allows 5 custom rules in total. All five
 slots are now used: the Perplexity public-guide exception from #8130 precedes
 the four existing rules. Extend an existing rule where possible; another
-custom rule needs a slot freed or a plan change.
+custom rule needs a slot freed or a plan change. The partner API flood
+exemption is declared as a sixth and is held back until the zone is on Pro; see
+[Partner API flood rule](#partner-api-flood-rule). `cf:apply` refuses to start
+if the declared rules outgrow the plan in `CLOUDFLARE_ZONE_PLAN`.
 
 The SEO-scraper tokens on the block rule are now mostly redundant. Keep them for
 one release, then prune them.
@@ -1390,6 +1481,10 @@ NAT, which is why the threshold is generous rather than tight. Rollback is the
 usual one: set `enabled: false` on the rule and re-run
 `vp run cf:apply -- --apply`.
 
+This rule holds the zone's one Free-plan rate-limit slot. The
+[partner API flood rule](#partner-api-flood-rule) is the second and waits for
+Pro.
+
 The API token driving `cf:apply` needs **Zone > Zone WAF > Edit** to create or
 update this rule and the crawler rules. Cloudflare documents the API permission
 as `Zone WAF Write` for the `http_ratelimit` phase in
@@ -1417,12 +1512,14 @@ Create ONE token covering today's zone tooling and the Pages deploy of
 Create a token at <https://dash.cloudflare.com/profile/api-tokens> scoped to the
 `boardsesh.com` zone with:
 
-- **Zone.Zone Read** — resolve the zone id by name + read the zone list
+- **Zone.Zone Read** — resolve the zone id by name + read the zone list and the
+  zone's plan
 - **Zone.DNS Edit** — patch the `ws` proxy flag, manage the apex and DR records,
   and read the zone's CNAME-flattening settings
 - **Zone.Cache Rules Edit** — create/update the `/og/` and board-render cache rules
-- **Zone.Zone WAF Edit** — create/update the crawler rules and climb-view
-  rate-limit rule in `http_request_firewall_custom` and `http_ratelimit`.
+- **Zone.Zone WAF Edit** — create/update the crawler rules, the partner API
+  flood exemption, and the climb-view and partner API rate-limit rules in
+  `http_request_firewall_custom` and `http_ratelimit`.
   The permission picker is **Zone > Zone WAF > Edit**. Without it, these phases
   fail authorization while earlier phases may already have applied.
 - **Zone.Single Redirect Edit** — create/update the apex → www redirect in the
