@@ -1,4 +1,5 @@
 import { FEATURE_FLAG_OVERRIDES_ENV, parseFeatureFlagOverrides } from '@boardsesh/analytics';
+import { PARTNER_REGISTRATION_FLAG } from '@boardsesh/auth-protocol/partner-oauth';
 import { parsePartnerOAuthMode, type PartnerOAuthMode } from '@boardsesh/auth-protocol/partner-oauth-mode';
 import { logger } from '../utils/logger';
 import {
@@ -41,7 +42,7 @@ import {
  * so boot can log its state without loading anything partner OAuth needs.
  */
 
-export const PARTNER_REGISTRATION_FLAG = 'developer-registration';
+export { PARTNER_REGISTRATION_FLAG };
 
 /** At most one error line per replica per hour for a pause nobody chose. */
 export const PARTNER_REGISTRATION_ACCIDENTAL_PAUSE_LOG_INTERVAL_MS = 60 * 60 * 1000;

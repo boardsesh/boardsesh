@@ -11,6 +11,7 @@ import { FEATURE_FLAG_OVERRIDES_ENV, parseFeatureFlagOverrides } from '@boardses
 import {
   PARTNER_DEVELOPER_CONSOLE_FLAG,
   PARTNER_DEVELOPER_TERMS_VERSION,
+  PARTNER_REGISTRATION_FLAG,
 } from '@boardsesh/auth-protocol/partner-oauth';
 import { startEdge, type Edge } from './edge';
 import { startCallbackServer } from './callback-server';
@@ -315,9 +316,14 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
      * an "on" only with a local database, which assertLocalOnly enforces.
      * `open`: the flag is off for everyone, on both servers, so a page or an
      * operation that still asked it would refuse. Open admission must not.
+     * `open` also forces the backend's registration switch on: with no PostHog
+     * to ask, that switch reads as paused, and a paused backend refuses the
+     * proof email and the new app this pass exists to exercise.
      */
     const developerConsoleOverride =
-      mode === 'allowlist' ? PARTNER_DEVELOPER_CONSOLE_FLAG : `${PARTNER_DEVELOPER_CONSOLE_FLAG}=false`;
+      mode === 'allowlist'
+        ? PARTNER_DEVELOPER_CONSOLE_FLAG
+        : `${PARTNER_DEVELOPER_CONSOLE_FLAG}=false,${PARTNER_REGISTRATION_FLAG}`;
     const shared: Environment = {
       ...inheritedEnvironment(process.env),
       DATABASE_URL: databaseUrl,
@@ -415,6 +421,14 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       throw new Error(
         `packages/backend/.env.development.local sets ${FEATURE_FLAG_OVERRIDES_ENV}, and the backend loads it over ` +
           `the e2e's ${developerConsoleOverride}. Remove that line, or make it say ${developerConsoleOverride}.`,
+      );
+    }
+    // Same reason, for the registration switch: left to a file, `open` could start paused.
+    if (mode === 'open' && backendOverrides[PARTNER_REGISTRATION_FLAG] !== true) {
+      throw new Error(
+        `packages/backend/.env.development.local sets ${FEATURE_FLAG_OVERRIDES_ENV} without ` +
+          `${PARTNER_REGISTRATION_FLAG}, so the open pass would start with registration paused. ` +
+          `Remove that line, or make it say ${developerConsoleOverride}.`,
       );
     }
     // The proof email must reach the sink and nothing else; fail here, not at a missing message.
