@@ -7,6 +7,15 @@ import type { PartnerDatabase } from '../../auth/partner/tables';
 
 export const PARTNER_WEBHOOK_EVENTS = ['logbook.changed', 'workout.completed', 'connection.revoked'] as const;
 export type PartnerWebhookEvent = (typeof PARTNER_WEBHOOK_EVENTS)[number];
+/**
+ * Console-triggered deliveries. `webhook.verification` goes to an endpoint
+ * waiting to be switched on; a 2xx switches it on. `webhook.test` goes to an
+ * endpoint that is already on. Neither carries a climber or is ever retried.
+ */
+export const PARTNER_WEBHOOK_TEST_EVENTS = ['webhook.test', 'webhook.verification'] as const;
+export function isPartnerWebhookTestEvent(event: string): boolean {
+  return (PARTNER_WEBHOOK_TEST_EVENTS as readonly string[]).includes(event);
+}
 export type WebhookTransaction = Pick<DbInstance, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
 
 /** State and notification commit together. No network or queue access inside a lifecycle transaction. */

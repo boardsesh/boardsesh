@@ -1122,8 +1122,14 @@ Boardsesh-Signature: t=1758150000,v1=5f1c...
 
 `user` is the id from `GET /v1/me` and stays the same across reconnects.
 Events can arrive out of order and more than once. Use `Boardsesh-Delivery-Id`
-to drop duplicates. Respond with any `2xx` within 10 seconds and do the work
-afterwards.
+to drop duplicates. Respond with any `2xx` within 2 seconds and do the work
+afterwards. We wait at most 5 seconds for your response headers, DNS,
+connection and TLS included; after that the attempt counts as a timeout. A
+`2xx` that takes longer than 2 seconds is delivered, but counts against your
+endpoint as described under Retries.
+
+While several `logbook.changed` events for one climber are still waiting to
+be sent, we send only the newest. Your sync reads every change either way.
 
 For `connection.revoked`, a delayed event must not erase a newer connection.
 In your background handler, call `GET /v1/me` with the currently stored access
@@ -1140,6 +1146,32 @@ revocation arriving after a successful reconnect.
 
 The URL must be public HTTPS on port 443. Private, loopback and link-local
 addresses are refused, and redirects are not followed.
+
+### Switching an endpoint on
+
+A saved URL receives nothing until it passes verification:
+
+1. Save the URL and events in the console. A new webhook shows its signing
+   secret once; store it in your receiver.
+2. Press **Send verification delivery**. We send a signed
+   `webhook.verification` event:
+   ```json
+   { "id": "evt_…", "type": "webhook.verification", "occurredAt": "…", "user": "usr_test" }
+   ```
+3. Answer it with any `2xx` within 5 seconds. Deliveries start at once. Any
+   other answer leaves the webhook off; fix the receiver and send another.
+
+You verify again when you change the URL and when you switch the webhook back
+on, including after we switched it off. Changing only the event list keeps it
+on. A webhook that was already on when verification was introduced keeps
+running without one until you change its URL or switch it off.
+
+**Send test delivery** sends a signed `webhook.test` event to a webhook that is
+on. Treat any event type you do not know as a no-op and answer `2xx`.
+
+Test and verification deliveries get exactly one attempt, are never retried
+and never count towards switching your webhook off. Each app may send 10 an
+hour, and all of one developer's apps 30 an hour.
 
 ### Verifying the signature
 
@@ -1172,20 +1204,50 @@ with the current secret alone.
 | Your response          | We do                                          |
 | ---------------------- | ---------------------------------------------- |
 | `2xx`                  | Mark delivered                                 |
-| `410 Gone`             | Stop sending to this URL until you re-enable it in the console |
-| `408`, `429`, `5xx`, timeout, connection error | Retry with exponential backoff: about 2 min, then doubling, nine retries over about 17–26 hours with jitter |
+| `410 Gone`             | Stop sending to this URL until you switch it back on in the console |
+| `408`, `429`, `5xx`, timeout (5 seconds), connection error | Retry with exponential backoff: about 2 min, then doubling, nine retries over about 17–26 hours with jitter |
+| `429` or `503` with `Retry-After` | As above, but wait at least `Retry-After` (seconds or an HTTP date, at most one hour) before the next attempt, and hold every other delivery to this URL for that long too |
 | Any other `4xx`        | Give up on this delivery immediately           |
 
-We switch webhooks off and email you after a failure streak longer than
-three days, with another failure in the preceding 24 hours. A successful
-delivery clears the streak. A gap longer than 24 hours between failures starts
-a new streak, so one failed delivery followed by quiet days does not disable
-your endpoint. Everything an event pointed at remains readable through the API.
+A delivery gets at most ten attempts, and we stop trying three days after its
+event; a delivery still undelivered then is marked failed with `expired`.
+
+An app's deliveries go out one at a time, and one developer's apps at most
+two at a time, so a slow endpoint holds up its own deliveries rather than
+other developers'. Each app also has a budget of delivery time: 60 seconds of
+waiting for your responses, refilled at 30 seconds a minute. An endpoint that
+answers in 200 ms never comes near it; a slower one has its deliveries spaced
+out until the budget refills.
+
+Slow or failing answers pause your deliveries. Each attempt that times out,
+fails with `408`, `429` or `5xx`, or takes longer than 2 seconds adds a
+strike; each `2xx` within 2 seconds removes one. At five strikes we hold
+deliveries for 1 minute, then send one. If that one strikes too, the next hold
+is 2 minutes, then 4, doubling up to an hour. Holding a delivery does not use
+up one of its attempts, and nothing is dropped. When a backlog builds, each
+app has at most 50 deliveries in flight or waiting to retry; newer events stay
+queued at our end and go out as your endpoint catches up.
+
+We switch a webhook off and email you when all of these hold:
+
+- its failure streak is more than 72 hours old. The streak starts at the
+  first failed attempt after the last `2xx` that arrived within 2 seconds. A
+  slower `2xx` neither starts nor ends a streak;
+- and either an attempt failed in the last 24 hours, or at least three
+  deliveries have failed outright since the streak started.
+
+A failed attempt is a timeout, a connection error, a refused address or any
+status other than `2xx`. Test and verification deliveries, and our own
+signing faults below, never count. So one failed delivery followed by quiet
+days does not switch your webhook off, but an endpoint that fails every
+delivery for three days does, however rarely it receives one. Switching the
+webhook back on asks for a new verification; its `2xx` starts a clean streak.
+Everything an event pointed at remains readable through the API.
 
 If Boardsesh cannot open the current signing secret, it makes no unsigned
-request. The delivery is retried up to ten total attempts, then marked failed
-with `signing_unavailable`; this server-side failure does not count against
-your endpoint's failure streak.
+request. The delivery is retried on the schedule above up to ten total
+attempts, then marked failed with `signing_unavailable`; this server-side
+failure does not count against your endpoint's failure streak.
 
 ## 6. Limits, errors, versioning
 
@@ -1204,6 +1266,9 @@ your endpoint's failure streak.
 | Unfinished workouts per climber  | 20 per app                          |
 | Blocks per workout               | 12                                  |
 | Request body                     | 64 KB, sent within 5 seconds        |
+| Webhook response                 | 5 seconds; a `2xx` within 2 seconds counts as fast |
+| Webhook deliveries in flight     | 1 per app, 2 across one developer's apps |
+| Webhook test and verification deliveries | 10 per app and 30 per developer each hour |
 
 A limit "per client IP" counts an IPv6 client as its /64. An app on Cloudflare
 Workers counts per Worker zone (the `CF-Worker` header Cloudflare adds), because
@@ -1316,7 +1381,8 @@ Before you ship:
 7. Workouts: `Idempotency-Key` is a fresh uuid per planned session, kept with
    the session so a retry reuses it; `appUrl` first, `launchUrl` as the
    fallback.
-8. Webhooks, if used: the handler verifies the signature on the raw body,
-   replies `2xx` in under 10 seconds, and dedupes on `Boardsesh-Delivery-Id`.
+8. Webhooks, if used: the endpoint passed verification, the handler verifies
+   the signature on the raw body, replies `2xx` in under 2 seconds (unknown
+   event types included), and dedupes on `Boardsesh-Delivery-Id`.
 9. Disconnecting in your app calls `DELETE /v1/connection`, and a disconnect from
    either side deletes the climber's Boardsesh data you stored.
