@@ -113,17 +113,21 @@ test('production HTTP streams the climb before delayed related content', async (
       await expect(page.locator('main dl').first()).toBeVisible();
       const boardImage = page.locator('main img[fetchpriority="high"]').first();
       await expect(boardImage).toBeVisible();
+      const pendingShell = await observation();
+      expect(pendingShell.startedAt, 'Related request must be in flight').not.toBeNull();
+      expect(pendingShell.releasedAt, 'Main shell is visible while related is pending').toBeNull();
+      await testInfo.attach(`${family}-${width}-loading.png`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
+      // Image transport/decode is independent of the supplementary read.
+      // Require usable artwork for the completed screenshot, not within its 2s gate.
       await expect
         .poll(() => boardImage.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0))
         .toBe(true);
       await page.evaluate(
         () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
       );
-      expect((await observation()).releasedAt, 'Browser paints the main climb while related is pending').toBeNull();
-      await testInfo.attach(`${family}-${width}-loading.png`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
-      });
       await expect(page.locator('[data-climb-section="beta"][aria-busy="false"]')).toBeVisible();
       await expect(page.locator('[data-climb-section="similar"][aria-busy="false"]')).toBeVisible();
       await testInfo.attach(`${family}-${width}-complete.png`, {
