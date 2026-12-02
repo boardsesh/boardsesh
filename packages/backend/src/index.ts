@@ -24,6 +24,7 @@ import { startPopularBoardConfigsRefresh } from './services/popular-board-config
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
+import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
 import { startPartnerOAuthSweep } from './services/partner-oauth-sweep';
 import { startPartnerConnectionNotices } from './services/partner-connection-notices';
@@ -76,6 +77,9 @@ async function main() {
   // without waiting starts: the server's mutations and the push worker
   // (services/directory-reports-flag.ts). Kept warm from here on. Never throws.
   await startDirectoryReportsFlagRefresh();
+  // One line saying whether new partner app registration starts open or
+  // paused, and why (services/partner-registration-flag.ts). Never throws.
+  await logPartnerRegistrationStateAtBoot();
   const { wss, httpServer, cleanupIntervals, shutdownServices } = await startServer();
   await startSprayDetectionMaintenance(jobQueue);
   await startSprayDetectionNotifications(jobQueue);

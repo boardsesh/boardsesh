@@ -28,6 +28,7 @@ import { disconnectPartnerConnection } from '../connection';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../authority';
 import { PARTNER_SCOPES } from '../configuration';
 import { logger } from '../../../utils/logger';
+import { banPartnerDeveloper, type PartnerModerationDatabase } from '../moderation';
 import { managedClientProblem, type PartnerAppChangeNotice, type PartnerAppChangeNotifier } from '../registration';
 import {
   PARTNER_APP_REGISTRATION_WINDOW_DAYS,
@@ -706,6 +707,64 @@ describe('partner app registration', () => {
         .set({ liftedAt: new Date(), liftedBy: 'admin', liftReason: 'Appeal upheld' })
         .where(eq(partnerDeveloperBans.userId, developerId));
       expect((await register(developerId)).app.clientId).toBeTruthy();
+    });
+
+    it('refuses a registration that waited on the developer lock while a ban committed', async () => {
+      const developerId = await createDeveloper();
+      const adminId = await createDeveloper();
+      await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+      const raw = postgres(getWorkerDatabaseUrl(), { max: 1, onnotice: () => {} });
+      let banWritten!: () => void;
+      const banHoldsLock = new Promise<void>((resolve) => {
+        banWritten = resolve;
+      });
+      let commitBan!: () => void;
+      const banMayCommit = new Promise<void>((resolve) => {
+        commitBan = resolve;
+      });
+      // The real ban, held open after its writes, still holding the developer's lock.
+      const holdingDatabase: PartnerModerationDatabase = {
+        transaction: (work, config) =>
+          db.transaction(async (transaction) => {
+            const result = await work(transaction);
+            banWritten();
+            await banMayCommit;
+            return result;
+          }, config),
+      };
+      try {
+        const ban = banPartnerDeveloper(holdingDatabase, {
+          developerUserId: developerId,
+          actorUserId: adminId,
+          reason: 'Spam apps',
+          apply: true,
+          keyring: TEST_CONFIGURATION.secrets,
+        });
+        await banHoldsLock;
+        const registering = register(developerId).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        // A barrier on what the database says: the registration waits on the developer lock.
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const [row] = await raw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`;
+          if (row.waiting >= 1) break;
+          if (Date.now() > deadline) throw new Error('The registration never waited on the developer lock');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        commitBan();
+        await ban;
+        const refused = await registering;
+        expect(refused).toBeInstanceOf(PartnerRegistrationError);
+        expect((refused as PartnerRegistrationError).reason).toBe('developer_banned');
+        expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      } finally {
+        commitBan();
+        await raw.end({ timeout: 5 });
+      }
     });
 
     it(`refuses more than ${PARTNER_REDIRECT_URIS_PER_APP} redirect URIs`, async () => {

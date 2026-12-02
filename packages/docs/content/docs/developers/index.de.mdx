@@ -4,7 +4,7 @@ description: "Lass einen Trainingsplaner, ein Routenbuch oder dein eigenes Skrip
 ---
 
 
-import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -78,6 +78,7 @@ Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst de
 - Änderungen werden 90 Tage aufbewahrt. Ein älterer Cursor antwortet mit 410 cursor_expired; starte einen kompletten Download ohne Cursor.
 - Ein Anfrage-Body über 64 KB antwortet mit 413.
 - Früher Zugang: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden.
+- Neue Apps: {APP_REGISTRATIONS_PER_WINDOW} pro Entwickler-Konto in {APP_REGISTRATION_WINDOW_DAYS} Tagen, gelöschte Apps mitgezählt.
 - Jede Antwort trägt Boardsesh-Request-Id und RateLimit-Header. Ein 429 trägt Retry-After in Sekunden.
 
 ## Fehler [#errors]

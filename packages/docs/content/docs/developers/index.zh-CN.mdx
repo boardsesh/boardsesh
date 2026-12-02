@@ -4,7 +4,7 @@ description: "攀岩者授权后，训练规划工具、日志应用或你自己
 ---
 
 
-import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -78,6 +78,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - 变化保留 90 天。更旧的游标返回 410 cursor_expired，请不带游标重新完整下载。
 - 请求正文超过 64 KB 时返回 413。
 - 早期访问：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。
+- 新应用：每个开发者账号在任意 {APP_REGISTRATION_WINDOW_DAYS} 天内最多注册 {APP_REGISTRATIONS_PER_WINDOW} 个应用，已删除的应用也计入。
 - 每个响应都包含 Boardsesh-Request-Id 和 RateLimit 请求头。429 响应包含以秒计的 Retry-After。
 
 ## 错误 [#errors]

@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { executeFirstRow } from '@boardsesh/db/client';
+import { communityRoles } from '@boardsesh/db/schema';
 import { oauthAppPolicy, oauthClient, partnerAppSuspensionAudit } from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
 import {
@@ -35,6 +36,8 @@ let adminId: string;
 
 beforeAll(async () => {
   adminId = await createUser('admin');
+  // Moderation acts only for an account with the global admin role.
+  await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
 });
 
 type ModerationInput = { clientId: string; reason: string; apply: boolean };
@@ -212,6 +215,10 @@ describe('suspend and unsuspend', () => {
     ).rejects.toMatchObject({ reason: 'account_not_found' });
     await expect(suspendApp(db, { clientId, actorUserId: adminId, reason: '  ', apply: true })).rejects.toMatchObject({
       reason: 'invalid_input',
+    });
+    // An account without the global admin role, the app's own owner included, cannot moderate.
+    await expect(suspendApp(db, { clientId, actorUserId: owner, reason: 'Spam', apply: true })).rejects.toMatchObject({
+      reason: 'actor_not_admin',
     });
     expect((await appState(clientId)).disabled).toBe(false);
   });

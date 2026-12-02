@@ -4,7 +4,7 @@ description: "Lascia che un pianificatore di allenamento, un diario o il tuo scr
 ---
 
 
-import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -78,6 +78,7 @@ Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni ris
 - I cambiamenti restano per 90 giorni. Un cursore più vecchio risponde 410 cursor_expired; avvia un download completo senza cursore.
 - Un corpo della richiesta oltre 64 KB risponde 413.
 - Accesso anticipato: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore.
+- Nuove app: {APP_REGISTRATIONS_PER_WINDOW} per account sviluppatore in {APP_REGISTRATION_WINDOW_DAYS} giorni, app eliminate incluse.
 - Ogni risposta porta Boardsesh-Request-Id e gli header RateLimit. Un 429 porta Retry-After in secondi.
 
 ## Errori [#errors]

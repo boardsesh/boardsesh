@@ -62,14 +62,15 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   // Images reuse only the DNS-pinned network primitive, with no auth/runtime
   // initialization until an authorized tool explicitly requests a fetch.
   'packages/backend/src/mcp/gyms/media.ts': ['../../auth/partner/secure-resource-fetch'],
-  // The developer console's GraphQL operations (F12).
+  // The developer console's GraphQL operations (F12), with the developer ban
+  // lookup, asked before the loader. The `developer-registration` pause lives in
+  // services/ (partner-registration-flag.ts) and reaches nothing in this folder.
   'packages/backend/src/graphql/resolvers/oauth-clients/partner-registration.ts': [
     '../../../auth/partner/developer-access',
     '../../../auth/partner/developer-ban',
     '../../../auth/partner/developer-email',
     '../../../auth/partner/load-authority',
     '../../../auth/partner/mode',
-    '../../../auth/partner/registration-pause',
     '../../../auth/partner/registration-rules',
   ],
   // The admin page's suspend, unsuspend, ban and unban: plain SQL, whatever the mode.
@@ -78,8 +79,8 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   ],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
-  // The ops script: moderation runs the admin page's own functions, and
-  // set-publisher applies registration's own name rules.
+  // The ops script: set-publisher applies registration's own name rules, and
+  // suspend, unsuspend, ban and unban are the moderation service (plain SQL).
   'packages/backend/src/scripts/partner-app-admin.ts': [
     '../auth/partner/moderation',
     '../auth/partner/registration-rules',
@@ -152,13 +153,14 @@ const PARTNER_ENTRY_TARGETS: Readonly<Record<string, readonly string[]>> = {
   'configuration.ts': [],
   'connection.ts': ['./locks', './transaction'],
   'developer-access.ts': [],
-  'developer-ban.ts': [],
+  // Ban lookups and the address digest: plain Drizzle, and the keyring parser for the digest key.
+  'developer-ban.ts': ['./configuration'],
   'developer-change.ts': ['./registration-rules'],
   'developer-email.ts': ['./registration-rules'],
   'locks.ts': [],
   'mode.ts': [],
-  'moderation.ts': ['./developer-change'],
-  'registration-pause.ts': [],
+  // Suspend, unsuspend, ban and unban: plain SQL under the developer's registration lock.
+  'moderation.ts': ['./developer-ban', './developer-change'],
   'registration-rules.ts': [],
   'routes.ts': [],
   'transaction.ts': [],

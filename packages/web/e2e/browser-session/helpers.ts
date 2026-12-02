@@ -175,13 +175,20 @@ export async function postCredentialsLogin(page: Page, account: SeededAccount): 
 }
 
 /**
+ * A plain www page to start a request from. Not /help: since the help pages
+ * moved to Docs (ae900bdc81), www answers /help with a redirect to
+ * docs.boardsesh.com, which the harness's proxy does not serve.
+ */
+const WWW_HOME_PAGE = '/about';
+
+/**
  * Logs `account` in on www from a tab that may already be signed in as
  * someone else, then loads /settings. The login page sends a signed-in
  * browser on to its callback, so a second login in one browser comes from a
  * login form left open in another tab; this sends that form's request.
  */
 export async function signInOverExistingSession(page: Page, account: SeededAccount): Promise<void> {
-  if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}/help`);
+  if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
   expect(await postCredentialsLogin(page, account)).toBe(200);
   // The tab's own guard may already be reloading it for the new account, which aborts a navigation
   // started at the same moment; that reload is the design, so go to /settings once it is done.
@@ -241,7 +248,7 @@ async function openProviderSignIn(page: Page, provider: 'apple' | 'google', call
       .getByRole('button', { name: provider === 'apple' ? 'Continue with Apple' : 'Continue with Google' })
       .click();
   } else {
-    if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}/help`);
+    if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
     const authorizationUrl = await page.evaluate(
       async ({ provider, callbackUrl }) => {
         const include = { credentials: 'include' as const, cache: 'no-store' as const };

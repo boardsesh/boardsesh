@@ -28,7 +28,7 @@ import { findPartnerApiPrincipal } from '../auth/partner/bearer';
 import { PARTNER_APP_REGISTRATIONS_PER_WINDOW } from '../auth/partner/registration-rules';
 import { startFakePosthogFlags, type FakePosthogFlags } from './helpers/fake-posthog-flags';
 import { webSessionBearer } from './helpers/partner-launch-harness';
-import { PARTNER_REGISTRATION_FLAG } from '../auth/partner/registration-pause';
+import { PARTNER_REGISTRATION_FLAG } from '../services/partner-registration-flag';
 import {
   __resetPartnerRegistrationDeploymentForTests,
   oauthClientMutations,

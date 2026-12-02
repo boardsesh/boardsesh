@@ -224,6 +224,7 @@
     "sending": "Envoi…",
     "sent": "Consulte ta boîte de réception. Le lien expire dans 30 minutes.",
     "failed": "L’e-mail n’a pas pu être envoyé. Attends une minute, puis réessaie.",
+    "registrationPaused": "L'inscription de nouveaux développeurs est en pause pour le moment, l'e-mail de confirmation ne peut donc pas être envoyé. Réessaie plus tard.",
     "confirmDescription": "Confirme uniquement si tu as demandé cet e-mail pour le compte actuellement connecté.",
     "signInHelp": "Connecte-toi dans un nouvel onglet, puis reviens ici. Utilise le compte qui a demandé cet e-mail.",
     "signIn": "Se connecter",

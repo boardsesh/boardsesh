@@ -11,17 +11,28 @@ import { users } from './users';
 /**
  * A developer-level ban, one row per ban. A ban in force has no `lifted_at`;
  * lifting it fills `lifted_at`, `lifted_by` and `lift_reason` and keeps the row,
- * so the history stays. At most one ban per account is in force at a time. The
- * actors are plain ids with no foreign key, so a ban's record outlives the admin
- * who made it; the banned account's own deletion takes its rows with it.
+ * so the history stays. At most one ban per account is in force at a time.
+ *
+ * No foreign keys, like the audit tables: the row outlives the admin who made
+ * it and the banned account itself. Deleting the account must not lift the
+ * ban, so `email_digest` keeps a keyed digest of the account's normalized
+ * address (`pb1.<keyring version>.<hex>`, HMAC under a key derived from
+ * `PARTNER_OAUTH_SECRETS`; never the address) and a new account with the same
+ * address is refused while the ban is in force (`auth/partner/developer-ban.ts`).
+ *
+ * With no foreign key to `users`, the account-email audit
+ * (`auth/email-audit/evidence.ts`) never sees a ban as a referencing row, so it
+ * never counts as the banned account's own data: a ban is something another
+ * person did to the account, like a granted community role. The app rows below
+ * (`partner_app_registrations`) keep their key and count as own data: the
+ * developer registered those apps.
  */
 export const partnerDeveloperBans = pgTable(
   'partner_developer_bans',
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    emailDigest: text('email_digest'),
     reason: text('reason').notNull(),
     bannedBy: text('banned_by').notNull(),
     bannedAt: timestamp('banned_at', { withTimezone: true }).defaultNow().notNull(),
@@ -34,6 +45,9 @@ export const partnerDeveloperBans = pgTable(
       .on(table.userId)
       .where(sql`${table.liftedAt} IS NULL`),
     index('partner_developer_bans_user_history_idx').on(table.userId, table.bannedAt),
+    index('partner_developer_bans_email_in_force_idx')
+      .on(table.emailDigest)
+      .where(sql`${table.liftedAt} IS NULL`),
     check(
       'partner_developer_bans_lift_complete',
       sql`(${table.liftedAt} IS NULL) = (${table.liftedBy} IS NULL) AND (${table.liftedAt} IS NULL) = (${table.liftReason} IS NULL)`,

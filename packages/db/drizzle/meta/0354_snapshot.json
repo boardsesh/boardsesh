@@ -1,5 +1,5 @@
 {
-  "id": "823e7807-dcbf-4834-934f-542d1fc40816",
+  "id": "6d93731f-edb4-45b8-a43e-398612be14af",
   "prevId": "538b911f-929f-4739-9380-4c7fdb76733b",
   "version": "7",
   "dialect": "postgresql",
@@ -8137,6 +8137,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "email_digest": {
+          "name": "email_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -8212,23 +8218,25 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "partner_developer_bans_email_in_force_idx": {
+          "name": "partner_developer_bans_email_in_force_idx",
+          "columns": [
+            {
+              "expression": "email_digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"partner_developer_bans\".\"lifted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
-      "foreignKeys": {
-        "partner_developer_bans_user_id_users_id_fk": {
-          "name": "partner_developer_bans_user_id_users_id_fk",
-          "tableFrom": "partner_developer_bans",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

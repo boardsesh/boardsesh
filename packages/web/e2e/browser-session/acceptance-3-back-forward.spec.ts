@@ -17,10 +17,12 @@ import { expect, test } from './fixtures';
  *
  * - Back/forward cache, `chromium-bfcache` only (WebKit under Playwright never
  *   restores a page, bfcache.spec.ts: a real-Safari check for the owner). On
- *   the production build no signed-in page is restorable: www serves a
- *   signed-in /help and /settings `no-store` (run 44325488834:
- *   `response-cache-control-no-store`), so Chromium keeps neither, and the
- *   spec asserts that reason and that back loads B. `next dev` sends no such
+ *   the production build no signed-in page is restorable: www serves every
+ *   page under the ApplicationDocument layout `no-store` (run 44325488834:
+ *   `response-cache-control-no-store`), so Chromium keeps neither /privacy nor
+ *   /settings. The page was /help until the help pages moved to Docs, and www
+ *   now redirects /help off-site. The spec asserts that reason and that back
+ *   loads B. `next dev` sends no such
  *   header, so there the page is restored with `persisted: true`, re-reads the
  *   session and is replaced (`session-provider.tsx`'s `pageshow` listener).
  * - Router Cache: A's /settings left by a client-side navigation and returned
@@ -66,7 +68,7 @@ async function backAfterSwitch(page: Page, other: Page, path: string, a: SeededA
   return { restored, reasons, sessionReads };
 }
 
-test('back/forward cache: a signed-in /help of A is never kept by the production build, and under next dev is replaced as B', async ({
+test('back/forward cache: a signed-in /privacy of A is never kept by the production build, and under next dev is replaced as B', async ({
   context,
   freshAccount,
   stack,
@@ -78,13 +80,13 @@ test('back/forward cache: a signed-in /help of A is never kept by the production
   const accountB = freshAccount();
   const page = await context.newPage();
   const other = await context.newPage();
-  const back = await backAfterSwitch(page, other, '/help', freshAccount(), accountB);
-  testInfo.annotations.push({ type: 'bfcache', description: `/help restored=${back.restored}` });
+  const back = await backAfterSwitch(page, other, '/privacy', freshAccount(), accountB);
+  testInfo.annotations.push({ type: 'bfcache', description: `/privacy restored=${back.restored}` });
   if (stack.wwwMode === 'production') {
     expect(back.restored, 'no signed-in page is restorable on the production build').toBe(false);
     expect(back.reasons).toContain('response-cache-control-no-store');
   } else {
-    expect(back.restored, `/help was restored (notRestoredReasons ${back.reasons})`).toBe(true);
+    expect(back.restored, `/privacy was restored (notRestoredReasons ${back.reasons})`).toBe(true);
     await expect.poll(() => back.sessionReads.length, { timeout: 30_000 }).toBeGreaterThan(0);
   }
   await expect.poll(() => isSameDocument(page), { timeout: 60_000 }).toBe(false);
@@ -128,10 +130,11 @@ test('Router Cache: a client-side back to A’s /settings after the switch does 
   await pageA.goto(`${WWW_ORIGIN}/settings`);
   await expect(pageA.getByRole('heading', { name: 'Settings' })).toBeVisible({ timeout: 60_000 });
   await markDocument(pageA);
-  // Stay inside ApplicationDocument: the marketing home intentionally starts a new document.
+  // Stay inside ApplicationDocument: the marketing home intentionally starts a new document,
+  // and the help links now leave www for Docs. The footer's privacy link is a client-side one.
   // This soft navigation leaves A's settings in the Router Cache for the back navigation.
-  await pageA.locator('a[href="/help"]').first().click();
-  await pageA.waitForURL(`${WWW_ORIGIN}/help`);
+  await pageA.locator('a[href="/privacy"]').first().click();
+  await pageA.waitForURL(`${WWW_ORIGIN}/privacy`);
   expect(await isSameDocument(pageA), 'the link was a client-side navigation').toBe(true);
 
   const pageB = await context.newPage();

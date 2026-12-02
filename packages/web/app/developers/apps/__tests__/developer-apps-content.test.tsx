@@ -171,7 +171,7 @@ describe('DeveloperAppsContent', () => {
     });
     renderConsole();
     fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation email' }));
-    expect(await screen.findByText(/New app registration is paused for now/)).toBeTruthy();
+    expect(await screen.findByText(/New developer sign-up is paused for now/)).toBeTruthy();
     expect(screen.queryByText('The email could not be sent. Wait one minute, then try again.')).toBeNull();
   });
 

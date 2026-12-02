@@ -4,7 +4,7 @@ description: "Let a training planner, a logbook or your own script read a climbe
 ---
 
 
-import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -78,6 +78,7 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 - Changes are kept for 90 days. An older cursor answers 410 cursor_expired; start a full download without a cursor.
 - A request body over 64 KB answers 413.
 - Early access: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours.
+- New apps: {APP_REGISTRATIONS_PER_WINDOW} per developer account in any {APP_REGISTRATION_WINDOW_DAYS} days, deleted apps included.
 - Every response carries Boardsesh-Request-Id and RateLimit headers. A 429 carries Retry-After in seconds.
 
 ## Errors [#errors]
