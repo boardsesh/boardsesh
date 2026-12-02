@@ -976,6 +976,7 @@
     }
   },
   "frontDoor": {
+    "loading": "正在加载…",
     "breadcrumb": {
       "aria": "面包屑导航",
       "home": "Boardsesh",

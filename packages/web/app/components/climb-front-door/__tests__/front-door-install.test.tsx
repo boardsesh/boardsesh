@@ -127,8 +127,10 @@ async function renderClimbPage(tree: HandoffTree, climb = CLIMB): Promise<string
     angle: 40,
     canonicalAngle: 40,
     angleStats: [],
-    similarClimbs: { status: 'loaded', items: [] },
-    betaLinks: { status: 'loaded', items: [] },
+    relatedContent: Promise.resolve({
+      similarClimbs: { status: 'loaded', items: [] },
+      betaLinks: { status: 'loaded', items: [] },
+    }),
     handoffPath: HANDOFF_PATHS[tree],
     tree,
   });
@@ -378,8 +380,10 @@ describe('a cached front door', () => {
         angle: 40,
         canonicalAngle: 40,
         angleStats: [],
-        similarClimbs: { status: 'loaded', items: [] },
-        betaLinks: { status: 'loaded', items: [] },
+        relatedContent: Promise.resolve({
+          similarClimbs: { status: 'loaded', items: [] },
+          betaLinks: { status: 'loaded', items: [] },
+        }),
         handoffPath: HANDOFF_PATHS['config-tuple'],
         tree: 'config-tuple',
       }),
@@ -407,8 +411,10 @@ describe('a cached front door', () => {
           angle: 40,
           canonicalAngle: 40,
           angleStats: [],
-          similarClimbs: { status: 'loaded', items: [] },
-          betaLinks: { status: 'loaded', items: [] },
+          relatedContent: Promise.resolve({
+            similarClimbs: { status: 'loaded', items: [] },
+            betaLinks: { status: 'loaded', items: [] },
+          }),
           handoffPath: HANDOFF_PATHS['config-tuple'],
           tree: 'config-tuple',
         }),
