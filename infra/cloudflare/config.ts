@@ -17,6 +17,12 @@ import {
   AUTOMATION_SIGNATURE_TOKENS,
   BLOCKED_CRAWLER_TOKENS,
   CRAWLER_ALLOW_TOKENS,
+  CLAUDE_SEARCH_CRAWLER_TOKEN,
+  CLAUDE_SEARCH_BOARD_PATH_PREFIXES,
+  CLAUDE_SEARCH_SETTER_PATHS,
+  CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
+  CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS,
+  CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES,
 } from '../../packages/web/app/lib/crawler-policy';
 
 // Declarative desired-state for the Cloudflare-managed boardsesh.com zone. This
@@ -857,6 +863,40 @@ export function buildUserAgentExpression(tokens: readonly string[]): string {
 }
 
 /**
+ * Group exact prefixes by length to stay under the Free-plan 4096-character
+ * expression cap. substring(..., 0, length) is exactly starts_with(prefix),
+ * while one set per length avoids repeating a function for every locale/root.
+ */
+function buildExactPathPrefixesExpression(prefixes: readonly string[]): string {
+  const prefixesByLength = new Map<number, string[]>();
+  for (const prefix of prefixes) {
+    const sameLength = prefixesByLength.get(prefix.length) ?? [];
+    sameLength.push(prefix);
+    prefixesByLength.set(prefix.length, sameLength);
+  }
+  return [...prefixesByLength]
+    .map(
+      ([length, matchingPrefixes]) =>
+        `substring(http.request.uri.path, 0, ${length}) in {${matchingPrefixes.map((prefix) => `"${prefix}"`).join(' ')}}`,
+    )
+    .join(' or ');
+}
+
+const claudeSearchTokenExpression = `lower(http.user_agent) contains "${CLAUDE_SEARCH_CRAWLER_TOKEN}"`;
+export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
+  `((http.request.uri.path in {${CLAUDE_SEARCH_SETTER_PATHS.map((path) => `"${path}"`).join(' ')}})` +
+  ` or (${buildExactPathPrefixesExpression(CLAUDE_SEARCH_SETTER_PATH_PREFIXES)})` +
+  ` or ((${buildExactPathPrefixesExpression(CLAUDE_SEARCH_BOARD_PATH_PREFIXES)}) and (` +
+  [
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.map((segment) => `http.request.uri.path contains "${segment}"`),
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.map((suffix) => `ends_with(http.request.uri.path, "${suffix}")`),
+  ].join(' or ') +
+  ')))';
+export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${claudeSearchTokenExpression}` +
+  ` and ${CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
+
+/**
  * Scoped to GET on purpose.
  *
  * The allow rule's action is `skip` with `ruleset: 'current'`, so an agent that
@@ -876,10 +916,12 @@ export function buildUserAgentExpression(tokens: readonly string[]): string {
  * read, but nothing in this ruleset blocks them today, so widening the skip
  * would buy nothing.
  */
+// Claude reaches the scoped block instead of skipping it. Permitted Claude
+// paths fall through; its token is exempted from automation default-deny below.
 export const CRAWLER_ALLOW_EXPRESSION = `(http.request.method eq "GET" and (${buildUserAgentExpression(
   CRAWLER_ALLOW_TOKENS,
-)}))`;
-export const CRAWLER_BLOCK_EXPRESSION = buildUserAgentExpression(CRAWLER_BLOCK_TOKENS);
+)}) and not (${claudeSearchTokenExpression}))`;
+export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}`;
 
 /**
  * Bot Preference Sync's training rule catches PerplexityBot even while Search
@@ -907,7 +949,8 @@ export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET
  * generic signature (`bot`, `crawler`, `curl/` … see AUTOMATION_SIGNATURE_TOKENS
  * in crawler-policy.ts) is blocked unless the agent is on CRAWLER_ALLOW_TOKENS.
  *
- * The "unless" is not in this expression. It is rule order: the allow rule runs
+ * Claude search is explicitly exempt here: its path-scoped block runs first.
+ * The other agents' "unless" is rule order: the allow rule runs
  * first and its action is `skip` over the current ruleset, so an allow-listed
  * agent never reaches this rule. Both are GET-only, so the exemption covers
  * exactly what this rule can block. Repeating the allow tokens here as
@@ -934,6 +977,7 @@ export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET
 export const AUTOMATION_DEFAULT_DENY_EXPRESSION =
   `((http.host eq "${WWW_HOSTNAME}" or http.host eq "${WS_HOSTNAME}")` +
   ` and http.request.method eq "GET"` +
+  ` and not (${claudeSearchTokenExpression})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATHS.map((path) => `http.request.uri.path eq "${path}"`).join(' or ')})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES.map(
     (pathPrefix) => `starts_with(http.request.uri.path, "${pathPrefix}")`,
@@ -1038,7 +1082,8 @@ export const CLIMB_VIEW_RATE_LIMIT_EXPRESSION = CLIMB_VIEW_SURFACE_EXPRESSION;
 export const BOARD_CONTENT_CHALLENGE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
   ` and (ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
-  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"))`;
+  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"))` +
+  ` and not (http.request.method eq "GET" and ${claudeSearchTokenExpression})`;
 
 /**
  * The apex, and only the apex. `http.host` is the request's Host header, so this
