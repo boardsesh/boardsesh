@@ -6,6 +6,7 @@ import { discoverPlaylists, playlistCreators } from './discover';
 import { searchPlaylists } from './search';
 import { myPinnedPlaylists } from './pinned';
 import { smartPlaylist, mySmartPlaylistCounts } from './smart-playlists';
+import { newBenchmarksForMe } from './new-benchmarks';
 
 export const playlistQueries = {
   userPlaylists,
@@ -21,4 +22,5 @@ export const playlistQueries = {
   myPinnedPlaylists,
   smartPlaylist,
   mySmartPlaylistCounts,
+  newBenchmarksForMe,
 };

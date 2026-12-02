@@ -53,6 +53,7 @@ import { releaseContextTypeDefs } from './release-context';
 import { cncPacksTypeDefs } from './cnc-packs';
 import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
 import { directoryReportsTypeDefs } from './directory-reports';
+import { newBenchmarksTypeDefs } from './new-benchmarks';
 
 export const typeDefs = [
   offlineWriteDeliveryTypeDefs,
@@ -112,4 +113,5 @@ export const typeDefs = [
   appWorkoutsTypeDefs,
   connectedAppsTypeDefs,
   directoryReportsTypeDefs,
+  newBenchmarksTypeDefs,
 ];

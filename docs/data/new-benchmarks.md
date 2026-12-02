@@ -189,6 +189,43 @@ that fits the size is not shown. Discover's input carries no hold sets, so sets
 still trim only when the playlist is opened, and the grade band stays the
 whole layout's.
 
+## The Home shelf query: `newBenchmarksForMe`
+
+`newBenchmarksForMe(boardUuid: ID, perBoard: Int = 12): [NewBenchmarkShelf!]!`
+(`packages/backend/src/graphql/resolvers/playlists/queries/new-benchmarks.ts`)
+answers the Home shelf. Anonymous callers get `[]`.
+
+- **Boards:** the ones the caller owns plus the ones they follow and can still
+  open (`myBoardsMembershipCondition`, the `myBoards` rule), not deleted, never
+  a spray wall. With `boardUuid`, only that board, and only if it is one of
+  those. Most recently used first.
+- **One shelf per fit.** `fitKey` in `@boardsesh/new-benchmarks`: boards with
+  the same type, layout, size, hold sets (any order) and angle mode share one
+  shelf. Every adjustable board has the same angle mode; a fixed board's mode is
+  its angle. The first board of a fit leads it: its angle orders the climbs and
+  names the playlist.
+- **Candidates:** official marks that are not baseline, not cleared, and dated
+  in the last 30 days, on listed, published, unhidden climbs of the board's
+  layout that fit its size and sets (`playlistBoardScopeConditions`, the rule a
+  playlist uses when you open it). A fixed-angle board only gets marks at its
+  own angle.
+- **Cache:** the candidates of a fit are the same for every climber, so they are
+  cached in Redis under `new-benchmarks:v1:{window}:{fitKey}`. The window turns
+  over at 07:00 UTC, an hour after the nightly run starts, and the TTL ends with
+  it. A run's new marks therefore reach Home by 07:00 UTC at the latest.
+- **Per climber, live:** climbs they sent (flash or send) at that angle drop
+  off, the rule "At your level" uses. The rest are ordered by
+  `rankNewBenchmarks`: top V −1 to +1 first, then the rest of the "At your
+  level" band (top V −3 to +1, `resolveUserMaxVGrade`), then climbs outside it,
+  nearest first. Inside each group the board's own angle first, then newest,
+  then most ascents. With no graded sends: own angle, newest, most ascents. The
+  grade orders the shelf and never removes a climb from it.
+- **Fields:** `totalNew` counts every unsent candidate before the `perBoard`
+  cap (1 to 50), `inGradeCount` the ones inside the band. `playlistUuid` is the
+  published `new-benchmarks:{board}:{layout}:{angle}` playlist for the lead
+  board's layout at its angle, or null. `benchmarkTerm` is `verified` on Kilter,
+  `benchmark` elsewhere.
+
 ## Production rollout
 
 Migration `0354_new_benchmark_marks` also adds

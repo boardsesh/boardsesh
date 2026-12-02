@@ -56,6 +56,7 @@
     "@boardsesh/led-controller": "workspace:*",
     "@boardsesh/location-sync": "workspace:*",
     "@boardsesh/moonboard-sync": "workspace:*",
+    "@boardsesh/new-benchmarks": "workspace:*",
     "@boardsesh/offline-sync": "workspace:*",
     "@boardsesh/pr-body": "workspace:*",
     "@boardsesh/privacy": "workspace:*",
