@@ -15,7 +15,7 @@ import type {
 
 const ADMIN_PARTNER_APP_FIELDS = `
   clientId name publisherName ownerUserId ownerName ownerEmail homepageUrl createdAt disabled suspendedAt suspensionReason
-  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName } ownerIsAdmin
+  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress } ownerIsAdmin
   activeConnections newConnectionsLast24Hours maxActiveConnections maxNewConnectionsPerDay
 `;
 
@@ -68,7 +68,8 @@ export const BAN_PARTNER_DEVELOPER = gql`
   mutation BanPartnerDeveloper($input: BanPartnerDeveloperInput!) {
     banPartnerDeveloper(input: $input) {
       changed developerUserId
-      ban { reason bannedAt bannedByUserId bannedByName }
+      ban { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress }
+      liftedBans { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress }
       apps { ${ADMIN_PARTNER_APP_FIELDS} }
     }
   }
@@ -78,7 +79,8 @@ export const UNBAN_PARTNER_DEVELOPER = gql`
   mutation UnbanPartnerDeveloper($input: UnbanPartnerDeveloperInput!) {
     unbanPartnerDeveloper(input: $input) {
       changed developerUserId
-      ban { reason bannedAt bannedByUserId bannedByName }
+      ban { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress }
+      liftedBans { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress }
       apps { ${ADMIN_PARTNER_APP_FIELDS} }
     }
   }

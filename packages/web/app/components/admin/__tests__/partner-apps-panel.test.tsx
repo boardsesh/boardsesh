@@ -60,6 +60,8 @@ const ban = {
   bannedAt: '2026-12-03T08:00:00.000Z',
   bannedByUserId: 'admin',
   bannedByName: 'Ana Admin',
+  bannedUserId: 'developer',
+  matchedByAddress: false,
 };
 const directory = { adminPartnerApps: { apps: [app], totalCount: 1, hasMore: false } };
 
@@ -221,6 +223,7 @@ describe('suspending and banning from the directory', () => {
           changed: true,
           developerUserId: 'developer',
           ban,
+          liftedBans: [],
           apps: [
             { ...suspendedApp, suspensionReason: 'Spam apps', ownerBan: ban },
             {
@@ -238,6 +241,7 @@ describe('suspending and banning from the directory', () => {
           changed: true,
           developerUserId: 'developer',
           ban: null,
+          liftedBans: [ban],
           apps: [
             { ...suspendedApp, suspensionReason: 'Spam apps' },
             { ...suspendedApp, clientId: 'app-other', name: 'Hang Timer', suspensionReason: 'Spam apps' },
@@ -281,6 +285,40 @@ describe('suspending and banning from the directory', () => {
     for (const button of screen.getAllByRole('button', { name: 'Unsuspend app' })) {
       expect(button.hasAttribute('disabled')).toBe(false);
     }
+  });
+
+  it("lifts a deleted account's ban from the row of the account that now has its address", async () => {
+    const carriedOver = { ...ban, bannedUserId: 'deleted-developer', matchedByAddress: true };
+    const bannedRow = { ...suspendedApp, suspensionReason: 'Spam apps', ownerBan: carriedOver };
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [bannedRow], totalCount: 1, hasMore: false } }),
+      UNBAN: () => ({
+        unbanPartnerDeveloper: {
+          changed: true,
+          developerUserId: 'developer',
+          ban: null,
+          liftedBans: [carriedOver],
+          apps: [{ ...bannedRow, ownerBan: null }],
+        },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    expect(screen.getByText('Developer banned')).toBeTruthy();
+    expect(screen.getByText('Made against an earlier account with this address. You can lift it here.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unban developer' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'New account, appeal upheld' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unban developer' }));
+    await waitFor(() =>
+      expect(requestsFor('UNBAN')).toEqual([
+        { input: { developerUserId: 'developer', reason: 'New account, appeal upheld' } },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByText('Developer banned')).toBeNull());
+    expect(screen.queryByText(/Made against an earlier account/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Unsuspend app' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('explains a refused unsuspend when the developer was banned in the meantime', async () => {

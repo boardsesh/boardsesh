@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import {
@@ -19,6 +19,7 @@ import type {
   AdminPartnerDeveloperModerationResult,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
+import { partnerBanEmailDigestCandidates, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
 import { requireRecentSignIn } from '../../../auth/partner/developer-change';
 import { PartnerRegistrationError } from '../../../auth/partner/registration-rules';
 import {
@@ -29,6 +30,7 @@ import {
   unbanPartnerDeveloper,
   unsuspendPartnerApp,
   type PartnerAppAdminReport,
+  type PartnerLiftedBan,
   type PartnerModerationRefusal,
 } from '../../../auth/partner/moderation';
 import { db } from '../../../db/client';
@@ -43,7 +45,7 @@ import { RateLimitError } from '../../../utils/rate-limiter';
 import { checkRateLimitRedis } from '../../../utils/redis-rate-limiter';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
-import { readDirectoryApps } from './admin-partner-apps';
+import { readBansInForce, readDirectoryApps } from './admin-partner-apps';
 
 /**
  * The global-admin moderation operations behind the admin partner apps page:
@@ -254,29 +256,44 @@ async function appResult(report: PartnerAppAdminReport): Promise<AdminPartnerApp
   return { changed: report.applied, app: app ?? null };
 }
 
+/** The account's current address, or null once it was deleted (a ban outlives the account). */
+async function currentAddress(userId: string): Promise<string | null> {
+  const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
+  return account?.email ?? null;
+}
+
+/** The bans an unban lifted, with the names of the admins who made them. */
+async function presentLiftedBans(liftedBans: readonly PartnerLiftedBan[]): Promise<AdminPartnerDeveloperBan[]> {
+  if (liftedBans.length === 0) return [];
+  const adminIds = [...new Set(liftedBans.map((ban) => ban.bannedBy))];
+  const admins = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, adminIds));
+  const names = new Map(admins.map((admin) => [admin.id, admin.name]));
+  return liftedBans.map((ban) => ({
+    reason: ban.reason,
+    bannedAt: ban.bannedAt,
+    bannedByUserId: ban.bannedBy,
+    bannedByName: names.get(ban.bannedBy) ?? null,
+    bannedUserId: ban.userId,
+    matchedByAddress: ban.matchedBy === 'address',
+  }));
+}
+
+/**
+ * The developer's apps and the ban in force on them after a ban or unban, read
+ * the way the listing reads them: by account, or by the account's address.
+ * An unban by a deleted account's id has no apps and no address.
+ */
 async function developerResult(
   developerUserId: string,
   changed: boolean,
+  liftedBans: readonly PartnerLiftedBan[] = [],
 ): Promise<AdminPartnerDeveloperModerationResult> {
-  const apps = await readDirectoryApps(
-    db,
-    or(eq(oauthAppPolicy.ownerUserId, developerUserId), eq(oauthClient.userId, developerUserId)),
-  );
-  return { changed, developerUserId, ban: await readBanInForce(developerUserId), apps };
-}
-
-async function readBanInForce(developerUserId: string): Promise<AdminPartnerDeveloperBan | null> {
-  const [ban] = await db
-    .select({
-      reason: partnerDeveloperBans.reason,
-      bannedAt: partnerDeveloperBans.bannedAt,
-      bannedByUserId: partnerDeveloperBans.bannedBy,
-      bannedByName: users.name,
-    })
-    .from(partnerDeveloperBans)
-    .leftJoin(users, eq(users.id, partnerDeveloperBans.bannedBy))
-    .where(and(eq(partnerDeveloperBans.userId, developerUserId), isNull(partnerDeveloperBans.liftedAt)));
-  return ban ? { ...ban, bannedAt: ban.bannedAt.toISOString() } : null;
+  const [apps, bans, lifted] = await Promise.all([
+    readDirectoryApps(db, or(eq(oauthAppPolicy.ownerUserId, developerUserId), eq(oauthClient.userId, developerUserId))),
+    currentAddress(developerUserId).then((email) => readBansInForce(db, [{ userId: developerUserId, email }])),
+    presentLiftedBans(liftedBans),
+  ]);
+  return { changed, developerUserId, ban: bans.get(developerUserId) ?? null, liftedBans: lifted, apps };
 }
 
 /** The app's owner: its policy row's, else the registration's. */
@@ -312,6 +329,27 @@ function historyEntry(
   } satisfies HistoryEntry;
 }
 
+/**
+ * The owner's bans, lifted ones included: those made against the account and,
+ * like the console's ban check, those whose address digest matches its current
+ * address (a deleted account's ban that carried over to this one).
+ */
+async function ownerBans(ownerUserId: string) {
+  const email = await currentAddress(ownerUserId);
+  const keyring = partnerBanKeyringFromEnvironment();
+  const digests = email && keyring && keyring.length > 0 ? partnerBanEmailDigestCandidates(email, keyring) : [];
+  return db
+    .select()
+    .from(partnerDeveloperBans)
+    .where(
+      digests.length > 0
+        ? or(eq(partnerDeveloperBans.userId, ownerUserId), inArray(partnerDeveloperBans.emailDigest, digests))
+        : eq(partnerDeveloperBans.userId, ownerUserId),
+    )
+    .orderBy(desc(partnerDeveloperBans.bannedAt), desc(partnerDeveloperBans.id))
+    .limit(HISTORY_LIMIT);
+}
+
 async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryEntry[]> {
   const ownerUserId = await appOwner(clientId);
   const [suspensions, limitChanges, bans] = await Promise.all([
@@ -327,14 +365,7 @@ async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryE
       .where(eq(partnerAppCapAudit.clientId, clientId))
       .orderBy(desc(partnerAppCapAudit.createdAt), desc(partnerAppCapAudit.id))
       .limit(HISTORY_LIMIT),
-    ownerUserId
-      ? db
-          .select()
-          .from(partnerDeveloperBans)
-          .where(eq(partnerDeveloperBans.userId, ownerUserId))
-          .orderBy(desc(partnerDeveloperBans.bannedAt), desc(partnerDeveloperBans.id))
-          .limit(HISTORY_LIMIT)
-      : Promise.resolve([]),
+    ownerUserId ? ownerBans(ownerUserId) : Promise.resolve([]),
   ]);
 
   const entries: HistoryEntry[] = [
@@ -490,9 +521,11 @@ export const adminPartnerModerationMutations = {
     await requireAdmin(ctx);
     await applyRateLimit(ctx, 10, 'unbanPartnerDeveloper');
     const { developerUserId, reason } = validateInput(UnbanPartnerDeveloperInputSchema, input, 'input');
+    // The id may be a deleted account's (its ban outlives it) or a new account's
+    // whose address matches a ban in force; the service lifts every such ban.
     const report = await moderate(() =>
       unbanPartnerDeveloper(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
     );
-    return developerResult(developerUserId, report.applied);
+    return developerResult(developerUserId, report.applied, report.liftedBans);
   },
 };

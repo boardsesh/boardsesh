@@ -3,6 +3,8 @@ export interface AdminPartnerDeveloperBan {
   bannedAt: string;
   bannedByUserId: string;
   bannedByName: string | null;
+  bannedUserId: string;
+  matchedByAddress: boolean;
 }
 
 export interface AdminPartnerApp {
@@ -74,6 +76,7 @@ export interface AdminPartnerDeveloperModerationResult {
   changed: boolean;
   developerUserId: string;
   ban: AdminPartnerDeveloperBan | null;
+  liftedBans: AdminPartnerDeveloperBan[];
   apps: AdminPartnerApp[];
 }
 

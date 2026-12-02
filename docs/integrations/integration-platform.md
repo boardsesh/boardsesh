@@ -1818,6 +1818,22 @@ Unsuspend app and says to unban first), `FORBIDDEN` with `ACTOR_NOT_ADMIN` or
 backend without `PARTNER_OAUTH_SECRETS`), and `SERVICE_UNAVAILABLE` with no
 reason when the 5 s lock or 30 s statement timeout runs out.
 
+A ban outlives the account it was made against, and covers any account whose
+address matches it (the console's `isPartnerDeveloperBanned`). The page reads
+bans the same way: the directory's `ownerBan` is the ban in force made against
+the owner or, failing that, one whose address digest matches the owner's current
+address (`matchedByAddress`, with `bannedUserId` naming the account the ban was
+made against), and the app's Moderation history lists both kinds. Such a row
+shows Developer banned with "Made against an earlier account with this
+address", and its Unban developer lifts the carried-over ban: the service finds
+it by the row's account address and lifts it. The mutation's `liftedBans` lists
+every ban it lifted, each with `bannedUserId` and `matchedByAddress`. A deleted
+account's ban with no listed account behind it (the usual case: the console
+refuses a banned address, so the new account registers no apps) has no row on
+the page; lift it with the command line's `unban --user-id <deleted id>`, or the
+`unbanPartnerDeveloper` mutation with that id. Without `PARTNER_OAUTH_SECRETS`
+the page, like the console, matches bans by account only.
+
 `suspendPartnerApp` takes any `oauth_client` id, not only the apps the page
 lists. A client the directory does not list, such as a client-metadata
 registration from the hosted gym tools (no owner, no policy row), is suspended
@@ -1870,8 +1886,7 @@ time), which outlives the app. `ban` and `unban` are in
 [Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer).
 The four moderation commands are functions in `auth/partner/moderation.ts`
 (`suspendPartnerApp`, `unsuspendPartnerApp`, `banPartnerDeveloper`,
-`unbanPartnerDeveloper`). The admin page, a later PR, will call the same
-functions.
+`unbanPartnerDeveloper`), and the admin page calls the same functions.
 `revoke-user` calls `public.partner_revoke_user()`, the function the password
 trigger calls, and reports the rows before and after. `set-publisher` sets the
 "Made by" name under registration's rules, for an app registered before the column

@@ -674,6 +674,7 @@
     "reason": "原因：{{reason}}",
     "suspendedBy": "由 {{name}} 于 {{date}} 停用",
     "bannedBy": "由 {{name}} 于 {{date}} 封禁",
+    "bannedByAddress": "针对使用此邮箱的旧账号作出。你可以在这里解除封禁。",
     "unknownAdmin": "一位管理员",
     "suspendAction": "停用应用",
     "unsuspendAction": "恢复应用",

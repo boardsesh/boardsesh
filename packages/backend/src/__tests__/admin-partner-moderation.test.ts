@@ -484,6 +484,57 @@ describe('banning and unbanning a developer', () => {
     expect(sendModerationEmail).not.toHaveBeenCalled();
   });
 
+  it("shows a deleted account's ban on a listed account with the same address, and lifts it from that row", async () => {
+    const { developerId } = await developerWithConnectedApp();
+    const [{ email }] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
+    await ban(developerId);
+    // The banned developer deletes the account; the ban outlives it.
+    await db.delete(users).where(eq(users.id, developerId));
+    // A developer with an app whose account now has that address.
+    const { developerId: returning, app } = await developerWithConnectedApp();
+    await db.update(users).set({ email }).where(eq(users.id, returning));
+
+    const listed = await adminPartnerAppQueries.adminPartnerApps(null, { input: { query: app.clientId } }, admin);
+    expect(listed.apps[0].ownerBan).toMatchObject({
+      reason: 'Spam apps',
+      bannedUserId: developerId,
+      bannedByUserId: admin.userId,
+      matchedByAddress: true,
+    });
+    const before = await adminPartnerModerationQueries.adminPartnerAppHistory(null, { clientId: app.clientId }, admin);
+    expect(before.map((entry) => entry.action)).toEqual(['DEVELOPER_BANNED']);
+
+    // Unban from the new account's row: the service finds the ban by address.
+    const lifted = await unban(returning);
+    expect(lifted).toMatchObject({
+      changed: true,
+      developerUserId: returning,
+      ban: null,
+      liftedBans: [{ bannedUserId: developerId, matchedByAddress: true, reason: 'Spam apps', bannedByName: adminName }],
+      apps: [{ clientId: app.clientId, ownerBan: null }],
+    });
+    const [row] = await db.select().from(partnerDeveloperBans).where(eq(partnerDeveloperBans.userId, developerId));
+    expect(row).toMatchObject({ liftedBy: admin.userId, liftReason: 'Appeal upheld' });
+    const after = await adminPartnerModerationQueries.adminPartnerAppHistory(null, { clientId: app.clientId }, admin);
+    expect(after.map((entry) => [entry.action, entry.actorUserId])).toEqual([
+      ['DEVELOPER_UNBANNED', admin.userId],
+      ['DEVELOPER_BANNED', admin.userId],
+    ]);
+    expect((await unban(returning)).changed).toBe(false);
+  });
+
+  it("lifts a deleted account's ban by that account's id, with no apps left to show", async () => {
+    const { developerId } = await developerWithConnectedApp();
+    await ban(developerId);
+    await db.delete(users).where(eq(users.id, developerId));
+    await expect(unban(developerId)).resolves.toMatchObject({
+      changed: true,
+      ban: null,
+      apps: [],
+      liftedBans: [{ bannedUserId: developerId, matchedByAddress: false, reason: 'Spam apps' }],
+    });
+  });
+
   it('answers NOT_FOUND for an account that does not exist', async () => {
     await expect(ban(`missing-${randomUUID()}`)).rejects.toMatchObject({
       extensions: { code: 'NOT_FOUND', reason: 'ACCOUNT_NOT_FOUND' },

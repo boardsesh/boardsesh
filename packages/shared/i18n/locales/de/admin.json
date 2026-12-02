@@ -674,6 +674,7 @@
     "reason": "Grund: {{reason}}",
     "suspendedBy": "Gesperrt von {{name}} am {{date}}",
     "bannedBy": "Ausgeschlossen von {{name}} am {{date}}",
+    "bannedByAddress": "Gegen ein früheres Konto mit dieser Adresse verhängt. Du kannst ihn hier aufheben.",
     "unknownAdmin": "einem Admin",
     "suspendAction": "App sperren",
     "unsuspendAction": "Sperre aufheben",

@@ -197,6 +197,11 @@ function PartnerAppRow({
                     date: new Date(app.ownerBan.bannedAt).toLocaleString(),
                   })}
                 </Typography>
+                {app.ownerBan.matchedByAddress && (
+                  <Typography variant="caption" color="text.secondary">
+                    {t('partnerApps.bannedByAddress')}
+                  </Typography>
+                )}
               </>
             )}
             {/* A global admin cannot be banned (the server refuses too): their apps are Boardsesh's own. */}

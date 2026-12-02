@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import {
@@ -17,6 +17,7 @@ import type {
   AdminPartnerDeveloperBan,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
+import { partnerBanEmailDigestCandidates, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
 import { db } from '../../../db/client';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
@@ -92,11 +93,37 @@ function suspendedBy(database: DirectoryDatabase, clientIds: string[]) {
 }
 
 /** The ban in force on each owner that has one: at most one per account (a partial unique index). */
-async function bansInForce(database: DirectoryDatabase, ownerIds: string[]) {
-  if (ownerIds.length === 0) return new Map<string, AdminPartnerDeveloperBan>();
+/** An account to look bans up for: its id and its current address, when it still exists. */
+export interface BanOwner {
+  userId: string;
+  email: string | null;
+}
+
+/**
+ * The ban in force on each owner that has one, the way the developer console
+ * decides (`isPartnerDeveloperBanned`): a ban made against the account, or one
+ * whose address digest matches the account's current address, which is how a
+ * ban outlives a deleted account and covers a new account with that address. A
+ * ban against the account itself wins over an address match. Without the
+ * partner keyring only bans made against the account are found.
+ */
+export async function readBansInForce(
+  database: DirectoryDatabase,
+  owners: readonly BanOwner[],
+): Promise<Map<string, AdminPartnerDeveloperBan>> {
+  if (owners.length === 0) return new Map();
+  const keyring = partnerBanKeyringFromEnvironment();
+  const ownerByDigest = new Map<string, string>();
+  for (const owner of owners) {
+    if (!keyring || keyring.length === 0 || !owner.email) continue;
+    for (const digest of partnerBanEmailDigestCandidates(owner.email, keyring)) ownerByDigest.set(digest, owner.userId);
+  }
+  const ownerIds = owners.map((owner) => owner.userId);
+  const digests = [...ownerByDigest.keys()];
   const rows = await database
     .select({
-      userId: partnerDeveloperBans.userId,
+      bannedUserId: partnerDeveloperBans.userId,
+      emailDigest: partnerDeveloperBans.emailDigest,
       reason: partnerDeveloperBans.reason,
       bannedAt: partnerDeveloperBans.bannedAt,
       bannedByUserId: partnerDeveloperBans.bannedBy,
@@ -104,10 +131,23 @@ async function bansInForce(database: DirectoryDatabase, ownerIds: string[]) {
     })
     .from(partnerDeveloperBans)
     .leftJoin(users, eq(users.id, partnerDeveloperBans.bannedBy))
-    .where(and(inArray(partnerDeveloperBans.userId, ownerIds), isNull(partnerDeveloperBans.liftedAt)));
-  return new Map(
-    rows.map(({ userId, bannedAt, ...ban }) => [userId, { ...ban, bannedAt: bannedAt.toISOString() }] as const),
-  );
+    .where(
+      and(
+        isNull(partnerDeveloperBans.liftedAt),
+        digests.length > 0
+          ? or(inArray(partnerDeveloperBans.userId, ownerIds), inArray(partnerDeveloperBans.emailDigest, digests))
+          : inArray(partnerDeveloperBans.userId, ownerIds),
+      ),
+    )
+    .orderBy(asc(partnerDeveloperBans.id));
+  const bans = new Map<string, AdminPartnerDeveloperBan>();
+  for (const { emailDigest, bannedAt, ...row } of rows) {
+    const byAccount = ownerIds.includes(row.bannedUserId);
+    const ownerId = byAccount ? row.bannedUserId : emailDigest ? ownerByDigest.get(emailDigest) : undefined;
+    if (!ownerId || (bans.get(ownerId) && !byAccount)) continue;
+    bans.set(ownerId, { ...row, bannedAt: bannedAt.toISOString(), matchedByAddress: !byAccount });
+  }
+  return bans;
 }
 
 /**
@@ -160,7 +200,13 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
       )
       .groupBy(oauthConnections.clientId),
     suspendedBy(database, suspendedIds),
-    bansInForce(database, ownerIds),
+    readBansInForce(
+      database,
+      ownerIds.map((userId) => ({
+        userId,
+        email: rows.find((app) => app.ownerUserId === userId)?.ownerEmail ?? null,
+      })),
+    ),
     globalAdmins(database, ownerIds),
   ]);
   const activeByClient = new Map(activeCounts.map((row) => [row.clientId, row.connections]));

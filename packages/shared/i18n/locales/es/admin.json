@@ -674,6 +674,7 @@
     "reason": "Motivo: {{reason}}",
     "suspendedBy": "Suspendida por {{name}} el {{date}}",
     "bannedBy": "Vetado por {{name}} el {{date}}",
+    "bannedByAddress": "Se aplicó a una cuenta anterior con esta dirección. Puedes levantarlo aquí.",
     "unknownAdmin": "un administrador",
     "suspendAction": "Suspender app",
     "unsuspendAction": "Reactivar app",

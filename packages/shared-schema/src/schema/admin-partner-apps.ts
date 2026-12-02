@@ -1,10 +1,14 @@
 export const adminPartnerAppsTypeDefs = /* GraphQL */ `
-  "The ban in force on a partner developer's account."
+  "A partner developer ban: the one in force on an account, or one an unban lifted."
   type AdminPartnerDeveloperBan {
     reason: String!
     bannedAt: String!
     bannedByUserId: ID!
     bannedByName: String
+    "The account the ban was made against, which may since have been deleted."
+    bannedUserId: ID!
+    "The ban was made against another account with this account's address (a deleted account's ban that carries over)."
+    matchedByAddress: Boolean!
   }
 
   "Global-admin app directory. Never contains client credentials or connected climber identities."
@@ -76,6 +80,8 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     developerUserId: ID!
     "The ban in force after the change, or null once lifted."
     ban: AdminPartnerDeveloperBan
+    "Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban."
+    liftedBans: [AdminPartnerDeveloperBan!]!
     "The developer's apps in the directory, after the change."
     apps: [AdminPartnerApp!]!
   }

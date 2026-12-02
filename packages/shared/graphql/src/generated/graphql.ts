@@ -334,12 +334,16 @@ export type AdminPartnerAppsInput = {
   query?: InputMaybe<Scalars['String']['input']>;
 };
 
-/** The ban in force on a partner developer's account. */
+/** A partner developer ban: the one in force on an account, or one an unban lifted. */
 export type AdminPartnerDeveloperBan = {
   __typename?: 'AdminPartnerDeveloperBan';
   bannedAt: Scalars['String']['output'];
   bannedByName?: Maybe<Scalars['String']['output']>;
   bannedByUserId: Scalars['ID']['output'];
+  /** The account the ban was made against, which may since have been deleted. */
+  bannedUserId: Scalars['ID']['output'];
+  /** The ban was made against another account with this account's address (a deleted account's ban that carries over). */
+  matchedByAddress: Scalars['Boolean']['output'];
   reason: Scalars['String']['output'];
 };
 
@@ -352,6 +356,8 @@ export type AdminPartnerDeveloperModerationResult = {
   /** False when there was nothing to do. */
   changed: Scalars['Boolean']['output'];
   developerUserId: Scalars['ID']['output'];
+  /** Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban. */
+  liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
 /** Result of fetching the authenticated user's playlists, paginated. */
