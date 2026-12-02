@@ -668,7 +668,78 @@
     "previous": "上一页",
     "next": "下一页",
     "active": "有效",
-    "suspended": "已停用"
+    "boardseshApp": "Boardsesh 应用",
+    "suspended": "已停用",
+    "banned": "开发者已被封禁",
+    "reason": "原因：{{reason}}",
+    "suspendedBy": "由 {{name}} 于 {{date}} 停用",
+    "bannedBy": "由 {{name}} 于 {{date}} 封禁",
+    "bannedByAddress": "针对使用此邮箱的旧账号作出。你可以在这里解除封禁。",
+    "unknownAdmin": "一位管理员",
+    "suspendAction": "停用应用",
+    "unsuspendAction": "恢复应用",
+    "banAction": "封禁开发者",
+    "unbanAction": "解除封禁",
+    "unsuspendNeedsUnban": "请先解除对开发者的封禁，再恢复此应用。",
+    "signInAgainBody": "停用应用或封禁开发者需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
+    "moderation": {
+      "suspend": {
+        "title": "停用 {{name}}？",
+        "body": "应用会立即无法获取令牌，API 会拒绝它现有的令牌，攀岩者也无法再连接它。它的连接会保留，恢复后即可继续使用。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "开发者会在应用卡片上看到这段原因，它也会记入审计日志。",
+        "confirm": "停用应用",
+        "done": "{{name}} 已停用。"
+      },
+      "unsuspend": {
+        "title": "恢复 {{name}}？",
+        "body": "应用可以重新获取令牌，之前连接过它的攀岩者会恢复连接。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "只记入审计日志。",
+        "confirm": "恢复应用",
+        "done": "{{name}} 已恢复。"
+      },
+      "ban": {
+        "title": "封禁 {{name}}？",
+        "body": "此账号将无法使用开发者管理台，它的所有应用都会被停用。此人的 Boardsesh 账号其他功能不受影响。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "会随封禁记录保存，并作为每个被停用应用的原因显示。",
+        "confirm": "封禁开发者",
+        "done": "{{name}} 已被封禁，其应用均已停用。"
+      },
+      "unban": {
+        "title": "解除对 {{name}} 的封禁？",
+        "body": "此账号可以重新使用开发者管理台。它的应用仍保持停用，需要你逐个恢复。不会发送邮件。",
+        "reasonHelp": "只随封禁记录保存。",
+        "confirm": "解除封禁",
+        "done": "{{name}} 可以重新使用开发者管理台，其应用仍处于停用状态。"
+      },
+      "reason": "原因",
+      "confirmName": "输入 {{name}} 以确认",
+      "confirmNameHelp": "这是 Boardsesh 自己的应用。停用后，所有使用它的攀岩者都会受影响。",
+      "message": "给开发者的留言（可选）",
+      "messageHelp": "会加到邮件里。原因不会通过邮件发送。",
+      "cancel": "取消",
+      "unchanged": "没有变化：已经是这个状态。",
+      "errors": {
+        "notFound": "该应用或账号已不存在，请刷新页面。",
+        "invalid": "请检查原因：1 到 500 个字符。留言最多 1000 个字符。",
+        "generic": "无法保存，请重试。",
+        "developerBanned": "该开发者已被封禁。请先解除封禁，再恢复应用。",
+        "rateLimited": "操作过于频繁，请等一分钟后重试。",
+        "targetIsAdmin": "无法封禁管理员。请先移除管理员角色。"
+      }
+    },
+    "history": {
+      "title": "管理记录",
+      "titleFor": "{{name}} 的管理记录",
+      "loading": "正在加载记录",
+      "loadError": "无法加载记录。",
+      "empty": "暂无停用、封禁或上限修改记录。",
+      "suspended": "由 {{actor}} 停用",
+      "unsuspended": "由 {{actor}} 恢复",
+      "developerBanned": "开发者由 {{actor}} 封禁",
+      "developerUnbanned": "由 {{actor}} 解除封禁",
+      "limitsChanged": "由 {{actor}} 修改上限：活跃 {{previousActive}} → {{active}}，每 24 小时新增 {{previousDaily}} → {{daily}}",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "训练板和岩馆报告",

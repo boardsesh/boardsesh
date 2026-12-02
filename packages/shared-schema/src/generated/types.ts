@@ -277,11 +277,19 @@ export type AdminPartnerApp = {
   maxNewConnectionsPerDay: Scalars['Int']['output'];
   name?: Maybe<Scalars['String']['output']>;
   newConnectionsLast24Hours: Scalars['Int']['output'];
+  /** The ban in force on the owner's account, or null. */
+  ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
+  ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
   ownerUserId: Scalars['ID']['output'];
   publisherName?: Maybe<Scalars['String']['output']>;
   suspendedAt?: Maybe<Scalars['String']['output']>;
+  suspendedByName?: Maybe<Scalars['String']['output']>;
+  /** The admin who suspended the app most recently, while it is suspended. */
+  suspendedByUserId?: Maybe<Scalars['ID']['output']>;
+  /** Shown to the developer on the app's card in the developer console. */
   suspensionReason?: Maybe<Scalars['String']['output']>;
 };
 
@@ -292,10 +300,67 @@ export type AdminPartnerAppConnection = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type AdminPartnerAppHistoryAction =
+  | 'DEVELOPER_BANNED'
+  | 'DEVELOPER_UNBANNED'
+  | 'LIMITS_CHANGED'
+  | 'SUSPENDED'
+  | 'UNSUSPENDED';
+
+/** One moderation record for an app: its suspensions, its limit changes and its owner's bans. */
+export type AdminPartnerAppHistoryEntry = {
+  __typename?: 'AdminPartnerAppHistoryEntry';
+  action: AdminPartnerAppHistoryAction;
+  actorName?: Maybe<Scalars['String']['output']>;
+  actorUserId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  maxActiveConnections?: Maybe<Scalars['Int']['output']>;
+  maxNewConnectionsPerDay?: Maybe<Scalars['Int']['output']>;
+  previousMaxActiveConnections?: Maybe<Scalars['Int']['output']>;
+  previousMaxNewConnectionsPerDay?: Maybe<Scalars['Int']['output']>;
+  /** Null for a limit change. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminPartnerAppModerationResult = {
+  __typename?: 'AdminPartnerAppModerationResult';
+  /** Null only for an app outside the directory, one with no policy row. */
+  app?: Maybe<AdminPartnerApp>;
+  /** False when the app was already in the requested state. */
+  changed: Scalars['Boolean']['output'];
+};
+
 export type AdminPartnerAppsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
   query?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A partner developer ban: the one in force on an account, or one an unban lifted. */
+export type AdminPartnerDeveloperBan = {
+  __typename?: 'AdminPartnerDeveloperBan';
+  bannedAt: Scalars['String']['output'];
+  bannedByName?: Maybe<Scalars['String']['output']>;
+  bannedByUserId: Scalars['ID']['output'];
+  /** The account the ban was made against, which may since have been deleted. */
+  bannedUserId: Scalars['ID']['output'];
+  /** The ban was made against another account with this account's address (a deleted account's ban that carries over). */
+  matchedByAddress: Scalars['Boolean']['output'];
+  reason: Scalars['String']['output'];
+};
+
+export type AdminPartnerDeveloperModerationResult = {
+  __typename?: 'AdminPartnerDeveloperModerationResult';
+  /** The developer's apps in the directory, after the change. */
+  apps: Array<AdminPartnerApp>;
+  /** The ban in force after the change, or null once lifted. */
+  ban?: Maybe<AdminPartnerDeveloperBan>;
+  /** False when there was nothing to do. */
+  changed: Scalars['Boolean']['output'];
+  developerUserId: Scalars['ID']['output'];
+  /** Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban. */
+  liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
 /** Result of fetching the authenticated user's playlists, paginated. */
@@ -746,6 +811,14 @@ export type AutoApprovedGymClaimsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type BanPartnerDeveloperInput = {
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  developerUserId: Scalars['ID']['input'];
+  /** Kept with the ban and written as the suspension reason of each app it suspends. */
+  reason: Scalars['String']['input'];
 };
 
 /**
@@ -5714,6 +5787,7 @@ export type Mutation = {
    */
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
+  banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   cancelFollowRequest: Scalars['Boolean']['output'];
   /** Take back your own waiting request. True when one was waiting. */
   cancelResourceAccessRequest: Scalars['Boolean']['output'];
@@ -6499,6 +6573,7 @@ export type Mutation = {
   submitQaVerdict: QaVerdict;
   /** Subscribe to new climbs for a board type and layout. */
   subscribeNewClimbs: Scalars['Boolean']['output'];
+  suspendPartnerApp: AdminPartnerAppModerationResult;
   /**
    * Export an ended session to an external platform. Idempotent: returns the
    * existing export when the session was already uploaded (e.g. by auto-sync).
@@ -6511,6 +6586,7 @@ export type Mutation = {
    * Returns new favorite state.
    */
   toggleFavorite: ToggleFavoriteResult;
+  unbanPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   /**
    * Put back the setup a climber's change replaced. For global admins, the
    * board's creator (not for a synced board) and the owner and admins of the
@@ -6549,6 +6625,7 @@ export type Mutation = {
   unregisterNotificationDevice: Scalars['Boolean']['output'];
   /** Unsubscribe from new climbs for a board type and layout. */
   unsubscribeNewClimbs: Scalars['Boolean']['output'];
+  unsuspendPartnerApp: AdminPartnerAppModerationResult;
   updateAppFeedbackStatus: AppFeedbackReport;
   /** Update a board's metadata. */
   updateBoard: UserBoard;
@@ -6694,6 +6771,11 @@ export type MutationAttachBoardToGymArgs = {
 export type MutationAuthorizeControllerForSessionArgs = {
   controllerId: Scalars['ID']['input'];
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationBanPartnerDeveloperArgs = {
+  input: BanPartnerDeveloperInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7527,6 +7609,11 @@ export type MutationSubscribeNewClimbsArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSuspendPartnerAppArgs = {
+  input: SuspendPartnerAppInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSyncSessionToIntegrationArgs = {
   provider: IntegrationProvider;
   sessionId: Scalars['ID']['input'];
@@ -7540,6 +7627,11 @@ export type MutationTestPartnerWebhookArgs = {
 /** Root mutation type for all write operations. */
 export type MutationToggleFavoriteArgs = {
   input: ToggleFavoriteInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnbanPartnerDeveloperArgs = {
+  input: UnbanPartnerDeveloperInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7596,6 +7688,11 @@ export type MutationUnregisterNotificationDeviceArgs = {
 /** Root mutation type for all write operations. */
 export type MutationUnsubscribeNewClimbsArgs = {
   input: NewClimbSubscriptionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnsuspendPartnerAppArgs = {
+  input: UnsuspendPartnerAppInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8855,6 +8952,8 @@ export type Query = {
   adminCncOrders: CncOrderConnection;
   /** The admin queue. Global admins only. status defaults to escalated. */
   adminDirectoryReports: DirectoryReportConnection;
+  /** Newest first, at most 50 records. */
+  adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
@@ -9906,6 +10005,11 @@ export type QueryAdminDirectoryReportsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   status?: InputMaybe<DirectoryReportStatus>;
   targetKind?: InputMaybe<DirectoryReportTargetKind>;
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminPartnerAppHistoryArgs = {
+  clientId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14135,6 +14239,14 @@ export type SubscriptionSessionUpdatesArgs = {
   sessionId: Scalars['ID']['input'];
 };
 
+export type SuspendPartnerAppInput = {
+  clientId: Scalars['ID']['input'];
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  /** Shown to the developer on the app's card and kept in the audit. */
+  reason: Scalars['String']['input'];
+};
+
 /** Rows needed by ordinary sync or to complete an imported public snapshot. */
 export type SyncAudience = 'ALL' | 'SNAPSHOT_SUPPLEMENTAL';
 
@@ -14332,6 +14444,12 @@ export type ToggleFavoriteResult = {
   favorited: Scalars['Boolean']['output'];
 };
 
+export type UnbanPartnerDeveloperInput = {
+  developerUserId: Scalars['ID']['input'];
+  /** Kept with the ban only. */
+  reason: Scalars['String']['input'];
+};
+
 /** Paginated unified search results. */
 export type UnifiedSearchConnection = {
   __typename?: 'UnifiedSearchConnection';
@@ -14354,6 +14472,14 @@ export type UnifiedSearchResult = {
   setter?: Maybe<SetterSearchResult>;
   /** Boardsesh user profile (if result is a registered user) */
   user?: Maybe<PublicUserProfile>;
+};
+
+export type UnsuspendPartnerAppInput = {
+  clientId: Scalars['ID']['input'];
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  /** Kept in the audit only. */
+  reason: Scalars['String']['input'];
 };
 
 /**
@@ -15257,7 +15383,12 @@ export type ResolversTypes = ResolversObject<{
   AdminBoardsInput: AdminBoardsInput;
   AdminPartnerApp: ResolverTypeWrapper<AdminPartnerApp>;
   AdminPartnerAppConnection: ResolverTypeWrapper<AdminPartnerAppConnection>;
+  AdminPartnerAppHistoryAction: AdminPartnerAppHistoryAction;
+  AdminPartnerAppHistoryEntry: ResolverTypeWrapper<AdminPartnerAppHistoryEntry>;
+  AdminPartnerAppModerationResult: ResolverTypeWrapper<AdminPartnerAppModerationResult>;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
+  AdminPartnerDeveloperBan: ResolverTypeWrapper<AdminPartnerDeveloperBan>;
+  AdminPartnerDeveloperModerationResult: ResolverTypeWrapper<AdminPartnerDeveloperModerationResult>;
   AllUserPlaylistsResult: ResolverTypeWrapper<AllUserPlaylistsResult>;
   AnalyticsConsent: ResolverTypeWrapper<AnalyticsConsent>;
   Angle: ResolverTypeWrapper<Angle>;
@@ -15290,6 +15421,7 @@ export type ResolversTypes = ResolversObject<{
   AuroraCredential: ResolverTypeWrapper<AuroraCredential>;
   AuroraCredentialStatus: ResolverTypeWrapper<AuroraCredentialStatus>;
   AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
+  BanPartnerDeveloperInput: BanPartnerDeveloperInput;
   BetaLink: ResolverTypeWrapper<BetaLink>;
   BetaLinkPreview: ResolverTypeWrapper<BetaLinkPreview>;
   BoardCandidate: ResolverTypeWrapper<BoardCandidate>;
@@ -15898,6 +16030,7 @@ export type ResolversTypes = ResolversObject<{
   SubmitAppFeedbackInput: SubmitAppFeedbackInput;
   SubmitQaVerdictInput: SubmitQaVerdictInput;
   Subscription: ResolverTypeWrapper<{}>;
+  SuspendPartnerAppInput: SuspendPartnerAppInput;
   SyncAudience: SyncAudience;
   SyncClimbDocuments: ResolverTypeWrapper<SyncClimbDocuments>;
   SyncCursor: ResolverTypeWrapper<SyncCursor>;
@@ -15914,8 +16047,10 @@ export type ResolversTypes = ResolversObject<{
   TimePeriod: TimePeriod;
   ToggleFavoriteInput: ToggleFavoriteInput;
   ToggleFavoriteResult: ResolverTypeWrapper<ToggleFavoriteResult>;
+  UnbanPartnerDeveloperInput: UnbanPartnerDeveloperInput;
   UnifiedSearchConnection: ResolverTypeWrapper<UnifiedSearchConnection>;
   UnifiedSearchResult: ResolverTypeWrapper<UnifiedSearchResult>;
+  UnsuspendPartnerAppInput: UnsuspendPartnerAppInput;
   UpdateAppFeedbackStatusInput: UpdateAppFeedbackStatusInput;
   UpdateBoardInput: UpdateBoardInput;
   UpdateClimbInput: UpdateClimbInput;
@@ -15982,7 +16117,11 @@ export type ResolversParentTypes = ResolversObject<{
   AdminBoardsInput: AdminBoardsInput;
   AdminPartnerApp: AdminPartnerApp;
   AdminPartnerAppConnection: AdminPartnerAppConnection;
+  AdminPartnerAppHistoryEntry: AdminPartnerAppHistoryEntry;
+  AdminPartnerAppModerationResult: AdminPartnerAppModerationResult;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
+  AdminPartnerDeveloperBan: AdminPartnerDeveloperBan;
+  AdminPartnerDeveloperModerationResult: AdminPartnerDeveloperModerationResult;
   AllUserPlaylistsResult: AllUserPlaylistsResult;
   AnalyticsConsent: AnalyticsConsent;
   Angle: Angle;
@@ -16010,6 +16149,7 @@ export type ResolversParentTypes = ResolversObject<{
   AuroraCredential: AuroraCredential;
   AuroraCredentialStatus: AuroraCredentialStatus;
   AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
+  BanPartnerDeveloperInput: BanPartnerDeveloperInput;
   BetaLink: BetaLink;
   BetaLinkPreview: BetaLinkPreview;
   BoardCandidate: BoardCandidate;
@@ -16529,6 +16669,7 @@ export type ResolversParentTypes = ResolversObject<{
   SubmitAppFeedbackInput: SubmitAppFeedbackInput;
   SubmitQaVerdictInput: SubmitQaVerdictInput;
   Subscription: {};
+  SuspendPartnerAppInput: SuspendPartnerAppInput;
   SyncClimbDocuments: SyncClimbDocuments;
   SyncCursor: SyncCursor;
   SyncCursorInput: SyncCursorInput;
@@ -16541,8 +16682,10 @@ export type ResolversParentTypes = ResolversObject<{
   TickReportingTimeInput: TickReportingTimeInput;
   ToggleFavoriteInput: ToggleFavoriteInput;
   ToggleFavoriteResult: ToggleFavoriteResult;
+  UnbanPartnerDeveloperInput: UnbanPartnerDeveloperInput;
   UnifiedSearchConnection: UnifiedSearchConnection;
   UnifiedSearchResult: UnifiedSearchResult;
+  UnsuspendPartnerAppInput: UnsuspendPartnerAppInput;
   UpdateAppFeedbackStatusInput: UpdateAppFeedbackStatusInput;
   UpdateBoardInput: UpdateBoardInput;
   UpdateClimbInput: UpdateClimbInput;
@@ -16734,11 +16877,15 @@ export type AdminPartnerAppResolvers<
   maxNewConnectionsPerDay?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   newConnectionsLast24Hours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ownerBan?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
   ownerEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ownerIsAdmin?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   ownerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   publisherName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   suspendedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  suspendedByName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  suspendedByUserId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   suspensionReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -16751,6 +16898,61 @@ export type AdminPartnerAppConnectionResolvers<
   apps?: Resolver<Array<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerAppHistoryEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerAppHistoryEntry'] =
+    ResolversParentTypes['AdminPartnerAppHistoryEntry'],
+> = ResolversObject<{
+  action?: Resolver<ResolversTypes['AdminPartnerAppHistoryAction'], ParentType, ContextType>;
+  actorName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  actorUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  maxActiveConnections?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  maxNewConnectionsPerDay?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  previousMaxActiveConnections?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  previousMaxNewConnectionsPerDay?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerAppModerationResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerAppModerationResult'] =
+    ResolversParentTypes['AdminPartnerAppModerationResult'],
+> = ResolversObject<{
+  app?: Resolver<Maybe<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperBanResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperBan'] =
+    ResolversParentTypes['AdminPartnerDeveloperBan'],
+> = ResolversObject<{
+  bannedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  bannedByName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  bannedByUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  bannedUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  matchedByAddress?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperModerationResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperModerationResult'] =
+    ResolversParentTypes['AdminPartnerDeveloperModerationResult'],
+> = ResolversObject<{
+  apps?: Resolver<Array<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  ban?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  developerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  liftedBans?: Resolver<Array<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -19732,6 +19934,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationAuthorizeControllerForSessionArgs, 'controllerId' | 'sessionId'>
   >;
+  banPartnerDeveloper?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationBanPartnerDeveloperArgs, 'input'>
+  >;
   cancelFollowRequest?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -20644,6 +20852,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSubscribeNewClimbsArgs, 'input'>
   >;
+  suspendPartnerApp?: Resolver<
+    ResolversTypes['AdminPartnerAppModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSuspendPartnerAppArgs, 'input'>
+  >;
   syncSessionToIntegration?: Resolver<
     ResolversTypes['IntegrationExportResult'],
     ParentType,
@@ -20661,6 +20875,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationToggleFavoriteArgs, 'input'>
+  >;
+  unbanPartnerDeveloper?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnbanPartnerDeveloperArgs, 'input'>
   >;
   undoBoardSetupChange?: Resolver<
     ResolversTypes['UserBoard'],
@@ -20727,6 +20947,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationUnsubscribeNewClimbsArgs, 'input'>
+  >;
+  unsuspendPartnerApp?: Resolver<
+    ResolversTypes['AdminPartnerAppModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnsuspendPartnerAppArgs, 'input'>
   >;
   updateAppFeedbackStatus?: Resolver<
     ResolversTypes['AppFeedbackReport'],
@@ -21525,6 +21751,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     Partial<QueryAdminDirectoryReportsArgs>
+  >;
+  adminPartnerAppHistory?: Resolver<
+    Array<ResolversTypes['AdminPartnerAppHistoryEntry']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminPartnerAppHistoryArgs, 'clientId'>
   >;
   adminPartnerApps?: Resolver<
     ResolversTypes['AdminPartnerAppConnection'],
@@ -24518,6 +24750,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AdminBoardConnection?: AdminBoardConnectionResolvers<ContextType>;
   AdminPartnerApp?: AdminPartnerAppResolvers<ContextType>;
   AdminPartnerAppConnection?: AdminPartnerAppConnectionResolvers<ContextType>;
+  AdminPartnerAppHistoryEntry?: AdminPartnerAppHistoryEntryResolvers<ContextType>;
+  AdminPartnerAppModerationResult?: AdminPartnerAppModerationResultResolvers<ContextType>;
+  AdminPartnerDeveloperBan?: AdminPartnerDeveloperBanResolvers<ContextType>;
+  AdminPartnerDeveloperModerationResult?: AdminPartnerDeveloperModerationResultResolvers<ContextType>;
   AllUserPlaylistsResult?: AllUserPlaylistsResultResolvers<ContextType>;
   AnalyticsConsent?: AnalyticsConsentResolvers<ContextType>;
   Angle?: AngleResolvers<ContextType>;

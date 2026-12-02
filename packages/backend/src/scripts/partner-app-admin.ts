@@ -33,8 +33,9 @@
  *              publishers were recorded, or one whose publisher must be
  *              corrected. Works on a suspended app too.
  *
- * suspend, unsuspend, ban and unban are `auth/partner/moderation.ts`; the admin
- * page will call the same functions.
+ * suspend, unsuspend, ban and unban are `auth/partner/moderation.ts`, the same
+ * functions the admin page (/admin/partner-apps) calls. The page is the primary
+ * path and emails the developer; this command line is the fallback and does not.
  *
  * Connects with DATABASE_URL. partner_revoke_user is SECURITY INVOKER, so the
  * login needs UPDATE on users (it locks the climber's row FOR NO KEY UPDATE) and

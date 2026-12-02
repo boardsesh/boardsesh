@@ -1,9 +1,23 @@
-import { and, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
-import { oauthAppPolicy, oauthClient, oauthConnections, users } from '@boardsesh/db/schema/auth';
-import { partnerAppCapAudit } from '@boardsesh/db/schema/app';
-import type { AdminPartnerApp, AdminPartnerAppConnection, ConnectionContext } from '@boardsesh/shared-schema';
+import {
+  oauthAppPolicy,
+  oauthClient,
+  oauthConnections,
+  partnerAppSuspensionAudit,
+  partnerDeveloperBans,
+  users,
+} from '@boardsesh/db/schema/auth';
+import { communityRoles, partnerAppCapAudit } from '@boardsesh/db/schema/app';
+import { rolesGrantAdmin } from '@boardsesh/community-roles';
+import type {
+  AdminPartnerApp,
+  AdminPartnerAppConnection,
+  AdminPartnerDeveloperBan,
+  ConnectionContext,
+} from '@boardsesh/shared-schema';
+import { partnerBanEmailDigestCandidates, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
 import { db } from '../../../db/client';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
@@ -33,7 +47,7 @@ export const UpdatePartnerAppLimitsInputSchema = z.object({
   maxNewConnectionsPerDay: connectionCap,
 });
 
-type DirectoryDatabase = Pick<typeof db, 'select'>;
+export type DirectoryDatabase = Pick<typeof db, 'select' | 'selectDistinctOn'>;
 
 function appSelection(database: DirectoryDatabase) {
   return database
@@ -59,13 +73,111 @@ function appSelection(database: DirectoryDatabase) {
 
 type AppRow = Awaited<ReturnType<typeof appSelection>>[number];
 
+/** The latest suspension's admin for each suspended app, one row per app. */
+function suspendedBy(database: DirectoryDatabase, clientIds: string[]) {
+  if (clientIds.length === 0) return Promise.resolve([]);
+  return database
+    .selectDistinctOn([partnerAppSuspensionAudit.clientId], {
+      clientId: partnerAppSuspensionAudit.clientId,
+      actorUserId: partnerAppSuspensionAudit.actorUserId,
+      actorName: users.name,
+    })
+    .from(partnerAppSuspensionAudit)
+    .leftJoin(users, eq(users.id, partnerAppSuspensionAudit.actorUserId))
+    .where(and(inArray(partnerAppSuspensionAudit.clientId, clientIds), eq(partnerAppSuspensionAudit.action, 'suspend')))
+    .orderBy(
+      partnerAppSuspensionAudit.clientId,
+      desc(partnerAppSuspensionAudit.createdAt),
+      desc(partnerAppSuspensionAudit.id),
+    );
+}
+
+/** The ban in force on each owner that has one: at most one per account (a partial unique index). */
+/** An account to look bans up for: its id and its current address, when it still exists. */
+export interface BanOwner {
+  userId: string;
+  email: string | null;
+}
+
+/**
+ * The ban in force on each owner that has one, the way the developer console
+ * decides (`isPartnerDeveloperBanned`): a ban made against the account, or one
+ * whose address digest matches the account's current address, which is how a
+ * ban outlives a deleted account and covers a new account with that address. A
+ * ban against the account itself wins over an address match. Without the
+ * partner keyring only bans made against the account are found.
+ */
+export async function readBansInForce(
+  database: DirectoryDatabase,
+  owners: readonly BanOwner[],
+): Promise<Map<string, AdminPartnerDeveloperBan>> {
+  if (owners.length === 0) return new Map();
+  const keyring = partnerBanKeyringFromEnvironment();
+  const ownerByDigest = new Map<string, string>();
+  for (const owner of owners) {
+    if (!keyring || keyring.length === 0 || !owner.email) continue;
+    for (const digest of partnerBanEmailDigestCandidates(owner.email, keyring)) ownerByDigest.set(digest, owner.userId);
+  }
+  const ownerIds = owners.map((owner) => owner.userId);
+  const digests = [...ownerByDigest.keys()];
+  const rows = await database
+    .select({
+      bannedUserId: partnerDeveloperBans.userId,
+      emailDigest: partnerDeveloperBans.emailDigest,
+      reason: partnerDeveloperBans.reason,
+      bannedAt: partnerDeveloperBans.bannedAt,
+      bannedByUserId: partnerDeveloperBans.bannedBy,
+      bannedByName: users.name,
+    })
+    .from(partnerDeveloperBans)
+    .leftJoin(users, eq(users.id, partnerDeveloperBans.bannedBy))
+    .where(
+      and(
+        isNull(partnerDeveloperBans.liftedAt),
+        digests.length > 0
+          ? or(inArray(partnerDeveloperBans.userId, ownerIds), inArray(partnerDeveloperBans.emailDigest, digests))
+          : inArray(partnerDeveloperBans.userId, ownerIds),
+      ),
+    )
+    .orderBy(asc(partnerDeveloperBans.id));
+  const bans = new Map<string, AdminPartnerDeveloperBan>();
+  for (const { emailDigest, bannedAt, ...row } of rows) {
+    const byAccount = ownerIds.includes(row.bannedUserId);
+    const ownerId = byAccount ? row.bannedUserId : emailDigest ? ownerByDigest.get(emailDigest) : undefined;
+    if (!ownerId || (bans.get(ownerId) && !byAccount)) continue;
+    bans.set(ownerId, { ...row, bannedAt: bannedAt.toISOString(), matchedByAddress: !byAccount });
+  }
+  return bans;
+}
+
+/**
+ * The owners holding the global admin role, by the predicate `requireAdmin` uses.
+ * Their apps are Boardsesh's own (the local training MCP is registered by an
+ * admin through the console), which the page labels and will not ban. Only the
+ * yes or no leaves this function, never the roles.
+ */
+async function globalAdmins(database: DirectoryDatabase, ownerIds: string[]): Promise<Set<string>> {
+  if (ownerIds.length === 0) return new Set();
+  const roles = await database
+    .select({ userId: communityRoles.userId, role: communityRoles.role, boardType: communityRoles.boardType })
+    .from(communityRoles)
+    .where(inArray(communityRoles.userId, ownerIds));
+  return new Set(
+    ownerIds.filter((ownerId) => rolesGrantAdmin(roles.filter((candidate) => candidate.userId === ownerId))),
+  );
+}
+
 async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Date): Promise<AdminPartnerApp[]> {
   if (rows.length === 0) return [];
   const appIds = rows.map((app) => app.clientId);
+  const suspendedIds = rows
+    .filter((app) => app.suspendedAt !== null || app.disabled === true)
+    .map((app) => app.clientId);
   // Separate grouped counts avoid multiplying connections by token/grant rows.
   // Approval-only connections have no connectedAt and never count. A revoked
   // connection still counts toward the same rolling-day admission limit.
-  const [activeCounts, recentCounts] = await Promise.all([
+  const ownerIds = [...new Set(rows.map((app) => app.ownerUserId))];
+  const [activeCounts, recentCounts, suspensions, bans, adminOwners] = await Promise.all([
     database
       .select({ clientId: oauthConnections.clientId, connections: count() })
       .from(oauthConnections)
@@ -87,17 +199,48 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
         ),
       )
       .groupBy(oauthConnections.clientId),
+    suspendedBy(database, suspendedIds),
+    readBansInForce(
+      database,
+      ownerIds.map((userId) => ({
+        userId,
+        email: rows.find((app) => app.ownerUserId === userId)?.ownerEmail ?? null,
+      })),
+    ),
+    globalAdmins(database, ownerIds),
   ]);
   const activeByClient = new Map(activeCounts.map((row) => [row.clientId, row.connections]));
   const recentByClient = new Map(recentCounts.map((row) => [row.clientId, row.connections]));
-  return rows.map((app) => ({
-    ...app,
-    createdAt: app.createdAt.toISOString(),
-    disabled: app.disabled === true,
-    suspendedAt: app.suspendedAt?.toISOString() ?? null,
-    activeConnections: activeByClient.get(app.clientId) ?? 0,
-    newConnectionsLast24Hours: recentByClient.get(app.clientId) ?? 0,
-  }));
+  const suspensionByClient = new Map(suspensions.map((row) => [row.clientId, row]));
+  return rows.map((app) => {
+    const suspension = suspensionByClient.get(app.clientId);
+    return {
+      ...app,
+      createdAt: app.createdAt.toISOString(),
+      disabled: app.disabled === true,
+      suspendedAt: app.suspendedAt?.toISOString() ?? null,
+      suspendedByUserId: suspension?.actorUserId ?? null,
+      suspendedByName: suspension?.actorName ?? null,
+      ownerBan: bans.get(app.ownerUserId) ?? null,
+      ownerIsAdmin: adminOwners.has(app.ownerUserId),
+      activeConnections: activeByClient.get(app.clientId) ?? 0,
+      newConnectionsLast24Hours: recentByClient.get(app.clientId) ?? 0,
+    };
+  });
+}
+
+/**
+ * Directory rows matching `condition`, newest first, as the admin page shows
+ * them. The moderation operations return the apps they changed through this.
+ */
+export async function readDirectoryApps(
+  database: DirectoryDatabase,
+  condition: SQL | undefined,
+): Promise<AdminPartnerApp[]> {
+  const rows = await appSelection(database)
+    .where(condition)
+    .orderBy(desc(oauthAppPolicy.createdAt), desc(oauthAppPolicy.clientId));
+  return presentApps(database, rows, new Date());
 }
 
 export const adminPartnerAppQueries = {

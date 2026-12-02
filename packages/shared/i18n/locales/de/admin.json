@@ -668,7 +668,78 @@
     "previous": "Vorherige Seite",
     "next": "Nächste Seite",
     "active": "Aktiv",
-    "suspended": "Gesperrt"
+    "boardseshApp": "Boardsesh-App",
+    "suspended": "Gesperrt",
+    "banned": "Entwickler*in ausgeschlossen",
+    "reason": "Grund: {{reason}}",
+    "suspendedBy": "Gesperrt von {{name}} am {{date}}",
+    "bannedBy": "Ausgeschlossen von {{name}} am {{date}}",
+    "bannedByAddress": "Gegen ein früheres Konto mit dieser Adresse verhängt. Du kannst ihn hier aufheben.",
+    "unknownAdmin": "einem Admin",
+    "suspendAction": "App sperren",
+    "unsuspendAction": "Sperre aufheben",
+    "banAction": "Entwickler*in ausschließen",
+    "unbanAction": "Ausschluss aufheben",
+    "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
+    "signInAgainBody": "Eine App sperren oder Entwickler*innen ausschließen geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
+    "moderation": {
+      "suspend": {
+        "title": "{{name}} sperren?",
+        "body": "Die App bekommt sofort keine Tokens mehr, die API lehnt ihre vorhandenen Tokens ab, und niemand kann sie neu verbinden. Ihre Verbindungen bleiben erhalten, sodass sie nach dem Aufheben der Sperre wieder funktioniert. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Die Entwickler*in sieht das auf der Karte der App. Es wird im Protokoll gespeichert.",
+        "confirm": "App sperren",
+        "done": "{{name}} ist gesperrt."
+      },
+      "unsuspend": {
+        "title": "Sperre für {{name}} aufheben?",
+        "body": "Die App kann wieder Tokens bekommen, und Kletterer*innen, die sie vorher verbunden hatten, sind wieder verbunden. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Wird nur im Protokoll gespeichert.",
+        "confirm": "Sperre aufheben",
+        "done": "{{name}} funktioniert wieder."
+      },
+      "ban": {
+        "title": "{{name}} ausschließen?",
+        "body": "Das Konto kann die Entwicklerkonsole nicht mehr nutzen, und alle seine Apps werden gesperrt. Der Rest des Boardsesh-Kontos funktioniert weiter. Die Entwickler*in bekommt eine E-Mail, wenn ihre Adresse bestätigt ist.",
+        "reasonHelp": "Wird beim Ausschluss gespeichert und als Grund bei jeder gesperrten App angezeigt.",
+        "confirm": "Entwickler*in ausschließen",
+        "done": "{{name}} ist ausgeschlossen, und die Apps sind gesperrt."
+      },
+      "unban": {
+        "title": "Ausschluss von {{name}} aufheben?",
+        "body": "Das Konto kann die Entwicklerkonsole wieder nutzen. Seine Apps bleiben gesperrt, bis du jede einzeln entsperrst. Es wird keine E-Mail verschickt.",
+        "reasonHelp": "Wird nur beim Ausschluss gespeichert.",
+        "confirm": "Ausschluss aufheben",
+        "done": "{{name}} kann die Entwicklerkonsole wieder nutzen. Die Apps sind weiter gesperrt."
+      },
+      "reason": "Grund",
+      "confirmName": "Gib {{name}} zur Bestätigung ein",
+      "confirmNameHelp": "Das ist eine eigene App von Boardsesh. Eine Sperre stoppt sie für alle Kletterer*innen, die sie nutzen.",
+      "message": "Nachricht an die Entwickler*in (optional)",
+      "messageHelp": "Wird in die E-Mail übernommen. Der Grund wird nicht gemailt.",
+      "cancel": "Abbrechen",
+      "unchanged": "Nichts geändert: Der Zustand war schon so.",
+      "errors": {
+        "notFound": "Diese App oder dieses Konto gibt es nicht mehr. Lade die Seite neu.",
+        "invalid": "Prüf den Grund: 1 bis 500 Zeichen. Die Nachricht darf bis zu 1000 Zeichen haben.",
+        "generic": "Das konnte nicht gespeichert werden. Versuch es erneut.",
+        "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App.",
+        "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute und versuch es dann erneut.",
+        "targetIsAdmin": "Admins können nicht ausgeschlossen werden. Entzieh zuerst die Admin-Rolle."
+      }
+    },
+    "history": {
+      "title": "Moderationsverlauf",
+      "titleFor": "Moderationsverlauf für {{name}}",
+      "loading": "Verlauf wird geladen",
+      "loadError": "Der Verlauf konnte nicht geladen werden.",
+      "empty": "Noch keine Sperren, Ausschlüsse oder Limitänderungen.",
+      "suspended": "Gesperrt von {{actor}}",
+      "unsuspended": "Sperre aufgehoben von {{actor}}",
+      "developerBanned": "Entwickler*in ausgeschlossen von {{actor}}",
+      "developerUnbanned": "Ausschluss aufgehoben von {{actor}}",
+      "limitsChanged": "Limits geändert von {{actor}}: {{previousActive}} → {{active}} aktiv, {{previousDaily}} → {{daily}} neu pro 24 Stunden",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "Meldungen zu Boards und Hallen",

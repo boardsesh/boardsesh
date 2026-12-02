@@ -1,3 +1,12 @@
+export interface AdminPartnerDeveloperBan {
+  reason: string;
+  bannedAt: string;
+  bannedByUserId: string;
+  bannedByName: string | null;
+  bannedUserId: string;
+  matchedByAddress: boolean;
+}
+
 export interface AdminPartnerApp {
   clientId: string;
   name: string | null;
@@ -10,6 +19,10 @@ export interface AdminPartnerApp {
   disabled: boolean;
   suspendedAt: string | null;
   suspensionReason: string | null;
+  suspendedByUserId: string | null;
+  suspendedByName: string | null;
+  ownerBan: AdminPartnerDeveloperBan | null;
+  ownerIsAdmin: boolean;
   activeConnections: number;
   newConnectionsLast24Hours: number;
   maxActiveConnections: number;
@@ -32,4 +45,56 @@ export interface UpdatePartnerAppLimitsInput {
   clientId: string;
   maxActiveConnections: number;
   maxNewConnectionsPerDay: number;
+}
+
+export type AdminPartnerAppHistoryAction =
+  | 'SUSPENDED'
+  | 'UNSUSPENDED'
+  | 'LIMITS_CHANGED'
+  | 'DEVELOPER_BANNED'
+  | 'DEVELOPER_UNBANNED';
+
+export interface AdminPartnerAppHistoryEntry {
+  id: string;
+  action: AdminPartnerAppHistoryAction;
+  actorUserId: string;
+  actorName: string | null;
+  reason: string | null;
+  createdAt: string;
+  previousMaxActiveConnections: number | null;
+  previousMaxNewConnectionsPerDay: number | null;
+  maxActiveConnections: number | null;
+  maxNewConnectionsPerDay: number | null;
+}
+
+export interface AdminPartnerAppModerationResult {
+  changed: boolean;
+  app: AdminPartnerApp | null;
+}
+
+export interface AdminPartnerDeveloperModerationResult {
+  changed: boolean;
+  developerUserId: string;
+  ban: AdminPartnerDeveloperBan | null;
+  liftedBans: AdminPartnerDeveloperBan[];
+  apps: AdminPartnerApp[];
+}
+
+export interface SuspendPartnerAppInput {
+  clientId: string;
+  reason: string;
+  developerMessage?: string | null;
+}
+
+export type UnsuspendPartnerAppInput = SuspendPartnerAppInput;
+
+export interface BanPartnerDeveloperInput {
+  developerUserId: string;
+  reason: string;
+  developerMessage?: string | null;
+}
+
+export interface UnbanPartnerDeveloperInput {
+  developerUserId: string;
+  reason: string;
 }

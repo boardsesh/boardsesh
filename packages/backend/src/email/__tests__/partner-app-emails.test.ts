@@ -4,7 +4,7 @@ import type { PartnerAppChangeNotice } from '../partner-app-emails';
 const sendMail = vi.hoisted(() => vi.fn());
 vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn(() => ({ sendMail })) } }));
 import { logger } from '../../utils/logger';
-import { sendPartnerAppChangeEmail } from '../partner-app-emails';
+import { PARTNER_SUPPORT_EMAIL, sendPartnerAppChangeEmail, sendPartnerModerationEmail } from '../partner-app-emails';
 
 const BASE = {
   developerEmail: 'ana@example.com',
@@ -82,6 +82,79 @@ describe('the partner app change email (#7598)', () => {
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).not.toContain('ana@example.com');
     expect(logged).not.toContain('retired.boardsesh.invalid');
+    warn.mockRestore();
+  });
+});
+
+describe('the partner moderation email', () => {
+  const MODERATION = {
+    developerEmail: 'ana@example.com',
+    at: new Date(Date.UTC(2026, 11, 3, 8, 0)),
+    developerMessage: null,
+  } as const;
+
+  it('tells the developer an app was suspended, how to see why, and whom to ask', async () => {
+    await sendPartnerModerationEmail({
+      ...MODERATION,
+      action: 'app_suspended',
+      appName: 'Crimp <Planner>',
+      clientId: 'client-id-0123456789',
+    });
+    const mail = sentMail();
+    expect(mail.subject).toBe('Boardsesh suspended your app Crimp <Planner>');
+    expect(mail.text).toContain(
+      'Boardsesh suspended Crimp <Planner> (client ID client-id-0123456789) on Thu, 03 Dec 2026 08:00:00 GMT.',
+    );
+    expect(mail.text).toContain('no climber can connect it');
+    expect(mail.text).toContain('The app’s card in the developer console shows why.');
+    expect(mail.text).toContain(`email ${PARTNER_SUPPORT_EMAIL}`);
+    expect(mail.text).toContain('https://www.boardsesh.com/developers/apps');
+    expect(mail.text).not.toContain('Message from Boardsesh');
+    expect(mail.html).toContain('Crimp &lt;Planner&gt;');
+    expect(mail.html).not.toContain('<Planner>');
+  });
+
+  it('says the app works again, with the admin message escaped', async () => {
+    await sendPartnerModerationEmail({
+      ...MODERATION,
+      developerMessage: 'Thanks for fixing the <redirect>.',
+      action: 'app_unsuspended',
+      appName: 'Crimp Planner',
+      clientId: 'client-id-0123456789',
+    });
+    const mail = sentMail();
+    expect(mail.subject).toBe('Crimp Planner works again on Boardsesh');
+    expect(mail.text).toContain('It can get tokens again');
+    expect(mail.text).toContain('Message from Boardsesh: Thanks for fixing the <redirect>.');
+    expect(mail.html).toContain('Thanks for fixing the &lt;redirect&gt;.');
+  });
+
+  it('lists every app a ban suspended and leaves out the console link', async () => {
+    await sendPartnerModerationEmail({
+      ...MODERATION,
+      action: 'developer_banned',
+      apps: [
+        { name: 'Crimp Planner', clientId: 'client-a' },
+        { name: 'Hang Timer', clientId: 'client-b' },
+      ],
+    });
+    const mail = sentMail();
+    expect(mail.subject).toBe('Boardsesh banned your account from the developer console');
+    expect(mail.text).toContain(
+      'Every app the account owns is suspended: Crimp Planner (client ID client-a), Hang Timer (client ID client-b).',
+    );
+    expect(mail.text).toContain('The rest of your Boardsesh account works as before.');
+    expect(mail.text).toContain(PARTNER_SUPPORT_EMAIL);
+    expect(mail.text).not.toContain('/developers/apps');
+  });
+
+  it('never throws or logs the address when sending fails', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    sendMail.mockRejectedValueOnce(new Error('550 mailbox ana@example.com unavailable'));
+    await expect(
+      sendPartnerModerationEmail({ ...MODERATION, action: 'developer_banned', apps: [] }),
+    ).resolves.toBeUndefined();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('ana@example.com');
     warn.mockRestore();
   });
 });

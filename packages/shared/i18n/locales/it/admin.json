@@ -668,7 +668,78 @@
     "previous": "Pagina precedente",
     "next": "Pagina successiva",
     "active": "Attiva",
-    "suspended": "Sospesa"
+    "boardseshApp": "App di Boardsesh",
+    "suspended": "Sospesa",
+    "banned": "Sviluppatore escluso",
+    "reason": "Motivo: {{reason}}",
+    "suspendedBy": "Sospesa da {{name}} il {{date}}",
+    "bannedBy": "Escluso da {{name}} il {{date}}",
+    "bannedByAddress": "Applicata a un account precedente con questo indirizzo. Puoi revocarla qui.",
+    "unknownAdmin": "un amministratore",
+    "suspendAction": "Sospendi app",
+    "unsuspendAction": "Riattiva app",
+    "banAction": "Escludi sviluppatore",
+    "unbanAction": "Revoca esclusione",
+    "unsuspendNeedsUnban": "Revoca l’esclusione dello sviluppatore prima di riattivare questa app.",
+    "signInAgainBody": "Per sospendere un’app o escludere uno sviluppatore serve un accesso degli ultimi {{minutes}} minuti. Così nessun altro che ha la tua sessione può farlo.",
+    "moderation": {
+      "suspend": {
+        "title": "Sospendere {{name}}?",
+        "body": "L’app smette subito di ricevere token, l’API rifiuta quelli che ha già e nessun climber può collegarla. Le sue connessioni restano, quindi riattivandola torna a funzionare. Lo sviluppatore riceve un’email se il suo indirizzo è verificato.",
+        "reasonHelp": "Lo sviluppatore lo vede sulla scheda dell’app. Resta nel registro.",
+        "confirm": "Sospendi app",
+        "done": "{{name}} è sospesa."
+      },
+      "unsuspend": {
+        "title": "Riattivare {{name}}?",
+        "body": "L’app può di nuovo ricevere token, e i climber che l’avevano collegata sono di nuovo collegati. Lo sviluppatore riceve un’email se il suo indirizzo è verificato.",
+        "reasonHelp": "Resta solo nel registro.",
+        "confirm": "Riattiva app",
+        "done": "{{name}} funziona di nuovo."
+      },
+      "ban": {
+        "title": "Escludere {{name}}?",
+        "body": "L’account non può più usare la console sviluppatore e tutte le sue app vengono sospese. Il resto del suo account Boardsesh continua a funzionare. Lo sviluppatore riceve un’email se il suo indirizzo è verificato.",
+        "reasonHelp": "Resta con l’esclusione e compare come motivo su ogni app sospesa.",
+        "confirm": "Escludi sviluppatore",
+        "done": "{{name}} è escluso e le sue app sono sospese."
+      },
+      "unban": {
+        "title": "Revocare l’esclusione di {{name}}?",
+        "body": "L’account può di nuovo usare la console sviluppatore. Le sue app restano sospese finché non le riattivi una per una. Non viene inviata nessuna email.",
+        "reasonHelp": "Resta solo nel registro dell’esclusione.",
+        "confirm": "Revoca esclusione",
+        "done": "{{name}} può di nuovo usare la console sviluppatore. Le sue app restano sospese."
+      },
+      "reason": "Motivo",
+      "confirmName": "Scrivi {{name}} per confermare",
+      "confirmNameHelp": "È una delle app di Boardsesh. Sospenderla la ferma per tutti i climber che la usano.",
+      "message": "Messaggio per lo sviluppatore (facoltativo)",
+      "messageHelp": "Viene aggiunto all’email. Il motivo non viene inviato.",
+      "cancel": "Annulla",
+      "unchanged": "Nessuna modifica: era già in quello stato.",
+      "errors": {
+        "notFound": "Questa app o questo account non esiste più. Ricarica la pagina.",
+        "invalid": "Controlla il motivo: da 1 a 500 caratteri. Il messaggio può averne fino a 1000.",
+        "generic": "Impossibile salvare. Riprova.",
+        "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app.",
+        "rateLimited": "Troppe modifiche di fila. Aspetta un minuto e riprova.",
+        "targetIsAdmin": "Gli amministratori non possono essere esclusi. Togli prima il ruolo di amministratore."
+      }
+    },
+    "history": {
+      "title": "Cronologia di moderazione",
+      "titleFor": "Cronologia di moderazione di {{name}}",
+      "loading": "Caricamento della cronologia",
+      "loadError": "Impossibile caricare la cronologia.",
+      "empty": "Ancora nessuna sospensione, esclusione o modifica dei limiti.",
+      "suspended": "Sospesa da {{actor}}",
+      "unsuspended": "Riattivata da {{actor}}",
+      "developerBanned": "Sviluppatore escluso da {{actor}}",
+      "developerUnbanned": "Esclusione revocata da {{actor}}",
+      "limitsChanged": "Limiti modificati da {{actor}}: {{previousActive}} → {{active}} attive, {{previousDaily}} → {{daily}} nuove ogni 24 ore",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "Segnalazioni di pannelli e palestre",

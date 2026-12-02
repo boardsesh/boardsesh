@@ -25,7 +25,8 @@ export default async function AdminPartnerAppsPage() {
   const access = await checkAdmin();
   const { t, locale } = await getServerTranslation('admin');
   return (
-    <I18nProvider locale={locale} namespaces={['common', 'admin']}>
+    // `developers` for the console's sign-in-again dialog, which suspend and ban reuse.
+    <I18nProvider locale={locale} namespaces={['common', 'admin', 'developers']}>
       <Container maxWidth="lg" sx={{ py: 4, pt: 'calc(var(--global-header-height) + 32px)' }}>
         {!access.authenticated ? (
           <Alert severity="warning">{t('auth.signInRequired')}</Alert>

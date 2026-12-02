@@ -668,7 +668,78 @@
     "previous": "Page précédente",
     "next": "Page suivante",
     "active": "Active",
-    "suspended": "Suspendue"
+    "boardseshApp": "App Boardsesh",
+    "suspended": "Suspendue",
+    "banned": "Développeur banni",
+    "reason": "Raison : {{reason}}",
+    "suspendedBy": "Suspendue par {{name}} le {{date}}",
+    "bannedBy": "Banni par {{name}} le {{date}}",
+    "bannedByAddress": "Prononcé contre un ancien compte avec cette adresse. Vous pouvez le lever ici.",
+    "unknownAdmin": "un administrateur",
+    "suspendAction": "Suspendre l’app",
+    "unsuspendAction": "Réactiver l’app",
+    "banAction": "Bannir le développeur",
+    "unbanAction": "Lever le bannissement",
+    "unsuspendNeedsUnban": "Levez le bannissement du développeur avant de réactiver cette app.",
+    "signInAgainBody": "Pour suspendre une app ou bannir un développeur, il faut une connexion de moins de {{minutes}} minutes. Ainsi, personne d’autre ayant accès à votre session ne peut le faire.",
+    "moderation": {
+      "suspend": {
+        "title": "Suspendre {{name}} ?",
+        "body": "L’app ne reçoit plus de tokens, l’API refuse ceux qu’elle a déjà, et aucun grimpeur ne peut la connecter. Ses connexions sont conservées : la réactiver la remet en service. Le développeur reçoit un e-mail si son adresse est vérifiée.",
+        "reasonHelp": "Le développeur la voit sur la carte de l’app. Elle est conservée dans le journal.",
+        "confirm": "Suspendre l’app",
+        "done": "{{name}} est suspendue."
+      },
+      "unsuspend": {
+        "title": "Réactiver {{name}} ?",
+        "body": "L’app peut de nouveau recevoir des tokens, et les grimpeurs qui l’avaient connectée sont de nouveau connectés. Le développeur reçoit un e-mail si son adresse est vérifiée.",
+        "reasonHelp": "Conservée uniquement dans le journal.",
+        "confirm": "Réactiver l’app",
+        "done": "{{name}} fonctionne de nouveau."
+      },
+      "ban": {
+        "title": "Bannir {{name}} ?",
+        "body": "Le compte ne peut plus utiliser la console développeur, et toutes ses apps sont suspendues. Le reste de son compte Boardsesh continue de fonctionner. Le développeur reçoit un e-mail si son adresse est vérifiée.",
+        "reasonHelp": "Conservée avec le bannissement et affichée comme raison sur chaque app suspendue.",
+        "confirm": "Bannir le développeur",
+        "done": "{{name}} est banni et ses apps sont suspendues."
+      },
+      "unban": {
+        "title": "Lever le bannissement de {{name}} ?",
+        "body": "Le compte peut de nouveau utiliser la console développeur. Ses apps restent suspendues jusqu’à ce que vous les réactiviez une par une. Aucun e-mail n’est envoyé.",
+        "reasonHelp": "Conservée uniquement avec le bannissement.",
+        "confirm": "Lever le bannissement",
+        "done": "{{name}} peut de nouveau utiliser la console développeur. Ses apps restent suspendues."
+      },
+      "reason": "Raison",
+      "confirmName": "Saisissez {{name}} pour confirmer",
+      "confirmNameHelp": "C’est une app de Boardsesh. La suspendre l’arrête pour tous les grimpeurs qui l’utilisent.",
+      "message": "Message au développeur (facultatif)",
+      "messageHelp": "Ajouté à l’e-mail. La raison n’est pas envoyée par e-mail.",
+      "cancel": "Annuler",
+      "unchanged": "Rien n’a changé : c’était déjà le cas.",
+      "errors": {
+        "notFound": "Cette app ou ce compte n’existe plus. Rechargez la page.",
+        "invalid": "Vérifiez la raison : de 1 à 500 caractères. Le message peut en compter jusqu’à 1000.",
+        "generic": "Impossible d’enregistrer. Réessayez.",
+        "developerBanned": "Le développeur est banni. Levez d’abord le bannissement, puis réactivez l’app.",
+        "rateLimited": "Trop de modifications d’affilée. Attendez une minute, puis réessayez.",
+        "targetIsAdmin": "Impossible de bannir un administrateur. Retirez d’abord le rôle d’administrateur."
+      }
+    },
+    "history": {
+      "title": "Historique de modération",
+      "titleFor": "Historique de modération de {{name}}",
+      "loading": "Chargement de l’historique",
+      "loadError": "Impossible de charger l’historique.",
+      "empty": "Aucune suspension, aucun bannissement ni changement de limites pour l’instant.",
+      "suspended": "Suspendue par {{actor}}",
+      "unsuspended": "Réactivée par {{actor}}",
+      "developerBanned": "Développeur banni par {{actor}}",
+      "developerUnbanned": "Bannissement levé par {{actor}}",
+      "limitsChanged": "Limites modifiées par {{actor}} : {{previousActive}} → {{active}} actives, {{previousDaily}} → {{daily}} nouvelles par 24 heures",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "Signalements de boards et de salles",

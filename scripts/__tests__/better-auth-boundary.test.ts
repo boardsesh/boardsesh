@@ -73,6 +73,16 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
     '../../../auth/partner/mode',
     '../../../auth/partner/registration-rules',
   ],
+  // The admin page's suspend, unsuspend, ban and unban: plain SQL, whatever the mode,
+  // and the console's recent-sign-in rule for suspend and ban.
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-moderation.ts': [
+    '../../../auth/partner/developer-ban',
+    '../../../auth/partner/developer-change',
+    '../../../auth/partner/moderation',
+    '../../../auth/partner/registration-rules',
+  ],
+  // The admin app directory reads bans the console's way: by account, or by the address digest.
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-apps.ts': ['../../../auth/partner/developer-ban'],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
   // The ops script: set-publisher applies registration's own name rules, and
