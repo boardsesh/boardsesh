@@ -1,4 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { PARTNER_WEBHOOK_VERIFICATION_PENDING } from '@boardsesh/shared-schema';
 import type { DbInstance } from '@boardsesh/db/client';
 import { oauthConnections } from '@boardsesh/db/schema/auth';
 import { oauthClientWebhooks, partnerWebhookOutbox } from '@boardsesh/db/schema/app';
@@ -33,12 +34,16 @@ export async function enqueuePartnerWebhookEvent(
   const [settings] = await transaction
     .select({
       enabled: oauthClientWebhooks.enabled,
+      disabledReason: oauthClientWebhooks.disabledReason,
       events: oauthClientWebhooks.events,
       version: oauthClientWebhooks.version,
     })
     .from(oauthClientWebhooks)
     .where(eq(oauthClientWebhooks.clientId, event.clientId));
-  if (!settings?.enabled || !settings.events.includes(event.type)) return;
+  // An endpoint waiting for its verification still collects events: they wait in
+  // the outbox (up to 72 hours) and go out once it passes.
+  const collecting = settings?.enabled || settings?.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING;
+  if (!settings || !collecting || !settings.events.includes(event.type)) return;
   const [connection] = await transaction
     .select({ userId: oauthConnections.userId })
     .from(oauthConnections)

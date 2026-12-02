@@ -335,7 +335,7 @@ describe('durable partner webhook lifecycle', () => {
     const deliveryWorkers = work.mock.calls.slice(1).map(([, options]) => options);
     expect(deliveryWorkers).toEqual([
       expect.objectContaining({ localConcurrency: 8, groupConcurrency: 1, minPriority: 0 }),
-      expect.objectContaining({ localConcurrency: 1, groupConcurrency: 1, maxPriority: -1 }),
+      expect.objectContaining({ localConcurrency: 3, groupConcurrency: 1, maxPriority: -1 }),
     ]);
   });
   it('derives logbook permission from live credentials, not the empty connection scope cache', async () => {
@@ -540,6 +540,7 @@ describe('durable partner webhook lifecycle', () => {
 describe('partner webhook delivery fairness', () => {
   beforeEach(async () => {
     vi.stubEnv('PARTNER_OAUTH_SECRETS', '1:partner-webhooks-test-secret-with-more-than-32-bytes');
+    vi.stubEnv('PARTNER_WEBHOOK_FAIRNESS_MODE', 'enforce');
     await db.delete(partnerWebhookOutbox);
     await db.delete(webhookDeliveries);
   });
@@ -560,10 +561,55 @@ describe('partner webhook delivery fairness', () => {
     });
     expect(inner).not.toHaveBeenCalled();
     const deferred = await readDelivery(second);
-    expect(deferred).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(deferred).toMatchObject({ status: 'pending', attempts: 0, deferrals: 1 });
     // Back within the transport deadline plus jitter, not after a retry backoff.
     expect(deferred.nextAttemptAt!.getTime()).toBeLessThanOrEqual(Date.now() + 7_000);
     expect((await readEndpointState(state.clientId)).leaseUntil).toBeNull();
+    // Every attempt records how long it took.
+    expect((await readDelivery(first)).lastElapsedMs).toEqual(expect.any(Number));
+  });
+
+  it('doubles the wait for a delivery refused again and again, so a backlog does not re-wake every few seconds', async () => {
+    const state = await fixture();
+    const clock = Date.now();
+    await db.insert(partnerWebhookEndpointState).values({
+      clientId: state.clientId,
+      leaseUntil: new Date(clock + 15_000),
+      leaseToken: randomUUID(),
+    });
+    const id = await pendingDelivery(state, 'logbook.changed', 1, { deferrals: 4 });
+    await deliverPartnerWebhook(id, { boss: fakeBoss(), send: vi.fn(), now: () => clock, random: () => 0 });
+    expect(await readDelivery(id)).toMatchObject({ deferrals: 5, nextAttemptAt: new Date(clock + 80_000) });
+  });
+
+  it('takes the slot back from a crashed attempt once its lease runs out, and releases only its own lease', async () => {
+    const state = await fixture();
+    const clock = Date.now();
+    await db.insert(partnerWebhookEndpointState).values({
+      clientId: state.clientId,
+      leaseUntil: new Date(clock - 1),
+      leaseToken: randomUUID(),
+    });
+    const send = vi.fn().mockResolvedValue(reply(204));
+    await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send, now: () => clock });
+    expect(send).toHaveBeenCalledOnce();
+    // This attempt outlives its lease and another attempt takes the slot meanwhile.
+    const successor = randomUUID();
+    await deliverPartnerWebhook(await pendingDelivery(state), {
+      boss: fakeBoss(),
+      now: () => clock,
+      send: async () => {
+        await db
+          .update(partnerWebhookEndpointState)
+          .set({ leaseToken: successor, leaseUntil: new Date(clock + 15_000) })
+          .where(eq(partnerWebhookEndpointState.clientId, state.clientId));
+        return reply(204);
+      },
+    });
+    expect(await readEndpointState(state.clientId)).toMatchObject({
+      leaseToken: successor,
+      leaseUntil: new Date(clock + 15_000),
+    });
   });
 
   it("caps a developer's apps at two attempts in flight together", async () => {
@@ -603,11 +649,11 @@ describe('partner webhook delivery fairness', () => {
     expect(await readDelivery(three)).toMatchObject({ status: 'pending', attempts: 0 });
   });
 
-  it('pauses an app after five slow answers, even 2xx ones, and slow 2xx never ends a failure streak', async () => {
+  it('pauses an app after five answers slower than 4 s without escalating, and escalates on failing probes', async () => {
     const state = await fixture();
     let clock = Date.now();
     const slowOk = vi.fn(async () => {
-      clock += 3_000;
+      clock += 4_500;
       return reply(200);
     });
     await db
@@ -618,27 +664,35 @@ describe('partner webhook delivery fairness', () => {
       await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send: slowOk, now: () => clock });
     expect(slowOk).toHaveBeenCalledTimes(5);
     const paused = await readEndpointState(state.clientId);
-    expect(paused).toMatchObject({ strikes: 5, pauseLevel: 1 });
+    expect(paused).toMatchObject({ strikes: 5, pauseLevel: 0 });
     expect(paused.pausedUntil!.getTime()).toBe(clock + 60_000);
-    // Delivered, but the streak that leads to the switch-off is still running.
-    expect((await readSettings(state.clientId)).failingSince).not.toBeNull();
+    // Delivered: any 2xx ends the failure streak, however slow.
+    expect((await readSettings(state.clientId)).failingSince).toBeNull();
     const waiting = await pendingDelivery(state);
     await deliverPartnerWebhook(waiting, { boss: fakeBoss(), send: slowOk, now: () => clock });
     expect(slowOk).toHaveBeenCalledTimes(5);
     expect((await readDelivery(waiting)).nextAttemptAt!.getTime()).toBeGreaterThanOrEqual(clock + 60_000);
-    // The probe after the pause fails too: the next pause doubles.
+    // Failing probes escalate: 1 minute, then 2.
+    const failing = vi.fn().mockResolvedValue(reply(503));
     clock += 61_000;
-    await deliverPartnerWebhook(waiting, { boss: fakeBoss(), send: slowOk, now: () => clock });
-    expect(slowOk).toHaveBeenCalledTimes(6);
-    expect((await readEndpointState(state.clientId)).pausedUntil!.getTime()).toBe(clock + 120_000);
-    // A fast 2xx ends the streak and takes one strike off.
+    await deliverPartnerWebhook(waiting, { boss: fakeBoss(), send: failing, now: () => clock });
+    expect(await readEndpointState(state.clientId)).toMatchObject({
+      pauseLevel: 1,
+      pausedUntil: new Date(clock + 60_000),
+    });
+    clock += 61_000;
+    await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send: failing, now: () => clock });
+    expect(await readEndpointState(state.clientId)).toMatchObject({
+      pauseLevel: 2,
+      pausedUntil: new Date(clock + 120_000),
+    });
+    // A fast 2xx takes one strike off.
     clock += 121_000;
     await deliverPartnerWebhook(await pendingDelivery(state), {
       boss: fakeBoss(),
       send: async () => reply(204),
       now: () => clock,
     });
-    expect((await readSettings(state.clientId)).failingSince).toBeNull();
     expect((await readEndpointState(state.clientId)).strikes).toBe(4);
   });
 
@@ -662,55 +716,143 @@ describe('partner webhook delivery fairness', () => {
     const clock = Date.now();
     await db
       .insert(partnerWebhookEndpointState)
-      .values({ clientId: state.clientId, budgetMs: -1_000, budgetAt: new Date(clock) });
+      .values({ clientId: state.clientId, budgetMs: -10_000, budgetAt: new Date(clock) });
     const id = await pendingDelivery(state);
     const send = vi.fn();
     await deliverPartnerWebhook(id, { boss: fakeBoss(), send, now: () => clock, random: () => 0 });
     expect(send).not.toHaveBeenCalled();
-    expect((await readDelivery(id)).nextAttemptAt!.getTime()).toBe(clock + 2_002);
+    expect((await readDelivery(id)).nextAttemptAt!.getTime()).toBe(clock + 20_002);
     const charged = await pendingDelivery(state);
     await deliverPartnerWebhook(charged, {
       boss: fakeBoss(),
       send: async () => reply(204),
-      now: () => clock + 10_000,
+      now: () => clock + 28_000,
     });
-    // 4,000 ms refilled, 100 ms (the minimum) spent.
+    // 14,000 ms refilled, 100 ms (the minimum) spent.
     expect((await readEndpointState(state.clientId)).budgetMs).toBe(3_900);
   });
 
-  it('settles a delivery that has waited three days as expired without sending', async () => {
+  it('observes without refusing by default, and computes nothing when off', async () => {
+    vi.stubEnv('PARTNER_WEBHOOK_FAIRNESS_MODE', '');
     const state = await fixture();
-    const id = await pendingDelivery(state, 'logbook.changed', 1, { createdAt: new Date(Date.now() - 73 * 3_600_000) });
-    const send = vi.fn();
-    await deliverPartnerWebhook(id, { boss: fakeBoss(), send });
-    expect(send).not.toHaveBeenCalled();
-    expect(await readDelivery(id)).toMatchObject({ status: 'failed', lastError: 'expired', attempts: 0 });
+    const clock = Date.now();
+    await db
+      .insert(partnerWebhookEndpointState)
+      .values({ clientId: state.clientId, pausedUntil: new Date(clock + 60_000), strikes: 5 });
+    const send = vi.fn().mockResolvedValue(reply(503));
+    await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send, now: () => clock });
+    expect(send).toHaveBeenCalledOnce();
+    // Still computed and stored: the failed attempt escalated the pause.
+    expect(await readEndpointState(state.clientId)).toMatchObject({ pauseLevel: 1, leaseUntil: null });
+    vi.stubEnv('PARTNER_WEBHOOK_FAIRNESS_MODE', 'off');
+    const other = await fixture();
+    await deliverPartnerWebhook(await pendingDelivery(other), { boss: fakeBoss(), send, now: () => clock });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await readEndpointState(other.clientId)).toBeUndefined();
+    expect((await readSettings(other.clientId)).failingSince).not.toBeNull();
+    // The 410 switch-off does not depend on the mode.
+    await deliverPartnerWebhook(await pendingDelivery(other), { boss: fakeBoss(), send: async () => reply(410) });
+    expect(await readSettings(other.clientId)).toMatchObject({ enabled: false, disabledReason: 'endpoint_gone' });
   });
 
-  it('switches off a quiet endpoint after three failed deliveries over three days, but not after one', async () => {
+  it('expires logbook and workout hints 72 hours after the event, never revocations', async () => {
     const state = await fixture();
-    const fourDaysAgo = new Date(Date.now() - 4 * 86_400_000);
-    await db
-      .update(oauthClientWebhooks)
-      .set({ failingSince: fourDaysAgo, lastFailureAt: new Date(Date.now() - 2 * 86_400_000) })
-      .where(eq(oauthClientWebhooks.clientId, state.clientId));
-    const failed = { status: 'failed', lastStatusCode: 403, settledAt: new Date(Date.now() - 3 * 86_400_000) };
-    await pendingDelivery(state, 'logbook.changed', 1, failed);
-    // Tests and our own faults do not count.
-    await pendingDelivery(state, 'webhook.test', 1, failed);
-    await pendingDelivery(state, 'logbook.changed', 1, { ...failed, lastError: 'signing_unavailable' });
+    const old = new Date(Date.now() - 73 * 3_600_000);
+    const send = vi.fn().mockResolvedValue(reply(204));
+    const byCreation = await pendingDelivery(state, 'logbook.changed', 1, { createdAt: old });
+    const byEvent = await pendingDelivery(state, 'workout.completed', 1, { eventOccurredAt: old });
+    const revocation = await pendingDelivery(state, 'connection.revoked', 1, { createdAt: old, eventOccurredAt: old });
+    for (const id of [byCreation, byEvent, revocation]) await deliverPartnerWebhook(id, { boss: fakeBoss(), send });
+    expect(await readDelivery(byCreation)).toMatchObject({ status: 'failed', lastError: 'expired', attempts: 0 });
+    expect(await readDelivery(byEvent)).toMatchObject({ status: 'failed', lastError: 'expired', attempts: 0 });
+    expect(await readDelivery(revocation)).toMatchObject({ status: 'delivered' });
+    expect(send).toHaveBeenCalledOnce();
+    // Waiting in the outbox counts too.
+    await db.insert(partnerWebhookOutbox).values([
+      {
+        clientId: state.clientId,
+        connectionId: state.connectionId,
+        connectionGeneration: 0,
+        type: 'logbook.changed',
+        subject: 'usr_old',
+        occurredAt: old,
+      },
+      {
+        clientId: state.clientId,
+        connectionId: `${state.connectionId}-revoked`,
+        connectionGeneration: 0,
+        type: 'connection.revoked',
+        subject: 'usr_old',
+        occurredAt: old,
+      },
+    ]);
+    const boss = fakeBoss();
+    await relayPartnerWebhookEvents(boss as unknown as PgBoss);
+    const relayed = boss.insert.mock.calls.flatMap(([, jobs]) => jobs);
+    expect(relayed).toHaveLength(1);
+    const [created] = await db
+      .select()
+      .from(webhookDeliveries)
+      .where(eq(webhookDeliveries.id, relayed[0].id as string));
+    expect(created).toMatchObject({ event: 'connection.revoked', eventOccurredAt: old });
+  });
+
+  it('switches off only when one streak of failures spans 72 hours', async () => {
+    const state = await fixture();
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
     const notify = vi.fn().mockResolvedValue(undefined);
+    const streak = (failingSince: Date | null, lastFailureAt: Date | null) =>
+      db
+        .update(oauthClientWebhooks)
+        .set({ enabled: true, disabledReason: null, failingSince, lastFailureAt })
+        .where(eq(oauthClientWebhooks.clientId, state.clientId));
+    // Three 404s in one hour, fixed, then 72 quiet hours: the span is one hour.
+    await streak(hoursAgo(74), hoursAgo(73));
     await disableFailingPartnerWebhooks(db, notify);
     expect((await readSettings(state.clientId)).enabled).toBe(true);
-    await pendingDelivery(state, 'workout.completed', 1, failed);
-    await pendingDelivery(state, 'logbook.changed', 1, {
-      ...failed,
-      lastStatusCode: null,
-      lastError: 'transport_error',
-    });
+    // The production endpoint failing with 403 since 2026-11-26 02:40, last failure 2026-11-28 00:00:
+    // a 45-hour span stays on, and goes off at its next failure.
+    await streak(new Date('2026-11-26T02:40:00Z'), new Date('2026-11-28T00:00:00Z'));
+    await disableFailingPartnerWebhooks(db, notify);
+    expect((await readSettings(state.clientId)).enabled).toBe(true);
+    await deliverPartnerWebhook(await pendingDelivery(state), { boss: fakeBoss(), send: async () => reply(403) });
     await disableFailingPartnerWebhooks(db, notify);
     expect(await readSettings(state.clientId)).toMatchObject({ enabled: false, disabledReason: 'three_days_failing' });
     expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a recovered endpoint on: any 2xx, even a slow one, ends the streak', async () => {
+    const state = await fixture();
+    let clock = Date.now();
+    await db
+      .update(oauthClientWebhooks)
+      .set({ failingSince: new Date(clock - 80 * 3_600_000), lastFailureAt: new Date(clock - 79 * 3_600_000) })
+      .where(eq(oauthClientWebhooks.clientId, state.clientId));
+    await deliverPartnerWebhook(await pendingDelivery(state), {
+      boss: fakeBoss(),
+      now: () => clock,
+      send: async () => {
+        clock += 2_500;
+        return reply(200);
+      },
+    });
+    await disableFailingPartnerWebhooks(db, vi.fn());
+    expect(await readSettings(state.clientId)).toMatchObject({
+      enabled: true,
+      failingSince: null,
+      lastFailureAt: null,
+    });
+  });
+
+  it('records the failure streak on the same clock as the settled delivery', async () => {
+    const state = await fixture();
+    const clock = Date.parse('2026-12-01T10:00:00Z');
+    const id = await pendingDelivery(state);
+    await deliverPartnerWebhook(id, { boss: fakeBoss(), send: async () => reply(404), now: () => clock });
+    const settings = await readSettings(state.clientId);
+    expect(settings.failingSince).toEqual(new Date(clock));
+    expect(settings.lastFailureAt).toEqual(new Date(clock));
+    expect((await readDelivery(id)).settledAt).toEqual(new Date(clock));
   });
 
   it('relays round-robin across apps and holds an app at fifty open deliveries', async () => {
@@ -750,23 +892,68 @@ describe('partner webhook delivery fairness', () => {
       .from(partnerWebhookOutbox)
       .where(and(eq(partnerWebhookOutbox.clientId, busy.clientId), sql`${partnerWebhookOutbox.relayedAt} is null`));
     expect(waiting).toHaveLength(70);
+    // A test press still goes out at once, ahead of the waiting events.
+    await enqueueOwnedWebhookTest(db as unknown as PartnerDatabase, busy.owner, busy.clientId);
+    const testBoss = fakeBoss();
+    expect(await relayPartnerWebhookEvents(testBoss as unknown as PgBoss)).toBe(1);
+    expect(testBoss.insert.mock.calls[0][1]).toEqual([
+      expect.objectContaining({ priority: -1, group: { id: `test:${busy.owner}` } }),
+    ]);
   });
 
-  it('coalesces waiting logbook hints for one connection into the newest', async () => {
+  it('coalesces waiting logbook hints for one connection into the oldest, keeping its place', async () => {
     const state = await fixture();
-    for (let index = 0; index < 3; index++)
+    const times = [3, 2, 1].map((minutes) => new Date(Date.now() - minutes * 60_000));
+    for (const occurredAt of times)
       await db.insert(partnerWebhookOutbox).values({
         clientId: state.clientId,
         connectionId: state.connectionId,
         connectionGeneration: 0,
         type: 'logbook.changed',
         subject: 'usr_one',
-        occurredAt: new Date(Date.now() - (3 - index) * 60_000),
+        occurredAt,
       });
     const boss = fakeBoss();
     await relayPartnerWebhookEvents(boss as unknown as PgBoss);
     const deliveries = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.clientId, state.clientId));
     expect(deliveries).toHaveLength(1);
+    expect(deliveries[0].eventOccurredAt).toEqual(times[0]);
+  });
+
+  it('reconciles a deferred delivery: leaves a live job alone and replaces a lost one at its planned time', async () => {
+    const state = await fixture();
+    const planned = new Date(Date.now() + 600_000);
+    const liveJob = randomUUID();
+    const lostJob = randomUUID();
+    const live = await pendingDelivery(state, 'logbook.changed', 1, {
+      createdAt: new Date(Date.now() - 120_000),
+      jobId: liveJob,
+      nextAttemptAt: planned,
+      nextReconcileAt: new Date(Date.now() - 1),
+    });
+    const lost = await pendingDelivery(state, 'logbook.changed', 1, {
+      createdAt: new Date(Date.now() - 120_000),
+      jobId: lostJob,
+      nextAttemptAt: planned,
+      nextReconcileAt: new Date(Date.now() - 1),
+    });
+    const boss = {
+      getJobById: vi.fn(async (_queue: string, jobId: string) =>
+        jobId === liveJob ? { state: 'created', data: {}, retryCount: 0, startAfter: planned } : null,
+      ),
+      deleteJob: vi.fn(),
+      insert: vi.fn(),
+    };
+    await reconcilePartnerWebhookJobs(boss as unknown as PgBoss);
+    expect(boss.deleteJob).not.toHaveBeenCalled();
+    expect(await readDelivery(live)).toMatchObject({
+      jobId: liveJob,
+      nextReconcileAt: new Date(planned.getTime() + 60_000),
+    });
+    const [, [replacement]] = boss.insert.mock.calls[0] as [string, JobInsert[]];
+    const repaired = await readDelivery(lost);
+    expect(replacement).toMatchObject({ id: repaired.jobId, startAfter: planned });
+    expect(repaired.jobId).not.toBe(lostJob);
   });
 
   it('keeps pruning past 500 rows in one run', async () => {
@@ -819,7 +1006,7 @@ describe('partner webhook verification and console checks', () => {
     await enqueueOwnedWebhookTest(database, owner, clientId);
     const boss = await relayOnly();
     const [job] = boss.insert.mock.calls[0][1];
-    expect(job).toMatchObject({ priority: -1, group: { id: `test:${clientId}` } });
+    expect(job).toMatchObject({ priority: -1, group: { id: `test:${owner}` } });
     const [verification] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.clientId, clientId));
     expect(verification.event).toBe('webhook.verification');
     // A refusal is recorded once and never retried; the endpoint stays off.
@@ -865,6 +1052,39 @@ describe('partner webhook verification and console checks', () => {
     expect(back.settings).toMatchObject({ enabled: false, disabledReason: 'verification_pending' });
     // Switching off and on again does not reset the failure streak by itself.
     expect((await readSettings(state.clientId)).failingSince).not.toBeNull();
+  });
+
+  it('collects events while the endpoint waits for its verification and sends them once it passes', async () => {
+    const state = await fixture();
+    await db
+      .update(oauthClientWebhooks)
+      .set({ enabled: false, disabledReason: 'verification_pending' })
+      .where(eq(oauthClientWebhooks.clientId, state.clientId));
+    await db.transaction((transaction) =>
+      enqueuePartnerWebhookEvent(transaction, {
+        clientId: state.clientId,
+        connectionId: state.connectionId,
+        connectionGeneration: 0,
+        type: 'workout.completed',
+        workoutId: `wk_${randomUUID()}`,
+      }),
+    );
+    await enqueueOwnedWebhookTest(database, state.owner, state.clientId);
+    const boss = await relayOnly();
+    // Only the verification goes; the workout waits in the outbox.
+    expect(boss.insert.mock.calls.flatMap(([, jobs]) => jobs)).toHaveLength(1);
+    const [verification] = await db
+      .select()
+      .from(webhookDeliveries)
+      .where(eq(webhookDeliveries.clientId, state.clientId));
+    expect(verification.event).toBe('webhook.verification');
+    await deliverPartnerWebhook(verification.id, { boss: fakeBoss(), send: async () => reply(204) });
+    await relayOnly();
+    const delivered = await db
+      .select()
+      .from(webhookDeliveries)
+      .where(and(eq(webhookDeliveries.clientId, state.clientId), eq(webhookDeliveries.event, 'workout.completed')));
+    expect(delivered).toHaveLength(1);
   });
 
   it('gives a test one attempt that never counts against the endpoint', async () => {
