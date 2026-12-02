@@ -73,7 +73,7 @@ setsid node packages/web/e2e/helpers/climb-streaming-relay.mjs >"$log_dir/relay.
 relay_pid=$!
 (cd "$web_dir" && exec setsid env HOSTNAME=127.0.0.1 PORT=3000 node server.js) >"$log_dir/web.log" 2>&1 &
 web_pid=$!
-for url in http://127.0.0.1:8080/health http://127.0.0.1:8081/__streaming "$NEXTAUTH_URL/docs"; do
+for url in http://127.0.0.1:8080/health http://127.0.0.1:8081/__streaming "$NEXTAUTH_URL/api/health"; do
   deadline=$((SECONDS + 90))
   while (( SECONDS < deadline )); do
     if ! kill -0 "$backend_pid" || ! kill -0 "$web_pid"; then tail -30 "$log_dir"/*.log >&2; exit 1; fi
