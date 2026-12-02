@@ -245,6 +245,21 @@ describe('WLED install over the controller hotspot', () => {
     expect(events.at(-1)).toBe('release');
   });
 
+  it('accepts restored protection after a refused upload when presets are unavailable', async () => {
+    const { installer, io, state } = setup();
+    await installer.inspect(true);
+    const readJson = vi.mocked(io.readJson).getMockImplementation()!;
+    vi.mocked(io.readJson).mockImplementation(async (url, signal) => {
+      if (url.endsWith('/presets.json')) throw new WledInstallerError('unavailable');
+      return readJson(url, signal);
+    });
+    vi.mocked(io.upload).mockRejectedValue(new WledInstallerError('locked'));
+    await installer.install(true, false, true);
+    expect(state.config).toMatchObject({ ota: { 'same-subnet': true } });
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'blocked', error: 'locked' });
+    expect(state.journal).toBeNull();
+  });
+
   it("switches WLED 16's same-network update check off for the upload and back on after verifying", async () => {
     const { installer, events, state } = setup();
     await installer.inspect(true);

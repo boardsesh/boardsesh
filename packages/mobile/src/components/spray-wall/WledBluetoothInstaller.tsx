@@ -126,6 +126,8 @@ export function WledBluetoothInstaller({
   useFocusEffect(
     useCallback(
       () => () => {
+        // Imports may still be pending before a hotspot link exists.
+        generation.current++;
         if (link.current) installer.current?.release();
       },
       [],

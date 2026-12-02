@@ -644,7 +644,8 @@ function createSession(
         // WLED may still be saving; the read-back decides.
       }
       try {
-        const { config } = await readSettings(signal);
+        const config = requireObject(await io.readJson(`${url}/cfg.json`, signal));
+        ensureCurrent(signal);
         if (isObject(config.ota) && config.ota['same-subnet'] === true) return;
       } catch (error) {
         if (error instanceof WledInstallerError && (error.code === 'cancelled' || isHotspotError(error.code)))

@@ -406,6 +406,23 @@ describe('WLED install over the controller hotspot', () => {
     expect(runtime.release).toHaveBeenCalled();
   });
 
+  it('cancels pending imports on blur and allows a later inspection', async () => {
+    render(<WledBluetoothInstaller url="" disabled={false} />);
+    fireEvent.click(switchNamed('sprayLed.installer.confirmBeta'));
+    const start = screen.getByRole('button', { name: 'sprayLed.installer.hotspot.start' });
+    fireEvent.click(start);
+    act(() => runtime.blur?.());
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(runtime.hotspotCreated).not.toHaveBeenCalled();
+    expect(runtime.hotspotInspect).not.toHaveBeenCalled();
+
+    fireEvent.click(start);
+    await waitFor(() => expect(runtime.hotspotInspect).toHaveBeenCalledOnce());
+    expect(runtime.hotspotCreated).toHaveBeenCalledOnce();
+  });
+
   it('releases the hotspot when the app goes to the background, but not for the join prompt', async () => {
     render(<WledBluetoothInstaller url="" disabled={false} />);
     await startHotspot();
