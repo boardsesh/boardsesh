@@ -96,8 +96,18 @@ the migration deploys.
    `DROP INDEX CONCURRENTLY "board_climb_stats_real_benchmark_idx";` and repeat
    step 2.
 
-4. Merge. The migration's `CREATE INDEX IF NOT EXISTS` is then a no-op in
-   production and still builds the index on fresh dev, test and CI databases.
+4. Tick "Built board_climb_stats_real_benchmark_idx CONCURRENTLY on
+   production" in the PR, then merge.
+
+The migration only builds the index when `to_regclass` finds no index by that
+name. A bare `CREATE INDEX IF NOT EXISTS` would not be enough: it takes its
+`SHARE` lock on `board_climb_stats` before it looks the name up, so even the
+no-op would wait behind a long stats write and then hold every later stats write
+until the migration commits. When the index is missing, the migration sets
+`lock_timeout = '5s'` first, so a deploy that skipped step 2 fails in 5 seconds
+instead of queueing stats writes behind it. Recover by running step 2 and
+redeploying. On fresh dev, test and CI databases the check finds nothing and
+the index builds in the migration.
 
 The name, columns and predicate must match the migration exactly. With a
 different name the migration builds a second copy under a write lock.
