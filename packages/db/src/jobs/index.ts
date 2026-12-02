@@ -17,6 +17,12 @@ export {
   type SendStatsOutcome,
 } from './refresh-recommendations';
 export {
+  refreshBenchmarkMarks,
+  HISTORY_SEEDED_BENCHMARK_BOARDS,
+  type BenchmarkMarksBoardResult,
+  type RefreshBenchmarkMarksOptions,
+} from './benchmark-marks';
+export {
   runRefreshHoldFeatures,
   type RefreshHoldFeaturesOptions,
   type RefreshHoldFeaturesParams,

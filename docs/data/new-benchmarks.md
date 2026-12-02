@@ -59,6 +59,57 @@ board and list:
 
 Running the diff again on the ledger it produced plans nothing.
 
+## The nightly job: `refreshBenchmarkMarks`
+
+`packages/db/src/jobs/benchmark-marks.ts`, the last step of the nightly
+`refresh-recommendations` batch family (after the weekly history catch-up, so a
+seeded first run sees this week's MoonBoard snapshot).
+
+- **Boards:** every board type with a real benchmark today or an uncleared
+  ledger row, minus `spray` (a spray wall has no official list). Production has
+  marks on Kilter, Tension, MoonBoard, Decoy, Grasshopper and So iLL. A new
+  board type joins on its own, with a baseline first run.
+- **Current marks:** `board_climb_stats` filtered by `realBenchmarkCondition`,
+  read through `board_climb_stats_real_benchmark_idx`, LEFT joined to
+  `board_climbs` for the layout. A stats row whose climb has not arrived yet is
+  still a mark, so it joins the baseline instead of turning up as new later.
+- **One transaction per board.** The ledger read, the plan and the batched
+  writes (500 rows a statement) run in one `transact` call. A run cut off half
+  way through a first run leaves no partial baseline that would make the rest
+  of the board look new the next night.
+- **Log lines:** one per board (`current, new, baseline, cleared, relisted`),
+  plus a `benchmark breaker tripped` warning per tripped group.
+
+### Seeding Tension and MoonBoard from history
+
+Kilter stays a plain baseline: its Verified list took over the column around
+2026-11-09, so history would date all 5,000 marks as new. Tension and MoonBoard
+(`HISTORY_SEEDED_BENCHMARK_BOARDS`) have history worth reading, so their first
+run dates each current mark from `board_climb_stats_history`
+(`benchmarkSeedsFromHistory`):
+
+| The mark's earliest real-benchmark history row      | Stored as                                     |
+| --------------------------------------------------- | --------------------------------------------- |
+| In the board's first snapshot (within one day of it) | baseline, dated at that snapshot              |
+| In a later snapshot                                  | new, dated at that snapshot                   |
+| None: the mark is in no snapshot yet                 | new, dated at the run                         |
+| No history rows at all for the board's marks         | the whole board is a plain baseline           |
+
+The third row is Tension's release in the week of 2026-11-30: 9 marks on TB2
+Spray (layout 11) after the 2026-11-25 snapshot. The first run must list them
+as new; that is the launch acceptance check. MoonBoard history starts in July
+2026 (2,888 marks in its first snapshot, all baseline), then +44 in September
+and +157 in the week of 2026-11-30, which are dated.
+
+"Real" again means `realBenchmarkCondition`: a mark whose history rows are all
+NaN has no real row. The board's first snapshot is the earliest history row of
+any currently marked climb. Benchmarks are old, popular climbs, so in practice
+that is the board's first snapshot, and the read stays on the marked climbs:
+it looks them up 500 climb uuids at a time through
+`board_climb_stats_history_lookup_idx` (board_type, climb_uuid, angle), once,
+on the board's first run. It never scans the board's whole history. Later runs
+do not read history at all.
+
 ## Production rollout
 
 Migration `0367_new_benchmark_marks` also adds

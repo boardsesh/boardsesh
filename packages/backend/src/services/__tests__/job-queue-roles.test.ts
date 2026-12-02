@@ -327,10 +327,36 @@ describe('batch worker grants', () => {
       vi.stubGlobal('fetch', async () => Response.json({ results: posthogSendRows() }));
       vi.stubEnv('POSTHOG_PERSONAL_API_KEY', 'test-personal-key');
 
+      // One fixture climb is a benchmark on the first night; between the
+      // nights it leaves the list and another joins, so the benchmark diff
+      // inserts, then inserts and updates board_benchmark_marks as the batch
+      // login.
+      const setBenchmark = (climbUuid: string, benchmarkDifficulty: number) =>
+        ownerDatabase
+          .update(dbSchema.boardClimbStats)
+          .set({ benchmarkDifficulty })
+          .where(eq(dbSchema.boardClimbStats.climbUuid, climbUuid));
+      await setBenchmark(KILTER_CLIMBS[0], 20);
+
       // Twice: the second night takes the replace path, whose playlist_climbs
       // delete fires the sync_deletions trigger.
       await refreshRecommendationsFamily.execute(context('refresh-recommendations'), {});
+      await setBenchmark(KILTER_CLIMBS[0], Number.NaN);
+      await setBenchmark(KILTER_CLIMBS[1], 20);
       await refreshRecommendationsFamily.execute(context('refresh-recommendations'), {});
+      const benchmarkMarks = await ownerDatabase
+        .select({
+          climbUuid: dbSchema.boardBenchmarkMarks.climbUuid,
+          isBaseline: dbSchema.boardBenchmarkMarks.isBaseline,
+          cleared: isNotNull(dbSchema.boardBenchmarkMarks.clearedAt),
+        })
+        .from(dbSchema.boardBenchmarkMarks)
+        .where(inArray(dbSchema.boardBenchmarkMarks.climbUuid, KILTER_CLIMBS))
+        .orderBy(dbSchema.boardBenchmarkMarks.climbUuid);
+      expect(benchmarkMarks).toEqual([
+        { climbUuid: KILTER_CLIMBS[0], isBaseline: true, cleared: true },
+        { climbUuid: KILTER_CLIMBS[1], isBaseline: false, cleared: false },
+      ]);
       // Each rewritten cohort playlist's grade band is recomputed with its
       // climbs. The job only warns when that fails, so a missing grant on
       // playlist_grade_summaries shows up here as a missing band.

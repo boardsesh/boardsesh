@@ -8,6 +8,8 @@
  *      MoonBoard 2016 @ 40°"-style; the table is `./cohort-playlists`).
  *   4. Take the weekly `board_climb_stats_history` snapshot for the boards no
  *      sync daemon snapshots.
+ *   5. Diff every board's official benchmarks into `board_benchmark_marks`
+ *      (`refreshBenchmarkMarks`, docs/data/new-benchmarks.md).
  *
  * Callers: the CLI `packages/db/scripts/refresh-recommendations.ts` and the
  * batch worker's `refresh-recommendations` family (docs/backend/background-workers.md).
@@ -15,7 +17,8 @@
  * request goes through neither, so no transaction is ever held open across it.
  *
  * Idempotent: setter/send stats upsert in place; cohort playlists upsert by a
- * deterministic `generated_recommendation` key and have their climbs replaced.
+ * deterministic `generated_recommendation` key and have their climbs replaced;
+ * the benchmark diff plans nothing on a second run.
  */
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -38,6 +41,7 @@ import {
   type Cohort,
   type CohortVariant,
 } from './cohort-playlists';
+import { refreshBenchmarkMarks, type BenchmarkMarksBoardResult } from './benchmark-marks';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
 
@@ -82,6 +86,8 @@ export function posthogConfigFromEnvironment(
 export type RefreshRecommendationsOptions = JobRunOptions & {
   /** Omit to skip the send-stats refresh (logged as a warning). */
   posthog?: PosthogQueryConfig;
+  /** The run's clock, for the benchmark diff's dates. Default: now. */
+  now?: Date;
 };
 
 export type SendStatsOutcome =
@@ -92,6 +98,7 @@ export type RefreshRecommendationsResult = {
   sendStats: SendStatsOutcome;
   playlists: Array<{ name: string; count: number; skipped: boolean }>;
   history: Array<{ board: string; written: number; skipped: boolean }>;
+  benchmarkMarks: BenchmarkMarksBoardResult[];
 };
 
 const SEND_STATS_HOGQL = `
@@ -397,6 +404,11 @@ export async function runRefreshRecommendations(
     history.push({ board, written, skipped });
     log.info(`[recs]   history ${board} → ${skipped ? 'not due (skipped)' : `${written} rows`}`);
   }
+
+  // After the history catch-up, so a seeded board's first run sees this
+  // week's snapshot.
+  log.info('[recs] diffing official benchmarks into the new-benchmarks ledger…');
+  const benchmarkMarks = await refreshBenchmarkMarks({ db, transact, signal, log, now: options.now ?? new Date() });
   log.info('[recs] done.');
-  return { sendStats, playlists: playlistResults, history };
+  return { sendStats, playlists: playlistResults, history, benchmarkMarks };
 }
