@@ -1,4 +1,4 @@
-import { eq, and, or, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte } from 'drizzle-orm';
+import { eq, and, or, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte, type SQL } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -6,11 +6,30 @@ import { validateInput } from '../../shared/helpers';
 import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '../../../../validation/schemas';
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
-import { contentVisibilityCondition } from '@boardsesh/db/queries';
+import { contentVisibilityCondition, newBenchmarksPlaylistKey } from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
   contentVisibilityCondition('playlist', dbSchema.playlists.uuid, dbSchema.playlistOwnership.userId, viewerId);
+
+/**
+ * The generated playlists that belong to one board configuration: its cohort
+ * playlists (`{board}:{layout}:{size}:{angle}:{variant}`) and its
+ * new-benchmarks playlist (`new-benchmarks:{board}:{layout}:{angle}`), which is
+ * stored for the whole layout and trimmed to the size when opened.
+ */
+export function generatedPlaylistsForBoardCondition(board: {
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+  angle: number;
+}): SQL {
+  const { boardType, layoutId, sizeId, angle } = board;
+  return or(
+    sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${boardType}:${layoutId}:${sizeId}:${angle}:%`}`,
+    eq(dbSchema.playlists.generatedRecommendation, newBenchmarksPlaylistKey(boardType, layoutId, angle)),
+  )!;
+}
 
 /** Shared select fields for public playlist queries (discover + search). */
 const PUBLIC_PLAYLIST_SELECT = {
@@ -211,7 +230,12 @@ export const discoverPlaylists = async (
     input.angle != null
   ) {
     conditions.push(
-      sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${input.boardType}:${input.layoutId}:${input.sizeId}:${input.angle}:%`}`,
+      generatedPlaylistsForBoardCondition({
+        boardType: input.boardType,
+        layoutId: input.layoutId,
+        sizeId: input.sizeId,
+        angle: input.angle,
+      }),
     );
   }
 

@@ -5,9 +5,18 @@
  */
 export * from './types';
 export {
-  runRefreshRecommendations,
   describeBandFailure,
   refreshCohortPlaylistBand,
+  replaceGeneratedPlaylist,
+  type GeneratedPlaylistSpec,
+} from './generated-playlists';
+export {
+  refreshNewBenchmarkPlaylists,
+  type NewBenchmarkPlaylistsResult,
+  type RefreshNewBenchmarkPlaylistsOptions,
+} from './new-benchmark-playlists';
+export {
+  runRefreshRecommendations,
   posthogConfigFromEnvironment,
   POSTHOG_DEFAULT_HOST,
   POSTHOG_DEFAULT_PROJECT_ID,

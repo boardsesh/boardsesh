@@ -9,7 +9,9 @@
  *   4. Take the weekly `board_climb_stats_history` snapshot for the boards no
  *      sync daemon snapshots.
  *   5. Diff every board's official benchmarks into `board_benchmark_marks`
- *      (`refreshBenchmarkMarks`, docs/data/new-benchmarks.md).
+ *      (`refreshBenchmarkMarks`), then rebuild the public "New benchmarks"
+ *      playlists from it (`refreshNewBenchmarkPlaylists`). See
+ *      docs/data/new-benchmarks.md.
  *
  * Callers: the CLI `packages/db/scripts/refresh-recommendations.ts` and the
  * batch worker's `refresh-recommendations` family (docs/backend/background-workers.md).
@@ -20,12 +22,10 @@
  * deterministic `generated_recommendation` key and have their climbs replaced;
  * the benchmark diff plans nothing on a second run.
  */
-import { randomUUID } from 'node:crypto';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { getSizeFullnessTiers } from '@boardsesh/board-constants/size-comparison';
-import { getProductSize, getSetsForLayoutAndSize, getLayout } from '@boardsesh/board-constants/product-sizes';
+import { getProductSize, getSetsForLayoutAndSize } from '@boardsesh/board-constants/product-sizes';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { playlists, playlistClimbs, playlistOwnership } from '../schema/app/playlists';
 import { boardClimbs } from '../schema/boards/unified';
 import { boardClimbSendStats } from '../schema/app/recommendation-stats';
 import {
@@ -36,13 +36,13 @@ import {
 } from '../queries/recommendations';
 import { rowsOf } from '../queries/util/rows';
 import { snapshotClimbStatsHistoryIfDue } from '../queries/climb-stats';
-import { refreshPlaylistGradeSummariesFor } from '../queries/playlists/grade-summaries';
+import { boardLayoutLabel } from '../queries/benchmark-marks/playlists';
 import { ensureJobSystemUser } from './system-user';
 import { refreshBenchmarkMarks, type BenchmarkMarksBoardResult } from './benchmark-marks';
-import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
+import { replaceGeneratedPlaylist } from './generated-playlists';
+import { refreshNewBenchmarkPlaylists, type NewBenchmarkPlaylistsResult } from './new-benchmark-playlists';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
 
-const SYSTEM_USER_ID = RECOMMENDATIONS_USER_ID;
 const COHORT_SIZE = 50;
 const FRESH_WINDOW_DAYS = 365;
 /** A hung PostHog query must not eat the job's lease. */
@@ -87,8 +87,6 @@ const PUBLIC_VARIANTS: ReadonlyArray<{
   },
   { type: 'RECOMMENDED_FRESH', slug: 'fresh', label: 'Fresh', color: '#FBBF24', icon: 'EnergySavingsLeafOutlined' },
 ];
-
-const BOARD_LABEL: Record<string, string> = { kilter: 'Kilter', tension: 'Tension' };
 
 // Weekly board_climb_stats_history catch-all for boards the sync daemons don't
 // snapshot: MoonBoard (no periodic sync daemon at all — it froze with no writer
@@ -139,6 +137,7 @@ export type RefreshRecommendationsResult = {
   playlists: Array<{ name: string; count: number; skipped: boolean }>;
   history: Array<{ board: string; written: number; skipped: boolean }>;
   benchmarkMarks: BenchmarkMarksBoardResult[];
+  newBenchmarkPlaylists: NewBenchmarkPlaylistsResult;
 };
 
 const SEND_STATS_HOGQL = `
@@ -278,66 +277,8 @@ function cohortTarget(cohort: Cohort): BoardTarget {
 
 function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
   const sizeName = getProductSize(cohort.boardType, cohort.sizeId)?.name ?? `size ${cohort.sizeId}`;
-  const layoutName = getLayout(cohort.boardType, cohort.layoutId)?.name ?? '';
   // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
-  // Most already lead with the brand; prefix the board label when they don't.
-  const base = layoutName.toLowerCase().includes(cohort.boardType)
-    ? layoutName
-    : `${BOARD_LABEL[cohort.boardType] ?? cohort.boardType} ${layoutName}`.trim();
-  return `${variantLabel} · ${base} ${sizeName} @ ${cohort.angle}°`;
-}
-
-/**
- * A bounded description of a failed band recompute: the error's class (the
- * driver's, under drizzle's wrapper) and its SQLSTATE. Drizzle puts the whole
- * statement and its parameters in `message`, which a job log must never carry
- * (`JobLogger`), so the message is never read.
- */
-export function describeBandFailure(error: unknown): string {
-  const cause: unknown = error instanceof Error && error.cause !== undefined ? error.cause : error;
-  const name =
-    cause instanceof Error ? cause.constructor.name : error instanceof Error ? error.constructor.name : 'unknown error';
-  const code =
-    typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
-      ? cause.code
-      : 'none';
-  return `${name}, SQLSTATE ${code}`;
-}
-
-/** How long a cohort band recompute waits for its playlist's lock before leaving the band to the daily job. */
-const BAND_LOCK_TIMEOUT = '5s';
-
-/**
- * Recompute a rewritten cohort playlist's grade band inside its climb-swap
- * transaction, so it never shows yesterday's band or misses a grade filter
- * until the daily grade-summary job runs.
- *
- * Runs in its own savepoint with a bounded lock wait (the fenced transaction
- * also holds the run's ledger row, which the heartbeat needs). If anything in
- * it fails, the savepoint rolls back alone, taking the lock_timeout with it,
- * the swap still commits, and the daily job repairs the band. A band must
- * never cost the playlists.
- */
-export async function refreshCohortPlaylistBand(
-  transaction: JobDatabase,
-  playlistId: bigint,
-  name: string,
-  log: JobLogger,
-): Promise<void> {
-  try {
-    await transaction.transaction(async (savepoint) => {
-      await savepoint.execute(sql.raw(`SET LOCAL lock_timeout = '${BAND_LOCK_TIMEOUT}'`));
-      await refreshPlaylistGradeSummariesFor(savepoint, [playlistId]);
-      // A released savepoint keeps a SET LOCAL until commit; put it back so
-      // nothing after this step inherits the bounded wait.
-      await savepoint.execute(sql`SET LOCAL lock_timeout TO DEFAULT`);
-    });
-  } catch (error) {
-    log.warn(
-      `[recs]   grade band for ${name} not refreshed (${describeBandFailure(error)}); the daily grade-summary job will repair it`,
-      { title: 'grade band skipped' },
-    );
-  }
+  return `${variantLabel} · ${boardLayoutLabel(cohort.boardType, cohort.layoutId)} ${sizeName} @ ${cohort.angle}°`;
 }
 
 async function upsertCohortPlaylist(
@@ -378,47 +319,21 @@ async function upsertCohortPlaylist(
 
   const key = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}:${cohort.angle}:${variant.slug}`;
 
-  // Upsert the playlist and atomically swap its climbs — a crash mid-swap must
-  // never leave a published playlist empty.
-  await transact(async (transaction) => {
-    const inserted = await transaction
-      .insert(playlists)
-      .values({
-        uuid: randomUUID(),
+  await transact((transaction) =>
+    replaceGeneratedPlaylist(
+      transaction,
+      {
+        key,
         boardType: cohort.boardType,
         layoutId: cohort.layoutId,
         name,
-        description: null,
-        isPublic: true,
         color: variant.color,
         icon: variant.icon,
-        generatedRecommendation: key,
-      })
-      .onConflictDoUpdate({
-        target: playlists.generatedRecommendation,
-        set: { name, color: variant.color, icon: variant.icon, isPublic: true, updatedAt: new Date() },
-      })
-      .returning({ id: playlists.id });
-
-    const playlistId = inserted[0].id;
-
-    await transaction
-      .insert(playlistOwnership)
-      .values({ playlistId, userId: SYSTEM_USER_ID, role: 'owner' })
-      .onConflictDoNothing();
-
-    await transaction.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
-    await transaction.insert(playlistClimbs).values(
-      refs.map((ref, index) => ({
-        playlistId,
-        climbUuid: ref.climb_uuid,
-        angle: cohort.angle,
-        position: index,
-      })),
-    );
-
-    await refreshCohortPlaylistBand(transaction, playlistId, name, log);
-  });
+        climbs: refs.map((ref) => ({ climbUuid: ref.climb_uuid, angle: cohort.angle })),
+      },
+      log,
+    ),
+  );
 
   return { name, count: refs.length, skipped: false };
 }
@@ -471,6 +386,9 @@ export async function runRefreshRecommendations(
   // week's snapshot.
   log.info('[recs] diffing official benchmarks into the new-benchmarks ledger…');
   const benchmarkMarks = await refreshBenchmarkMarks({ db, transact, signal, log, now: options.now ?? new Date() });
+  signal.throwIfAborted();
+  log.info('[recs] generating new-benchmarks playlists…');
+  const newBenchmarkPlaylists = await refreshNewBenchmarkPlaylists({ db, transact, signal, log });
   log.info('[recs] done.');
-  return { sendStats, playlists: playlistResults, history, benchmarkMarks };
+  return { sendStats, playlists: playlistResults, history, benchmarkMarks, newBenchmarkPlaylists };
 }
