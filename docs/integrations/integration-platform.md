@@ -3701,17 +3701,29 @@ Sequence proposal is superseded by these implemented delivery rules:
   round-robin by app (each app's longest-waiting connection, then each app's
   second), so one app's connections cannot fill a page. Before each relay page,
   unrelayed `logbook.changed` events for the same app, connection, generation
-  and endpoint version collapse into the newest; none of them was sent, so the
-  one that is still follows every change.
+  and endpoint version collapse into the oldest, which keeps its place in the
+  app's line (ranking by the newest would push a busy climber to the back
+  every minute); none of them was sent, so the one that is still follows every
+  change.
 - Signature, retry table and `410` handling are specified in partner-api.md
   section 5 (`Boardsesh-Signature: t=…,v1=…`, HMAC-SHA256 over `t.rawBody`).
   Nine exponential retry delays total roughly 17–26 hours with jitter;
-  scheduling, pauses and endpoint time add to elapsed delivery time. A real
-  delivery is settled `expired` without an attempt once it is 72 hours old.
+  scheduling, pauses and endpoint time add to elapsed delivery time.
+- **Age limit.** A `logbook.changed` or `workout.completed` event is dropped
+  72 hours after its `occurred_at`: unrelayed outbox rows are marked relayed
+  (one log line per app with the count), and a delivery is settled `failed`
+  with `expired` without an attempt (`webhook_deliveries.event_occurred_at`,
+  falling back to `created_at` on older rows). `connection.revoked` never ages
+  out. This supersedes rule 4 of the 2026-11-17 review ("never age out
+  unrelayed events or retryable deliveries") for those two hint types, so a
+  workout cannot arrive days late; the revocation, the one event that
+  authorizes deleting stored data, keeps that rule.
 - One `webhook_deliveries` ledger row per delivery (`id`, `client_id`,
   `connection_id`, `connection_generation`, `event`, `raw_body text`,
   `status`, `attempts`, `last_status_code`, `last_error`, `delivered_at`,
-  `job_id`, `next_attempt_at`). The handler re-checks the connection
+  `job_id`, `next_attempt_at`, `event_occurred_at`, `last_elapsed_ms`,
+  `deferrals`). Every attempt records `last_elapsed_ms`, in every fairness
+  mode. The handler re-checks the connection
   generation before sending, so a climber who disconnected between the event
   and a retry gets nothing sent, except `connection.revoked`, which skips that
   check by design. `2xx` completes; `410` completes, switches the app's
@@ -3731,7 +3743,13 @@ Sequence proposal is superseded by these implemented delivery rules:
   `DEFAULT_JOB_OPTIONS` in `job-queue.ts` caps backoff at 120 seconds.
   Reconciliation checks the job the row names, looks again a minute after an
   alive job is due rather than every minute, and replaces a lost or exhausted
-  job with a fresh id at `next_attempt_at` or a recovery backoff.
+  job with a fresh id at `next_attempt_at` or a recovery backoff. Every job is
+  inserted with `deleteAfterSeconds: 3600` (pg-boss deletes a finished job that
+  long after `completed_on`; the queue default is seven days), so wake-ups
+  that only reschedule cannot pile rows up. pg-boss `update()` cannot move an
+  `active` job, so a refused claim always inserts a fresh job; each refusal of
+  the same delivery doubles its wait from 5 s to at most 5 minutes
+  (`deferrals`, reset by an attempt).
 - **Fairness.** pg-boss 12.33 (`dist/manager.js` `work()`,
   `dist/plans.js` `fetchNextJob`) fetches by `priority desc, created_on`:
   FIFO, no round-robin. `localGroupConcurrency` is an in-memory count per
@@ -3741,40 +3759,70 @@ Sequence proposal is superseded by these implemented delivery rules:
   claim one group). So deliveries use `groupConcurrency: 1` per app only to
   skip a busy app's backlog at fetch time, and the handler claims the slot
   exactly. `partner_webhook_endpoint_state` holds per app: a 15-second lease
-  (one attempt in flight per app, released on settle), a token bucket of
-  delivery time (60 s, refilled at 30 s a minute, charged each attempt's
-  duration with a 100 ms floor), and a pause. Claims for one developer take
-  a transaction advisory lock (namespace 7813, the developer id hashed) and
-  refuse a third concurrent attempt across that developer's apps. A refused
-  claim moves the delivery to when the slot frees (at most the 5-second
-  transport deadline, plus up to a second of jitter), when the bucket refills,
-  or when the pause ends, without an attempt.
+  (one attempt in flight per app, released on settle, only by the token that
+  took it), a token bucket of delivery time (60 s, refilled at 30 s a minute,
+  charged each attempt's duration with a 100 ms floor), and a pause. Claims
+  for one developer take a transaction advisory lock (namespace 7813, the
+  developer id hashed) and refuse a third concurrent attempt across that
+  developer's apps. A refused claim moves the delivery to when the slot frees
+  (at most the 5-second transport deadline), when the bucket refills, or when
+  the pause ends, at least the deferral backoff above, plus jitter, without an
+  attempt.
   The pause: a timeout, connection error, `408`, `429`, `5xx` or any answer
-  slower than 2 seconds adds a strike (capped at five); a `2xx` within 2
-  seconds removes one. At five, the app pauses 60 s × 2^level (level capped
-  so the pause stops at an hour) and the level goes up; the level resets once
-  strikes reach zero. `Retry-After` on a `429` or `503` (seconds or an HTTP
-  date, capped at an hour) also pauses the whole app and sets the floor for
-  that delivery's next attempt. Worst case for one developer with ten apps
-  that answer `503` after 4.9 s: two workers of one replica's eight while the
-  strikes build (five attempts per app), then one probe per app per pause,
-  falling to one an hour.
+  slower than 4 seconds adds a strike (capped at five); a `2xx` within 4
+  seconds removes one, and one strike is forgiven per 10 minutes since the
+  last (`last_strike_at`). At five, the app pauses 60 s × 2^level (the pause
+  stops at an hour). Only a failing strike raises the level; a slow `2xx`
+  pauses again at the same level, so a cold-starting receiver is never pushed
+  towards one delivery an hour. The level resets once strikes reach zero.
+  `Retry-After` on a `429` or `503` (seconds or an HTTP date, capped at an
+  hour) also pauses the whole app and sets the floor for that delivery's next
+  attempt. Worst case for one developer with ten apps that answer `503` after
+  4.9 s: two workers of one replica's eight while the strikes build (five
+  attempts per app), then one probe per app per pause, falling to one an hour.
+  **`PARTNER_WEBHOOK_FAIRNESS_MODE`** (`off`, `observe`, `enforce`; default
+  `observe`, unknown values read as `observe` with one warning) gates the
+  slot, developer slots, budget and pause. `off` skips the claim and the state
+  row entirely (pg-boss `groupConcurrency` still applies). `observe` takes the
+  lease, charges the budget and stores strikes and pauses as `enforce` would,
+  but refuses nothing; it logs `Delivery would wait` (reason, wait, count) at
+  most once a minute per app and `App would pause` when a pause is set.
+  `enforce` refuses. The deadline, the test and verification rules,
+  verification itself and the switch-off rule do not depend on the mode.
+  Turn on `enforce` after a week of `observe` logs shows which live apps it
+  would hold back.
   The relay takes each page round-robin across apps (`row_number()` per app
   by `occurred_at`, ordered by that rank) and never gives an app more than its
-  free share of 50 open (`pending` or `retrying`) deliveries
+  free share of 50 open (`pending` or `retrying`) real deliveries
   (`webhook_deliveries_open_client_idx`); the rest wait unrelayed in the
-  outbox. Pruning repeats 500-row batches until a short batch or 10 seconds.
+  outbox. Test and verification events rank first and are not counted in
+  that share, so the console's Test button works during a backlog. The relay
+  runs once a minute, so the share also caps an app at about 50 new
+  deliveries a minute, below what the budget would allow a fast receiver.
+  Pruning repeats 500-row batches until a short batch or 10 seconds.
 - **Two lanes.** Real deliveries are inserted at priority 0 in a per-app group
   and run on eight workers per replica (`minPriority: 0`); `webhook.test` and
-  `webhook.verification` at priority -1 in a `test:<client>` group, on one
-  worker of their own (`maxPriority: -1`). Console checks get one attempt,
+  `webhook.verification` at priority -1 in a `test:<developer>` group, on
+  three workers of their own (`maxPriority: -1`), so one developer's presses
+  take one test worker at a time and other developers' are not queued behind
+  them. Console checks get one attempt,
   never claim the app's slot, budget or pause, never touch the failure streak,
   and are bounded at 10 per app and 30 per developer each hour (waiting outbox
   rows plus deliveries created in the hour), on top of the console's 10 writes
   a minute.
 - **Verification.** Saving a new URL, changing the URL, or switching an
   endpoint back on stores it with `enabled = false` and `disabled_reason =
-  'verification_pending'`; no events are produced for it. The console's check
+  'verification_pending'`. The TypeScript producers (`logbook.changed`,
+  `workout.completed`) keep producing for it, and the relay holds those real
+  events in the outbox (bounded by the 72-hour age limit and merging) until
+  the verification passes; events of an older endpoint version are relayed and
+  dropped as before. `connection.revoked` comes from the reviewed lifecycle
+  triggers (migrations 0320/0322), which require `enabled`; changing them
+  needs a trigger-body review, so revocations during a pending verification
+  are not queued. The API still answers `401` for the revoked connection. We
+  chose this over delivering to the old verified URL until the new one passes,
+  which would need a second URL column on the reviewed settings relation and a
+  schema change in the console API. The console's check
   button then queues a signed `webhook.verification` instead of
   `webhook.test`. A `2xx` within the 5-second deadline switches it on, clears
   the failure streak and resets the app's delivery state, in the settle
@@ -3811,19 +3859,26 @@ Sequence proposal is superseded by these implemented delivery rules:
   connection's tokens/data. The recipient probes current auth, refreshes once,
   and coordinates any deletion with reconnect/token replacement. Test delivery
   of an old revocation after reconnect and after a concurrent token replacement.
-- An app is switched off and emailed when its failure streak is more than 72
-  hours old and either it failed in the last 24 hours or at least three real
-  deliveries settled `failed` since the streak began. `failing_since` is set at
-  the first failure after the last fast success (a `2xx` within 2 seconds) and
-  cleared only by a fast success or a verification; a slow `2xx` leaves it, so
-  answering `200` after 4.9 s no longer resets the streak. There is no gap
-  rule any more: the old "a 24-hour gap starts a new streak" kept an endpoint
-  that failed every sparse delivery (one `403`-ing since 2026-11-26) enabled
-  forever. One delivery that fails all its attempts within 72 hours and then
-  goes quiet still does not switch an endpoint off. Tests, verifications and
-  our own `signing_unavailable` / `expired` settlements never count. Owner
-  edits no longer clear the streak; switching back on requires a
-  verification, whose `2xx` does. The console has a re-enable button.
+- An app is switched off and emailed when one failure streak spans at least
+  72 hours: `last_failure_at - failing_since >= 72 h`. Any `2xx` (however
+  slow; slowness only feeds the pause) or a verification clears both columns,
+  so `failing_since` is the first failure since the last `2xx` and every real
+  attempt since then has failed; "the latest attempt failed" is therefore
+  implied and needs no column of its own. Both columns are written from the
+  attempt's own clock, the same one that stamps `settled_at`. This keeps the
+  #7811 H2 protection (quiet days alone never disable: the span only grows
+  with a new failure) without the old 24-hour gap rule, which kept an endpoint
+  that failed every sparse delivery enabled indefinitely. Endpoints that
+  recovered stay on: three `404`s in one hour, then nothing for 72 hours, is
+  a one-hour span. Tests, verifications, `signing_unavailable` and `expired`
+  never count. Owner edits no longer clear the streak; switching back on
+  requires a verification, whose `2xx` does. The console has a re-enable
+  button.
+  The production endpoint answering `403` since 2026-11-26 has
+  `failing_since` 2026-11-26 02:40 and `last_failure_at` 2026-11-28 00:00 (a
+  45-hour span, 44 failed deliveries, no traffic since). It stays on at
+  deploy and is switched off at its first failed attempt after that, because
+  the span then exceeds 72 hours.
 
 ---
 

@@ -79,6 +79,12 @@ export const webhookDeliveries = pgTable(
     jobId: uuid('job_id'),
     /** When the next attempt is due; null until the first retry or deferral. */
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    /** The outbox event's `occurred_at`; the 72-hour expiry counts from it. Null on older rows. */
+    eventOccurredAt: timestamp('event_occurred_at', { withTimezone: true }),
+    /** How long the last attempt took, DNS to response headers or failure. */
+    lastElapsedMs: integer('last_elapsed_ms'),
+    /** Claims refused since the last attempt; each doubles the next wait. */
+    deferrals: integer('deferrals').default(0).notNull(),
   },
   (table) => [
     index('webhook_deliveries_client_created_idx').on(table.clientId, table.createdAt),
@@ -99,10 +105,13 @@ export const webhookDeliveries = pgTable(
  * - `leaseUntil`/`leaseToken`: the one attempt in flight for this app;
  * - `budgetMs`/`budgetAt`: a token bucket of delivery time (milliseconds of
  *   worker time the app may still spend, as of `budgetAt`);
- * - `strikes`/`pauseLevel`/`pausedUntil`: the slow-or-failing pause. Slow and
- *   failed attempts add strikes, fast successes remove them; at the limit the
- *   app's deliveries wait with a backoff that doubles per `pauseLevel`.
- *   `Retry-After` on a 429 or 503 also sets `pausedUntil`.
+ * - `strikes`/`lastStrikeAt`/`pauseLevel`/`pausedUntil`: the slow-or-failing
+ *   pause. Slow and failed attempts add strikes, fast successes and quiet
+ *   10-minute spells remove them; at the limit the app's deliveries wait with a
+ *   backoff that doubles per `pauseLevel`. `Retry-After` on a 429 or 503 also
+ *   sets `pausedUntil`.
+ * Written in `observe` and `enforce` (PARTNER_WEBHOOK_FAIRNESS_MODE), read
+ * to refuse only in `enforce`.
  */
 export const partnerWebhookEndpointState = pgTable('partner_webhook_endpoint_state', {
   clientId: text('client_id')
@@ -113,6 +122,7 @@ export const partnerWebhookEndpointState = pgTable('partner_webhook_endpoint_sta
   budgetMs: integer('budget_ms').default(60_000).notNull(),
   budgetAt: timestamp('budget_at', { withTimezone: true }).defaultNow().notNull(),
   strikes: integer('strikes').default(0).notNull(),
+  lastStrikeAt: timestamp('last_strike_at', { withTimezone: true }),
   pauseLevel: integer('pause_level').default(0).notNull(),
   pausedUntil: timestamp('paused_until', { withTimezone: true }),
 });

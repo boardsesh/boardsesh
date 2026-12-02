@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, inArray, isNull, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, lte, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import type { Job, JobInsert, PgBoss } from 'pg-boss';
 import { PARTNER_WEBHOOK_VERIFICATION_PENDING } from '@boardsesh/shared-schema';
 import { oauthAppPolicy, oauthClient, oauthConnections, users } from '@boardsesh/db/schema/auth';
@@ -26,20 +26,24 @@ import {
   availableBudgetMs,
   BUDGET_CAPACITY_MS,
   budgetWaitMs,
+  currentStrikes,
+  deferralWaitMs,
   DELIVERY_LEASE_MS,
   DEVELOPER_CONCURRENCY,
-  DISABLE_MIN_FAILED_DELIVERIES,
-  DISABLE_RECENT_FAILURE_MS,
-  DISABLE_STREAK_MS,
+  DISABLE_FAILURE_SPAN_MS,
+  EXPIRING_WEBHOOK_EVENTS,
   judgeAttempt,
   MIN_ATTEMPT_CHARGE_MS,
   nextPauseState,
   OPEN_DELIVERIES_PER_APP,
+  readWebhookFairnessMode,
   retryDelaySeconds,
   WEBHOOK_MAX_AGE_MS,
   WEBHOOK_MAX_ATTEMPTS,
+  webhookEventExpires,
   withJitter,
   type AttemptOutcome,
+  type WebhookFairnessMode,
 } from './policy';
 
 export { webhookResponseAction } from './policy';
@@ -49,6 +53,8 @@ export { webhookResponseAction } from './policy';
  * Endpoint retries, pauses and deferrals are scheduled by the ledger instead:
  * the handler settles the delivery and, when another attempt is due, inserts a
  * fresh job for it with that attempt's start time (`webhook_deliveries.job_id`).
+ * A finished job is only a wake-up, so it is deleted an hour after it completes
+ * instead of pg-boss's seven-day default; deferrals cannot pile rows up.
  */
 export const PARTNER_WEBHOOK_JOB_OPTIONS = {
   retryLimit: 9,
@@ -56,14 +62,13 @@ export const PARTNER_WEBHOOK_JOB_OPTIONS = {
   retryBackoff: true,
   retryDelayMax: 32_000,
   expireInSeconds: 30,
+  deleteAfterSeconds: 3_600,
 } as const;
 
-/** Real deliveries run at priority 0 on eight workers; tests and verifications at -1 on one of their own. */
+/** Real deliveries run at priority 0 on eight workers; tests and verifications at -1 on three of their own. */
 const REAL_DELIVERY_PRIORITY = 0;
 const TEST_DELIVERY_PRIORITY = -1;
 const OPEN_STATUSES = ['pending', 'retrying'];
-/** Our own failures, never the endpoint's: they do not count towards the switch-off. */
-const ENDPOINT_FAILURE_ERRORS = ['transport_error', 'unsafe_destination'];
 /** Serializes one developer's claims so `DEVELOPER_CONCURRENCY` is exact. */
 const DELIVERY_CLAIM_LOCK_NAMESPACE = 7813;
 const RELAY_PAGE_SIZE = 100;
@@ -77,13 +82,14 @@ const sqlList = (values: readonly string[]) =>
     values.map((value) => sql`${value}`),
     sql`, `,
   );
+const isTestOutboxEvent = sql<boolean>`${partnerWebhookOutbox.type} in (${sqlList(PARTNER_WEBHOOK_TEST_EVENTS)})`;
 type DeliveryJobData = { deliveryId: string; recoveryAttempt?: number };
 type WebhookTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 function deliveryJob(
   delivery: { id: string; clientId: string; event: string },
   jobId: string,
-  options: { startAfter?: Date; recoveryAttempt?: number } = {},
+  options: { startAfter?: Date; recoveryAttempt?: number; ownerUserId?: string | null } = {},
 ): JobInsert<DeliveryJobData> {
   const test = isPartnerWebhookTestEvent(delivery.event);
   return {
@@ -91,8 +97,9 @@ function deliveryJob(
     id: jobId,
     singletonKey: delivery.id,
     priority: test ? TEST_DELIVERY_PRIORITY : REAL_DELIVERY_PRIORITY,
-    // One group per app (and a separate one for its tests), fetched one at a time.
-    group: { id: test ? `test:${delivery.clientId}` : delivery.clientId },
+    // Real deliveries: one group per app. Tests: one group per developer, so one
+    // developer's presses use one of the three test workers at a time.
+    group: { id: test ? `test:${options.ownerUserId ?? delivery.clientId}` : delivery.clientId },
     data:
       options.recoveryAttempt === undefined
         ? { deliveryId: delivery.id }
@@ -102,49 +109,80 @@ function deliveryJob(
 }
 
 /**
- * Collapse waiting `logbook.changed` hints for the same connection, endpoint
- * and generation into the newest one. None of them has been sent, so the one
- * that is sent still follows every change they announced.
+ * `logbook.changed` and `workout.completed` events still waiting 72 hours after
+ * they happened are dropped; the app's next sync reads the same data.
+ * `connection.revoked` waits however long it takes.
  */
-async function coalesceWaitingLogbookEvents(transaction: WebhookTransaction): Promise<void> {
+async function expireWaitingEvents(transaction: WebhookTransaction, nowMs: number): Promise<void> {
+  const expired = await transaction
+    .update(partnerWebhookOutbox)
+    .set({ relayedAt: new Date(nowMs) })
+    .where(
+      and(
+        isNull(partnerWebhookOutbox.relayedAt),
+        inArray(partnerWebhookOutbox.type, [...EXPIRING_WEBHOOK_EVENTS]),
+        lt(partnerWebhookOutbox.occurredAt, new Date(nowMs - WEBHOOK_MAX_AGE_MS)),
+      ),
+    )
+    .returning({ clientId: partnerWebhookOutbox.clientId });
+  const perApp = new Map<string, number>();
+  for (const { clientId } of expired) perApp.set(clientId, (perApp.get(clientId) ?? 0) + 1);
+  for (const [clientId, count] of perApp) logger.info('[PartnerWebhooks] Waiting events expired', { clientId, count });
+}
+
+/**
+ * Collapse waiting `logbook.changed` hints for the same connection, endpoint
+ * and generation into the oldest one, which keeps its place in the app's line.
+ * None of them has been sent, so the one that is sent still follows every
+ * change they announced.
+ */
+async function coalesceWaitingLogbookEvents(transaction: WebhookTransaction, nowMs: number): Promise<void> {
   const ranked = transaction
     .select({
       id: partnerWebhookOutbox.id,
-      newestRank: sql<number>`row_number() over (
+      oldestRank: sql<number>`row_number() over (
         partition by ${partnerWebhookOutbox.clientId}, ${partnerWebhookOutbox.connectionId},
           ${partnerWebhookOutbox.connectionGeneration}, ${partnerWebhookOutbox.endpointVersion}
-        order by ${partnerWebhookOutbox.occurredAt} desc, ${partnerWebhookOutbox.id} desc)`.as('newest_rank'),
+        order by ${partnerWebhookOutbox.occurredAt}, ${partnerWebhookOutbox.id})`.as('oldest_rank'),
     })
     .from(partnerWebhookOutbox)
     .where(and(isNull(partnerWebhookOutbox.relayedAt), eq(partnerWebhookOutbox.type, 'logbook.changed')))
     .as('ranked_logbook_events');
   await transaction
     .update(partnerWebhookOutbox)
-    .set({ relayedAt: new Date() })
+    .set({ relayedAt: new Date(nowMs) })
     .where(
       inArray(
         partnerWebhookOutbox.id,
         transaction
           .select({ id: ranked.id })
           .from(ranked)
-          .where(sql`${ranked.newestRank} > 1`),
+          .where(sql`${ranked.oldestRank} > 1`),
       ),
     );
 }
 
 /**
- * One relay page: up to 100 waiting events, taken round-robin across apps (each
- * app's oldest first, then each app's second …), and never more than an app's
- * free share of `OPEN_DELIVERIES_PER_APP`. An app at its limit keeps its events
- * in the outbox until its deliveries drain; nothing is dropped.
+ * One relay page: up to 100 waiting events. Test and verification events go
+ * first and never count against an app's share. The rest are taken
+ * round-robin across apps (each app's oldest first, then each app's second …),
+ * never more than an app's free share of `OPEN_DELIVERIES_PER_APP`. An app at
+ * its limit, or waiting for its verification, keeps its events in the outbox.
  */
 export async function relayPartnerWebhookEvents(boss: JobInserter, database: Database = db): Promise<number> {
   return database.transaction(async (transaction) => {
-    await coalesceWaitingLogbookEvents(transaction);
+    const nowMs = Date.now();
+    await expireWaitingEvents(transaction, nowMs);
+    await coalesceWaitingLogbookEvents(transaction, nowMs);
     const openDeliveries = transaction
       .select({ clientId: webhookDeliveries.clientId, open: sql<number>`count(*)::int`.as('open') })
       .from(webhookDeliveries)
-      .where(inArray(webhookDeliveries.status, OPEN_STATUSES))
+      .where(
+        and(
+          inArray(webhookDeliveries.status, OPEN_STATUSES),
+          notInArray(webhookDeliveries.event, [...PARTNER_WEBHOOK_TEST_EVENTS]),
+        ),
+      )
       .groupBy(webhookDeliveries.clientId)
       .as('open_deliveries');
     const ranked = transaction
@@ -152,19 +190,34 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
         id: partnerWebhookOutbox.id,
         clientId: partnerWebhookOutbox.clientId,
         occurredAt: partnerWebhookOutbox.occurredAt,
+        isTest: isTestOutboxEvent.as('is_test'),
         clientRank: sql<number>`row_number() over (
-          partition by ${partnerWebhookOutbox.clientId}
+          partition by ${partnerWebhookOutbox.clientId}, ${isTestOutboxEvent}
           order by ${partnerWebhookOutbox.occurredAt}, ${partnerWebhookOutbox.id})`.as('client_rank'),
       })
       .from(partnerWebhookOutbox)
-      .where(isNull(partnerWebhookOutbox.relayedAt))
+      .leftJoin(oauthClientWebhooks, eq(oauthClientWebhooks.clientId, partnerWebhookOutbox.clientId))
+      .where(
+        and(
+          isNull(partnerWebhookOutbox.relayedAt),
+          // An endpoint waiting for its verification keeps its real events until it
+          // passes; events from an earlier endpoint version still go (to be dropped).
+          or(
+            isTestOutboxEvent,
+            sql`${oauthClientWebhooks.disabledReason} is distinct from ${PARTNER_WEBHOOK_VERIFICATION_PENDING}`,
+            ne(partnerWebhookOutbox.endpointVersion, oauthClientWebhooks.version),
+          ),
+        ),
+      )
       .as('ranked_events');
     const fairPage = transaction
       .select({ id: ranked.id })
       .from(ranked)
       .leftJoin(openDeliveries, eq(openDeliveries.clientId, ranked.clientId))
-      .where(sql`${ranked.clientRank} <= ${OPEN_DELIVERIES_PER_APP} - coalesce(${openDeliveries.open}, 0)`)
-      .orderBy(sql`${ranked.clientRank}`, sql`${ranked.occurredAt}`, sql`${ranked.id}`)
+      .where(
+        sql`${ranked.isTest} or ${ranked.clientRank} <= ${OPEN_DELIVERIES_PER_APP} - coalesce(${openDeliveries.open}, 0)`,
+      )
+      .orderBy(sql`${ranked.isTest} desc`, sql`${ranked.clientRank}`, sql`${ranked.occurredAt}`, sql`${ranked.id}`)
       .limit(RELAY_PAGE_SIZE);
     const pending = await transaction
       .select()
@@ -180,8 +233,10 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
         events: oauthClientWebhooks.events,
         version: oauthClientWebhooks.version,
         disabledReason: oauthClientWebhooks.disabledReason,
+        ownerUserId: oauthAppPolicy.ownerUserId,
       })
       .from(oauthClientWebhooks)
+      .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClientWebhooks.clientId))
       .where(inArray(oauthClientWebhooks.clientId, [...new Set(pending.map((event) => event.clientId))]));
     const endpoints = new Map(settings.map((endpoint) => [endpoint.clientId, endpoint]));
     const deliveries = pending.flatMap((event) => {
@@ -201,6 +256,7 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
           connectionGeneration: event.connectionGeneration,
           endpointVersion: endpoint.version,
           event: event.type,
+          eventOccurredAt: event.occurredAt,
           rawBody: JSON.stringify({
             id: `evt_${event.id}`,
             type: event.type,
@@ -220,13 +276,15 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
       if (created.length)
         await boss.insert(
           PARTNER_WEBHOOK_DELIVERY_QUEUE,
-          created.map((delivery) => deliveryJob(delivery, delivery.id)),
+          created.map((delivery) =>
+            deliveryJob(delivery, delivery.id, { ownerUserId: endpoints.get(delivery.clientId)?.ownerUserId }),
+          ),
           { db: enqueueOn(transaction) },
         );
     }
     await transaction
       .update(partnerWebhookOutbox)
-      .set({ relayedAt: new Date() })
+      .set({ relayedAt: new Date(nowMs) })
       .where(
         inArray(
           partnerWebhookOutbox.id,
@@ -326,50 +384,53 @@ export type DeliveryContext = {
   random?: () => number;
 };
 
-/** Move the delivery's next attempt to `at` without spending an attempt. */
-async function scheduleNextAttempt(
+/**
+ * Move the delivery's next attempt to `at` on a fresh job. A retry after an
+ * attempt resets the refusal count; a refused claim adds one to it.
+ */
+export async function scheduleNextAttempt(
   transaction: WebhookTransaction,
   boss: JobInserter,
   delivery: Delivery,
   at: Date,
-): Promise<void> {
+  reason: 'retry' | 'deferral',
+): Promise<string | null> {
   const jobId = randomUUID();
   const moved = await transaction
     .update(webhookDeliveries)
-    .set({ jobId, nextAttemptAt: at, nextReconcileAt: new Date(at.getTime() + 60_000) })
+    .set({
+      jobId,
+      nextAttemptAt: at,
+      nextReconcileAt: new Date(at.getTime() + 60_000),
+      deferrals: reason === 'deferral' ? sql`${webhookDeliveries.deferrals} + 1` : 0,
+    })
     .where(and(eq(webhookDeliveries.id, delivery.id), inArray(webhookDeliveries.status, OPEN_STATUSES)))
     .returning({ id: webhookDeliveries.id });
-  if (moved.length)
-    await boss.insert(PARTNER_WEBHOOK_DELIVERY_QUEUE, [deliveryJob(delivery, jobId, { startAfter: at })], {
-      db: enqueueOn(transaction),
-    });
+  if (!moved.length) return null;
+  await boss.insert(PARTNER_WEBHOOK_DELIVERY_QUEUE, [deliveryJob(delivery, jobId, { startAfter: at })], {
+    db: enqueueOn(transaction),
+  });
+  return jobId;
 }
 
+type ClaimRefusal = { reason: 'paused' | 'app_busy' | 'developer_busy' | 'budget'; waitMs: number };
+
 /**
- * Take this app's one delivery slot, or say when to come back. Order: a pause
- * (slow or failing endpoint, or its `Retry-After`), the app's own attempt in
- * flight, the developer's two attempts in flight, then the time budget.
+ * The first rule that would make this attempt wait, in order: a pause (slow or
+ * failing endpoint, or its `Retry-After`), the app's own attempt in flight,
+ * the developer's two attempts in flight, then the time budget.
  */
-async function claimDeliverySlot(
+async function claimRefusal(
   transaction: WebhookTransaction,
+  state: typeof partnerWebhookEndpointState.$inferSelect,
   clientId: string,
   ownerUserId: string,
   nowMs: number,
-  random: () => number,
-): Promise<{ leaseToken: string } | { retryAt: Date }> {
-  await transaction.execute(
-    sql`select pg_advisory_xact_lock(${DELIVERY_CLAIM_LOCK_NAMESPACE}, hashtext(${ownerUserId}))`,
-  );
-  await transaction.insert(partnerWebhookEndpointState).values({ clientId }).onConflictDoNothing();
-  const [state] = await transaction
-    .select()
-    .from(partnerWebhookEndpointState)
-    .where(eq(partnerWebhookEndpointState.clientId, clientId))
-    .for('update');
-  const later = (waitMs: number) => ({ retryAt: new Date(nowMs + withJitter(waitMs, random())) });
-  if (state.pausedUntil && state.pausedUntil.getTime() > nowMs) return later(state.pausedUntil.getTime() - nowMs);
+): Promise<ClaimRefusal | null> {
+  if (state.pausedUntil && state.pausedUntil.getTime() > nowMs)
+    return { reason: 'paused', waitMs: state.pausedUntil.getTime() - nowMs };
   if (state.leaseUntil && state.leaseUntil.getTime() > nowMs)
-    return later(Math.min(state.leaseUntil.getTime() - nowMs, WEBHOOK_DEADLINE_MS));
+    return { reason: 'app_busy', waitMs: Math.min(state.leaseUntil.getTime() - nowMs, WEBHOOK_DEADLINE_MS) };
   const siblings = await transaction
     .select({ leaseUntil: partnerWebhookEndpointState.leaseUntil })
     .from(partnerWebhookEndpointState)
@@ -383,17 +444,68 @@ async function claimDeliverySlot(
     );
   if (siblings.length >= DEVELOPER_CONCURRENCY) {
     const firstFree = Math.min(...siblings.map((sibling) => sibling.leaseUntil?.getTime() ?? nowMs));
-    return later(Math.min(firstFree - nowMs, WEBHOOK_DEADLINE_MS));
+    return { reason: 'developer_busy', waitMs: Math.min(firstFree - nowMs, WEBHOOK_DEADLINE_MS) };
   }
   const budgetMs = availableBudgetMs(state.budgetMs, state.budgetAt, nowMs);
-  if (budgetMs <= 0) return later(budgetWaitMs(budgetMs));
+  if (budgetMs <= 0) return { reason: 'budget', waitMs: budgetWaitMs(budgetMs) };
+  return null;
+}
+
+/** At most one "would wait" line per app a minute while observing, with the count since the last. */
+const observedRefusals = new Map<string, { loggedAt: number; count: number }>();
+function logObservedRefusal(clientId: string, refusal: ClaimRefusal, nowMs: number): void {
+  const seen = observedRefusals.get(clientId) ?? { loggedAt: 0, count: 0 };
+  seen.count += 1;
+  if (nowMs - seen.loggedAt >= 60_000) {
+    logger.info('[PartnerWebhooks] Delivery would wait', {
+      clientId,
+      reason: refusal.reason,
+      waitMs: Math.round(refusal.waitMs),
+      refusalsSinceLastLog: seen.count,
+    });
+    seen.loggedAt = nowMs;
+    seen.count = 0;
+  }
+  observedRefusals.set(clientId, seen);
+}
+
+/**
+ * Take this app's delivery slot. In `enforce` a refusal comes back as the time
+ * to try again; in `observe` the refusal is only logged and the slot is taken
+ * anyway, so the stored lease, budget and pause stay realistic.
+ */
+async function claimDeliverySlot(
+  transaction: WebhookTransaction,
+  delivery: Delivery,
+  ownerUserId: string,
+  nowMs: number,
+  random: () => number,
+  mode: Exclude<WebhookFairnessMode, 'off'>,
+): Promise<{ leaseToken: string } | { retryAt: Date }> {
+  const { clientId } = delivery;
+  await transaction.execute(
+    sql`select pg_advisory_xact_lock(${DELIVERY_CLAIM_LOCK_NAMESPACE}, hashtext(${ownerUserId}))`,
+  );
+  await transaction.insert(partnerWebhookEndpointState).values({ clientId }).onConflictDoNothing();
+  const [state] = await transaction
+    .select()
+    .from(partnerWebhookEndpointState)
+    .where(eq(partnerWebhookEndpointState.clientId, clientId))
+    .for('update');
+  const refusal = await claimRefusal(transaction, state, clientId, ownerUserId, nowMs);
+  if (refusal && mode === 'enforce') {
+    // Doubling per refusal of this delivery keeps a backlogged developer from re-waking every few seconds.
+    const waitMs = Math.max(refusal.waitMs, deferralWaitMs(delivery.deferrals));
+    return { retryAt: new Date(nowMs + withJitter(waitMs, random())) };
+  }
+  if (refusal) logObservedRefusal(clientId, refusal, nowMs);
   const leaseToken = randomUUID();
   await transaction
     .update(partnerWebhookEndpointState)
     .set({
       leaseUntil: new Date(nowMs + DELIVERY_LEASE_MS),
       leaseToken,
-      budgetMs: Math.floor(budgetMs),
+      budgetMs: Math.floor(availableBudgetMs(state.budgetMs, state.budgetAt, nowMs)),
       budgetAt: new Date(nowMs),
     })
     .where(eq(partnerWebhookEndpointState.clientId, clientId));
@@ -424,7 +536,8 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
   if (!delivery || !OPEN_STATUSES.includes(delivery.status)) return;
   if (jobId && (delivery.jobId ?? delivery.id) !== jobId) return;
   const test = isPartnerWebhookTestEvent(delivery.event);
-  if (!test && now() - delivery.createdAt.getTime() > WEBHOOK_MAX_AGE_MS) {
+  const eventAt = (delivery.eventOccurredAt ?? delivery.createdAt).getTime();
+  if (webhookEventExpires(delivery.event) && now() - eventAt > WEBHOOK_MAX_AGE_MS) {
     await settleWithoutAttempt(database, deliveryId, 'failed', 'expired');
     return;
   }
@@ -490,16 +603,18 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
           boss,
           delivery,
           new Date(now() + retryDelaySeconds(attempts, random()) * 1000),
+          'retry',
         );
     });
     return;
   }
   await persistResealedSecrets(database, config, signing.reseal);
+  const fairness = test ? 'off' : readWebhookFairnessMode();
   let leaseToken: string | null = null;
-  if (!test) {
+  if (fairness !== 'off') {
     const claim = await database.transaction(async (transaction) => {
-      const decision = await claimDeliverySlot(transaction, delivery.clientId, settings.ownerUserId, now(), random);
-      if ('retryAt' in decision) await scheduleNextAttempt(transaction, boss, delivery, decision.retryAt);
+      const decision = await claimDeliverySlot(transaction, delivery, settings.ownerUserId, now(), random, fairness);
+      if ('retryAt' in decision) await scheduleNextAttempt(transaction, boss, delivery, decision.retryAt, 'deferral');
       return decision;
     });
     if ('retryAt' in claim) return;
@@ -521,7 +636,13 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
         ? { kind: 'unsafe_destination', elapsedMs: now() - startedAt }
         : { kind: 'transport_error', elapsedMs: now() - startedAt };
   }
-  await settleAttempt(database, boss, delivery, outcome, { test, leaseToken, nowMs: now(), random });
+  await settleAttempt(database, boss, delivery, outcome, {
+    test,
+    fairness,
+    leaseToken,
+    nowMs: now(),
+    random,
+  });
 }
 
 async function settleAttempt(
@@ -531,10 +652,11 @@ async function settleAttempt(
   outcome: AttemptOutcome,
   {
     test,
+    fairness,
     leaseToken,
     nowMs,
     random,
-  }: { test: boolean; leaseToken: string | null; nowMs: number; random: () => number },
+  }: { test: boolean; fairness: WebhookFairnessMode; leaseToken: string | null; nowMs: number; random: () => number },
 ): Promise<void> {
   const verdict = judgeAttempt(outcome);
   // Tests and verifications get one attempt, never switch the endpoint off and never count against it.
@@ -542,6 +664,7 @@ async function settleAttempt(
   const attempts = delivery.attempts + 1;
   const retry = action === 'retry' && attempts < WEBHOOK_MAX_ATTEMPTS;
   const status = outcome.kind === 'response' ? outcome.status : null;
+  const now = new Date(nowMs);
   const nextAttemptAt = retry
     ? new Date(nowMs + Math.max(retryDelaySeconds(attempts, random()), verdict.pauseSeconds ?? 0) * 1000)
     : null;
@@ -563,12 +686,14 @@ async function settleAttempt(
         status: action === 'delivered' ? 'delivered' : retry ? 'retrying' : 'failed',
         lastStatusCode: status,
         lastError: outcome.kind === 'response' ? null : outcome.kind,
-        deliveredAt: action === 'delivered' ? new Date(nowMs) : null,
-        settledAt: retry ? null : new Date(nowMs),
+        lastElapsedMs: Math.round(outcome.elapsedMs),
+        deliveredAt: action === 'delivered' ? now : null,
+        settledAt: retry ? null : now,
       })
       .where(and(eq(webhookDeliveries.id, delivery.id), inArray(webhookDeliveries.status, OPEN_STATUSES)))
       .returning({ id: webhookDeliveries.id });
-    if (settled.length && retry && nextAttemptAt) await scheduleNextAttempt(transaction, boss, delivery, nextAttemptAt);
+    if (settled.length && retry && nextAttemptAt)
+      await scheduleNextAttempt(transaction, boss, delivery, nextAttemptAt, 'retry');
     if (test) {
       if (delivery.event === 'webhook.verification' && action === 'delivered') {
         const activated = await transaction
@@ -579,17 +704,18 @@ async function settleAttempt(
             failingSince: null,
             lastFailureAt: null,
             failureEmailPending: false,
-            updatedAt: new Date(nowMs),
+            updatedAt: now,
           })
           .where(and(endpoint, eq(oauthClientWebhooks.disabledReason, PARTNER_WEBHOOK_VERIFICATION_PENDING)))
           .returning({ clientId: oauthClientWebhooks.clientId });
         if (activated.length) {
           const fresh = {
             strikes: 0,
+            lastStrikeAt: null,
             pauseLevel: 0,
             pausedUntil: null,
             budgetMs: BUDGET_CAPACITY_MS,
-            budgetAt: new Date(nowMs),
+            budgetAt: now,
           };
           await transaction
             .insert(partnerWebhookEndpointState)
@@ -599,24 +725,28 @@ async function settleAttempt(
       }
       return;
     }
-    // The streak behind the switch-off: a fast 2xx ends it, any failure starts or extends it,
-    // and a slow 2xx does neither, so answering slowly cannot reset it.
-    if (verdict.success) {
+    // The streak behind the switch-off: any 2xx ends it and any failure starts or
+    // extends it. Slowness only feeds the pause below.
+    if (verdict.delivered) {
       await transaction.update(oauthClientWebhooks).set({ failingSince: null, lastFailureAt: null }).where(endpoint);
-    } else if (verdict.failure) {
+    } else {
       await transaction
         .update(oauthClientWebhooks)
         .set({
-          failingSince: sql`coalesce(${oauthClientWebhooks.failingSince}, now())`,
-          lastFailureAt: new Date(nowMs),
+          failingSince: sql`coalesce(${oauthClientWebhooks.failingSince}, ${now.toISOString()}::timestamptz)`,
+          lastFailureAt: now,
         })
         .where(endpoint);
     }
-    const [state] = await transaction
-      .select()
-      .from(partnerWebhookEndpointState)
-      .where(eq(partnerWebhookEndpointState.clientId, delivery.clientId))
-      .for('update');
+    // `off` stores no fairness state; the switch-off below still applies.
+    const [state] =
+      fairness === 'off'
+        ? []
+        : await transaction
+            .select()
+            .from(partnerWebhookEndpointState)
+            .where(eq(partnerWebhookEndpointState.clientId, delivery.clientId))
+            .for('update');
     if (state) {
       const pause = nextPauseState(state, verdict, nowMs);
       const charge = Math.max(MIN_ATTEMPT_CHARGE_MS, Math.round(outcome.elapsedMs));
@@ -630,17 +760,24 @@ async function settleAttempt(
           leaseToken: sql`case when ${partnerWebhookEndpointState.leaseToken} = ${leaseToken}::uuid then null else ${partnerWebhookEndpointState.leaseToken} end`,
         })
         .where(eq(partnerWebhookEndpointState.clientId, delivery.clientId));
+      if (fairness === 'observe' && pause.pausedUntil && pause.pausedUntil.getTime() > nowMs)
+        logger.info('[PartnerWebhooks] App would pause', {
+          clientId: delivery.clientId,
+          strikes: currentStrikes(pause, nowMs),
+          pauseLevel: pause.pauseLevel,
+          pauseMs: pause.pausedUntil.getTime() - nowMs,
+        });
     }
     if (action === 'disable') {
       const disabled = await transaction
         .update(oauthClientWebhooks)
-        .set({ enabled: false, disabledReason: 'endpoint_gone', updatedAt: new Date(nowMs) })
+        .set({ enabled: false, disabledReason: 'endpoint_gone', updatedAt: now })
         .where(endpoint)
         .returning({ clientId: oauthClientWebhooks.clientId });
       if (disabled.length)
         await transaction
           .update(webhookDeliveries)
-          .set({ status: 'cancelled', lastError: 'endpoint_gone', settledAt: new Date(nowMs) })
+          .set({ status: 'cancelled', lastError: 'endpoint_gone', settledAt: now })
           .where(
             and(
               eq(webhookDeliveries.clientId, delivery.clientId),
@@ -653,34 +790,23 @@ async function settleAttempt(
 }
 
 /**
- * The automatic switch-off. An endpoint is switched off once its failure streak
- * (the time since its first failure after its last fast success) is longer
- * than 72 hours and either it failed in the last 24 hours or at least three
- * deliveries have failed outright since the streak began.
+ * The automatic switch-off. Any 2xx ends a failure streak, so `failing_since`
+ * is the first failure since the last 2xx and every real attempt since then
+ * has failed. An endpoint is switched off once that streak's failures span at
+ * least 72 hours (`last_failure_at - failing_since`). One bad hour followed by
+ * quiet days never qualifies, however many deliveries failed in it.
  */
 export async function disableFailingPartnerWebhooks(
   database: Database = db,
   notify = sendPartnerWebhookDisabledEmail,
 ): Promise<void> {
-  const nowMs = Date.now();
-  const failedDeliveries = sql`(
-    select count(*) from ${webhookDeliveries}
-    where ${webhookDeliveries.clientId} = ${oauthClientWebhooks.clientId}
-      and ${webhookDeliveries.status} = 'failed'
-      and ${webhookDeliveries.event} not in (${sqlList(PARTNER_WEBHOOK_TEST_EVENTS)})
-      and (${webhookDeliveries.lastError} is null or ${webhookDeliveries.lastError} in (${sqlList(ENDPOINT_FAILURE_ERRORS)}))
-      and ${webhookDeliveries.settledAt} >= ${oauthClientWebhooks.failingSince})`;
   await database
     .update(oauthClientWebhooks)
     .set({ enabled: false, disabledReason: 'three_days_failing', failureEmailPending: true, updatedAt: new Date() })
     .where(
       and(
         eq(oauthClientWebhooks.enabled, true),
-        lt(oauthClientWebhooks.failingSince, new Date(nowMs - DISABLE_STREAK_MS)),
-        or(
-          gt(oauthClientWebhooks.lastFailureAt, new Date(nowMs - DISABLE_RECENT_FAILURE_MS)),
-          sql`${failedDeliveries} >= ${DISABLE_MIN_FAILED_DELIVERIES}`,
-        ),
+        sql`${oauthClientWebhooks.lastFailureAt} - ${oauthClientWebhooks.failingSince} >= make_interval(secs => ${DISABLE_FAILURE_SPAN_MS / 1000})`,
       ),
     );
   const pending = await database
@@ -777,8 +903,10 @@ export async function reconcilePartnerWebhookJobs(
         event: webhookDeliveries.event,
         jobId: webhookDeliveries.jobId,
         nextAttemptAt: webhookDeliveries.nextAttemptAt,
+        ownerUserId: oauthAppPolicy.ownerUserId,
       })
       .from(webhookDeliveries)
+      .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, webhookDeliveries.clientId))
       .where(
         and(
           inArray(webhookDeliveries.status, OPEN_STATUSES),
@@ -788,7 +916,7 @@ export async function reconcilePartnerWebhookJobs(
       )
       .orderBy(asc(webhookDeliveries.nextReconcileAt), asc(webhookDeliveries.id))
       .limit(100)
-      .for('update', { skipLocked: true });
+      .for('update', { of: webhookDeliveries, skipLocked: true });
     const adapter = enqueueOn(transaction);
     for (const delivery of deliveries) {
       const currentJobId = delivery.jobId ?? delivery.id;
@@ -822,7 +950,13 @@ export async function reconcilePartnerWebhookJobs(
         .where(eq(webhookDeliveries.id, delivery.id));
       await boss.insert(
         PARTNER_WEBHOOK_DELIVERY_QUEUE,
-        [deliveryJob(delivery, jobId, { startAfter: new Date(startAt), recoveryAttempt })],
+        [
+          deliveryJob(delivery, jobId, {
+            startAfter: new Date(startAt),
+            recoveryAttempt,
+            ownerUserId: delivery.ownerUserId,
+          }),
+        ],
         { db: adapter },
       );
     }
@@ -970,10 +1104,11 @@ export async function startPartnerWebhooks(boss: PgBoss): Promise<void> {
     { localConcurrency: 8, groupConcurrency: 1, minPriority: REAL_DELIVERY_PRIORITY, pollingIntervalSeconds: 1 },
     handleDeliveries,
   );
-  // Tests and verifications: one worker of their own, so pressing Test never delays a climber's event.
+  // Tests and verifications: three workers of their own, so pressing Test never delays a
+  // climber's event; grouped per developer, so one developer's presses take one at a time.
   await boss.work<DeliveryJobData>(
     PARTNER_WEBHOOK_DELIVERY_QUEUE,
-    { localConcurrency: 1, groupConcurrency: 1, maxPriority: TEST_DELIVERY_PRIORITY, pollingIntervalSeconds: 1 },
+    { localConcurrency: 3, groupConcurrency: 1, maxPriority: TEST_DELIVERY_PRIORITY, pollingIntervalSeconds: 1 },
     handleDeliveries,
   );
 }
