@@ -164,7 +164,7 @@ async function main() {
       if ([...ownedProcesses].some((child) => child.exitCode !== null || child.signalCode !== null))
         throw new Error(`Runtime exited before ${url}; inspect comparison logs`);
       try {
-        if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok) return;
+        if ((await fetch(url, { signal: AbortSignal.timeout(2000), redirect: 'error' })).ok) return;
       } catch {
         /* starting */
       }
@@ -187,7 +187,7 @@ async function main() {
       NODE_ENV: 'production',
       BACKEND_INTERNAL_URL: 'http://127.0.0.1:8080/graphql',
     });
-    await ready(`${baseURL}/docs`);
+    await ready(`${baseURL}/api/health`);
   }
   async function discover(browser: Browser): Promise<Record<string, string>> {
     const context = await browser.newContext(contextOptions);
