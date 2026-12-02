@@ -71,6 +71,8 @@ const SIGN_IN_SX = { textTransform: 'none', flexShrink: 0, color: 'var(--neutral
 /** Route prefixes that render a simple title header instead of the default marketing header */
 
 function isNavigationActive(pathname: string, destination: string) {
+  // A destination that moved to Docs is never the www page being viewed.
+  if (docsNavHref(destination, 'en-US') !== null) return false;
   return (
     pathname === destination ||
     pathname.startsWith(`${destination}/`) ||

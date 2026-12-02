@@ -201,6 +201,14 @@ describe('MarketingHeader', () => {
       });
     }
 
+    // Spray walls now links to Docs, so the www directory under its old path is not that page.
+    it('never marks a Docs link as the current page on /spraywalls/find', () => {
+      mockPathname = '/spraywalls/find';
+      const { container } = render(<MarketingHeader />);
+
+      expect(container.querySelector('nav a[aria-current="page"]')).toBeNull();
+    });
+
     it('labels each nav link from the catalog', () => {
       const { container } = render(<MarketingHeader />);
 
