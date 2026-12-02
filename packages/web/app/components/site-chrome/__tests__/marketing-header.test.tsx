@@ -176,7 +176,13 @@ describe('MarketingHeader', () => {
   // must not learn how wide the screen is).
   // -----------------------------------------------------------------------
   describe('primary nav', () => {
-    const NAV_PATHS = ['/boards', '/gyms', '/spraywalls', '/playlists', 'https://docs.boardsesh.com/en/help'];
+    const NAV_PATHS = [
+      '/boards',
+      '/gyms',
+      'https://docs.boardsesh.com/en/help/spray-walls',
+      '/playlists',
+      'https://docs.boardsesh.com/en/help',
+    ];
 
     for (const [label, pathname] of [
       ['the default header', '/some-page'],

@@ -40,7 +40,6 @@ const SITEMAP_PATHS = [
   '/about',
   '/support',
   '/boards',
-  '/spraywalls',
   '/for-gyms#partners',
   '/playlists',
   '/bring-your-logbook',
@@ -60,6 +59,7 @@ const GYM_DIRECTORY_PATHS = ['/gyms', '/gyms?claim=1'];
 const DOCS_PATHS = [
   'https://docs.boardsesh.com/en/help',
   'https://docs.boardsesh.com/en/help/board-and-bluetooth',
+  'https://docs.boardsesh.com/en/help/spray-walls',
   'https://docs.boardsesh.com/en/developers',
 ];
 const FOOTER_PATHS = [...SITEMAP_PATHS, ...GYM_DIRECTORY_PATHS, ...DOCS_PATHS];

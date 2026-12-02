@@ -70,7 +70,9 @@ describe('spray wall directory SSR', () => {
     expect(container.querySelector('a[href="/b/crew-wall"]')?.textContent).toBe('Crew wall');
     expect(container.textContent).toContain('Amsterdam');
     expect(container.querySelector('a[rel="next"]')?.getAttribute('href')).toBe('/spraywalls/find?angle=40&page=2');
-    expect(container.querySelectorAll('a[href="/spraywalls"]').length).toBeGreaterThan(0);
+    expect(
+      container.querySelectorAll('a[href="https://docs.boardsesh.com/en/help/spray-walls"]').length,
+    ).toBeGreaterThan(0);
     expect(container.querySelector('script[type="application/ld+json"]')?.textContent).toContain('BreadcrumbList');
   });
 

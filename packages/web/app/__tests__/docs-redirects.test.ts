@@ -26,7 +26,11 @@ const EXPECTED_PATHS = {
   '/developers/changelog.md': '/developers/changelog.md',
   '/llms.txt': '/llms.txt',
   '/docs': '/api',
+  '/spraywalls': '/help/spray-walls#how-it-works',
 } as const;
+
+/** Moved after the help cut-over; temporary until their 14-day soak ends. */
+const SOAKING_PATHS = new Set<string>(['/spraywalls']);
 
 const LOCALE_CASES = [
   ['', 'en-US', 'en'],
@@ -51,7 +55,7 @@ describe('www docs cut-over', () => {
         ).toEqual({
           source: `${prefix}${oldPath}`,
           destination: `${DOCS_ORIGIN}${languagePrefix}${newPath}`,
-          permanent: prefix !== '',
+          permanent: prefix !== '' && !SOAKING_PATHS.has(oldPath),
         });
       }
     },
@@ -123,6 +127,13 @@ describe('www docs cut-over', () => {
       for (const pathname of ['apps', 'terms', 'gym-mcp', ':path*']) {
         expect(docsRedirects.some((rule) => rule.source === `${prefix}/developers/${pathname}`)).toBe(false);
       }
+    }
+  });
+
+  it('keeps the spray wall directory on www while /spraywalls moves', () => {
+    for (const [prefix] of LOCALE_CASES) {
+      expect(docsRedirects.some((rule) => rule.source.startsWith(`${prefix}/spraywalls/`))).toBe(false);
+      expect(docsRedirects.filter((rule) => rule.source === `${prefix}/spraywalls`).length).toBeGreaterThan(0);
     }
   });
 

@@ -26,7 +26,6 @@ test.beforeEach(async ({ page }) => {
 const PUBLIC_PAGES = [
   '/',
   '/boards',
-  '/spraywalls',
   '/spraywalls/find',
   '/for-gyms',
   '/about',

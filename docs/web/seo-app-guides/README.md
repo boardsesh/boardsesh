@@ -11,7 +11,8 @@ middleware 307s to `/apps/aurora` (the browser keeps the `#tension`); `/zh-CN/..
 is 307ed to English first, then 308ed. The hub keeps a
 tile per board brand; the Aurora tiles link to their section. One canonical URL per
 page also serves alternative and "best app" searches. `/boards` remains the layout
-directory; `/spraywalls` remains the setup page.
+directory; the spray wall setup page is the Docs guide
+(`docs.boardsesh.com/<lang>/help/spray-walls`), and `/spraywalls` redirects there.
 
 ## Content model and the importer
 
