@@ -20,7 +20,7 @@ SQLite wins this bucket for a reason a cache can never match: it answers for dat
 
 ### Bucket 2 — an allowlisted, user-scoped persisted query cache
 
-Only for keys that have no local table and do not deserve one: `['profile']`, `['myBoards', …]`, `['myGyms']`, `['grades', board]`, `['angles', board, layout]`, `['publicProfile', selfId]`.
+Only for keys that have no local table and do not deserve one: `['profile']`, `['myBoards', …]`, `['myGyms']`, `['grades', board]`, `['angles', board, layout]`, `['publicProfile', selfId]`, `['newBenchmarksForMe', viewerId, boardUuid, perBoard]`.
 
 `profile` is the fatal one. `useProfile` is a plain network query, and `/boards/manage` renders a hard "Something went wrong" when `currentUserId` is missing. Giving that one row a SQLite table means a schema entry, a backend `syncProfile` query, a checkpoint, and a deletions rule. Two hundred bytes of allowlisted JSON is the proportionate answer.
 
@@ -57,6 +57,7 @@ These have "now" semantics or are unbounded, so a stale copy is worse than an ho
 | `['myGyms']`                                                                             | Persisted cache             | Small, identity-shaped                                             |
 | `['grades', board]`, `['angles', board, layout]`                                         | Persisted cache             | Config, changes ~never                                             |
 | `['publicProfile', selfId]`                                                              | Persisted cache             | Own profile only, 24 h                                             |
+| `['newBenchmarksForMe', viewerId, boardUuid, perBoard]`                                  | Persisted cache             | Home's new-benchmarks shelf (3 a shelf) and its See all list (50). The viewer id is in the key; 24 h, since marks change nightly. Until the cache ships (#4353) it is network only and React Query keeps the last answer for the session; with none the shelf draws nothing |
 | `['userTicks', userId]`                                                                  | Neither (for now)           | See "Deliberately deferred". Refetches only on focus after a tick invalidation, or past 30 min |
 | `['activityFeed']`, `['sessionGroupedFeed']`, `['sessionDetail', …]`                     | Neither                     | "Now" semantics                                                    |
 | `['gym', uuid]`, `['gymBySlug', slug]`, `['gymPendingClaim', slug]`                       | Neither                     | The app's gym page. A listing has no table on the phone; offline the page shows the placard. Its board list is `['gymBoards', uuid]`, whose placeholder is the climber's own boards at that gym |

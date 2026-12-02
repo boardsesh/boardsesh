@@ -11,6 +11,7 @@ const recorded = vi.hoisted(() => ({
   sessionFeedEnabled: [] as boolean[],
   railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
+  newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
   chrome: [] as Array<{ showScopeMenu: boolean; scopeTitle: string; scopeActions: unknown[] }>,
   customizeSheet: [] as boolean[],
   selectScopeIndex: null as ((index: number) => void) | null,
@@ -162,6 +163,12 @@ vi.mock('../../../../src/components/home/HomeSessionSection', () => ({
 vi.mock('../../../../src/components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
 }));
+vi.mock('../../../../src/components/home/HomeNewBenchmarksSection', () => ({
+  HomeNewBenchmarksSection: (props: { boardUuid: string | null; enabled: boolean }) => {
+    recorded.newBenchmarksProps.push(props);
+    return createElement('div', { 'data-testid': 'section-newBenchmarks' });
+  },
+}));
 vi.mock('../../../../src/components/home/HomePlaylistsSection', () => ({
   HomePlaylistsSection: () => createElement('div', { 'data-testid': 'section-playlists' }),
 }));
@@ -207,6 +214,7 @@ vi.mock('../../../../src/lib/graphql/query-keys', () => ({
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY: ['followed'],
   SESSION_SUMMARY_QUERY_KEY: 'sessionSummary',
   RECENT_BETA_LINKS_QUERY_KEY: 'recentBetaLinks',
+  NEW_BENCHMARKS_FOR_ME_QUERY_KEY: 'newBenchmarksForMe',
 }));
 vi.mock('@boardsesh/playlists-react', () => ({ SMART_PLAYLIST_COUNTS_QUERY_KEY: 'mySmartPlaylistCounts' }));
 vi.mock('../../../../src/lib/graphql/hooks/use-home-board', () => ({
@@ -257,6 +265,7 @@ beforeEach(() => {
   recorded.sessionFeedEnabled = [];
   recorded.railProps = [];
   recorded.betaProps = [];
+  recorded.newBenchmarksProps = [];
   recorded.chrome = [];
   recorded.customizeSheet = [];
   recorded.selectScopeIndex = null;
@@ -297,6 +306,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
     ]);
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
@@ -315,6 +325,7 @@ describe('Home sections', () => {
       'section-week',
       'section-session',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -337,6 +348,7 @@ describe('Home sections', () => {
       'section-playlists',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-board',
       'section-session',
     ]);
@@ -348,7 +360,13 @@ describe('Home sections', () => {
     cleanup();
     homeSectionsStore.setVisible('session', false);
     render(createElement(HomeTab));
-    expect(sectionOrder()).toEqual(['section-week', 'section-climbingNow', 'section-projects', 'section-playlists']);
+    expect(sectionOrder()).toEqual([
+      'section-week',
+      'section-climbingNow',
+      'section-projects',
+      'section-newBenchmarks',
+      'section-playlists',
+    ]);
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(true);
   });
 
@@ -363,6 +381,7 @@ describe('Home sections', () => {
       'section-week',
       'section-session',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -395,6 +414,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -407,6 +427,7 @@ describe('Home sections', () => {
       { queryKey: ['followed'] },
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['newBenchmarksForMe'] },
     ]);
     unmount();
 
@@ -417,6 +438,7 @@ describe('Home sections', () => {
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['newBenchmarksForMe'] },
     ]);
   });
 
@@ -430,7 +452,14 @@ describe('Home sections', () => {
     );
     homeSectionsStore.apply({
       ...HOME_SECTIONS.defaults,
-      visible: { ...HOME_SECTIONS.defaults.visible, session: true, playlists: false, climbingNow: false, feed: false },
+      visible: {
+        ...HOME_SECTIONS.defaults.visible,
+        session: true,
+        playlists: false,
+        newBenchmarks: false,
+        climbingNow: false,
+        feed: false,
+      },
     });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());
@@ -449,6 +478,7 @@ describe('Home sections', () => {
         board: true,
         session: false,
         playlists: false,
+        newBenchmarks: false,
         climbingNow: false,
         feed: false,
       },
@@ -457,6 +487,12 @@ describe('Home sections', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries).not.toHaveBeenCalled();
     expect(refresh.refreshing).toBe(false);
+  });
+
+  it('scopes New benchmarks to every board in crew mode, once the scope settles', () => {
+    render(createElement(HomeTab));
+    expect(sectionOrder()).toContain('section-newBenchmarks');
+    expect(recorded.newBenchmarksProps.at(-1)).toEqual({ boardUuid: null, enabled: true });
   });
 
   it('mounts Fresh beta only when it is switched on, scoped to the selected board', () => {
@@ -470,6 +506,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-beta',
     ]);
@@ -528,7 +565,14 @@ describe('Home sections', () => {
     );
     homeSectionsStore.apply({
       ...HOME_SECTIONS.defaults,
-      visible: { ...HOME_SECTIONS.defaults.visible, session: true, playlists: false, climbingNow: false, feed: false },
+      visible: {
+        ...HOME_SECTIONS.defaults.visible,
+        session: true,
+        playlists: false,
+        newBenchmarks: false,
+        climbingNow: false,
+        feed: false,
+      },
     });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());

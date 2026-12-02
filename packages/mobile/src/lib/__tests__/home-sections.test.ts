@@ -36,13 +36,14 @@ afterEach(() => {
 });
 
 describe('Home sections', () => {
-  it('defaults to This week, Session, Climbing now, Back to your projects, At your level, then the feed, with Your board and Fresh beta hidden', async () => {
+  it('defaults to This week, Session, Climbing now, Back to your projects, New benchmarks, At your level, then the feed, with Your board and Fresh beta hidden', async () => {
     const { HOME_SECTIONS, homeSectionsStore, visibleTopHomeSections } = await loadHomeSections();
     expect(HOME_SECTIONS.defaults.order).toEqual([
       'week',
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
       'board',
       'beta',
@@ -53,6 +54,7 @@ describe('Home sections', () => {
       session: true,
       climbingNow: true,
       projects: true,
+      newBenchmarks: true,
       playlists: true,
       board: false,
       beta: false,
@@ -64,6 +66,7 @@ describe('Home sections', () => {
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
     ]);
   });
@@ -80,6 +83,7 @@ describe('Home sections', () => {
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
       'board',
       'beta',
@@ -91,8 +95,25 @@ describe('Home sections', () => {
     const { HOME_SECTIONS, focusedHomeLayout, isFocusedHomeLayout, visibleTopHomeSections } = await loadHomeSections();
     const reordered = withSectionMoved(HOME_SECTIONS, HOME_SECTIONS.defaults, 'playlists', -1);
     const focused = focusedHomeLayout(reordered);
-    expect(focused.order).toEqual(['week', 'session', 'climbingNow', 'playlists', 'projects', 'board', 'beta', 'feed']);
-    expect(visibleTopHomeSections(focused)).toEqual(['week', 'session', 'playlists', 'projects', 'board']);
+    expect(focused.order).toEqual([
+      'week',
+      'session',
+      'climbingNow',
+      'projects',
+      'playlists',
+      'newBenchmarks',
+      'board',
+      'beta',
+      'feed',
+    ]);
+    expect(visibleTopHomeSections(focused)).toEqual([
+      'week',
+      'session',
+      'projects',
+      'playlists',
+      'newBenchmarks',
+      'board',
+    ]);
     expect(focused.visible.feed).toBe(false);
     expect(isFocusedHomeLayout(focused)).toBe(true);
     expect(isFocusedHomeLayout(HOME_SECTIONS.defaults)).toBe(false);
@@ -103,12 +124,13 @@ describe('Home sections', () => {
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
     expect(settings.values.get('homeSectionsV1')).toEqual({
       version: 1,
-      order: ['week', 'session', 'climbingNow', 'projects', 'playlists', 'board', 'beta', 'feed'],
+      order: ['week', 'session', 'climbingNow', 'projects', 'newBenchmarks', 'playlists', 'board', 'beta', 'feed'],
       visible: {
         week: true,
+        projects: true,
+        newBenchmarks: true,
         board: true,
         session: true,
-        projects: true,
         playlists: true,
         climbingNow: false,
         beta: false,
@@ -132,6 +154,21 @@ describe('Home sections', () => {
     expect(visible.projects).toBe(true);
   });
 
+  it('slots New benchmarks in after Back to your projects, switched on, for a climber who customised Home before it existed', async () => {
+    settings.values.set('homeSectionsV1', {
+      version: 1,
+      order: ['week', 'playlists', 'projects', 'session', 'climbingNow', 'board', 'beta', 'feed'],
+      visible: { week: true, playlists: true, projects: false, session: true, climbingNow: false, board: true },
+    });
+    const { homeSectionsStore } = await loadHomeSections();
+    const { order, visible } = homeSectionsStore.getLayout();
+    expect(order.indexOf('newBenchmarks')).toBe(order.indexOf('projects') + 1);
+    expect(visible.newBenchmarks).toBe(true);
+    // Their own switches stay as they were around it.
+    expect(visible.projects).toBe(false);
+    expect(visible.climbingNow).toBe(false);
+  });
+
   it('slots Fresh beta in after Your board, the section it follows, for a layout stored without it', async () => {
     settings.values.set('homeSectionsV1', {
       version: 1,
@@ -147,6 +184,7 @@ describe('Home sections', () => {
       'playlists',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'feed',
     ]);
     expect(homeSectionsStore.getLayout().visible.beta).toBe(false);
@@ -164,6 +202,7 @@ describe('Home sections', () => {
       'playlists',
       'session',
       'projects',
+      'newBenchmarks',
       'beta',
     ]);
   });
@@ -181,6 +220,7 @@ describe('Home sections', () => {
       'board',
       'playlists',
       'projects',
+      'newBenchmarks',
     ]);
     expect(homeSectionsStore.getLayout().visible.feed).toBe(true);
   });
