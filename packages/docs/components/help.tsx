@@ -213,7 +213,7 @@ export function WallButtonStates({ states }: { states: readonly WallButtonState[
       .join('');
   }
   return (
-    <ul className={styles.states}>
+    <ul className={`not-prose ${styles.states}`}>
       {states.map(({ shot, label, title, body, alt, driving }) => (
         <li key={shot} className={styles.state}>
           <div className={styles.buttonCrop}>
@@ -254,7 +254,7 @@ export function SwipeDiagram({ labels }: { labels: SwipeDiagramLabels }) {
     return `\n\n${labels.description}\n\n${labels.listCaption}\n\n${labels.listPrevious} ← ${labels.listCurrent} → ${labels.listNext}\n\n${labels.wallCaption}\n\n${labels.preview} → ${labels.putOnBoard} → ${labels.onWall} → ${labels.upNext} → ${labels.thenFrom} → ${labels.endCard}\n\n`;
   }
   return (
-    <figure role="img" aria-label={labels.description} className={styles.diagram}>
+    <figure role="img" aria-label={labels.description} className={`not-prose ${styles.diagram}`}>
       <div aria-hidden="true">
         <p>{labels.listCaption}</p>
         <div className={styles.flow}>
@@ -265,15 +265,15 @@ export function SwipeDiagram({ labels }: { labels: SwipeDiagramLabels }) {
           <span>{labels.listNext}</span>
         </div>
         <p>{labels.wallCaption}</p>
-        <div className={styles.flow}>
+        <div className={styles.track}>
           <span>{labels.preview}</span>
-          <span>{labels.putOnBoard} →</span>
+          <span className={styles.action}>↓ {labels.putOnBoard}</span>
           <strong>{labels.onWall}</strong>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.upNext}</span>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.thenFrom}</span>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.endCard}</span>
         </div>
       </div>
@@ -301,7 +301,7 @@ export function InstallLinks({
     return `\n\n[${markdownLabel(iosLabel)}](${iosUrl}) · [${markdownLabel(androidLabel)}](${androidUrl})\n\n`;
   }
   return (
-    <div className={styles.installLinks}>
+    <div className={`not-prose ${styles.installLinks}`}>
       <a href={iosUrl}>{iosLabel}</a>
       <a href={androidUrl}>{androidLabel}</a>
     </div>

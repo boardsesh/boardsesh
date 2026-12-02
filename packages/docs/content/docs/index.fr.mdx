@@ -3,12 +3,18 @@ title: "Documentation Boardsesh"
 description: "Aide pour ta prochaine séance sur la board."
 ---
 
+<HomeSearch label={"Rechercher des guides, des questions et l’API"} />
+
+<InstallLinks placement={"help"} iosLabel={"Télécharger dans l'App Store"} androidLabel={"Disponible sur Google Play"} />
+
 ## Aide [#help]
 
-Trouve de l’aide pour tes séances d’escalade.
+<GuideCards guides={[{"href": "/fr/help/board-and-bluetooth", "title": "Allume un bloc sur ta board", "body": "Allume un bloc au mur, pilote-le, et dépanne une board qui ne se connecte pas.", "shot": "drive-timed"}, {"href": "/fr/help/finding-climbs", "title": "Trouver, jouer et enregistrer des blocs", "body": "Parcours des listes, filtre par cotation ou par prise, et crée des playlists.", "shot": "discover"}, {"href": "/fr/help/sessions", "title": "Grimper avec ta crew", "body": "Lance une session et invite ta crew avec un QR code.", "shot": "live-sessions"}, {"href": "/fr/help/logbook", "title": "Ton carnet et tes vidéos de beta", "body": "Enregistre et modifie tes croix, et joins des vidéos de beta.", "shot": "logbook"}, {"href": "/fr/help/spray-walls", "title": "Configure ton Spraywall", "body": "Photographie ton Spraywall et corrige les prises que Boardsesh trouve.", "shot": "spray-editor-select"}]} faq={{"href": "/fr/faq", "title": "Les premières questions des grimpeurs", "questions": [{"href": "/fr/faq#operator", "title": "Qui gère Boardsesh ?"}, {"href": "/fr/faq#funding", "title": "Comment est-ce gratuit ?"}, {"href": "/fr/faq#compatibility", "title": "Puis-je l’utiliser avec ma Kilter, Tension ou MoonBoard ?"}, {"href": "/fr/faq#import", "title": "Puis-je importer mon historique Kilter ou Tension ?"}]}} />
 
-[Boardsesh](https://www.boardsesh.com)
+## Développeurs [#developers]
 
-- [Aide](/fr/help)
-- [Questions fréquentes](/fr/faq)
-- [Référence de l’API](/fr/api)
+<LinkCards items={[{"href": "/fr/developers", "title": "Connecte une app au carnet d'un grimpeur", "body": "Laisse un planificateur d'entraînement, un carnet ou ton propre script lire les entrées du carnet Boardsesh d'un grimpeur une fois qu'il a approuvé. Il peut la déconnecter à tout moment."}, {"href": "/fr/developers/auth", "title": "Connecte un compte avec OAuth", "body": "Enregistre une application, autorise avec PKCE et conserve les identifiants renouvelés en sécurité."}, {"href": "/fr/developers/sync", "title": "Synchronise le carnet complet", "body": "Télécharge un instantané complet, enregistre modifications et curseurs ensemble, et reprends après expiration."}, {"href": "/fr/developers/errors", "title": "Gère les erreurs et limites de l’API", "body": "Sache quand renouveler, reconstruire le carnet, attendre ou reconnecter le compte."}]} />
+
+## Référence de l’API [#api]
+
+<LinkCards items={[{"href": "/fr/api/rest", "title": "Référence REST publique", "body": "Utilise /api/v1/ pour consulter les blocs, cotations, configurations de boards et slugs publics. Ces routes de lecture n’utilisent pas les cookies de connexion, n’inscrivent personne et ne modifient pas les profils."}, {"href": "/fr/api/partner", "title": "Référence de l’API pour applications", "body": "Explore l’API REST avec scopes et télécharge son contrat OpenAPI 3.1."}, {"href": "/fr/api/graphql", "title": "Schéma GraphQL interne", "body": "GraphQL et les protocoles de session servent aux applications Boardsesh. Ce sont des interfaces internes, pas une API prise en charge pour le serveur d’une autre application. Les forks exécutent leur propre service. Consulte la référence et les règles du service hébergé."}]} />

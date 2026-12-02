@@ -97,7 +97,7 @@ export async function checkAgentExport(output: string): Promise<void> {
   if (DEVELOPER_DOCS_PUBLICATION === 'invitation') assert.match(index, /Registration is invite-only/);
   assert.doesNotMatch(
     full,
-    /<(CodeSample|DeveloperAccess|PublishedDeveloperLink|ApiChangelog|HelpClip|Screenshot|UiLabel|WallButtonStates|InstallLinks)\b/,
+    /<(CodeSample|DeveloperAccess|PublishedDeveloperLink|ApiChangelog|HelpClip|Screenshot|UiLabel|WallButtonStates|InstallLinks|HomeSearch|GuideCards|LinkCards)\b/,
     'Full agent document contains unrendered MDX components',
   );
 }

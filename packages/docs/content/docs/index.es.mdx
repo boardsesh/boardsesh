@@ -3,12 +3,18 @@ title: "Documentación de Boardsesh"
 description: "Ayuda para tu próxima sesión en el plafón."
 ---
 
+<HomeSearch label={"Busca guías, preguntas y la API"} />
+
+<InstallLinks placement={"help"} iosLabel={"Consíguelo en el App Store"} androidLabel={"Descargar en Google Play"} />
+
 ## Ayuda [#help]
 
-Encuentra ayuda para tus sesiones de escalada.
+<GuideCards guides={[{"href": "/es/help/board-and-bluetooth", "title": "Pon un bloque en tu plafón", "body": "Pon un bloque en el plafón, toma el mando y arregla un plafón que no conecta.", "shot": "drive-timed"}, {"href": "/es/help/finding-climbs", "title": "Encuentra, reproduce y guarda bloques", "body": "Desliza listas, filtra por grado o presa y monta playlists.", "shot": "discover"}, {"href": "/es/help/sessions", "title": "Escala con tu grupo", "body": "Empieza una sesión e invita a tu grupo con un QR.", "shot": "live-sessions"}, {"href": "/es/help/logbook", "title": "Tu logbook y vídeos de beta", "body": "Registra y edita encadenes, y adjunta vídeos de beta.", "shot": "logbook"}, {"href": "/es/help/spray-walls", "title": "Monta tu Spraywall", "body": "Fotografía tu Spraywall y corrige las presas que encuentra Boardsesh.", "shot": "spray-editor-select"}]} faq={{"href": "/es/faq", "title": "Lo primero que preguntan los escaladores", "questions": [{"href": "/es/faq#operator", "title": "¿Quién gestiona Boardsesh?"}, {"href": "/es/faq#funding", "title": "¿Cómo puede ser gratis?"}, {"href": "/es/faq#compatibility", "title": "¿Puedo usarlo con mi Kilter, Tension o MoonBoard?"}, {"href": "/es/faq#import", "title": "¿Puedo traer mi historial de Kilter o Tension?"}]}} />
 
-[Boardsesh](https://www.boardsesh.com)
+## Desarrolladores [#developers]
 
-- [Ayuda](/es/help)
-- [Preguntas frecuentes](/es/faq)
-- [Referencia de la API](/es/api)
+<LinkCards items={[{"href": "/es/developers", "title": "Conecta una app al logbook de un escalador", "body": "Deja que un planificador de entrenamiento, un logbook o tu propio script lea las entradas del logbook de Boardsesh de un escalador cuando este lo apruebe. Puede desconectarlo en cualquier momento."}, {"href": "/es/developers/auth", "title": "Conecta a un escalador con OAuth", "body": "Registra una aplicación, autoriza con PKCE y guarda las credenciales rotadas de forma segura."}, {"href": "/es/developers/sync", "title": "Mantén sincronizado el diario completo", "body": "Descarga una instantánea completa, guarda cambios y cursores juntos y recupera la sincronización tras una caducidad."}, {"href": "/es/developers/errors", "title": "Gestiona errores y límites de la API", "body": "Distingue cuándo renovar, reconstruir el diario, esperar o volver a conectar."}]} />
+
+## Referencia de la API [#api]
+
+<LinkCards items={[{"href": "/es/api/rest", "title": "Referencia REST pública", "body": "Usa /api/v1/ para consultar bloques, grados, configuración de plafones y slugs públicos. Estas rutas de lectura no usan cookies de inicio de sesión, no registran usuarios ni cambian perfiles."}, {"href": "/es/api/partner", "title": "Referencia de la API para aplicaciones", "body": "Explora la API REST con alcances y descarga su contrato OpenAPI 3.1."}, {"href": "/es/api/graphql", "title": "Esquema GraphQL interno", "body": "GraphQL y los protocolos de sesión sirven a las apps de Boardsesh. Son interfaces internas, no una API compatible para el backend de otra app. Los forks ejecutan su propio servicio. Consulta la referencia y la política del servicio alojado."}]} />
