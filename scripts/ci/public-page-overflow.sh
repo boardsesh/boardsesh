@@ -61,6 +61,9 @@ export NEXTAUTH_URL=http://127.0.0.1:3000 NEXTAUTH_SECRET=public-overflow-ci-onl
 export IRON_SESSION_PASSWORD=public-overflow-ci-only-no-authentication
 export NEXT_PUBLIC_WS_URL=ws://127.0.0.1:8080/graphql BACKEND_INTERNAL_URL=http://127.0.0.1:8081/graphql
 export REDIS_URL='' BOARDSESH_E2E=1 SENTRY_DSN='' POSTHOG_API_KEY=''
+if [[ -n "${PUBLIC_CLIMB_BASELINE:-}" ]]; then
+  source scripts/ci/public-climb-comparison.sh
+fi
 (cd packages/backend && exec setsid env PORT=8080 vp exec tsx src/index.ts) >"$log_dir/backend.log" 2>&1 &
 backend_pid=$!
 setsid node packages/web/e2e/helpers/climb-streaming-relay.mjs >"$log_dir/relay.log" 2>&1 &
@@ -87,7 +90,9 @@ until curl --noproxy '*' -fsS --max-time 5 -H 'Content-Type: application/json' \
 done
 vp exec tsx packages/web/scripts/export-climb-streaming-boards.ts "$log_dir/streaming-boards.json"
 export PLAYWRIGHT_CLIMB_STREAMING_BOARDS="$log_dir/streaming-boards.json"
+browser_specs=(e2e/public-page-overflow.spec.ts e2e/climb-streaming.spec.ts)
+if [[ -n "${PUBLIC_CLIMB_BASELINE:-}" ]]; then browser_specs=(e2e/climb-streaming.spec.ts); fi
 cd packages/web
 # This anonymous spec needs real seed content, but does not use the classic sign-in warmup.
 CI=1 PLAYWRIGHT_CLIMB_STREAMING_RELAY=http://127.0.0.1:8081/__streaming PLAYWRIGHT_TEST_BASE_URL="$NEXTAUTH_URL" PLAYWRIGHT_SKIP_CLASSIC_SETUP=1 \
-  vp exec playwright test e2e/public-page-overflow.spec.ts e2e/climb-streaming.spec.ts --project=chromium --workers=1 --retries=0 --trace=retain-on-failure
+  vp exec playwright test "${browser_specs[@]}" --project=chromium --workers=1 --retries=0 --trace=retain-on-failure

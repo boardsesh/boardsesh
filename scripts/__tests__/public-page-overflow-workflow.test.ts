@@ -45,7 +45,22 @@ it('runs the browser gate after the artifact-producing typecheck and includes it
   const browser = steps.findIndex((step) => step.run === 'bash scripts/ci/public-page-overflow.sh');
   expect(build).toBeGreaterThanOrEqual(0);
   expect(browser).toBeGreaterThan(build);
-  expect(steps[browser].if).toBe("needs.changes.outputs.publicOverflow == 'true'");
+  expect(steps[browser].if).toBe(
+    "needs.changes.outputs.publicOverflow == 'true' || inputs.public_climb_baseline != ''",
+  );
   expect(steps[browser]).not.toHaveProperty('continue-on-error');
   expect(workflow.jobs['ci-status'].needs).toContain('typecheck');
+});
+
+it('keeps baseline comparison opt-in and passes its SHA as environment data', () => {
+  expect(workflow.on.workflow_dispatch.inputs.public_climb_baseline).toMatchObject({
+    type: 'string',
+    required: false,
+    default: '',
+  });
+  const browser = steps.find((step) => step.run === 'bash scripts/ci/public-page-overflow.sh');
+  expect(browser).toMatchObject({ env: { PUBLIC_CLIMB_BASELINE: '${{ inputs.public_climb_baseline }}' } });
+  const upload = steps.find((step) => step.name === 'Upload public page evidence');
+  expect(upload?.if).toContain('always()');
+  expect(upload?.if).not.toContain('failure()');
 });
