@@ -119,6 +119,7 @@ export default function SiteFooterView({
           <MuiLink
             component={LocaleLink}
             href="/"
+            prefetch={false}
             onClick={(click) => trackWebsiteJourneyLinkClick(click, navLinkClicked('footer', '/'))}
             aria-label={labels.homeAriaLabel}
             underline="none"
@@ -151,6 +152,7 @@ export default function SiteFooterView({
                   component={link.external ? 'a' : LocaleLink}
                   href={link.href}
                   locale={link.locale}
+                  {...(link.external ? {} : { prefetch: false })}
                   target={link.external ? '_blank' : undefined}
                   rel={link.external ? 'noopener noreferrer' : undefined}
                   sx={LINK_SX}
@@ -179,7 +181,7 @@ export default function SiteFooterView({
       <Box className={styles.bottom}>
         <Typography variant="caption" color="text.secondary" sx={{ fontSize: 14, lineHeight: 1.6, maxWidth: '90ch' }}>
           {labels.trademarkNote} {labels.storeTrademarks}{' '}
-          <MuiLink component={LocaleLink} href="/legal#trademark-usage" sx={LINK_SX}>
+          <MuiLink component={LocaleLink} href="/legal#trademark-usage" prefetch={false} sx={LINK_SX}>
             {labels.legal}
           </MuiLink>
         </Typography>
