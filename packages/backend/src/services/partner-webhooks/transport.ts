@@ -143,11 +143,14 @@ const BODYLESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
  * original host, and redirects returned, never followed. The body streams to the
  * caller, who bounds its size; `signal` bounds the time. Gym MCP client metadata
  * documents are fetched through this.
+ *
+ * Because the connection is pinned to an address from this answer, a lookup
+ * where one family fails or hangs may go ahead with the other family's answers.
  */
 export async function getPublicHttps(
   rawUrl: string,
   { signal, headers = {} }: { signal?: AbortSignal; headers?: Record<string, string> } = {},
-  resolve: WebhookResolver = resolveAddresses,
+  resolve: WebhookResolver = (hostname) => resolveAddresses(hostname, { tolerateOneFamily: true }),
 ): Promise<Response> {
   const target = await resolveWebhookTarget(rawUrl, resolve);
   signal?.throwIfAborted();
