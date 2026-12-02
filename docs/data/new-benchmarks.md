@@ -149,6 +149,46 @@ columns through `board_climb_stats_history_lookup_idx` (board_type, climb_uuid,
 angle), once, on the board's first run. It never reads a marked climb's other
 angles or the board's whole history. Later runs do not read history at all.
 
+## The generated playlists
+
+Right after the diff, `refreshNewBenchmarkPlaylists`
+(`packages/db/src/jobs/new-benchmark-playlists.ts`, rules in
+`planNewBenchmarkPlaylists`) builds one public playlist per board, layout and
+angle from the new marks (`is_baseline = false`, `cleared_at IS NULL`) on
+listed, published, unhidden climbs, the same climb rules as the cohort
+playlists.
+
+| Rule      | Value                                                                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Key       | `playlists.generated_recommendation = new-benchmarks:{board}:{layout}:{angle}`. The angle is in the key because `playlist_climbs` is unique per (playlist, climb).    |
+| Name      | `New Verified climbs · Kilter Board Original @ 40°` on Kilter, `New benchmarks · Tension Board 2 Spray @ 40°` elsewhere (`benchmarkTerm`; it names the list, never the maker's endorsement). |
+| Owner     | The recommendations system user (`RECOMMENDATIONS_USER_ID`), like the cohort playlists.                                                                              |
+| Contents  | The 100 newest marks by `first_marked_at`, newest first, ties by climb uuid. No time cutoff, so a playlist never empties on its own.                                   |
+| Published | Once the layout and angle has 5 new marks. After that it keeps being refreshed while it has any.                                                                     |
+| Unchanged | Same name, still public, same climbs in the same order: nothing is written, so no nightly sync tombstones.                                                           |
+| Emptied   | Every mark cleared: the playlist is unpublished (`is_public = false`), never deleted. It is republished when marks come back.                                        |
+
+Each write goes through the same `replaceGeneratedPlaylist` as the cohort
+playlists (`packages/db/src/jobs/generated-playlists.ts`): upsert by key, swap
+the climbs in one transaction, recompute the grade band in a savepoint.
+
+The list is stored for the whole layout, not per size or hold set. Opening it
+trims it to the viewer's board: `playlistClimbs` applies
+`playlistBoardScopeConditions` (size via `compatible_size_ids`, sets via
+`required_set_ids`) like every other playlist. Discover's per-board filter for
+generated playlists (`generatedPlaylistsForBoardCondition`) matches the
+board's cohort keys and its `new-benchmarks:{board}:{layout}:{angle}` key, so
+the two kinds sit side by side.
+
+Discover sizes the card to the viewer's board too.
+`newBenchmarksClimbFitsBoardCondition` counts a new-benchmarks playlist's
+climb only when it fits the board's size (the same
+`playlistBoardScopeConditions` rule), so the card's climb count and the
+`minClimbs` / `maxClimbs` band read the trimmed list, and a card with no climb
+that fits the size is not shown. Discover's input carries no hold sets, so sets
+still trim only when the playlist is opened, and the grade band stays the
+whole layout's.
+
 ## Production rollout
 
 Migration `0354_new_benchmark_marks` also adds
