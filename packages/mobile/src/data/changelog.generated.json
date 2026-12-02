@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-02T01:32:56.212Z",
+  "generatedAt": "2026-12-02T03:25:41.072Z",
   "entries": [
+    {
+      "prNumber": 8332,
+      "category": "fixed",
+      "title": "Open Boardsesh while your iPhone Duo is folded.",
+      "mergedAt": "2026-12-02T02:30:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8332",
+      "body": "Keep the board angle clear of the current climb in the header."
+    },
     {
       "prNumber": 8315,
       "category": "fixed",

@@ -10,6 +10,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 A new version shipped to the App Store.
 
+### Fixed
+
+- Open Boardsesh while your iPhone Duo is folded. ([#8332](https://github.com/boardsesh/boardsesh/pull/8332))
+  Keep the board angle clear of the current climb in the header.
+
 ## 2026-12-01
 
 ### App update
