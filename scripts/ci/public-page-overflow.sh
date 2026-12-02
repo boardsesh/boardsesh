@@ -64,6 +64,8 @@ export NEXT_PUBLIC_WS_URL=ws://127.0.0.1:8080/graphql BACKEND_INTERNAL_URL=http:
 export REDIS_URL='' BOARDSESH_E2E=1 SENTRY_DSN='' POSTHOG_API_KEY=''
 if [[ -n "${PUBLIC_CLIMB_BASELINE:-}" ]]; then
   source scripts/ci/public-climb-comparison.sh
+  # Paired measurement owns its cleanup trap; ordinary PR browser QA runs separately.
+  exit 0
 fi
 (cd packages/backend && exec setsid env PORT=8080 vp exec tsx src/index.ts) >"$log_dir/backend.log" 2>&1 &
 backend_pid=$!
