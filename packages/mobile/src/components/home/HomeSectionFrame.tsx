@@ -14,18 +14,21 @@ import { spacing } from '../../theme/tokens';
 export function HomeSectionFrame({
   title,
   caption,
+  trailing,
   testID,
   children,
 }: {
   title: string;
   /** A line under the title ("3 new on your 12x12"). */
   caption?: string;
+  /** At the header's trailing edge, such as a `TextAction` ("Mark as seen"). */
+  trailing?: ReactNode;
   testID: string;
   children: ReactNode;
 }) {
   return (
     <View style={styles.section} testID={testID}>
-      <ShelfHeader title={title} caption={caption} />
+      <ShelfHeader title={title} caption={caption} trailing={trailing} />
       <View style={styles.body}>{children}</View>
     </View>
   );

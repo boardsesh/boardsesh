@@ -69,7 +69,15 @@
           "eyebrowVerified": "Verificado {{date}}",
           "eyebrowBenchmark": "Benchmark {{date}}",
           "seeAll_one": "Ver {{count}}",
-          "seeAll_other": "Ver los {{count}}"
+          "seeAll_other": "Ver los {{count}}",
+          "markSeen": "Marcar como visto",
+          "markSeenA11y": "Marcar estos nuevos bloques benchmark como vistos",
+          "listCaptionVerified_one": "{{count}} nuevo bloque verificado",
+          "listCaptionVerified_other": "{{count}} nuevos bloques verificados",
+          "listCaptionBenchmark_one": "{{count}} nuevo bloque benchmark",
+          "listCaptionBenchmark_other": "{{count}} nuevos bloques benchmark",
+          "listEmpty": "Nada nuevo en tus plafones por ahora",
+          "listError": "No se pudieron cargar los nuevos bloques benchmark"
         },
         "playlists": {
           "title": "A tu nivel, sin encadenar",

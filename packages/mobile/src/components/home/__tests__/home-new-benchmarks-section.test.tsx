@@ -12,7 +12,7 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const state = vi.hoisted(() => ({
   shelves: undefined as unknown[] | undefined,
   viewerId: 'user-1' as string | undefined,
-  hookArgs: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
+  hookArgs: [] as Array<{ boardUuid: string | null; enabled: boolean; perBoard: number }>,
   stored: new Map<string, string>(),
 }));
 
@@ -39,8 +39,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../use-new-benchmark-shelves', () => ({
-  useNewBenchmarkShelves: (boardUuid: string | null, enabled: boolean) => {
-    state.hookArgs.push({ boardUuid, enabled });
+  useNewBenchmarkShelves: (boardUuid: string | null, enabled: boolean, perBoard: number) => {
+    state.hookArgs.push({ boardUuid, enabled, perBoard });
     return { shelves: state.shelves, viewerId: state.viewerId };
   },
 }));
@@ -70,11 +70,13 @@ vi.mock('../HomeSectionFrame', () => ({
   HomeSectionFrame: ({
     title,
     caption,
+    trailing,
     testID,
     children,
   }: {
     title: string;
     caption?: string;
+    trailing?: ReactNode;
     testID: string;
     children?: ReactNode;
   }) =>
@@ -82,8 +84,22 @@ vi.mock('../HomeSectionFrame', () => ({
       'section',
       { 'data-testid': testID, 'aria-label': title },
       createElement('h2', { 'data-testid': `${testID}-caption` }, caption),
+      trailing,
       children,
     ),
+}));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({
+    label,
+    accessibilityLabel,
+    onPress,
+    testID,
+  }: {
+    label: string;
+    accessibilityLabel?: string;
+    onPress: () => void;
+    testID?: string;
+  }) => createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, label),
 }));
 vi.mock('../../ArtRow', () => ({
   ArtRow: ({
@@ -148,7 +164,6 @@ function shelf(
       },
     ],
     benchmarkTerm: 'verified',
-    playlistUuid: `${fitKey}-playlist`,
     totalNew: climbUuids.length,
     inGradeCount: 2,
     newestMarkedAt: '2026-11-28T06:00:00.000Z',
@@ -209,7 +224,7 @@ describe('HomeNewBenchmarksSection', () => {
 
   it('passes Home scope through: a selected board in gym mode, every board in crew mode', () => {
     renderSection('gym-board');
-    expect(state.hookArgs.at(-1)).toEqual({ boardUuid: 'gym-board', enabled: true });
+    expect(state.hookArgs.at(-1)).toEqual({ boardUuid: 'gym-board', enabled: true, perBoard: 3 });
   });
 
   it("shows three Kilter rows under Kilter's word, with date, grade, angle and setter", () => {
@@ -274,25 +289,51 @@ describe('HomeNewBenchmarksSection', () => {
     });
   });
 
-  it('See all opens the playlist, stores the seen mark, and hides the shelf until something newer lands', () => {
+  it('See all opens the full list for the same scope; the list, not the tap, marks it seen', () => {
     state.shelves = [shelf('k')];
-    renderSection();
-    act(() => {
-      fireEvent.click(screen.getByTestId('home-new-benchmarks-all'));
+    renderSection('gym-board');
+    fireEvent.click(screen.getByTestId('home-new-benchmarks-all'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/home/new-benchmarks',
+      params: { boardUuid: 'gym-board' },
     });
-    expect(router.push).toHaveBeenCalledWith(
-      { pathname: '/(tabs)/discover/[playlist_uuid]', params: { playlist_uuid: 'k-playlist' } },
-      { withAnchor: true },
-    );
     expect(analytics.track).toHaveBeenCalledWith(SHARED_EVENTS.HomeSectionTapped, {
       section: 'newBenchmarks',
       target: 'all',
+    });
+    expect(state.stored.size).toBe(0);
+    expect(screen.queryByTestId('home-new-benchmarks-mark-seen')).toBeNull();
+
+    cleanup();
+    router.push.mockClear();
+    renderSection(null);
+    fireEvent.click(screen.getByTestId('home-new-benchmarks-all'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/home/new-benchmarks' });
+  });
+
+  it('offers See all for two shelves even when each fits in the rows', () => {
+    state.shelves = [shelf('k', {}, ['a']), shelf('m', { benchmarkTerm: 'benchmark' }, ['x'])];
+    renderSection();
+    expect(screen.getByTestId('home-new-benchmarks-all')).toBeTruthy();
+    expect(screen.queryByTestId('home-new-benchmarks-mark-seen')).toBeNull();
+  });
+
+  it('offers Mark as seen when all three rows show everything, which hides the shelf until something newer lands', () => {
+    state.shelves = [shelf('k', {}, ['a', 'b', 'c'])];
+    renderSection();
+    expect(screen.queryByTestId('home-new-benchmarks-all')).toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByTestId('home-new-benchmarks-mark-seen'));
+    });
+    expect(analytics.track).toHaveBeenCalledWith(SHARED_EVENTS.HomeSectionTapped, {
+      section: 'newBenchmarks',
+      target: 'seen',
     });
     expect(state.stored.has('newBenchmarksSeen:user-1:k')).toBe(true);
     expect(screen.queryByTestId(SECTION)).toBeNull();
 
     cleanup();
-    state.shelves = [shelf('k', { newestMarkedAt: '2999-01-01T00:00:00.000Z' })];
+    state.shelves = [shelf('k', { newestMarkedAt: '2999-01-01T00:00:00.000Z' }, ['a', 'b', 'c'])];
     renderSection();
     expect(screen.getByTestId(SECTION)).toBeTruthy();
   });
@@ -302,12 +343,5 @@ describe('HomeNewBenchmarksSection', () => {
     state.shelves = [shelf('k')];
     renderSection();
     expect(screen.getByTestId(SECTION)).toBeTruthy();
-  });
-
-  it('offers no See all until the board has a published playlist', () => {
-    state.shelves = [shelf('k', { playlistUuid: null })];
-    renderSection();
-    expect(screen.getByTestId(SECTION)).toBeTruthy();
-    expect(screen.queryByTestId('home-new-benchmarks-all')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NewBenchmarkShelf } from '@boardsesh/graphql/operations';
-import { buildNewBenchmarksShelf } from '../new-benchmarks-shelf';
+import { buildNewBenchmarksListItems, buildNewBenchmarksShelf, listedFitKeys } from '../new-benchmarks-shelf';
 
 function shelf(fitKey: string, overrides: Partial<NewBenchmarkShelf> = {}, climbUuids = ['a', 'b', 'c']) {
   return {
@@ -19,7 +19,6 @@ function shelf(fitKey: string, overrides: Partial<NewBenchmarkShelf> = {}, climb
       },
     ],
     benchmarkTerm: 'verified',
-    playlistUuid: `${fitKey}-playlist`,
     totalNew: climbUuids.length,
     inGradeCount: 1,
     newestMarkedAt: '2026-11-28T06:00:00.000Z',
@@ -61,7 +60,7 @@ describe('buildNewBenchmarksShelf', () => {
     expect(model).toMatchObject({
       titleKind: 'verified',
       totalNew: 7,
-      seeAllPlaylistUuid: 'k-playlist',
+      showSeeAll: true,
       fitKeys: ['k'],
     });
     expect(model?.captionBoard?.uuid).toBe('k-board');
@@ -73,7 +72,7 @@ describe('buildNewBenchmarksShelf', () => {
       'benchmark',
     );
     const mixed = buildNewBenchmarksShelf(
-      [shelf('k', {}, ['a', 'b']), shelf('m', { benchmarkTerm: 'benchmark', playlistUuid: null }, ['x', 'y'])],
+      [shelf('k', {}, ['a', 'b']), shelf('m', { benchmarkTerm: 'benchmark' }, ['x', 'y'])],
       neverSeen,
     );
     expect(mixed?.titleKind).toBe('mixed');
@@ -96,9 +95,32 @@ describe('buildNewBenchmarksShelf', () => {
     expect(rest).toMatchObject({ titleKind: 'benchmark', fitKeys: ['t'] });
   });
 
-  it('opens the first shown shelf that has a published playlist, or none', () => {
-    const shelves = [shelf('k', { playlistUuid: null }), shelf('t', { playlistUuid: 't-list' })];
-    expect(buildNewBenchmarksShelf(shelves, neverSeen)?.seeAllPlaylistUuid).toBe('t-list');
-    expect(buildNewBenchmarksShelf([shelf('k', { playlistUuid: null })], neverSeen)?.seeAllPlaylistUuid).toBeNull();
+  it('ends in See all past three climbs or with two shelves, and offers Mark as seen otherwise', () => {
+    expect(buildNewBenchmarksShelf([shelf('k')], neverSeen)?.showSeeAll).toBe(false);
+    expect(buildNewBenchmarksShelf([shelf('k', {}, ['a', 'b', 'c', 'd'])], neverSeen)?.showSeeAll).toBe(true);
+    expect(buildNewBenchmarksShelf([shelf('k', {}, ['a']), shelf('t', {}, ['x'])], neverSeen)?.showSeeAll).toBe(true);
+  });
+});
+
+describe('buildNewBenchmarksListItems', () => {
+  it('heads every shelf with its boards and count, then its climbs in order with their card position', () => {
+    const items = buildNewBenchmarksListItems([
+      shelf('k', { totalNew: 3 }),
+      shelf('t', { benchmarkTerm: 'benchmark', totalNew: 1 }, ['x']),
+      shelf('empty', {}, []),
+    ]);
+    expect(
+      items.map((item) => (item.kind === 'header' ? `# ${item.benchmarkTerm} ${item.totalNew}` : item.position)),
+    ).toEqual(['# verified 3', 'first', 'middle', 'last', '# benchmark 1', 'only']);
+    const [header] = items;
+    expect(header).toMatchObject({ kind: 'header', boardNames: ['Garage'] });
+    const rows = items.flatMap((item) => (item.kind === 'row' ? [item.row] : []));
+    expect(rows.map((row) => row.entry.climb.uuid)).toEqual(['k-a', 'k-b', 'k-c', 't-x']);
+    expect(rows.map((row) => row.benchmarkTerm)).toEqual(['verified', 'verified', 'verified', 'benchmark']);
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+  });
+
+  it('marks as seen only the shelves it lists', () => {
+    expect(listedFitKeys([shelf('k'), shelf('empty', {}, []), shelf('t')])).toEqual(['k', 't']);
   });
 });
