@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
@@ -24,9 +24,15 @@ vi.mock('../developer-apps-content', () => ({ default: () => null }));
 const { default: DeveloperAppsPage, generateMetadata } = await import('@/app/(site)/developers/apps/page');
 
 beforeEach(() => {
+  // Production's mode today; the `open` cases below switch it.
+  vi.stubEnv('PARTNER_OAUTH_MODE', 'allowlist');
   mocks.locale.current = 'en-US';
   mocks.session.mockReset().mockResolvedValue({ user: { id: 'developer-account' } });
   mocks.flag.mockReset().mockResolvedValue(true);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('developer console page', () => {
@@ -59,5 +65,28 @@ describe('developer console page', () => {
     const metadata = await generateMetadata();
     expect(metadata.robots).toEqual({ index: false, follow: true });
     expect(metadata.alternates?.canonical).toBe('/developers/apps');
+  });
+
+  it.each(['allowlist', 'hold', 'off'])('stays a 404 without the flag in %s', async (mode) => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', mode);
+    mocks.flag.mockResolvedValue(false);
+    await expect(DeveloperAppsPage()).rejects.toThrow('NOT_FOUND');
+    expect(mocks.flag).toHaveBeenCalledWith('developer-console', { distinctId: 'developer-account' });
+  });
+
+  it('renders in open for an account the flag does not name, without asking the flag', async () => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
+    mocks.flag.mockResolvedValue(false);
+    await expect(DeveloperAppsPage()).resolves.toBeTruthy();
+    expect(mocks.flag).not.toHaveBeenCalled();
+  });
+
+  it('still asks a signed-out visitor to sign in first in open', async () => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', ' OPEN ');
+    mocks.session.mockResolvedValue(null);
+    await expect(DeveloperAppsPage()).rejects.toThrow(
+      `REDIRECT:/auth/login?callbackUrl=${encodeURIComponent('/developers/apps')}`,
+    );
+    expect(mocks.flag).not.toHaveBeenCalled();
   });
 });

@@ -2,8 +2,9 @@ name: Partner OAuth E2E
 
 # The real-browser journey for partner OAuth (#6981 F18): register an app,
 # consent, sync the logbook, disconnect. `vp run test:e2e:partner-oauth` starts
-# its own backend and www, so this job needs only the dev database stack that
-# the task's `db:up` dependency brings up.
+# its own backend and www, once with PARTNER_OAUTH_MODE=allowlist and once with
+# `open` (developer email proof, then console registration), so this job needs
+# only the dev database stack that the task's `db:up` dependency brings up.
 #
 # Three ways in, none of them per-PR heavy work:
 #   - schedule: nightly on main, off the Expo-web smoke's 15:23 slot.
@@ -21,15 +22,20 @@ on:
       - 'packages/backend/src/handlers/partner-*.ts'
       - 'packages/backend/src/handlers/public-api/**'
       - 'packages/backend/src/graphql/resolvers/oauth-clients/**'
+      - 'packages/backend/src/email/partner-developer-email.ts'
       - 'packages/db/src/schema/auth/partner-oauth.ts'
       - 'packages/db/drizzle/*partner*'
       - 'packages/web/app/oauth/**'
       - 'packages/web/app/developers/**'
+      - 'packages/web/app/(site)/developers/**'
       - 'packages/web/app/lib/partner-oauth/**'
+      - 'packages/web/app/lib/developer-apps/**'
       - 'packages/web/app/components/account/connected-apps-section.tsx'
       - 'packages/shared/auth-protocol/src/partner-oauth*'
       - 'packages/web/partner-oauth-e2e/**'
       - 'packages/web/playwright.partner-oauth.config.ts'
+      - 'packages/web/playwright.partner-oauth-open.config.ts'
+      - 'scripts/partner-oauth-e2e.ts'
       - '.github/workflows/partner-oauth-e2e.yml'
 
 permissions:
@@ -81,7 +87,9 @@ jobs:
         if: always()
         with:
           name: playwright-report-partner-oauth
-          path: packages/web/playwright-report/partner-oauth/
+          path: |
+            packages/web/playwright-report/partner-oauth/
+            packages/web/playwright-report/partner-oauth-open/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -90,7 +98,9 @@ jobs:
         if: failure()
         with:
           name: playwright-results-partner-oauth
-          path: packages/web/test-results/partner-oauth/
+          path: |
+            packages/web/test-results/partner-oauth/
+            packages/web/test-results/partner-oauth-open/
           if-no-files-found: ignore
           retention-days: 7
 

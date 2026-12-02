@@ -88,8 +88,8 @@ packages/web/app/developers/apps/webhook-dialog.tsx
 packages/web/app/gym/[gym_slug]/__tests__/gym-follow-button-visibility.test.tsx
 packages/web/app/gym/[gym_slug]/__tests__/gym-follow-button.test.tsx
 packages/web/app/gym/[gym_slug]/__tests__/gym-report-duplicate-cta.test.tsx
-packages/web/app/gym/[gym_slug]/gym-follow-button.tsx
-packages/web/app/gym/[gym_slug]/gym-report-duplicate-cta.tsx
+packages/web/app/gym/[gym_slug]/gym-follow-runtime.tsx
+packages/web/app/gym/[gym_slug]/gym-report-duplicate-runtime.tsx
 packages/web/app/gym/[gym_slug]/manage/__tests__/manage-gym-content.test.tsx
 packages/web/app/gym/[gym_slug]/manage/__tests__/manage-gym-tab-analytics.test.tsx
 packages/web/app/gym/[gym_slug]/manage/manage-gym-content.tsx
