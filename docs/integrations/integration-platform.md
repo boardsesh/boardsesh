@@ -608,9 +608,10 @@ For `/v1`, in this order:
    keeping one request waiting: 18 such addresses fill the shared lane with no
    address larger than a newcomer. That is the same "many addresses" class as
    the token endpoint's per-address limits. The Cloudflare flood rule
-   ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)) caps
-   each address at 15,000 requests a minute on `api.boardsesh.com`, which stops
-   a few machines flooding the host before it reaches Railway. It cannot stop
+   ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)), held
+   back until the zone is on Pro, caps each address at 15,000 requests a minute
+   on `api.boardsesh.com` once live, which stops a few machines flooding the
+   host before it reaches Railway. It cannot stop
    this case either: each /48 sends only a few requests a second. Counting by
    network needs Cloudflare Enterprise.
 
