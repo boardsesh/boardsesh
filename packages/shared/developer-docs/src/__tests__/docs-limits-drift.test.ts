@@ -41,6 +41,11 @@ describe('developer docs numbers match the backend', () => {
     expect(page.CODE_SECONDS).toBe(constant(configuration, 'PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS'));
   });
 
+  it('support address in the moderation emails', () => {
+    const emails = source('email/partner-app-emails.ts');
+    expect(/PARTNER_SUPPORT_EMAIL\s*=\s*'([^']+)'/.exec(emails)?.[1]).toBe(page.SUPPORT_EMAIL);
+  });
+
   it('request limits', () => {
     expect(page.API_PER_CLIMBER).toBe(constant(router, 'API_PER_CONNECTION'));
     expect(page.API_PER_APP).toBe(constant(router, 'API_PER_APP'));

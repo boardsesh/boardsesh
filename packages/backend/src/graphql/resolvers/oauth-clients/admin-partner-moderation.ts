@@ -1,0 +1,422 @@
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
+import { z } from 'zod';
+import {
+  oauthAppPolicy,
+  oauthClient,
+  partnerAppSuspensionAudit,
+  partnerDeveloperBans,
+  partnerDeveloperEmails,
+  users,
+} from '@boardsesh/db/schema/auth';
+import { partnerAppCapAudit } from '@boardsesh/db/schema/app';
+import type {
+  AdminPartnerAppHistoryEntry,
+  AdminPartnerAppModerationResult,
+  AdminPartnerDeveloperBan,
+  AdminPartnerDeveloperModerationResult,
+  ConnectionContext,
+} from '@boardsesh/shared-schema';
+import {
+  banPartnerDeveloper,
+  PARTNER_MODERATION_REASON_MAX_LENGTH,
+  PartnerModerationError,
+  suspendPartnerApp,
+  unbanPartnerDeveloper,
+  unsuspendPartnerApp,
+  type PartnerAppAdminReport,
+  type PartnerModerationRefusal,
+} from '../../../auth/partner/moderation';
+import { db } from '../../../db/client';
+import {
+  PARTNER_DEVELOPER_MESSAGE_MAX_LENGTH,
+  sendPartnerModerationEmail,
+  type PartnerModerationNotice,
+} from '../../../email/partner-app-emails';
+import { logger } from '../../../utils/logger';
+import { getPostgresErrorCode } from '../../../utils/postgres-errors';
+import { applyRateLimit, validateInput } from '../shared/helpers';
+import { requireAdmin } from '../social/roles';
+import { readDirectoryApps } from './admin-partner-apps';
+
+/**
+ * The global-admin moderation operations behind the admin partner apps page:
+ * suspend and unsuspend one app, ban and unban one developer, and an app's
+ * moderation history. Each mutation is the same service function the admin
+ * command line runs (`auth/partner/moderation.ts`), with `apply` always on and
+ * the signed-in admin as the actor, so the page and the command line can never
+ * disagree on what a suspension or a ban does.
+ *
+ * Access is the cap mutation's: `requireAdmin` with no board, so only a global
+ * admin, and a per-operation rate limit. No admin operation asks for a recent
+ * sign-in today, so these do not either.
+ *
+ * Suspend, unsuspend and a new ban email the developer once committed, at a
+ * verified address only, and never wait for the mail server: a failed email is
+ * logged and the moderation stands.
+ */
+
+const HISTORY_LIMIT = 50;
+
+const clientIdField = z.string().trim().min(1).max(200);
+const developerIdField = z.string().trim().min(1).max(200);
+const reasonField = z.string().trim().min(1).max(PARTNER_MODERATION_REASON_MAX_LENGTH);
+const developerMessageField = z
+  .string()
+  .trim()
+  .max(PARTNER_DEVELOPER_MESSAGE_MAX_LENGTH)
+  .nullish()
+  .transform((message) => message || null);
+
+export const SuspendPartnerAppInputSchema = z.object({
+  clientId: clientIdField,
+  reason: reasonField,
+  developerMessage: developerMessageField,
+});
+export const UnsuspendPartnerAppInputSchema = SuspendPartnerAppInputSchema;
+export const BanPartnerDeveloperInputSchema = z.object({
+  developerUserId: developerIdField,
+  reason: reasonField,
+  developerMessage: developerMessageField,
+});
+export const UnbanPartnerDeveloperInputSchema = z.object({
+  developerUserId: developerIdField,
+  reason: reasonField,
+});
+
+const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
+  invalid_input: 'BAD_USER_INPUT',
+  app_not_found: 'NOT_FOUND',
+  account_not_found: 'NOT_FOUND',
+};
+
+/** `lock_not_available` and `query_canceled`: the service's 5 s lock and 30 s statement timeouts. */
+const BUSY_CODES = new Set(['55P03', '57014']);
+
+/** A refusal keeps its message, which is safe to show an admin; a timeout is a retry. */
+async function moderate<Report>(work: () => Promise<Report>): Promise<Report> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof PartnerModerationError) {
+      throw new GraphQLError(error.message, {
+        extensions: { code: REFUSAL_CODES[error.reason], reason: error.reason.toUpperCase() },
+      });
+    }
+    if (BUSY_CODES.has(getPostgresErrorCode(error) ?? '')) {
+      throw new GraphQLError('The database is busy. Try again in a moment.', {
+        extensions: { code: 'SERVICE_UNAVAILABLE' },
+      });
+    }
+    throw error;
+  }
+}
+
+function adminId(ctx: ConnectionContext): string {
+  if (!ctx.userId) throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
+  return ctx.userId;
+}
+
+/**
+ * The developer's address when it is proven: the account's `email_verified`, or
+ * a developer email proof for the same address, the rule the console's own
+ * change emails follow. An unproven address may not be theirs.
+ */
+async function verifiedDeveloperAddress(developerUserId: string): Promise<string | null> {
+  const [developer] = await db
+    .select({
+      email: users.email,
+      emailVerified: users.emailVerified,
+      provenAt: partnerDeveloperEmails.verifiedAt,
+    })
+    .from(users)
+    .leftJoin(
+      partnerDeveloperEmails,
+      and(eq(partnerDeveloperEmails.userId, users.id), eq(partnerDeveloperEmails.email, users.email)),
+    )
+    .where(eq(users.id, developerUserId));
+  if (!developer) return null;
+  return developer.emailVerified !== null || developer.provenAt !== null ? developer.email : null;
+}
+
+type NoticeBody = DistributiveOmit<PartnerModerationNotice, 'developerEmail'>;
+type DistributiveOmit<Union, Key extends PropertyKey> = Union extends unknown ? Omit<Union, Key> : never;
+
+/**
+ * After commit. The address read is awaited, the send is not; neither can fail
+ * the request, because the moderation has already happened. Logs name the
+ * action, never an address.
+ */
+async function notifyDeveloper(developerUserId: string | null, notice: NoticeBody): Promise<void> {
+  if (!developerUserId) return;
+  try {
+    const developerEmail = await verifiedDeveloperAddress(developerUserId);
+    if (!developerEmail) {
+      logger.warn('[PartnerApps] No moderation email: the developer email is not verified', {
+        action: notice.action,
+      });
+      return;
+    }
+    void sendPartnerModerationEmail({ ...notice, developerEmail }).catch((error: unknown) => {
+      logger.warn('[PartnerApps] The moderation email could not be sent', {
+        action: notice.action,
+        errorName: error instanceof Error ? error.name : 'unknown',
+      });
+    });
+  } catch (error) {
+    logger.warn('[PartnerApps] The moderation email could not be prepared', {
+      action: notice.action,
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}
+
+function wasSuspended(report: PartnerAppAdminReport): boolean {
+  return report.before.disabled || report.before.suspendedAt !== null;
+}
+
+async function appResult(report: PartnerAppAdminReport): Promise<AdminPartnerAppModerationResult> {
+  const [app] = await readDirectoryApps(db, eq(oauthAppPolicy.clientId, report.clientId));
+  return { changed: report.applied, app: app ?? null };
+}
+
+async function developerResult(
+  developerUserId: string,
+  changed: boolean,
+): Promise<AdminPartnerDeveloperModerationResult> {
+  const apps = await readDirectoryApps(
+    db,
+    or(eq(oauthAppPolicy.ownerUserId, developerUserId), eq(oauthClient.userId, developerUserId)),
+  );
+  return { changed, developerUserId, ban: await readBanInForce(developerUserId), apps };
+}
+
+async function readBanInForce(developerUserId: string): Promise<AdminPartnerDeveloperBan | null> {
+  const [ban] = await db
+    .select({
+      reason: partnerDeveloperBans.reason,
+      bannedAt: partnerDeveloperBans.bannedAt,
+      bannedByUserId: partnerDeveloperBans.bannedBy,
+      bannedByName: users.name,
+    })
+    .from(partnerDeveloperBans)
+    .leftJoin(users, eq(users.id, partnerDeveloperBans.bannedBy))
+    .where(and(eq(partnerDeveloperBans.userId, developerUserId), isNull(partnerDeveloperBans.liftedAt)));
+  return ban ? { ...ban, bannedAt: ban.bannedAt.toISOString() } : null;
+}
+
+/** The app's owner: its policy row's, else the registration's. */
+async function appOwner(clientId: string): Promise<string | null> {
+  const [found] = await db
+    .select({ policyOwner: oauthAppPolicy.ownerUserId, registrant: oauthClient.userId })
+    .from(oauthClient)
+    .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
+    .where(eq(oauthClient.clientId, clientId));
+  if (found) return found.policyOwner ?? found.registrant ?? null;
+  // A deleted app keeps its audit rows; its owner is on them.
+  const [audited] = await db
+    .select({ ownerUserId: partnerAppSuspensionAudit.ownerUserId })
+    .from(partnerAppSuspensionAudit)
+    .where(eq(partnerAppSuspensionAudit.clientId, clientId))
+    .orderBy(desc(partnerAppSuspensionAudit.createdAt))
+    .limit(1);
+  return audited?.ownerUserId ?? null;
+}
+
+type HistoryEntry = Omit<AdminPartnerAppHistoryEntry, 'actorName' | 'createdAt'> & { createdAt: Date };
+
+function historyEntry(
+  entry: Partial<HistoryEntry> & Pick<HistoryEntry, 'id' | 'action' | 'actorUserId' | 'createdAt'>,
+) {
+  return {
+    reason: null,
+    previousMaxActiveConnections: null,
+    previousMaxNewConnectionsPerDay: null,
+    maxActiveConnections: null,
+    maxNewConnectionsPerDay: null,
+    ...entry,
+  } satisfies HistoryEntry;
+}
+
+async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryEntry[]> {
+  const ownerUserId = await appOwner(clientId);
+  const [suspensions, limitChanges, bans] = await Promise.all([
+    db
+      .select()
+      .from(partnerAppSuspensionAudit)
+      .where(eq(partnerAppSuspensionAudit.clientId, clientId))
+      .orderBy(desc(partnerAppSuspensionAudit.createdAt), desc(partnerAppSuspensionAudit.id))
+      .limit(HISTORY_LIMIT),
+    db
+      .select()
+      .from(partnerAppCapAudit)
+      .where(eq(partnerAppCapAudit.clientId, clientId))
+      .orderBy(desc(partnerAppCapAudit.createdAt), desc(partnerAppCapAudit.id))
+      .limit(HISTORY_LIMIT),
+    ownerUserId
+      ? db
+          .select()
+          .from(partnerDeveloperBans)
+          .where(eq(partnerDeveloperBans.userId, ownerUserId))
+          .orderBy(desc(partnerDeveloperBans.bannedAt), desc(partnerDeveloperBans.id))
+          .limit(HISTORY_LIMIT)
+      : Promise.resolve([]),
+  ]);
+
+  const entries: HistoryEntry[] = [
+    ...suspensions.map((row) =>
+      historyEntry({
+        id: `suspension:${row.id}`,
+        action: row.action === 'suspend' ? 'SUSPENDED' : 'UNSUSPENDED',
+        actorUserId: row.actorUserId,
+        reason: row.reason,
+        createdAt: row.createdAt,
+      }),
+    ),
+    ...limitChanges.map((row) =>
+      historyEntry({
+        id: `limits:${row.id}`,
+        action: 'LIMITS_CHANGED',
+        actorUserId: row.performedBy,
+        createdAt: row.createdAt,
+        previousMaxActiveConnections: row.previousMaxActiveConnections,
+        previousMaxNewConnectionsPerDay: row.previousMaxNewConnectionsPerDay,
+        maxActiveConnections: row.maxActiveConnections,
+        maxNewConnectionsPerDay: row.maxNewConnectionsPerDay,
+      }),
+    ),
+    ...bans.flatMap((row) => [
+      historyEntry({
+        id: `ban:${row.id}`,
+        action: 'DEVELOPER_BANNED',
+        actorUserId: row.bannedBy,
+        reason: row.reason,
+        createdAt: row.bannedAt,
+      }),
+      ...(row.liftedAt && row.liftedBy
+        ? [
+            historyEntry({
+              id: `unban:${row.id}`,
+              action: 'DEVELOPER_UNBANNED',
+              actorUserId: row.liftedBy,
+              reason: row.liftReason,
+              createdAt: row.liftedAt,
+            }),
+          ]
+        : []),
+    ]),
+  ];
+  const newest = entries
+    .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime())
+    .slice(0, HISTORY_LIMIT);
+
+  const actorIds = [...new Set(newest.map((entry) => entry.actorUserId))];
+  const actors =
+    actorIds.length === 0
+      ? []
+      : await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
+  const actorNames = new Map(actors.map((actor) => [actor.id, actor.name]));
+  return newest.map((entry) => ({
+    ...entry,
+    actorName: actorNames.get(entry.actorUserId) ?? null,
+    createdAt: entry.createdAt.toISOString(),
+  }));
+}
+
+export const adminPartnerModerationQueries = {
+  adminPartnerAppHistory: async (
+    _: unknown,
+    { clientId }: { clientId: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerAppHistoryEntry[]> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 60, 'adminPartnerAppHistory');
+    return readAppHistory(validateInput(clientIdField, clientId, 'clientId'));
+  },
+};
+
+export const adminPartnerModerationMutations = {
+  suspendPartnerApp: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerAppModerationResult> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 20, 'suspendPartnerApp');
+    const { clientId, reason, developerMessage } = validateInput(SuspendPartnerAppInputSchema, input, 'input');
+    const report = await moderate(() =>
+      suspendPartnerApp(db, { clientId, actorUserId: adminId(ctx), reason, apply: true }),
+    );
+    // A new reason on an app that was suspended already is not news to the developer.
+    if (report.applied && !wasSuspended(report)) {
+      await notifyDeveloper(report.ownerUserId, {
+        action: 'app_suspended',
+        appName: report.name || report.clientId,
+        clientId: report.clientId,
+        at: new Date(),
+        developerMessage,
+      });
+    }
+    return appResult(report);
+  },
+
+  unsuspendPartnerApp: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerAppModerationResult> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 20, 'unsuspendPartnerApp');
+    const { clientId, reason, developerMessage } = validateInput(UnsuspendPartnerAppInputSchema, input, 'input');
+    const report = await moderate(() =>
+      unsuspendPartnerApp(db, { clientId, actorUserId: adminId(ctx), reason, apply: true }),
+    );
+    if (report.applied) {
+      await notifyDeveloper(report.ownerUserId, {
+        action: 'app_unsuspended',
+        appName: report.name || report.clientId,
+        clientId: report.clientId,
+        at: new Date(),
+        developerMessage,
+      });
+    }
+    return appResult(report);
+  },
+
+  banPartnerDeveloper: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerDeveloperModerationResult> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 10, 'banPartnerDeveloper');
+    const { developerUserId, reason, developerMessage } = validateInput(BanPartnerDeveloperInputSchema, input, 'input');
+    const report = await moderate(() =>
+      banPartnerDeveloper(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
+    );
+    // Only a new ban: banning a banned account again only re-suspends apps let back in since.
+    if (report.applied && report.before === null) {
+      await notifyDeveloper(developerUserId, {
+        action: 'developer_banned',
+        apps: report.apps.map((app) => ({ name: app.name || app.clientId, clientId: app.clientId })),
+        at: new Date(),
+        developerMessage,
+      });
+    }
+    return developerResult(developerUserId, report.applied);
+  },
+
+  unbanPartnerDeveloper: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerDeveloperModerationResult> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 10, 'unbanPartnerDeveloper');
+    const { developerUserId, reason } = validateInput(UnbanPartnerDeveloperInputSchema, input, 'input');
+    const report = await moderate(() =>
+      unbanPartnerDeveloper(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
+    );
+    return developerResult(developerUserId, report.applied);
+  },
+};

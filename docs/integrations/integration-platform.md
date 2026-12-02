@@ -1451,9 +1451,11 @@ addition, not an approval queue.
 
 Admin tools: suspend an app (with a reason the developer sees), ban a developer
 (which suspends all their apps), pause new registration for everyone, list an
-app's connection count and error rate. Backend scripts remain available under
-`packages/backend/src/scripts/`; the global-admin app list also shows counts
-and supports audited connection-cap changes.
+app's connection count and error rate. The global-admin page at
+`/admin/partner-apps` does the first two and shows counts, audited
+connection-cap changes and each app's moderation history, from a phone and
+without database credentials ([admin commands](#admin-commands)). Backend
+scripts remain available under `packages/backend/src/scripts/` as the fallback.
 
 ### What the backend does today (F12)
 
@@ -1767,7 +1769,42 @@ all URI safety, verified-email, ownership, terms, recent-sign-in, consent, PKCE,
 scopes and launch-cap requirements remain in place. The exception is checked on
 every create/edit; it does not mark the app trusted or waive consent.
 
-**Admin commands** (`packages/backend/src/scripts/partner-app-admin.ts`). Each
+**The admin page first.** A global admin suspends, unsuspends, bans and unbans
+at `/admin/partner-apps` (`components/admin/partner-apps-panel.tsx`): Suspend
+or Unsuspend on the app's row, Ban or Unban under its developer. Each asks for a
+reason in a confirm dialog, and for an optional message to the developer. The
+page shows a Suspended or Active chip on each app with the reason, who suspended
+it and when; a Developer banned chip with the ban's reason, admin and time; and,
+under each app, a Moderation history section that loads on opening: its
+suspensions, its limit changes and its developer's bans, newest first, with the
+admin's name and reason.
+
+The page calls four GraphQL mutations, `suspendPartnerApp`,
+`unsuspendPartnerApp`, `banPartnerDeveloper` and `unbanPartnerDeveloper`
+(`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`), and the query
+`adminPartnerAppHistory`. Each mutation runs the service function below with
+`apply` on and the signed-in admin as the actor, so it writes the same rows as
+the command line. Access is the cap mutation's: `requireAdmin` with no board, so
+a global admin only, rate limited per admin (20 a minute for suspend and
+unsuspend, 10 for ban and unban). No admin operation asks for a recent sign-in,
+so these do not either. A refusal keeps its reason: `NOT_FOUND` with
+`APP_NOT_FOUND` or `ACCOUNT_NOT_FOUND`, `BAD_USER_INPUT` with `INVALID_INPUT`,
+and `SERVICE_UNAVAILABLE` when the 5 s lock or 30 s statement timeout runs out.
+
+Suspend, unsuspend and a new ban email the developer
+(`sendPartnerModerationEmail` in `email/partner-app-emails.ts`), once committed
+and only at a verified address (`email_verified`, or a developer email proof for
+the same address). The email says what happened and when, names the app and its
+client ID (a ban lists every app it suspended), and points at
+support@boardsesh.com. The admin's reason is never in it: a suspension's reason
+already shows on the app's card, and the reasons for an unsuspension or a ban are
+kept for admins. The dialog's optional message to the developer is the only
+admin text that goes in. A failed send is logged by action name and never undoes
+the moderation. Changing only a suspended app's reason, banning a banned account
+again and unbanning send nothing. The command line sends no email.
+
+**Admin commands, the fallback** (`packages/backend/src/scripts/partner-app-admin.ts`).
+For when the page is down, or for a dry run. Each
 acts on exactly one id given on the command line and writes nothing without
 `--apply`; a dry run's transaction is read-only. `--actor` is the admin's own
 Boardsesh user id; it must be an account, and it is recorded with the reason.
@@ -2810,8 +2847,8 @@ climber has to sign in once more after the web is on.
 | Everything, for a while | Backend `hold`. The web can stay as it is: it reads `hold` as on and keeps guarding links | `503` with `Retry-After: 60` on every OAuth and `/v1` route and every console operation. Apps retry; nobody is disconnected. `DELETE /v1/connection` answers `503` too; Connected apps (#7406) keeps Disconnect working in every mode |
 | Everything, until further notice | Backend `off`, then web `off` | `404` everywhere, and Better Auth is not loaded. Refresh tokens are kept, so turning it back on brings connections back |
 | New apps and new developers only | Turn off the `developer-registration` flag in PostHog, or set `FEATURE_FLAG_OVERRIDES=developer-registration=false` on the backend ([below](#pausing-registration-and-banning-a-developer)) | Nothing. Registered apps keep connecting climbers and serving `/v1`; only the console's register button and the first email proof are refused |
-| One developer | `ban` ([below](#pausing-registration-and-banning-a-developer)) | Every app of that account gets `invalid_client` and `401`, as after `suspend`. `unban` lets the developer back into the console; each app stays suspended until `unsuspend` |
-| One app | `suspend` ([admin commands](#admin-commands)) | `invalid_client` from the token endpoint, `401` from the API. `unsuspend` brings it back with its tokens |
+| One developer | Ban developer on `/admin/partner-apps`, or the `ban` command ([below](#pausing-registration-and-banning-a-developer)) | Every app of that account gets `invalid_client` and `401`, as after a suspension. Unban lets the developer back into the console; each app stays suspended until it is unsuspended |
+| One app | Suspend app on `/admin/partner-apps`, or the `suspend` command ([admin commands](#admin-commands)) | `invalid_client` from the token endpoint, `401` from the API. Unsuspend brings it back with its tokens |
 | One climber's connections | `revoke-user` | Every connection of that climber ends, as after a password reset |
 | Password resets failing because of the revocation trigger | Mode `off` on both, then `ALTER TABLE user_credentials DISABLE TRIGGER trg_user_credentials_partner_revoke_insert;` and the same for `trg_user_credentials_partner_revoke_update` | Nothing: partner OAuth is off. Before turning it back on, enable both triggers and run `revoke-user` for every climber who reset or set a password meanwhile, or their old connections come back |
 
@@ -2865,6 +2902,12 @@ can't use developer apps and names support@boardsesh.com. The ban's reason is
 written as each app's suspension reason, which the developer sees on the app
 card if the ban is ever lifted.
 
+Ban from `/admin/partner-apps`: Ban developer, under any of the account's apps,
+asks for the reason and an optional message to the developer, then bans and
+emails them the list of suspended apps. Unban developer asks for a reason only
+and sends no email. The command line is the fallback, and the only way to see
+what a ban would suspend before it does:
+
 ```
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
@@ -2898,7 +2941,8 @@ The service functions (`auth/partner/moderation.ts`), for the admin operations:
 
 Each runs in one READ COMMITTED transaction (read-only without `apply`), refuses
 a reason that is empty or longer than 500 characters, and refuses an actor or
-account that does not exist with `PartnerModerationError`.
+account that does not exist with `PartnerModerationError`. The admin page's
+mutations call them with `apply` on ([admin commands](#admin-commands)).
 
 ### The switch-on day
 
@@ -3050,6 +3094,25 @@ apply again.
 
 ### Admin commands
 
+**Use the admin page.** Sign in as a global admin and open
+`https://www.boardsesh.com/admin/partner-apps`; it works at phone width. Search
+for the app, publisher or developer, then:
+
+1. Suspend app (or Unsuspend app) on the app's row. Type the reason. For a
+   suspension the developer sees it on the app's card.
+2. Ban developer (or Unban developer) under the developer. A ban suspends every
+   app they own.
+3. Add a message to the developer if they should read more than the standard
+   email. The reason is never emailed.
+4. Open Moderation history under the app to check what changed, who did it and
+   why.
+
+Suspend, unsuspend and ban email the developer at a verified address; unban
+does not. The page needs no database credentials and records you as the actor.
+
+**The command line is the fallback**, for when the page or the backend's GraphQL
+is down, for a dry run, and for `revoke-user` and `set-publisher`, which the page
+does not have. It sends no email.
 `packages/backend/src/scripts/partner-app-admin.ts`, run with a `DATABASE_URL` for
 the `boardsesh_runtime` login. Each command acts on one id, prints the rows before
 and after, and writes nothing without `--apply`.

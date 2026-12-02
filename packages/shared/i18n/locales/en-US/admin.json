@@ -668,7 +668,68 @@
     "previous": "Previous page",
     "next": "Next page",
     "active": "Active",
-    "suspended": "Suspended"
+    "suspended": "Suspended",
+    "banned": "Developer banned",
+    "reason": "Reason: {{reason}}",
+    "suspendedBy": "Suspended by {{name}} on {{date}}",
+    "bannedBy": "Banned by {{name}} on {{date}}",
+    "unknownAdmin": "an admin",
+    "suspendAction": "Suspend app",
+    "unsuspendAction": "Unsuspend app",
+    "banAction": "Ban developer",
+    "unbanAction": "Unban developer",
+    "moderation": {
+      "suspend": {
+        "title": "Suspend {{name}}?",
+        "body": "The app stops getting tokens at once, the API refuses the tokens it has, and no climber can connect it. Its connections are kept, so unsuspending brings it back. The developer gets an email if their address is verified.",
+        "reasonHelp": "The developer sees this on the app's card. It is kept in the audit.",
+        "confirm": "Suspend app",
+        "done": "{{name}} is suspended."
+      },
+      "unsuspend": {
+        "title": "Unsuspend {{name}}?",
+        "body": "The app can get tokens again, and climbers who connected it before are connected again. The developer gets an email if their address is verified.",
+        "reasonHelp": "Kept in the audit only.",
+        "confirm": "Unsuspend app",
+        "done": "{{name}} works again."
+      },
+      "ban": {
+        "title": "Ban {{name}}?",
+        "body": "The account can't use the developer console any more, and every app it owns is suspended. The rest of their Boardsesh account keeps working. The developer gets an email if their address is verified.",
+        "reasonHelp": "Kept with the ban, and shown as the reason on each app it suspends.",
+        "confirm": "Ban developer",
+        "done": "{{name}} is banned and their apps are suspended."
+      },
+      "unban": {
+        "title": "Unban {{name}}?",
+        "body": "The account can use the developer console again. Its apps stay suspended until you unsuspend each one. No email is sent.",
+        "reasonHelp": "Kept with the ban record only.",
+        "confirm": "Unban developer",
+        "done": "{{name}} can use the developer console again. Their apps are still suspended."
+      },
+      "reason": "Reason",
+      "message": "Message to the developer (optional)",
+      "messageHelp": "Added to the email. The reason is not emailed.",
+      "cancel": "Cancel",
+      "unchanged": "Nothing changed: it was already in that state.",
+      "errors": {
+        "notFound": "That app or account no longer exists. Reload the page.",
+        "invalid": "Check the reason: 1 to 500 characters. The message can be up to 1000.",
+        "generic": "Couldn't save that. Try again."
+      }
+    },
+    "history": {
+      "title": "Moderation history",
+      "loading": "Loading history",
+      "loadError": "Couldn't load the history.",
+      "empty": "No suspensions, bans or limit changes yet.",
+      "suspended": "Suspended by {{actor}}",
+      "unsuspended": "Unsuspended by {{actor}}",
+      "developerBanned": "Developer banned by {{actor}}",
+      "developerUnbanned": "Developer unbanned by {{actor}}",
+      "limitsChanged": "Limits changed by {{actor}}: {{previousActive}} → {{active}} active, {{previousDaily}} → {{daily}} new per 24 hours",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "Board and gym reports",

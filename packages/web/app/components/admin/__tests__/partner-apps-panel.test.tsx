@@ -1,7 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { AdminPartnerApp } from '@boardsesh/shared-schema';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { AdminPartnerApp, AdminPartnerAppHistoryEntry } from '@boardsesh/shared-schema';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import PartnerAppsPanel from '../partner-apps-panel';
 
@@ -15,7 +15,12 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request: mockRequest }) }));
 vi.mock('@boardsesh/graphql/operations', () => ({
   ADMIN_PARTNER_APPS: 'DIRECTORY',
+  ADMIN_PARTNER_APP_HISTORY: 'HISTORY',
   UPDATE_PARTNER_APP_LIMITS: 'LIMITS',
+  SUSPEND_PARTNER_APP: 'SUSPEND',
+  UNSUSPEND_PARTNER_APP: 'UNSUSPEND',
+  BAN_PARTNER_DEVELOPER: 'BAN',
+  UNBAN_PARTNER_DEVELOPER: 'UNBAN',
 }));
 
 const app: AdminPartnerApp = {
@@ -28,6 +33,9 @@ const app: AdminPartnerApp = {
   disabled: false,
   suspendedAt: null,
   suspensionReason: null,
+  suspendedByUserId: null,
+  suspendedByName: null,
+  ownerBan: null,
   homepageUrl: 'https://planner.example.invalid',
   createdAt: '2026-11-17T12:00:00.000Z',
   activeConnections: 12,
@@ -35,11 +43,38 @@ const app: AdminPartnerApp = {
   maxActiveConnections: 25,
   maxNewConnectionsPerDay: 20,
 };
+const suspendedApp: AdminPartnerApp = {
+  ...app,
+  disabled: true,
+  suspendedAt: '2026-12-03T08:00:00.000Z',
+  suspensionReason: 'Phishing reports',
+  suspendedByUserId: 'admin',
+  suspendedByName: 'Ana Admin',
+};
+const ban = {
+  reason: 'Spam apps',
+  bannedAt: '2026-12-03T08:00:00.000Z',
+  bannedByUserId: 'admin',
+  bannedByName: 'Ana Admin',
+};
 const directory = { adminPartnerApps: { apps: [app], totalCount: 1, hasMore: false } };
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+/** Answers each operation with its own response, and records nothing else. */
+function serve(responses: Record<string, (variables: Record<string, unknown>) => unknown>) {
+  mockRequest.mockImplementation(async (document: string, variables: Record<string, unknown>) => {
+    const answer = responses[document];
+    if (!answer) throw new Error(`Unexpected request ${document}`);
+    return answer(variables);
+  });
+}
+
+function requestsFor(document: string) {
+  return mockRequest.mock.calls.filter(([sent]) => sent === document).map(([, variables]) => variables);
+}
 
 describe('partner app connection limits', () => {
   it('shows the developer and counts, then saves zero without disconnecting climbers', async () => {
@@ -59,7 +94,7 @@ describe('partner app connection limits', () => {
       }),
     );
     expect(await screen.findByText('Limits saved')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /suspend|delete|disconnect/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /delete|disconnect/i })).toBeNull();
   });
 
   it.each(['-1', '1.5', '2147483648'])('does not submit invalid cap %s', async (cap) => {
@@ -101,5 +136,178 @@ describe('partner app connection limits', () => {
     expect(await screen.findByText("Couldn't save these limits. Try again.")).toBeTruthy();
     expect((screen.getByLabelText('Maximum active connections') as HTMLInputElement).value).toBe('30');
     expect(screen.getByRole('button', { name: 'Save limits' }).hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('suspending and banning from the directory', () => {
+  it('suspends only after a reason, sends the optional message, and shows the new state', async () => {
+    serve({
+      DIRECTORY: () => directory,
+      SUSPEND: () => ({ suspendPartnerApp: { changed: true, app: suspendedApp } }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    expect(screen.getByText('Active')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Suspend Training Planner?')).toBeTruthy();
+    expect(within(dialog).getByText(/The developer sees this on the app's card/)).toBeTruthy();
+    const confirm = within(dialog).getByRole('button', { name: 'Suspend app' });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: '   ' } });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: ' Phishing reports ' } });
+    fireEvent.change(within(dialog).getByLabelText('Message to the developer (optional)'), {
+      target: { value: 'Reply to this email.' },
+    });
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(requestsFor('SUSPEND')).toEqual([
+        { input: { clientId: 'app-example', reason: 'Phishing reports', developerMessage: 'Reply to this email.' } },
+      ]),
+    );
+    expect(await screen.findByText('Training Planner is suspended.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Suspended')).toBeTruthy();
+    expect(screen.getByText('Reason: Phishing reports')).toBeTruthy();
+    expect(screen.getByText(/^Suspended by Ana Admin on/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unsuspend app' })).toBeTruthy();
+  });
+
+  it('keeps the dialog and the reason when the server refuses, and cancels without a request', async () => {
+    serve({
+      DIRECTORY: () => directory,
+      SUSPEND: () => {
+        throw Object.assign(new Error('Not found'), {
+          response: { errors: [{ message: 'No app', extensions: { code: 'NOT_FOUND' } }] },
+        });
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Phishing reports' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
+    expect(await within(dialog).findByText('That app or account no longer exists. Reload the page.')).toBeTruthy();
+    expect((within(dialog).getByLabelText(/^Reason/) as HTMLTextAreaElement).value).toBe('Phishing reports');
+    expect(screen.getByText('Active')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(requestsFor('SUSPEND')).toHaveLength(1);
+  });
+
+  it('bans the developer, marks every row, and unbans without a message field', async () => {
+    const otherApp = { ...app, clientId: 'app-other', name: 'Hang Timer' };
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [app, otherApp], totalCount: 2, hasMore: false } }),
+      BAN: () => ({
+        banPartnerDeveloper: {
+          changed: true,
+          developerUserId: 'developer',
+          ban,
+          apps: [
+            { ...suspendedApp, suspensionReason: 'Spam apps', ownerBan: ban },
+            {
+              ...suspendedApp,
+              clientId: 'app-other',
+              name: 'Hang Timer',
+              suspensionReason: 'Spam apps',
+              ownerBan: ban,
+            },
+          ],
+        },
+      }),
+      UNBAN: () => ({
+        unbanPartnerDeveloper: {
+          changed: true,
+          developerUserId: 'developer',
+          ban: null,
+          apps: [
+            { ...suspendedApp, suspensionReason: 'Spam apps' },
+            { ...suspendedApp, clientId: 'app-other', name: 'Hang Timer', suspensionReason: 'Spam apps' },
+          ],
+        },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Hang Timer');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ban developer' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Ban Developer?')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Spam apps' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ban developer' }));
+
+    await waitFor(() =>
+      expect(requestsFor('BAN')).toEqual([
+        { input: { developerUserId: 'developer', reason: 'Spam apps', developerMessage: null } },
+      ]),
+    );
+    expect(await screen.findByText('Developer is banned and their apps are suspended.')).toBeTruthy();
+    expect(screen.getAllByText('Developer banned')).toHaveLength(2);
+    expect(screen.getAllByText('Suspended')).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unban developer' })[0]);
+    const unbanDialog = await screen.findByRole('dialog');
+    expect(within(unbanDialog).queryByLabelText('Message to the developer (optional)')).toBeNull();
+    expect(within(unbanDialog).getByText(/Its apps stay suspended until you unsuspend each one/)).toBeTruthy();
+    fireEvent.change(within(unbanDialog).getByLabelText(/^Reason/), { target: { value: 'Appeal upheld' } });
+    fireEvent.click(within(unbanDialog).getByRole('button', { name: 'Unban developer' }));
+    await waitFor(() =>
+      expect(requestsFor('UNBAN')).toEqual([{ input: { developerUserId: 'developer', reason: 'Appeal upheld' } }]),
+    );
+    await waitFor(() => expect(screen.queryByText('Developer banned')).toBeNull());
+    expect(screen.getAllByText('Suspended')).toHaveLength(2);
+  });
+
+  it('loads the history only when opened, and again after an action', async () => {
+    const entries: AdminPartnerAppHistoryEntry[] = [
+      {
+        id: 'suspension:2',
+        action: 'SUSPENDED',
+        actorUserId: 'admin',
+        actorName: 'Ana Admin',
+        reason: 'Phishing reports',
+        createdAt: '2026-12-03T08:00:00.000Z',
+        previousMaxActiveConnections: null,
+        previousMaxNewConnectionsPerDay: null,
+        maxActiveConnections: null,
+        maxNewConnectionsPerDay: null,
+      },
+      {
+        id: 'limits:1',
+        action: 'LIMITS_CHANGED',
+        actorUserId: 'admin',
+        actorName: null,
+        reason: null,
+        createdAt: '2026-12-02T08:00:00.000Z',
+        previousMaxActiveConnections: 25,
+        previousMaxNewConnectionsPerDay: 20,
+        maxActiveConnections: 5,
+        maxNewConnectionsPerDay: 2,
+      },
+    ];
+    serve({
+      DIRECTORY: () => directory,
+      HISTORY: () => ({ adminPartnerAppHistory: entries }),
+      SUSPEND: () => ({ suspendPartnerApp: { changed: true, app: suspendedApp } }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    expect(requestsFor('HISTORY')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Moderation history' }));
+    expect(await screen.findByText('Suspended by Ana Admin')).toBeTruthy();
+    expect(screen.getByText(/· Phishing reports$/)).toBeTruthy();
+    expect(screen.getByText('Limits changed by admin: 25 → 5 active, 20 → 2 new per 24 hours')).toBeTruthy();
+    expect(requestsFor('HISTORY')).toEqual([{ clientId: 'app-example' }]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Phishing reports' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
+    await waitFor(() => expect(requestsFor('HISTORY')).toHaveLength(2));
   });
 });

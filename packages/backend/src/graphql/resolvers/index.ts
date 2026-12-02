@@ -114,6 +114,10 @@ import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
 import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
 import { adminPartnerAppMutations, adminPartnerAppQueries } from './oauth-clients/admin-partner-apps';
+import {
+  adminPartnerModerationMutations,
+  adminPartnerModerationQueries,
+} from './oauth-clients/admin-partner-moderation';
 import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/partner-webhooks';
 import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
 import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
@@ -199,6 +203,7 @@ export const resolvers = {
     ...integrationQueries,
     ...oauthClientQueries,
     ...adminPartnerAppQueries,
+    ...adminPartnerModerationQueries,
     ...partnerWebhookQueries,
     ...appWorkoutQueries,
     ...connectedAppsQueries,
@@ -269,6 +274,7 @@ export const resolvers = {
     ...integrationMutations,
     ...oauthClientMutations,
     ...adminPartnerAppMutations,
+    ...adminPartnerModerationMutations,
     ...partnerWebhookMutations,
     ...appWorkoutMutations,
     ...connectedAppsMutations,

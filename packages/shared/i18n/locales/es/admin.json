@@ -668,7 +668,68 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "active": "Activa",
-    "suspended": "Suspendida"
+    "suspended": "Suspendida",
+    "banned": "Desarrollador vetado",
+    "reason": "Motivo: {{reason}}",
+    "suspendedBy": "Suspendida por {{name}} el {{date}}",
+    "bannedBy": "Vetado por {{name}} el {{date}}",
+    "unknownAdmin": "un administrador",
+    "suspendAction": "Suspender app",
+    "unsuspendAction": "Reactivar app",
+    "banAction": "Vetar desarrollador",
+    "unbanAction": "Levantar veto",
+    "moderation": {
+      "suspend": {
+        "title": "¿Suspender {{name}}?",
+        "body": "La app deja de recibir tokens al instante, la API rechaza los tokens que ya tiene y ningún escalador puede conectarla. Sus conexiones se conservan, así que al reactivarla vuelve a funcionar. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "El desarrollador lo ve en la tarjeta de la app. Se guarda en el registro.",
+        "confirm": "Suspender app",
+        "done": "{{name}} está suspendida."
+      },
+      "unsuspend": {
+        "title": "¿Reactivar {{name}}?",
+        "body": "La app puede volver a recibir tokens, y los escaladores que la habían conectado vuelven a estar conectados. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "Solo se guarda en el registro.",
+        "confirm": "Reactivar app",
+        "done": "{{name}} vuelve a funcionar."
+      },
+      "ban": {
+        "title": "¿Vetar a {{name}}?",
+        "body": "La cuenta ya no puede usar la consola de desarrollador y todas sus apps quedan suspendidas. El resto de su cuenta de Boardsesh sigue funcionando. El desarrollador recibe un correo si su dirección está verificada.",
+        "reasonHelp": "Se guarda con el veto y se muestra como motivo en cada app que suspende.",
+        "confirm": "Vetar desarrollador",
+        "done": "{{name}} está vetado y sus apps están suspendidas."
+      },
+      "unban": {
+        "title": "¿Levantar el veto a {{name}}?",
+        "body": "La cuenta puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas hasta que reactives cada una. No se envía ningún correo.",
+        "reasonHelp": "Solo se guarda con el registro del veto.",
+        "confirm": "Levantar veto",
+        "done": "{{name}} puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas."
+      },
+      "reason": "Motivo",
+      "message": "Mensaje para el desarrollador (opcional)",
+      "messageHelp": "Se añade al correo. El motivo no se envía por correo.",
+      "cancel": "Cancelar",
+      "unchanged": "No ha cambiado nada: ya estaba en ese estado.",
+      "errors": {
+        "notFound": "Esa app o cuenta ya no existe. Recarga la página.",
+        "invalid": "Revisa el motivo: de 1 a 500 caracteres. El mensaje puede tener hasta 1000.",
+        "generic": "No se ha podido guardar. Inténtalo de nuevo."
+      }
+    },
+    "history": {
+      "title": "Historial de moderación",
+      "loading": "Cargando historial",
+      "loadError": "No se ha podido cargar el historial.",
+      "empty": "Todavía no hay suspensiones, vetos ni cambios de límites.",
+      "suspended": "Suspendida por {{actor}}",
+      "unsuspended": "Reactivada por {{actor}}",
+      "developerBanned": "Desarrollador vetado por {{actor}}",
+      "developerUnbanned": "Veto levantado por {{actor}}",
+      "limitsChanged": "Límites cambiados por {{actor}}: {{previousActive}} → {{active}} activas, {{previousDaily}} → {{daily}} nuevas cada 24 horas",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
   },
   "boardReports": {
     "title": "Reportes de plafones y rocódromos",

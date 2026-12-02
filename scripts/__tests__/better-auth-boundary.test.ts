@@ -65,15 +65,25 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   // The developer console's GraphQL operations (F12).
   'packages/backend/src/graphql/resolvers/oauth-clients/partner-registration.ts': [
     '../../../auth/partner/developer-access',
+    '../../../auth/partner/developer-ban',
     '../../../auth/partner/developer-email',
     '../../../auth/partner/load-authority',
     '../../../auth/partner/mode',
+    '../../../auth/partner/registration-pause',
     '../../../auth/partner/registration-rules',
+  ],
+  // The admin page's suspend, unsuspend, ban and unban: plain SQL, whatever the mode.
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-moderation.ts': [
+    '../../../auth/partner/moderation',
   ],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
-  // The ops script's set-publisher command applies registration's own name rules.
-  'packages/backend/src/scripts/partner-app-admin.ts': ['../auth/partner/registration-rules'],
+  // The ops script: moderation runs the admin page's own functions, and
+  // set-publisher applies registration's own name rules.
+  'packages/backend/src/scripts/partner-app-admin.ts': [
+    '../auth/partner/moderation',
+    '../auth/partner/registration-rules',
+  ],
   // Account deletion takes a developer's partner app locks in the partner order
   // before its cascade reaches them (plain SQL, whatever the mode).
   'packages/backend/src/graphql/resolvers/users/mutations.ts': ['../../../auth/partner/locks'],
@@ -142,10 +152,13 @@ const PARTNER_ENTRY_TARGETS: Readonly<Record<string, readonly string[]>> = {
   'configuration.ts': [],
   'connection.ts': ['./locks', './transaction'],
   'developer-access.ts': [],
+  'developer-ban.ts': [],
   'developer-change.ts': ['./registration-rules'],
   'developer-email.ts': ['./registration-rules'],
   'locks.ts': [],
   'mode.ts': [],
+  'moderation.ts': ['./developer-change'],
+  'registration-pause.ts': [],
   'registration-rules.ts': [],
   'routes.ts': [],
   'transaction.ts': [],
