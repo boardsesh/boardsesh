@@ -34,7 +34,7 @@ before(async () => {
       last_credential_failure_at timestamp,consecutive_failures integer DEFAULT 0,provider_retry_after_until timestamptz,
       updated_at timestamp DEFAULT now(),UNIQUE(user_id,board_type));`);
   const migration = await readFile(
-    new URL('../../../drizzle/0354_moonboard_oneoff_user_import.sql', import.meta.url),
+    new URL('../../../drizzle/0356_moonboard_oneoff_user_import.sql', import.meta.url),
     'utf8',
   );
   await sql.unsafe(migration.replaceAll('"public"."users"', `"${schema}"."users"`));
