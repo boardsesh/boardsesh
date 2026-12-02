@@ -17,7 +17,7 @@ const OVERVIEW_LABELS: Record<string, string> = {
   it: 'Panoramica',
   'zh-CN': '概览',
 };
-const OVERVIEW_PAGE = /^(help|developers|api)\/index(\.[\w-]+)?\.mdx?$/;
+const OVERVIEW_PAGE = /^(help|developers|api|api\/rest|api\/partner)\/index(\.[\w-]+)?\.mdx?$/;
 /** Generated operation titles end in "(GET /v1/me)"; the sidebar shows a method badge instead. */
 const OPERATION_SUFFIX = /\s*\((GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE) [^)]+\)$/;
 
@@ -41,6 +41,7 @@ export const source = loader({
               Fragment,
               null,
               createElement('span', { className: 'boardsesh-method', 'data-method': method }, method),
+              ' ',
               node.name.replace(OPERATION_SUFFIX, ''),
             ),
           };

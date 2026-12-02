@@ -36,6 +36,11 @@
   height: 1.125rem;
   flex-shrink: 0;
 }
+@media (hover: none) {
+  .searchKey {
+    display: none;
+  }
+}
 .searchKey {
   margin-inline-start: auto;
   padding: 0.1rem 0.4rem;

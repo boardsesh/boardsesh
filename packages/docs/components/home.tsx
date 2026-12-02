@@ -33,7 +33,7 @@ export function GuideCards({
   }
   return (
     <div className={`not-prose ${styles.grid}`}>
-      {guides.map(({ href, title, body, shot }) => (
+      {guides.map(({ href, title, body, shot }, index) => (
         <a key={href} href={href} className={styles.guide}>
           <span className={styles.shot}>
             <Image
@@ -41,7 +41,7 @@ export function GuideCards({
               alt=""
               width={736}
               height={1600}
-              sizes="(max-width: 640px) 4rem, 10rem"
+              priority={index === 0}
             />
           </span>
           <span className={styles.text}>

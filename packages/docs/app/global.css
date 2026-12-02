@@ -311,6 +311,7 @@ button[data-search-full] {
 /* ---------- API reference ---------- */
 /* Sidebar operations: a method badge then the short name, instead of "(GET /v1/me)". */
 .boardsesh-method {
+  display: inline-block;
   flex-shrink: 0;
   min-width: 3.25rem;
   font-family: var(--doc-mono);
@@ -330,6 +331,10 @@ button[data-search-full] {
 }
 .boardsesh-method[data-method='DELETE'] {
   color: var(--color-red-600);
+}
+/* The selected row's violet wash takes GET green to 4.1:1; one shade darker clears 4.5:1. */
+:root:not(.dark) #nd-sidebar a[data-active='true'] .boardsesh-method[data-method='GET'] {
+  color: #166534;
 }
 .dark .boardsesh-method[data-method='GET'] {
   color: var(--color-green-400);
