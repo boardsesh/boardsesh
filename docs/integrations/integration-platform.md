@@ -2886,8 +2886,12 @@ vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <i
 Run each without `--apply` first: the dry run lists the apps the ban would
 suspend. Banning a banned account keeps the ban as it was and suspends any of its
 apps that someone unsuspended since. `unban` fills `lifted_at`, `lifted_by` and
-`lift_reason` on the ban row and keeps it, so the history stays; the account can
-use the console again at once, but its apps stay suspended until each is
+`lift_reason` on the ban row and keeps it, so the history stays. Its `--user-id`
+is the banned account's id, which works after that account was deleted, or the
+id of a new account whose address matches a ban in force; the report's
+`liftedBans` lists every row it lifted and whether it matched by account or by
+address. The account can use the console again at once, but its apps stay
+suspended until each is
 `unsuspend`ed. While the ban is in force, `unsuspend` refuses that developer's
 apps (`developer_banned`): lift the ban first. `unsuspend` takes the owner's
 registration lock before it reads, the order `ban` uses, so the two never
@@ -2925,7 +2929,7 @@ calls and the admin page will call:
 | `suspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Suspends it; the reason is shown to the developer |
 | `unsuspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Brings it back with its tokens; the reason goes to the audit. Refused while the owner is banned |
 | `banPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account | Records the ban with its address digest and suspends every app it owns |
-| `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply })` | one account | Lifts the ban; apps stay suspended |
+| `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account id, live or deleted | Lifts every ban in force on that id or on its address (`liftedBans`); apps stay suspended |
 
 Each runs in one READ COMMITTED transaction (read-only without `apply`) and
 throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or

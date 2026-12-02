@@ -366,12 +366,76 @@ describe('banning a developer', () => {
     );
     expect(await db.$count(oauthClient, eq(oauthClient.userId, returning))).toBe(0);
 
-    // Lifted: the same address may come back.
-    await db
-      .update(partnerDeveloperBans)
-      .set({ liftedAt: new Date(), liftedBy: adminId, liftReason: 'Appeal upheld' })
-      .where(eq(partnerDeveloperBans.id, ban.id));
+    // An admin lifts it through the new account: its address matches the deleted account's ban.
+    const dryRun = await unbanPartnerDeveloper(db, {
+      developerUserId: returning,
+      actorUserId: adminId,
+      reason: 'Appeal upheld',
+      apply: false,
+    });
+    expect(dryRun).toMatchObject({
+      applied: false,
+      changes: true,
+      liftedBans: [{ banId: ban.id, userId: developerId, matchedBy: 'address', reason: 'Spam apps' }],
+    });
+    const lifted = await unbanPartnerDeveloper(db, {
+      developerUserId: returning,
+      actorUserId: adminId,
+      reason: 'Appeal upheld',
+      apply: true,
+    });
+    expect(lifted).toMatchObject({
+      applied: true,
+      liftedBans: [{ banId: ban.id, userId: developerId, matchedBy: 'address' }],
+    });
+    const [history] = await db.select().from(partnerDeveloperBans).where(eq(partnerDeveloperBans.id, ban.id));
+    expect(history).toMatchObject({ liftedBy: adminId, liftReason: 'Appeal upheld' });
+    // The same address may come back.
     await expect(oauthClientQueries.myOAuthClients(undefined, {}, caller)).resolves.toEqual([]);
+  });
+
+  it('lifts the ban of a deleted account by its own id', async () => {
+    const { developerId } = await developerWithConnectedApp();
+    await banPartnerDeveloper(db, {
+      developerUserId: developerId,
+      actorUserId: adminId,
+      reason: 'Spam apps',
+      apply: true,
+    });
+    await db.delete(users).where(eq(users.id, developerId));
+
+    const lifted = await unbanPartnerDeveloper(db, {
+      developerUserId: developerId,
+      actorUserId: adminId,
+      reason: 'Appeal upheld',
+      apply: true,
+    });
+    expect(lifted).toMatchObject({
+      applied: true,
+      changes: true,
+      apps: [],
+      liftedBans: [{ userId: developerId, matchedBy: 'account', reason: 'Spam apps' }],
+    });
+    expect(
+      await db.$count(
+        partnerDeveloperBans,
+        and(eq(partnerDeveloperBans.userId, developerId), isNull(partnerDeveloperBans.liftedAt)),
+      ),
+    ).toBe(0);
+    // Still an admin's job, and an id with no account and no ban is still a typo.
+    const notAdmin = randomUUID();
+    await db.insert(users).values({ id: notAdmin, email: `${notAdmin}@example.invalid` });
+    await expect(
+      unbanPartnerDeveloper(db, { developerUserId: developerId, actorUserId: notAdmin, reason: 'x', apply: true }),
+    ).rejects.toMatchObject({ reason: 'actor_not_admin' });
+    await expect(
+      unbanPartnerDeveloper(db, {
+        developerUserId: `missing-${randomUUID()}`,
+        actorUserId: adminId,
+        reason: 'x',
+        apply: true,
+      }),
+    ).rejects.toMatchObject({ reason: 'account_not_found' });
   });
 
   it('runs from the admin command line', async () => {

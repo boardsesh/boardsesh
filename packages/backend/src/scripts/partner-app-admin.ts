@@ -19,7 +19,10 @@
  * unsuspend    Clears both again.
  * ban          Bans a developer account from the developer console and, in the
  *              same transaction, suspends every app it owns. Unban lifts the ban
- *              and leaves the apps suspended.
+ *              and leaves the apps suspended. Its --user-id is the banned
+ *              account's id, even after that account was deleted, or the id of
+ *              a new account with the banned address; the report lists every
+ *              ban row it lifts.
  * revoke-user  Ends every partner connection a climber has, through
  *              public.partner_revoke_user(): generations bumped, connections
  *              revoked, and every token, consent, ancestor, pending code, grant,
@@ -81,7 +84,7 @@ export const PARTNER_ADMIN_USAGE = `Usage:
   partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<text the developer sees>" [--apply]
   partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<text for the audit>" [--apply]
   partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<text the developer sees on each app>" [--apply]
-  partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<text for the audit>" [--apply]
+  partner-app-admin.ts unban --user-id <banned id, deleted or not, or a new account with its address> --actor <your user id> --reason "<text for the audit>" [--apply]
   partner-app-admin.ts revoke-user --user-id <id> [--apply]
   partner-app-admin.ts set-publisher --client-id <id> --publisher "<text climbers see>" [--apply]
 Without --apply nothing is written.`;

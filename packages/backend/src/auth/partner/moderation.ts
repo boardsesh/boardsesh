@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { communityRoles } from '@boardsesh/db/schema';
 import {
@@ -11,7 +11,11 @@ import {
 } from '@boardsesh/db/schema/auth';
 import type { Database } from '../../db/client';
 import type { PartnerSecret } from './configuration';
-import { partnerBanEmailDigest, partnerBanKeyringFromEnvironment } from './developer-ban';
+import {
+  partnerBanEmailDigest,
+  partnerBanEmailDigestCandidates,
+  partnerBanKeyringFromEnvironment,
+} from './developer-ban';
 import { lockDeveloper } from './developer-change';
 
 /**
@@ -334,6 +338,14 @@ export interface PartnerDeveloperBanState {
   bannedAt: string;
 }
 
+/** A ban an unban lifts (or would): which account it was made against, and how the unban found it. */
+export interface PartnerLiftedBan extends PartnerDeveloperBanState {
+  /** The account the ban was made against, which may since have been deleted. */
+  userId: string;
+  /** `account`: the ban names the given id. `address`: it was made against another account with the same address. */
+  matchedBy: 'account' | 'address';
+}
+
 export interface PartnerDeveloperAppSummary {
   clientId: string;
   name: string | null;
@@ -354,6 +366,8 @@ export interface PartnerDeveloperBanReport {
   changes: boolean;
   /** The apps this ban suspends (or would). Always empty for unban: lifting a ban suspends and unsuspends nothing. */
   suspendedClientIds: string[];
+  /** Unban: every ban in force it lifts (or would). Always empty for ban. */
+  liftedBans: PartnerLiftedBan[];
   /** Every app the account owns. */
   apps: PartnerDeveloperAppSummary[];
 }
@@ -488,46 +502,103 @@ export async function banPartnerDeveloper(
       after,
       changes,
       suspendedClientIds: toSuspend.map((app) => app.clientId),
+      liftedBans: [],
       apps: apps.map((app) => ({ clientId: app.clientId, name: app.name, suspended: true })),
     };
   });
 }
 
 /**
- * Lifts the ban in force on one developer, keeping its row with who lifted it,
- * when and why. The account can use the console again at once. Its apps stay
- * suspended: unsuspend each one that should come back.
+ * Lifts the bans in force on one developer, keeping each row with who lifted
+ * it, when and why. The account can use the console again at once. Its apps
+ * stay suspended: unsuspend each one that should come back.
+ *
+ * `developerUserId` need not be a live account, because a ban outlives the
+ * account it was made against. It finds:
+ *
+ * - the ban in force made against that id, whether or not the account still
+ *   exists (a banned developer who deleted their account);
+ * - when the id is a live account, every ban in force whose address digest
+ *   matches that account's current address: the ban a deleted account left
+ *   behind, which is what now blocks this new account with the same address.
+ *
+ * An id with no account and no ban row at all is refused as `account_not_found`
+ * (a typo). Without the keyring only bans made against the id itself are found.
  */
 export async function unbanPartnerDeveloper(
   database: PartnerModerationDatabase,
-  input: { developerUserId: string; actorUserId: string; reason: string; apply: boolean },
+  input: {
+    developerUserId: string;
+    actorUserId: string;
+    reason: string;
+    apply: boolean;
+    /** Defaults to `PARTNER_OAUTH_SECRETS`. Finds bans by the account's address digest. */
+    keyring?: readonly PartnerSecret[];
+  },
 ): Promise<PartnerDeveloperBanReport> {
   const developerUserId = requireId(input.developerUserId, 'The developer');
   const actorUserId = requireId(input.actorUserId, 'The actor');
   const reason = partnerModerationReason(input.reason);
   const { apply } = input;
+  const keyring = input.keyring ?? partnerBanKeyringFromEnvironment();
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     if (apply) await lockDeveloper(transaction, developerUserId);
     await requireAdminActor(transaction, actorUserId);
-    await requireAccount(transaction, developerUserId, 'id');
-    const before = await banInForce(transaction, developerUserId, apply);
-    const changes = before !== null;
-    if (apply && before) {
+    const [account] = await transaction.select({ email: users.email }).from(users).where(eq(users.id, developerUserId));
+    if (!account) {
+      const [anyBan] = await transaction
+        .select({ id: partnerDeveloperBans.id })
+        .from(partnerDeveloperBans)
+        .where(eq(partnerDeveloperBans.userId, developerUserId))
+        .limit(1);
+      if (!anyBan) {
+        throw new PartnerModerationError('account_not_found', `No account or ban has id ${developerUserId}.`);
+      }
+    }
+    const digests =
+      account && keyring && keyring.length > 0 ? partnerBanEmailDigestCandidates(account.email, keyring) : [];
+    const query = transaction
+      .select()
+      .from(partnerDeveloperBans)
+      .where(
+        and(
+          isNull(partnerDeveloperBans.liftedAt),
+          digests.length > 0
+            ? or(eq(partnerDeveloperBans.userId, developerUserId), inArray(partnerDeveloperBans.emailDigest, digests))
+            : eq(partnerDeveloperBans.userId, developerUserId),
+        ),
+      )
+      .orderBy(asc(partnerDeveloperBans.id));
+    const inForce = apply ? await query.for('update') : await query;
+    const liftedBans: PartnerLiftedBan[] = inForce.map((ban) => ({
+      ...(banState(ban) as PartnerDeveloperBanState),
+      userId: ban.userId,
+      matchedBy: ban.userId === developerUserId ? 'account' : 'address',
+    }));
+    const changes = inForce.length > 0;
+    if (apply && changes) {
       await transaction
         .update(partnerDeveloperBans)
         .set({ liftedAt: new Date(), liftedBy: actorUserId, liftReason: reason })
-        .where(eq(partnerDeveloperBans.id, before.id));
+        .where(
+          inArray(
+            partnerDeveloperBans.id,
+            inForce.map((ban) => ban.id),
+          ),
+        );
     }
-    const apps = await ownedApps(transaction, developerUserId);
+    const apps = account ? await ownedApps(transaction, developerUserId) : [];
+    const ownBan = inForce.find((ban) => ban.userId === developerUserId) ?? inForce[0] ?? null;
     return {
       command: 'unban',
       applied: apply && changes,
       developerUserId,
       actorUserId,
-      before: banState(before),
+      before: banState(ownBan),
       after: null,
       changes,
       suspendedClientIds: [],
+      liftedBans,
       apps: apps.map((app) => ({
         clientId: app.clientId,
         name: app.name,
