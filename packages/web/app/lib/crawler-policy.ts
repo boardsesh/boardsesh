@@ -267,6 +267,50 @@ export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES: readonly string[] = [
   ...withLocaleForms(['/oauth/', '/developers/', '/auth/login']),
 ];
 
+/** Claude search may index guides, but its bulk entity crawl is a cost control (#8122). */
+export const CLAUDE_SEARCH_CRAWLER_TOKEN = 'claude-searchbot';
+
+// Keep this import-free: the Cloudflare apply tool loads this module directly.
+// A fixture pins these roots to the supported board catalogue plus the short URL tree.
+export const CLAUDE_SEARCH_BOARD_ROOTS = [
+  'b',
+  'kilter',
+  'tension',
+  'moonboard',
+  'decoy',
+  'touchstone',
+  'grasshopper',
+  'soill',
+  'woods',
+  'spray',
+  'quantum',
+] as const;
+export const CLAUDE_SEARCH_BOARD_PATH_PREFIXES = withLocaleForms(CLAUDE_SEARCH_BOARD_ROOTS.map((root) => `/${root}/`));
+export const CLAUDE_SEARCH_SETTER_PATHS = withLocaleForms(['/setter']);
+export const CLAUDE_SEARCH_SETTER_PATH_PREFIXES = withLocaleForms(['/setter/']);
+export const CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS = ['/view/', '/list/'] as const;
+export const CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES = ['/list'] as const;
+
+/** RFC 9309 wildcards share the same route roots and segment boundaries as enforcement. */
+export const CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS = [
+  ...CLAUDE_SEARCH_SETTER_PATHS.map((path) => `${path}$`),
+  ...CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
+  ...CLAUDE_SEARCH_BOARD_PATH_PREFIXES.flatMap((prefix) => [
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.map((segment) => `${prefix}*${segment}*`),
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.map((suffix) => `${prefix}*${suffix}$`),
+  ]),
+];
+
+export function isClaudeSearchRestrictedPath(pathname: string): boolean {
+  return (
+    CLAUDE_SEARCH_SETTER_PATHS.includes(pathname) ||
+    CLAUDE_SEARCH_SETTER_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+    (CLAUDE_SEARCH_BOARD_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
+      (CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.some((segment) => pathname.includes(segment)) ||
+        CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.some((suffix) => pathname.endsWith(suffix))))
+  );
+}
+
 function includesAny(normalizedUserAgent: string, tokens: readonly string[]): boolean {
   return tokens.some((token) => normalizedUserAgent.includes(token));
 }
@@ -284,11 +328,12 @@ function isDefaultDenyExemptPath(pathname: string): boolean {
  * hostname in September).
  *
  * 1. A named crawler (BLOCKED_CRAWLER_TOKENS) is blocked on every method.
- * 2. Any other self-identified automation is blocked on GET, off the exempt
+ * 2. Claude-SearchBot is refused on GET of climb/list/setter paths.
+ * 3. Any other self-identified automation is blocked on GET, off the exempt
  *    paths, unless CRAWLER_ALLOW_TOKENS names it. GET-only matches the edge
  *    rule, whose allow-rule `skip` is GET-only too.
  *
- * Pass `automationDefaultDeny: false` to apply rule 1 alone. The middleware
+ * Pass `automationDefaultDeny: false` to apply rules 1 and 2 alone. The middleware
  * does that outside production (see `isOriginAutomationDefaultDenyEnabled`).
  */
 export function isBlockedCrawler(
@@ -298,6 +343,12 @@ export function isBlockedCrawler(
 ): boolean {
   const normalizedUserAgent = userAgent?.toLowerCase() ?? '';
   if (includesAny(normalizedUserAgent, BLOCKED_CRAWLER_TOKENS)) return true;
+  if (
+    request.method === 'GET' &&
+    normalizedUserAgent.includes(CLAUDE_SEARCH_CRAWLER_TOKEN) &&
+    isClaudeSearchRestrictedPath(request.pathname)
+  )
+    return true;
   if (!automationDefaultDeny) return false;
   if (request.method !== 'GET' || isDefaultDenyExemptPath(request.pathname)) return false;
   return (
@@ -307,7 +358,7 @@ export function isBlockedCrawler(
 }
 
 /**
- * Whether the origin applies rule 2 of `isBlockedCrawler` (the automation
+ * Whether the origin applies rule 3 of `isBlockedCrawler` (the automation
  * default-deny). Named crawlers are refused in every environment regardless.
  *
  * The Cloudflare edge rule is the primary enforcement. The origin copy exists

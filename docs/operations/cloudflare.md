@@ -1102,6 +1102,36 @@ climb-view p95, remove its allow token and add it to
 and deploy. `AI_CRAWLER_TOKENS` is an obsolete name; search load is not a reason
 to label a bot as a training crawler.
 
+#### Claude search crawl scope (#8122, December 2026)
+
+The December 2 check-in found Claude-SearchBot fetching 25–59 requests per
+minute in four complete five-minute www origin windows. Of its 835 requests,
+798 were climb views. Those windows contained no HTTP 5xx responses across
+10,195 www requests. They establish crawl volume, not daily shares or a causal
+latency regression. OAI-SearchBot's sampled traffic was mostly directories,
+help and marketing pages, so it remains allowed.
+
+The owner approved a path restriction for Claude's search crawler instead of
+a blanket block. The shared crawler policy identifies board climb-view/list
+routes and setter routes, including locale and short-board forms. Only GET
+requests from Claude-SearchBot on those paths are refused. Guides, the homepage,
+the boards directory and sitemaps remain readable; human-triggered Claude
+fetches and other search crawlers retain their existing access.
+
+The policy is enforced by the existing custom WAF rules and the web origin
+fallback. Rule markers and the five-rule quota remain unchanged. Robots adds
+a Claude-specific group that also retains the wildcard group's private-path
+restrictions and image carve-outs: a crawler selecting a specific group does
+not inherit the wildcard group. Training crawlers stay fully blocked.
+
+Deploy through the repo's Cloudflare workflow. A PR's tests establish desired
+behavior, not production convergence; confirm the deployment job and probe
+both restricted and permitted paths after merge. Revert this scoped policy
+to restore the previous access. The later dated indexing/outcome checks remain
+in the app-guide README and the existing automation, even though the owner
+requested closing the rollout issue. No ranking, citation or install gain is
+claimed from the early observations.
+
 **What this does not catch.** UA blocking only stops crawlers that identify
 themselves honestly. A UA-rotating farm walked ~2,500 climb-view URLs on
 2026-08-22 behind ordinary Chrome/Firefox UAs (PostHog: 2,031 distinct persons,

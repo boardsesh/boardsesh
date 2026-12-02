@@ -38,6 +38,7 @@ import {
   AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
   CACHE_RULE_DESCRIPTION,
   CRAWLER_ALLOW_RULE_DESCRIPTION,
+  CLAUDE_SEARCH_RESTRICTED_EXPRESSION,
   PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
   CRAWLER_ALLOW_TOKENS,
   CRAWLER_BLOCK_RULE_DESCRIPTION,
@@ -1157,7 +1158,7 @@ describe('www cost-control rules (#4650)', () => {
     // and was measured POSTing 190 of its 253 www requests to the Sentry
     // tunnel on 2026-09-10.
     expect(allowRule?.expression.startsWith('(http.request.method eq "GET" and (')).toBe(true);
-    expect(allowRule?.expression.endsWith('))')).toBe(true);
+    expect(allowRule?.expression).toContain('and not (lower(http.user_agent) contains "claude-searchbot")');
     for (const token of CRAWLER_ALLOW_TOKENS) {
       expect(allowRule?.expression).toContain(`lower(http.user_agent) contains "${token}"`);
     }
@@ -1299,6 +1300,71 @@ describe('www cost-control rules (#4650)', () => {
   });
 });
 
+/** Interpret the small grammar shipped by these WAF rules, including scoped exceptions. */
+function evaluateCrawlerExpression(
+  expression: string,
+  request: { pathname: string; userAgent: string; method: string; host: string },
+): boolean {
+  const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
+  let parsed = expression
+    .replace(/substring\(http\.request\.uri\.path, 0, (\d+)\) in \{([^}]*)\}/g, (_match, length: string, set: string) =>
+      String(quotedStrings(set).includes(request.pathname.slice(0, Number(length)))),
+    )
+    .replace(/http\.request\.uri\.path in \{([^}]*)\}/g, (_match, set: string) =>
+      String(quotedStrings(set).includes(request.pathname)),
+    )
+    .replace(/lower\(http\.user_agent\) contains "([^"]*)"/g, (_match, token: string) =>
+      String(request.userAgent.toLowerCase().includes(token)),
+    )
+    .replace(/http\.host eq "([^"]*)"/g, (_match, host: string) => String(request.host === host))
+    .replace(/http\.request\.method eq "([^"]*)"/g, (_match, method: string) => String(request.method === method))
+    .replace(/http\.request\.uri\.path eq "([^"]*)"/g, (_match, path: string) => String(request.pathname === path))
+    .replace(/http\.request\.uri\.path contains "([^"]*)"/g, (_match, segment: string) =>
+      String(request.pathname.includes(segment)),
+    )
+    .replace(/starts_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, prefix: string) =>
+      String(request.pathname.startsWith(prefix)),
+    )
+    .replace(/ends_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, suffix: string) =>
+      String(request.pathname.endsWith(suffix)),
+    );
+  const tokens = parsed.match(/true|false|not|and|or|[()]/g) ?? [];
+  if (tokens.join('') !== parsed.replaceAll(/\s/g, '')) throw new Error(`Unexpected WAF grammar: ${parsed}`);
+  let cursor = 0;
+  const atom = (): boolean => {
+    const token = tokens[cursor++];
+    if (token === 'not') return !atom();
+    if (token === '(') {
+      const result = disjunction();
+      if (tokens[cursor++] !== ')') throw new Error('Unbalanced WAF expression');
+      return result;
+    }
+    if (token !== 'true' && token !== 'false') throw new Error('Unexpected WAF token');
+    return token === 'true';
+  };
+  const conjunction = (): boolean => {
+    let result = atom();
+    while (tokens[cursor] === 'and') {
+      cursor++;
+      const next = atom();
+      result = result && next;
+    }
+    return result;
+  };
+  const disjunction = (): boolean => {
+    let result = conjunction();
+    while (tokens[cursor] === 'or') {
+      cursor++;
+      const next = conjunction();
+      result = result || next;
+    }
+    return result;
+  };
+  const result = disjunction();
+  if (cursor !== tokens.length) throw new Error('Unconsumed WAF tokens');
+  return result;
+}
+
 describe('automation default-deny (allow-list model)', () => {
   const ruleByDescription = (description: string) => {
     const rule = desired.wafRules.find((candidate) => candidate.description === description);
@@ -1314,16 +1380,16 @@ describe('automation default-deny (allow-list model)', () => {
   // what Cloudflare will evaluate rather than a restatement of the lists.
   const tokensIn = (expression: string): string[] =>
     [...expression.matchAll(/lower\(http\.user_agent\) contains "([^"]*)"/g)].map(([, token]) => token);
-  const allowTokens = tokensIn(allowRule.expression);
-  const blockTokens = tokensIn(blockRule.expression);
-  const signatureTokens = tokensIn(defaultDenyRule.expression);
+  const signatureTokens = tokensIn(defaultDenyRule.expression).filter((token) => token !== 'claude-searchbot');
 
-  /** The edge verdict for a GET of a www page: allow (skip) → block → default-deny. */
+  /** Full shipped expressions preserve boolean/path scopes, not just UA token membership. */
   const blockedAtEdge = (userAgent: string): boolean => {
-    const normalized = userAgent.toLowerCase();
-    if (allowTokens.some((token) => normalized.includes(token))) return false;
-    if (blockTokens.some((token) => normalized.includes(token))) return true;
-    return signatureTokens.some((token) => normalized.includes(token));
+    const request = { userAgent, pathname: '/kilter', method: 'GET', host: WWW_HOSTNAME };
+    if (evaluateCrawlerExpression(allowRule.expression, request)) return false;
+    return (
+      evaluateCrawlerExpression(blockRule.expression, request) ||
+      evaluateCrawlerExpression(defaultDenyRule.expression, request)
+    );
   };
 
   // Every self-identified agent seen in 6,012 Railway HTTP log entries (12
@@ -3250,5 +3316,95 @@ describe('anonymous marketing HTML cache rule (#8140)', () => {
       expect(expression).toContain(`not (any(http.request.headers["${header}"][*] != ""))`);
     }
     expect(expression).toContain('not (http.request.uri.path eq "/" and http.cookie contains "boardsesh-locale")');
+  });
+});
+
+describe('Claude search path scope at the edge (#8122)', () => {
+  const userAgent = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+  const rules = desired.wafRules.filter((rule) => rule.description !== PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION);
+  const verdict = (pathname: string, agent = userAgent, method = 'GET', host = WWW_HOSTNAME): string => {
+    for (const rule of rules) {
+      if (evaluateCrawlerExpression(rule.expression, { pathname, userAgent: agent, method, host })) {
+        return rule.action === 'skip' ? 'allow' : rule.action;
+      }
+    }
+    return 'allow';
+  };
+
+  it.each(['', '/es', '/fr', '/de', '/it', '/zh-CN'])(
+    'blocks only the requested entity surfaces under %s',
+    (locale) => {
+      for (const path of [
+        '/b/board/40/view/climb',
+        '/b/board/40/list',
+        '/b/board/40/list/',
+        '/kilter/original/12x12/sets/40/view/climb',
+        '/spray/layout/size/sets/40/view/climb',
+        '/setter',
+        '/setter/jimmy/',
+      ]) {
+        expect(verdict(`${locale}${path}`)).toBe('block');
+        expect(isBlockedCrawler(userAgent, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+      }
+    },
+  );
+  it.each([
+    '/',
+    '/apps',
+    '/apps/kilter',
+    '/apps/aurora',
+    '/apps/moonboard',
+    '/apps/woods',
+    '/compare/spray-wall-apps',
+    '/boards',
+    '/sitemap.xml',
+    '/sitemaps/app-guides.xml',
+    '/robots.txt',
+    '/gyms',
+    '/api/v1/b/board/40/view/climb',
+    '/api/og/setter/jimmy',
+    '/developers/kilter/list',
+    '/gyms/kilter/list',
+    '/playlists/abc/list',
+    '/setterish/jimmy',
+    '/boulder/40/view/climb',
+    '/b/board/40/listing',
+    '/es/api/v1/kilter/list',
+    '/zh-CN/developers/setter/example',
+  ])('preserves allowed access to %s through the final rule', (pathname) => {
+    expect(verdict(pathname)).toBe('allow');
+    expect(isBlockedCrawler(userAgent, { method: 'GET', pathname })).toBe(false);
+  });
+  it('does not let another allow token override the scoped Claude restriction', () => {
+    const mixedAgent = `${userAgent} OAI-SearchBot Googlebot`;
+    expect(verdict('/b/board/40/view/climb', mixedAgent)).toBe('block');
+    expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
+  });
+  it('retains other bots and human-triggered fetchers on entity surfaces', () => {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'PerplexityBot', 'Amzn-SearchBot', 'Slackbot']) {
+      expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
+      expect(verdict('/setter/jimmy', agent)).toBe('allow');
+    }
+    expect(verdict('/b/board/40/view/climb', 'GPTBot')).toBe('block');
+  });
+  it('leaves HEAD, writes and other hostnames outside the new scope', () => {
+    for (const method of ['HEAD', 'POST', 'PUT', 'OPTIONS']) {
+      expect(
+        evaluateCrawlerExpression(CLAUDE_SEARCH_RESTRICTED_EXPRESSION, {
+          pathname: '/b/board/40/view/climb',
+          userAgent,
+          method,
+          host: WWW_HOSTNAME,
+        }),
+      ).toBe(false);
+    }
+    for (const host of [WS_HOSTNAME, 'app.boardsesh.com', 'assets.boardsesh.com']) {
+      expect(verdict('/b/board/40/view/climb', userAgent, 'GET', host)).toBe('allow');
+      expect(verdict('/setter/jimmy', userAgent, 'GET', host)).toBe('allow');
+    }
+  });
+  it('preserves the five-rule quota and Free-plan expression limits', () => {
+    expect(desired.wafRules).toHaveLength(5);
+    for (const rule of desired.wafRules) expect(rule.expression.length).toBeLessThan(4096);
   });
 });

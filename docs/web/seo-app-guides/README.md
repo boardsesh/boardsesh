@@ -174,6 +174,22 @@ Use these dated checkpoints, based on the release date (Europe/Amsterdam):
 | 2026-12-22 | Day 28 complete-window search/outcome comparison and crawler load |
 | 2027-01-19 | Day 56 complete-window search/outcome comparison |
 
+The owner requested closing #8122 after the December 2 check-in and preparing
+the targeted Claude crawl restriction. Closure is an administrative handoff,
+not a claim that the later checkpoints were performed. The existing automation
+continues the dates above and monthly upkeep; it must not reopen the rollout
+issue merely because those future dates remain. Deployment of the Claude
+restriction needs a separate production receipt after its PR merges.
+
+All eight URLs remained indexed with matching canonicals in that check-in.
+The first seven complete UTC days after release (November 25–December 1)
+contained six captured, consented Google-referred guide sessions, three with
+a store-link click, and no reportable AI-referred guide landings. These are
+small observed populations: clicks are not installs, missing referrers and
+consent limit coverage, and no acquisition-growth conclusion is established.
+The dated evidence and revised scope decision are in
+[the December 2 receipt](https://github.com/boardsesh/boardsesh/issues/8122#issuecomment-7331248402).
+
 Allow Search Console reporting lag before comparing a complete window. Monthly
 source/rating upkeep starts December 24. Nice-to-have content/design changes
 in #8122 are separate from the day-zero release gates.
