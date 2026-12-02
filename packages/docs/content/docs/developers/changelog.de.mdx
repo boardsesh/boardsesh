@@ -1,0 +1,32 @@
+---
+title: "Boardsesh-API-Änderungsprotokoll"
+description: "Lies die Vertragsänderungen, neueste zuerst."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+import { ApiChangelog } from '@/components/api-changelog';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+[Als Markdown lesen](/developers/changelog.md)
+
+## Vertragsänderungen [#contract]
+
+Die Einträge stammen aus demselben versionierten Änderungsprotokoll, das CI mit dem generierten OpenAPI-Dokument abgleicht. Neue Felder und Routen bleiben in v1; Entfernen und Umbenennen braucht eine neue Hauptversion. Prüfe diese Seite bei Client-Updates.
+
+<ApiChangelog />
+
+## Weiterlesen [#related]
+
+<a href={OPENAPI_URL}>OpenAPI 3.1 herunterladen</a>
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>
+
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Halte das ganze Logbuch synchron](/de/developers/sync)
+- [Behandle API-Fehler und Grenzen](/de/developers/errors)
+- [Boardsesh-API-Referenz für Apps](/de/developers/reference)
+- [Entwicklerübersicht](/de/developers)

@@ -1,0 +1,4 @@
+{
+  "title": "Référence de l’API publique de blocs",
+  "pages": ["index", "rest", "partner", "graphql"]
+}

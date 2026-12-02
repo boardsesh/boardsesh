@@ -90,6 +90,10 @@ export const API_RAILWAY_VERIFY_VALUE =
 /** Public custom domain for the content-addressed static-assets bucket. */
 export const ASSETS_HOSTNAME = 'assets.boardsesh.com';
 
+/** Cloudflare Pages owns the certificate after this custom domain is attached. */
+export const DOCS_HOSTNAME = 'docs.boardsesh.com';
+export const DOCS_PAGES_CNAME_TARGET = 'boardsesh-docs.pages.dev';
+
 /** Retained Tigris DNS target for rollback; absent from the desired DNS records. */
 export const ASSETS_CNAME_TARGET = 'boardsesh-static-assets.t3.tigrisbucket.io';
 
@@ -1401,6 +1405,14 @@ export const desiredCloudflareState: CloudflareDesiredState = {
   zoneName: ZONE_NAME,
   dnsRecords: [
     ...otaDnsRecords(OTA_HOSTING_PROVIDER),
+    {
+      management: 'full',
+      name: DOCS_HOSTNAME,
+      type: 'CNAME',
+      content: DOCS_PAGES_CNAME_TARGET,
+      ttl: 1,
+      proxied: true,
+    },
     {
       management: 'proxied-only',
       name: WS_HOSTNAME,

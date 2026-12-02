@@ -33,17 +33,10 @@ const PUBLIC_PAGES = [
   '/support',
   '/legal',
   '/privacy',
-  '/docs',
   '/bring-your-logbook',
   '/gyms',
   '/playlists',
   '/auth/login',
-  '/help',
-  '/help/finding-climbs',
-  '/help/board-and-bluetooth',
-  '/help/spray-walls',
-  '/help/logbook',
-  '/help/sessions',
 ];
 
 for (const pathname of PUBLIC_PAGES) {

@@ -583,7 +583,7 @@ describe('locale expansion is observable in the rendered shard', () => {
   });
 
   it('still fans static.xml out to every locale', async () => {
-    // The counter-assertion: /about, /legal and /docs are genuinely translated,
+    // The counter-assertion: /about and /legal are genuinely translated,
     // so this carve-out must not have leaked across shards.
     const response = await shardRouteHandler('static');
     const xml = await response.text();

@@ -1,7 +1,11 @@
 # Cloudflare (zone config, edge caching, deploy tooling)
 
 Everything Cloudflare for the `boardsesh.com` zone: the config-as-code tooling,
-token setup, CI auto-apply, and the Pages deploy of `app.boardsesh.com`.
+token setup, CI auto-apply, and the Pages deploys of `app.boardsesh.com` and
+`docs.boardsesh.com`. The docs project, root language redirect, deploy hold and
+rollback are described in [the docs-site runbook](docs-site.md). Its proxied
+CNAME is managed in `infra/cloudflare/config.ts`; attach the custom domain to
+the `boardsesh-docs` Pages project before applying that DNS entry.
 
 
 ## R2 buckets

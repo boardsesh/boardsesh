@@ -1,0 +1,67 @@
+---
+title: "Halte das ganze Logbuch synchron"
+description: "Lade einen vollständigen Snapshot, speichere Änderungen und Cursor zusammen und erhole dich sicher von Ablauf."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+[Als Markdown lesen](/developers/sync.md)
+
+## Erstelle zuerst eine Ersatzkopie [#snapshot]
+
+GET /v1/logbook/changes ohne Cursor startet einen vollständigen Snapshot, auch mit alten unveränderten Einträgen und solchen von vor dieser API. Folge allen Cursorn bis hasMore: false. Die letzte Snapshot-Seite geht mit hasMore: true in die inkrementelle Aufholphase über. Auch leere Seiten können hasMore: true haben. limit reicht von 1 bis 200, Standard 100.
+
+Erstelle eine getrennte Ersatzkopie. Veröffentliche sie samt endgültigem Cursor in einer dauerhaften Transaktion; behalte bis dahin die alte Kopie. Nach einem Absturz beim Erstabruf verwirf den unvollständigen Ersatz und starte ohne Cursor. Behandle Snapshot-Seiten nie als inkrementelle Änderungen an der alten Kopie.
+
+<CodeSample id="sync" title={"Erstelle zuerst eine Ersatzkopie"} />
+
+## Speichere jede Seite mit ihrem Cursor [#changes]
+
+Mit logbook:read ersetzt oder ergänzt du tick-Einträge anhand tick.id und entfernst tick.deleted anhand id, auch unbekannte Einträge. Verarbeite sie in Reihenfolge und ignoriere unbekannte Änderungstypen. Speichere Änderungen und Cursor atomar und serialisiere die Synchronisierung pro Konto.
+
+Ein Eintrag enthält Versuche, Grad, Sterne und Kommentar. Kataloggrade können sich ohne neue Logbuchänderung ändern. Eine leere inkrementelle Seite bedeutet keine Löschung. GET /v1/me liefert eine für deine App stabile ID, die in anderen Apps anders ist. Trenne Kopien nach App und Konto.
+
+## Abgeschlossene Sessions und Workouts synchronisieren [#sessions]
+
+Fordere logbook:read sessions:read offline_access an, um abgeschlossene persönliche, abgeleitete und gemeinsam besuchte Sessions zu importieren. Aktive Sessions und dauerhafte Hallen-Sessions sind ausgeschlossen. Die Datensätze enthalten Rückblick, gespeicherte Start- und Endzeit, durationSeconds sowie den vollständigen Trainingsplan und die Ergebnisse, auch aus anderen Apps. Fehlen aufgezeichnete Zeiten oder sind sie vertauscht, ist die Dauer null; schätze sie nie anhand der Logbucheinträge. Der private Rückblick und private Bezeichnungen anderer Ersteller*innen werden nicht geteilt. Beta-Links und Griffpositionen sind ausgeschlossen.
+
+Erstelle oder aktualisiere session-Einträge anhand von session.id, entferne session.deleted-Einträge anhand von id und gruppiere Boulder über tick.sessionId. Referenzen können auf verschiedenen Seiten eintreffen. GET /v1/logbook/sessions/\{id\} liest eine berechtigte Session. Halte beide Entitätstypen in derselben Ersatzkopie und speichere sie zusammen mit ihrem Cursor.
+
+Bestehende Tokens nur für Logbucheinträge erhalten diesen Zugriff nicht. Fordere eine neue Zustimmung mit sessions:read an, ersetze das gespeicherte Tokenpaar und starte einen vollständigen Ersatzimport ohne den alten Cursor. Ein Cursor der früheren Zugriffsstufe liefert 410. Der Ersatz enthält Sessions vor der Integration; fehlende historische Trainingspläne oder Zeitangaben lassen sich nicht rekonstruieren.
+
+## Erhole dich von 410, ohne die alte Kopie zu verlieren [#recovery]
+
+410 cursor_expired verlangt einen vollständigen Ersatz, nicht nur einen zurückgesetzten Cursor. Speichere vor der nächsten Anfrage dauerhaft, dass ein vollständiger Abruf nötig ist. Snapshot-Cursor gelten eine Stunde und gehören zu einer Verbindung. Inkrementelle Aufbewahrung richtet sich nach dem Bereinigungsstand; verwerfe Cursor nicht allein wegen ihres Alters.
+
+Das Beispiel speichert Zugangsdaten, Einträge, Cursor und Status in einer privaten JSON-Datei. Jeder Befehl hält eine Dateisperre, ersetzt per atomarem Umbenennen, serialisiert Erneuerungen und wiederholt Netzwerkfehler, 429 und 5xx mit wachsender Wartezeit. Prüfe nach einem Absturz, dass der Befehl beendet ist, bevor du seine .lock-Datei entfernst.
+
+<CodeSample id="example" title={"Erhole dich von 410, ohne die alte Kopie zu verlieren"} />
+
+## Synchronisiere bei Bedarf [#poll]
+
+Synchronisiere beim Öffnen deiner App. Im Hintergrund höchstens alle 15 Minuten pro Konto. Beachte Retry-After bei 429 und vorübergehenden 503-Antworten. Optionale logbook.changed-Webhooks fordern denselben Sync an; sie ersetzen den Feed nicht.
+
+Private Einträge bleiben privat. Auf einer fremden nicht öffentlichen Spraywall werden Bouldername und Spraywall-Identität verborgen. Erstelle aus dem Logbuch keinen Katalog und veröffentliche keine Entwürfe oder ungelisteten Boulder anderer Routenbauer*innen.
+
+## Boardsesh nennen und zur Session verlinken [#attribution]
+
+Die Hauptansicht jeder importierten Session muss Boardsesh sichtbar nennen. “Boardsesh” oder “Mit Boardsesh aufgezeichnet” in einer kleinen Fußzeile oder Fußnote reicht aus. Eine im Drei-Punkte-Menü versteckte Nennung reicht nicht aus.
+
+Außerdem empfehlen wir eine Aktion “In Boardsesh öffnen” mit url oder appUrl der Session. Sie darf im Drei-Punkte-Menü liegen und muss keine Hauptaktion sein. Historienlinks erfordern die Anmeldung mit einem Konto, das die Session aufgezeichnet hat oder ihr beigetreten ist; sie öffnen die schreibgeschützte Detailansicht und treten niemals einer Session bei. Die HTTPS-Alternative muss ohne App nutzbar bleiben.
+
+## Weiterlesen [#related]
+
+<a href={OPENAPI_URL}>OpenAPI 3.1 herunterladen</a>
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>
+
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Behandle API-Fehler und Grenzen](/de/developers/errors)
+- [Boardsesh-API-Referenz für Apps](/de/developers/reference)
+- [Boardsesh-API-Änderungsprotokoll](/de/developers/changelog)
+- [Entwicklerübersicht](/de/developers)

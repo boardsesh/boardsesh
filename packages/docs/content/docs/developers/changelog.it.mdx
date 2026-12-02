@@ -1,0 +1,32 @@
+---
+title: "Cronologia API Boardsesh"
+description: "Leggi i cambiamenti del contratto, dal più recente."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+import { ApiChangelog } from '@/components/api-changelog';
+
+<DeveloperAccess invitation={"La registrazione è su invito. Scrivi a support@boardsesh.com per richiedere l’accesso."} />
+
+[Leggi in Markdown](/developers/changelog.md)
+
+## Cambiamenti del contratto [#contract]
+
+Le voci provengono dalla stessa cronologia versionata che CI controlla rispetto al documento OpenAPI generato. Nuovi campi e percorsi restano in v1; eliminazioni e rinomine richiedono una nuova versione principale. Controlla questa pagina quando aggiorni il client.
+
+<ApiChangelog />
+
+## Continua a leggere [#related]
+
+<a href={OPENAPI_URL}>Scarica OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Scarica l’esempio di sincronizzazione</a>
+
+- [Collega un account con OAuth](/it/developers/auth)
+- [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Gestisci errori e limiti dell’API](/it/developers/errors)
+- [Riferimento API Boardsesh per le app](/it/developers/reference)
+- [Panoramica sviluppatori](/it/developers)

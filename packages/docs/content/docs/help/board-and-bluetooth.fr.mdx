@@ -1,0 +1,149 @@
+---
+title: "Allume un bloc sur ta board"
+description: "Connecte Boardsesh à une Kilter, une Tension ou une MoonBoard, comprends ce que veut dire piloter le mur, glisse le bouton du mur pour garder les blocs allumés, et dépanne une board qui ne se connecte pas."
+---
+
+Un toucher ouvre un aperçu. Allumer sur la board l'allume, et le mur suit tes choix pendant un moment.
+
+<span id="two-boards" />
+
+<span id="listed-twice" />
+
+## La board ne s’allume pas ? [#failed]
+
+L'alerte Connexion impossible nomme le problème.
+
+- Board introuvable. Vérifie qu'elle est allumée et que tu es à proximité. Si un autre téléphone y est connecté, déconnecte-le d'abord.
+- Connexion impossible. Rapproche-toi et réessaie.
+- Connecté, mais la board n'a pas répondu. Éteins la board puis rallume-la.
+- Le Bluetooth est éteint. Active-le.
+- Sur Android, si rien n'apparaît, touche Autoriser la localisation ou Activer la localisation en bas de la feuille.
+
+Deux boards à portée ? La tienne est en premier. Lis le numéro de série avant de toucher. Une alerte La configuration de la board ne correspond pas veut dire que le contrôleur a une autre configuration. Choisis Annuler, Connecter quand même ou Changer de board.
+
+La même board en double ? Deux numéros de série, ce sont deux contrôleurs. Une ligne qui affiche seulement Kilter Board est un boîtier LED plus récent, et plus de barres de signal veut en général dire que c'est ton mur. Si le mauvais mur s'allume, touche Déconnecter la board dans les Commandes de la board.
+
+Une board en double sous Tes boards, c'est autre chose. Touche Modifier, puis Supprimer ou Se désabonner.
+
+L’appli Kilter ou MoonBoard ne marche pas ? Compare les applis pour [Kilter](https://www.boardsesh.com/apps/kilter) et [MoonBoard](https://www.boardsesh.com/apps/moonboard) (en anglais).
+
+## Allume un bloc au mur [#connect]
+
+Un toucher te montre le bloc. Allumer sur la board se connecte si besoin et l'allume.
+
+<HelpClip name={"put-on-board-timed-drive"} alt={"Toucher Allumer sur la board lance un pilotage chronométré, avec une horloge et un givre qui rétrécit"} caption={"Touche Allumer sur la board. Le chrono démarre, et chaque nouveau bloc que tu choisis le relance."} unsupported={"Ton navigateur ne peut pas lire cette vidéo."} />
+
+<Steps>
+<Step>Dans un bloc, touche le grand bouton Allumer sur la board.</Step>
+<Step>La première fois, choisis ta board dans la liste. Tu ne la vois pas ? Touche Chercher n'importe quelle board.</Step>
+<Step>Autorise le Bluetooth quand on te le demande. Android demande les appareils à proximité, ou la localisation sur Android 11 et antérieur.</Step>
+</Steps>
+
+Un bloc d'une autre board de ta salle affiche Allumer sur Tension, ou le nom de cette board. Touche-le pour y aller et allumer le bloc.
+
+Devant un autre mur ? Changer de board est la première ligne derrière ton avatar.
+
+## Piloter le mur [#driving]
+
+Quand tu pilotes le mur, chaque bloc que tu choisis s'allume aussitôt.
+
+<HelpClip name={"wall-swipe-to-drive"} alt={"Glisser le bouton du mur vers la gauche pour piloter, puis le toucher pour arrêter"} caption={"Glisse à gauche et relâche pour allumer chaque bloc. Touche Tu pilotes la board pour arrêter."} unsupported={"Ton navigateur ne peut pas lire cette vidéo."} />
+
+Appuie sur <UiLabel>Tu pilotes la board</UiLabel> pour arrêter de le piloter.
+
+Sinon, un toucher ouvre un aperçu et le mur garde son bloc.
+
+Trois façons de commencer à piloter :
+
+1. Allumer sur la board allume le bloc, puis pilote pendant un temps réglé : 45 secondes sauf changement. Chaque choix relance le chrono.
+2. Glisse le bouton du mur vers la gauche jusqu'à Relâche pour allumer chaque bloc, puis relâche. Ou, une fois connecté, maintiens-le et choisis Allumer chaque bloc. Tu pilotes jusqu'à ce que tu touches Tu pilotes la board.
+3. Active Toujours piloter la board dans Paramètres, puis Board. Dès que ton téléphone tient la board, tu pilotes. Un toucher met en pause jusqu'à la déconnexion de la board ou jusqu'à ce que tu touches Allumer sur la board.
+
+**Lire le bouton du mur**
+
+## Les trois états du bouton du mur [#driving-states-title]
+
+Un bouton du mur givré qui affiche Tu pilotes la board veut dire que tu pilotes.
+
+<WallButtonStates states={[{"shot":"preview","driving":false,"label":"Aperçu","title":"Allumer sur la board","body":"Rien ne s'allume tant que tu ne le touches pas.","alt":"Le lecteur en aperçu : la barre du haut affiche Aperçu · pas au mur et le bouton affiche Allumer sur la board"},{"shot":"drive-timed","driving":true,"label":"Pilotage chronométré","title":"Le chrono décompte","body":"L'horloge décompte après Allumer sur la board.","alt":"Le lecteur pendant un pilotage avec horloge : le bouton affiche Tu pilotes la board · 0:28"},{"shot":"drive-open","driving":true,"label":"Glisser pour piloter","title":"Pas d'horloge","body":"Ça reste allumé jusqu'à ce que tu touches.","alt":"Le lecteur pendant un pilotage sans horloge : le bouton affiche Tu pilotes la board"}]} />
+
+<Callout>
+
+Une horloge à côté du texte indique un pilotage chronométré, et le givre rétrécit avec le temps. Sans horloge, ça dure jusqu'à ce que tu touches. Sur le mini-lecteur, l'ampoule passe à l'ambre pendant que tu pilotes.
+
+</Callout>
+
+## Un pilotage s'arrête quand [#driving-ends-title]
+
+- Tu touches Tu pilotes la board.
+- Le chrono arrive à zéro. Pilotages chronométrés seulement.
+- Quelqu'un de ta crew allume un bloc. Pilotages chronométrés seulement.
+- Tu touches Tout éteindre, la connexion tombe, ou tu changes de board ou de session.
+
+Après un pilotage, ton prochain choix s'ouvre de nouveau en aperçu.
+
+## Ce qui est au mur maintenant [#board-history]
+
+Historique de la board liste chaque bloc que ce mur a allumé, par qui que ce soit, du plus récent au plus ancien.
+
+Touche l'horloge dans l'en-tête Blocs pour l'ouvrir. Touche un bloc pour le voir en aperçu. L'historique de ta file est une autre liste.
+
+La capsule de l'en-tête Blocs montre le bloc du mur tant qu'un téléphone connecté l'a allumé, ou pendant une heure après. Tu peux la masquer jusqu'à ce qu'un autre bloc s'allume.
+
+## Commandes et réglages de la board [#hold-the-lightbulb]
+
+Une fois connecté, maintiens le bouton du mur pour ouvrir les Commandes de la board.
+
+<Screenshot shot={"board-sheet"} alt={"Les commandes d'une board connectée"} caption={"Rallume, éteins tout ou déconnecte."} />
+
+- Arrêter de piloter après. Change la durée du pilotage, ou choisis Tout de suite.
+- Rallumer la board. Rallume le bloc sur les LED.
+- Tout éteindre. Cela arrête aussi le pilotage.
+- Déconnecter la board. Utilise-le si tu t'es connecté au mauvais mur.
+- Allumer la prise du dessus. MoonBoard seulement.
+
+<details>
+
+<summary>Le reste est dans Paramètres, puis Board :</summary>
+
+<Screenshot shot={"board-lighting"} alt={"Réglages d'éclairage de la board avec la durée du pilotage et l'allumage automatique"} caption={"Paramètres, puis Board : quand le pilotage s'arrête."} />
+
+Le reste est dans Paramètres, puis Board :
+
+- Arrêter de piloter après : Tout de suite, de 30 secondes à 5 minutes, ou Jusqu'à ce que j'arrête.
+- Toujours piloter la board : désactivé par défaut.
+- Déconnecter le Bluetooth quand le pilotage s’arrête : désactivé par défaut. Cela libère la board pour le grimpeur suivant.
+- Aussi en session : activé par défaut. Cela te laisse piloter en crew.
+
+Tu préfères une ampoule ? Mets Commande de la board sur Ampoule sous ⋯, Options d’affichage, Boutons.
+
+</details>
+
+## Quand un autre téléphone tient la board [#someone-else]
+
+Une board Kilter ou Tension parle à un seul téléphone à la fois, et une nouvelle connexion coupe l'ancienne.
+
+La MoonBoard V3+ accepte plusieurs téléphones. Le boîtier MoonBoard d'origine garde le premier, et peut demander un redémarrage du contrôleur.
+
+En crew, seul le téléphone qui tient la board se connecte. Ton Allumer sur la board passe par lui, et son visage apparaît sur ton bouton du mur. [Plus sur le partage d'un mur](/fr/help/sessions)
+
+## Écran verrouillé et Dynamic Island [#live-activity]
+
+Lance une session, même seul, et ton écran verrouillé reçoit des commandes de la board.
+
+Sur iPhone, une Live Activity montre le bloc au mur et sa cotation. Tant que ton téléphone tient la board, elle ajoute Précédent, Suivant et une ampoule qui rallume le mur.
+
+Suivant avance dans ta file, pas dans la liste que tu parcourais, et allume ce bloc aussitôt. Comme Allumer sur la board, il lance ou prolonge un pilotage.
+
+Android affiche les mêmes commandes dans une notification. Verrouiller l'écran ne déconnecte jamais la board.
+
+## Prends l'app [#get-the-app]
+
+Allumer le mur, enregistrer tes croix et les sessions en crew se passent dans l'app.
+
+<InstallLinks placement={"help"} iosLabel={"Télécharger dans l'App Store"} androidLabel={"Disponible sur Google Play"} />
+
+## Et ensuite [#next]
+
+- [Trouve un bloc à allumer](/fr/help/finding-climbs)
+- [Tous les sujets d'aide](/fr/help)

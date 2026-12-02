@@ -21,13 +21,7 @@ import { usePathnameWithoutLocale } from '@/app/lib/i18n/use-locale-router';
  *
  * AuthModalProvider remains in ApplicationProviderStack above SiteChrome.
  */
-export default function SiteChrome({
-  children,
-  developerHref,
-}: {
-  children: React.ReactNode;
-  developerHref?: '/developers' | '/docs';
-}) {
+export default function SiteChrome({ children, developerHref }: { children: React.ReactNode; developerHref?: string }) {
   const pathname = usePathnameWithoutLocale();
   const chrome = (
     <>

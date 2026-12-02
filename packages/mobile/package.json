@@ -27,6 +27,7 @@
     "@boardsesh/consent": "workspace:*",
     "@boardsesh/create-climb-react": "workspace:*",
     "@boardsesh/directory-moderation": "workspace:*",
+    "@boardsesh/docs-links": "workspace:*",
     "@boardsesh/frosted-bokeh": "workspace:*",
     "@boardsesh/graphql": "workspace:*",
     "@boardsesh/graphql-client": "workspace:*",

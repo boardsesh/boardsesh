@@ -12,6 +12,7 @@ import {
   API_RAILWAY_VERIFY_HOSTNAME,
   API_RAILWAY_VERIFY_VALUE,
   APEX_HOSTNAME,
+  DOCS_HOSTNAME,
   APEX_ORIGINLESS_ADDRESS,
   APEX_REDIRECT_RULE_DESCRIPTION,
   ASSETS_CACHE_RULE_DESCRIPTION,
@@ -132,6 +133,7 @@ const assetsDnsRecord: FullyManagedDnsRecordDesired = {
   settings: { flatten_cname: false },
 };
 const wwwDnsRecord = requiredFullyManagedDnsRecord(WWW_HOSTNAME);
+const docsDnsRecord = requiredFullyManagedDnsRecord(DOCS_HOSTNAME);
 const apexDnsRecord = requiredFullyManagedDnsRecord(APEX_HOSTNAME);
 const apiDnsRecord = requiredFullyManagedDnsRecord(API_HOSTNAME);
 const apiVerifyDnsRecord = requiredFullyManagedDnsRecord(API_RAILWAY_VERIFY_HOSTNAME);
@@ -160,6 +162,19 @@ function liveWwwDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord
     content: wwwDnsRecord.content,
     ttl: wwwDnsRecord.ttl,
     proxied: wwwDnsRecord.proxied,
+    ...overrides,
+  };
+}
+
+/** The docs Pages domain once its proxied CNAME is converged. */
+function liveDocsDnsRecord(overrides: Partial<LiveDnsRecord> = {}): LiveDnsRecord {
+  return {
+    id: 'docs-dns-record-id',
+    name: DOCS_HOSTNAME,
+    type: docsDnsRecord.type,
+    content: docsDnsRecord.content,
+    ttl: docsDnsRecord.ttl,
+    proxied: docsDnsRecord.proxied,
     ...overrides,
   };
 }
@@ -320,6 +335,7 @@ function inSyncDnsRecords(): LiveState['dnsRecords'] {
     [wsDnsRecord.name]: liveDnsRecord(),
     [assetsDnsRecord.name]: liveAssetsDnsRecord(),
     [wwwDnsRecord.name]: liveWwwDnsRecord(),
+    [docsDnsRecord.name]: liveDocsDnsRecord(),
     [apiDnsRecord.name]: liveApiDnsRecord(),
     [apiVerifyDnsRecord.name]: liveApiVerifyDnsRecord(),
     [apexDnsRecord.name]: liveApexDnsRecord(),
@@ -2211,6 +2227,7 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       [WS_HOSTNAME]: [liveDnsRecord()],
       [ASSETS_HOSTNAME]: [liveAssetsDnsRecord()],
       [WWW_HOSTNAME]: [liveWwwDnsRecord()],
+      [DOCS_HOSTNAME]: [liveDocsDnsRecord()],
       [API_HOSTNAME]: [liveApiDnsRecord()],
       [API_RAILWAY_VERIFY_HOSTNAME]: [liveApiVerifyDnsRecord()],
       [DR_PRIMARY_HOSTNAME]: [liveDrPrimaryDnsRecord()],

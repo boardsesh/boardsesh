@@ -1,0 +1,4 @@
+{
+  "title": "Entwicklerübersicht",
+  "pages": ["index", "auth", "sync", "errors", "reference", "changelog"]
+}

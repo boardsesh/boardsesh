@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function FooterDestination() {
-  return <a href={useMarketingCapabilities()?.developerHref ?? '/docs'}>Developer docs</a>;
+  return <a href={useMarketingCapabilities()?.developerHref ?? 'https://docs.boardsesh.com/en/api'}>Developer docs</a>;
 }
 
 it('loads account controls before runtime configuration and updates static fallbacks after resolution', async () => {
@@ -39,7 +39,7 @@ it('loads account controls before runtime configuration and updates static fallb
   );
   expect(screen.getByText('Public copy')).toBeTruthy();
   expect((await screen.findByRole('status')).textContent).toBe('false');
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/docs');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://docs.boardsesh.com/en/api');
   expect(fetchCapabilities).toHaveBeenCalledWith('/api/health', {
     cache: 'no-store',
     credentials: 'omit',
@@ -49,12 +49,16 @@ it('loads account controls before runtime configuration and updates static fallb
   await act(async () => {
     resolveCapabilities(
       Response.json({
-        marketing: { enableExpoAuthBridge: true, developerHref: '/developers', hasMonthlySupport: false },
+        marketing: {
+          enableExpoAuthBridge: true,
+          developerHref: 'https://docs.boardsesh.com/en/developers',
+          hasMonthlySupport: false,
+        },
       }),
     );
   });
   expect((await screen.findByRole('status')).textContent).toBe('true');
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/developers');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://docs.boardsesh.com/en/developers');
 });
 
 it.each([
@@ -65,7 +69,11 @@ it.each([
   fetchCapabilities.mockImplementationOnce(failedRead);
   fetchCapabilities.mockResolvedValue(
     Response.json({
-      marketing: { enableExpoAuthBridge: true, developerHref: '/developers', hasMonthlySupport: false },
+      marketing: {
+        enableExpoAuthBridge: true,
+        developerHref: 'https://docs.boardsesh.com/en/developers',
+        hasMonthlySupport: false,
+      },
     }),
   );
   render(
@@ -74,10 +82,10 @@ it.each([
     </MarketingRuntime>,
   );
   expect((await screen.findByRole('status')).textContent).toBe('false');
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/docs');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://docs.boardsesh.com/en/api');
   await act(async () => window.dispatchEvent(new Event('online')));
   await waitFor(() => expect(screen.getByRole('status').textContent).toBe('true'));
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/developers');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://docs.boardsesh.com/en/developers');
   expect(fetchCapabilities).toHaveBeenCalledTimes(2);
 });
 
@@ -98,7 +106,13 @@ it('refreshes configuration on bfcache restore and discards the response from be
   let finishOldRead!: (response: Response) => void;
   fetchCapabilities.mockReturnValueOnce(new Promise<Response>((resolve) => (finishOldRead = resolve)));
   fetchCapabilities.mockResolvedValue(
-    Response.json({ marketing: { enableExpoAuthBridge: false, developerHref: '/docs', hasMonthlySupport: false } }),
+    Response.json({
+      marketing: {
+        enableExpoAuthBridge: false,
+        developerHref: 'https://docs.boardsesh.com/en/api',
+        hasMonthlySupport: false,
+      },
+    }),
   );
   render(
     <MarketingRuntime>
@@ -114,12 +128,16 @@ it('refreshes configuration on bfcache restore and discards the response from be
   await act(async () =>
     finishOldRead(
       Response.json({
-        marketing: { enableExpoAuthBridge: true, developerHref: '/developers', hasMonthlySupport: true },
+        marketing: {
+          enableExpoAuthBridge: true,
+          developerHref: 'https://docs.boardsesh.com/en/developers',
+          hasMonthlySupport: true,
+        },
       }),
     ),
   );
   expect(screen.getByRole('status').textContent).toBe('false');
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/docs');
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://docs.boardsesh.com/en/api');
 });
 
 it('exhausts three automatic attempts during an outage and recovers on the next online event', async () => {
@@ -146,7 +164,11 @@ it('exhausts three automatic attempts during an outage and recovers on the next 
   expect(fetchCapabilities).toHaveBeenCalledTimes(3);
   fetchCapabilities.mockResolvedValue(
     Response.json({
-      marketing: { enableExpoAuthBridge: true, developerHref: '/developers', hasMonthlySupport: false },
+      marketing: {
+        enableExpoAuthBridge: true,
+        developerHref: 'https://docs.boardsesh.com/en/developers',
+        hasMonthlySupport: false,
+      },
     }),
   );
   await act(async () => window.dispatchEvent(new Event('online')));

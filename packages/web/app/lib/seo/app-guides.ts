@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import 'server-only';
 
 import type { BoardName } from '@boardsesh/shared-schema';
@@ -47,7 +48,7 @@ export type RelatedLinkId =
   | 'spray'
   | 'sprayComparison'
   | 'boards';
-export type GuideLink = { id: RelatedLinkId; href: `/${string}` };
+export type GuideLink = { id: RelatedLinkId; href: `/${string}` | ReturnType<typeof buildDocsUrl> };
 
 /** What fills the front hero frame: a real capture, the board as Boardsesh draws it, or the spray wall photo. */
 export type HeroArt = { kind: 'shot'; shot: GuideShot } | { kind: 'board' };
@@ -166,12 +167,12 @@ export function isClaimVisible(page: Pick<AppGuidePage, 'id' | 'claims' | 'sourc
 }
 
 const help = {
-  bluetooth: { id: 'bluetooth', href: '/help/board-and-bluetooth' },
+  bluetooth: { id: 'bluetooth', href: buildDocsUrl('help/board-and-bluetooth') },
   migration: { id: 'migration', href: '/bring-your-logbook' },
-  logbook: { id: 'logbook', href: '/help/logbook' },
-  sessions: { id: 'sessions', href: '/help/sessions' },
-  findingClimbs: { id: 'findingClimbs', href: '/help/finding-climbs' },
-  spray: { id: 'spray', href: '/help/spray-walls' },
+  logbook: { id: 'logbook', href: buildDocsUrl('help/logbook') },
+  sessions: { id: 'sessions', href: buildDocsUrl('help/sessions') },
+  findingClimbs: { id: 'findingClimbs', href: buildDocsUrl('help/finding-climbs') },
+  spray: { id: 'spray', href: buildDocsUrl('help/spray-walls') },
   sprayComparison: { id: 'sprayComparison', href: '/compare/spray-wall-apps' },
   boards: { id: 'boards', href: '/boards' },
 } as const satisfies Record<RelatedLinkId, GuideLink>;

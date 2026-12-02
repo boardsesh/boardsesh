@@ -68,19 +68,19 @@ function listFilesWithExtensions(directory: string, extensions: readonly string[
 
 export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[] {
   const publicRoot = join(repoRoot, 'packages/web/public');
-  const walkedFiles = [
-    ...listFilesWithExtensions(join(publicRoot, 'images'), IMAGE_EXTENSIONS),
-    ...listFilesWithExtensions(join(publicRoot, 'videos'), VIDEO_EXTENSIONS),
-  ];
-  const sources: StaticAssetSource[] = walkedFiles.map((absolutePath) => {
-    const publicRelativePath = toPosix(relative(publicRoot, absolutePath));
-    return {
-      logicalPath: `/${publicRelativePath}`,
+  const mediaRoots = [publicRoot, join(repoRoot, 'packages/docs/media')];
+  const sources: StaticAssetSource[] = mediaRoots.flatMap((mediaRoot) => {
+    const walkedFiles = [
+      ...listFilesWithExtensions(join(mediaRoot, 'images'), IMAGE_EXTENSIONS),
+      ...listFilesWithExtensions(join(mediaRoot, 'videos'), VIDEO_EXTENSIONS),
+    ];
+    return walkedFiles.map((absolutePath) => ({
+      logicalPath: `/${toPosix(relative(mediaRoot, absolutePath))}`,
       sourcePath: toPosix(relative(repoRoot, absolutePath)),
-      // Not shell chrome: board art, help stills and help clips are all loaded
-      // by a route that asks for them, never by the root layout.
+      // The logical URL and bytes determine the immutable key, independently
+      // of whether www or docs owns the source media.
       nativeBundle: true,
-    };
+    }));
   });
 
   for (const publicRelativePath of PUBLIC_RUNTIME_IMAGES) {

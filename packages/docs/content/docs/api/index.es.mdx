@@ -1,0 +1,31 @@
+---
+title: "Referencia de la API pública de bloques"
+description: "Lee datos de bloques sin cuenta de Boardsesh. Las apps que se conectan al logbook de un escalador usan otra API para desarrolladores."
+---
+
+
+import { PublishedDeveloperLink } from '@/components/developer-access';
+
+## API pública de lectura · Disponible [#public]
+
+Usa /api/v1/ para consultar bloques, grados, configuración de plafones y slugs públicos. Estas rutas de lectura no usan cookies de inicio de sesión, no registran usuarios ni cambian perfiles.
+
+[Referencia REST pública](/es/api/rest)
+
+## Apps conectadas [#partners]
+
+Usa OAuth, el permiso del escalador y los ámbitos que apruebe para acceder a su logbook personal. El registro puede ser por invitación; la guía indica el acceso actual. Esta página no presenta los entrenamientos ni los webhooks como disponibles para todos.
+
+<PublishedDeveloperLink href="/es/developers">Lee la guía para desarrolladores</PublishedDeveloperLink>
+
+<PublishedDeveloperLink href="/es/api/partner">Referencia de la API para aplicaciones</PublishedDeveloperLink>
+
+## Protocolo interno · Referencia para colaboradores [#graphql]
+
+GraphQL y los protocolos de sesión sirven a las apps de Boardsesh. Son interfaces internas, no una API compatible para el backend de otra app. Los forks ejecutan su propio servicio. Consulta la referencia y la política del servicio alojado.
+
+[Esquema GraphQL interno](/es/api/graphql)
+
+[Lee la referencia del protocolo interno](https://github.com/boardsesh/boardsesh/blob/main/docs/backend/websocket-implementation.md)
+
+[Lee la política del servicio alojado](https://www.boardsesh.com/es/legal)

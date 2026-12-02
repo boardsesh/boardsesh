@@ -1,0 +1,49 @@
+---
+title: "Connecte un compte avec OAuth"
+description: "Enregistre une application, autorise avec PKCE et conserve les identifiants renouvelés en sécurité."
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} />
+
+[Lire en Markdown](/developers/auth.md)
+
+## Enregistre ton application [#registration]
+
+Connecte-toi sur /developers/apps et vérifie ton adresse de développement. Choisis une application publique native pour un outil en ligne de commande, mobile ou de bureau ; publique web pour le navigateur ; confidentielle si ton serveur échange le code. Garde le secret uniquement sur ce serveur.
+
+Enregistre l’URI de retour exacte. Une application native peut utiliser http://127.0.0.1:8765/oauth/boardsesh ou http://[::1]:8765/oauth/boardsesh : le port de bouclage est ignoré. https et les schémas privés contenant un point sont acceptés. localhost, jokers, fragments, hôtes et schémas Boardsesh sont refusés. Limites : {new Intl.NumberFormat('fr').format(APPS_PER_DEVELOPER)} applications par compte, {new Intl.NumberFormat('fr').format(REDIRECT_URIS_PER_APP)} retours par application, {new Intl.NumberFormat('fr').format(EARLY_ACCESS_LIVE_CLIMBERS)} personnes connectées et {new Intl.NumberFormat('fr').format(EARLY_ACCESS_NEW_PER_DAY)} nouvelles connexions en 24 heures. Pour les augmenter, contacte support@boardsesh.com.
+
+## Autorise dans le navigateur du système [#authorize]
+
+Découvre les endpoints sur https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. L’émetteur est https://api.boardsesh.com/api/auth et la ressource exactement https://api.boardsesh.com/v1. Envoie resource lors de l’autorisation, de l’échange et du renouvellement.
+
+Génère un vérificateur PKCE aléatoire, son défi S256 et au moins 128 bits aléatoires pour state. Demande logbook:read et offline_access ; ajoute profile:read seulement pour le nom et l’avatar. Ouvre le navigateur du système. Vérifie state et iss au retour. Les codes durent {new Intl.NumberFormat('fr').format(CODE_SECONDS)} secondes et ne servent qu’une fois. Recommence l’autorisation si le résultat d’un échange est incertain.
+
+<CodeSample id="authAuthorize" title={"Autorise dans le navigateur du système"} />
+
+## Enregistre chaque jeton renouvelé avant de l’utiliser [#credentials]
+
+Les jetons d’accès durent {ACCESS_TOKEN_SECONDS / 3600} heure, ceux de renouvellement {new Intl.NumberFormat('fr').format(REFRESH_TOKEN_DAYS)} jours. Chaque renouvellement remplace le précédent. Sérialise les renouvellements par personne et enregistre durablement la nouvelle paire avant de l’utiliser. Réutiliser un jeton consommé invalide sa famille. Après un échec réseau au résultat inconnu, reconnecte le compte au lieu de rejouer le jeton.
+
+Sur 401, renouvelle une fois puis réessaie. invalid_grant exige une reconnexion : cesse d’utiliser cet identifiant. Conserve la méthode enregistrée : none, client_secret_post ou client_secret_basic. CORS accepte les origines https de retour enregistrées. Ne stocke pas les identifiants dans les préférences du navigateur.
+
+## Révoque toute la connexion [#disconnect]
+
+DELETE /v1/connection ne demande aucun scope supplémentaire. Un 204 confirme la déconnexion : supprime les identifiants et la copie du carnet, sauf demande de conservation. Un 401 seul ne confirme pas un DELETE précédent. Renouvelle une fois et réessaie ; si les identifiants ne fonctionnent plus, demande de vérifier les applications connectées dans Boardsesh. Révoquer un jeton OAuth ne déconnecte pas toutes les familles. Un changement de mot de passe ou une suppression de compte déconnecte aussi les applications.
+
+## Pour aller plus loin [#related]
+
+<a href={OPENAPI_URL}>Télécharger OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Télécharger l’exemple de synchronisation</a>
+
+- [Synchronise le carnet complet](/fr/developers/sync)
+- [Gère les erreurs et limites de l’API](/fr/developers/errors)
+- [Référence de l’API pour applications](/fr/developers/reference)
+- [Historique de l’API Boardsesh](/fr/developers/changelog)
+- [Présentation développeur](/fr/developers)

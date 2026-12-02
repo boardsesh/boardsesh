@@ -54,6 +54,7 @@ export default defineConfig({
       '**/board-controller/**',
       'CHANGELOG.md',
       '**/*.md',
+      '**/*.mdx',
       'ml/holds/**/*.json',
       'packages/shared/hold-detection/src/__tests__/fixtures/*.json',
     ],
@@ -68,7 +69,15 @@ export default defineConfig({
     // design/, **/generated/** and the drizzle SQL journal are generated or
     // hand-off artefacts nobody edits to satisfy a linter. Matches the fmt
     // ignore list above.
-    ignorePatterns: ['**/board-controller/**', 'embedded/**', 'design/**', '**/generated/**', 'packages/db/drizzle/**'],
+    ignorePatterns: [
+      'packages/docs/.source/**',
+      'packages/docs/public/**',
+      '**/board-controller/**',
+      'embedded/**',
+      'design/**',
+      '**/generated/**',
+      'packages/db/drizzle/**',
+    ],
     options: {
       typeAware: true,
       typeCheck: true,
@@ -142,6 +151,12 @@ export default defineConfig({
     projects: [
       './packages/mcp/vite.config.ts',
       './packages/web/vite.config.ts',
+      './packages/docs/vite.config.ts',
+      './deploy/docs-subdomain/vite.config.ts',
+      './packages/shared/docs-links/vite.config.ts',
+      './packages/shared/web-api-docs/vite.config.ts',
+      './packages/shared/developer-docs/vite.config.ts',
+      './packages/shared/store-links/vite.config.ts',
       './packages/backend/vite.config.ts',
       './packages/backend/vite.serial.config.ts',
       './packages/moonboard-ocr/vite.config.ts',
@@ -628,6 +643,26 @@ export default defineConfig({
           'build:kilter',
           'build:quantum-sync',
         ],
+      },
+      'build:docs': {
+        command: 'pnpm --filter @boardsesh/docs run build',
+        cache: false,
+      },
+      'typecheck:docs': {
+        command: 'pnpm --filter @boardsesh/docs run typecheck',
+        cache: false,
+      },
+      'typecheck:store-links': {
+        command: 'pnpm --filter @boardsesh/store-links run typecheck',
+      },
+      'typecheck:developer-docs': {
+        command: 'pnpm --filter @boardsesh/developer-docs run typecheck',
+      },
+      'typecheck:web-api-docs': {
+        command: 'pnpm --filter @boardsesh/web-api-docs run typecheck',
+      },
+      'typecheck:docs-links': {
+        command: 'pnpm --filter @boardsesh/docs-links run typecheck',
       },
       'build:web': {
         command: 'pnpm --filter @boardsesh/web run build',
@@ -1235,6 +1270,11 @@ export default defineConfig({
           'build:db',
           'build:backend',
           'typecheck:web',
+          'typecheck:docs',
+          'typecheck:docs-links',
+          'typecheck:web-api-docs',
+          'typecheck:developer-docs',
+          'typecheck:store-links',
           'typecheck:auth-proofs',
           'typecheck:ble-protocol',
           'typecheck:ble-core',

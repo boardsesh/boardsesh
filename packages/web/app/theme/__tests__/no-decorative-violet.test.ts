@@ -37,7 +37,6 @@ const ALLOWLIST: Record<string, { count: number; why: string }> = {
     count: 1,
     why: 'the "Start climbing" item in the phone nav menu',
   },
-  'app/help/help.module.css': { count: 1, why: 'the "Read the guide" action on a tile link' },
 };
 
 function stripComments(source: string): string {

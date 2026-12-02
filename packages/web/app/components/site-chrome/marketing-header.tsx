@@ -1,5 +1,7 @@
 'use client';
 
+import { buildDocsUrl } from '@boardsesh/docs-links';
+import { useDocumentLocale } from '@/app/lib/i18n/document-locale-context';
 import { navLinkClicked, webAppOpened, type WebsiteNavTarget } from '@boardsesh/analytics';
 import { trackWebsiteJourneyEvent, trackWebsiteJourneyLinkClick } from '@/app/lib/website-journey-analytics';
 import React, { useCallback, useRef, useState, type RefObject } from 'react';
@@ -239,6 +241,7 @@ function getProfileHeaderConfig(pathname: string, t: (key: string) => string): P
  */
 export default function MarketingHeader() {
   const { t } = useTranslation('common');
+  const locale = useDocumentLocale();
   const headerRef = useRef<HTMLElement>(null);
   const { data: session } = useSession();
   const { showMessage } = useSnackbar();
@@ -299,7 +302,7 @@ export default function MarketingHeader() {
           <MuiLink
             key={href}
             component={LocaleLink}
-            href={href}
+            href={href === '/help' ? buildDocsUrl('help', locale) : href}
             onClick={() => trackWebsiteJourneyEvent(navLinkClicked('header', href))}
             variant="body2"
             aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
@@ -352,7 +355,7 @@ export default function MarketingHeader() {
             <MenuItem
               key={href}
               component={LocaleLink}
-              href={href}
+              href={href === '/help' ? buildDocsUrl('help', locale) : href}
               selected={isNavigationActive(pathname, href)}
               aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
               onClick={() => {

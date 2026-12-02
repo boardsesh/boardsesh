@@ -34,13 +34,11 @@ vi.mock('@/app/components/i18n/locale-link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-/** Every static entry in `app/sitemap.ts`. */
+/** Static marketing destinations linked from the footer. */
 const SITEMAP_PATHS = [
   '/',
   '/about',
   '/support',
-  '/help',
-  '/developers',
   '/boards',
   '/spraywalls',
   '/for-gyms#partners',
@@ -59,7 +57,12 @@ const SITEMAP_PATHS = [
  * this file exists to prove, so they belong here and not in `SITEMAP_PATHS`.
  */
 const GYM_DIRECTORY_PATHS = ['/gyms', '/gyms?claim=1'];
-const FOOTER_PATHS = [...SITEMAP_PATHS, ...GYM_DIRECTORY_PATHS];
+const DOCS_PATHS = [
+  'https://docs.boardsesh.com/en/help',
+  'https://docs.boardsesh.com/en/help/board-and-bluetooth',
+  'https://docs.boardsesh.com/en/developers',
+];
+const FOOTER_PATHS = [...SITEMAP_PATHS, ...GYM_DIRECTORY_PATHS, ...DOCS_PATHS];
 
 describe('SiteFooter server-rendered HTML', () => {
   it('ships every footer link as a real anchor in the first render', () => {

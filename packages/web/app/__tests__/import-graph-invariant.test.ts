@@ -205,8 +205,6 @@ const KEPT_ROUTE_DIRS = [
   'setter',
   'api',
   'about',
-  'help',
-  'docs',
   'legal',
   'privacy',
   'bring-your-logbook',

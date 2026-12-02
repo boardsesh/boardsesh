@@ -8,7 +8,7 @@ export default async function MarketingSiteFooter({
   developerHref,
 }: {
   locale: Locale;
-  developerHref: '/developers' | '/docs';
+  developerHref: string;
 }) {
   const { t } = await getServerTranslationForLocale(locale, ['common', 'consent']);
   const labels = getSiteFooterLabels(t, t('consent:privacyChoices'), locale);

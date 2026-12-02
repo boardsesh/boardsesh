@@ -1,5 +1,6 @@
 'use client';
 
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -19,7 +20,7 @@ export default function AboutContent({
 }: {
   developerDocsState?: DeveloperDocsState;
 }) {
-  const { t } = useTranslation('marketing');
+  const { t, i18n } = useTranslation('marketing');
   return (
     <PageShell title={t('about.hero.title')} lead={t('about.hero.subtitle')} width="wide">
       <Box className={styles.story}>
@@ -96,7 +97,7 @@ export default function AboutContent({
           <Prose>{t(`about.api.status.${developerDocsState}`)}</Prose>
           {developerDocsState !== 'unavailable' ? (
             <Prose>
-              <MuiLink component={LocaleLink} href="/developers">
+              <MuiLink component={LocaleLink} href={buildDocsUrl('developers', i18n.language)}>
                 {t('about.api.cta')}
               </MuiLink>
             </Prose>

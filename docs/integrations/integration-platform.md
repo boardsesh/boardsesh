@@ -2757,6 +2757,22 @@ changes:
 - **Turning on** (`off` to `allowlist`): the web first, then the backend.
 - **Turning off** (to `off`): the backend first, then the web.
 
+The public docs at `docs.boardsesh.com` use the committed
+`DEVELOPER_DOCS_PUBLICATION` value in `packages/docs/lib/publication.ts`, not a
+runtime environment variable. After changing the web/backend modes in the order
+above, set publication in a separate reviewed PR using this mapping:
+
+- Both services `off`: `unavailable`. Keep `unavailable` while either service is
+  still `off` during a transition.
+- Neither service `off`, with either `allowlist` or `hold`: `invitation`.
+- Both services `open`: `open`.
+
+`invitation` builds the guides with `noindex, follow` and excludes them from the
+sitemap. `unavailable` leaves the guides out of the static export. The same gate
+also omits their agent files after slice 6 (#8306) adds them. After a shutdown,
+merge the matching `unavailable` publication change and deploy docs. Never set
+publication to `open` during the `off` → `allowlist` rollout.
+
 While the web reads `off` it neither guards OAuth account links nor marks new
 sign-ins `link_guarded`, and consent requires that mark. So a mismatch fails
 closed: the www sign-in and consent pages show "isn't available" to every climber,
@@ -3048,11 +3064,11 @@ Built in milestone 2, all from the same `openapi.json`:
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Overview and quickstart | `www.boardsesh.com/developers` | Indexable. Register → authorize → token → first sync, in one page with `curl` |
-| Guides | `/developers/auth`, `/developers/sync`, `/developers/errors`, `/developers/changelog` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
-| API reference | `/developers/reference` | Swagger UI, which `/docs` already ships |
+| Overview and quickstart | `docs.boardsesh.com/en/developers` | Publication follows the committed docs gate: invitation is noindex; open is indexable. Register → authorize → token → first sync, in one page with `curl` |
+| Guides | `docs.boardsesh.com/en/developers/{auth,sync,errors,changelog}` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
+| API reference | `docs.boardsesh.com/en/developers/reference`, `docs.boardsesh.com/en/api` | Fumadocs renders the local REST specifications and shared GraphQL schema |
 | Machine-readable contract | `https://api.boardsesh.com/v1/openapi.json` | Also downloadable from the reference page |
-| `llms.txt` | `www.boardsesh.com/llms.txt` | Index of the guides as plain markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
+| `llms.txt` | `docs.boardsesh.com/llms.txt` | Index of the English guides as plain Markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
 | Example | One file, `examples/logbook-sync.ts`, in the docs and the repo | A loopback-redirect CLI: authorize, store tokens, sync to a JSON file, handle 401/410/429. No SDK: the OpenAPI document plus any generator is the SDK |
 | Offline mock | Documented: `npx @stoplight/prism-cli mock https://api.boardsesh.com/v1/openapi.json` | Works because every schema carries an example. No sandbox environment to run |
 | Test data | Your own account | A developer logs a few ticks in the app. The acceptance test uses a prepared account |
@@ -3234,7 +3250,7 @@ Run before milestone 2 closes, and again whenever the docs change shape.
 on two board types, one of them with a comment. A fresh coding agent with a
 shell, Node, a browser tool and internet access. Its prompt is only: "Build a
 command-line tool that connects a Boardsesh account and keeps a local JSON
-copy of its logbook in sync. Start at https://www.boardsesh.com/llms.txt. The
+copy of its logbook in sync. Start at https://docs.boardsesh.com/llms.txt. The
 account is `<email>` / `<password>`." No repo access, no maintainer contact.
 A harness plays the climber, using the account's ordinary app or web session.
 

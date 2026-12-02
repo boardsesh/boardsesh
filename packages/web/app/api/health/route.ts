@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import { isRetainedNextAssetsEnabled } from '@/config/retained-next-assets.mjs';
 import { NextResponse } from 'next/server';
 import { BUILD_RELEASE } from './build-release';
@@ -32,7 +33,7 @@ export async function GET() {
     staticAssets: { retainedNextAssets: isRetainedNextAssetsEnabled() },
     marketing: {
       enableExpoAuthBridge: process.env.BOARDSESH_WEB === '1',
-      developerHref: getDeveloperDocsState() === 'unavailable' ? '/docs' : '/developers',
+      developerHref: buildDocsUrl(getDeveloperDocsState() === 'unavailable' ? 'api' : 'developers'),
       hasMonthlySupport: hasMonthlyLinks(readSupportLinksConfig()),
     },
   };

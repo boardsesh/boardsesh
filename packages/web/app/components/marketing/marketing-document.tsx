@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import AppThemeProvider from '@/app/components/providers/app-theme-provider';
@@ -59,7 +60,7 @@ export default async function MarketingDocument({ children, locale }: { children
                 {editor}
                 <CapacitorRetirementGate copy={retirementCopy}>
                   <MarketingPreviewProvider initialBrowser={classifyMarketingBrowser('')} sharedHtml>
-                    <MarketingChrome locale={locale} developerHref="/docs">
+                    <MarketingChrome locale={locale} developerHref={buildDocsUrl('api', locale)}>
                       {children}
                     </MarketingChrome>
                   </MarketingPreviewProvider>

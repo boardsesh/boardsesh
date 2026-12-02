@@ -32,7 +32,7 @@ export type BoardLightingModelInput = {
    */
   moonboardLightAdjacentHolds: Toggle | null;
   /**
-   * Opens the www help on driving the wall (`/help/board-and-bluetooth#driving`).
+   * Opens the docs help on driving the wall (`/help/board-and-bluetooth#driving`).
    * The preview-first card and the What's New spotlight both retire, so this
    * row is where the frost, the clock and Stop driving after stay explained.
    * No row without it.

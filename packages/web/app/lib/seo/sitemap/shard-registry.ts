@@ -58,8 +58,8 @@ export type SitemapShard = {
   warnWhenEmpty?: boolean;
   /**
    * How this shard's items become `<url>` entries. Defaults to `all-locales`,
-   * which is W-22's original behaviour and stays right for `static`: `/about`,
-   * `/legal` and `/docs` are genuinely translated content, so each locale is its
+   * which is W-22's original behaviour and stays right for `static`: `/about`
+   * and `/legal` are genuinely translated content, so each locale is its
    * own indexable page and belongs in the sitemap.
    *
    * `default-locale-only` is for content published in the default locale only,

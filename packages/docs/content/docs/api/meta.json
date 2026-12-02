@@ -1,0 +1,4 @@
+{
+  "title": "Public climb API reference",
+  "pages": ["index", "rest", "partner", "graphql"]
+}

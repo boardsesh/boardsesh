@@ -188,9 +188,9 @@ The first command writes, per clip:
 
 | Output | Settings |
 | --- | --- |
-| `packages/web/public/videos/help/<name>.mp4` | libx264, crf 24, preset slow, yuv420p, 30 fps, 736 px wide, `+faststart`, no audio |
-| `packages/web/public/videos/help/<name>.webm` | libvpx-vp9, crf 34, `-b:v 0`, row-mt, same scale, no audio |
-| `packages/web/public/images/help/clips/<name>.webp` | first trimmed frame (or the entry's `poster` offset) through Sharp — `height: 1600`, `quality: 87`, `effort: 6`, identical to `help:convert-shots` |
+| `packages/docs/media/videos/help/<name>.mp4` | libx264, crf 24, preset slow, yuv420p, 30 fps, 736 px wide, `+faststart`, no audio |
+| `packages/docs/media/videos/help/<name>.webm` | libvpx-vp9, crf 34, `-b:v 0`, row-mt, same scale, no audio |
+| `packages/docs/media/images/help/clips/<name>.webp` | first trimmed frame (or the entry's `poster` offset) through Sharp — `height: 1600`, `quality: 87`, `effort: 6`, identical to `help:convert-shots` |
 
 Both encodings ship because no single container plays everywhere, and the poster
 comes out of Sharp rather than ffmpeg because this ffmpeg has no libwebp encoder.
@@ -219,45 +219,46 @@ them nothing to look at while they decide. A 6-second portrait recording lands
 around 200–600 KB. Past the budget, the usual causes are a take that should have
 been trimmed, or a full-screen board render animating through the whole clip.
 
-## Using one on a page
+## Using one on a docs page
 
-```tsx
-import { HelpClip, HelpShots } from '../help-clip';
-import { HelpScreenshot } from '../help-screenshot';
+Add the components directly to the translated MDX under
+`packages/docs/content/docs/help/`:
 
-<HelpShots>
-  <HelpClip
-    name="long-press-climb-actions"
-    alt={t('help.climbActions.menu.clipAlt')}
-    caption={t('help.climbActions.menu.clipCaption')}
-  />
-  <HelpScreenshot
-    shot="climb-actions"
-    alt={t('help.climbActions.menu.shotAlt')}
-    caption={t('help.climbActions.menu.shotCaption')}
-  />
-</HelpShots>;
+```mdx
+<HelpClip
+  name="long-press-climb-actions"
+  alt="Holding a climb row"
+  caption="Hold the row and the menu opens on its own."
+  unsupported="Your browser can't play this clip."
+/>
+
+<Screenshot
+  shot="climb-actions"
+  alt="The climb actions menu"
+  caption="Choose an action for this climb."
+/>
 ```
 
-`HelpShots` is the same grid either component sits in, re-exported from
-`help-clip.tsx` so one import gives a page both. `alt` and `caption` arrive
-already resolved by the caller's `t()`, exactly like `HelpScreenshot`'s.
+`packages/docs/mdx-components.tsx` registers `HelpClip` and `Screenshot` from
+`packages/docs/components/help.tsx`, so these MDX pages need no component import.
+Write `alt`, `caption` and the required `unsupported` fallback text in each
+page's language. The copy lives beside the MDX prose in all six locales.
 
-The component autoplays muted, looping and inline — but only after the client
-has confirmed the reader has **not** asked for reduced motion. Where they have
-(or where the browser refuses the autoplay), the clip shows its poster with
-native controls and a line telling them to press play. The server renders
-neither: just the poster in its frame, which is why the caption has to say what
-the clip shows rather than rely on the motion.
+`HelpClip` renders its poster and native video controls in the first HTML.
+The reader presses Play to start it. Clips are muted, looping and inline, with
+`preload="none"`; playback does not start automatically. `alt` supplies the
+video's accessible label, and `caption` appears below it. The required
+`unsupported` text sits inside the video element for browsers without video
+support. Agent Markdown includes the poster and links to both video formats.
 
 ## Adding a clip
 
 1. Add it to `HELP_CLIPS` in `scripts/lib/help-clips.ts` — name, source stem,
    one-line description, optional trim.
-2. Add the same name to the `HelpClipName` union in
-   `packages/web/app/lib/help-clips.ts`. A browser file cannot import from
-   `scripts/`, so the union is declared twice;
-   `scripts/__tests__/help-clips.test.ts` holds the two copies together.
+2. Add the same name to `HELP_CLIPS` in `packages/docs/lib/help-media.ts`.
+   `HelpClipName` is derived from that array. The docs package does not import
+   the capture tooling; `scripts/__tests__/help-clips.test.ts` checks that every
+   capture name is available to the docs components.
 3. Have it recorded, convert, regenerate the catalog, and reference it from a
    page.
 
@@ -287,8 +288,8 @@ autoplays. These are rendered, not converted, so they stay out of the clip table
   stop each recording with SIGINT. Run `assemble` to trim the long waits into
   compact 30 fps clips; `edit.json` cuts those again for the final scenes.
 - **Render:** `vp run video:spray-walkthrough` writes the master to
-  `.boardsesh/spray-walkthrough/`, then `packages/web/public/videos/help/spray-walls-walkthrough.{mp4,webm}`
-  and the poster `packages/web/public/images/help/clips/spray-walls-walkthrough.webp`.
+  `.boardsesh/spray-walkthrough/`, then `packages/docs/media/videos/help/spray-walls-walkthrough.{mp4,webm}`
+  and the poster `packages/docs/media/images/help/clips/spray-walls-walkthrough.webp`.
   `-- --stills` writes a contact sheet of every scene; `-- --frame <n>` writes one frame.
 - **Landscape:** run `vp run video:spray-walkthrough:landscape` after the portrait
   render. It composes that checked-in MP4 with five chapter panels, writes
@@ -349,8 +350,29 @@ To reproduce:
 
 The renderer uses Sharp and ffmpeg, exports silent 15 fps MP4 and WebM versions,
 and enforces the 2 MB limit per video. Outputs are
-`spray-holds-editor{,-landscape}.{mp4,webm}` under `public/videos/help/`,
-matching posters under `public/images/help/clips/`, and three
-`spray-editor-*.webp` stills under `public/images/help/`. Raw takes remain
+`spray-holds-editor{,-landscape}.{mp4,webm}` under `packages/docs/media/videos/help/`,
+matching posters under `packages/docs/media/images/help/clips/`, and three
+`spray-editor-*.webp` stills under `packages/docs/media/images/help/`. Raw takes remain
 untracked, as with the main walkthrough. The guide's existing release gate also
 applies to this tutorial: the demonstrated editor must reach store users first.
+
+
+## Source media ownership after the docs cut-over
+
+Help-only recordings, posters and stills live under `packages/docs/media`, with
+`images/help/` and `videos/help/` below it. The static asset catalog preserves
+those logical URLs and hashes the same bytes, so moving a source does not change
+its `assets.boardsesh.com` URL or upload it again.
+
+Three shared marketing stills remain in `packages/web/public/images/help`:
+`spray-wall-photo.webp`, `logbook.webp` and `live-sessions.webp`. The shot converter
+keeps writing `logbook.webp` and `live-sessions.webp` there; the other help stills,
+clips and posters go to docs.
+`help:publish-shots` still publishes raw captures to the dev bucket for review.
+
+The cleanup PR changes explicit locale-prefixed www redirects from 307 to 308.
+Unprefixed URLs keep 307 responses, including cookie-selected languages and the
+English fallback, so later preference changes still take effect. Merge the
+cleanup only after **14 days following the www cut-over production deployment**.
+Record that deployment date in the PR, check representative paths in all six
+locales and their destination anchors, and inspect unexpected 404s before merging.

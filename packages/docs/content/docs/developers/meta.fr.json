@@ -1,0 +1,4 @@
+{
+  "title": "Présentation développeur",
+  "pages": ["index", "auth", "sync", "errors", "reference", "changelog"]
+}

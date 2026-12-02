@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Image from 'next/image';
 import Box from '@mui/material/Box';
@@ -164,7 +165,11 @@ export default async function HomePageContent({
           <WebsiteJourneyLink href="/spraywalls" event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
             {website('sprayRoute')}
           </WebsiteJourneyLink>
-          <MuiLink component={LocaleLink} href="/help/spray-walls" sx={{ ...LINK_TARGET, ml: 2 }}>
+          <MuiLink
+            component={LocaleLink}
+            href={buildDocsUrl('help/spray-walls', locale)}
+            sx={{ ...LINK_TARGET, ml: 2 }}
+          >
             {website('photoGuide')}
           </MuiLink>
         </PageSection>

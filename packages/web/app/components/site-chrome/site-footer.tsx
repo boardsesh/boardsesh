@@ -6,7 +6,7 @@ import { useVisibleBoardTypes } from '@/app/lib/boards/use-visible-board-types';
 import { getSiteFooterLabels } from './site-footer-labels';
 import SiteFooterView from './site-footer-view';
 
-export default function SiteFooter({ developerHref }: { developerHref?: '/developers' | '/docs' }) {
+export default function SiteFooter({ developerHref }: { developerHref?: string }) {
   const { t } = useTranslation('common');
   const { t: consentTranslation } = useTranslation('consent');
   const locale = useDocumentLocale();

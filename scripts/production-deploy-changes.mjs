@@ -14,6 +14,7 @@ const ALL_TARGETS = Object.freeze({
   ota: true,
   cloudflare: true,
   staticAssets: true,
+  docs: true,
 });
 const FULL_COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 
@@ -113,6 +114,7 @@ function isCloudflareAffecting(filePath) {
 
 function isStaticAssetsAffecting(filePath) {
   return (
+    (filePath.startsWith('packages/docs/media/') && /\.(?:webp|mp4|webm)$/.test(filePath)) ||
     (filePath.startsWith('packages/web/public/images/') && filePath.endsWith('.webp')) ||
     (filePath.startsWith('packages/web/public/videos/') && (filePath.endsWith('.mp4') || filePath.endsWith('.webm'))) ||
     filePath === 'packages/web/public/brand/boardsesh-mark.webp' ||
@@ -127,11 +129,43 @@ function isStaticAssetsAffecting(filePath) {
   );
 }
 
+function isDocsAffecting(filePath) {
+  return (
+    filePath.startsWith('packages/docs/') ||
+    filePath.startsWith('packages/shared/docs-links/') ||
+    filePath.startsWith('packages/shared/developer-docs/') ||
+    filePath.startsWith('packages/shared/auth-protocol/') ||
+    filePath.startsWith('packages/shared/graphql/') ||
+    filePath.startsWith('packages/shared/i18n/') ||
+    filePath.startsWith('packages/shared/velvet-tokens/') ||
+    filePath.startsWith('packages/shared/static-assets/') ||
+    filePath.startsWith('packages/shared/store-links/') ||
+    filePath.startsWith('packages/shared/web-api-docs/') ||
+    filePath.startsWith('packages/shared/public-api/') ||
+    filePath.startsWith('packages/shared-schema/') ||
+    filePath === 'packages/web/app/favicon.ico' ||
+    filePath === 'packages/web/app/icon.png' ||
+    filePath === 'packages/web/public/brand/boardsesh-mark.webp' ||
+    filePath.startsWith('packages/web/public/icons/') ||
+    filePath === 'deploy/docs-subdomain/_headers' ||
+    filePath === 'deploy/docs-subdomain/_redirects' ||
+    filePath === 'deploy/docs-subdomain/_routes.json' ||
+    filePath.startsWith('deploy/docs-subdomain/functions/') ||
+    filePath === 'pnpm-lock.yaml' ||
+    filePath === 'pnpm-workspace.yaml' ||
+    filePath === 'package.json' ||
+    filePath === 'vite.config.ts' ||
+    filePath.startsWith('patches/')
+  );
+}
+
 function isBackendAffecting(filePath) {
   return (
     // The [skip ci] changelog push lands in the next run's range after every OTA;
     // only the app reads the file, so it must not rebuild and redeploy the backend.
-    (filePath.startsWith('packages/') && filePath !== 'packages/mobile/src/data/changelog.generated.json') ||
+    (filePath.startsWith('packages/') &&
+      !filePath.startsWith('packages/docs/') &&
+      filePath !== 'packages/mobile/src/data/changelog.generated.json') ||
     filePath === 'Dockerfile.backend' ||
     filePath === 'scripts/create-service-docker-context.mjs' ||
     filePath === 'scripts/production-backend-smoke.mjs' ||
@@ -154,6 +188,8 @@ function isWebAffecting(filePath) {
   return !(
     filePath.startsWith('mobile/') ||
     filePath.startsWith('packages/mobile/') ||
+    filePath.startsWith('packages/docs/') ||
+    filePath.startsWith('deploy/docs-subdomain/') ||
     filePath.startsWith('docs/') ||
     filePath.endsWith('.md') ||
     filePath === 'scripts/production-backend-smoke.mjs' ||
@@ -172,7 +208,15 @@ function isOtaAffecting(filePath) {
 }
 
 function classifyChangedFiles(changedFiles) {
-  const targets = { web: false, backend: false, app: false, ota: false, cloudflare: false, staticAssets: false };
+  const targets = {
+    web: false,
+    backend: false,
+    app: false,
+    ota: false,
+    cloudflare: false,
+    staticAssets: false,
+    docs: false,
+  };
 
   for (const filePath of changedFiles) {
     if (isProductionDeployTestFile(filePath) || isProductionDeployWatchdogFile(filePath)) continue;
@@ -183,6 +227,7 @@ function classifyChangedFiles(changedFiles) {
     if (isOtaAffecting(filePath)) targets.ota = true;
     if (isCloudflareAffecting(filePath)) targets.cloudflare = true;
     if (isStaticAssetsAffecting(filePath)) targets.staticAssets = true;
+    if (isDocsAffecting(filePath)) targets.docs = true;
   }
 
   return targets;
@@ -317,6 +362,7 @@ function formatGitHubOutputs(result) {
     `ota=${result.ota}`,
     `cloudflare=${result.cloudflare}`,
     `static_assets=${result.staticAssets}`,
+    `docs=${result.docs}`,
     `deployment_base_sha=${result.deploymentBaseSha}`,
   ].join('\n');
 }
@@ -381,6 +427,7 @@ export {
   formatGitHubOutputs,
   isAppAffecting,
   isBackendAffecting,
+  isDocsAffecting,
   isProductionDeployControlFile,
   isProductionDeployTestFile,
   isProductionDeployWatchdogFile,

@@ -2,6 +2,7 @@ import { isRetainedNextAssetsEnabled } from './config/retained-next-assets.mjs';
 import { withSentryConfig } from '@sentry/nextjs';
 import os from 'node:os';
 import path from 'node:path';
+import { buildDocsRedirects } from './docs-redirects.mjs';
 // next.config.js
 
 /** The backend origin behind NEXT_PUBLIC_WS_URL, pointed at one of its HTTP paths. */
@@ -128,23 +129,6 @@ const BASE_REDIRECTS = [
   {
     source: '/aurora-migration',
     destination: '/bring-your-logbook#old-kilter-app',
-    permanent: true,
-  },
-  // Help pages folded into their parent guides. The destination's own `#`
-  // survives the redirect; the old pages had no ids to carry over.
-  {
-    source: '/help/climb-actions',
-    destination: '/help/finding-climbs#climb-menu',
-    permanent: true,
-  },
-  {
-    source: '/help/playlists',
-    destination: '/help/finding-climbs#playlists',
-    permanent: true,
-  },
-  {
-    source: '/help/beta-videos',
-    destination: '/help/logbook#beta-videos',
     permanent: true,
   },
   // Legacy library / profile paths.
@@ -407,6 +391,9 @@ const nextConfig = {
   // Transpile internal monorepo packages from TypeScript source
   // This eliminates the need to pre-build packages before running the web app
   transpilePackages: [
+    '@boardsesh/web-api-docs',
+    '@boardsesh/developer-docs',
+    '@boardsesh/store-links',
     '@boardsesh/auth-protocol',
     '@boardsesh/text-redaction',
     '@boardsesh/board-constants',
@@ -739,7 +726,7 @@ const nextConfig = {
     };
   },
   async redirects() {
-    return expandLocaleRedirects(BASE_REDIRECTS);
+    return [...buildDocsRedirects(), ...expandLocaleRedirects(BASE_REDIRECTS)];
   },
 };
 

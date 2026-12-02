@@ -1,0 +1,113 @@
+---
+title: "Collega un'app al diario di un climber"
+description: "Lascia che un pianificatore di allenamento, un diario o il tuo script legga le salite Boardsesh di un climber una volta che le ha approvate. Può scollegarla in qualsiasi momento."
+---
+
+
+import { API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi, verifica la tua email sviluppatore e accetta i termini per creare un’app nella console. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
+
+## Cosa può fare un'app [#capabilities]
+
+- Leggere ogni salita che il climber ha registrato, su ogni pannello, comprese quelle che tiene private su Boardsesh.
+- Scaricare tutto il diario una volta e poi chiedere solo ciò che è cambiato. Una modifica di solito compare entro un secondo.
+- Leggere il suo nome visualizzato e il suo avatar, se chiedi quello scope.
+- Il climber può scollegare la tua app in qualsiasi momento da Impostazioni, App collegate. La tua chiamata successiva fallisce e tu cancelli quello che avevi salvato.
+- La sincronizzazione completa di sessioni e allenamenti richiede sessions:read. Non include video di beta né il controllo del pannello.
+
+## Come funziona [#steps]
+
+1. Registra un'app nella console per sviluppatori e conserva il client ID.
+2. Manda il climber all'URL di autorizzazione nel browser di sistema. Accede e tocca Consenti.
+3. Scambia il codice che riceve il tuo redirect URI con un access token e un refresh token.
+4. Chiama l'endpoint dei cambiamenti senza cursore e segui ogni pagina finché hasMore è false. Quello è il diario completo.
+5. Da quel momento chiamalo con l'ultimo cursore per avere salite nuove, modificate ed eliminate.
+
+## Scope [#scopes]
+
+Chiedi il set più piccolo che ti serve. La schermata di consenso elenca ognuno in parole semplici.
+
+- `logbook:read`: Ogni salita su ogni pannello, comprese quelle che il climber tiene private.
+- `sessions:read`: Sessioni completate, note private del riepilogo, durata registrata e allenamenti completi, inclusi quelli di altre app. Richiede logbook:read.
+- `profile:read`: Nome visualizzato e avatar.
+- `offline_access`: Un refresh token, per continuare a leggere mentre il climber è assente. Da solo non apre alcun dato.
+
+## Le regole che sorprendono gli sviluppatori [#rules]
+
+- Un'app senza client secret, e ogni app nativa, mostra la schermata di consenso a ogni autorizzazione. prompt=none non restituisce mai un codice; restituisce error=consent_required. Conserva il refresh token invece di autorizzare di nuovo. Solo un'app web confidenziale con reindirizzamento https viene ricordata.
+- I redirect URI si confrontano come stringhe esatte, fino a {REDIRECT_URIS_PER_APP} per app. Usa https, un indirizzo loopback (http://127.0.0.1 o http://[::1], porta ignorata) o uno schema privato che contenga un punto. http://localhost e i caratteri jolly vengono rifiutati.
+- Aggiungere o sostituire un redirect URI chiede a ogni climber che ha approvato la tua app di approvarla di nuovo. Toglierne uno, o modificare nome e link, no. I token che hai già continuano a funzionare finché al climber non viene chiesto di nuovo.
+- Aggiungere, sostituire o togliere un redirect URI, ruotare il client secret ed eliminare un'app richiedono ciascuno un accesso negli ultimi {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minuti. Se il tuo è più vecchio, la console ti chiede di accedere di nuovo.
+- Ricevi un'email quando cambiano i redirect URI, il secret viene ruotato, un'app viene eliminata o una nuova app viene registrata sul tuo account.
+- PKCE con S256 è obbligatorio per ogni app. Invia resource=https://api.boardsesh.com/v1 quando autorizzi, scambi un codice e rinnovi. L'API rifiuta i token emessi senza.
+- Un codice dura {CODE_SECONDS} secondi e vale una volta sola. Inviarlo due volte chiude anche i token che ha emesso: riavvia l'autorizzazione invece di riprovare.
+- Un access token dura 1 ora. Un refresh token dura {REFRESH_TOKEN_DAYS} giorni e cambia a ogni uso: salva il nuovo prima di usare il nuovo access token e non rinnovare mai in parallelo per lo stesso climber.
+- Un climber che ha acceduto l'ultima volta più di 30 giorni fa, o prima dell'ultimo cambio di password, accede di nuovo prima della schermata di consenso.
+- Se un climber scollega l'app, reimposta la password o elimina l'account, l'API risponde 401 invalid_token e un rinnovo risponde invalid_grant. Mostra uno stato Ricollega Boardsesh, smetti di chiamare per quel climber e cancella quello che avevi salvato.
+
+## Una prima connessione [#requests]
+
+Apri l'URL di autorizzazione nel browser di sistema, mai in una webview incorporata. Sostituisci con il tuo client ID, redirect URI, state e codice.
+
+Manda il climber qui:
+
+<CodeSample id="authorize" title={"Richiesta di autorizzazione"} />
+
+Il tuo redirect URI riceve un codice. Scambialo:
+
+<CodeSample id="token" title={"Richiesta del token"} />
+
+<CodeSample id="tokenResponse" title={"Risposta del token"} />
+
+Un'app confidenziale, che tiene un client secret sul proprio server, invia anche client_secret nel corpo (client_secret_post) o come HTTP Basic (client_secret_basic), a seconda di quello che ha registrato. Un'app pubblica invia solo client_id.
+
+Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni risposta. Sincronizza quando il climber apre la tua app e, in background, al massimo ogni 15 minuti per climber.
+
+<CodeSample id="sync" title={"Richiesta e risposta dei cambiamenti del diario"} />
+
+## Limiti [#limits]
+
+- API: {API_PER_CLIMBER} richieste al minuto per climber e {new Intl.NumberFormat('it').format(API_PER_APP)} al minuto per app.
+- Endpoint dei token: {REFRESH_PER_CLIMBER} rinnovi al minuto per climber, e {TOKEN_EXCHANGE_PER_APP_AND_IP} scambi di codice o revoche al minuto per app e per IP del client.
+- Avviare un download completo: 2 al minuto per climber. Un 503 con Retry-After su un download significa aspettare almeno quel tempo.
+- limit va da 1 a 200 e vale 100 per default. Una pagina può essere vuota e avere comunque hasMore: true.
+- I cambiamenti restano per 90 giorni. Un cursore più vecchio risponde 410 cursor_expired; avvia un download completo senza cursore.
+- Un corpo della richiesta oltre 64 KB risponde 413.
+- Accesso anticipato: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore.
+- Ogni risposta porta Boardsesh-Request-Id e gli header RateLimit. Un 429 porta Retry-After in secondi.
+
+## Errori [#errors]
+
+Gli errori sono JSON con error, message e requestId. Decidi prima dallo stato HTTP; possono comparire codici nuovi.
+
+- `401 invalid_token`: L'access token è scaduto o è stato revocato. Rinnova una volta e riprova. Se il rinnovo fallisce, chiedi al climber di ricollegarsi.
+- `403 insufficient_scope`: Il token non ha lo scope che questa chiamata richiede.
+- `410 cursor_expired`: Il cursore è troppo vecchio o non più valido. Avvia un download completo senza cursore.
+- `429 rate_limited`: Hai superato un limite. Aspetta i secondi indicati da Retry-After.
+- `503`: Boardsesh è occupato o ha messo in pausa l'accesso delle app per un momento. Aspetta Retry-After e riprova. Non significa mai che il climber si è scollegato.
+
+## Versioni [#versions]
+
+La versione sta nel percorso, /v1. Nuovi campi, route, scope e valori di enumerazione arrivano su v1 senza preavviso: leggi ciò che conosci e ignora il resto. Rimuovere o rinominare un campo diventa v2, e v1 resta attiva per almeno sei mesi con un header Sunset su ogni risposta.
+
+La descrizione OpenAPI 3.1 di ogni route:
+
+<a href={OPENAPI_URL}>{OPENAPI_URL}</a>
+
+## Continua a leggere [#related]
+
+- [Collega un account con OAuth](/it/developers/auth)
+- [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Gestisci errori e limiti dell’API](/it/developers/errors)
+- [Riferimento API Boardsesh per le app](/it/developers/reference)
+- [Cronologia API Boardsesh](/it/developers/changelog)
+- [L'API pubblica di lettura di blocchi e gradi](/it/api)
+- [Come Boardsesh tratta i tuoi dati](https://www.boardsesh.com/it/privacy)
+- [Termini e uso dei marchi](https://www.boardsesh.com/it/legal)
+- [Scrivi al team Boardsesh](https://www.boardsesh.com/it/support)
+
+<a href={EXAMPLE_URL}>Scarica l’esempio di sincronizzazione</a>

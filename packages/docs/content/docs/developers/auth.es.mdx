@@ -1,0 +1,49 @@
+---
+title: "Conecta a un escalador con OAuth"
+description: "Registra una aplicación, autoriza con PKCE y guarda las credenciales rotadas de forma segura."
+---
+
+
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"El registro es por invitación. Escribe a support@boardsesh.com para solicitar acceso."} />
+
+[Leer en Markdown](/developers/auth.md)
+
+## Registra tu aplicación [#registration]
+
+Inicia sesión en /developers/apps y verifica tu correo de desarrollador. Usa una aplicación pública nativa para herramientas de terminal, móviles o escritorio; pública web para el navegador; confidencial cuando tu servidor intercambia el código. Guarda el secreto solo en ese servidor.
+
+Registra la URI de retorno exacta. Las aplicaciones nativas admiten http://127.0.0.1:8765/oauth/boardsesh y http://[::1]:8765/oauth/boardsesh; el puerto de bucle local no se compara. Se permiten https y esquemas privados con un punto. Se rechazan localhost, comodines, fragmentos y los dominios y esquemas de Boardsesh. Máximo: {new Intl.NumberFormat('es').format(APPS_PER_DEVELOPER)} aplicaciones por cuenta y {new Intl.NumberFormat('es').format(REDIRECT_URIS_PER_APP)} retornos por aplicación. Límites iniciales: {new Intl.NumberFormat('es').format(EARLY_ACCESS_LIVE_CLIMBERS)} escaladores conectados y {new Intl.NumberFormat('es').format(EARLY_ACCESS_NEW_PER_DAY)} conexiones nuevas en 24 horas. Para ampliarlos, escribe a support@boardsesh.com.
+
+## Autoriza en el navegador del sistema [#authorize]
+
+Descubre los endpoints en https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. El emisor es https://api.boardsesh.com/api/auth y el recurso es exactamente https://api.boardsesh.com/v1. Incluye resource al autorizar, intercambiar y renovar.
+
+Genera un verificador PKCE aleatorio, su desafío S256 y al menos 128 bits aleatorios para state. Solicita logbook:read y offline_access; añade profile:read solo para el nombre y avatar. Abre la autorización en el navegador del sistema. Comprueba state e iss antes del intercambio. Los códigos duran {new Intl.NumberFormat('es').format(CODE_SECONDS)} segundos y se usan una vez. Si no conoces el resultado del intercambio, reinicia la autorización.
+
+<CodeSample id="authAuthorize" title={"Autoriza en el navegador del sistema"} />
+
+## Guarda cada token rotado antes de usarlo [#credentials]
+
+Los tokens de acceso duran {ACCESS_TOKEN_SECONDS / 3600} hora; los de renovación, {new Intl.NumberFormat('es').format(REFRESH_TOKEN_DAYS)} días. Cada renovación sustituye el token anterior. Serializa las renovaciones por escalador y guarda el nuevo par de forma duradera antes de usarlo. Reutilizar un token consumido invalida su familia. Si falla la red y no conoces el resultado de la renovación, vuelve a conectar; no repitas ese token.
+
+Ante un 401, renueva una vez y repite la petición. invalid_grant requiere volver a conectar y dejar de usar esa credencial. Conserva el método registrado: none, client_secret_post o client_secret_basic. CORS admite los orígenes https de retorno registrados. No guardes credenciales en las preferencias del navegador.
+
+## Desconecta la conexión completa [#disconnect]
+
+DELETE /v1/connection no necesita otro alcance. Un 204 confirma la desconexión: elimina las credenciales y la copia del escalador, salvo que te haya pedido conservarla. Un 401 no confirma un DELETE anterior. Renueva una vez y repite; si las credenciales ya no sirven, pide que compruebe Aplicaciones conectadas en Boardsesh. Revocar un token OAuth no desconecta todas las familias. Cambiar la contraseña o eliminar la cuenta también desconecta aplicaciones.
+
+## Sigue leyendo [#related]
+
+<a href={OPENAPI_URL}>Descargar OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Descargar el ejemplo de sincronización</a>
+
+- [Mantén sincronizado el diario completo](/es/developers/sync)
+- [Gestiona errores y límites de la API](/es/developers/errors)
+- [Referencia de la API para aplicaciones](/es/developers/reference)
+- [Historial de la API de Boardsesh](/es/developers/changelog)
+- [Resumen para desarrolladores](/es/developers)

@@ -1,0 +1,43 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Agent documents are English-only twins of their canonical HTML pages.
+
+/developers/auth.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/auth>; rel="canonical"
+
+/developers/sync.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/sync>; rel="canonical"
+
+/developers/errors.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/errors>; rel="canonical"
+
+/developers/reference.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/reference>; rel="canonical"
+
+/developers/changelog.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/changelog>; rel="canonical"
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en>; rel="canonical"
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en>; rel="canonical"
