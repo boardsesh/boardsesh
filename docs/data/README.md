@@ -43,6 +43,7 @@ a production rollout or a physical-device result.
 | [Offline sync architecture](offline-sync.md) | `offline-sync.md` |
 | [Playlist grade summaries](playlist-grade-summaries.md) | `playlist-grade-summaries.md` |
 | [Boardsesh-made cohort playlists](cohort-playlists.md) | `cohort-playlists.md` |
+| [New benchmarks ledger](new-benchmarks.md) | `new-benchmarks.md` |
 | [Similar climbs: the materialised neighbour index](similar-climbs.md) | `similar-climbs.md` |
 | [SQLite locks across runtime reloads](sqlite-runtime-reload.md) | `sqlite-runtime-reload.md` |
 | [Deletion sync cutoff (historical)](sync-deletions-cutoff.md) | `sync-deletions-cutoff.md` |
