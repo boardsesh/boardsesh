@@ -45,6 +45,17 @@ The board most specs land on:
 | `i18n-locale-routing.spec.ts`, `i18n-locale-navigation.spec.ts` | English and Spanish locale catalogs present (covered by the in-repo `packages/shared/i18n/locales/` checked into git).                                                                                                                                                                                                  | ✅     |
 | `expo-web/smoke.spec.ts`                                        | Test user contract, plus at least one board under "Your boards" in the board sheet whose climb list is not empty. The swipe-driving test needs a Kilter board named `Dyno Den` with LEDs and three listed, single-frame climbs with distinct LED packets in its first search page. The canonical-URL tests additionally need a board named "Dyno Den" and ≥1 listed, non-draft Kilter layout-1 climb with stats at 40° that fits size 10 and sets 1,20 — looked up at run time (lowest uuid wins), so no uuid is pinned. | ✅     |
 
+## Production streaming guard fixture
+
+`climb-streaming.spec.ts` runs only through the isolated production public-page
+harness. Its read-only exporter requires at least one active, public, listed
+Kilter board with layout 1, size 10, no gym, and a linked climb at 40 degrees.
+It reads up to twelve matching named boards from the seeded database and fails
+explicitly when none exposes a climb; it does not create or repair seed data.
+The tuple route uses the default test board above. This named-board assumption
+has not yet been verified against the currently pinned image by a production
+harness run; passing component/relay tests does not establish it.
+
 ## Updating the contract
 
 When adding a new spec:
