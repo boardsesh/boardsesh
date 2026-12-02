@@ -2894,9 +2894,9 @@ before milestone 2 opens registration, against the read replica numbers in
   Cloudflare rule reads the same constants. Its host list is `www` and `ws`, so
   it needs `api.boardsesh.com` only if that host ever joins the default-deny.
 - `boardsesh:partner-api-flood` rate-limits the whole `api.boardsesh.com` host
-  at 15,000 requests a minute per address, with Cloudflare's Worker egress
-  address exempt. It needs the Pro plan and is held back until
-  `CLOUDFLARE_ZONE_PLAN` says so
+  at 15,000 requests a minute per address. It needs the Pro plan and is held
+  back until `CLOUDFLARE_ZONE_PLAN` says so. Workers are not exempt by address:
+  a Worker-hosted partner is exempted by its zone once listed
   ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)).
 - Milestone 0 exempts `/developers/`, `/auth/login` and `/oauth/` on `www`,
   and milestone 2 adds `/llms.txt`. Coding agents fetch docs with `curl`,
@@ -3157,12 +3157,12 @@ is superseded by this proof.
 `/v1` concurrency routing (#7404), both in the fast-path stack: every
 Worker-hosted partner reaches us from one `CF-Connecting-IP`, and without them
 they would share one bucket. The edge flood rule for `api.boardsesh.com`
-(15,000 requests a minute per address, Worker egress exempt) is declared in
-`infra/cloudflare/config.ts` and goes live once the zone is on Cloudflare Pro;
+(15,000 requests a minute per address) is declared in
+`infra/cloudflare/config.ts` and held back until the zone is on Cloudflare Pro;
 the Free plan has no rule slot left for it
-([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)). Many
-separate /48s each sending a little can still fill the shared `/v1` lane; no
-per-address rule catches that. Then add
+([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)). It is
+not a gate for any stage. Many separate /48s each sending a little can still
+fill the shared `/v1` lane; no per-address rule catches that. Then add
 the two developers' user ids to the `developer-console` flag (one PostHog edit,
 nothing to deploy), send them [partner-api.md](partner-api.md), ask them
 to connect only their own accounts, and turn every question into a doc fix.

@@ -63,12 +63,14 @@ import type {
   R2Cors,
   R2LifecycleRule,
   SslMode,
+  ZonePlan,
 } from '../infra/cloudflare/config';
 import {
   MANAGED_RULE_PHASES,
   R2LifecyclePolicyBlockedError,
   buildPlan,
   checkZonePlan,
+  ruleQuotaProblems,
   diffR2Bucket,
   r2CorsHasUnmanagedRules,
   r2CorsMatches,
@@ -774,8 +776,15 @@ function printTokenScopes(): void {
  * assert which requests it actually makes — the apply loop routes every rule
  * phase through one branch, and "the loop quietly skipped a phase" is a bug no
  * amount of pure-function testing can see.
+ *
+ * `declaredZonePlan` exists for that test too: the only way to see the
+ * "declared plan dearer than the zone's" stop end to end while the real
+ * constant is the cheapest plan.
  */
-export async function runCloudflareApply(argv: string[] = process.argv.slice(2)): Promise<number> {
+export async function runCloudflareApply(
+  argv: string[] = process.argv.slice(2),
+  declaredZonePlan: ZonePlan = CLOUDFLARE_ZONE_PLAN,
+): Promise<number> {
   const options = parseArgs(argv);
 
   if (options.help) {
@@ -808,7 +817,7 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   const zoneId = await resolveZoneId(token, desired.zoneName);
   // Before any other read or write: a zone on a cheaper plan than the config
   // declares would refuse a phase write halfway through the apply.
-  const zonePlan = checkZonePlan(CLOUDFLARE_ZONE_PLAN, await fetchZonePlanId(token, zoneId), withheldCloudflareRules);
+  const zonePlan = checkZonePlan(declaredZonePlan, await fetchZonePlanId(token, zoneId), withheldCloudflareRules);
   if (zonePlan.level === 'error') throw new Error(zonePlan.lines.join('\n'));
   for (const line of zonePlan.lines) {
     if (zonePlan.level === 'warn') console.warn(line);
@@ -816,6 +825,11 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   }
 
   const live = await fetchLiveState(token, zoneId, desired.dnsRecords);
+  // Rules added in the dashboard count against the same quota as ours. A phase
+  // write over the quota is refused, and phases are written one at a time, so
+  // check every capped phase before the first write rather than fail halfway.
+  const quotaProblems = ruleQuotaProblems(desired, live, zonePlan.effectivePlan);
+  if (quotaProblems.length > 0) throw new Error(quotaProblems.join('\n'));
   const pendingOptionalPhases = new Set(
     [...(live.unavailableRulePhases ?? [])].map((resource) => resolveRulePhase(resource).phase),
   );
