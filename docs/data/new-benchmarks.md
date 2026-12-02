@@ -180,6 +180,15 @@ generated playlists (`generatedPlaylistsForBoardCondition`) matches the
 board's cohort keys and its `new-benchmarks:{board}:{layout}:{angle}` key, so
 the two kinds sit side by side.
 
+Discover sizes the card to the viewer's board too.
+`newBenchmarksClimbFitsBoardCondition` counts a new-benchmarks playlist's
+climb only when it fits the board's size (the same
+`playlistBoardScopeConditions` rule), so the card's climb count and the
+`minClimbs` / `maxClimbs` band read the trimmed list, and a card with no climb
+that fits the size is not shown. Discover's input carries no hold sets, so sets
+still trim only when the playlist is opened, and the grade band stays the
+whole layout's.
+
 ## Production rollout
 
 Migration `0354_new_benchmark_marks` also adds

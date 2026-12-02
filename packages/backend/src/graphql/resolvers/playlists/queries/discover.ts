@@ -1,4 +1,4 @@
-import { eq, and, or, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte, type SQL } from 'drizzle-orm';
+import { eq, and, or, ne, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte, type SQL } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -6,7 +6,11 @@ import { validateInput } from '../../shared/helpers';
 import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '../../../../validation/schemas';
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
-import { contentVisibilityCondition, newBenchmarksPlaylistKey } from '@boardsesh/db/queries';
+import {
+  contentVisibilityCondition,
+  newBenchmarksPlaylistKey,
+  playlistBoardScopeConditions,
+} from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
@@ -28,6 +32,34 @@ export function generatedPlaylistsForBoardCondition(board: {
   return or(
     sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${boardType}:${layoutId}:${sizeId}:${angle}:%`}`,
     eq(dbSchema.playlists.generatedRecommendation, newBenchmarksPlaylistKey(boardType, layoutId, angle)),
+  )!;
+}
+
+/**
+ * Per `playlist_climbs` row, for a query that joins it: a row of the board's
+ * new-benchmarks playlist counts only when its climb fits the board's size
+ * (`playlistBoardScopeConditions`, the rule the playlist itself applies when
+ * opened). Rows of every other playlist pass. So Discover's climb count and its
+ * `minClimbs` / `maxClimbs` band read the trimmed list, and a new-benchmarks
+ * playlist with no climb that fits the size drops out instead of opening empty.
+ * Hold sets are not in Discover's input, so they still trim only on open.
+ */
+export function newBenchmarksClimbFitsBoardCondition(board: {
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+  angle: number;
+}): SQL {
+  const { boardType, layoutId, sizeId, angle } = board;
+  return or(
+    ne(dbSchema.playlists.generatedRecommendation, newBenchmarksPlaylistKey(boardType, layoutId, angle)),
+    // A bare EXISTS fragment rather than db.select(): a WHERE helper should
+    // compose SQL, not start a query on the client.
+    sql`EXISTS (SELECT 1 FROM ${dbSchema.boardClimbs} WHERE ${and(
+      eq(dbSchema.boardClimbs.uuid, dbSchema.playlistClimbs.climbUuid),
+      eq(dbSchema.boardClimbs.boardType, boardType),
+      ...playlistBoardScopeConditions({ boardName: boardType, layoutId, sizeId, setIds: [] }),
+    )})`,
   )!;
 }
 
@@ -229,14 +261,8 @@ export const discoverPlaylists = async (
     input.sizeId != null &&
     input.angle != null
   ) {
-    conditions.push(
-      generatedPlaylistsForBoardCondition({
-        boardType: input.boardType,
-        layoutId: input.layoutId,
-        sizeId: input.sizeId,
-        angle: input.angle,
-      }),
-    );
+    const board = { boardType: input.boardType, layoutId: input.layoutId, sizeId: input.sizeId, angle: input.angle };
+    conditions.push(generatedPlaylistsForBoardCondition(board), newBenchmarksClimbFitsBoardCondition(board));
   }
 
   const whereClause = and(
