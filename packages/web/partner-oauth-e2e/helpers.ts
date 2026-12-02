@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import { CONSENT_COOKIE_NAME, CONSENT_VERSION, serializeConsentCookieValue } from '@boardsesh/consent';
 import { GRAPHQL_URL, WWW_ORIGIN, type PartnerOAuthStack, type SeededAccount } from './stack';
 
@@ -65,7 +65,10 @@ export async function graphqlFromWww(page: Page, token: string, query: string, v
       });
       return {
         status: response.status,
-        body: (await response.json()) as { data?: Record<string, unknown>; errors?: Array<{ message: string }> },
+        body: (await response.json()) as {
+          data?: Record<string, unknown> | null;
+          errors?: Array<{ message: string; extensions?: Record<string, unknown> }>;
+        },
       };
     },
     { url: GRAPHQL_URL, bearer: token, document: query, input: variables },
@@ -98,6 +101,61 @@ export async function signInOnLoginPage(page: Page, account: SeededAccount): Pro
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(`${WWW_ORIGIN}/oauth/consent`);
+}
+
+/**
+ * The climber's side of an app's authorization request: the www sign-in page,
+ * then back through authorize onto the consent screen for `appName`. Resolves
+ * with the consent screen showing; the caller checks what it lists and presses Allow.
+ */
+export async function signInToConsent(
+  page: Page,
+  authorizeUrl: string,
+  account: SeededAccount,
+  appName: string,
+): Promise<void> {
+  await visitWithSignInReady(page, authorizeUrl);
+  await page.waitForURL((url) => url.origin === WWW_ORIGIN && url.pathname === '/oauth/sign-in');
+  await expect(page.getByRole('heading', { name: 'Sign in to connect an app' })).toBeVisible();
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // Back through authorize, now with a fresh www session, onto the consent screen.
+  await page.waitForURL((url) => url.origin === WWW_ORIGIN && url.pathname === '/oauth/consent', {
+    timeout: 60_000,
+  });
+  await expect(page.getByRole('heading', { name: `Connect ${appName} to your Boardsesh account?` })).toBeVisible();
+}
+
+/**
+ * Connected apps on www `/settings`: open the app's detail, run `inspect` on it,
+ * press Disconnect and confirm. Checks the `disconnectApp` mutation went out
+ * with the climber's own session and the app left the list.
+ */
+export async function disconnectInConnectedApps(
+  page: Page,
+  appName: string,
+  inspect: (detail: Locator) => Promise<void> = async () => undefined,
+): Promise<void> {
+  await page.goto(`${WWW_ORIGIN}/settings`);
+  const connectedApps = page.getByRole('region', { name: 'Connected apps' });
+  // The row the www settings page shows for this app; it opens the app's detail.
+  await connectedApps.getByRole('button', { name: new RegExp(appName) }).click();
+  const detail = page.getByRole('dialog', { name: appName });
+  await expect(detail.getByRole('heading', { name: `What ${appName} can do`, exact: true })).toBeVisible();
+  await inspect(detail);
+  await detail.getByRole('button', { name: `Disconnect ${appName}` }).click();
+  // Through the console's `disconnectApp` mutation, with the climber's own session.
+  const disconnectRequest = page.waitForRequest(
+    (request) => request.url() === GRAPHQL_URL && (request.postData() ?? '').includes('disconnectApp'),
+  );
+  const confirm = page.getByRole('dialog', { name: `Disconnect ${appName}?` });
+  await confirm.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  const disconnectResponse = await (await disconnectRequest).response();
+  expect(disconnectResponse?.status()).toBe(200);
+  expect(await disconnectResponse?.json()).toEqual({ data: { disconnectApp: true } });
+  await expect(page.getByText(`${appName} disconnected`)).toBeVisible();
+  await expect(connectedApps.getByRole('button', { name: new RegExp(appName) })).toHaveCount(0);
 }
 
 /** The app's loopback redirect: a one-shot local server, as a CLI tool would run. */

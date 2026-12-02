@@ -1823,10 +1823,13 @@ export default defineConfig({
       },
       // Partner OAuth journey (#6981 F18): starts its own backend and www with
       // partner OAuth on, behind a local edge that answers as the production
-      // hosts, and drives register → consent → sync → disconnect in Chromium and WebKit.
+      // hosts, and drives register → consent → sync → disconnect in Chromium and WebKit
+      // with PARTNER_OAUTH_MODE=allowlist; then a second stack with `open` drives
+      // email proof → console registration → consent → disconnect in Chromium.
       // See docs/integrations/integration-platform.md, "End-to-end journey".
       'test:e2e:partner-oauth': {
-        command: 'cd packages/web && vp exec playwright test --config=playwright.partner-oauth.config.ts',
+        command:
+          'cd packages/web && vp exec playwright test --config=playwright.partner-oauth.config.ts && vp exec playwright test --config=playwright.partner-oauth-open.config.ts',
         dependsOn: ['db:up'],
         cache: false,
       },

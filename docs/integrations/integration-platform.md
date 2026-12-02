@@ -1265,8 +1265,11 @@ Chromium and desktop WebKit.
 
 #### End-to-end journey
 
-`packages/web/partner-oauth-e2e/` (#6981 F18) runs seven journeys in each of
-Chromium and desktop WebKit, on the real www pages and the real backend. The
+`packages/web/partner-oauth-e2e/` (#6981 F18) runs in two passes, one per
+`PARTNER_OAUTH_MODE`, each with its own backend and www (a server reads its mode
+once, at startup). The `allowlist` pass, production's mode today, runs seven
+journeys in each of Chromium and desktop WebKit; the `open` pass runs one more
+in Chromium (below). Both run on the real www pages and the real backend. The
 original public native app journey exercises the logbook and Connected apps UI:
 
 1. A developer signs in on www and registers a public native app with a loopback
@@ -1288,11 +1291,40 @@ original public native app journey exercises the logbook and Connected apps UI:
    mutation with their own session. The app's next call gets `401 invalid_token`
    and its refresh `invalid_grant`.
 
+The `open` pass (`playwright.partner-oauth-open.config.ts`,
+`open-registration.spec.ts`) starts both servers with `PARTNER_OAUTH_MODE=open`
+and `FEATURE_FLAG_OVERRIDES=developer-console=false`, so any page or operation
+that still asked the flag would refuse. Its developer is a fresh account nobody
+invited, with the legacy `emailVerified` stamp set:
+
+1. `/developers/terms` and `/developers/apps` render for them. The console shows
+   the email-proof panel with their address and no registration button.
+2. `createOAuthClient`, sent straight from the page, answers `FORBIDDEN` with
+   reason `EMAIL_NOT_VERIFIED`: before the proof email is requested, and again
+   after it is requested but not confirmed.
+3. "Send confirmation email" goes through the backend's own mail transport to a
+   local SMTP server (`mail-sink.ts`, on 127.0.0.1, no TLS or AUTH offered). The
+   spec reads the message's text part, as the developer would, and finds one
+   link: `https://www.boardsesh.com/developers/apps/verify-email#token=` and a
+   43-character token.
+4. The climber, signed in in another browser, opens that link and presses
+   Confirm: refused, "belongs to another account". The developer opens it, the
+   page drops the token from the address bar, and Confirm verifies.
+5. The developer registers a public native app through the console form (type,
+   client type, redirect URI, terms checkbox) against the shipped terms version.
+   The reply has no secret, and the secret dialog says why.
+6. The climber connects the app on `/oauth/sign-in` and the consent screen, the
+   app exchanges its code with PKCE and reads `/v1/me`, and the climber
+   disconnects it in Connected apps. The app's next call gets
+   `401 invalid_token`.
+
 CI runs it in `.github/workflows/partner-oauth-e2e.yml`: nightly at 16:47 UTC
 (a red nightly posts to the Discord deploy channel), on a manual dispatch, and on
-a pull request only when partner OAuth code or this spec changes. The report and,
-on failure, the server logs are uploaded as artifacts. It covers the public
-native app journey plus six qualification cases in each engine:
+a pull request only when partner OAuth code or this spec changes. One task,
+`vp run test:e2e:partner-oauth`, runs the `allowlist` pass and then, if it
+passed, the `open` pass. Both reports and, on failure, both passes' server logs
+are uploaded as artifacts. The `allowlist` pass covers the public native app
+journey plus six qualification cases in each engine:
 
 - With the climber's real browser scripts held, sign-in has disabled controls
   and no native form owner. Physical click/typing/Enter and a programmatic
@@ -1333,17 +1365,31 @@ projects, assertions, retries and timeouts matched CI. The disposable local
 Postgres fixture had all 328 migrations, with its own Redis and no live partner
 or production calls. This is desktop engine evidence, not real iOS Safari.
 
+A local run on 2026-12-02 (macOS, `vp run test:e2e:partner-oauth`, the shared
+dev database, warm `next dev` caches) passed the `allowlist` pass 14/14 in 1.3
+minutes and the `open` pass 1/1 in 26 seconds, its own stack start included.
+
 Run it with `vp run db:up` once, then `vp run test:e2e:partner-oauth`, with both
 Playwright browsers installed. The first run waits for `next dev` to compile the
-pages. It writes 28 accounts (one developer/climber pair per scenario and engine) with
-`partner-e2e-` ids and
-`@example.invalid` emails to the dev database and deletes them at the end
-(`PARTNER_OAUTH_E2E_KEEP_DATA=1` keeps them). Server logs land in
-`packages/web/test-results/partner-oauth/`.
+pages. It writes 30 accounts (one developer/climber pair per scenario and engine:
+28 in the `allowlist` pass, 2 in the `open` pass) with `partner-e2e-` ids and
+`@example.invalid` emails to the dev database and deletes them at the end of
+each pass (`PARTNER_OAUTH_E2E_KEEP_DATA=1` keeps them). The `open` pass's
+developer gets `@partner-e2e.test` instead, because the backend refuses to mail
+`.invalid`; `.test` is reserved and resolves nowhere, and the only SMTP server
+that pass's backend knows is the local sink. Server logs land in
+`packages/web/test-results/partner-oauth/` and
+`packages/web/test-results/partner-oauth-open/`. To run one pass, call
+`vp exec playwright test --config=playwright.partner-oauth.config.ts` (or
+`-open.config.ts`) from `packages/web`.
 
-How it fits together. The global setup starts `packages/backend/src/index.ts` and
-`next dev`, both with `PARTNER_OAUTH_MODE=allowlist` and one shared
-`NEXTAUTH_SECRET`, and gives www `NEXTAUTH_URL=https://www.boardsesh.com`, so
+How it fits together. The global setup reads the pass's mode from its config's
+`metadata.partnerOAuthMode` and starts `packages/backend/src/index.ts` and
+`next dev`, both with that `PARTNER_OAUTH_MODE` and one shared
+`NEXTAUTH_SECRET`. In `allowlist` the backend's `FEATURE_FLAG_OVERRIDES` invites
+every account; in `open` both servers get `developer-console=false`, the backend
+publishes the shipped developer terms version (the console form sends it), and
+its `SMTP_*` point at `mail-sink.ts`. Each pass gives www `NEXTAUTH_URL=https://www.boardsesh.com`, so
 NextAuth writes the production cookie: `__Secure-next-auth.session-token` on
 `.boardsesh.com`. The consent page calls `https://api.boardsesh.com` and needs the
 exact origin `https://www.boardsesh.com`, so the browser has to be on the
@@ -1402,9 +1448,18 @@ What it does not prove:
   replay, stale sessions and concurrent revocation are covered by the launch
   suite rather than repeated in these browser cases.
 - A production build, Cloudflare/Railway ingress, real iOS Safari or Android
-  Chrome, Google/Apple sign-in, operating-system private-scheme launch or the
-  developer console's registration screens. Registration uses its real GraphQL
-  mutation; these are password-based fixture accounts.
+  Chrome, Google/Apple sign-in or operating-system private-scheme launch. These
+  are password-based fixture accounts.
+- Most of the developer console. The `open` pass drives the email-proof panel,
+  the verify page and the create form for one public native app. Edit, rotate,
+  delete, confidential apps, the sign-in-again prompt and the `allowlist`
+  console states (invite-only, invite check failed) run only in the web unit
+  tests; the `allowlist` pass registers through the GraphQL mutation.
+- The `open` path in WebKit, or proof email delivery through the production SMTP
+  provider and a real inbox: the sink proves what the backend sends, not that it
+  arrives. The verify page for a signed-out visitor (sign in in a new tab, then
+  confirm), a resend, an expired or replaced link, and a proof lost to an email
+  change are covered by backend and web unit tests only.
 - Partner launch approval or a later production rollout stage. The manual
   mobile-browser consent matrix and operational evidence remain launch gates.
 
@@ -2961,7 +3016,7 @@ trigger calls, in READ COMMITTED. Details are in
 | Gate | What | Where |
 | --- | --- | --- |
 | 1 | Every credential path ends connections | `auth/partner/__tests__/partner-revocation.test.ts` (one test per row of the revocation table); the launch suite's "the revocation table" and "races" |
-| 2 | The pinned provider, two instances, real Postgres and Redis, end to end | `__tests__/partner-launch-suite.test.ts` (the backend); `vp run test:e2e:partner-oauth` ([End-to-end journey](#end-to-end-journey): www and the backend in Chromium) |
+| 2 | The pinned provider, two instances, real Postgres and Redis, end to end | `__tests__/partner-launch-suite.test.ts` (the backend); `vp run test:e2e:partner-oauth` ([End-to-end journey](#end-to-end-journey): www and the backend in Chromium and WebKit with `allowlist`, and in Chromium with `open`) |
 | 3 | Independent security review | Agents that did not write the code, before stage A and again before stage D. Not a test |
 | 4 | AASA live for 7 days; `api.boardsesh.com/health` through Cloudflare | `app/lib/__tests__/apple-app-site-association.test.ts` for the file; the 7 days and the `curl` are manual |
 | 5 | Consent in iOS Safari and Android Chrome, signed in and out, Apple, Google and password accounts | Manual, stage A step 3 |

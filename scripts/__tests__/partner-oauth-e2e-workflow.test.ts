@@ -36,15 +36,18 @@ describe('partner-oauth-e2e.yml', () => {
       'packages/backend/src/handlers/partner-*.ts',
       'packages/backend/src/handlers/public-api/**',
       'packages/backend/src/graphql/resolvers/oauth-clients/**',
+      'packages/backend/src/email/partner-developer-email.ts',
       'packages/db/src/schema/auth/partner-oauth.ts',
       'packages/db/drizzle/*partner*',
       'packages/web/app/oauth/**',
       'packages/web/app/developers/**',
+      'packages/web/app/(site)/developers/**',
       'packages/web/app/lib/partner-oauth/**',
       'packages/web/app/components/account/connected-apps-section.tsx',
       'packages/shared/auth-protocol/src/partner-oauth*',
       'packages/web/partner-oauth-e2e/**',
       'packages/web/playwright.partner-oauth.config.ts',
+      'packages/web/playwright.partner-oauth-open.config.ts',
       '.github/workflows/partner-oauth-e2e.yml',
     ]);
   });

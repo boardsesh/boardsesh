@@ -22,6 +22,15 @@ export const WS_HOST = 'ws.boardsesh.com';
 export const PUBLIC_APP_HOST = 'public.partner.test';
 export const CONFIDENTIAL_APP_HOST = 'confidential.partner.test';
 export const UNREGISTERED_APP_HOST = 'unregistered.partner.test';
+/**
+ * The `PARTNER_OAUTH_MODE` a run starts both servers with, from its Playwright
+ * config's `metadata.partnerOAuthMode`. One mode per run: each server reads its
+ * mode once, at startup.
+ */
+export const PARTNER_OAUTH_E2E_MODES = ['allowlist', 'open'] as const;
+export type PartnerOAuthE2EMode = (typeof PARTNER_OAUTH_E2E_MODES)[number];
+
+/** The `allowlist` run's scenarios: production's mode today. */
 export const PARTNER_SCENARIOS = [
   'public-web',
   'confidential-web',
@@ -31,7 +40,13 @@ export const PARTNER_SCENARIOS = [
   'hydration',
   'journey',
 ] as const;
-export type PartnerScenario = (typeof PARTNER_SCENARIOS)[number];
+/** The `open` run's scenarios: public self-service behind the developer email proof. */
+export const OPEN_SCENARIOS = ['open-registration'] as const;
+export const SCENARIOS_BY_MODE: Record<PartnerOAuthE2EMode, readonly PartnerScenario[]> = {
+  allowlist: PARTNER_SCENARIOS,
+  open: OPEN_SCENARIOS,
+};
+export type PartnerScenario = (typeof PARTNER_SCENARIOS)[number] | (typeof OPEN_SCENARIOS)[number];
 export const PARTNER_TEST_HOSTS = [PUBLIC_APP_HOST, CONFIDENTIAL_APP_HOST, UNREGISTERED_APP_HOST] as const;
 export const PUBLIC_APP_ORIGIN = `https://${PUBLIC_APP_HOST}`;
 export const CONFIDENTIAL_APP_ORIGIN = `https://${CONFIDENTIAL_APP_HOST}`;
@@ -56,6 +71,8 @@ export interface PartnerOAuthStack {
   appEdgePort: number;
   /** The edge's self-signed certificate, which the app's server trusts. */
   certificatePem: string;
+  /** Where `mail-sink.ts` keeps the backend's email, in the `open` run; null in `allowlist`, which sends none. */
+  mailDirectory: string | null;
   developer: SeededAccount;
   climber: SeededAccount;
   /** A listed Kilter climb from the dev database, for the tick the climber logs. */

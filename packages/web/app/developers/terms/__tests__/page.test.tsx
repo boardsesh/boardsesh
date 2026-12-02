@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { render, screen } from '@testing-library/react';
 import { PARTNER_DEVELOPER_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
@@ -29,9 +29,15 @@ vi.mock('@/app/lib/i18n/server', () => ({
 const { default: DeveloperTermsPage, generateMetadata } = await import('@/app/(site)/developers/terms/page');
 
 beforeEach(() => {
+  // Production's mode today; the `open` cases below switch it.
+  vi.stubEnv('PARTNER_OAUTH_MODE', 'allowlist');
   mocks.locale.current = 'en-US';
   mocks.session.mockReset().mockResolvedValue({ user: { id: 'developer-account' } });
   mocks.flag.mockReset().mockResolvedValue(true);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('developer terms page', () => {
@@ -59,6 +65,23 @@ describe('developer terms page', () => {
   it('is a 404 when the flag is off', async () => {
     mocks.flag.mockResolvedValue(false);
     await expect(DeveloperTermsPage()).rejects.toThrow('NOT_FOUND');
+  });
+
+  it('shows the terms in open to an account the flag does not name, without asking the flag', async () => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
+    mocks.flag.mockResolvedValue(false);
+    render(await DeveloperTermsPage());
+    expect(mocks.flag).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Boardsesh developer terms' })).toBeTruthy();
+    expect(screen.getByText(`Version ${PARTNER_DEVELOPER_TERMS_VERSION}`)).toBeTruthy();
+  });
+
+  it('still asks a signed-out visitor to sign in first in open', async () => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
+    mocks.session.mockResolvedValue(null);
+    await expect(DeveloperTermsPage()).rejects.toThrow(
+      `REDIRECT:/auth/login?callbackUrl=${encodeURIComponent('/developers/terms')}`,
+    );
   });
 
   it('sends a signed-out visitor to sign in first, keeping the locale', async () => {
