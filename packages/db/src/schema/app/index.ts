@@ -72,3 +72,4 @@ export * from './offline-write-delivery';
 export * from './gym-inventory';
 export * from './directory-reports';
 export * from './moonboard-sync';
+export * from './benchmark-marks';
