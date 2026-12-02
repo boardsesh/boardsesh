@@ -120,7 +120,9 @@ The runner warms only the edge locations reached by its requests.
 ### Public entity startup comparison
 
 `Public page startup comparison` runs on changes to its workflow, or on manual
-dispatch with full baseline and candidate SHAs. It builds the revisions
+dispatch with full baseline and candidate SHAs. A dispatch from `main` accepts
+only commits already on `main`; to measure an unmerged commit, dispatch it from
+a branch. It builds the revisions
 sequentially on one isolated runner, stamps and verifies their release identities,
 then serves both against one digest-pinned seeded database and backend. No
 production credentials or deployed page hosts are used.

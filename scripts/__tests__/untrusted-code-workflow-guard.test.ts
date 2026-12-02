@@ -97,6 +97,10 @@ const ALLOWED: Record<string, string> = {
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
   'mobile-store-draft.yml::android::Take listing text from the selected binary source':
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
+  'public-page-startup.yml ${{ env.CANDIDATE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
+  'public-page-startup.yml ${{ env.BASELINE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
   'postgres-image-publisher.yml ${{ inputs.expected_main_sha }}':
     'validate-main fails unless expected_main_sha equals github.sha and the live main head.',
   // Run steps whose git checkout arguments come from a variable (`file::job::step`).

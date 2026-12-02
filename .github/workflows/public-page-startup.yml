@@ -40,9 +40,27 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - name: Validate immutable revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # A dispatch on the default branch runs in that branch's Actions cache scope,
+          # so it builds only commits already on it (untrusted-code-workflow-guard.test.ts).
+          # To measure any other commit, dispatch from a branch, where a run can only
+          # write to that branch's own scope.
+          if [[ "$EVENT_NAME" == workflow_dispatch && "$RUN_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            for sha in "$BASELINE_SHA" "$CANDIDATE_SHA"; do
+              status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" --jq .status)"
+              if [[ "$status" != ahead && "$status" != identical ]]; then
+                echo "::error::$sha is not on $DEFAULT_BRANCH (compare: $status). Dispatch from a branch to measure it."
+                exit 1
+              fi
+            done
+          fi
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.CANDIDATE_SHA }}
