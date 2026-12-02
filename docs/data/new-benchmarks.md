@@ -198,7 +198,10 @@ answers the Home shelf. Anonymous callers get `[]`.
 - **Boards:** the ones the caller owns plus the ones they follow and can still
   open (`myBoardsMembershipCondition`, the `myBoards` rule), not deleted, never
   a spray wall. With `boardUuid`, only that board, and only if it is one of
-  those. Most recently used first.
+  those. Most recently used first. A board the climber neither owns nor
+  follows, such as a gym wall Home is showing in gym mode before they follow
+  it, returns `[]`, and the shelf hides. So does a followed board whose owner
+  removed them or made it Only me: the follow row stays, the access does not.
 - **One shelf per fit.** `fitKey` in `@boardsesh/new-benchmarks`: boards with
   the same type, layout, size, hold sets (any order) and angle mode share one
   shelf. Every adjustable board has the same angle mode; a fixed board's mode is
@@ -210,9 +213,20 @@ answers the Home shelf. Anonymous callers get `[]`.
   playlist uses when you open it). A fixed-angle board only gets marks at its
   own angle.
 - **Cache:** the candidates of a fit are the same for every climber, so they are
-  cached in Redis under `new-benchmarks:v1:{window}:{fitKey}`. The window turns
-  over at 07:00 UTC, an hour after the nightly run starts, and the TTL ends with
-  it. A run's new marks therefore reach Home by 07:00 UTC at the latest.
+  cached in Redis under `new-benchmarks:v2:{generation}:{fitKey}` for up to 6
+  hours. The generation is the newest `updated_at` in `board_benchmark_marks`
+  for that board type. The nightly diff stamps `updated_at` on every insert
+  (the column default), clear and relist, and never deletes a row, so any change
+  to a board's marks moves its fits to a new key and reaches Home on the next
+  request, whenever the run finishes. Each backend process reads the
+  generations of every board in one grouped statement and reuses them for 60
+  seconds; the table is a few tens of thousands of rows, so that pass needs no
+  index. A cached list was cut at 30 days when it was read, and ages out
+  per request.
+- **Live on every request:** whether each candidate climb is still listed,
+  published and not hidden, read by primary key on `board_climbs` before
+  anything is counted. A climb a moderator hides or a setter unlists leaves the
+  shelf on the next request, even while its fit's list is cached.
 - **Per climber, live:** climbs they sent (flash or send) at that angle drop
   off, the rule "At your level" uses. The rest are ordered by
   `rankNewBenchmarks`: top V −1 to +1 first, then the rest of the "At your
@@ -220,11 +234,17 @@ answers the Home shelf. Anonymous callers get `[]`.
   nearest first. Inside each group the board's own angle first, then newest,
   then most ascents. With no graded sends: own angle, newest, most ascents. The
   grade orders the shelf and never removes a climb from it.
-- **Fields:** `totalNew` counts every unsent candidate before the `perBoard`
-  cap (1 to 50), `inGradeCount` the ones inside the band. `playlistUuid` is the
-  published `new-benchmarks:{board}:{layout}:{angle}` playlist for the lead
-  board's layout at its angle, or null. `benchmarkTerm` is `verified` on Kilter,
-  `benchmark` elsewhere.
+- **Fields:** `totalNew` counts every unsent, visible candidate before the
+  `perBoard` cap (1 to 50), `inGradeCount` the ones inside the band.
+  `benchmarkTerm` is `verified` on Kilter, `benchmark` elsewhere. Climbs are
+  hydrated at the angle they were marked at, in one call (a climb marked at two
+  angles on one shelf takes a second call for its second angle).
+
+The app's See all screen asks again with `perBoard: 50`, so it lists the climbs
+the Home shelf counts (up to 50 a shelf; the header still says the full
+count). It does not open the generated playlist: that list holds
+the 100 newest marks of a whole layout and angle with no 30-day cut, so its
+count would not match the shelf's.
 
 ## Production rollout
 

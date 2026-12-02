@@ -9,22 +9,32 @@
  * off Tension, which `new-benchmark-playlists.test.ts` runs a first night on.
  */
 import { randomUUID } from 'node:crypto';
-import { like, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { eq, like, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import {
-  newBenchmarkCacheWindow,
   newBenchmarkCandidatesCacheKey,
   newBenchmarksForMe,
+  resetNewBenchmarkGenerationsForTests,
 } from '../graphql/resolvers/playlists/queries/new-benchmarks';
 
-// Candidates are cached per fit until the next nightly run. Here every call
-// reads the fixture as it stands.
+// Redis stands in as a plain map, so a test can warm the candidate cache and
+// then change a climb behind it. Cleared before every test, as are the
+// memoised ledger generations, so each test reads the fixture as it stands.
+const candidateCache = vi.hoisted(() => new Map<string, unknown>());
 vi.mock('../utils/redis-read-through', () => ({
-  readThroughRedis: ({ load }: { load: () => Promise<unknown> }) => load(),
+  readThroughRedis: async ({ key, load }: { key: string; load: () => Promise<unknown> }) => {
+    if (!candidateCache.has(key)) candidateCache.set(key, await load());
+    return candidateCache.get(key);
+  },
 }));
+
+beforeEach(() => {
+  candidateCache.clear();
+  resetNewBenchmarkGenerationsForTests();
+});
 
 const PREFIX = 'nb-for-me-';
 const CLIMBER = `${PREFIX}climber`;
@@ -99,6 +109,7 @@ async function clearFixture(): Promise<void> {
   await db.delete(dbSchema.boardseshTicks).where(like(dbSchema.boardseshTicks.uuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardClimbs).where(like(dbSchema.boardClimbs.uuid, `${PREFIX}%`));
   await db.delete(dbSchema.userBoardActivity).where(like(dbSchema.userBoardActivity.boardUuid, `${PREFIX}%`));
+  await db.delete(dbSchema.resourcePrivacy).where(like(dbSchema.resourcePrivacy.resourceId, `${PREFIX}%`));
   await db.delete(dbSchema.boardFollows).where(like(dbSchema.boardFollows.boardUuid, `${PREFIX}%`));
   await db.delete(dbSchema.userBoards).where(like(dbSchema.userBoards.uuid, `${PREFIX}%`));
   await db.delete(dbSchema.users).where(like(dbSchema.users.id, `${PREFIX}%`));
@@ -246,37 +257,112 @@ describe('newBenchmarksForMe', () => {
     const stranger = `${PREFIX}stranger`;
     expect(await newBenchmarksForMe(undefined, { boardUuid: homeBoardUuid }, viewer(stranger))).toEqual([]);
   });
+});
 
-  it('names the published playlist for the lead board layout and angle', async () => {
-    const [playlist] = await db
-      .insert(dbSchema.playlists)
-      .values({
-        uuid: randomUUID(),
-        boardType: 'moonboard',
-        layoutId: MOON_LAYOUT,
-        name: 'New benchmarks · test',
-        isPublic: true,
-        generatedRecommendation: `new-benchmarks:moonboard:${MOON_LAYOUT}:40`,
-      })
-      .returning({ id: dbSchema.playlists.id, uuid: dbSchema.playlists.uuid });
-    try {
-      const [shelf] = await newBenchmarksForMe(undefined, { boardUuid: moonBoardUuid }, viewer(CLIMBER));
-      expect(shelf.playlistUuid).toBe(playlist.uuid);
-    } finally {
-      await db.delete(dbSchema.playlists).where(sql`${dbSchema.playlists.id} = ${playlist.id}`);
-    }
+/** Flip one fixture climb's listing columns for the length of `run`. */
+async function withClimb(
+  name: string,
+  values: Partial<{ isListed: boolean; isHidden: boolean; isDraft: boolean }>,
+  run: () => Promise<void>,
+): Promise<void> {
+  await db
+    .update(dbSchema.boardClimbs)
+    .set(values)
+    .where(eq(dbSchema.boardClimbs.uuid, climbUuid(name)));
+  try {
+    await run();
+  } finally {
+    await db
+      .update(dbSchema.boardClimbs)
+      .set({ isListed: true, isHidden: false, isDraft: false })
+      .where(eq(dbSchema.boardClimbs.uuid, climbUuid(name)));
+  }
+}
+
+const homeShelf = async () => {
+  const [shelf] = await newBenchmarksForMe(undefined, { boardUuid: homeBoardUuid }, viewer(CLIMBER));
+  return shelf;
+};
+
+describe('visibility is read on every request, past the cache', () => {
+  it.each([
+    ['hidden', { isHidden: true }],
+    ['unlisted', { isListed: false }],
+    ['a draft', { isDraft: true }],
+  ] as const)('drops a climb that became %s while its fit is cached', async (_label, values) => {
+    // Warm the cache with the climb on the shelf.
+    expect(climbNames(await homeShelf())).toContain('at-level');
+    expect(candidateCache.size).toBeGreaterThan(0);
+
+    await withClimb('at-level', values, async () => {
+      const shelf = await homeShelf();
+      expect(climbNames(shelf)).toEqual(['steep-at-level', 'easy-newest']);
+      // Counted the same way, so See all never promises a climb it cannot show.
+      expect(shelf).toMatchObject({ totalNew: 2, inGradeCount: 1 });
+    });
   });
 });
 
-describe('the candidate cache window', () => {
-  it('turns over an hour after the nightly run and expires with it', () => {
-    const beforeRollover = newBenchmarkCacheWindow(new Date('2026-12-02T06:30:00.000Z'));
-    const afterRollover = newBenchmarkCacheWindow(new Date('2026-12-02T07:00:00.000Z'));
-    expect(afterRollover.window).toBe(beforeRollover.window + 1);
-    expect(beforeRollover.ttlSeconds).toBe(30 * 60);
-    expect(afterRollover.ttlSeconds).toBe(24 * 60 * 60);
-    expect(newBenchmarkCandidatesCacheKey('kilter:1:7:1,20:adjustable', afterRollover.window)).toBe(
-      `new-benchmarks:v1:${afterRollover.window}:kilter:1:7:1,20:adjustable`,
+describe('boards the climber cannot open', () => {
+  it('returns nothing for a followed board whose owner made it Only me', async () => {
+    const privateBoard = await insertBoard({
+      ownerId: GYM_OWNER,
+      name: 'Private garage',
+      boardType: 'kilter',
+      layoutId: KILTER_LAYOUT,
+      sizeId: SMALL_SIZE,
+      setIds: '1,20',
+    });
+    await db.insert(dbSchema.boardFollows).values({ userId: CLIMBER, boardUuid: privateBoard });
+    // Readable while public: the follow gives it a shelf.
+    expect(await newBenchmarksForMe(undefined, { boardUuid: privateBoard }, viewer(CLIMBER))).toHaveLength(1);
+
+    // The owner takes it to Only me. The follow row stays; the access goes.
+    await db.update(dbSchema.userBoards).set({ isPublic: false }).where(eq(dbSchema.userBoards.uuid, privateBoard));
+    await db
+      .insert(dbSchema.resourcePrivacy)
+      .values({ kind: 'board', resourceId: privateBoard, audience: 'only_me', locationAudience: 'only_me' });
+    expect(await newBenchmarksForMe(undefined, { boardUuid: privateBoard }, viewer(CLIMBER))).toEqual([]);
+  });
+
+  it('returns nothing for a spray wall, even one the climber owns', async () => {
+    const sprayWall = await insertBoard({
+      ownerId: CLIMBER,
+      name: 'Spray wall',
+      boardType: 'spray',
+      layoutId: 9_000_001,
+      sizeId: 1,
+      setIds: '',
+    });
+    expect(await newBenchmarksForMe(undefined, { boardUuid: sprayWall }, viewer(CLIMBER))).toEqual([]);
+    const crew = await newBenchmarksForMe(undefined, {}, viewer(CLIMBER));
+    expect(crew.flatMap((shelf) => shelf.boards.map((board) => board.boardType))).not.toContain('spray');
+  });
+});
+
+describe('the candidate cache key', () => {
+  it('moves to a new generation when the ledger is written', async () => {
+    const cachedKeys = async () => {
+      candidateCache.clear();
+      resetNewBenchmarkGenerationsForTests();
+      await homeShelf();
+      return [...candidateCache.keys()];
+    };
+    const before = await cachedKeys();
+    expect(before).toHaveLength(1);
+    expect(before[0]).toMatch(/^new-benchmarks:v2:\d+:kilter:/);
+
+    // A clear, as the nightly diff writes it: cleared_at and updated_at.
+    const later = new Date(Date.now() + 60_000);
+    await db
+      .update(dbSchema.boardBenchmarkMarks)
+      .set({ updatedAt: later })
+      .where(eq(dbSchema.boardBenchmarkMarks.climbUuid, climbUuid('cleared')));
+    const after = await cachedKeys();
+    expect(after).toHaveLength(1);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[0]).toBe(
+      newBenchmarkCandidatesCacheKey(before[0].split(':').slice(3).join(':'), String(later.getTime())),
     );
   });
 });

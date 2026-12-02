@@ -7787,8 +7787,6 @@ export type NewBenchmarkShelf = {
   inGradeCount: Scalars['Int']['output'];
   /** The newest mark on the shelf (ISO 8601). */
   newestMarkedAt: Scalars['String']['output'];
-  /** The public generated playlist for the first board's layout at its angle, when one is published. */
-  playlistUuid?: Maybe<Scalars['ID']['output']>;
   /** Every new benchmark on the shelf, before the per-board cap. */
   totalNew: Scalars['Int']['output'];
 };
@@ -20963,7 +20961,6 @@ export type NewBenchmarkShelfResolvers<
   fitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   inGradeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   newestMarkedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  playlistUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   totalNew?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

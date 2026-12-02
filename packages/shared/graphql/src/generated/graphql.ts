@@ -7784,8 +7784,6 @@ export type NewBenchmarkShelf = {
   inGradeCount: Scalars['Int']['output'];
   /** The newest mark on the shelf (ISO 8601). */
   newestMarkedAt: Scalars['String']['output'];
-  /** The public generated playlist for the first board's layout at its angle, when one is published. */
-  playlistUuid?: Maybe<Scalars['ID']['output']>;
   /** Every new benchmark on the shelf, before the per-board cap. */
   totalNew: Scalars['Int']['output'];
 };
@@ -17004,7 +17002,6 @@ export type GetNewBenchmarksForMeQuery = {
     __typename?: 'NewBenchmarkShelf';
     fitKey: string;
     benchmarkTerm: string;
-    playlistUuid?: string | null;
     totalNew: number;
     inGradeCount: number;
     newestMarkedAt: string;
@@ -24487,7 +24484,6 @@ export const GetNewBenchmarksForMeDocument = {
                   },
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'benchmarkTerm' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'playlistUuid' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalNew' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'inGradeCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'newestMarkedAt' } },
