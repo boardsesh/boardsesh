@@ -203,3 +203,30 @@ Next.js treats some crawlers, including `Chrome-Lighthouse`, as buffered HTML
 consumers. Verify their completed HTML/metadata separately without changing bot
 policy. Development timings and component-only streams are not production Next
 HTTP or field-LCP evidence. Record any missing comparison as unverified.
+
+### Optional paired production-build comparison
+
+Dispatch the existing CI workflow at the candidate commit with
+`public_climb_baseline` set to the full instrumented baseline ancestor SHA.
+The empty default keeps ordinary CI unchanged. The isolated runner saves the
+candidate standalone runtime, verifies ancestor/dependency-lock compatibility,
+builds the baseline sequentially, restores candidate source even on failure,
+and measures the two saved builds against the same seeded database. It does not
+create worktrees, deploy, alter a shared database, or publish artifacts externally.
+
+The paired JSON artifact records source SHAs, build IDs, Chromium version,
+390×844 viewport, no artificial CPU/network throttling, and every raw trial.
+For each build and route family it records five cold-app-cache and five warm
+trials, repeated in two batches (80 browser navigations total). Cold resets only
+the owned standalone Next cache and restarts the backend/web processes; PostgreSQL
+buffers remain warm and no Redis is configured. Every trial gets a fresh browser
+context. Warm trials reuse the processes warmed by the last cold trial. The
+browser records navigation TTFB, first observed heading/facts/board-image markup,
+latest LCP and CLS two seconds after network idle. These are fixed local-runner
+observations, not a forecast for production users. The separate candidate smoke
+still injects the related-only delay and captures loading/completed screenshots.
+
+`paired-measurements.json` is rewritten after every trial and uploaded with
+runtime/build logs even if later measurements fail. A failed baseline build or
+missing fixture is an explicit failure, not a successful comparison. Until that
+CI run completes, no cold/warm or before/after improvement has been verified.
