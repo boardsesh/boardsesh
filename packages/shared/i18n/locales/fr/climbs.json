@@ -975,6 +975,7 @@
     }
   },
   "frontDoor": {
+    "loading": "Chargement…",
     "breadcrumb": {
       "aria": "Fil d’Ariane",
       "home": "Boardsesh",

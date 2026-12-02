@@ -158,3 +158,43 @@ change.
 Pre-rendering removes request-time rendering work at origin. It does not remove
 the CSS, fonts, images or JavaScript needed by the browser. Measure both origin
 responses and CDN hits before attributing an LCP change to static rendering.
+
+## Public climb streaming
+
+Both catalogue climb route families keep climb resolution, access checks,
+redirects and all-angle statistics ahead of the main render. Angle statistics
+are authoritative inputs to canonical selection, metadata, ratings and JSON-LD.
+The main response includes the heading, facts, board image, description and
+angle links. Beta, related climbs and the app showcase consume one shared
+supplementary-content promise behind server Suspense boundaries. They remain
+server-rendered; loading does not mean the climb has no beta or related climbs.
+Existing empty and unavailable states remain distinct after completion.
+
+Related-content caching stays in the backend. Streaming does not make climb
+HTML or Flight responses safe to share-cache: visibility and user media are
+revocable. The admission guard must retain its slot through the final HTTP
+write, including pending supplementary sections.
+
+The 2 December 2026 investigation confirmed an avoidable dependency on related
+content in both page functions. Its cited production trace lasted 1,032 ms with
+207 ms of visible backend HTTP work. Those spans do not attribute the remaining
+time. Use the bounded climb timings to distinguish cached reads, database work,
+angle statistics, related content and page preparation before assigning a
+production bottleneck. Durations alone do not establish a cache hit: stale
+entries may refresh in the background. Existing sampling and privacy rules
+continue to apply.
+
+For comparisons, pin baseline/candidate source SHAs, production artifacts,
+seeded database, browser version, viewport and throttling. Run builds and trials
+sequentially in isolation. Record raw TTFB, first visible main content, LCP, CLS,
+sample counts and the LCP element. Use fresh browser contexts for each trial;
+report genuinely reset server/data caches separately from warmed server caches.
+Use five trials per route/cache state and repeat the batch. A test-only backend
+relay can delay related content by two seconds while forwarding required reads
+unchanged; it must never become a production setting.
+
+Use an ordinary browser user agent for early-delivery comparisons. Installed
+Next.js treats some crawlers, including `Chrome-Lighthouse`, as buffered HTML
+consumers. Verify their completed HTML/metadata separately without changing bot
+policy. Development timings and component-only streams are not production Next
+HTTP or field-LCP evidence. Record any missing comparison as unverified.
