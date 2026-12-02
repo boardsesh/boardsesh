@@ -1232,8 +1232,8 @@ jobs:
         if: needs.changes.outputs.publicOverflow == 'true'
         timeout-minutes: 12
         run: bash scripts/ci/public-page-overflow.sh
-      - name: Upload public page failure evidence
-        if: failure() && steps.public_overflow.outcome == 'failure'
+      - name: Upload public page evidence
+        if: always() && steps.public_overflow.outcome != '' && steps.public_overflow.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: public-page-overflow

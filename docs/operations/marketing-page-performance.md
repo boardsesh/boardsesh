@@ -192,6 +192,11 @@ production bottleneck. Durations alone do not establish a cache hit: stale
 entries may refresh in the background. Existing sampling and privacy rules
 continue to apply.
 
+`climb.page.prepare` ends when the route returns its element tree; it does not
+measure the subsequent server-component render or completed HTTP response.
+Translations and front-door component preparation can still account for time
+outside that span. Do not attribute that gap to related content by subtraction.
+
 For comparisons, pin baseline/candidate source SHAs, production artifacts,
 seeded database, browser version, viewport and throttling. Run builds and trials
 sequentially in isolation. Record raw TTFB, first visible main content, LCP, CLS,
