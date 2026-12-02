@@ -57,8 +57,8 @@ const ALLOWED: Record<string, string> = {
     'The inspect job runs only on ci-sandbox/web-preview refs and validates an exact trusted deployment request against the live PR head. Only its approved repository and SHA reach this secret-free, read-only build job; the trusted publisher independently revalidates the request.',
   'mobile-ota-preview.yml ${{ needs.gate.outputs.head_sha }}':
     'The gate emits action=publish only on a pull_request run (PR-scoped) or on its own ci-sandbox/ota-preview branch; a default-branch dispatch becomes action=handoff. The gate tests below execute it.',
-  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.event.repository.default_branch }}":
-    "Resolves to the PR head only on a same-repo pull_request run (the PR's own scope); every other event checks out the default branch.",
+  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.workflow_sha }}":
+    'Same-repo pull_request runs use their pinned PR head. A manual dispatch requires repository write access and pins its selected workflow commit; default-branch dispatches hand off before this publish job, and sandbox runs retain that trusted workflow SHA.',
   'db-migration-renumber.yml ${{ needs.gate.outputs.branch }}':
     'The gate sets run=true only on its own ci-sandbox/db-renumber branch, and the job holds no secret; a default-branch dispatch sets handoff=true instead. The gate tests below execute it.',
   'mobile-e2e-gate.yml ${{ needs.resolve.outputs.sha }}':

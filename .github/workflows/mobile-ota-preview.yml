@@ -71,6 +71,10 @@ on:
       pr:
         description: 'PR number to build a preview for (works for fork PRs)'
         required: true
+      release_tag:
+        description: 'Optional approved iOS release tag, e.g. release/ios-v2.8.1-137b88c15bce'
+        required: false
+        default: ''
 
 # Least-privilege DEFAULT for every job (read-only). The jobs that write —
 # announce / cleanup (sticky comment + deployment status) — re-grant the narrow write
@@ -178,6 +182,9 @@ jobs:
       source_base_sha: ${{ steps.pin.outputs.source_base_sha }}
       source_base_ref: ${{ steps.pin.outputs.source_base_ref }}
       main_sha: ${{ steps.pin.outputs.main_sha }}
+      release_tag: ${{ steps.pin.outputs.release_tag }}
+      release_sha: ${{ steps.pin.outputs.release_sha }}
+      release_runtime: ${{ steps.pin.outputs.release_runtime }}
     steps:
       # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
       # every workflow. An app installation token has its own, larger budget (#7659).
@@ -383,18 +390,13 @@ jobs:
           PR_NUMBER: ${{ steps.decide.outputs.pr_number }}
           HEAD_SHA: ${{ steps.decide.outputs.head_sha }}
           PR_NATIVE_RESET: ${{ steps.decide.outputs.needs_reset }}
+          REQUESTED_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
         with:
           github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PR_NUMBER) });
             if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) throw new Error('Preview head moved before base pinning.');
             const { data: main } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
-            const bases = {
-              version: 2,
-              mainSha: main.commit.sha,
-              sourceBaseRef: pr.base.ref,
-              sourceBaseSha: pr.base.sha,
-            };
             const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
             // Inspect every publish, including coalesced PR events. Refresh dispatch
             // flags are not durable and cannot prove which runtimes remain surfable.
@@ -417,15 +419,68 @@ jobs:
             }
             const previousBases = previousPayload && typeof previousPayload === 'object' && !Array.isArray(previousPayload)
               ? previousPayload.otaPreviewBases : null;
+            const releasePattern = /^release\/ios-v\d+\.\d+\.\d+-([0-9a-f]{12})$/;
+            const fullSha = /^[0-9a-f]{40}$/;
+            const inheritedRelease = context.eventName === 'pull_request' && previousBases?.version === 3;
+            let releaseTag = context.eventName === 'workflow_dispatch' ? (process.env.REQUESTED_RELEASE_TAG || '') : '';
+            if (inheritedRelease) {
+              if (typeof previousBases.releaseTag !== 'string' || !releasePattern.test(previousBases.releaseTag) ||
+                  typeof previousBases.releaseSha !== 'string' || !fullSha.test(previousBases.releaseSha) ||
+                  typeof previousBases.releaseRuntime !== 'string' || !fullSha.test(previousBases.releaseRuntime)) {
+                throw new Error('Invalid pinned release metadata; an explicit preview dispatch is required.');
+              }
+              releaseTag = previousBases.releaseTag;
+            }
+            let releaseSha = '';
+            let releaseRuntime = '';
+            if (releaseTag) {
+              const releaseMatch = releasePattern.exec(releaseTag);
+              if (!releaseMatch) throw new Error('Expected an approved iOS release tag.');
+              const { data: tagRef } = await github.rest.git.getRef({ ...context.repo, ref: `tags/${releaseTag}` });
+              let tagObject = tagRef.object;
+              for (let depth = 0; tagObject.type === 'tag' && depth < 4; depth++) {
+                const { data: tag } = await github.rest.git.getTag({ ...context.repo, tag_sha: tagObject.sha });
+                tagObject = tag.object;
+              }
+              if (tagObject.type !== 'commit' || !fullSha.test(tagObject.sha)) throw new Error('Release tag must resolve to a commit.');
+              releaseSha = tagObject.sha;
+              const { data: releaseCommit } = await github.rest.repos.getCommit({ ...context.repo, ref: releaseSha });
+              const fingerprints = [...releaseCommit.commit.message.matchAll(/^Native-iOS-Fingerprint: ([0-9a-f]{40})$/gm)];
+              if (fingerprints.length !== 1 || !fingerprints[0][1].startsWith(releaseMatch[1])) {
+                throw new Error('Release tag does not match its native fingerprint trailer.');
+              }
+              releaseRuntime = fingerprints[0][1];
+              const { data: ancestry } = await github.rest.repos.compareCommitsWithBasehead({
+                ...context.repo, basehead: `${releaseSha}...${main.commit.sha}`,
+              });
+              if (!['ahead', 'identical'].includes(ancestry.status)) throw new Error('Approved release must be an ancestor of main.');
+              if (inheritedRelease && (releaseSha !== previousBases.releaseSha || releaseRuntime !== previousBases.releaseRuntime)) {
+                throw new Error('Pinned release tag moved; refusing to replace its runtime.');
+              }
+            }
+            const bases = {
+              version: releaseTag ? 3 : 2,
+              mainSha: main.commit.sha,
+              sourceBaseRef: pr.base.ref,
+              sourceBaseSha: pr.base.sha,
+              ...(releaseTag ? { releaseTag, releaseSha, releaseRuntime } : {}),
+            };
             const baseKeys = ['version', 'mainSha', 'sourceBaseRef', 'sourceBaseSha'];
+            const previousKeys = previousBases?.version === 3
+              ? [...baseKeys, 'releaseTag', 'releaseSha', 'releaseRuntime'] : baseKeys;
             const validBases = previousBases && typeof previousBases === 'object' && !Array.isArray(previousBases) &&
-              Object.keys(previousBases).length === baseKeys.length &&
-              baseKeys.every((key) => Object.hasOwn(previousBases, key)) &&
-              previousBases.version === 2 &&
-              typeof previousBases.mainSha === 'string' && /^[0-9a-f]{40}$/.test(previousBases.mainSha) &&
+              Object.keys(previousBases).length === previousKeys.length &&
+              previousKeys.every((key) => Object.hasOwn(previousBases, key)) &&
+              [2, 3].includes(previousBases.version) &&
+              typeof previousBases.mainSha === 'string' && fullSha.test(previousBases.mainSha) &&
               typeof previousBases.sourceBaseRef === 'string' && previousBases.sourceBaseRef.length > 0 &&
-              typeof previousBases.sourceBaseSha === 'string' && /^[0-9a-f]{40}$/.test(previousBases.sourceBaseSha);
-            const sameBases = validBases && baseKeys.every((key) => previousBases[key] === bases[key]);
+              typeof previousBases.sourceBaseSha === 'string' && fullSha.test(previousBases.sourceBaseSha) &&
+              (previousBases.version !== 3 ||
+                (typeof previousBases.releaseTag === 'string' && releasePattern.test(previousBases.releaseTag) &&
+                 typeof previousBases.releaseSha === 'string' && fullSha.test(previousBases.releaseSha) &&
+                 typeof previousBases.releaseRuntime === 'string' && fullSha.test(previousBases.releaseRuntime)));
+            const sameBases = validBases && Object.keys(bases).length === previousKeys.length &&
+              previousKeys.every((key) => previousBases[key] === bases[key]);
             const sameDeployment = previous?.environment === 'pr-preview' && previous.task === task &&
               previous.description === `OTA preview pr-${process.env.PR_NUMBER}` &&
               previous.transient_environment === true && previous.production_environment === false;
@@ -439,8 +494,11 @@ jobs:
             core.setOutput('source_base_sha', bases.sourceBaseSha);
             core.setOutput('source_base_ref', bases.sourceBaseRef);
             core.setOutput('main_sha', bases.mainSha);
+            core.setOutput('release_tag', releaseTag);
+            core.setOutput('release_sha', releaseSha);
+            core.setOutput('release_runtime', releaseRuntime);
             // Only automatic pushes can reuse; an explicit request always retries publication.
-            const canCheckReuse = context.eventName === 'pull_request' && !nativeReset &&
+            const canCheckReuse = !releaseTag && context.eventName === 'pull_request' && !nativeReset &&
               sameDeployment && sameBases && previousStatus === 'success';
             core.setOutput('reuse_candidate', canCheckReuse
               ? JSON.stringify({ deployment: previous, status: previousStatus }) : '');
@@ -491,6 +549,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+          RELEASE_TAG: ${{ inputs.release_tag || '' }}
         with:
           script: |
             const { handOffToSandbox } = require(`${process.env.GITHUB_WORKSPACE}/scripts/lib/ci-sandbox.cjs`);
@@ -499,7 +558,7 @@ jobs:
               workflowKey: 'ota-preview',
               workflowFile: 'mobile-ota-preview.yml',
               prNumber: process.env.PR_NUMBER,
-              inputs: { pr: process.env.PR_NUMBER },
+              inputs: { pr: process.env.PR_NUMBER, release_tag: process.env.RELEASE_TAG || '' },
               sha: context.sha,
             });
 
@@ -798,6 +857,9 @@ jobs:
           # github.rest.pulls.get here: re-resolving could pick up a post-gate push.
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
         with:
@@ -812,10 +874,15 @@ jobs:
               payload: {
                 otaPreviewRunId: context.runId,
                 otaPreviewBases: {
-                  version: 2,
+                  version: process.env.RELEASE_TAG ? 3 : 2,
                   mainSha: process.env.MAIN_SHA,
                   sourceBaseRef: process.env.SOURCE_BASE_REF,
                   sourceBaseSha: process.env.SOURCE_BASE_SHA,
+                  ...(process.env.RELEASE_TAG ? {
+                    releaseTag: process.env.RELEASE_TAG,
+                    releaseSha: process.env.RELEASE_SHA,
+                    releaseRuntime: process.env.RELEASE_RUNTIME,
+                  } : {}),
                 },
               },
               auto_merge: false,
@@ -841,7 +908,9 @@ jobs:
           # Same-repository PRs already run author code with the publish key;
           # their pinned tooling also lets changes to this pipeline test themselves.
           # Fork/manual dispatch tooling stays on trusted default-branch code.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.event.repository.default_branch }}
+          # A write-authorized manual dispatch can carry new preview tooling before
+          # it lands on main. Default-branch dispatches hand off before this job.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.workflow_sha }}
           path: tooling
           persist-credentials: false
 
@@ -869,8 +938,14 @@ jobs:
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
         run: |
           git -C source fetch origin "$SOURCE_BASE_SHA" "$MAIN_SHA"
+          if [ -n "$RELEASE_SHA" ]; then
+            git -C source fetch origin "$RELEASE_SHA" "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          fi
           node --experimental-strip-types tooling/scripts/mobile-ota-preview-candidates.ts prepare \
             "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/preview-candidates" "$RUNNER_TEMP/preview-artifacts"
 
@@ -943,6 +1018,9 @@ jobs:
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          RELEASE_TAG: ${{ needs.gate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.gate.outputs.release_sha }}
+          RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
         run: |
           node --experimental-strip-types tooling/scripts/mobile-ota-preview-candidates.ts publish \
             "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/preview-candidates" "$RUNNER_TEMP/preview-artifacts"

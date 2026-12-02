@@ -24,6 +24,10 @@ const trainSha = 'b'.repeat(40);
 const headSha = 'c'.repeat(40);
 const branch = 'pr-7';
 const task = 'ota-preview-pr-7';
+const releaseRuntime = '137b88c15bce367d3b4ecd906fce65a775b07bfa';
+const releaseTag = `release/ios-v2.8.1-${releaseRuntime.slice(0, 12)}`;
+const releaseSha = 'e'.repeat(40);
+const releaseContext = () => ({ ...baseContext(), version: 3, releaseTag, releaseSha, releaseRuntime });
 const baseContext = () => ({ version: 2, mainSha, sourceBaseRef: 'main', sourceBaseSha: mainSha });
 const previousDeployment = () => ({
   id: 123,
@@ -76,12 +80,27 @@ function fixture(
     sourceBaseRef?: string;
     sourceBaseSha?: string;
     nativeReset?: boolean;
+    releaseTag?: string;
+    releaseCommitSha?: string;
+    releaseCommitMessage?: string;
+    ancestry?: string;
+    annotated?: boolean;
   } = {},
 ) {
   const selectedMain = options.main ?? mainSha;
   const selectedTrain = options.train ?? trainSha;
   const latest = options.previous === undefined ? previousDeployment() : options.previous;
+  const git = {
+    getRef: vi.fn(async () => ({
+      data: { object: { type: options.annotated ? 'tag' : 'commit', sha: options.releaseCommitSha ?? releaseSha } },
+    })),
+    getTag: vi.fn(async () => ({ data: { object: { type: 'commit', sha: options.releaseCommitSha ?? releaseSha } } })),
+  };
   const repos = {
+    getCommit: vi.fn(async () => ({
+      data: { commit: { message: options.releaseCommitMessage ?? `Native-iOS-Fingerprint: ${releaseRuntime}` } },
+    })),
+    compareCommitsWithBasehead: vi.fn(async () => ({ data: { status: options.ancestry ?? 'ahead' } })),
     getBranch: vi.fn(async ({ branch: ref }: { branch: string }) => {
       if (ref === 'release/next' && selectedTrain === '')
         throw Object.assign(new Error('Train absent'), { status: 404 });
@@ -105,15 +124,16 @@ function fixture(
     executeStep(
       'gate',
       'Pin the main preview base',
-      { rest: { repos, pulls } },
+      { rest: { repos, pulls, git } },
       {
         PR_NUMBER: '7',
         HEAD_SHA: headSha,
         PR_NATIVE_RESET: String(options.nativeReset ?? false),
+        REQUESTED_RELEASE_TAG: options.releaseTag ?? '',
       },
       eventName,
     );
-  return { repos, pulls, run };
+  return { repos, pulls, git, run };
 }
 
 describe('preview base-context reconciliation', () => {
@@ -199,6 +219,109 @@ describe('preview base-context reconciliation', () => {
     const { run, repos } = fixture();
     repos.listDeployments.mockRejectedValueOnce(new Error('History unavailable'));
     await expect(run()).rejects.toThrow('History unavailable');
+  });
+
+  it.each([false, true])('pins the approved iOS release before publication (annotated=%s)', async (annotated) => {
+    const { run, git, repos } = fixture({ releaseTag, annotated });
+    const outputs = await run('workflow_dispatch');
+    expect(git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: `tags/${releaseTag}` }));
+    expect(repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: releaseSha }));
+    expect(repos.compareCommitsWithBasehead).toHaveBeenCalledWith(
+      expect.objectContaining({ basehead: `${releaseSha}...${mainSha}` }),
+    );
+    expect(outputs.get('main_sha')).toBe(mainSha);
+    expect(outputs.get('release_tag')).toBe(releaseTag);
+    expect(outputs.get('release_sha')).toBe(releaseSha);
+    expect(outputs.get('release_runtime')).toBe(releaseRuntime);
+    expect(outputs.get('needs_reset')).toBe('true');
+    expect(outputs.get('reuse_candidate')).toBe('');
+  });
+
+  it.each([
+    'main',
+    'refs/tags/' + releaseTag,
+    'release/android-v2.8.1-137b88c15bce',
+    'release/ios-v2.8.1-137B88C15BCE',
+  ])('rejects a non-approved iOS tag selector (%s)', async (selectedTag) => {
+    const { run, git } = fixture({ releaseTag: selectedTag });
+    await expect(run('workflow_dispatch')).rejects.toThrow('Expected an approved iOS release tag.');
+    expect(git.getRef).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { releaseCommitMessage: 'No native fingerprint' },
+    { releaseCommitMessage: `Native-iOS-Fingerprint: ${'f'.repeat(40)}` },
+    { releaseCommitMessage: `Native-iOS-Fingerprint: ${releaseRuntime}\nNative-iOS-Fingerprint: ${releaseRuntime}` },
+    { ancestry: 'diverged' },
+  ])('rejects unproven release provenance (%j)', async (change) => {
+    await expect(fixture({ releaseTag, ...change }).run('workflow_dispatch')).rejects.toThrow();
+  });
+
+  it('keeps a pinned release target when the PR head changes automatically', async () => {
+    const previous = { ...previousDeployment(), sha: 'd'.repeat(40), payload: { otaPreviewBases: releaseContext() } };
+    const outputs = await fixture({ previous }).run();
+    expect(outputs.get('release_tag')).toBe(releaseTag);
+    expect(outputs.get('needs_reset')).toBe('true');
+    expect(outputs.get('reuse_candidate')).toBe('');
+  });
+
+  it('refuses a moved inherited release tag', async () => {
+    const previous = { ...previousDeployment(), payload: { otaPreviewBases: releaseContext() } };
+    await expect(fixture({ previous, releaseCommitSha: 'f'.repeat(40) }).run()).rejects.toThrow(
+      'Pinned release tag moved',
+    );
+  });
+
+  it('returns to main only when an explicit dispatch omits the release target', async () => {
+    const previous = { ...previousDeployment(), payload: { otaPreviewBases: releaseContext() } };
+    const { run, git } = fixture({ previous });
+    const outputs = await run('workflow_dispatch');
+    expect(outputs.get('release_tag')).toBe('');
+    expect(outputs.get('needs_reset')).toBe('true');
+    expect(git.getRef).not.toHaveBeenCalled();
+  });
+
+  it('records the pinned release context on the preview deployment', async () => {
+    const repos = {
+      createDeployment: vi.fn(async () => ({ data: { id: 456 } })),
+      createDeploymentStatus: vi.fn(async () => ({})),
+    };
+    await executeStep(
+      'publish',
+      'Start deployment (preview building)',
+      { rest: { repos } },
+      {
+        PR_NUMBER: '7',
+        BRANCH: branch,
+        HEAD_SHA: headSha,
+        MAIN_SHA: mainSha,
+        SOURCE_BASE_REF: 'main',
+        SOURCE_BASE_SHA: mainSha,
+        RELEASE_TAG: releaseTag,
+        RELEASE_SHA: releaseSha,
+        RELEASE_RUNTIME: releaseRuntime,
+      },
+    );
+    expect(repos.createDeployment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: { otaPreviewBases: releaseContext() },
+      }),
+    );
+  });
+
+  it('passes the release pin to both candidate phases and the sandbox handoff', () => {
+    for (const stepName of [
+      'Rebase and compare the pinned main preview candidate',
+      'Publish compatible preview runtime variants',
+    ]) {
+      const candidate = workflow.jobs.publish.steps.find((step) => step.name === stepName);
+      expect(candidate?.env?.RELEASE_TAG).toBe('${{ needs.gate.outputs.release_tag }}');
+      expect(candidate?.env?.RELEASE_SHA).toBe('${{ needs.gate.outputs.release_sha }}');
+      expect(candidate?.env?.RELEASE_RUNTIME).toBe('${{ needs.gate.outputs.release_runtime }}');
+    }
+    const handoff = workflow.jobs.handoff.steps.find((step) => step.name === 'Hand the publish to a sandbox branch');
+    expect(handoff?.env?.RELEASE_TAG).toBe("${{ inputs.release_tag || '' }}");
+    expect(handoff?.with?.script).toContain("release_tag: process.env.RELEASE_TAG || ''");
   });
 
   it('records exactly the pinned bases on the per-PR deployment after reset', async () => {

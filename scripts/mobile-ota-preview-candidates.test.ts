@@ -8,9 +8,11 @@ import {
   choosePreviewCandidates,
   collectCandidateReceipt,
   preparePreviewCandidates,
+  previewSourceFromEnvironment,
   runPreviewCandidates,
   resolvePreviewRuntime,
   type PreviewCandidate,
+  type PreviewSource,
   type RuntimeRunner,
 } from './mobile-ota-preview-candidates';
 import { restorePreviewSource } from './mobile-ota-preview-source';
@@ -61,6 +63,7 @@ function commitPr(fixture: ReturnType<typeof graph>, base: string) {
   return fixture.git('rev-parse', 'HEAD');
 }
 const fingerprint = 'c'.repeat(40);
+const releaseTag = `release/ios-v1.0.1-${fingerprint.slice(0, 12)}` as const;
 const candidate = (targetRef: 'main', runtime = fingerprint): PreviewCandidate => ({
   targetRef,
   targetSha: 'b'.repeat(40),
@@ -75,6 +78,189 @@ const candidate = (targetRef: 'main', runtime = fingerprint): PreviewCandidate =
   },
 });
 describe('main-only PR preview replay', { timeout: 30_000 }, () => {
+  it('keeps empty workflow release environment fields on the ordinary main path', () => {
+    expect(
+      previewSourceFromEnvironment({
+        HEAD_SHA: 'a'.repeat(40),
+        SOURCE_BASE_SHA: 'b'.repeat(40),
+        MAIN_SHA: 'c'.repeat(40),
+        RELEASE_TAG: '',
+        RELEASE_SHA: '',
+        RELEASE_RUNTIME: '',
+      }),
+    ).toEqual({ headSha: 'a'.repeat(40), baseSha: 'b'.repeat(40), baseRef: 'main', mainSha: 'c'.repeat(40) });
+  });
+  it('replays only the PR delta onto the approved iOS release while retaining its version', () => {
+    const fixture = graph();
+    fixture.git('tag', releaseTag, fixture.train);
+    const headSha = commitPr(fixture, fixture.main);
+    const results = preparePreviewCandidates(
+      fixture.repository,
+      {
+        headSha,
+        baseSha: fixture.main,
+        baseRef: 'main',
+        mainSha: fixture.main,
+        releaseTag,
+        releaseSha: fixture.train,
+        releaseRuntime: fingerprint,
+      },
+      join(fixture.directory, 'candidates'),
+    );
+    expect(results).toHaveLength(1);
+    const replay = results[0]!;
+    expect(replay).toMatchObject({ targetRef: releaseTag, targetSha: fixture.train, status: 'ready' });
+    expect(readFileSync(join(replay.directory!, 'packages/mobile/app.config.ts'), 'utf8')).toContain('1.0.1');
+    expect(readFileSync(join(replay.directory!, 'feature.txt'), 'utf8')).toBe('PR change\n');
+    expect(fixture.git('ls-tree', '--name-only', replay.commitHash!, 'main.txt')).toBe('');
+    expect(fixture.git('rev-parse', `${replay.commitHash}^`)).toBe(fixture.train);
+  });
+
+  it.each([
+    { releaseTag },
+    { releaseSha: 'b'.repeat(40) },
+    { releaseRuntime: fingerprint },
+    { releaseTag: 'release/android-v1.0.1-cccccccccccc', releaseSha: 'b'.repeat(40), releaseRuntime: fingerprint },
+    { releaseTag, releaseSha: 'short', releaseRuntime: fingerprint },
+    { releaseTag, releaseSha: 'b'.repeat(40), releaseRuntime: 'c'.repeat(12) },
+    { releaseTag, releaseSha: 'b'.repeat(40), releaseRuntime: 'd'.repeat(40) },
+  ])('refuses malformed or incomplete approved release identity: %j', (release) => {
+    const fixture = graph();
+    expect(() =>
+      preparePreviewCandidates(
+        fixture.repository,
+        { headSha: fixture.main, baseSha: fixture.root, baseRef: 'main', mainSha: fixture.main, ...release },
+        join(fixture.directory, 'candidates'),
+      ),
+    ).toThrow();
+  });
+
+  it('refuses a release tag resolving to a different commit', () => {
+    const fixture = graph();
+    fixture.git('tag', releaseTag, fixture.root);
+    expect(() =>
+      preparePreviewCandidates(
+        fixture.repository,
+        {
+          headSha: fixture.main,
+          baseSha: fixture.root,
+          baseRef: 'main',
+          mainSha: fixture.main,
+          releaseTag,
+          releaseSha: fixture.train,
+          releaseRuntime: fingerprint,
+        },
+        join(fixture.directory, 'candidates'),
+      ),
+    ).toThrow('tag does not match');
+  });
+
+  it.each([
+    { resolvedRuntime: fingerprint, expectedStatus: 'published', expectedPublishes: 1 },
+    { resolvedRuntime: 'd'.repeat(40), expectedStatus: 'release-runtime-mismatch', expectedPublishes: 0 },
+    {
+      resolvedRuntime: fingerprint.slice(0, 12) + 'e'.repeat(28),
+      expectedStatus: 'release-runtime-mismatch',
+      expectedPublishes: 0,
+    },
+  ])(
+    'publishes only the approved full iOS release runtime: $expectedStatus',
+    async ({ resolvedRuntime, expectedStatus, expectedPublishes }) => {
+      const fixture = graph();
+      fixture.git('tag', releaseTag, fixture.train);
+      const headSha = commitPr(fixture, fixture.main);
+      const source: PreviewSource = {
+        headSha,
+        baseSha: fixture.main,
+        baseRef: 'main',
+        mainSha: fixture.main,
+        releaseTag,
+        releaseSha: fixture.train,
+        releaseRuntime: fingerprint,
+      };
+      const scratch = join(fixture.directory, 'scratch');
+      const out = join(fixture.directory, 'out');
+      vi.stubEnv('BRANCH', 'pr-7');
+      vi.stubEnv('GITHUB_RUN_ID', '10');
+      vi.stubEnv('DEPLOYMENT_ID', '20');
+      const publishPlatforms: string[] = [];
+      const runCommand = vi.fn(
+        (_directory: string, binary: string, arguments_: string[], environment: NodeJS.ProcessEnv = process.env) => {
+          if (binary === process.execPath)
+            writeFileSync(
+              environment.GITHUB_OUTPUT!,
+              `verdict_ios=ota-compatible\nfingerprint_ios=${fingerprint}\nverdict_android=ota-compatible\nfingerprint_android=${fingerprint}\n`,
+            );
+          if (arguments_[1] !== 'mobile:publish') return;
+          publishPlatforms.push(arguments_.at(-1)!);
+          const prepared = JSON.parse(readFileSync(join(scratch, 'candidates.json'), 'utf8')) as PreviewCandidate[];
+          writeFileSync(
+            environment.OTA_PREVIEW_RECEIPT_PATH!,
+            JSON.stringify({
+              platform: 'ios',
+              branch: 'pr-7',
+              commitHash: prepared[0]!.commitHash,
+              runtimeVersion: environment.OTA_EXPECT_RUNTIME_VERSION,
+              bundleSha256: 'b'.repeat(64),
+              updateId: '12345678-1234-1234-1234-123456789abc',
+            }),
+          );
+        },
+      );
+      await runPreviewCandidates(fixture.repository, source, scratch, out, 'prepare', runCommand);
+      const prepared = JSON.parse(readFileSync(join(scratch, 'candidates.json'), 'utf8')) as PreviewCandidate[];
+      expect(prepared[0]!.platforms.android).toBeUndefined();
+      const resolver = vi.fn(async () => resolvedRuntime);
+      const originalExitCode = process.exitCode;
+      try {
+        await runPreviewCandidates(fixture.repository, source, scratch, out, 'publish', runCommand, resolver);
+        expect(publishPlatforms).toEqual(expectedPublishes ? ['ios'] : []);
+        expect(resolver.mock.calls).toHaveLength(2);
+        const receipt = JSON.parse(readFileSync(join(out, 'receipt.json'), 'utf8')) as {
+          candidates: PreviewCandidate[];
+          platforms: { android?: unknown };
+        };
+        expect(receipt).toMatchObject({ releaseTag, releaseSha: fixture.train, releaseRuntime: fingerprint });
+        expect(receipt.platforms.android).toBeUndefined();
+        expect(receipt.candidates[0]!.platforms.ios!.status).toBe(expectedStatus);
+        expect(receipt.candidates[0]!).toMatchObject({ targetRef: releaseTag, targetSha: fixture.train });
+        expect(process.exitCode).toBe(expectedPublishes ? originalExitCode : 1);
+      } finally {
+        process.exitCode = originalExitCode;
+      }
+    },
+  );
+
+  it('refuses a persisted approved-release plan containing Android before resolving or publishing', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'ota-release-plan-'));
+    directories.push(directory);
+    const prepared = { ...candidate('main'), targetRef: releaseTag };
+    writeFileSync(join(directory, 'candidates.json'), JSON.stringify([prepared]));
+    const runCommand = vi.fn();
+    const resolver = vi.fn();
+    await expect(
+      runPreviewCandidates(
+        directory,
+        {
+          headSha: 'e'.repeat(40),
+          baseSha: 'b'.repeat(40),
+          baseRef: 'main',
+          mainSha: 'b'.repeat(40),
+          releaseTag,
+          releaseSha: prepared.targetSha,
+          releaseRuntime: fingerprint,
+        },
+        directory,
+        join(directory, 'out'),
+        'publish',
+        runCommand,
+        resolver,
+      ),
+    ).rejects.toThrow('cannot include another platform');
+    expect(runCommand).not.toHaveBeenCalled();
+    expect(resolver).not.toHaveBeenCalled();
+  });
+
   it.each(['main', 'release/next'])('replays only PR commits from %s onto latest main', (baseRef) => {
     const fixture = graph();
     const baseSha = baseRef === 'main' ? fixture.main : fixture.train;

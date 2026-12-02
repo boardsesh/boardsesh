@@ -3534,6 +3534,22 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   candidate, and a native fingerprint delta skips that platform. Both compatible platforms
   publish to `pr-<number>` and the installed app sees its matching runtime. New deployment
   payloads use `otaPreviewBases` version 2 with main and source-PR base identity only.
+- **Test a fix on a specific approved iOS binary.** Dispatch `mobile-ota-preview.yml`
+  with `pr=<number>` and `release_tag=release/ios-v<version>-<12-character fingerprint>`.
+  The gate resolves that tag before publish credentials enter scope, requires its adoption
+  commit's full `Native-iOS-Fingerprint` trailer to match the tag, and checks the commit
+  belongs to main's history. It replays only the PR delta onto that frozen release.
+  Both the unmodified release and the candidate must resolve the full recorded runtime;
+  a mismatch stops publication. This path publishes iOS only to the same `pr-<number>`
+  branch and never changes production or submits a native build.
+  The deployment records the tag, source SHA and full runtime in `otaPreviewBases`
+  version 3. Subsequent PR pushes preserve that target; main-driven refreshes leave it
+  pinned. An explicit dispatch with an empty `release_tag` returns to the main preview.
+  Release receipts retain the generated source and accept only that one iOS candidate.
+  For example, App Store 2.8.1 build 2 uses `release/ios-v2.8.1-137b88c15bce`
+  (`27ce261c370c2c66c0c64103f16aeb22cd6deae1`), even though later main commits also
+  used the marketing version 2.8.1 with different native runtimes. A branch rebase alone
+  does not select this runtime because normal previews replay onto pinned latest main.
 - **Publication proof includes the replayed source.** Preview receipt v2 records
   the original head, target base, generated commit/tree, runtime, update UUID and
   bundle hash. Retained source bundles let native boot checks test that exact

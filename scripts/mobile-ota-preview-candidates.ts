@@ -8,12 +8,15 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { parsePreviewPlatform, type PreviewPlatformReceipt } from './lib/ota-preview-boot-receipt.ts';
 
-export type PreviewTarget = 'main';
+export type PreviewTarget = 'main' | `release/ios-v${string}`;
 export interface PreviewSource {
   headSha: string;
   baseSha: string;
   baseRef: string;
   mainSha: string;
+  releaseTag?: string;
+  releaseSha?: string;
+  releaseRuntime?: string;
 }
 export interface PreviewCandidate {
   targetRef: PreviewTarget;
@@ -44,14 +47,29 @@ const sha = (input: string) => {
   return input;
 };
 
-/** Replay only the source PR's delta onto the pinned main snapshot. */
+function releaseTarget(source: PreviewSource): { ref: PreviewTarget; commit: string; runtime: string } | null {
+  if (source.releaseTag === undefined && source.releaseSha === undefined && source.releaseRuntime === undefined)
+    return null;
+  if (!source.releaseTag || !source.releaseSha || !source.releaseRuntime)
+    throw new Error('An approved release preview requires RELEASE_TAG, RELEASE_SHA and RELEASE_RUNTIME.');
+  const match = /^release\/ios-v\d+\.\d+\.\d+-([0-9a-f]{12})$/.exec(source.releaseTag);
+  if (!match) throw new Error('Expected a pinned iOS release tag.');
+  const runtime = sha(source.releaseRuntime);
+  if (!runtime.startsWith(match[1]!)) throw new Error('Approved release runtime does not match its tag suffix.');
+  return { ref: source.releaseTag as PreviewTarget, commit: sha(source.releaseSha), runtime };
+}
+
+/** Replay only the source PR's delta onto the pinned main or approved iOS release snapshot. */
 export function preparePreviewCandidates(
   repository: string,
   source: PreviewSource,
   scratch: string,
 ): PreviewCandidate[] {
   for (const commit of [source.headSha, source.baseSha, source.mainSha]) sha(commit);
-  const targets: Array<{ ref: PreviewTarget; commit: string }> = [{ ref: 'main', commit: source.mainSha }];
+  const release = releaseTarget(source);
+  if (release && git(repository, ['rev-parse', `${release.ref}^{commit}`]) !== release.commit)
+    throw new Error('Approved release tag does not match its pinned commit SHA.');
+  const targets: Array<{ ref: PreviewTarget; commit: string }> = [release ?? { ref: 'main', commit: source.mainSha }];
   const mergeBase = git(repository, ['merge-base', source.baseSha, source.headSha]);
   const sourceTree = git(repository, ['rev-parse', `${source.headSha}^{tree}`]);
   // One synthetic commit expresses the cumulative PR delta, including adjustments
@@ -115,6 +133,7 @@ export function choosePreviewCandidates(candidates: PreviewCandidate[]) {
   const selections: Array<{ candidate: PreviewCandidate; platform: 'ios' | 'android' }> = [];
   for (const candidate of candidates) {
     for (const platform of ['ios', 'android'] as const) {
+      if (candidate.targetRef !== 'main' && platform !== 'ios') continue;
       const result = candidate.platforms[platform];
       if (
         candidate.status !== 'ready' ||
@@ -168,6 +187,9 @@ export function collectCandidateReceipt(
     commitHash: source.headSha,
     sourceBaseSha: source.baseSha,
     sourceBaseRef: source.baseRef,
+    ...(source.releaseTag === undefined
+      ? {}
+      : { releaseTag: source.releaseTag, releaseSha: source.releaseSha, releaseRuntime: source.releaseRuntime }),
     branch: metadata.branch,
     previewRunId: metadata.runId,
     deploymentId: metadata.deploymentId,
@@ -260,14 +282,25 @@ export async function runPreviewCandidates(
     env: NodeJS.ProcessEnv,
   ) => Promise<string | null> = resolvePreviewRuntime,
 ) {
+  const release = releaseTarget(source);
   const tooling = resolve(import.meta.dirname, '..');
   const planPath = join(scratch, 'candidates.json');
   const candidates: PreviewCandidate[] =
     phase === 'prepare'
       ? preparePreviewCandidates(repository, source, join(scratch, 'candidates'))
       : (JSON.parse(readFileSync(planPath, 'utf8')) as PreviewCandidate[]);
-  if (candidates.some((candidate) => candidate.targetRef !== 'main'))
-    throw new Error('Only a pinned main preview candidate may publish.');
+  if (
+    release
+      ? candidates.length !== 1 ||
+        candidates.some((candidate) => candidate.targetRef !== release.ref || candidate.targetSha !== release.commit)
+      : candidates.some((candidate) => candidate.targetRef !== 'main')
+  )
+    throw new Error('Only the pinned preview target may publish.');
+  if (
+    release &&
+    candidates.some((candidate) => Object.keys(candidate.platforms).some((platform) => platform !== 'ios'))
+  )
+    throw new Error('An approved iOS release preview cannot include another platform.');
   const branch = process.env.BRANCH ?? '';
   if (!/^pr-[1-9][0-9]*$/.test(branch)) throw new Error('Refusing non-preview branch.');
   mkdirSync(out, { recursive: true });
@@ -306,11 +339,12 @@ export async function runPreviewCandidates(
       const comparisonOutputs = outputs(comparison);
       const pin = (path: string) =>
         readFileSync(join(path, 'scripts/lib/eoas.ts'), 'utf8').match(/EOAS_PACKAGE_SPEC\s*=\s*['"]([^'"]+)['"]/)?.[1];
-      // The production server and preview baseline both follow main.
+      // The production server follows main, including for an approved older release.
       const serverPin = git(repository, ['show', `${source.mainSha}:scripts/lib/eoas.ts`]).match(
         /EOAS_PACKAGE_SPEC\s*=\s*['"]([^'"]+)['"]/,
       )?.[1];
       for (const platform of ['ios', 'android'] as const) {
+        if (release && platform !== 'ios') continue;
         candidate.platforms[platform] = {
           status:
             !pin(directory) || !serverPin || pin(directory) !== serverPin
@@ -363,6 +397,7 @@ export async function runPreviewCandidates(
     const { directory, baselineDirectory } = candidate;
     if (candidate.status !== 'ready' || !directory || !baselineDirectory) return [];
     return (['ios', 'android'] as const).flatMap((platform) => {
+      if (release && platform !== 'ios') return [];
       const result = candidate.platforms[platform];
       return result?.status === 'ota-compatible' ? [{ result, trees: [directory, baselineDirectory], platform }] : [];
     });
@@ -385,6 +420,11 @@ export async function runPreviewCandidates(
   }
   const { selections } = choosePreviewCandidates(candidates);
   for (const { candidate, platform } of selections) {
+    if (release && candidate.platforms[platform]!.runtimeVersion !== release.runtime) {
+      candidate.platforms[platform]!.status = 'release-runtime-mismatch';
+      failed = true;
+      continue;
+    }
     const receiptPath = join(scratch, `main-${platform}.json`);
     const publishEnv: NodeJS.ProcessEnv = {
       ...process.env,
@@ -426,16 +466,23 @@ export async function runPreviewCandidates(
   if (failed) process.exitCode = 1;
 }
 
+export function previewSourceFromEnvironment(environment: NodeJS.ProcessEnv): PreviewSource {
+  return {
+    headSha: environment.HEAD_SHA ?? '',
+    baseSha: environment.SOURCE_BASE_SHA ?? '',
+    baseRef: environment.SOURCE_BASE_REF ?? 'main',
+    mainSha: environment.MAIN_SHA ?? '',
+    ...(environment.RELEASE_TAG ? { releaseTag: environment.RELEASE_TAG } : {}),
+    ...(environment.RELEASE_SHA ? { releaseSha: environment.RELEASE_SHA } : {}),
+    ...(environment.RELEASE_RUNTIME ? { releaseRuntime: environment.RELEASE_RUNTIME } : {}),
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [phase, repository, scratch, out] = process.argv.slice(2);
   if (!['prepare', 'publish'].includes(phase)) throw new Error('Expected prepare or publish.');
   if (!repository || !scratch || !out) throw new Error('Expected repository, scratch and output directory.');
-  const source: PreviewSource = {
-    headSha: process.env.HEAD_SHA ?? '',
-    baseSha: process.env.SOURCE_BASE_SHA ?? '',
-    baseRef: process.env.SOURCE_BASE_REF ?? 'main',
-    mainSha: process.env.MAIN_SHA ?? '',
-  };
+  const source = previewSourceFromEnvironment(process.env);
   if (existsSync(join(out, 'receipt.json'))) throw new Error('Refusing to reuse a previous preview receipt.');
   await runPreviewCandidates(repository, source, scratch, out, phase);
 }

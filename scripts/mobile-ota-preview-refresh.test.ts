@@ -90,6 +90,23 @@ const heads = (): { recorded: BaseHeads; current: BaseHeads } => ({
 });
 
 describe('decidePreviewRefresh', () => {
+  it.each(['success', 'failure', 'in_progress'])(
+    'keeps an explicit release preview pinned after main changes (%s)',
+    (status) => {
+      const { current, recorded } = heads();
+      current.main = snap(MAIN_NEW, '2.8.2', { 'packages/mobile/package.json': 'new-native-dependencies' });
+      const preview = found(status);
+      if (preview.kind !== 'found') throw new Error('Expected found preview');
+      preview.bases = {
+        ...preview.bases,
+        version: 3,
+        releaseTag: 'release/ios-v2.8.1-137b88c15bce',
+        releaseSha: sha('b'),
+        releaseRuntime: '137b88c15bce367d3b4ecd906fce65a775b07bfa',
+      };
+      expect(decidePreviewRefresh(preview, current, recorded).dispatch).toBe(false);
+    },
+  );
   it('refreshes historical dual-base records once before serving main-only previews', () => {
     const { recorded, current } = heads();
     const legacy = found();
@@ -412,6 +429,21 @@ describe('runtime inputs', () => {
 });
 
 describe('parsePreviewBases', () => {
+  it('reads the complete approved-release identity and rejects a mismatched runtime', () => {
+    const bases = {
+      version: 3,
+      mainSha: MAIN_OLD,
+      sourceBaseRef: 'main',
+      sourceBaseSha: MAIN_OLD,
+      releaseTag: 'release/ios-v2.8.1-137b88c15bce',
+      releaseSha: sha('b'),
+      releaseRuntime: '137b88c15bce367d3b4ecd906fce65a775b07bfa',
+    };
+    expect(parsePreviewBases({ otaPreviewBases: bases })).toEqual(bases);
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseRuntime: sha('c') } })).toBeNull();
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseSha: 'short' } })).toBeNull();
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseTag: 'main' } })).toBeNull();
+  });
   const bases = { version: 1, mainSha: MAIN_OLD, trainSha: '', sourceBaseRef: 'main', sourceBaseSha: MAIN_OLD };
 
   it('uses the same keys the publisher pin step validates', () => {
