@@ -58,6 +58,19 @@
           "seeAll": "See all",
           "unknownClimb": "Unknown climb"
         },
+        "newBenchmarks": {
+          "titleVerified": "New Verified climbs",
+          "titleBenchmarks": "New benchmarks",
+          "titleMixed": "New on your boards",
+          "caption_one": "{{count}} new on your {{size}}",
+          "caption_other": "{{count}} new on your {{size}}",
+          "captionBoards_one": "{{count}} new on your boards",
+          "captionBoards_other": "{{count}} new on your boards",
+          "eyebrowVerified": "Verified {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "See all {{count}}",
+          "seeAll_other": "See all {{count}}"
+        },
         "playlists": {
           "title": "At your level, unsent",
           "all": "All playlists"

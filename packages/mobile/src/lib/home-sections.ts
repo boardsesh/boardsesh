@@ -3,8 +3,9 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 
 // The sections Home shows, and in what order (#6289). The default is the Home
 // redesign's (#7688): This week (#7690), Session, Climbing now, Back to your
-// projects (#7691, which draws nothing for a climber with no project), At your
-// level, then the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
+// projects (#7691, which draws nothing for a climber with no project), New
+// benchmarks (which draws nothing until a board gets one), At your level, then
+// the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
 // start hidden, and "Focused" is one tap away.
 //
 // Climbing now stays its own rail until the Session card can lead with a live
@@ -23,6 +24,7 @@ export const HOME_SECTION_IDS = [
   'session',
   'climbingNow',
   'projects',
+  'newBenchmarks',
   'playlists',
   'board',
   'beta',
@@ -45,6 +47,7 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
       session: true,
       climbingNow: true,
       projects: true,
+      newBenchmarks: true,
       playlists: true,
       board: false,
       beta: false,
@@ -54,10 +57,11 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
   lockedLast: 'feed',
 };
 
-/** What "Focused" shows: your week, your projects and the three cards, without the feed and Climbing now. */
+/** What "Focused" shows: your week, your projects, new benchmarks and the three cards, without the feed and Climbing now. */
 const FOCUSED_VISIBILITY: Readonly<Record<HomeSectionId, boolean>> = {
   week: true,
   projects: true,
+  newBenchmarks: true,
   board: true,
   session: true,
   playlists: true,

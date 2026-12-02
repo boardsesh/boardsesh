@@ -58,6 +58,19 @@
           "seeAll": "查看全部",
           "unknownClimb": "未知线路"
         },
+        "newBenchmarks": {
+          "titleVerified": "新的已认证线路",
+          "titleBenchmarks": "新的基准线路",
+          "titleMixed": "你的训练板有新线路",
+          "caption_one": "你的 {{size}} 训练板上有 {{count}} 条新线路",
+          "caption_other": "你的 {{size}} 训练板上有 {{count}} 条新线路",
+          "captionBoards_one": "你的训练板上有 {{count}} 条新线路",
+          "captionBoards_other": "你的训练板上有 {{count}} 条新线路",
+          "eyebrowVerified": "已认证 {{date}}",
+          "eyebrowBenchmark": "基准线路 {{date}}",
+          "seeAll_one": "查看全部 {{count}} 条",
+          "seeAll_other": "查看全部 {{count}} 条"
+        },
         "playlists": {
           "title": "适合你的难度，尚未完攀",
           "all": "所有线路合集"
