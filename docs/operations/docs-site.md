@@ -94,6 +94,18 @@ Unprefixed URLs, including cookie-selected languages and the English fallback,
 stay temporary (307) so changing or clearing the language preference takes effect.
 Do not remove an existing www page before its matching docs page is live.
 
+### Moving another www page after the cut-over
+
+`DOCS_REDIRECTS_PERMANENT` is already `true`, so a new entry in
+`LEGACY_DOCS_REDIRECTS` (`packages/shared/docs-links`) would skip the soak. Give
+the entry `soak: true`: `buildDocsRedirects()` then keeps every rule for it 307.
+Remove the flag 14 days after the production deployment, in its own PR.
+
+`/spraywalls` moved this way on 2026-12-03. It redirects to
+`/<lang>/help/spray-walls#how-it-works`, the guide that absorbed the landing
+page. The exact-match source leaves `/spraywalls/find` on www: that directory
+reads live walls from the database and cannot be a static docs page.
+
 Add the docs property to Search Console after the public content deployment.
 
 ## Gym admin screenshots

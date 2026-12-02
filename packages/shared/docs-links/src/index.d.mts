@@ -13,5 +13,6 @@ export const HELP_TOPIC_SLUGS: readonly [
   'account',
   'privacy',
 ];
-export const LEGACY_DOCS_REDIRECTS: readonly { source: string; destination: string }[];
+/** `soak` keeps a newly moved path temporary (307) for its first 14 days, whatever the global setting. */
+export const LEGACY_DOCS_REDIRECTS: readonly { source: string; destination: string; soak?: boolean }[];
 export function buildDocsUrl(path?: string, locale?: string): `${typeof DOCS_ORIGIN}/${DocsLanguage}${string}`;

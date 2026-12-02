@@ -49,7 +49,6 @@ const SITEMAP_PATHS = [
   '/about',
   '/support',
   '/boards',
-  '/spraywalls',
   '/for-gyms#partners',
   '/playlists',
   '/bring-your-logbook',
@@ -71,6 +70,7 @@ const FOOTER_PATHS = [
   '/gyms',
   '/gyms?claim=1',
   'https://docs.boardsesh.com/en/help',
+  'https://docs.boardsesh.com/en/help/spray-walls',
   'https://docs.boardsesh.com/en/developers',
 ];
 
@@ -140,7 +140,7 @@ describe('SiteFooter', () => {
     const { container } = render(<SiteFooter />);
     for (const href of [
       '/boards',
-      '/spraywalls',
+      'https://docs.boardsesh.com/en/help/spray-walls',
       '/gyms?claim=1',
       '/for-gyms#partners',
       'https://docs.boardsesh.com/en/developers',

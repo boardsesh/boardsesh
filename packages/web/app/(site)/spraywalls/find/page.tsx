@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import { notFound } from 'next/navigation';
 import Box from '@mui/material/Box';
@@ -54,7 +55,6 @@ export default async function SprayWallDirectoryPage({ searchParams }: RouteProp
     notFound();
   const breadcrumbs = [
     { name: gyms('breadcrumb.home'), path: '/' },
-    { name: t('sprayLabel'), path: '/spraywalls' },
     { name: t('sprayDirectory.title'), path: SPRAY_DIRECTORY_PATH },
   ];
   return (
@@ -89,7 +89,7 @@ export default async function SprayWallDirectoryPage({ searchParams }: RouteProp
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             <MuiLink
               component={LocaleLink}
-              href="/spraywalls"
+              href={buildDocsUrl('help/spray-walls', locale)}
               sx={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
             >
               {t('sprayRoute')}
