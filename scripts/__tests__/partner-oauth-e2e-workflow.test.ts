@@ -43,11 +43,13 @@ describe('partner-oauth-e2e.yml', () => {
       'packages/web/app/developers/**',
       'packages/web/app/(site)/developers/**',
       'packages/web/app/lib/partner-oauth/**',
+      'packages/web/app/lib/developer-apps/**',
       'packages/web/app/components/account/connected-apps-section.tsx',
       'packages/shared/auth-protocol/src/partner-oauth*',
       'packages/web/partner-oauth-e2e/**',
       'packages/web/playwright.partner-oauth.config.ts',
       'packages/web/playwright.partner-oauth-open.config.ts',
+      'scripts/partner-oauth-e2e.ts',
       '.github/workflows/partner-oauth-e2e.yml',
     ]);
   });

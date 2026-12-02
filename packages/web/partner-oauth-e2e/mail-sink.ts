@@ -68,8 +68,10 @@ export async function startMailSink(directory: string): Promise<MailSink> {
     };
 
     socket.write(GREETING);
-    socket.on('data', (chunk) => {
-      buffered += chunk.toString('utf8');
+    // Decodes across chunk boundaries, so a multi-byte character split between two reads survives.
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => {
+      buffered += chunk;
       let newline = buffered.indexOf('\r\n');
       while (newline !== -1) {
         const line = buffered.slice(0, newline);

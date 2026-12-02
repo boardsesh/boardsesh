@@ -334,8 +334,12 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       PARTNER_OAUTH_MODE: mode,
       // Never production in Sentry, whatever else the environment looks like.
       SENTRY_ENVIRONMENT: 'partner-oauth-e2e',
-      // No outside service, even if an environment file names one: blank wins over a file.
+      // No read replica, even if an environment file names one: blank wins over a file.
       READ_REPLICA_URL: '',
+      // Blank does not switch mail off: the backend falls back to smtp.fastmail.com
+      // (email-service.ts). What stops a send in the `allowlist` pass is that
+      // serverEnvironment blanks SMTP_USER and SMTP_PASSWORD from every file, so the
+      // transport throws before it connects. The `open` pass points both at the sink.
       SMTP_HOST: '',
     };
 
@@ -412,6 +416,14 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
         `packages/backend/.env.development.local sets ${FEATURE_FLAG_OVERRIDES_ENV}, and the backend loads it over ` +
           `the e2e's ${developerConsoleOverride}. Remove that line, or make it say ${developerConsoleOverride}.`,
       );
+    }
+    // The proof email must reach the sink and nothing else; fail here, not at a missing message.
+    if (
+      mailSink &&
+      (backendEnvironment.environment.SMTP_HOST !== '127.0.0.1' ||
+        backendEnvironment.environment.SMTP_PORT !== String(mailSink.port))
+    ) {
+      throw new Error('The open pass backend would send mail somewhere other than the local sink.');
     }
 
     processes.push(

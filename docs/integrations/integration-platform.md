@@ -1321,8 +1321,10 @@ invited, with the legacy `emailVerified` stamp set:
 CI runs it in `.github/workflows/partner-oauth-e2e.yml`: nightly at 16:47 UTC
 (a red nightly posts to the Discord deploy channel), on a manual dispatch, and on
 a pull request only when partner OAuth code or this spec changes. One task,
-`vp run test:e2e:partner-oauth`, runs the `allowlist` pass and then, if it
-passed, the `open` pass. Both reports and, on failure, both passes' server logs
+`vp run test:e2e:partner-oauth` (`scripts/partner-oauth-e2e.ts`), runs the
+`allowlist` pass and then the `open` pass. Both always run, extra arguments
+(`-- --trace off`, `-- --grep …`) reach both, and the task fails if either
+pass does. Both reports and, on failure, both passes' server logs
 are uploaded as artifacts. The `allowlist` pass covers the public native app
 journey plus six qualification cases in each engine:
 

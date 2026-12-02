@@ -121,6 +121,9 @@ test('open mode: an uninvited account proves its developer email, registers an a
   // ---------------------------------------------------------------------
   // 4. The link belongs to the account that asked for it.
   // ---------------------------------------------------------------------
+  // The message names three causes. The developer confirms this same token
+  // right after, so it was neither expired nor replaced: the refusal is the
+  // account binding.
   const bystander = await newVisitor(browser, stack);
   await signInOnLoginPage(bystander.page, stack.climber);
   await bystander.page.goto(proofLink);
