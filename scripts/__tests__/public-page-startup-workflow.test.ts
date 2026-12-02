@@ -33,6 +33,7 @@ describe('isolated public startup comparison', () => {
 
   it('builds sequentially before measuring and keeps successful comparison evidence', () => {
     const steps = workflow.jobs.compare.steps;
+    expect(steps.find((step) => step.uses === 'voidzero-dev/setup-vp@v1')?.with?.['run-install']).toBe(false);
     const baselineBuild = steps.findIndex((step) => step.name === 'Build baseline production output');
     const candidateBuild = steps.findIndex((step) => step.name === 'Build candidate production output');
     const measurement = steps.findIndex((step) => step.name === 'Compare cold mobile page startup');

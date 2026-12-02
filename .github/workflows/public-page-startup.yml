@@ -57,6 +57,8 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          # Checkouts live in subdirectories; installs below select each one.
+          run-install: false
       # No server runs during compilation; only one build task runs at a time.
       - name: Install baseline dependencies
         working-directory: baseline
