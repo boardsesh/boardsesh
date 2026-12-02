@@ -711,7 +711,7 @@ async function settleAttempt(
         if (activated.length) {
           const fresh = {
             strikes: 0,
-            lastStrikeAt: null,
+            strikesCountedAt: null,
             pauseLevel: 0,
             pausedUntil: null,
             budgetMs: BUDGET_CAPACITY_MS,

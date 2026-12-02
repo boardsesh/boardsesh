@@ -183,32 +183,51 @@ export type PauseState = {
   strikes: number;
   pauseLevel: number;
   pausedUntil: Date | null;
-  lastStrikeAt: Date | null;
+  /**
+   * Where quiet-time forgiveness counts from: the last strike, moved forward
+   * 10 minutes for each strike already forgiven, so no quiet spell is credited
+   * twice.
+   */
+  strikesCountedAt: Date | null;
 };
 
-/** Strikes left after forgiving one per quiet 10 minutes since the last strike. */
-export function currentStrikes(state: Pick<PauseState, 'strikes' | 'lastStrikeAt'>, nowMs: number): number {
-  if (!state.lastStrikeAt) return state.strikes;
-  const forgiven = Math.floor(Math.max(0, nowMs - state.lastStrikeAt.getTime()) / STRIKE_FORGIVEN_AFTER_MS);
-  return Math.max(0, state.strikes - forgiven);
+/** Forgive one strike per whole quiet 10 minutes since `strikesCountedAt`, and move the anchor past the time credited. */
+function forgiveQuietTime(
+  state: Pick<PauseState, 'strikes' | 'strikesCountedAt'>,
+  nowMs: number,
+): Pick<PauseState, 'strikes' | 'strikesCountedAt'> {
+  if (!state.strikesCountedAt || state.strikes === 0) return state;
+  const anchorMs = state.strikesCountedAt.getTime();
+  const quietSpells = Math.floor(Math.max(0, nowMs - anchorMs) / STRIKE_FORGIVEN_AFTER_MS);
+  const forgiven = Math.min(state.strikes, quietSpells);
+  return {
+    strikes: state.strikes - forgiven,
+    strikesCountedAt: new Date(anchorMs + forgiven * STRIKE_FORGIVEN_AFTER_MS),
+  };
+}
+
+/** Strikes left after forgiving one per quiet 10 minutes not yet credited. */
+export function currentStrikes(state: Pick<PauseState, 'strikes' | 'strikesCountedAt'>, nowMs: number): number {
+  return forgiveQuietTime(state, nowMs).strikes;
 }
 
 /**
  * Strikes go up by one for a slow or failing attempt and down by one for a fast
- * success, and one is forgiven for every 10 minutes without a strike. At
- * `PAUSE_STRIKES` the app pauses for 1, 2, 4 … 60 minutes; the next attempt
- * after a pause is a probe. A failing probe pauses again at the next level; a
- * slow 2xx pauses again at the same level, so a receiver that is only slow
- * (a cold start, say) never escalates. The level drops back to zero once
- * strikes do.
+ * success, and one is forgiven for every 10 minutes without a strike. Other
+ * answers (a fast 4xx) leave them alone. At `PAUSE_STRIKES` the app pauses for
+ * 1, 2, 4 … 60 minutes; the next attempt after a pause is a probe. A failing
+ * probe pauses again at the next level; a slow 2xx pauses again at the same
+ * level, so a receiver that is only slow (a cold start, say) never escalates.
+ * The level drops back to zero once strikes do.
  */
 export function nextPauseState(state: PauseState, verdict: AttemptVerdict, nowMs: number): PauseState {
-  let strikes = currentStrikes(state, nowMs);
+  const credited = forgiveQuietTime(state, nowMs);
+  let strikes = credited.strikes;
+  let strikesCountedAt = credited.strikesCountedAt;
   let pauseLevel = state.pauseLevel;
-  let lastStrikeAt = state.lastStrikeAt;
   if (verdict.strike) {
     strikes = Math.min(PAUSE_STRIKES, strikes + 1);
-    lastStrikeAt = new Date(nowMs);
+    strikesCountedAt = new Date(nowMs);
   } else if (verdict.success) strikes = Math.max(0, strikes - 1);
   if (strikes === 0) pauseLevel = 0;
   let pausedUntilMs = state.pausedUntil && state.pausedUntil.getTime() > nowMs ? state.pausedUntil.getTime() : 0;
@@ -218,7 +237,7 @@ export function nextPauseState(state: PauseState, verdict: AttemptVerdict, nowMs
     if (verdict.escalates) pauseLevel = Math.min(16, pauseLevel + 1);
   }
   if (verdict.pauseSeconds !== null) pausedUntilMs = Math.max(pausedUntilMs, nowMs + verdict.pauseSeconds * 1000);
-  return { strikes, pauseLevel, pausedUntil: pausedUntilMs > 0 ? new Date(pausedUntilMs) : null, lastStrikeAt };
+  return { strikes, pauseLevel, pausedUntil: pausedUntilMs > 0 ? new Date(pausedUntilMs) : null, strikesCountedAt };
 }
 
 /** The bucket's content now, from what it held at `budgetAt`. */

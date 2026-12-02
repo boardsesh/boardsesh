@@ -5,7 +5,7 @@ CREATE TABLE "partner_webhook_endpoint_state" (
 	"budget_ms" integer DEFAULT 60000 NOT NULL,
 	"budget_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"strikes" integer DEFAULT 0 NOT NULL,
-	"last_strike_at" timestamp with time zone,
+	"strikes_counted_at" timestamp with time zone,
 	"pause_level" integer DEFAULT 0 NOT NULL,
 	"paused_until" timestamp with time zone
 );
