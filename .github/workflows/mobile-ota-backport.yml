@@ -158,6 +158,9 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          # Install only after selecting the frozen source below. Installing main
+          # first leaves generated files for newer packages behind on old sources.
+          run-install: false
 
       # The hotfix tree is about to move to an older release anchor, which may
       # predate OTA source-map support. Snapshot the exact trusted workflow commit

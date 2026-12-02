@@ -9,7 +9,13 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-type Step = { name?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+};
 const workflow = parse(
   readFileSync(resolve(import.meta.dirname, '../../.github/workflows/mobile-ota-backport.yml'), 'utf8'),
 ) as { jobs: Record<string, { steps: Step[] }> };
@@ -201,6 +207,19 @@ describe('backport fix commits and deployed source', () => {
 });
 
 describe('full approved runtime checks', () => {
+  it('does not install newer main packages before selecting the frozen source', () => {
+    const setup = steps.find((step) => step.uses?.startsWith('voidzero-dev/setup-vp@'));
+    const anchorPosition = steps.findIndex(
+      (step) => step.name === 'Locate the release anchor and prepare the hotfix tree',
+    );
+    expect(setup?.with?.['run-install']).toBe(false);
+    expect(steps.indexOf(setup!)).toBeLessThan(anchorPosition);
+    expect(steps.slice(0, anchorPosition).some((step) => /\bvp install\b/.test(step.run ?? ''))).toBe(false);
+    expect(steps.findIndex((step) => step.name === 'Install baseline Node.js dependencies')).toBeGreaterThan(
+      anchorPosition,
+    );
+  });
+
   function resolveFingerprint(
     stepName: string,
     runtime = approvedRuntime,
