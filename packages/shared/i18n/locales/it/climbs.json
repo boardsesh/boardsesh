@@ -975,6 +975,7 @@
     }
   },
   "frontDoor": {
+    "loading": "Caricamento…",
     "breadcrumb": {
       "aria": "Breadcrumb",
       "home": "Boardsesh",

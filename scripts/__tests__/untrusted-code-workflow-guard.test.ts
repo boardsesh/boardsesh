@@ -10,6 +10,7 @@
 // genuinely safe goes in ALLOWED below with the reason a reviewer can check.
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -53,6 +54,11 @@ const TRUSTED_REF_TERMS = new Set([
  * checkout; stale ones fail.
  */
 const ALLOWED: Record<string, string> = {
+  'public-page-startup.yml ${{ env.CANDIDATE_SHA }}':
+    'Before either checkout, trusted inline Validate immutable revisions checks both full SHAs and requires dispatch inputs to be ancestors of github.workflow_sha via fail-closed API comparisons; same-repository pull_request runs keep their pinned event head.',
+  'public-page-startup.yml ${{ env.BASELINE_SHA }}':
+    'Before either checkout, trusted inline Validate immutable revisions checks both full SHAs and requires dispatch inputs to be ancestors of github.workflow_sha via fail-closed API comparisons; same-repository pull_request runs keep their pinned event base.',
+
   'expo-web-preview.yml ${{ needs.inspect.outputs.head_repository }} ${{ needs.inspect.outputs.head_sha }}':
     'The inspect job runs only on ci-sandbox/web-preview refs and validates an exact trusted deployment request against the live PR head. Only its approved repository and SHA reach this secret-free, read-only build job; the trusted publisher independently revalidates the request.',
   'mobile-ota-preview.yml ${{ needs.gate.outputs.head_sha }}':
@@ -580,5 +586,89 @@ describe('.claude/setup.sh', () => {
     expect(guard).toBeGreaterThan(-1);
     expect(setup.slice(guard).split('\n').slice(0, 4).join('\n')).toContain('exit 0');
     expect(guard).toBeLessThan(setup.indexOf('\nvp install'));
+  });
+});
+
+describe('public page startup immutable revision gate', () => {
+  const workflow = parse(readFileSync(resolve(WORKFLOW_DIR, 'public-page-startup.yml'), 'utf8')) as Workflow;
+  const job = workflow.jobs!.compare;
+  const gate = job.steps!.find((step) => step.name === 'Validate immutable revisions')!;
+  const baseline = 'a'.repeat(40);
+  const candidate = 'b'.repeat(40);
+  const workflowSha = 'c'.repeat(40);
+  const execute = (environment: Record<string, string> = {}) => {
+    // Execute the actual inline workflow body. gh alone is mocked: it records
+    // the immutable compare endpoint and returns independently selected results.
+    const mockGh = [
+      'gh() {',
+      '  printf "called:%s\\n" "$4" >&2',
+      '  case "$4" in',
+      '    "repos/boardsesh/boardsesh/compare/$BASELINE_SHA...$WORKFLOW_SHA") status=$BASELINE_STATUS ;;',
+      '    "repos/boardsesh/boardsesh/compare/$CANDIDATE_SHA...$WORKFLOW_SHA") status=$CANDIDATE_STATUS ;;',
+      '    *) return 90 ;;',
+      '  esac',
+      '  if [[ "$status" == api-error ]]; then return 23; fi',
+      '  printf "%s\\n" "$status"',
+      '}',
+    ].join('\n');
+    return spawnSync('bash', ['-c', `${mockGh}\n${gate.run}`], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        BASELINE_SHA: baseline,
+        CANDIDATE_SHA: candidate,
+        WORKFLOW_SHA: workflowSha,
+        GH_REPO: 'boardsesh/boardsesh',
+        EVENT_NAME: 'workflow_dispatch',
+        BASELINE_STATUS: 'ahead',
+        CANDIDATE_STATUS: 'ahead',
+        ...environment,
+      },
+    });
+  };
+  it('runs trusted validation before either computed checkout with a step-scoped token', () => {
+    const gateIndex = job.steps!.indexOf(gate);
+    const checkoutIndexes = job.steps!.flatMap((step, index) => (isCheckout(step) ? [index] : []));
+    expect(checkoutIndexes).toHaveLength(2);
+    expect(checkoutIndexes.every((index) => index > gateIndex)).toBe(true);
+    expect(gate).toMatchObject({
+      env: { GH_TOKEN: '${{ github.token }}', WORKFLOW_SHA: '${{ github.workflow_sha }}' },
+    });
+    expect(job.if).toContain('github.event.pull_request.head.repo.full_name == github.repository');
+    expect(workflow.jobs!.compare).toMatchObject({
+      env: {
+        BASELINE_SHA: '${{ inputs.baseline_sha || github.event.pull_request.base.sha }}',
+        CANDIDATE_SHA: '${{ inputs.candidate_sha || github.event.pull_request.head.sha }}',
+      },
+    });
+  });
+  it.each(['ahead', 'identical'])('accepts only ancestor or equal comparisons: %s', (status) => {
+    const result = execute({ BASELINE_STATUS: status, CANDIDATE_STATUS: status });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(`compare/${baseline}...${workflowSha}`);
+    expect(result.stderr).toContain(`compare/${candidate}...${workflowSha}`);
+  });
+  it.each(['BASELINE_SHA', 'CANDIDATE_SHA'])('accepts the exact workflow commit for %s', (key) => {
+    const result = execute({
+      [key]: workflowSha,
+      [key === 'BASELINE_SHA' ? 'BASELINE_STATUS' : 'CANDIDATE_STATUS']: 'identical',
+    });
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(`compare/${workflowSha}...${workflowSha}`);
+  });
+  it.each(['BASELINE_STATUS', 'CANDIDATE_STATUS'])('fails closed for every untrusted %s result', (key) => {
+    for (const status of ['behind', 'diverged', 'api-error', '']) expect(execute({ [key]: status }).status).not.toBe(0);
+  });
+  it.each(['BASELINE_SHA', 'CANDIDATE_SHA'])('rejects invalid %s before any API call', (key) => {
+    for (const sha of ['main', 'a'.repeat(39), 'A'.repeat(40), 'b'.repeat(41), '$(touch /tmp/should-never-run)']) {
+      const result = execute({ [key]: sha });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).not.toContain('called:');
+    }
+  });
+  it('keeps a same-repository pull_request on its pinned event SHAs without an API call', () => {
+    const result = execute({ EVENT_NAME: 'pull_request', BASELINE_STATUS: 'api-error', CANDIDATE_STATUS: 'api-error' });
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('called:');
   });
 });
