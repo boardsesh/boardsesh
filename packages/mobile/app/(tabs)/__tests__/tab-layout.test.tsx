@@ -29,6 +29,7 @@ const cfg = vi.hoisted(() => ({
   // iOS reports a dotted string. `prominent` (Climbs kept on screen when the bar
   // collapses) is iOS 27+.
   platformVersion: '27.0',
+  deviceModelId: null as string | null,
   // 'regular' takes the tablet sidebar shell; 'compact' keeps the phone tab bars.
   widthClass: 'compact' as 'compact' | 'regular',
   // Tablet in a narrow split: compact width but still a tablet, which the shell keeps on
@@ -57,6 +58,12 @@ const cfg = vi.hoisted(() => ({
   windowHeight: 1366,
   windowInsets: { left: 0, right: 0 },
   materialScreens: [] as Array<{ name: string; options?: MaterialScreenOptions }>,
+}));
+
+vi.mock('expo-device', () => ({
+  get modelId() {
+    return cfg.deviceModelId;
+  },
 }));
 
 vi.mock('react-native', () => ({
@@ -362,6 +369,7 @@ describe('TabLayout', () => {
     cfg.glassCapable = true;
     cfg.platformOS = 'ios';
     cfg.platformVersion = '27.0';
+    cfg.deviceModelId = null;
     cfg.widthClass = 'compact';
     cfg.isTablet = false;
     cfg.windowWidth = 1024;
@@ -550,6 +558,39 @@ describe('TabLayout', () => {
     const { container } = render(<TabLayout />);
 
     expect(container.querySelector('[data-tab-role]')).toBeNull();
+  });
+
+  it('keeps Duo on an ordinary tab before measurement and across every fold state', () => {
+    cfg.deviceModelId = 'iPhone19,4';
+    cfg.platformVersion = '27.2.1';
+    cfg.windowWidth = 466;
+    cfg.windowHeight = 678;
+    setLoadedSetting('climbsTabBarSearch', true);
+    resetClimbsTabBarSearchLaunchChoiceForTests();
+    const { container, rerender } = render(<TabLayout />);
+    const initialTrigger = container.querySelector('[data-trigger="climbs"]');
+    const expectOrdinaryTab = () => {
+      const climbs = container.querySelector('[data-trigger="climbs"]');
+      expect(climbs).toBe(initialTrigger);
+      expect(climbs?.hasAttribute('data-tab-role')).toBe(false);
+      expect(climbs?.hasAttribute('data-search-activation-disabled')).toBe(false);
+      expect(climbs?.getAttribute('data-prominent')).toBe('false');
+      expect(container.querySelectorAll('[data-trigger]')).toHaveLength(5);
+    };
+    expectOrdinaryTab();
+    act(() => publishNativeTabContentInsetSides(0, 84));
+    expectOrdinaryTab();
+    for (const [width, height, sideInset] of [
+      [669, 951, 0],
+      [951, 669, 84],
+      [466, 678, 84],
+    ]) {
+      cfg.windowWidth = width;
+      cfg.windowHeight = height;
+      act(() => publishNativeTabContentInsetSides(0, sideInset));
+      rerender(<TabLayout />);
+      expectOrdinaryTab();
+    }
   });
 
   // Apple Music keeps Search on screen at the right when the bar collapses. iOS 27
