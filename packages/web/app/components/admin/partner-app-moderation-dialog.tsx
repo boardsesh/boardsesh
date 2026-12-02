@@ -35,11 +35,12 @@ interface PartnerModerationDialogProps {
 }
 
 /** The first GraphQL error code a graphql-request failure carries. */
-function errorCode(error: unknown): string | null {
-  const errors = (error as { response?: { errors?: Array<{ extensions?: { code?: unknown } }> } } | null)?.response
-    ?.errors;
-  const code = errors?.[0]?.extensions?.code;
-  return typeof code === 'string' ? code : null;
+function errorExtensions(error: unknown): { code: string | null; reason: string | null } {
+  const errors = (
+    error as { response?: { errors?: Array<{ extensions?: { code?: unknown; reason?: unknown } }> } } | null
+  )?.response?.errors;
+  const { code, reason } = errors?.[0]?.extensions ?? {};
+  return { code: typeof code === 'string' ? code : null, reason: typeof reason === 'string' ? reason : null };
 }
 
 function useCopy(action: PartnerModerationAction, subject: string) {
@@ -113,13 +114,15 @@ export default function PartnerModerationDialog({
         developerMessage: copy.emails ? developerMessage.trim() || null : null,
       });
     } catch (failure) {
-      const code = errorCode(failure);
+      const { code, reason } = errorExtensions(failure);
       setError(
-        code === 'NOT_FOUND'
-          ? t('partnerApps.moderation.errors.notFound')
-          : code === 'BAD_USER_INPUT'
-            ? t('partnerApps.moderation.errors.invalid')
-            : t('partnerApps.moderation.errors.generic'),
+        reason === 'DEVELOPER_BANNED'
+          ? t('partnerApps.moderation.errors.developerBanned')
+          : code === 'NOT_FOUND'
+            ? t('partnerApps.moderation.errors.notFound')
+            : code === 'BAD_USER_INPUT'
+              ? t('partnerApps.moderation.errors.invalid')
+              : t('partnerApps.moderation.errors.generic'),
       );
       setSaving(false);
     }

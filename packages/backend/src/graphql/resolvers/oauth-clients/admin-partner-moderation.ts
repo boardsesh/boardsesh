@@ -48,7 +48,8 @@ import { readDirectoryApps } from './admin-partner-apps';
  * disagree on what a suspension or a ban does.
  *
  * Access is the cap mutation's: `requireAdmin` with no board, so only a global
- * admin, and a per-operation rate limit. No admin operation asks for a recent
+ * admin, and a per-operation rate limit. The service checks the actor's global
+ * admin role again inside its transaction. No admin operation asks for a recent
  * sign-in today, so these do not either.
  *
  * Suspend, unsuspend and a new ban email the developer once committed, at a
@@ -88,6 +89,12 @@ const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   invalid_input: 'BAD_USER_INPUT',
   app_not_found: 'NOT_FOUND',
   account_not_found: 'NOT_FOUND',
+  // `requireAdmin` already let the caller in, so this means the role went away between the two reads.
+  actor_not_admin: 'FORBIDDEN',
+  // Unsuspend while the owner is banned: the page asks for the unban first.
+  developer_banned: 'CONFLICT',
+  // A ban keeps an address digest keyed by PARTNER_OAUTH_SECRETS; without it the backend cannot ban.
+  keyring_unavailable: 'SERVICE_UNAVAILABLE',
 };
 
 /** `lock_not_available` and `query_canceled`: the service's 5 s lock and 30 s statement timeouts. */

@@ -1787,9 +1787,14 @@ The page calls four GraphQL mutations, `suspendPartnerApp`,
 the command line. Access is the cap mutation's: `requireAdmin` with no board, so
 a global admin only, rate limited per admin (20 a minute for suspend and
 unsuspend, 10 for ban and unban). No admin operation asks for a recent sign-in,
-so these do not either. A refusal keeps its reason: `NOT_FOUND` with
+so these do not either; the service checks the actor's global admin role again
+inside its transaction. A refusal keeps its reason: `NOT_FOUND` with
 `APP_NOT_FOUND` or `ACCOUNT_NOT_FOUND`, `BAD_USER_INPUT` with `INVALID_INPUT`,
-and `SERVICE_UNAVAILABLE` when the 5 s lock or 30 s statement timeout runs out.
+`CONFLICT` with `DEVELOPER_BANNED` (unsuspend while the owner is banned; the page
+greys out Unsuspend app and says to unban first), `FORBIDDEN` with
+`ACTOR_NOT_ADMIN`, `SERVICE_UNAVAILABLE` with `KEYRING_UNAVAILABLE` (a ban on a
+backend without `PARTNER_OAUTH_SECRETS`), and `SERVICE_UNAVAILABLE` with no
+reason when the 5 s lock or 30 s statement timeout runs out.
 
 Suspend, unsuspend and a new ban email the developer
 (`sendPartnerModerationEmail` in `email/partner-app-emails.ts`), once committed
@@ -3135,7 +3140,8 @@ for the app, publisher or developer, then:
 1. Suspend app (or Unsuspend app) on the app's row. Type the reason. For a
    suspension the developer sees it on the app's card.
 2. Ban developer (or Unban developer) under the developer. A ban suspends every
-   app they own.
+   app they own. While it is in force, Unsuspend app is greyed out: unban first,
+   then unsuspend each app that should come back.
 3. Add a message to the developer if they should read more than the standard
    email. The reason is never emailed.
 4. Open Moderation history under the app to check what changed, who did it and

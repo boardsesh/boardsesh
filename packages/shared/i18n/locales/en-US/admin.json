@@ -678,6 +678,7 @@
     "unsuspendAction": "Unsuspend app",
     "banAction": "Ban developer",
     "unbanAction": "Unban developer",
+    "unsuspendNeedsUnban": "Unban the developer before you unsuspend this app.",
     "moderation": {
       "suspend": {
         "title": "Suspend {{name}}?",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "That app or account no longer exists. Reload the page.",
         "invalid": "Check the reason: 1 to 500 characters. The message can be up to 1000.",
-        "generic": "Couldn't save that. Try again."
+        "generic": "Couldn't save that. Try again.",
+        "developerBanned": "The developer is banned. Unban them first, then unsuspend the app."
       }
     },
     "history": {

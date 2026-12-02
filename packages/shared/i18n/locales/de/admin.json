@@ -678,6 +678,7 @@
     "unsuspendAction": "Sperre aufheben",
     "banAction": "Entwickler*in ausschließen",
     "unbanAction": "Ausschluss aufheben",
+    "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
     "moderation": {
       "suspend": {
         "title": "{{name}} sperren?",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "Diese App oder dieses Konto gibt es nicht mehr. Lade die Seite neu.",
         "invalid": "Prüf den Grund: 1 bis 500 Zeichen. Die Nachricht darf bis zu 1000 Zeichen haben.",
-        "generic": "Das konnte nicht gespeichert werden. Versuch es erneut."
+        "generic": "Das konnte nicht gespeichert werden. Versuch es erneut.",
+        "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App."
       }
     },
     "history": {

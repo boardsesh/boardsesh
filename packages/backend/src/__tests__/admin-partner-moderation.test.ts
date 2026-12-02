@@ -23,7 +23,7 @@ import {
   type TestClient,
 } from '../auth/partner/__tests__/partner-fixture';
 import { findPartnerApiPrincipal } from '../auth/partner/bearer';
-import { PARTNER_REGISTRATION_FLAG } from '../auth/partner/registration-pause';
+import { PARTNER_REGISTRATION_FLAG } from '../services/partner-registration-flag';
 import type { PartnerModerationNotice } from '../email/partner-app-emails';
 import {
   adminPartnerAppMutations,
@@ -73,6 +73,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  // A ban keeps an address digest keyed by the partner keyring, as on the backend.
+  vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
   sendModerationEmail.mockReset().mockResolvedValue(undefined);
   const userId = await createUser('moderation-admin');
   adminName = `Admin ${userId.slice(0, 8)}`;
@@ -330,6 +332,10 @@ describe('banning and unbanning a developer', () => {
     const { developerId, app } = await developerWithConnectedApp();
     await ban(developerId);
     sendModerationEmail.mockClear();
+    // While the ban is in force, an app cannot come back on its own.
+    await expect(unsuspend(app.clientId)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT', reason: 'DEVELOPER_BANNED' },
+    });
 
     const lifted = await unban(developerId);
     expect(lifted).toMatchObject({ changed: true, ban: null, apps: [{ clientId: app.clientId, disabled: true }] });
@@ -345,6 +351,19 @@ describe('banning and unbanning a developer', () => {
     expect(await bearerCheck(app.clientId)).toEqual({ refusal: 'client_disabled' });
     expect(sendModerationEmail).not.toHaveBeenCalled();
     expect((await unban(developerId)).changed).toBe(false);
+    // Once lifted, the app comes back on its own.
+    expect((await unsuspend(app.clientId)).changed).toBe(true);
+    expect((await bearerCheck(app.clientId)).principal?.clientId).toBe(app.clientId);
+  });
+
+  it('refuses a ban without the partner keyring, writing nothing', async () => {
+    const { developerId, app } = await developerWithConnectedApp();
+    vi.stubEnv('PARTNER_OAUTH_SECRETS', '');
+    await expect(ban(developerId)).rejects.toMatchObject({
+      extensions: { code: 'SERVICE_UNAVAILABLE', reason: 'KEYRING_UNAVAILABLE' },
+    });
+    expect(await appState(app.clientId)).toEqual({ disabled: false, suspended: false });
+    expect(sendModerationEmail).not.toHaveBeenCalled();
   });
 
   it('answers NOT_FOUND for an account that does not exist', async () => {

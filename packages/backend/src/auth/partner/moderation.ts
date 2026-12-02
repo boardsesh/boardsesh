@@ -18,9 +18,9 @@ import { lockDeveloper } from './developer-change';
  * Partner moderation: suspend and unsuspend one app, ban and unban one
  * developer (docs/integrations/integration-platform.md, "Pausing registration
  * and banning a developer"). The admin command line
- * (`scripts/partner-app-admin.ts`) calls these today, and the admin page will
- * call the same functions, so the two cannot disagree on what a suspension or
- * a ban does.
+ * (`scripts/partner-app-admin.ts`) and the admin page's GraphQL operations
+ * (`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`) both call
+ * these, so the two cannot disagree on what a suspension or a ban does.
  *
  * Every function acts on exactly one id, takes the acting admin's own user id
  * (an account with the global admin role) and a reason, and writes nothing

@@ -249,6 +249,11 @@ describe('suspending and banning from the directory', () => {
     expect(await screen.findByText('Developer is banned and their apps are suspended.')).toBeTruthy();
     expect(screen.getAllByText('Developer banned')).toHaveLength(2);
     expect(screen.getAllByText('Suspended')).toHaveLength(2);
+    // A banned developer's apps come back only after the unban.
+    for (const button of screen.getAllByRole('button', { name: 'Unsuspend app' })) {
+      expect(button.hasAttribute('disabled')).toBe(true);
+    }
+    expect(screen.getAllByText('Unban the developer before you unsuspend this app.')).toHaveLength(2);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Unban developer' })[0]);
     const unbanDialog = await screen.findByRole('dialog');
@@ -261,6 +266,29 @@ describe('suspending and banning from the directory', () => {
     );
     await waitFor(() => expect(screen.queryByText('Developer banned')).toBeNull());
     expect(screen.getAllByText('Suspended')).toHaveLength(2);
+    for (const button of screen.getAllByRole('button', { name: 'Unsuspend app' })) {
+      expect(button.hasAttribute('disabled')).toBe(false);
+    }
+  });
+
+  it('explains a refused unsuspend when the developer was banned in the meantime', async () => {
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [suspendedApp], totalCount: 1, hasMore: false } }),
+      UNSUSPEND: () => {
+        throw Object.assign(new Error('Banned'), {
+          response: { errors: [{ message: 'Banned', extensions: { code: 'CONFLICT', reason: 'DEVELOPER_BANNED' } }] },
+        });
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Unsuspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Fixed' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unsuspend app' }));
+    expect(
+      await within(dialog).findByText('The developer is banned. Unban them first, then unsuspend the app.'),
+    ).toBeTruthy();
   });
 
   it('loads the history only when opened, and again after an action', async () => {

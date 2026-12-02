@@ -678,6 +678,7 @@
     "unsuspendAction": "Réactiver l’app",
     "banAction": "Bannir le développeur",
     "unbanAction": "Lever le bannissement",
+    "unsuspendNeedsUnban": "Levez le bannissement du développeur avant de réactiver cette app.",
     "moderation": {
       "suspend": {
         "title": "Suspendre {{name}} ?",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "Cette app ou ce compte n’existe plus. Rechargez la page.",
         "invalid": "Vérifiez la raison : de 1 à 500 caractères. Le message peut en compter jusqu’à 1000.",
-        "generic": "Impossible d’enregistrer. Réessayez."
+        "generic": "Impossible d’enregistrer. Réessayez.",
+        "developerBanned": "Le développeur est banni. Levez d’abord le bannissement, puis réactivez l’app."
       }
     },
     "history": {

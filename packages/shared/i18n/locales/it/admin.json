@@ -678,6 +678,7 @@
     "unsuspendAction": "Riattiva app",
     "banAction": "Escludi sviluppatore",
     "unbanAction": "Revoca esclusione",
+    "unsuspendNeedsUnban": "Revoca l’esclusione dello sviluppatore prima di riattivare questa app.",
     "moderation": {
       "suspend": {
         "title": "Sospendere {{name}}?",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "Questa app o questo account non esiste più. Ricarica la pagina.",
         "invalid": "Controlla il motivo: da 1 a 500 caratteri. Il messaggio può averne fino a 1000.",
-        "generic": "Impossibile salvare. Riprova."
+        "generic": "Impossibile salvare. Riprova.",
+        "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app."
       }
     },
     "history": {

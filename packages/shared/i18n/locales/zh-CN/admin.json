@@ -678,6 +678,7 @@
     "unsuspendAction": "恢复应用",
     "banAction": "封禁开发者",
     "unbanAction": "解除封禁",
+    "unsuspendNeedsUnban": "请先解除对开发者的封禁，再恢复此应用。",
     "moderation": {
       "suspend": {
         "title": "停用 {{name}}？",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "该应用或账号已不存在，请刷新页面。",
         "invalid": "请检查原因：1 到 500 个字符。留言最多 1000 个字符。",
-        "generic": "无法保存，请重试。"
+        "generic": "无法保存，请重试。",
+        "developerBanned": "该开发者已被封禁。请先解除封禁，再恢复应用。"
       }
     },
     "history": {

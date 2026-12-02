@@ -253,10 +253,17 @@ function PartnerAppRow({
             <Button
               color={suspended ? 'primary' : 'warning'}
               variant="outlined"
+              // A banned developer's apps come back only after the unban.
+              disabled={suspended && app.ownerBan !== null}
               onClick={() => onModerate({ action: suspended ? 'unsuspend' : 'suspend', app })}
             >
               {t(suspended ? 'partnerApps.unsuspendAction' : 'partnerApps.suspendAction')}
             </Button>
+            {suspended && app.ownerBan && (
+              <Typography variant="caption" color="text.secondary">
+                {t('partnerApps.unsuspendNeedsUnban')}
+              </Typography>
+            )}
           </Stack>
         </TableCell>
       </TableRow>

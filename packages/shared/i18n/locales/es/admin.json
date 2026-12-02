@@ -678,6 +678,7 @@
     "unsuspendAction": "Reactivar app",
     "banAction": "Vetar desarrollador",
     "unbanAction": "Levantar veto",
+    "unsuspendNeedsUnban": "Levanta el veto al desarrollador antes de reactivar esta app.",
     "moderation": {
       "suspend": {
         "title": "¿Suspender {{name}}?",
@@ -715,7 +716,8 @@
       "errors": {
         "notFound": "Esa app o cuenta ya no existe. Recarga la página.",
         "invalid": "Revisa el motivo: de 1 a 500 caracteres. El mensaje puede tener hasta 1000.",
-        "generic": "No se ha podido guardar. Inténtalo de nuevo."
+        "generic": "No se ha podido guardar. Inténtalo de nuevo.",
+        "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app."
       }
     },
     "history": {
