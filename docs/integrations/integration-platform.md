@@ -2883,9 +2883,9 @@ also counts `partner_app_registrations`, one row per app ever registered,
 written in the registration's transaction and kept when the app is deleted: at
 most 20 new apps in any rolling 30 days (`PARTNER_APP_REGISTRATIONS_PER_WINDOW`
 and `PARTNER_APP_REGISTRATION_WINDOW_DAYS` in `registration-rules.ts`). The
-21st answers `BAD_USER_INPUT` with reason `REGISTRATION_LIMIT_REACHED`. Apps
-registered before the table existed have no row, so for the first 30 days after
-that deploy an account's older apps are not counted.
+21st answers `BAD_USER_INPUT` with reason `REGISTRATION_LIMIT_REACHED`. There is
+no backfill: apps registered before this deploy have no row, so for the first 30
+days after it they do not count toward the 20.
 
 The service functions (`auth/partner/moderation.ts`), for the admin operations:
 
