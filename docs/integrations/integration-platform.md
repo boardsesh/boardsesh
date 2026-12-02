@@ -3137,6 +3137,7 @@ and a deploy starts every window again.
 | `[PartnerWebhooks] Endpoint failing for over 48 hours` | An enabled webhook endpoint has failed since more than 48 hours ago and failed again in the last day. It is disabled at three days | Once an hour | Tell the developer before the endpoint is disabled. If an endpoint is over three days and still enabled, the maintenance `disable` step is failing |
 | `[PartnerConnectionNotice] Notices undelivered for over an hour` | A "new app connected" email to a climber, still being retried, is undelivered an hour after its connection | Once an hour | Check the email provider and the `PARTNER_CONNECTION_NOTICES_QUEUE` job |
 | `[PartnerConnectionNotice] Notices given up after the last attempt` | A notice failed its tenth attempt and will not be sent. Reported once per notice; the line counts the ones since the last | Once an hour | The climber was never told about the connection. Check the email provider |
+| `[PartnerRegistration] New app registration reads as paused in open mode because …` | In `open` mode the `developer-registration` flag reads as paused when nobody chose it: PostHog did not answer for over a minute, the flag is missing, or the backend has no project key or a bad host (`source` names which) | Once an hour per replica | Fix the cause the line names. Registration stays closed until then |
 | `[PartnerFeed] Write transaction holds the feed horizon` | The oldest write transaction is over 5 minutes old | Once per 15 minutes | See [Incremental sync](#incremental-sync) |
 
 ### The edge
