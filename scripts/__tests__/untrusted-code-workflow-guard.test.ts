@@ -101,7 +101,7 @@ const ALLOWED: Record<string, string> = {
     'validate-main fails unless expected_main_sha equals github.sha and the live main head.',
   // Run steps whose git checkout arguments come from a variable (`file::job::step`).
   'mobile-ota-backport.yml::backport::Locate the release anchor and prepare the hotfix tree':
-    'Checks out a release/* anchor tag (only the release App may create one), then cherry-picks fix_commits only after each resolves to a single commit that is an ancestor of origin/main (mobile-ota-backport-fix-commits.test.ts).',
+    'Checks out the approved release anchor or an exact source_sha already on main and descended from that anchor. The baseline and patched tree must match the approved full native runtime; only fix_commits already on main can be applied (mobile-ota-backport-fix-commits.test.ts).',
   'mobile-ota-check.yml::ota-check::Prepare the baseline and merge trees':
     'Runs on branch pushes and same-repository PRs. Compares the selected base commit with its merge of the already-checked-out head.',
   'mobile-store-submit.yml::submit-ios::Take the listing text from the selected release commit':
