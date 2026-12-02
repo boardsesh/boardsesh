@@ -85,6 +85,7 @@ import { isUniqueViolation } from '../../../utils/postgres-errors';
 import { getPopularConfigs } from '../../../services/popular-board-configs';
 import { lockAndAssertBoardSerialAvailable } from '../board-serial-write-lock';
 import { listableSprayWallCondition, ownedUnfinishedSprayWallCondition } from '../board/spray-wall-listing';
+import { myBoardsMembershipCondition } from './my-boards-membership';
 
 // ============================================
 // Helpers
@@ -1720,29 +1721,11 @@ export const socialBoardQueries = {
     const limit = validatedInput.limit ?? 20;
     const offset = validatedInput.offset ?? 0;
 
-    // Get UUIDs of boards the user follows
-    const followedBoardUuids = await db
-      .select({ boardUuid: dbSchema.boardFollows.boardUuid })
-      .from(dbSchema.boardFollows)
-      .where(eq(dbSchema.boardFollows.userId, userId));
-
-    const followedUuids = followedBoardUuids.map((f) => f.boardUuid);
-
-    // Build WHERE: owned OR followed-and-still-readable, and not deleted. A
-    // followed board the viewer can no longer open (removed by its owner, made
-    // Only me) drops out here, in the WHERE, so the count agrees with the pages.
-    // The follow row stays: a re-invite brings the board back. Same link reading
-    // as the enrichBoards filter below, since a saved board is one the viewer
-    // was handed.
-    const ownerCondition = eq(dbSchema.userBoards.ownerId, userId);
-    const followedCondition =
-      followedUuids.length > 0
-        ? and(
-            inArray(dbSchema.userBoards.uuid, followedUuids),
-            resourceAccessCondition('board', dbSchema.userBoards.uuid, userId),
-          )
-        : undefined;
-    const matchCondition = followedCondition ? or(ownerCondition, followedCondition)! : ownerCondition;
+    // Owned OR followed-and-still-readable. A followed board the viewer can no
+    // longer open drops out here, in the WHERE, so the count agrees with the
+    // pages. Same link reading as the enrichBoards filter below, since a saved
+    // board is one the viewer was handed.
+    const matchCondition = await myBoardsMembershipCondition(userId);
     // In the WHERE the COUNT and the paged read share, never a post-filter:
     // dropping rows from the page alone would leave the count promising results
     // the last page does not have. Board pickers require a published generation

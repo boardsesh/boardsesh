@@ -656,6 +656,8 @@ const NOT_APPLICABLE: Record<string, string> = {
   'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
   'Query.smartPlaylist':
     'the seeded tick is a send with no quality rating, so no smart list selects it; the visibility of its refs is pinned by spray-wall-api.test.ts',
+  'Query.newBenchmarksForMe':
+    "spray walls are left out by board type (`ne(board_type, 'spray')` on the caller's boards) and a spray wall never has an official mark, so the owner gets []; new-benchmarks-for-me.test.ts pins which marks reach a shelf",
   'Query.playlistSetters':
     "setter usernames and climb counts over a playlist's (or logbook smart list's) visible climbs, never a climb name, frames or layout, and the seeded climb carries no sentinel setter; it reads the playlistClimbs / smartPlaylist view sources, whose spray rule playlist-climbs-view.test.ts and smart-playlists-view.test.ts pin, and playlist-setters.test.ts pins its access and draft cases",
 

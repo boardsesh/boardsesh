@@ -7981,6 +7981,62 @@ export type MyGymsInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** A new benchmark on a shelf, ranked for the climber who asked. */
+export type NewBenchmarkClimb = {
+  __typename?: 'NewBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  /** Hydrated at the angle it was marked at. */
+  climb: Climb;
+  /** Inside the climber's grade band (top V -3 to +1). False with no graded sends. */
+  inGradeRange: Scalars['Boolean']['output'];
+  /** When the climb became a benchmark at this angle (ISO 8601). */
+  markedAt: Scalars['String']['output'];
+};
+
+/**
+ * New benchmarks (marked in the last 30 days, not sent by the climber) that fit
+ * one or more of the climber's boards. Boards with the same type, layout, size,
+ * hold sets and angle mode share one shelf. See docs/data/new-benchmarks.md.
+ */
+export type NewBenchmarkShelf = {
+  __typename?: 'NewBenchmarkShelf';
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. */
+  benchmarkTerm: Scalars['String']['output'];
+  /** The climber's boards this shelf covers, the most recently used first. Never empty. */
+  boards: Array<NewBenchmarkShelfBoard>;
+  /** The first perBoard climbs, the climber's grade range first. */
+  climbs: Array<NewBenchmarkClimb>;
+  /** Stable id of the fit, the key the app stores its seen mark under. */
+  fitKey: Scalars['String']['output'];
+  /** How many of those are inside the climber's grade band. */
+  inGradeCount: Scalars['Int']['output'];
+  /** The newest mark on the shelf (ISO 8601). */
+  newestMarkedAt: Scalars['String']['output'];
+  /** The public generated playlist for the first board's layout at its angle, when one is published. */
+  playlistUuid?: Maybe<Scalars['ID']['output']>;
+  /** Every new benchmark on the shelf, before the per-board cap. */
+  totalNew: Scalars['Int']['output'];
+};
+
+/**
+ * One of the climber's boards a new-benchmarks shelf covers. Enough to label
+ * the shelf and to open a climb on the board.
+ */
+export type NewBenchmarkShelfBoard = {
+  __typename?: 'NewBenchmarkShelfBoard';
+  /** The angle the board is set to. */
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  /** False for a fixed-angle board, which only gets benchmarks at its own angle. */
+  isAngleAdjustable: Scalars['Boolean']['output'];
+  layoutId: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  setIds: Array<Scalars['Int']['output']>;
+  sizeId: Scalars['Int']['output'];
+  slug: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
 export type NewClimbCreatedEvent = {
   __typename?: 'NewClimbCreatedEvent';
   climb: NewClimbFeedItem;
@@ -9730,6 +9786,12 @@ export type Query = {
    * Default radius is 1000 meters.
    */
   nearbySessions: Array<DiscoverableSession>;
+  /**
+   * New benchmarks on the boards the climber owns or follows (spray walls
+   * excluded), one shelf per fit. With boardUuid, only that board. Empty for
+   * anonymous callers and when nothing new fits. perBoard is clamped to 1..50.
+   */
+  newBenchmarksForMe: Array<NewBenchmarkShelf>;
   /** Get a feed of newly created climbs for a board type and layout. */
   newClimbFeed: NewClimbFeedResult;
   /**
@@ -10775,6 +10837,12 @@ export type QueryNearbySessionsArgs = {
   latitude: Scalars['Float']['input'];
   longitude: Scalars['Float']['input'];
   radiusMeters?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryNewBenchmarksForMeArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  perBoard?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -16068,6 +16136,9 @@ export type ResolversTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: ResolverTypeWrapper<MyGymClaim>;
   MyGymsInput: MyGymsInput;
+  NewBenchmarkClimb: ResolverTypeWrapper<NewBenchmarkClimb>;
+  NewBenchmarkShelf: ResolverTypeWrapper<NewBenchmarkShelf>;
+  NewBenchmarkShelfBoard: ResolverTypeWrapper<NewBenchmarkShelfBoard>;
   NewClimbCreatedEvent: ResolverTypeWrapper<NewClimbCreatedEvent>;
   NewClimbFeedInput: NewClimbFeedInput;
   NewClimbFeedItem: ResolverTypeWrapper<NewClimbFeedItem>;
@@ -16757,6 +16828,9 @@ export type ResolversParentTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: MyGymClaim;
   MyGymsInput: MyGymsInput;
+  NewBenchmarkClimb: NewBenchmarkClimb;
+  NewBenchmarkShelf: NewBenchmarkShelf;
+  NewBenchmarkShelfBoard: NewBenchmarkShelfBoard;
   NewClimbCreatedEvent: NewClimbCreatedEvent;
   NewClimbFeedInput: NewClimbFeedInput;
   NewClimbFeedItem: NewClimbFeedItem;
@@ -21486,6 +21560,48 @@ export type MyGymClaimResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type NewBenchmarkClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkClimb'] = ResolversParentTypes['NewBenchmarkClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climb?: Resolver<ResolversTypes['Climb'], ParentType, ContextType>;
+  inGradeRange?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  markedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type NewBenchmarkShelfResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkShelf'] = ResolversParentTypes['NewBenchmarkShelf'],
+> = ResolversObject<{
+  benchmarkTerm?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boards?: Resolver<Array<ResolversTypes['NewBenchmarkShelfBoard']>, ParentType, ContextType>;
+  climbs?: Resolver<Array<ResolversTypes['NewBenchmarkClimb']>, ParentType, ContextType>;
+  fitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  inGradeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newestMarkedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  playlistUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  totalNew?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type NewBenchmarkShelfBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkShelfBoard'] = ResolversParentTypes['NewBenchmarkShelfBoard'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  isAngleAdjustable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  setIds?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  sizeId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type NewClimbCreatedEventResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['NewClimbCreatedEvent'] = ResolversParentTypes['NewClimbCreatedEvent'],
@@ -22752,6 +22868,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryNearbySessionsArgs, 'latitude' | 'longitude'>
+  >;
+  newBenchmarksForMe?: Resolver<
+    Array<ResolversTypes['NewBenchmarkShelf']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryNewBenchmarksForMeArgs, 'perBoard'>
   >;
   newClimbFeed?: Resolver<
     ResolversTypes['NewClimbFeedResult'],
@@ -25436,6 +25558,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
   MyGymClaim?: MyGymClaimResolvers<ContextType>;
+  NewBenchmarkClimb?: NewBenchmarkClimbResolvers<ContextType>;
+  NewBenchmarkShelf?: NewBenchmarkShelfResolvers<ContextType>;
+  NewBenchmarkShelfBoard?: NewBenchmarkShelfBoardResolvers<ContextType>;
   NewClimbCreatedEvent?: NewClimbCreatedEventResolvers<ContextType>;
   NewClimbFeedItem?: NewClimbFeedItemResolvers<ContextType>;
   NewClimbFeedResult?: NewClimbFeedResultResolvers<ContextType>;

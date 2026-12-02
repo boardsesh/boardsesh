@@ -24,17 +24,27 @@ const FRESH_WINDOW_DAYS = 365;
 const GRADES_BELOW = 3;
 const GRADES_ABOVE = 1;
 
-/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
-async function resolveGradeBand(
-  userId: string,
-  executor: SerialPlanDb,
-): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
+/** The user's top V grade across every board they sent on, or null with no graded sends. */
+export async function resolveUserMaxVGrade(userId: string, executor: SerialPlanDb): Promise<number | null> {
   const rows = rowsOf<{ board_type: string; max_difficulty: number | null }>(
     await executor.execute(buildUserSendGradesByBoardSql(userId)),
   );
-  const maxV = computeUserMaxVGrade(rows);
-  if (maxV === null) return null;
+  return computeUserMaxVGrade(rows);
+}
+
+/** The "At your level" band for a top V grade: [max-3, max+1] as target-board difficulty ids. */
+export function atLevelGradeBand(maxV: number): { minDifficultyId: number; maxDifficultyId: number } | null {
   return gradeBandToDifficultyIds(maxV, GRADES_BELOW, GRADES_ABOVE);
+}
+
+/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
+export async function resolveGradeBand(
+  userId: string,
+  executor: SerialPlanDb,
+): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
+  const maxV = await resolveUserMaxVGrade(userId, executor);
+  if (maxV === null) return null;
+  return atLevelGradeBand(maxV);
 }
 
 /**
