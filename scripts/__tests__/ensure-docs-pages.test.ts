@@ -8,6 +8,8 @@ import {
   runCli,
 } from '../ensure-docs-pages.mjs';
 
+type DocsPagesFetch = NonNullable<Parameters<typeof ensureDocsPages>[0]['fetchImpl']>;
+
 const accountId = 'a'.repeat(32);
 const apiToken = 'test-api-token-not-a-secret';
 const projectUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${DOCS_PROJECT}`;
@@ -24,7 +26,7 @@ function failure(status: number, message = 'Cloudflare error') {
 }
 
 function responses(...queued: Response[]) {
-  const fetchImpl = vi.fn<typeof fetch>(async () => {
+  const fetchImpl = vi.fn<DocsPagesFetch>(async () => {
     const next = queued.shift();
     if (!next) throw new Error('Unexpected extra API request');
     return next;
@@ -196,7 +198,7 @@ describe('ensureDocsPages', () => {
 
   it('bounds stalled fetches and aborts the request without retrying', async () => {
     vi.useFakeTimers();
-    const fetchImpl = vi.fn<typeof fetch>(() => new Promise<Response>(() => {}));
+    const fetchImpl = vi.fn<DocsPagesFetch>(() => new Promise<Response>(() => {}));
     const operation = ensureDocsPages({ accountId, apiToken, fetchImpl, timeoutMs: 25 });
     const rejection = expect(operation).rejects.toThrow('timed out after 25 milliseconds');
     await vi.advanceTimersByTimeAsync(25);
@@ -246,7 +248,7 @@ describe('safe provisioning CLI', () => {
   });
 
   it('refuses alternate targets and missing credentials before any API call', async () => {
-    const fetchImpl = vi.fn<typeof fetch>();
+    const fetchImpl = vi.fn<DocsPagesFetch>();
     const stderr = vi.fn();
     await expect(runCli({ env: {}, args: [], fetchImpl, stderr })).resolves.toBe(1);
     await expect(runCli({ env: {}, args: ['other-project'], fetchImpl, stderr })).resolves.toBe(1);

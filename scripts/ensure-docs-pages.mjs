@@ -6,6 +6,9 @@ export const DOCS_DOMAIN = 'docs.boardsesh.com';
 export const DOCS_SUBDOMAIN = 'boardsesh-docs.pages.dev';
 const API_ORIGIN = 'https://api.cloudflare.com/client/v4';
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} DocsPagesFetch */
+/** @typedef {Record<string, string | undefined>} DocsPagesEnvironment */
+
 /**
  * @param {unknown} contents
  * @returns {contents is Record<string, unknown>}
@@ -52,7 +55,7 @@ export class CloudflareApiError extends Error {
  * Provision only the dedicated direct-upload docs project and its exact domain.
  * Existing Git-backed projects, other branches and other subdomains are refused.
  * DNS, deployments and existing project/domain settings are never modified.
- * @param {{accountId: string, apiToken: string, fetchImpl?: typeof globalThis.fetch, timeoutMs?: number}} options
+ * @param {{accountId: string, apiToken: string, fetchImpl?: DocsPagesFetch, timeoutMs?: number}} options
  */
 export async function ensureDocsPages({ accountId, apiToken, fetchImpl = globalThis.fetch, timeoutMs = 15_000 }) {
   if (!/^[a-f0-9]{32}$/i.test(accountId ?? ''))
@@ -212,7 +215,7 @@ export async function ensureDocsPages({ accountId, apiToken, fetchImpl = globalT
 }
 
 /**
- * @param {{env?: NodeJS.ProcessEnv, args?: string[], fetchImpl?: typeof globalThis.fetch, stdout?: (message: string) => void, stderr?: (message: string) => void}} [options]
+ * @param {{env?: DocsPagesEnvironment, args?: string[], fetchImpl?: DocsPagesFetch, stdout?: (message: string) => void, stderr?: (message: string) => void}} [options]
  */
 export async function runCli({
   env = process.env,
