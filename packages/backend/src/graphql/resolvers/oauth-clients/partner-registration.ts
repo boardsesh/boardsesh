@@ -26,13 +26,13 @@ import {
   __resetPartnerDeveloperAccessForTests,
   checkPartnerDeveloperAccess,
 } from '../../../auth/partner/developer-access';
-import { isPartnerDeveloperBanned } from '../../../auth/partner/developer-ban';
+import { isPartnerDeveloperBanned, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
 import { loadPartnerAuthority } from '../../../auth/partner/load-authority';
 import { readPartnerOAuthMode, type PartnerOAuthMode } from '../../../auth/partner/mode';
 import {
   __resetPartnerRegistrationFlagForTests,
   isPartnerRegistrationOpen,
-} from '../../../auth/partner/registration-pause';
+} from '../../../services/partner-registration-flag';
 import {
   PartnerRegistrationError,
   type PartnerAppCredentials,
@@ -158,12 +158,14 @@ async function chargeAddressLimit(
 /**
  * A banned developer (`partner_developer_bans`, `auth/partner/moderation.ts`)
  * can do nothing in the console: not list, register, edit, rotate or delete
- * apps, not touch webhooks, not ask for or confirm an email proof. Asked after
+ * apps, not touch webhooks, not ask for or confirm an email proof. A new
+ * account with a banned account's address counts as banned too. Asked after
  * the developer's own rate limit, so a banned account that keeps asking spends
  * its own bucket before it costs a database read.
  */
 async function requireNotBanned(developerId: string): Promise<void> {
-  if (!(await isPartnerDeveloperBanned(db as unknown as RegistrationDatabase, developerId))) return;
+  const keyring = partnerBanKeyringFromEnvironment();
+  if (!(await isPartnerDeveloperBanned(db as unknown as RegistrationDatabase, developerId, keyring))) return;
   throw new GraphQLError('Boardsesh banned this account from developer apps, and its apps are suspended.', {
     extensions: { code: 'FORBIDDEN', reason: PARTNER_CONSOLE_DEVELOPER_BANNED },
   });
@@ -173,7 +175,7 @@ async function requireNotBanned(developerId: string): Promise<void> {
 type RegistrationKind = 'new-app' | 'email-proof';
 
 /**
- * The `developer-registration` pause (`auth/partner/registration-pause.ts`),
+ * The `developer-registration` pause (`services/partner-registration-flag.ts`),
  * asked only by the two operations that start something new: registering an app
  * and asking for a developer email proof. In `open` it fails closed. An account
  * that already owns an app may still ask for a proof, so a developer whose

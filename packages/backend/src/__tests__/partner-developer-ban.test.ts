@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { communityRoles } from '@boardsesh/db/schema';
 import { PARTNER_CONSOLE_DEVELOPER_BANNED } from '@boardsesh/auth-protocol/partner-oauth';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import {
@@ -28,7 +29,7 @@ import {
   unbanPartnerDeveloper,
   unsuspendPartnerApp,
 } from '../auth/partner/moderation';
-import { PARTNER_REGISTRATION_FLAG } from '../auth/partner/registration-pause';
+import { PARTNER_REGISTRATION_FLAG } from '../services/partner-registration-flag';
 import { parsePartnerAdminArguments, runPartnerAdminCommand } from '../scripts/partner-app-admin';
 import {
   __resetPartnerRegistrationDeploymentForTests,
@@ -56,6 +57,13 @@ beforeAll(async () => {
   environment = await createPartnerTestEnvironment();
   adminId = randomUUID();
   await db.insert(users).values({ id: adminId, email: `${adminId}@example.invalid` });
+  // Moderation acts only for an account with the global admin role.
+  await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+});
+
+beforeEach(() => {
+  // A ban keys its address digest with the partner keyring, as the backend does.
+  vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
 });
 
 afterAll(async () => {
@@ -231,7 +239,7 @@ describe('banning a developer', () => {
     expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.ownerUserId, developerId))).toBe(2);
   });
 
-  it('writes nothing on a dry run, keeps a ban in force as it was, and re-suspends an app let back in meanwhile', async () => {
+  it('writes nothing on a dry run, refuses to unsuspend a banned developer’s app, and re-suspends one let back in', async () => {
     const { developerId, app } = await developerWithConnectedApp();
     const dryRun = await banPartnerDeveloper(db, {
       developerUserId: developerId,
@@ -249,7 +257,13 @@ describe('banning a developer', () => {
       reason: 'Spam apps',
       apply: true,
     });
-    await unsuspendPartnerApp(db, { clientId: app.clientId, actorUserId: adminId, reason: 'Mistake', apply: true });
+    // The app stays down while the ban is in force: unsuspend says why and writes nothing.
+    await expect(
+      unsuspendPartnerApp(db, { clientId: app.clientId, actorUserId: adminId, reason: 'Mistake', apply: true }),
+    ).rejects.toMatchObject({ reason: 'developer_banned' });
+    expect((await appState(app.clientId)).disabled).toBe(true);
+    // Let back in some other way (a hand edit): banning again suspends it again.
+    await db.update(oauthClient).set({ disabled: false }).where(eq(oauthClient.clientId, app.clientId));
     const again = await banPartnerDeveloper(db, {
       developerUserId: developerId,
       actorUserId: adminId,
@@ -299,6 +313,65 @@ describe('banning a developer', () => {
         apply: true,
       }),
     ).rejects.toMatchObject({ reason: 'account_not_found' });
+    // An account without the global admin role cannot ban, the developer included.
+    await expect(
+      banPartnerDeveloper(db, { developerUserId: developerId, actorUserId: developerId, reason: 'Spam', apply: true }),
+    ).rejects.toMatchObject({ reason: 'actor_not_admin' });
+    // Without the keyring there is no way to record the address, so there is no ban.
+    await expect(
+      banPartnerDeveloper(db, {
+        developerUserId: developerId,
+        actorUserId: adminId,
+        reason: 'Spam',
+        apply: true,
+        keyring: [],
+      }),
+    ).rejects.toMatchObject({ reason: 'keyring_unavailable' });
+  });
+
+  it('outlives the account: a new account with the same address is banned until the ban is lifted', async () => {
+    openDeployment();
+    const { developerId } = await developerWithConnectedApp();
+    const [{ email }] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
+    await banPartnerDeveloper(db, {
+      developerUserId: developerId,
+      actorUserId: adminId,
+      reason: 'Spam apps',
+      apply: true,
+    });
+    const [ban] = await db.select().from(partnerDeveloperBans).where(eq(partnerDeveloperBans.userId, developerId));
+    // A keyed digest with its keyring version, never the address.
+    expect(ban.emailDigest).toMatch(/^pb1\.1\.[0-9a-f]{64}$/);
+    expect(ban.emailDigest).not.toContain(email);
+
+    // The developer deletes the account; the ban row stays.
+    await db.delete(users).where(eq(users.id, developerId));
+    expect(await db.$count(partnerDeveloperBans, eq(partnerDeveloperBans.userId, developerId))).toBe(1);
+
+    // A new account with the same address, in another case and with spaces around it.
+    const returning = randomUUID();
+    await db.insert(users).values({ id: returning, email: `  ${email.toUpperCase()} ` });
+    await db.insert(partnerDeveloperEmails).values({
+      userId: returning,
+      email: `  ${email.toUpperCase()} `,
+      requestedAt: new Date(),
+      verifiedAt: new Date(),
+    });
+    const caller = context(returning);
+    await expect(oauthClientMutations.requestPartnerDeveloperEmail(undefined, {}, caller)).rejects.toMatchObject(
+      BANNED,
+    );
+    await expect(oauthClientMutations.createOAuthClient(undefined, { input: APP_INPUT }, caller)).rejects.toMatchObject(
+      BANNED,
+    );
+    expect(await db.$count(oauthClient, eq(oauthClient.userId, returning))).toBe(0);
+
+    // Lifted: the same address may come back.
+    await db
+      .update(partnerDeveloperBans)
+      .set({ liftedAt: new Date(), liftedBy: adminId, liftReason: 'Appeal upheld' })
+      .where(eq(partnerDeveloperBans.id, ban.id));
+    await expect(oauthClientQueries.myOAuthClients(undefined, {}, caller)).resolves.toEqual([]);
   });
 
   it('runs from the admin command line', async () => {

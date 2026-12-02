@@ -36,6 +36,29 @@ export const SYSTEM_SERVER_FLAG_CACHE_MS = 60_000;
 
 export type FlagEnvironment = Record<string, string | undefined>;
 
+/**
+ * Where a flag's answer came from. `override`: `FEATURE_FLAG_OVERRIDES`.
+ * `posthog`: PostHog evaluated the flag. The rest read as off, and none is a
+ * decision anyone made: `flag-missing` (PostHog answered without the flag: it
+ * was never created, renamed, or the key is another project's), `no-api-key`,
+ * `invalid-host` (POSTHOG_HOST is not https), `no-answer` (timeout, non-2xx,
+ * unreadable body, errors while computing). `carried`: PostHog did not answer
+ * and the last real answer stands for one more interval.
+ */
+export type SystemServerFlagSource =
+  | 'override'
+  | 'posthog'
+  | 'flag-missing'
+  | 'no-api-key'
+  | 'invalid-host'
+  | 'no-answer'
+  | 'carried';
+
+export interface SystemServerFlagResolution {
+  enabled: boolean;
+  source: SystemServerFlagSource;
+}
+
 export type SystemServerFlag = {
   /** The PostHog flag key. */
   key: string;
@@ -43,6 +66,8 @@ export type SystemServerFlag = {
   readAnswer: (payload: unknown) => boolean | null;
   /** Whether the flag is on. Awaits PostHog (at most 1.5 s) when the cached answer is stale. Never throws. */
   isEnabled: (environment?: FlagEnvironment) => Promise<boolean>;
+  /** `isEnabled`, and where the answer came from. Never throws. */
+  resolve: (environment?: FlagEnvironment) => Promise<SystemServerFlagResolution>;
   /**
    * Whether the flag is on, from the override or the cached answer, without
    * waiting. Safe inside a transaction. A stale cache starts a refresh in the
@@ -102,7 +127,12 @@ export function createSystemServerFlag(options: {
    * The answer the reads use. `carried` marks the last answer kept through an
    * outage: it stands for one interval, and the next outage turns the flag off.
    */
-  let cachedAnswer: { enabled: boolean; expiresAt: number; carried: boolean } | null = null;
+  let cachedAnswer: {
+    enabled: boolean;
+    expiresAt: number;
+    carried: boolean;
+    source: SystemServerFlagSource;
+  } | null = null;
   let refreshInFlight: Promise<boolean> | null = null;
   let outageLogged = false;
 
@@ -118,24 +148,32 @@ export function createSystemServerFlag(options: {
   }
 
   function readAnswer(payload: unknown): boolean | null {
+    return readDetailedAnswer(payload)?.enabled ?? null;
+  }
+
+  /** `readAnswer`, and whether the answer left the flag out (which reads as off). */
+  function readDetailedAnswer(payload: unknown): { enabled: boolean; missing: boolean } | null {
     if (!isRecord(payload)) return null;
     const { flags, featureFlags, errorsWhileComputingFlags } = payload as PosthogFlagsResponse;
     const detail = flags?.[flagKey];
     if (options.booleanOnly) {
-      if (errorsWhileComputingFlags === true) return false;
-      if (isRecord(flags) && Object.hasOwn(flags, flagKey)) return isRecord(detail) && detail.enabled === true;
-      return isRecord(featureFlags) && featureFlags[flagKey] === true;
+      if (errorsWhileComputingFlags === true) return { enabled: false, missing: false };
+      if (isRecord(flags) && Object.hasOwn(flags, flagKey)) {
+        return { enabled: isRecord(detail) && detail.enabled === true, missing: false };
+      }
+      const known = isRecord(featureFlags) && Object.hasOwn(featureFlags, flagKey);
+      return { enabled: isRecord(featureFlags) && featureFlags[flagKey] === true, missing: !known };
     }
-    if (detail && typeof detail.enabled === 'boolean') return detail.enabled;
+    if (detail && typeof detail.enabled === 'boolean') return { enabled: detail.enabled, missing: false };
     const legacy = featureFlags?.[flagKey];
-    if (typeof legacy === 'boolean') return legacy;
-    if (typeof legacy === 'string') return legacy.length > 0;
+    if (typeof legacy === 'boolean') return { enabled: legacy, missing: false };
+    if (typeof legacy === 'string') return { enabled: legacy.length > 0, missing: false };
     if (errorsWhileComputingFlags === true) return null;
     // A well-formed answer without the flag: it does not exist, so it is off.
-    return isRecord(flags) || isRecord(featureFlags) ? false : null;
+    return isRecord(flags) || isRecord(featureFlags) ? { enabled: false, missing: true } : null;
   }
 
-  async function askPosthog(apiKey: string, url: URL): Promise<boolean | null> {
+  async function askPosthog(apiKey: string, url: URL): Promise<{ enabled: boolean; missing: boolean } | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FLAG_TIMEOUT_MS);
     try {
@@ -152,7 +190,7 @@ export function createSystemServerFlag(options: {
         signal: controller.signal,
       });
       if (!response.ok) return null;
-      return readAnswer(await response.json());
+      return readDetailedAnswer(await response.json());
     } catch {
       return null;
     } finally {
@@ -163,7 +201,18 @@ export function createSystemServerFlag(options: {
   async function refresh(environment: FlagEnvironment): Promise<boolean> {
     const apiKey = readApiKey(environment);
     const url = flagsUrl(environment);
-    const answer = apiKey && url ? await askPosthog(apiKey, url) : false;
+    if (!apiKey || !url) {
+      // A settled answer, as before: off, and not an outage.
+      outageLogged = false;
+      cachedAnswer = {
+        enabled: false,
+        expiresAt: Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS,
+        carried: false,
+        source: apiKey ? 'invalid-host' : 'no-api-key',
+      };
+      return false;
+    }
+    const answer = await askPosthog(apiKey, url);
     if (answer === null) {
       if (!outageLogged) {
         outageLogged = true;
@@ -172,12 +221,22 @@ export function createSystemServerFlag(options: {
       // Keep a real answer for one more interval rather than flapping off on one
       // slow request. An answer already carried once, or none at all: off.
       const carryOver = !options.booleanOnly && cachedAnswer !== null && !cachedAnswer.carried && cachedAnswer.enabled;
-      cachedAnswer = { enabled: carryOver, expiresAt: Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS, carried: true };
+      cachedAnswer = {
+        enabled: carryOver,
+        expiresAt: Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS,
+        carried: true,
+        source: carryOver ? 'carried' : 'no-answer',
+      };
       return carryOver;
     }
     outageLogged = false;
-    cachedAnswer = { enabled: answer, expiresAt: Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS, carried: false };
-    return answer;
+    cachedAnswer = {
+      enabled: answer.enabled,
+      expiresAt: Date.now() + SYSTEM_SERVER_FLAG_CACHE_MS,
+      carried: false,
+      source: answer.missing ? 'flag-missing' : 'posthog',
+    };
+    return answer.enabled;
   }
 
   function refreshOnce(environment: FlagEnvironment): Promise<boolean> {
@@ -194,6 +253,16 @@ export function createSystemServerFlag(options: {
     if (override !== undefined) return override;
     if (cachedAnswer && cachedAnswer.expiresAt > Date.now()) return cachedAnswer.enabled;
     return refreshOnce(environment);
+  }
+
+  async function resolve(environment: FlagEnvironment = process.env): Promise<SystemServerFlagResolution> {
+    const override = readOverride(environment);
+    if (override !== undefined) return { enabled: override, source: 'override' };
+    if (!cachedAnswer || cachedAnswer.expiresAt <= Date.now()) await refreshOnce(environment);
+    // refresh() always leaves an answer behind; the fallback only satisfies the type.
+    return cachedAnswer
+      ? { enabled: cachedAnswer.enabled, source: cachedAnswer.source }
+      : { enabled: false, source: 'no-answer' };
   }
 
   function enabledNow(environment: FlagEnvironment = process.env): boolean {
@@ -220,5 +289,5 @@ export function createSystemServerFlag(options: {
     outageLogged = false;
   }
 
-  return { key: flagKey, readAnswer, isEnabled, enabledNow, startRefresh, resetForTests };
+  return { key: flagKey, readAnswer, isEnabled, resolve, enabledNow, startRefresh, resetForTests };
 }

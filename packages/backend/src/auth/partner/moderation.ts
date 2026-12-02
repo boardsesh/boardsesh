@@ -1,4 +1,6 @@
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { rolesGrantAdmin } from '@boardsesh/community-roles';
+import { communityRoles } from '@boardsesh/db/schema';
 import {
   oauthAppPolicy,
   oauthClient,
@@ -8,20 +10,26 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import type { Database } from '../../db/client';
+import type { PartnerSecret } from './configuration';
+import { partnerBanEmailDigest, partnerBanKeyringFromEnvironment } from './developer-ban';
 import { lockDeveloper } from './developer-change';
 
 /**
  * Partner moderation: suspend and unsuspend one app, ban and unban one
  * developer (docs/integrations/integration-platform.md, "Pausing registration
  * and banning a developer"). The admin command line
- * (`scripts/partner-app-admin.ts`) and the admin GraphQL operations both call
- * these, so the two can never disagree on what a suspension or a ban does.
+ * (`scripts/partner-app-admin.ts`) calls these today, and the admin page will
+ * call the same functions, so the two cannot disagree on what a suspension or
+ * a ban does.
  *
- * Every function acts on exactly one id, takes the admin's own user id as the
- * actor and a reason, and writes nothing unless `apply` is true: without it the
- * transaction is read-only and the report says what `apply` would do. Each runs
- * in one READ COMMITTED transaction with a 5 s lock timeout and a 30 s statement
- * timeout.
+ * Every function acts on exactly one id, takes the acting admin's own user id
+ * (an account with the global admin role) and a reason, and writes nothing
+ * unless `apply` is true: without it the transaction is read-only and the
+ * report says what `apply` would do. Each runs in one READ COMMITTED
+ * transaction with a 5 s lock timeout and a 30 s statement timeout. Anything
+ * that changes a developer's apps or ban takes that developer's registration
+ * lock first, the lock every console change takes, so a ban, an unsuspend and
+ * a registration never interleave.
  */
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -33,7 +41,16 @@ const MAX_ID_LENGTH = 128;
 const LOCK_TIMEOUT = '5s';
 const STATEMENT_TIMEOUT = '30s';
 
-export type PartnerModerationRefusal = 'invalid_input' | 'app_not_found' | 'account_not_found';
+export type PartnerModerationRefusal =
+  | 'invalid_input'
+  | 'app_not_found'
+  | 'account_not_found'
+  /** The actor exists but does not hold the global admin role. */
+  | 'actor_not_admin'
+  /** Unsuspend refused: a ban is in force on the app's owner. Lift the ban first. */
+  | 'developer_banned'
+  /** A ban needs `PARTNER_OAUTH_SECRETS` to record the account's address digest. */
+  | 'keyring_unavailable';
 
 /** A refusal whose message is safe to show the admin. Nothing was written. */
 export class PartnerModerationError extends Error {
@@ -86,6 +103,31 @@ export function inPartnerAdminTransaction<Result>(
 async function requireAccount(transaction: Transaction, userId: string, label: string): Promise<void> {
   const [account] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId));
   if (!account) throw new PartnerModerationError('account_not_found', `No account has ${label} ${userId}.`);
+}
+
+/**
+ * The actor must be an account with the global admin role, the predicate
+ * `requireAdmin` and registration's branding exception use. Board-scoped admins
+ * and community leaders do not qualify.
+ */
+async function requireAdminActor(transaction: Transaction, actorUserId: string): Promise<void> {
+  await requireAccount(transaction, actorUserId, 'actor id');
+  const roles = await transaction
+    .select({ role: communityRoles.role, boardType: communityRoles.boardType })
+    .from(communityRoles)
+    .where(eq(communityRoles.userId, actorUserId));
+  if (!rolesGrantAdmin(roles)) {
+    throw new PartnerModerationError('actor_not_admin', `Account ${actorUserId} is not a Boardsesh admin.`);
+  }
+}
+
+/** The ban in force on one account by its id, if any. */
+async function banInForceFor(transaction: Transaction, userId: string) {
+  const [ban] = await transaction
+    .select({ id: partnerDeveloperBans.id })
+    .from(partnerDeveloperBans)
+    .where(and(eq(partnerDeveloperBans.userId, userId), isNull(partnerDeveloperBans.liftedAt)));
+  return ban ?? null;
 }
 
 export interface PartnerAppState {
@@ -193,7 +235,7 @@ export async function suspendPartnerApp(
   const reason = partnerModerationReason(input.reason);
   const { apply } = input;
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
-    await requireAccount(transaction, actorUserId, 'actor id');
+    await requireAdminActor(transaction, actorUserId);
     const { app, policy, liveConnections, state } = await readPartnerApp(transaction, clientId);
     const now = new Date();
     const ownerUserId = policy?.ownerUserId ?? app.userId;
@@ -217,9 +259,14 @@ export async function suspendPartnerApp(
 }
 
 /**
- * Brings one app back with its tokens. Works whatever suspended it, a ban
- * included: lifting a ban never unsuspends an app, so each comes back on its own.
- * `reason` goes to the audit only.
+ * Brings one app back with its tokens. Lifting a ban never unsuspends an app,
+ * so each comes back on its own, with this. Refused with `developer_banned`
+ * while a ban is in force on the app's owner: the ban suspended the app, and
+ * unsuspending it would leave a banned developer with a live app.
+ *
+ * It takes the owner's registration lock before it reads anything, the order a
+ * ban uses, so a ban and an unsuspend of one of its apps never interleave: the
+ * later one sees what the earlier one committed. `reason` goes to the audit only.
  */
 export async function unsuspendPartnerApp(
   database: PartnerModerationDatabase,
@@ -230,9 +277,25 @@ export async function unsuspendPartnerApp(
   const reason = partnerModerationReason(input.reason);
   const { apply } = input;
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
-    await requireAccount(transaction, actorUserId, 'actor id');
+    if (apply) {
+      // The owner, read without a lock only to name the lock: an app's owner never changes.
+      const [owner] = await transaction
+        .select({ appOwner: oauthClient.userId, policyOwner: oauthAppPolicy.ownerUserId })
+        .from(oauthClient)
+        .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
+        .where(eq(oauthClient.clientId, clientId));
+      const lockOwner = owner?.policyOwner ?? owner?.appOwner;
+      if (lockOwner) await lockDeveloper(transaction, lockOwner);
+    }
+    await requireAdminActor(transaction, actorUserId);
     const { app, policy, liveConnections, state } = await readPartnerApp(transaction, clientId);
     const ownerUserId = policy?.ownerUserId ?? app.userId;
+    if (ownerUserId && (await banInForceFor(transaction, ownerUserId))) {
+      throw new PartnerModerationError(
+        'developer_banned',
+        `The owner of app ${clientId} is banned. Lift the ban before unsuspending the app.`,
+      );
+    }
     const changes = state.disabled || state.suspendedAt !== null || state.suspensionReason !== null;
     if (apply && changes) {
       const now = new Date();
@@ -346,17 +409,34 @@ async function ownedApps(transaction: Transaction, developerUserId: string) {
  */
 export async function banPartnerDeveloper(
   database: PartnerModerationDatabase,
-  input: { developerUserId: string; actorUserId: string; reason: string; apply: boolean },
+  input: {
+    developerUserId: string;
+    actorUserId: string;
+    reason: string;
+    apply: boolean;
+    /** Defaults to `PARTNER_OAUTH_SECRETS`. Keys the address digest the ban keeps. */
+    keyring?: readonly PartnerSecret[];
+  },
 ): Promise<PartnerDeveloperBanReport> {
   const developerUserId = requireId(input.developerUserId, 'The developer');
   const actorUserId = requireId(input.actorUserId, 'The actor');
   const reason = partnerModerationReason(input.reason);
   const { apply } = input;
+  const keyring = input.keyring ?? partnerBanKeyringFromEnvironment();
+  if (!keyring || keyring.length === 0) {
+    throw new PartnerModerationError(
+      'keyring_unavailable',
+      'PARTNER_OAUTH_SECRETS is needed to record the banned address. Run this where the backend runs.',
+    );
+  }
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     // Row locks need a writable transaction; a dry run reads without them.
     if (apply) await lockDeveloper(transaction, developerUserId);
-    await requireAccount(transaction, actorUserId, 'actor id');
-    const developerQuery = transaction.select({ id: users.id }).from(users).where(eq(users.id, developerUserId));
+    await requireAdminActor(transaction, actorUserId);
+    const developerQuery = transaction
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, developerUserId));
     const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
     if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
 
@@ -376,7 +456,14 @@ export async function banPartnerDeveloper(
       if (!before) {
         const [written] = await transaction
           .insert(partnerDeveloperBans)
-          .values({ userId: developerUserId, reason, bannedBy: actorUserId, bannedAt: now })
+          .values({
+            userId: developerUserId,
+            // Outlives the account: a new account with this address is banned too.
+            emailDigest: partnerBanEmailDigest(developer.email, keyring),
+            reason,
+            bannedBy: actorUserId,
+            bannedAt: now,
+          })
           .returning();
         after = banState(written);
       }
@@ -421,7 +508,7 @@ export async function unbanPartnerDeveloper(
   const { apply } = input;
   return inPartnerAdminTransaction(database, apply, async (transaction) => {
     if (apply) await lockDeveloper(transaction, developerUserId);
-    await requireAccount(transaction, actorUserId, 'actor id');
+    await requireAdminActor(transaction, actorUserId);
     await requireAccount(transaction, developerUserId, 'id');
     const before = await banInForce(transaction, developerUserId, apply);
     const changes = before !== null;

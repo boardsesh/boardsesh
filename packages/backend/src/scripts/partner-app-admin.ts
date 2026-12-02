@@ -1,7 +1,8 @@
 /**
  * Partner OAuth admin commands. Each acts on exactly the one id you name, and
  * reports what it would do without writing anything unless you add --apply.
- * `--actor` is your own Boardsesh user id: it goes into the audit with the reason.
+ * `--actor` is your own Boardsesh user id, an account with the global admin role:
+ * it goes into the audit with the reason.
  *
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<shown to the developer>"
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>"
@@ -29,8 +30,8 @@
  *              publishers were recorded, or one whose publisher must be
  *              corrected. Works on a suspended app too.
  *
- * suspend, unsuspend, ban and unban are `auth/partner/moderation.ts`, which the
- * admin GraphQL operations call too.
+ * suspend, unsuspend, ban and unban are `auth/partner/moderation.ts`; the admin
+ * page will call the same functions.
  *
  * Connects with DATABASE_URL. partner_revoke_user is SECURITY INVOKER, so the
  * login needs UPDATE on users (it locks the climber's row FOR NO KEY UPDATE) and

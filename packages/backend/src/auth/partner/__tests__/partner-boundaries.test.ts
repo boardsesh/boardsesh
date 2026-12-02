@@ -42,7 +42,6 @@ const PARTNER_MODULES = [
   '../offline',
   '../registered-origins',
   '../registration',
-  '../registration-pause',
   '../registration-rules',
   '../routes',
   '../tables',

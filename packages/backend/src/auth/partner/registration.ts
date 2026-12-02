@@ -413,7 +413,7 @@ export function createPartnerRegistration({
         // Serializes this developer's registrations, so the app count below holds under a race.
         await lockDeveloper(transaction, developerId);
         // Asked again under the lock a ban takes too: a ban committed while this waited wins.
-        if (await isPartnerDeveloperBanned(transaction, developerId)) throw developerBanned();
+        if (await isPartnerDeveloperBanned(transaction, developerId, configuration.secrets)) throw developerBanned();
         const input = normalizePartnerAppInput(rawInput, configuration.developerTermsVersion, {
           allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
         });

@@ -24,6 +24,7 @@ import {
   users,
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
+import { communityRoles } from '@boardsesh/db/schema';
 import { insertCurrentStorePasswordIdentity } from '../auth/current-store/password-identity';
 import { db } from '../db/client';
 import { redisClientManager } from '../redis/client';
@@ -2628,8 +2629,11 @@ describe('partner OAuth on, in the real server', () => {
         const climber = await newClimber();
         const openScreen = await openAuthorize((await startAuthorization(app)).url, climber);
 
-        // The developer stands in for the admin: the actor only has to be an account.
-        const moderation = { clientId: app.clientId, actorUserId: app.developerId };
+        // The acting admin: an account with the global admin role, as moderation requires.
+        const adminId = `admin-${randomUUID()}`;
+        await db.insert(users).values({ id: adminId, email: `${adminId}@example.invalid` });
+        await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+        const moderation = { clientId: app.clientId, actorUserId: adminId };
         const dryRun = await suspendPartnerApp(db, { ...moderation, reason: 'Abuse report', apply: false });
         expect(dryRun.applied).toBe(false);
         expect((await callMe(app, connection.tokens.access_token)).status).toBe(200);
