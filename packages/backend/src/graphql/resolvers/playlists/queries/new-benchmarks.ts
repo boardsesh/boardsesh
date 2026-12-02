@@ -5,21 +5,17 @@
  * Two halves, like the Discover card counts (`countRecommendationCardClimbs`):
  *
  *  - The candidates for one fit (board type, layout, size, sets, angle mode)
- *    are the same for every climber, so they are cached in Redis until the next
- *    nightly `refresh-recommendations` run, the only writer of the marks.
- *  - What is personal is read live and ranked in TS: the climber's sends, which
- *    drop off, and their grade band, which orders the rest
- *    (`rankNewBenchmarks` in `@boardsesh/new-benchmarks`).
+ *    are the same for every climber, so they are cached in Redis under the
+ *    board's ledger generation: any write to the marks names a new key.
+ *  - What is live on every request: whether each climb is still listed,
+ *    published and unhidden, the climber's sends, which drop off, and their
+ *    grade band, which orders the rest (`rankNewBenchmarks` in
+ *    `@boardsesh/new-benchmarks`).
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max, ne, not, sql, type SQL } from 'drizzle-orm';
 import { getBoardCapabilities, toBoardName } from '@boardsesh/board-config';
 import { gradeBandToDifficultyIds } from '@boardsesh/board-constants/grade-conversion';
-import {
-  newBenchmarksPlaylistKey,
-  playlistBoardScopeConditions,
-  unavailableQuantumClimbCondition,
-  withSerialPlan,
-} from '@boardsesh/db/queries';
+import { playlistBoardScopeConditions, unavailableQuantumClimbCondition, withSerialPlan } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { fitKey, rankNewBenchmarks, type DifficultyBand, type NewBenchmarkCandidate } from '@boardsesh/new-benchmarks';
 import type { Climb, ConnectionContext } from '@boardsesh/shared-schema';
@@ -48,26 +44,65 @@ const MAX_GRADE_ABOVE = 1;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
- * The nightly run starts at 06:00 UTC (`refresh-recommendations`, `0 6 * * *`)
- * and writes the marks within its first minutes. The cache turns over an hour
- * later, so a slow run still lands before the next window.
+ * How long one fit's candidates stay in Redis. The generation in the key is
+ * what makes a new run's marks show at once; the TTL only bounds how long a
+ * climb-level change the ledger does not see (a climb's sizes or sets edited)
+ * can wait. Listing and hiding are re-read on every request, never cached.
  */
-const CACHE_ROLLOVER_UTC_MS = 7 * 60 * 60 * 1000;
+const CANDIDATE_CACHE_TTL_SECONDS = 6 * 60 * 60;
+/** How long one process reuses the ledger generations before asking again. */
+const GENERATION_MEMO_MS = 60 * 1000;
 
 /**
- * Which nightly window `now` falls in, and the seconds left in it. The window
- * is in the cache key, so a new run's marks are never hidden behind yesterday's
- * entry, and the TTL drops the old one at the same moment.
+ * `new-benchmarks:v2:{generation}:{fitKey}`. The generation is the board's
+ * newest ledger write (`readLedgerGenerations`), so an insert, clear or relist
+ * moves every fit of that board to a new key. Bump `v2` when the candidate
+ * rules change.
  */
-export function newBenchmarkCacheWindow(now: Date): { window: number; ttlSeconds: number } {
-  const window = Math.floor((now.getTime() - CACHE_ROLLOVER_UTC_MS) / DAY_MS);
-  const nextRollover = (window + 1) * DAY_MS + CACHE_ROLLOVER_UTC_MS;
-  return { window, ttlSeconds: Math.max(60, Math.ceil((nextRollover - now.getTime()) / 1000)) };
+export function newBenchmarkCandidatesCacheKey(boardFitKey: string, generation: string): string {
+  return `new-benchmarks:v2:${generation}:${boardFitKey}`;
 }
 
-/** `new-benchmarks:v1:{window}:{fitKey}`. Bump `v1` when the candidate rules change. */
-export function newBenchmarkCandidatesCacheKey(boardFitKey: string, window: number): string {
-  return `new-benchmarks:v1:${window}:${boardFitKey}`;
+let generationMemo: { readAt: number; generations: Promise<Map<string, string>> } | null = null;
+
+/**
+ * The newest `updated_at` in `board_benchmark_marks` per board type, as epoch
+ * milliseconds ('0' for a board with no rows). The nightly diff stamps
+ * `updated_at` on every insert (its default), clear and relist, and never
+ * deletes a row, so the value moves whenever a board's marks change.
+ *
+ * One grouped read for every board, memoised per process for a minute, so it
+ * costs one statement a minute, not one a request. There is no index on
+ * `updated_at`: the table holds a few tens of thousands of rows (a mark per
+ * benchmark climb-angle), and a sequential pass over them once a minute is
+ * cheaper than an index every write would have to maintain.
+ */
+function readLedgerGenerations(now: number): Promise<Map<string, string>> {
+  if (generationMemo && now - generationMemo.readAt < GENERATION_MEMO_MS) return generationMemo.generations;
+  const generations = db
+    .select({
+      boardType: dbSchema.boardBenchmarkMarks.boardType,
+      newestWrite: max(dbSchema.boardBenchmarkMarks.updatedAt),
+    })
+    .from(dbSchema.boardBenchmarkMarks)
+    .groupBy(dbSchema.boardBenchmarkMarks.boardType)
+    .then(
+      (rows) =>
+        new Map(
+          rows.map((row) => [row.boardType, row.newestWrite ? String(new Date(row.newestWrite).getTime()) : '0']),
+        ),
+    );
+  generationMemo = { readAt: now, generations };
+  // A failed read is not kept: the next request asks again.
+  generations.catch(() => {
+    if (generationMemo?.generations === generations) generationMemo = null;
+  });
+  return generations;
+}
+
+/** For tests: forget the memoised generations so the next request reads the ledger. */
+export function resetNewBenchmarkGenerationsForTests(): void {
+  generationMemo = null;
 }
 
 type ShelfBoard = {
@@ -88,7 +123,6 @@ type NewBenchmarkShelfResult = {
   fitKey: string;
   boards: ShelfBoard[];
   benchmarkTerm: string;
-  playlistUuid: string | null;
   totalNew: number;
   inGradeCount: number;
   newestMarkedAt: string;
@@ -159,7 +193,9 @@ async function readShelfBoards(userId: string, boardUuid: string | null): Promis
  * not cleared, on a listed, published, unhidden climb of the board's layout
  * that fits its size and sets (`playlistBoardScopeConditions`, the playlist
  * view's rule). A fixed-angle board only gets marks at its own angle. Newest
- * first. The same for every climber with this fit.
+ * first. The same for every climber with this fit, so it is cached; the
+ * listing rules here only keep the cache small, and `readVisibleClimbUuids`
+ * re-checks them on every request.
  */
 async function readFitCandidates(board: ShelfBoard): Promise<NewBenchmarkCandidate[]> {
   const marks = dbSchema.boardBenchmarkMarks;
@@ -220,6 +256,38 @@ async function readFitCandidates(board: ShelfBoard): Promise<NewBenchmarkCandida
 }
 
 const sentKey = (boardType: string, climbUuid: string, angle: number) => `${boardType}\u0000${climbUuid}\u0000${angle}`;
+const climbKey = (boardType: string, climbUuid: string) => `${boardType}\u0000${climbUuid}`;
+
+/**
+ * Which of the cached candidates' climbs may be shown right now: listed,
+ * published and not hidden. The candidates are cached for hours, and a climb
+ * hidden by moderation or unlisted by its setter in that time must leave the
+ * shelf on the next request, so this is read live, by primary key, before
+ * anything is counted or ranked.
+ */
+async function readVisibleClimbs(
+  candidatesByBoardType: ReadonlyMap<string, readonly NewBenchmarkCandidate[]>,
+): Promise<Set<string>> {
+  const visible = new Set<string>();
+  for (const [boardType, candidates] of candidatesByBoardType) {
+    if (candidates.length === 0) continue;
+    const climbUuids = [...new Set(candidates.map((candidate) => candidate.climbUuid))];
+    const rows = await db
+      .select({ uuid: dbSchema.boardClimbs.uuid })
+      .from(dbSchema.boardClimbs)
+      .where(
+        and(
+          inArray(dbSchema.boardClimbs.uuid, climbUuids),
+          eq(dbSchema.boardClimbs.boardType, boardType),
+          eq(dbSchema.boardClimbs.isListed, true),
+          eq(dbSchema.boardClimbs.isDraft, false),
+          eq(dbSchema.boardClimbs.isHidden, false),
+        ),
+      );
+    for (const row of rows) visible.add(climbKey(boardType, row.uuid));
+  }
+  return visible;
+}
 
 /**
  * The climb-angles among `candidates` the climber sent (flash or send), the
@@ -253,28 +321,36 @@ async function readSentClimbAngles(
   return sent;
 }
 
-/** The published generated playlist per key (`new-benchmarks:{board}:{layout}:{angle}`). */
-async function readPlaylistUuids(keys: readonly string[]): Promise<Map<string, string>> {
-  if (keys.length === 0) return new Map();
-  const rows = await db
-    .select({ uuid: dbSchema.playlists.uuid, key: dbSchema.playlists.generatedRecommendation })
-    .from(dbSchema.playlists)
-    .where(and(inArray(dbSchema.playlists.generatedRecommendation, [...keys]), eq(dbSchema.playlists.isPublic, true)));
-  return new Map(rows.flatMap((row) => (row.key === null ? [] : [[row.key, row.uuid] as const])));
-}
-
-/** Hydrate ranked rows into climbs at their own angle. One read per distinct angle. */
+/**
+ * Hydrate ranked rows into climbs at their own angle, in one call with a
+ * per-climb angle override. The hydrator keys by climb, so a climb marked at
+ * two angles on one shelf (rare: an adjustable board's list naming it twice)
+ * takes a second call for its second angle; a shelf with no such climb takes
+ * exactly one.
+ */
 async function hydrateShelfClimbs(
   boardType: string,
   rows: ReadonlyArray<NewBenchmarkCandidate & { inGradeRange: boolean }>,
   viewerUserId: string,
 ): Promise<NewBenchmarkClimbResult[]> {
-  const angles = [...new Set(rows.map((row) => row.angle))];
+  // Each pass holds every climb at most once, in rank order.
+  const passes: Array<Map<string, number>> = [];
+  for (const row of rows) {
+    const key = `${boardType}:${row.climbUuid}`;
+    const pass = passes.find((angles) => !angles.has(key));
+    if (pass) pass.set(key, row.angle);
+    else passes.push(new Map([[key, row.angle]]));
+  }
+
   const hydratedByKey = new Map<string, Climb>();
-  for (const angle of angles) {
-    const refs = rows.filter((row) => row.angle === angle).map((row) => ({ climbUuid: row.climbUuid, boardType }));
-    const climbs = await hydrateClimbsByRefs(refs, { wallAngle: angle, viewerUserId });
-    for (const climb of climbs) hydratedByKey.set(sentKey(boardType, climb.uuid, angle), climb);
+  for (const angleOverrides of passes) {
+    const refs = [...angleOverrides.keys()].map((key) => ({ climbUuid: key.slice(boardType.length + 1), boardType }));
+    const climbs = await hydrateClimbsByRefs(refs, { angleOverrides, viewerUserId });
+    for (const climb of climbs) {
+      const angle = angleOverrides.get(`${boardType}:${climb.uuid}`)!;
+      // The mark's angle, whatever stats angle the hydrator fell back to.
+      hydratedByKey.set(sentKey(boardType, climb.uuid, angle), { ...climb, angle });
+    }
   }
   return rows.flatMap((row) => {
     const climb = hydratedByKey.get(sentKey(boardType, row.climbUuid, row.angle));
@@ -305,17 +381,21 @@ export const newBenchmarksForMe = async (
     else boardsByFit.set(key, [board]);
   }
 
-  const { window, ttlSeconds } = newBenchmarkCacheWindow(new Date());
+  const now = Date.now();
+  const generations = await readLedgerGenerations(now);
+  // A cached list was cut at 30 days when it was read; it ages out here.
+  const since = new Date(now - NEW_BENCHMARKS_WINDOW_DAYS * DAY_MS).toISOString();
   const candidatesByFit = new Map<string, NewBenchmarkCandidate[]>();
   for (const [key, group] of boardsByFit) {
+    const cached = await readThroughRedis({
+      key: newBenchmarkCandidatesCacheKey(key, generations.get(group[0].boardType) ?? '0'),
+      ttlSeconds: CANDIDATE_CACHE_TTL_SECONDS,
+      label: 'NewBenchmarks',
+      load: () => readFitCandidates(group[0]),
+    });
     candidatesByFit.set(
       key,
-      await readThroughRedis({
-        key: newBenchmarkCandidatesCacheKey(key, window),
-        ttlSeconds,
-        label: 'NewBenchmarks',
-        load: () => readFitCandidates(group[0]),
-      }),
+      cached.filter((candidate) => candidate.markedAt >= since),
     );
   }
 
@@ -326,7 +406,8 @@ export const newBenchmarksForMe = async (
   }
   if ([...candidatesByBoardType.values()].every((candidates) => candidates.length === 0)) return [];
 
-  const [sent, maxV] = await Promise.all([
+  const [visible, sent, maxV] = await Promise.all([
+    readVisibleClimbs(candidatesByBoardType),
     readSentClimbAngles(userId, candidatesByBoardType),
     // The send-grade read joins ticks to stats; same guard as "At your level" (#4235).
     withSerialPlan(db, (transaction) => resolveUserMaxVGrade(userId, transaction)),
@@ -335,21 +416,16 @@ export const newBenchmarksForMe = async (
   const maxGradeBand: DifficultyBand | null =
     maxV === null ? null : gradeBandToDifficultyIds(maxV, MAX_GRADE_BELOW, MAX_GRADE_ABOVE);
 
-  const playlistKeyByFit = new Map(
-    [...boardsByFit].map(([key, group]) => [
-      key,
-      newBenchmarksPlaylistKey(group[0].boardType, group[0].layoutId, group[0].angle),
-    ]),
-  );
-  const playlistUuids = await readPlaylistUuids([...new Set(playlistKeyByFit.values())]);
-
   const shelves: NewBenchmarkShelfResult[] = [];
   for (const [key, group] of boardsByFit) {
     const lead = group[0];
-    const unsent = (candidatesByFit.get(key) ?? []).filter(
-      (candidate) => !sent.has(sentKey(lead.boardType, candidate.climbUuid, candidate.angle)),
+    // Still listed, published and unhidden right now, and not sent at that angle.
+    const eligible = (candidatesByFit.get(key) ?? []).filter(
+      (candidate) =>
+        visible.has(climbKey(lead.boardType, candidate.climbUuid)) &&
+        !sent.has(sentKey(lead.boardType, candidate.climbUuid, candidate.angle)),
     );
-    const ranked = rankNewBenchmarks(unsent, {
+    const ranked = rankNewBenchmarks(eligible, {
       gradeBand,
       maxGradeBand,
       boardAngle: lead.angle,
@@ -367,7 +443,6 @@ export const newBenchmarksForMe = async (
       fitKey: key,
       boards: group,
       benchmarkTerm: getBoardCapabilities(toBoardName(lead.boardType) ?? undefined).benchmarkTerm,
-      playlistUuid: playlistUuids.get(playlistKeyByFit.get(key)!) ?? null,
       totalNew: ranked.length,
       inGradeCount: ranked.filter((row) => row.inGradeRange).length,
       newestMarkedAt,

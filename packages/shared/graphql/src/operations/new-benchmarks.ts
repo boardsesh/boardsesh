@@ -21,7 +21,6 @@ export const GET_NEW_BENCHMARKS_FOR_ME = gql`
         isAngleAdjustable
       }
       benchmarkTerm
-      playlistUuid
       totalNew
       inGradeCount
       newestMarkedAt
@@ -82,7 +81,6 @@ export type NewBenchmarkShelf = {
   boards: NewBenchmarkShelfBoard[];
   /** 'verified' on Kilter, 'benchmark' elsewhere (`benchmarkTerm` in board-config). */
   benchmarkTerm: string;
-  playlistUuid: string | null;
   totalNew: number;
   inGradeCount: number;
   newestMarkedAt: string;

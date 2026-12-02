@@ -40,8 +40,6 @@ export const newBenchmarksTypeDefs = /* GraphQL */ `
     boards: [NewBenchmarkShelfBoard!]!
     "The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere."
     benchmarkTerm: String!
-    "The public generated playlist for the first board's layout at its angle, when one is published."
-    playlistUuid: ID
     "Every new benchmark on the shelf, before the per-board cap."
     totalNew: Int!
     "How many of those are inside the climber's grade band."
