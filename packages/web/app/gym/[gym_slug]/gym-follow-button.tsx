@@ -1,54 +1,49 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Button from '@mui/material/Button';
 import { useTranslation } from 'react-i18next';
-import { useSession } from 'next-auth/react';
-import { FOLLOW_GYM, UNFOLLOW_GYM } from '@boardsesh/graphql/operations';
-import { gymPageCtaClicked } from '@boardsesh/analytics';
-import FollowButton from '@/app/components/ui/follow-button';
-import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
+import { useMarketingSession } from '@/app/components/marketing/marketing-session-store';
+import type { GymFollowButtonProps } from './gym-follow-runtime';
 
-type GymFollowButtonProps = {
-  gymUuid: string;
-  ownerId: string;
-  isFollowedByMe: boolean;
-};
-
-// Hoisted: a pure function of its argument, so it has no reason to be rebuilt
-// per render. `useFollowToggle` lists it in `handleToggle`'s deps, and a fresh
-// identity there gives every consumer a new callback on every render.
-const gymFollowVariables = (gymUuid: string) => ({ input: { gymUuid } });
-
-/**
- * Client island: the Follow control on the public gym page. Reuses the same
- * FollowButton the preview sheet mounts, so the state, optimistic toggle, and
- * copy stay identical. Hidden for the gym's owner (you don't follow your own
- * gym) and, via FollowButton itself, for signed-out visitors.
- */
-export default function GymFollowButton({ gymUuid, ownerId, isFollowedByMe }: GymFollowButtonProps) {
-  const { t } = useTranslation('boards');
-  const { data: session } = useSession();
-  const currentUserId = session?.user?.id ?? null;
-
-  // One event per accepted click. NOT onFollowChange — that fires again on
-  // rollback, so a failed follow would also report an unfollow.
-  const reportFollowClick = useCallback(() => {
-    trackGymFunnelEvent(gymPageCtaClicked({ cta: 'follow', gymUuid }));
-  }, [gymUuid]);
-
-  if (currentUserId && currentUserId === ownerId) {
-    return null;
-  }
-
+export default function GymFollowButton(props: GymFollowButtonProps) {
+  const { t } = useTranslation('common');
+  const { session } = useMarketingSession();
+  const [Runtime, setRuntime] = useState<React.ComponentType<GymFollowButtonProps> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const importing = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const activate = () => {
+    if (importing.current) return;
+    importing.current = true;
+    setFailed(false);
+    void import('./gym-follow-runtime')
+      .then(({ default: Component }) => {
+        if (mounted.current) setRuntime(() => Component);
+      })
+      .catch(() => {
+        if (mounted.current) setFailed(true);
+      })
+      .finally(() => {
+        importing.current = false;
+      });
+  };
+  if (session.status !== 'authenticated' || session.data.user.id === props.ownerId) return null;
+  if (Runtime) return <Runtime {...props} initialToggle />;
   return (
-    <FollowButton
-      entityId={gymUuid}
-      initialIsFollowing={isFollowedByMe}
-      followMutation={FOLLOW_GYM}
-      unfollowMutation={UNFOLLOW_GYM}
-      entityLabel={t('gymEntity.follow.entityLabel')}
-      getFollowVariables={gymFollowVariables}
-      onToggleClick={reportFollowClick}
-    />
+    <Button
+      variant={props.isFollowedByMe ? 'outlined' : 'contained'}
+      size="small"
+      onClick={activate}
+      sx={{ minWidth: 90, textTransform: 'none' }}
+    >
+      {failed ? t('actions.retry') : props.isFollowedByMe ? t('follow.following') : t('follow.follow')}
+    </Button>
   );
 }

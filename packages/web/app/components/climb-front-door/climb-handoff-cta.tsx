@@ -4,7 +4,7 @@ import React, { useCallback } from 'react';
 import Button from '@mui/material/Button';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { track, trackBeforeNavigation } from '@/app/lib/analytics';
+import { track, trackBeforeNavigation } from '@/app/lib/analytics-capture';
 import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
 
 export type HandoffSurface = 'climb_front_door' | 'list_front_door';

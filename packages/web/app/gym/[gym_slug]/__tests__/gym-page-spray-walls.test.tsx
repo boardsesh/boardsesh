@@ -21,6 +21,7 @@ import GymPopularClimbPreview from '@/app/components/gym-entity/gym-popular-clim
  */
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
 const visibility = vi.hoisted(() => ({ enabled: false }));
 vi.mock('@/app/lib/boards/board-visibility.server', () => ({
   getBoardVisibilityFlags: async () => ({ 'quantum-board': visibility.enabled }),
@@ -48,7 +49,7 @@ vi.mock('@/app/lib/analytics', () => ({ track: vi.fn() }));
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
-const GymPage = (await import('@/app/(site)/gym/[gym_slug]/page')).default;
+const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 
 function gym(slug: string, overrides: Partial<Gym> = {}): Gym {
   return {

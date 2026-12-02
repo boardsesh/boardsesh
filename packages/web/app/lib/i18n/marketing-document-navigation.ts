@@ -2,15 +2,22 @@ import { detectLocale } from './detect-locale';
 import { isAppGuidePath } from './published-locales';
 import { getSessionInboundCampaign } from '../inbound-campaign';
 
-function usesMarketingDocument(path: string): boolean {
+export function documentForPath(path: string): 'marketing' | 'public-entity' | 'application' {
   const pathname = new URL(path, 'https://www.boardsesh.com').pathname;
   const { strippedPath } = detectLocale(pathname);
-  return strippedPath === '/' || isAppGuidePath(strippedPath);
+  if (strippedPath === '/' || isAppGuidePath(strippedPath)) return 'marketing';
+  if (
+    /^\/gym\/[^/]+\/?$/.test(strippedPath) ||
+    /^\/b\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath) ||
+    /^\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/[^/]+\/view\/[^/]+\/?$/.test(strippedPath)
+  )
+    return 'public-entity';
+  return 'application';
 }
 
 /** Layout providers belong to one document and cannot change during a soft navigation. */
 export function needsMarketingDocumentNavigation(sourcePath: string, destinationPath: string): boolean {
-  return usesMarketingDocument(sourcePath) !== usesMarketingDocument(destinationPath);
+  return documentForPath(sourcePath) !== documentForPath(destinationPath);
 }
 
 /** Carry bounded campaign labels across an intentional document swap without storing ad IDs. */

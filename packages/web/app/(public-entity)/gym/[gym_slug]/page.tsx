@@ -59,7 +59,10 @@ import LocaleLink from '@/app/components/i18n/locale-link';
 import { quietLinkSx } from '@/app/components/ui/quiet-link';
 import { PageShell } from '@/app/components/ui/page-shell';
 import GymStatChip from '@/app/components/gym-entity/gym-stat-chip';
-import CommentSection from '@/app/components/social/comment-section';
+import GymDiscussion from '@/app/gym/[gym_slug]/gym-discussion';
+import { GymViewerProvider } from '@/app/gym/[gym_slug]/gym-viewer-context';
+import { getAdmittedServerSession } from '@/app/lib/auth/admitted-session.server';
+import { sessionViewerKey, sessionViewerOf } from '@/app/lib/auth/session-guard';
 import GymPageManageButton from '@/app/gym/[gym_slug]/gym-page-manage-button';
 import GymFollowButton from '@/app/gym/[gym_slug]/gym-follow-button';
 import GymClaimCta from '@/app/gym/[gym_slug]/gym-claim-cta';
@@ -551,304 +554,178 @@ export default async function GymPage(props: GymRouteProps) {
       }
     : null;
 
+  const expectedViewerKey = sessionViewerKey(sessionViewerOf(await getAdmittedServerSession()));
+
   return (
-    <I18nProvider locale={locale} namespaces={['common', 'boards', 'kiosk', 'settings']}>
-      {qrLanding && <GymQrLandingTracker gymSlug={gym_slug} medium={qrLanding.medium} />}
-      {jsonLd && <JsonLd data={jsonLd} />}
-      {/* One dialog for the gym and every board row; the buttons below open it. */}
-      {showReportProblem && (
-        <GymReportProblemHost
-          gym={{
-            uuid: gym.uuid,
-            name: gym.name,
-            slug: gym.slug ?? null,
-            listingState: gym.listingState ?? null,
-            // The nudge lands on this page's claim call-out, so offer it only when that is what renders.
-            canClaim: gym.canClaim && claimSurface.kind === 'cta',
-            latitude: gym.latitude,
-            longitude: gym.longitude,
-          }}
-          boards={reportBoards}
-          setupSuggestionsEnabled={setupSuggestionsEnabled}
-          storeLabels={storeLabels}
-        />
-      )}
-      {/* PageShell owns the fixed-header clearance and the page measure, so the
+    <GymViewerProvider expectedViewerKey={expectedViewerKey}>
+      <I18nProvider locale={locale} namespaces={['common', 'boards', 'kiosk', 'settings']}>
+        {qrLanding && <GymQrLandingTracker gymSlug={gym_slug} medium={qrLanding.medium} />}
+        {jsonLd && <JsonLd data={jsonLd} />}
+        {/* One dialog for the gym and every board row; the buttons below open it. */}
+        {showReportProblem && (
+          <GymReportProblemHost
+            gym={{
+              uuid: gym.uuid,
+              name: gym.name,
+              slug: gym.slug ?? null,
+              listingState: gym.listingState ?? null,
+              // The nudge lands on this page's claim call-out, so offer it only when that is what renders.
+              canClaim: gym.canClaim && claimSurface.kind === 'cta',
+              latitude: gym.latitude,
+              longitude: gym.longitude,
+            }}
+            boards={reportBoards}
+            setupSuggestionsEnabled={setupSuggestionsEnabled}
+            storeLabels={storeLabels}
+          />
+        )}
+        {/* PageShell owns the fixed-header clearance and the page measure, so the
           hand-rolled Container and its header offset are gone. The h1 is the
           shell's title now, which puts it above the wall shot rather than
           beside the logo — the name is what someone scanning a poster is
           looking for, and it is the first thing rendered either way. */}
-      <PageShell
-        width="wide"
-        title={gym.name}
-        headerActions={
-          <GymRunByLine
-            listingState={listingState}
-            label={runByLabel}
-            claim={claimSurface.kind === 'cta' ? { gymUuid: gym.uuid, label: tBoards('runBy.claimInline') } : null}
-          />
-        }
-        breadcrumb={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            <MuiLink component={LocaleLink} href="/" underline="hover" sx={quietLinkSx}>
-              {t('gymPage.breadcrumbHome')}
-            </MuiLink>
-            <Box component="span" aria-hidden="true" sx={{ color: 'var(--neutral-400)' }}>
-              ›
-            </Box>
-            {/* The directory is how most people got here — a poster scan lands
+        <PageShell
+          width="wide"
+          title={gym.name}
+          headerActions={
+            <GymRunByLine
+              listingState={listingState}
+              label={runByLabel}
+              claim={claimSurface.kind === 'cta' ? { gymUuid: gym.uuid, label: tBoards('runBy.claimInline') } : null}
+            />
+          }
+          breadcrumb={
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <MuiLink component={LocaleLink} href="/" underline="hover" sx={quietLinkSx}>
+                {t('gymPage.breadcrumbHome')}
+              </MuiLink>
+              <Box component="span" aria-hidden="true" sx={{ color: 'var(--neutral-400)' }}>
+                ›
+              </Box>
+              {/* The directory is how most people got here — a poster scan lands
                 on this page with no other way back into the gym list. */}
-            <MuiLink component={LocaleLink} href="/gyms" underline="hover" sx={quietLinkSx}>
-              {t('gymPage.breadcrumbGyms')}
-            </MuiLink>
-          </Box>
-        }
-      >
-        <Box className={styles.identity}>
-          <Box className={styles.summary}>
-            {(logoSrc || gym.address || mapsHref) && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-                {logoSrc && (
-                  <Box
-                    component="img"
-                    src={logoSrc}
-                    alt={gym.name}
-                    sx={{
-                      width: 72,
-                      height: 72,
-                      borderRadius: 'var(--border-radius-lg)',
-                      objectFit: 'contain',
-                      flexShrink: 0,
-                      backgroundColor: 'var(--semantic-surface)',
-                      border: '1px solid var(--separator)',
-                    }}
-                  />
-                )}
-                {mapsHref && (
-                  <MuiLink
-                    href={mapsHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t('gymPage.openMaps', { gymName: gym.name })}
-                    sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 0.5,
-                      minHeight: 44,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    <LocationOnOutlined sx={{ fontSize: 18 }} />
-                    {gym.address?.trim() || t('gymPage.mapsLocation')}
-                  </MuiLink>
-                )}
-              </Box>
-            )}
-
-            {gym.description && (
-              <Typography variant="body1" sx={{ mb: 3, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
-                {gym.description}
-              </Typography>
-            )}
-
-            <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', mb: 3 }}>
-              {visibleBoardCount > 0 && (
-                <GymStatChip
-                  icon={<FitnessCenterOutlined sx={{ fontSize: 18 }} />}
-                  value={visibleBoardCount}
-                  label={tBoards('gymEntity.stats.boards', { count: visibleBoardCount })}
-                />
-              )}
-              {gym.memberCount > 0 && (
-                <GymStatChip
-                  icon={<PersonOutlined sx={{ fontSize: 18 }} />}
-                  value={gym.memberCount}
-                  label={tBoards('gymEntity.stats.members', { count: gym.memberCount })}
-                />
-              )}
-              {gym.followerCount > 0 && (
-                <GymStatChip
-                  icon={<PeopleOutlined sx={{ fontSize: 18 }} />}
-                  value={gym.followerCount}
-                  label={tBoards('gymEntity.stats.followers', { count: gym.followerCount })}
-                />
-              )}
-              {gym.commentCount > 0 && (
-                <GymStatChip
-                  icon={<ChatBubbleOutlined sx={{ fontSize: 18 }} />}
-                  value={gym.commentCount}
-                  label={tBoards('gymEntity.stats.comments', { count: gym.commentCount })}
-                />
-              )}
+              <MuiLink component={LocaleLink} href="/gyms" underline="hover" sx={quietLinkSx}>
+                {t('gymPage.breadcrumbGyms')}
+              </MuiLink>
             </Box>
-
-            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 3 }}>
-              <GymFollowButton gymUuid={gym.uuid} ownerId={gym.ownerId} isFollowedByMe={gym.isFollowedByMe} />
-              {/* Both CTAs render through a client island purely so the click is
-              counted. The island keeps the same anchor and the same real href;
-              the label is translated here on the server, so no i18n key moves. */}
-              {kiosk && (
-                <GymPageCtaLink
-                  cta="kiosk"
-                  gymUuid={gym.uuid}
-                  href={`/kiosk/${gym_slug}`}
-                  label={t('gymPage.seeOnTheWall')}
-                />
-              )}
-              {websiteHref && (
-                <GymPageCtaLink cta="website" gymUuid={gym.uuid} href={websiteHref} label={t('gymPage.visitWebsite')} />
-              )}
-              {gym.canEdit && <GymPageManageButton gymSlug={gym_slug} />}
-            </Box>
-
-            {/* The call-out's phone copy: above the boards below 960px, where the
-                details column would put it under the boards and the install
-                block. Its button asks the details copy to start the claim. */}
-            {claimSurface.kind === 'cta' && (
-              <GymClaimCalloutMirror
-                gymUuid={gym.uuid}
-                viewerState={claimSurface.viewerState}
-                className={styles.claimPhone}
-              />
-            )}
-
-            <Box component="section" className={styles.boards} sx={{ mb: 3 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <FitnessCenterOutlined sx={{ fontSize: 20, color: themeTokens.neutral[400] }} />
-                <Typography
-                  variant="h5"
-                  component="h2"
-                  sx={{
-                    fontSize: { xs: 28, md: 32 },
-                    lineHeight: 1.25,
-                    fontWeight: themeTokens.typography.fontWeight.semibold,
-                  }}
-                >
-                  {t('gymPage.boardsHeading')}
-                </Typography>
-                {boards.length > 0 && (
-                  <Typography variant="body2" color="text.secondary">
-                    {t('gymPage.boardCount', { count: boards.length })}
-                  </Typography>
-                )}
-              </Box>
-
-              {/* Together with the breadcrumb above, this keeps the page at ≥2
-            crawlable internal links even for a gym with no boards or kiosk. */}
-              {boards.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  {t('gymPage.noBoardsYet')}
-                </Typography>
-              ) : (
-                <Box
-                  component="ul"
-                  sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
-                >
-                  {boards.map((board, boardIndex) => {
-                    const hasWebClimbList = supportsPublicClimbLinks(board.boardType);
-                    const encodedSlug = encodeURIComponent(board.slug);
-                    const boardPath = `/b/${hasWebClimbList ? board.slug : encodedSlug}`;
-                    const listPath = constructBoardSlugListUrl(encodedSlug, board.angle);
-                    return (
-                      <Box
-                        component="li"
-                        key={board.uuid}
-                        sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}
-                      >
-                        <MuiLink
-                          component={LocaleLink}
-                          href={hasWebClimbList ? boardPath : buildAppHandoffUrl(boardPath)}
-                          underline="hover"
-                          sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 1, color: 'var(--color-primary)' }}
-                        >
-                          <Typography component="span" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}>
-                            {stripGymNamePrefix(board.name, gym.name)}
-                          </Typography>
-                          <Typography component="span" variant="body2" color="text.secondary">
-                            {boardRowSubtitle(boardIndex)}
-                          </Typography>
-                        </MuiLink>
-                        <MuiLink
-                          component={LocaleLink}
-                          href={hasWebClimbList ? listPath : buildAppHandoffUrl(listPath)}
-                          sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, ml: 2 }}
-                        >
-                          {t('gymPage.seeClimbs')}
-                        </MuiLink>
-                        {showReportProblem && (
-                          <Box sx={{ ml: 'auto' }}>
-                            <ReportBoardButton
-                              gymUuid={gym.uuid}
-                              boardUuid={board.uuid}
-                              boardName={stripGymNamePrefix(board.name, gym.name)}
-                            />
-                          </Box>
-                        )}
-                      </Box>
-                    );
-                  })}
+          }
+        >
+          <Box className={styles.identity}>
+            <Box className={styles.summary}>
+              {(logoSrc || gym.address || mapsHref) && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
+                  {logoSrc && (
+                    <Box
+                      component="img"
+                      src={logoSrc}
+                      alt={gym.name}
+                      sx={{
+                        width: 72,
+                        height: 72,
+                        borderRadius: 'var(--border-radius-lg)',
+                        objectFit: 'contain',
+                        flexShrink: 0,
+                        backgroundColor: 'var(--semantic-surface)',
+                        border: '1px solid var(--separator)',
+                      }}
+                    />
+                  )}
+                  {mapsHref && (
+                    <MuiLink
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t('gymPage.openMaps', { gymName: gym.name })}
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        minHeight: 44,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      <LocationOnOutlined sx={{ fontSize: 18 }} />
+                      {gym.address?.trim() || t('gymPage.mapsLocation')}
+                    </MuiLink>
+                  )}
                 </Box>
               )}
-            </Box>
 
-            {previewBoard && (
-              <GymPopularClimbPreview
-                board={previewBoard}
-                heading={t('gymPage.popularClimbHeading')}
-                description={t('gymPage.popularClimbBody')}
-              />
-            )}
+              {gym.description && (
+                <Typography variant="body1" sx={{ mb: 3, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
+                  {gym.description}
+                </Typography>
+              )}
 
-            {/* The install CTA a poster scan lands on. `gym.slug || gym_slug` is the
-            canonical slug: a merged twin's URL 308s onto `gym.slug` above, and a
-            slug-less legacy gym has no canonical to fall back to, so the two
-            paths have to agree on one campaign string per gym.
-            `||`, not `??` — `slug` is nullable AND the redirect guard above is a
-            truthiness check, so an empty-string slug reaches here having skipped
-            the 308. `??` would pass it straight through and name the campaign
-            `gym-`, collecting every such gym's installs in one bucket. */}
-            <Box sx={{ mb: 3 }}>
-              <Typography
-                variant="subtitle1"
-                component="h2"
-                sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 0.5 }}
-              >
-                {t('gymPage.install.heading')}
-              </Typography>
-              <Typography variant="body2" sx={{ mb: 1.5, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
-                {t('gymPage.install.body', { gymName: gym.name })}
-              </Typography>
-              <GymInstallCta gymSlug={gym.slug || gym_slug} qrMedium={qrLanding?.medium ?? null} labels={storeLabels} />
-            </Box>
-          </Box>
-          {/* Owner-uploaded wall/board shot. Gyms without one simply don't render
-            this — no placeholder art, and no effect on ranking or visibility
-            anywhere; most of the long tail will never upload a photo. */}
-          {photoSrc && (
-            <Box
-              component="img"
-              src={photoSrc}
-              alt={t('gymPage.photoAlt', { gymName: gym.name })}
-              className={styles.photo}
-              sx={{
-                width: '100%',
-                aspectRatio: '16 / 9',
-                objectFit: 'cover',
-                borderRadius: 'var(--border-radius-lg)',
-                border: '1px solid var(--separator)',
-                display: 'block',
-              }}
-            />
-          )}
-        </Box>
+              <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', mb: 3 }}>
+                {visibleBoardCount > 0 && (
+                  <GymStatChip
+                    icon={<FitnessCenterOutlined sx={{ fontSize: 18 }} />}
+                    value={visibleBoardCount}
+                    label={tBoards('gymEntity.stats.boards', { count: visibleBoardCount })}
+                  />
+                )}
+                {gym.memberCount > 0 && (
+                  <GymStatChip
+                    icon={<PersonOutlined sx={{ fontSize: 18 }} />}
+                    value={gym.memberCount}
+                    label={tBoards('gymEntity.stats.members', { count: gym.memberCount })}
+                  />
+                )}
+                {gym.followerCount > 0 && (
+                  <GymStatChip
+                    icon={<PeopleOutlined sx={{ fontSize: 18 }} />}
+                    value={gym.followerCount}
+                    label={tBoards('gymEntity.stats.followers', { count: gym.followerCount })}
+                  />
+                )}
+                {gym.commentCount > 0 && (
+                  <GymStatChip
+                    icon={<ChatBubbleOutlined sx={{ fontSize: 18 }} />}
+                    value={gym.commentCount}
+                    label={tBoards('gymEntity.stats.comments', { count: gym.commentCount })}
+                  />
+                )}
+              </Box>
 
-        <Box className={styles.layout}>
-          <Box component="section" className={styles.boards}>
-            {sprayWalls.length > 0 && (
-              <>
-                <Divider sx={{ my: 4 }} />
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 3 }}>
+                <GymFollowButton gymUuid={gym.uuid} ownerId={gym.ownerId} isFollowedByMe={gym.isFollowedByMe} />
+                {/* Both CTAs render through a client island purely so the click is
+              counted. The island keeps the same anchor and the same real href;
+              the label is translated here on the server, so no i18n key moves. */}
+                {kiosk && (
+                  <GymPageCtaLink
+                    cta="kiosk"
+                    gymUuid={gym.uuid}
+                    href={`/kiosk/${gym_slug}`}
+                    label={t('gymPage.seeOnTheWall')}
+                  />
+                )}
+                {websiteHref && (
+                  <GymPageCtaLink
+                    cta="website"
+                    gymUuid={gym.uuid}
+                    href={websiteHref}
+                    label={t('gymPage.visitWebsite')}
+                  />
+                )}
+                {gym.canEdit && <GymPageManageButton gymSlug={gym_slug} />}
+              </Box>
 
+              {/* The call-out's phone copy: above the boards below 960px, where the
+                details column would put it under the boards and the install
+                block. Its button asks the details copy to start the claim. */}
+              {claimSurface.kind === 'cta' && (
+                <GymClaimCalloutMirror
+                  gymUuid={gym.uuid}
+                  viewerState={claimSurface.viewerState}
+                  className={styles.claimPhone}
+                />
+              )}
+
+              <Box component="section" className={styles.boards} sx={{ mb: 3 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                  <FitnessCenterOutlined sx={{ fontSize: 20, color: themeTokens.neutral[400] }} />
                   <Typography
                     variant="h5"
                     component="h2"
@@ -858,178 +735,324 @@ export default async function GymPage(props: GymRouteProps) {
                       fontWeight: themeTokens.typography.fontWeight.semibold,
                     }}
                   >
-                    {t('gymPage.sprayWallsHeading')}
+                    {t('gymPage.boardsHeading')}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('gymPage.sprayWallCount', { count: sprayWalls.length })}
-                  </Typography>
+                  {boards.length > 0 && (
+                    <Typography variant="body2" color="text.secondary">
+                      {t('gymPage.boardCount', { count: boards.length })}
+                    </Typography>
+                  )}
                 </Box>
 
-                <Typography variant="body2" sx={{ mb: 2, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
-                  {t('gymPage.sprayWallsIntro')}
-                </Typography>
+                {/* Together with the breadcrumb above, this keeps the page at ≥2
+            crawlable internal links even for a gym with no boards or kiosk. */}
+                {boards.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('gymPage.noBoardsYet')}
+                  </Typography>
+                ) : (
+                  <Box
+                    component="ul"
+                    sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 1 }}
+                  >
+                    {boards.map((board, boardIndex) => {
+                      const hasWebClimbList = supportsPublicClimbLinks(board.boardType);
+                      const encodedSlug = encodeURIComponent(board.slug);
+                      const boardPath = `/b/${hasWebClimbList ? board.slug : encodedSlug}`;
+                      const listPath = constructBoardSlugListUrl(encodedSlug, board.angle);
+                      return (
+                        <Box
+                          component="li"
+                          key={board.uuid}
+                          sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}
+                        >
+                          <MuiLink
+                            component={LocaleLink}
+                            href={hasWebClimbList ? boardPath : buildAppHandoffUrl(boardPath)}
+                            underline="hover"
+                            sx={{
+                              display: 'inline-flex',
+                              alignItems: 'baseline',
+                              gap: 1,
+                              color: 'var(--color-primary)',
+                            }}
+                          >
+                            <Typography
+                              component="span"
+                              sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}
+                            >
+                              {stripGymNamePrefix(board.name, gym.name)}
+                            </Typography>
+                            <Typography component="span" variant="body2" color="text.secondary">
+                              {boardRowSubtitle(boardIndex)}
+                            </Typography>
+                          </MuiLink>
+                          <MuiLink
+                            component={LocaleLink}
+                            href={hasWebClimbList ? listPath : buildAppHandoffUrl(listPath)}
+                            sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, ml: 2 }}
+                          >
+                            {t('gymPage.seeClimbs')}
+                          </MuiLink>
+                          {showReportProblem && (
+                            <Box sx={{ ml: 'auto' }}>
+                              <ReportBoardButton
+                                gymUuid={gym.uuid}
+                                boardUuid={board.uuid}
+                                boardName={stripGymNamePrefix(board.name, gym.name)}
+                              />
+                            </Box>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                )}
+              </Box>
 
-                <Box
-                  component="ul"
-                  sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
+              {previewBoard && (
+                <GymPopularClimbPreview
+                  board={previewBoard}
+                  heading={t('gymPage.popularClimbHeading')}
+                  description={t('gymPage.popularClimbBody')}
+                />
+              )}
+
+              {/* The install CTA a poster scan lands on. `gym.slug || gym_slug` is the
+            canonical slug: a merged twin's URL 308s onto `gym.slug` above, and a
+            slug-less legacy gym has no canonical to fall back to, so the two
+            paths have to agree on one campaign string per gym.
+            `||`, not `??` — `slug` is nullable AND the redirect guard above is a
+            truthiness check, so an empty-string slug reaches here having skipped
+            the 308. `??` would pass it straight through and name the campaign
+            `gym-`, collecting every such gym's installs in one bucket. */}
+              <Box sx={{ mb: 3 }}>
+                <Typography
+                  variant="subtitle1"
+                  component="h2"
+                  sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 0.5 }}
                 >
-                  {sprayWalls.map((sprayWall) => (
-                    <Box component="li" key={sprayWall.uuid} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      {/* Only a PUBLIC wall has a photo here: `publicPhotoUrl` is the
+                  {t('gymPage.install.heading')}
+                </Typography>
+                <Typography variant="body2" sx={{ mb: 1.5, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
+                  {t('gymPage.install.body', { gymName: gym.name })}
+                </Typography>
+                <GymInstallCta
+                  gymSlug={gym.slug || gym_slug}
+                  qrMedium={qrLanding?.medium ?? null}
+                  labels={storeLabels}
+                />
+              </Box>
+            </Box>
+            {/* Owner-uploaded wall/board shot. Gyms without one simply don't render
+            this — no placeholder art, and no effect on ranking or visibility
+            anywhere; most of the long tail will never upload a photo. */}
+            {photoSrc && (
+              <Box
+                component="img"
+                src={photoSrc}
+                alt={t('gymPage.photoAlt', { gymName: gym.name })}
+                className={styles.photo}
+                sx={{
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  objectFit: 'cover',
+                  borderRadius: 'var(--border-radius-lg)',
+                  border: '1px solid var(--separator)',
+                  display: 'block',
+                }}
+              />
+            )}
+          </Box>
+
+          <Box className={styles.layout}>
+            <Box component="section" className={styles.boards}>
+              {sprayWalls.length > 0 && (
+                <>
+                  <Divider sx={{ my: 4 }} />
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                    <Typography
+                      variant="h5"
+                      component="h2"
+                      sx={{
+                        fontSize: { xs: 28, md: 32 },
+                        lineHeight: 1.25,
+                        fontWeight: themeTokens.typography.fontWeight.semibold,
+                      }}
+                    >
+                      {t('gymPage.sprayWallsHeading')}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('gymPage.sprayWallCount', { count: sprayWalls.length })}
+                    </Typography>
+                  </Box>
+
+                  <Typography variant="body2" sx={{ mb: 2, maxWidth: '68ch', color: themeTokens.neutral[700] }}>
+                    {t('gymPage.sprayWallsIntro')}
+                  </Typography>
+
+                  <Box
+                    component="ul"
+                    sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}
+                  >
+                    {sprayWalls.map((sprayWall) => (
+                      <Box component="li" key={sprayWall.uuid} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        {/* Only a PUBLIC wall has a photo here: `publicPhotoUrl` is the
                       copy in the world-readable bucket, and it is null for every
                       other wall. A gym member reading their gym's private wall
                       gets the name and the hold count, which is the row this
                       page is allowed to render for a photograph nobody outside
                       the gym may see. */}
-                      {sprayWall.publicPhotoUrl && (
-                        <Box
-                          component="img"
-                          src={sprayWall.publicPhotoUrl}
-                          alt={t('gymPage.sprayWallPhotoAlt', { wallName: sprayWall.board.name })}
-                          sx={{
-                            width: 96,
-                            height: 72,
-                            objectFit: 'cover',
-                            borderRadius: 1,
-                            display: 'block',
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
-                      <Box>
-                        <MuiLink
-                          component={LocaleLink}
-                          href={sprayWallHref(sprayWall, gym.slug)}
-                          underline="hover"
-                          sx={{ color: 'var(--color-primary)', fontWeight: themeTokens.typography.fontWeight.semibold }}
-                        >
-                          {stripGymNamePrefix(sprayWall.board.name, gym.name)}
-                        </MuiLink>
-                        <Typography variant="body2" color="text.secondary">
-                          {t('gymPage.sprayWallMeta', {
-                            angle: sprayWall.board.angle,
-                            holds: sprayWall.holdCount,
-                          })}
-                        </Typography>
+                        {sprayWall.publicPhotoUrl && (
+                          <Box
+                            component="img"
+                            src={sprayWall.publicPhotoUrl}
+                            alt={t('gymPage.sprayWallPhotoAlt', { wallName: sprayWall.board.name })}
+                            sx={{
+                              width: 96,
+                              height: 72,
+                              objectFit: 'cover',
+                              borderRadius: 1,
+                              display: 'block',
+                              flexShrink: 0,
+                            }}
+                          />
+                        )}
+                        <Box>
+                          <MuiLink
+                            component={LocaleLink}
+                            href={sprayWallHref(sprayWall, gym.slug)}
+                            underline="hover"
+                            sx={{
+                              color: 'var(--color-primary)',
+                              fontWeight: themeTokens.typography.fontWeight.semibold,
+                            }}
+                          >
+                            {stripGymNamePrefix(sprayWall.board.name, gym.name)}
+                          </MuiLink>
+                          <Typography variant="body2" color="text.secondary">
+                            {t('gymPage.sprayWallMeta', {
+                              angle: sprayWall.board.angle,
+                              holds: sprayWall.holdCount,
+                            })}
+                          </Typography>
+                        </Box>
                       </Box>
-                    </Box>
-                  ))}
-                </Box>
-              </>
-            )}
-          </Box>
-          <Box className={styles.details}>
-            {hoursText && (
-              <Box sx={{ mb: 3 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-                  <ScheduleOutlined sx={{ fontSize: 18, color: themeTokens.neutral[400] }} />
-                  <Typography
-                    variant="subtitle1"
-                    component="h2"
-                    sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}
-                  >
-                    {t('gymPage.hoursHeading')}
-                  </Typography>
-                </Box>
-                {/* The gym types its own line breaks; keep them instead of collapsing
+                    ))}
+                  </Box>
+                </>
+              )}
+            </Box>
+            <Box className={styles.details}>
+              {hoursText && (
+                <Box sx={{ mb: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+                    <ScheduleOutlined sx={{ fontSize: 18, color: themeTokens.neutral[400] }} />
+                    <Typography
+                      variant="subtitle1"
+                      component="h2"
+                      sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}
+                    >
+                      {t('gymPage.hoursHeading')}
+                    </Typography>
+                  </Box>
+                  {/* The gym types its own line breaks; keep them instead of collapsing
                 a week of hours into one run-on paragraph. */}
-                <Typography
-                  variant="body1"
-                  sx={{ whiteSpace: 'pre-line', maxWidth: '68ch', color: themeTokens.neutral[700] }}
-                >
-                  {hoursText}
-                </Typography>
-                {hoursConfirmedDate && (
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                    {t('gymPage.hoursConfirmed', { date: hoursConfirmedDate })}
+                  <Typography
+                    variant="body1"
+                    sx={{ whiteSpace: 'pre-line', maxWidth: '68ch', color: themeTokens.neutral[700] }}
+                  >
+                    {hoursText}
                   </Typography>
-                )}
-              </Box>
-            )}
+                  {hoursConfirmedDate && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      {t('gymPage.hoursConfirmed', { date: hoursConfirmedDate })}
+                    </Typography>
+                  )}
+                </Box>
+              )}
 
-            {/* Self-gating: GymOwnerPrompts renders nothing for a non-editor (or a
+              {/* Self-gating: GymOwnerPrompts renders nothing for a non-editor (or a
             fully set-up gym), so the canEdit prop stays honest instead of being
             shadowed by an always-true outer guard. */}
-            <GymOwnerPrompts
-              gymSlug={gym_slug}
-              canEdit={gym.canEdit}
-              hasBoards={boards.length > 0}
-              hasHours={Boolean(hoursText)}
-              hasDescription={Boolean(gym.description?.trim())}
-              hasKiosk={kiosk !== null}
-              hasBranding={Boolean(
-                gym.logoUrl || gym.brandPrimaryColor || gym.brandAccentColor || gym.brandBackgroundColor,
-              )}
-            />
+              <GymOwnerPrompts
+                gymSlug={gym_slug}
+                canEdit={gym.canEdit}
+                hasBoards={boards.length > 0}
+                hasHours={Boolean(hoursText)}
+                hasDescription={Boolean(gym.description?.trim())}
+                hasKiosk={kiosk !== null}
+                hasBranding={Boolean(
+                  gym.logoUrl || gym.brandPrimaryColor || gym.brandAccentColor || gym.brandBackgroundColor,
+                )}
+              />
 
-            {/* `viewerState` is the server's answer, taken from the request cookie
+              {/* `viewerState` is the server's answer, taken from the request cookie
             above — reading it in the island with useSession() would report the
             pre-hydration `loading` state as signed-out on exactly the taps this
             event cares about. The `isPublic` clause is spelled out rather than
             leaning on `isGymViewable`: a private gym reaches this line only via
             its own editors, and the anonymous arm has to stay impossible there
             even if the viewability rule is loosened later. */}
-            {claimSurface.kind === 'cta' ? (
-              <GymClaimCta
-                gymUuid={gym.uuid}
-                gymName={gym.name}
-                gymSlug={gym_slug}
-                website={gym.website}
-                canClaimByDomain={gym.canClaimByDomain}
-                viewerState={claimSurface.viewerState}
-                claimParam={claimParam}
-                className={styles.claimDesktop}
-              />
-            ) : (
-              /* No call-out to clear the return-from-auth param, so clear it here:
+              {claimSurface.kind === 'cta' ? (
+                <GymClaimCta
+                  gymUuid={gym.uuid}
+                  gymName={gym.name}
+                  gymSlug={gym_slug}
+                  website={gym.website}
+                  canClaimByDomain={gym.canClaimByDomain}
+                  viewerState={claimSurface.viewerState}
+                  claimParam={claimParam}
+                  className={styles.claimDesktop}
+                />
+              ) : (
+                /* No call-out to clear the return-from-auth param, so clear it here:
              an owner or community leader who signed in and turned out to
              already cover this gym — or an anonymous visitor on a gym someone
              already runs — would otherwise sit on a live `?claim=1`. A returning
              claimant whose claim is already queued lands here too: the notice
              replaces the dialog `?claim=1` would have re-opened. */
-              <>
-                {claimSurface.kind === 'pending' && pendingClaim && (
-                  <GymClaimPendingNotice method={pendingClaim.method} />
-                )}
-                <GymClaimParamCleanup claimParam={claimParam} />
-              </>
-            )}
+                <>
+                  {claimSurface.kind === 'pending' && pendingClaim && (
+                    <GymClaimPendingNotice method={pendingClaim.method} />
+                  )}
+                  <GymClaimParamCleanup claimParam={claimParam} />
+                </>
+              )}
 
-            {/* Report a problem replaces Report a duplicate ("Listed twice" is one
+              {/* Report a problem replaces Report a duplicate ("Listed twice" is one
                 of its reasons). The old island stays for as long as the flag can
                 be off, so signed-in climbers keep a duplicate report either way. */}
-            {showReportProblem ? (
-              <ReportGymButton gymUuid={gym.uuid} />
-            ) : reportsEnabled ? null : (
-              <GymReportDuplicateCta
-                gymUuid={gym.uuid}
-                gymName={gym.name}
-                latitude={gym.latitude}
-                longitude={gym.longitude}
-              />
-            )}
-          </Box>
-        </Box>
-
-        <Divider sx={{ my: 4 }} />
-
-        {gym.commentCount > 0 ? (
-          <CommentSection entityType="gym" entityId={gym.uuid} title={tBoards('gymEntity.comments.title')} />
-        ) : (
-          <Box component="details">
-            <Box component="summary" sx={{ minHeight: 44, cursor: 'pointer' }}>
-              {t('gymPage.startDiscussion')}
+              {showReportProblem ? (
+                <ReportGymButton gymUuid={gym.uuid} />
+              ) : reportsEnabled ? null : (
+                <GymReportDuplicateCta
+                  gymUuid={gym.uuid}
+                  gymName={gym.name}
+                  latitude={gym.latitude}
+                  longitude={gym.longitude}
+                />
+              )}
             </Box>
-            <CommentSection entityType="gym" entityId={gym.uuid} title={tBoards('gymEntity.comments.title')} />
           </Box>
-        )}
 
-        <Box sx={{ mt: 4 }}>
-          <MuiLink component={LocaleLink} href="/playlists" underline="hover" sx={{ color: 'var(--color-primary)' }}>
-            {t('gymPage.explorePlaylists')}
-          </MuiLink>
-        </Box>
-      </PageShell>
-    </I18nProvider>
+          <Divider sx={{ my: 4 }} />
+
+          <GymDiscussion
+            gymUuid={gym.uuid}
+            title={tBoards('gymEntity.comments.title')}
+            summary={t('gymPage.startDiscussion')}
+            hasComments={gym.commentCount > 0}
+          />
+
+          <Box sx={{ mt: 4 }}>
+            <MuiLink component={LocaleLink} href="/playlists" underline="hover" sx={{ color: 'var(--color-primary)' }}>
+              {t('gymPage.explorePlaylists')}
+            </MuiLink>
+          </Box>
+        </PageShell>
+      </I18nProvider>
+    </GymViewerProvider>
   );
 }

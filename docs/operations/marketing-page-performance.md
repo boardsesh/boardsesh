@@ -8,6 +8,27 @@ management and other interactive routes. Separate App Router root layouts keep
 request-dependent application metadata and providers out of the marketing render.
 The route groups preserve the public URLs.
 
+Public gym details and climb views have a separate request-dependent public
+entity document. It reuses the marketing consent coordinator, guarded account
+runtime and public navigation, while retaining application typography and
+request-based locale/metadata. Gym management and posters, board lists and
+account pages retain the application document. Navigating between these three
+document roots requires a document navigation; locale prefixes do not change
+which root owns a URL.
+
+Public entity content remains server-rendered. Gym interaction islands mirror
+the accepted account into the marketing query client instead of starting another
+session authority or restoring the application query cache. Closed dialogs load
+when requested, and discussion loading follows viewport visibility or expansion.
+An activation must survive the host chunk loading: claim/report taps cannot rely
+on a listener that has not mounted yet. Account changes invalidate queued actions.
+
+Treat the production startup comparison as an evidence gate, not a prediction
+from import counts. Compare identical seeded content and record both transferred
+and decoded script bytes, long tasks, LCP, CLS, build identities and browser
+settings. Deferred scripts requested during the measurement window still count.
+Development server timings are for functional checks only.
+
 Marketing headings use the existing system font stack. Application headings
 retain Geist on demand; its preload is disabled because Turbopack shares that
 font's CSS across the document roots. Verify the emitted HTML and browser
@@ -95,6 +116,29 @@ for the new release. Failures are advisory and cannot roll back a healthy deploy
 The runner warms only the edge locations reached by its requests.
 
 ## Verification
+
+### Public entity startup comparison
+
+`Public page startup comparison` runs on changes to its workflow, or on manual
+dispatch with full baseline and candidate SHAs. It builds the revisions
+sequentially on one isolated runner, stamps and verifies their release identities,
+then serves both against one digest-pinned seeded database and backend. No
+production credentials or deployed page hosts are used.
+
+The runner uses pinned Playwright Chromium with a 412×915 viewport, DPR 2,
+4× CPU slowdown, 150 ms latency, 1.6 Mbps download and 750 Kbps upload. Two
+batches of five cold contexts per revision and route alternate revision order.
+Each trial observes 15 seconds after navigation commit without scrolling or
+interaction. CDP tracing and JavaScript coverage add overhead to both revisions;
+these are instrumented comparisons, not predictions of field loading times.
+
+Artifacts retain build identities, screenshots, traces, source coverage, client
+reference manifests and per-trial metrics. Initial external scripts, all script
+resources requested within the observation window, and inline script bytes are
+reported separately. The comparison requires lower median initial and complete
+window decoded JavaScript bytes and long-task duration for both fixtures. LCP,
+its element and CLS are reported without claiming a field threshold. Missing or
+incomplete measurements fail rather than counting as an improvement.
 
 Use a production build for LCP comparisons; development compilation timings do
 not represent page performance. Keep Lighthouse version, browser, device and

@@ -23,9 +23,12 @@ import { buildReportReturnPath, readReportReturnKey, stripReportParam } from './
 export function useReportRequest({
   onOpen,
   isKnownKey,
+  preserveAnonymousReturn = false,
 }: {
   onOpen: (key: string) => void;
   isKnownKey: (key: string) => boolean;
+  /** Public entity viewer retirement must preserve this intent through same-tab sign-in. */
+  preserveAnonymousReturn?: boolean;
 }): (key: string) => void {
   const { t } = useTranslation('boards');
   const status = useOptionalBrowserSession()?.status ?? 'loading';
@@ -42,6 +45,10 @@ export function useReportRequest({
 
   const promptSignIn = useCallback(
     (key: string) => {
+      if (preserveAnonymousReturn) {
+        const returnPath = buildReportReturnPath(window.location.pathname, window.location.search, key);
+        window.history.replaceState(null, '', returnPath + window.location.hash);
+      }
       openAuthModal({
         title: t('report.signInTitle'),
         description: t('report.signInBody'),
@@ -49,7 +56,7 @@ export function useReportRequest({
         onSuccess: () => onOpenRef.current(key),
       });
     },
-    [openAuthModal, t],
+    [openAuthModal, t, preserveAnonymousReturn],
   );
 
   const request = useCallback(
@@ -78,10 +85,11 @@ export function useReportRequest({
     const key = readReportReturnKey(window.location.search);
     if (key === null || !isKnownKeyRef.current(key)) return;
     if (status === 'authenticated') onOpenRef.current(key);
+    if (status === 'unauthenticated' && preserveAnonymousReturn) return;
     setTimeout(() => {
       window.history.replaceState(null, '', stripReportParam(window.location.href));
     }, 0);
-  }, [status]);
+  }, [status, preserveAnonymousReturn]);
 
   return request;
 }

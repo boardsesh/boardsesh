@@ -183,7 +183,7 @@ describe('root layout Smart App Banner', () => {
  */
 describe('nothing below the root layout replaces metadata.other', () => {
   const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const ROOT_LAYOUT_FILE = '(site)/layout.tsx';
+  const ROOT_METADATA_FILE = 'lib/seo/application-document-metadata.ts';
   const SOURCE_FILE = /\.tsx?$/;
   const TEST_FILE = /\.test\.tsx?$/;
   /** A file that builds or types Next metadata. */
@@ -205,11 +205,16 @@ describe('nothing below the root layout replaces metadata.other', () => {
     .map((filePath) => ({ file: relative(APP_ROOT, filePath), source: readFileSync(filePath, 'utf8') }))
     .filter(({ source }) => BUILDS_METADATA.test(source));
 
-  it('finds the root layout, so the scan is looking at real files', () => {
-    const rootLayoutSource = metadataFiles.find(({ file }) => file === ROOT_LAYOUT_FILE)?.source;
+  it('finds the shared root metadata, so the scan is looking at real files', () => {
+    const rootLayoutSource = metadataFiles.find(({ file }) => file === ROOT_METADATA_FILE)?.source;
 
     expect(rootLayoutSource).toBeDefined();
     expect(SETS_OTHER.test(rootLayoutSource ?? '')).toBe(true);
+    for (const root of ['(site)', '(public-entity)']) {
+      expect(readFileSync(join(APP_ROOT, root, 'layout.tsx'), 'utf8')).toContain(
+        "export { generateMetadata, viewport } from '@/app/lib/seo/application-document-metadata'",
+      );
+    }
     expect(metadataFiles.length).toBeGreaterThan(20);
   });
 
@@ -217,7 +222,7 @@ describe('nothing below the root layout replaces metadata.other', () => {
     const offenders = metadataFiles
       .filter(
         ({ file, source }) =>
-          file !== ROOT_LAYOUT_FILE &&
+          file !== ROOT_METADATA_FILE &&
           SETS_OTHER.test(source) &&
           !(source.includes('SMART_APP_BANNER_META_NAME') && source.includes('smartAppBannerContent')),
       )

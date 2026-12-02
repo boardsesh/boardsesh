@@ -1,33 +1,49 @@
 'use client';
 
-import React from 'react';
-import { useTranslation } from 'react-i18next';
+import React, { useEffect, useState } from 'react';
 import Button from '@mui/material/Button';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import LocaleLink from '@/app/components/i18n/locale-link';
-import { useFeatureFlag } from '@/app/components/providers/feature-flags-provider';
-import { GYM_KIOSK_FLAG } from '@/app/flags';
+import { useTranslation } from 'react-i18next';
+import { useMarketingSession } from '@/app/components/marketing/marketing-session-store';
+import { useGymExpectedViewer } from './gym-viewer-context';
 
-/**
- * Client island: the "Manage gym" entry on the public gym page. The server only
- * renders this for viewers who can edit the gym; the kiosk flag gates it further
- * so the manage surface stays hidden until the feature ships broadly.
- */
-export default function GymPageManageButton({ gymSlug }: { gymSlug: string }) {
-  const { t } = useTranslation('kiosk');
-  const kioskFlag = useFeatureFlag(GYM_KIOSK_FLAG);
-  if (!kioskFlag) {
-    return null;
-  }
-  return (
-    <Button
-      component={LocaleLink}
-      href={`/gym/${gymSlug}/manage`}
-      variant="outlined"
-      startIcon={<SettingsOutlined />}
-      sx={{ textTransform: 'none' }}
-    >
-      {t('gymPage.manageGym')}
-    </Button>
-  );
+type Props = React.ComponentProps<typeof import('./gym-page-manage-button-runtime').default>;
+export default function GymPageManageButton(props: Props) {
+  const { t } = useTranslation('common');
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const { session } = useMarketingSession();
+  const expectedViewerKey = useGymExpectedViewer();
+  const [Runtime, setRuntime] = useState<React.ComponentType<Props> | null>(null);
+  useEffect(() => {
+    // Application consumers already have their feature-flag provider.
+    let mounted = true;
+    setFailed(false);
+    if (expectedViewerKey !== undefined && session.status !== 'authenticated') return;
+    void import('./gym-page-manage-button-runtime')
+      .then(async ({ default: Component }) => {
+        const { default: StaffProviders } = await import('./gym-staff-providers');
+        if (mounted)
+          setRuntime(
+            () =>
+              function StaffRuntime(runtimeProps: Props) {
+                return (
+                  <StaffProviders>
+                    <Component {...runtimeProps} />
+                  </StaffProviders>
+                );
+              },
+          );
+      })
+      .catch(() => {
+        if (mounted) setFailed(true);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [expectedViewerKey, session.status, attempt]);
+  return Runtime ? (
+    <Runtime {...props} />
+  ) : failed ? (
+    <Button onClick={() => setAttempt((previous) => previous + 1)}>{t('actions.retry')}</Button>
+  ) : null;
 }

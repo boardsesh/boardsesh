@@ -276,6 +276,9 @@ const KEPT_ENTRY_FILES = [
   'app/(marketing)/page.tsx',
   'app/(marketing)/layout.tsx',
   'app/(site)/layout.tsx',
+  'app/(public-entity)/layout.tsx',
+  'app/(public-entity)/b/[board_slug]/[angle]/layout.tsx',
+  'app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/layout.tsx',
   'app/(localized-home)/[board_name]/layout.tsx',
   'app/(localized-home)/[board_name]/page.tsx',
   'app/global-not-found.tsx',
@@ -283,7 +286,7 @@ const KEPT_ENTRY_FILES = [
   'app/manifest.ts',
   'middleware.ts',
   'app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/layout.tsx',
-  'app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page.tsx',
+  'app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page.tsx',
   'app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page.tsx',
   'app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/layout.tsx',
 ];
@@ -322,7 +325,7 @@ function collectKeepRoots(): string[] {
     // deliberately stay at the original paths and remain keep roots as well.
     const candidates = [
       join(WEB_ROOT, 'app', routeDir),
-      ...['(site)', '(marketing)'].map((group) => join(WEB_ROOT, 'app', group, routeDir)),
+      ...['(site)', '(marketing)', '(public-entity)'].map((group) => join(WEB_ROOT, 'app', group, routeDir)),
     ];
     const existingDirectories = candidates.filter((directory) => existsSync(directory));
     if (existingDirectories.length === 0)
