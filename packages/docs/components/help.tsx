@@ -265,15 +265,15 @@ export function SwipeDiagram({ labels }: { labels: SwipeDiagramLabels }) {
           <span>{labels.listNext}</span>
         </div>
         <p>{labels.wallCaption}</p>
-        <div className={styles.flow}>
+        <div className={styles.track}>
           <span>{labels.preview}</span>
-          <span>{labels.putOnBoard} →</span>
+          <span className={styles.action}>↓ {labels.putOnBoard}</span>
           <strong>{labels.onWall}</strong>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.upNext}</span>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.thenFrom}</span>
-          <span className={styles.arrow}>→</span>
+          <span className={styles.arrow}>↓</span>
           <span>{labels.endCard}</span>
         </div>
       </div>

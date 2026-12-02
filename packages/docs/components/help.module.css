@@ -5,14 +5,36 @@
   margin-top: 0.75rem;
   color: var(--color-fd-muted-foreground);
   font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
 }
+/* The captures are dark app screens; a soft shadow sets them on a light page. */
 .phone {
   display: block;
   width: min(100%, 22rem);
   height: auto;
   margin-inline: auto;
   border: 1px solid var(--color-fd-border);
-  border-radius: 1.5rem;
+  border-radius: 1.75rem;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 8px 24px rgb(0 0 0 / 0.08);
+}
+/* From 1024px the phone sits beside the text it illustrates instead of centred
+   in an empty column. */
+@media (min-width: 64rem) {
+  .figure:has(> .phone),
+  .figure:has(> .cropped) {
+    float: right;
+    clear: right;
+    width: 15rem;
+    margin: 0.25rem 0 1.5rem 2rem;
+  }
+  .figure:has(> .phone) .phone,
+  .figure:has(> .cropped) .phone {
+    width: 100%;
+    margin: 0;
+  }
 }
 .landscape {
   display: block;
@@ -24,6 +46,7 @@
 .cropped {
   max-height: 22rem;
   overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
 .states {
   display: grid;
@@ -75,24 +98,64 @@
   background: var(--color-fd-muted-foreground);
 }
 .diagram {
+  max-width: 40rem;
+  padding: 1.25rem 1.5rem;
   border: 1px solid var(--color-fd-border);
   border-radius: 0.75rem;
-  padding: 1rem;
+  background: var(--color-fd-card);
+}
+.diagram p {
+  margin: 0 0 0.75rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.diagram p:not(:first-child) {
+  margin-top: 1.5rem;
+}
+.flow,
+.track {
+  display: flex;
+  gap: 0.375rem 0.5rem;
 }
 .flow {
-  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+}
+/* The wall lane is a sequence of six states, so it reads top to bottom. */
+.track {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
 }
 .flow > span:not(.arrow),
-.flow > strong {
-  border: 1px solid var(--color-fd-border);
-  border-radius: 0.5rem;
-  padding: 0.5rem;
+.flow > strong,
+.track > span:not(.arrow, .action),
+.track > strong {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: var(--color-fd-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
-.flow > strong {
+.flow > strong,
+.track > strong {
+  background: color-mix(in srgb, var(--color-fd-primary) 16%, transparent);
   color: var(--color-fd-primary);
+  font-weight: 600;
+}
+.arrow,
+.action {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+}
+.track > .arrow,
+.track > .action {
+  margin-left: 1rem;
+  line-height: 1.4;
+}
+.action {
+  font-weight: 500;
 }
 .uiLabel {
   white-space: normal;
@@ -113,12 +176,7 @@
   text-decoration: none;
 }
 @media (max-width: 40rem) {
-  .flow {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .flow .arrow {
-    align-self: center;
-    transform: rotate(90deg);
+  .diagram {
+    padding: 1rem;
   }
 }

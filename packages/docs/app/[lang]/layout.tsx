@@ -19,7 +19,7 @@ export default async function Layout({ children, params }: { children: ReactNode
       <body className="flex min-h-screen flex-col">
         <RootProvider
           i18n={i18nProvider(translations, lang)}
-          theme={{ forcedTheme: 'dark' }}
+          theme={{ defaultTheme: 'light', enableSystem: false }}
           search={{ options: { type: 'static', api: `/api/search/${lang}` } }}
         >
           <DocsLayout tree={source.getPageTree(lang)} {...baseOptions(lang)}>

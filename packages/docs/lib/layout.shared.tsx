@@ -208,7 +208,7 @@ export function baseOptions(lang: string): BaseLayoutProps {
       ),
       url: `/${lang}`,
     },
-    themeSwitch: { enabled: false },
+    themeSwitch: { enabled: true },
     i18n: true,
   };
 }
