@@ -122,16 +122,20 @@ export function runtimeInputChanges(before: BaseSnapshot, after: BaseSnapshot): 
 }
 
 export interface PreviewBases {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   mainSha: string;
   trainSha?: string;
   sourceBaseRef: string;
   sourceBaseSha: string;
+  releaseTag?: string;
+  releaseSha?: string;
+  releaseRuntime?: string;
 }
 
 /** Keep in sync with the gate's `baseKeys` in mobile-ota-preview.yml (the test checks). */
 export const PREVIEW_BASE_KEYS = ['version', 'mainSha', 'sourceBaseRef', 'sourceBaseSha'] as const;
 const LEGACY_PREVIEW_BASE_KEYS = [...PREVIEW_BASE_KEYS, 'trainSha'] as const;
+const RELEASE_PREVIEW_BASE_KEYS = [...PREVIEW_BASE_KEYS, 'releaseTag', 'releaseSha', 'releaseRuntime'] as const;
 
 /** The same validation the publisher's pin step applies before it trusts a record. */
 export function parsePreviewBases(payload: unknown): PreviewBases | null {
@@ -147,12 +151,12 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
   const bases = (parsed as Record<string, unknown>).otaPreviewBases;
   if (typeof bases !== 'object' || bases === null || Array.isArray(bases)) return null;
   const record = bases as Record<string, unknown>;
-  const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha } = record;
-  const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
+  const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha, releaseTag, releaseSha, releaseRuntime } = record;
+  const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : version === 3 ? RELEASE_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
   if (
     Object.keys(record).length !== keys.length ||
     !keys.every((key) => Object.hasOwn(record, key)) ||
-    (version !== 1 && version !== 2) ||
+    (version !== 1 && version !== 2 && version !== 3) ||
     typeof mainSha !== 'string' ||
     !FULL_SHA.test(mainSha) ||
     (version === 1 && (typeof trainSha !== 'string' || !/^(?:[0-9a-f]{40})?$/.test(trainSha))) ||
@@ -162,7 +166,27 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
     !FULL_SHA.test(sourceBaseSha)
   )
     return null;
-  return { version, mainSha, ...(version === 1 ? { trainSha: trainSha as string } : {}), sourceBaseRef, sourceBaseSha };
+  if (
+    version === 3 &&
+    (typeof releaseTag !== 'string' ||
+      !/^release\/ios-v\d+\.\d+\.\d+-[0-9a-f]{12}$/.test(releaseTag) ||
+      typeof releaseSha !== 'string' ||
+      !FULL_SHA.test(releaseSha) ||
+      typeof releaseRuntime !== 'string' ||
+      !FULL_SHA.test(releaseRuntime) ||
+      !releaseTag.endsWith(`-${releaseRuntime.slice(0, 12)}`))
+  )
+    return null;
+  return {
+    version,
+    mainSha,
+    ...(version === 1 ? { trainSha: trainSha as string } : {}),
+    sourceBaseRef,
+    sourceBaseSha,
+    ...(version === 3
+      ? { releaseTag: releaseTag as string, releaseSha: releaseSha as string, releaseRuntime: releaseRuntime as string }
+      : {}),
+  };
 }
 
 export interface PreviewAttempt {
@@ -256,6 +280,11 @@ export function decidePreviewRefresh(
   if (record.kind === 'missing') return conservative('no preview record, refreshing');
   if (record.kind === 'unreadable')
     return resetHold(record, now) ?? conservative(`unreadable preview record (${record.detail}), refreshing`);
+  // A maintainer explicitly chose an approved binary. Main's next native bump
+  // must not replace that preview with one its testers cannot install.
+  // PR pushes preserve the target; an explicit dispatch can retry or clear it.
+  if (record.bases.version === 3)
+    return { dispatch: false, reason: 'approved iOS release pinned; explicit preview dispatch controls refresh' };
   if (!recorded) return conservative('recorded bases unavailable, refreshing');
   if (record.bases.version === 1)
     return resetHold(record, now) ?? { dispatch: true, reason: 'legacy preview bases retired, refreshing' };

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
@@ -33,6 +34,7 @@ interface Step {
   with?: Record<string, unknown>;
 }
 interface Job {
+  if?: string;
   needs?: string | string[];
   'runs-on': string;
   'timeout-minutes'?: number;
@@ -179,9 +181,7 @@ describe('mobile-ota-boot-check.yml', () => {
     const tooling = stepNamed(preview.jobs.publish, 'Check out trusted preview tooling');
     expect(String(tooling.with?.ref)).toContain("github.event_name == 'pull_request'");
     expect(String(tooling.with?.ref)).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-    expect(String(tooling.with?.ref)).toContain(
-      'needs.gate.outputs.head_sha || github.event.repository.default_branch',
-    );
+    expect(String(tooling.with?.ref)).toContain('needs.gate.outputs.head_sha || github.workflow_sha');
   });
 
   it('holds no secret and no environment', () => {
@@ -299,7 +299,7 @@ describe('mobile-ota-boot-check.yml', () => {
     );
   });
 
-  it('fails the run unless resolution and both platform jobs succeeded and passed', () => {
+  it('fails normal calls, dispatches and previews unless both platforms succeeded and passed', () => {
     const verdict = workflow.jobs.verdict;
     expect(verdict.needs).toEqual(['resolve', 'ios', 'android']);
     const step = stepNamed(verdict, 'Require both platforms');
@@ -312,6 +312,8 @@ describe('mobile-ota-boot-check.yml', () => {
     });
     const green = {
       RESOLVE_RESULT: 'success',
+      EVENT_NAME: 'workflow_dispatch',
+      IOS_ONLY_RELEASE: 'false',
       IOS_RESULT: 'success',
       ANDROID_RESULT: 'success',
       IOS_PASSED: 'true',
@@ -332,6 +334,107 @@ describe('mobile-ota-boot-check.yml', () => {
     for (const passedKey of ['IOS_PASSED', 'ANDROID_PASSED']) {
       for (const passed of ['false', '']) expect(runVerdict({ [passedKey]: passed }).status).toBe(1);
     }
+    for (const event of ['pull_request', 'workflow_dispatch', 'push', 'workflow_call']) {
+      expect(runVerdict({ EVENT_NAME: event }).status).toBe(0);
+      expect(runVerdict({ EVENT_NAME: event, ANDROID_RESULT: 'skipped', ANDROID_PASSED: '' }).status).toBe(1);
+      expect(runVerdict({ EVENT_NAME: event, IOS_ONLY_RELEASE: '', ANDROID_RESULT: 'skipped' }).status).toBe(1);
+    }
+  });
+
+  it('requires a passed iOS job and an intentionally skipped Android job for an attested PR release', () => {
+    const step = stepNamed(workflow.jobs.verdict, 'Require both platforms');
+    const releaseVerdict = {
+      RESOLVE_RESULT: 'success',
+      EVENT_NAME: 'pull_request',
+      IOS_ONLY_RELEASE: 'true',
+      IOS_RESULT: 'success',
+      IOS_PASSED: 'true',
+      ANDROID_RESULT: 'skipped',
+      ANDROID_PASSED: '',
+      GITHUB_OUTPUT: '/dev/null',
+    };
+    const runVerdict = (overrides: Record<string, string>) =>
+      spawnSync('bash', ['-c', step.run ?? ''], {
+        env: { ...process.env, ...releaseVerdict, ...overrides },
+        encoding: 'utf8',
+      });
+    expect(runVerdict({}).status).toBe(0);
+    for (const event of ['workflow_dispatch', 'push', 'workflow_call', '']) {
+      expect(runVerdict({ EVENT_NAME: event }).status, event).toBe(1);
+    }
+    for (const resultKey of ['RESOLVE_RESULT', 'IOS_RESULT']) {
+      for (const result of ['failure', 'cancelled', 'skipped', '']) {
+        expect(runVerdict({ [resultKey]: result }).status, `${resultKey}=${result}`).toBe(1);
+      }
+    }
+    for (const result of ['failure', 'cancelled', 'success', '']) {
+      expect(runVerdict({ ANDROID_RESULT: result }).status, result).toBe(1);
+    }
+    expect(runVerdict({ IOS_PASSED: 'false' }).status).toBe(1);
+    expect(workflow.jobs.android.if).toBe("needs.resolve.outputs.ios_only_release != 'true'");
+    expect(step.env?.IOS_ONLY_RELEASE).toBe('${{ needs.resolve.outputs.ios_only_release }}');
+    expect(step.env?.EVENT_NAME).toBe('${{ github.event_name }}');
+  });
+
+  it('recognizes release-only mode from the validated PR receipt before stripping source fields', () => {
+    const resolver = stepNamed(workflow.jobs.resolve, 'Find the receipt for the commit under test');
+    const fullRuntime = '137b88c15bce367d3b4ecd906fce65a775b07bfa';
+    const headSha = 'a'.repeat(40);
+    const receipt = {
+      version: 2,
+      commitHash: headSha,
+      releaseTag: 'release/ios-v2.8.1-137b88c15bce',
+      releaseSha: 'b'.repeat(40),
+      releaseRuntime: fullRuntime,
+      platforms: { ios: { runtimeVersion: fullRuntime } },
+    };
+    const resolveReceipt = (eventName: string, changes: Record<string, unknown> = {}) => {
+      const directory = mkdtempSync(join(tmpdir(), 'boot-check-release-mode-'));
+      try {
+        const selected = { ...receipt, ...changes };
+        const output = join(directory, 'output');
+        writeFileSync(join(directory, 'receipt.json'), JSON.stringify(selected));
+        const result = spawnSync('bash', ['-c', resolver.run ?? ''], {
+          cwd: directory,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            EVENT_NAME: eventName,
+            REF: headSha,
+            RECEIPT_JSON: eventName === 'pull_request' ? '' : JSON.stringify(selected),
+            PROTECTED_DISPATCH: 'false',
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: join(directory, 'summary'),
+            UPDATE_BRANCH: 'pr-7',
+          },
+        });
+        expect(result.status, result.stderr).toBe(0);
+        return readFileSync(output, 'utf8');
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+    expect(resolveReceipt('pull_request')).toContain('ios_only_release=true\n');
+    for (const event of ['workflow_dispatch', 'push', 'workflow_call']) {
+      expect(resolveReceipt(event)).toContain('ios_only_release=false\n');
+    }
+    for (const changes of [
+      { version: 1 },
+      { releaseTag: 'main' },
+      { releaseSha: '' },
+      { releaseRuntime: 'f'.repeat(40) },
+      { platforms: { ios: { runtimeVersion: fullRuntime }, android: { runtimeVersion: fullRuntime } } },
+      { platforms: { ios: { runtimeVersion: 'c'.repeat(40) } } },
+    ]) {
+      expect(resolveReceipt('pull_request', changes)).toContain('ios_only_release=false\n');
+    }
+    expect(indexOfStep(workflow.jobs.resolve, "Wait for this PR head's frozen preview")).toBeLessThan(
+      indexOfStep(workflow.jobs.resolve, 'Find the receipt for the commit under test'),
+    );
+    expect(resolver.run?.indexOf('ios_only_release=false')).toBeLessThan(
+      resolver.run?.indexOf('receipt="$(jq -c') ?? 0,
+    );
+    expect(workflow.jobs.resolve.outputs?.ios_only_release).toBe('${{ steps.receipt.outputs.ios_only_release }}');
   });
 });
 

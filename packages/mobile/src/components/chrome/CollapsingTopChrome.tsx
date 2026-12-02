@@ -571,9 +571,10 @@ function CollapsingNativeBarHeader({
     return () => [...(factory?.() ?? []), ...rightCustomElements.map(toCustomItem)];
   }, [trailingIsland, rightItemList, rightCustomElements]);
 
-  // On the rail every item has left the bar, so the capsule has the whole bar.
+  // Symbol items move to the rail, but the title-only angle stays in the bar.
+  // Keep its width clear beside the capsule, including in the Duo's split pane.
   const centerItemSides = onRail
-    ? { leading: {}, trailing: {} }
+    ? { leading: {}, trailing: barAngle ? { nativeItems: 1, titleItems: 1 } : {} }
     : {
         leading: leadingSide,
         trailing: trailingIsland

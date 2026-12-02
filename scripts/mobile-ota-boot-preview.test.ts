@@ -56,6 +56,47 @@ const deployment = {
 };
 const pr = { state: 'open', head: { sha: proof.headSha, repo: { full_name: proof.repository } } };
 
+function releasePreviewReceipt() {
+  const releaseTag = `release/ios-v2.8.1-${identity.runtimeVersion.slice(0, 12)}`;
+  const releaseSha = 'f'.repeat(40);
+  const generated = {
+    candidateCommit: 'e'.repeat(40),
+    candidateTree: 'd'.repeat(40),
+    targetSha: releaseSha,
+    targetRef: releaseTag,
+    sourceBundle: 'main.bundle',
+    sourceBundleSha256: 'c'.repeat(64),
+  };
+  return {
+    ...receipt,
+    version: 2,
+    releaseTag,
+    releaseSha,
+    releaseRuntime: identity.runtimeVersion,
+    sourceBaseSha: 'b'.repeat(40),
+    sourceBaseRef: 'main',
+    sourceArtifact: 'mobile-ota-preview-source',
+    platforms: { ios: { ...identity, ...generated } },
+    candidates: [
+      {
+        targetRef: releaseTag,
+        targetSha: releaseSha,
+        commitHash: generated.candidateCommit,
+        treeHash: generated.candidateTree,
+        sourceBundle: generated.sourceBundle,
+        sourceBundleSha256: generated.sourceBundleSha256,
+        status: 'ready',
+        platforms: {
+          ios: {
+            status: 'published',
+            receipt: { ...identity, commitHash: generated.candidateCommit, branch: receipt.branch },
+          },
+        },
+      },
+    ],
+  };
+}
+
 function zip(entries: Record<string, string>): Uint8Array {
   return execFileSync('python3', [
     '-c',
@@ -91,6 +132,64 @@ function fakeGithub(overrides: Record<string, unknown> = {}, artifactReceipt: un
 afterEach(() => vi.useRealTimers());
 
 describe('frozen preview boot receipt discovery', () => {
+  it('accepts an iOS-only receipt bound to its approved release, exact runtime and generated source', () => {
+    const preview = releasePreviewReceipt();
+    expect(validatePreviewReceipt(preview, proof, 10)).toEqual(preview);
+  });
+
+  it.each([
+    { version: 1 },
+    { releaseTag: undefined },
+    { releaseSha: undefined },
+    { releaseRuntime: undefined },
+    { releaseTag: 'release/android-v2.8.1-bbbbbbbbbbbb' },
+    { releaseTag: 'release/ios-v2.8.1-aaaaaaaaaaaa' },
+    { releaseSha: 'f'.repeat(12) },
+    { releaseRuntime: 'b'.repeat(12) },
+  ])('rejects incomplete or mismatched release anchors %j', (changes) => {
+    expect(() => validatePreviewReceipt({ ...releasePreviewReceipt(), ...changes }, proof, 10)).toThrow();
+  });
+
+  it('does not permit an iOS-only receipt without the complete release anchor', () => {
+    const { releaseTag: _tag, releaseSha: _sha, releaseRuntime: _runtime, ...preview } = releasePreviewReceipt();
+    expect(() => validatePreviewReceipt(preview, proof, 10)).toThrow();
+  });
+
+  it.each([
+    { targetRef: 'main' },
+    { targetSha: 'a'.repeat(40) },
+    { runtimeVersion: 'd'.repeat(40) },
+    { sourceBundle: 'train.bundle' },
+    { sourceBundleSha256: 'd'.repeat(64) },
+    { candidateTree: 'a'.repeat(40) },
+  ])('rejects release platform identity changes %j', (changes) => {
+    const preview = releasePreviewReceipt();
+    preview.platforms.ios = { ...preview.platforms.ios, ...changes };
+    expect(() => validatePreviewReceipt(preview, proof, 10)).toThrow();
+  });
+
+  it('rejects mixed platform or candidate records in an iOS release receipt', () => {
+    const preview = releasePreviewReceipt();
+    expect(() =>
+      validatePreviewReceipt(
+        { ...preview, platforms: { ...preview.platforms, android: { ...identity, targetRef: 'main' } } },
+        proof,
+        10,
+      ),
+    ).toThrow();
+    expect(() =>
+      validatePreviewReceipt(
+        { ...preview, candidates: [...preview.candidates, { ...preview.candidates[0], targetRef: 'main' }] },
+        proof,
+        10,
+      ),
+    ).toThrow();
+    Object.assign(preview.candidates[0]!.platforms, {
+      android: { status: 'published', receipt: { ...identity, branch: receipt.branch } },
+    });
+    expect(() => validatePreviewReceipt(preview, proof, 10)).toThrow();
+  });
+
   it('uses the pinned head, trusted run, artifact and authoritative successful deployment without leaking the token', async () => {
     const github = fakeGithub();
     expect(await resolvePreviewReceipt(proof, github)).toEqual(receipt);
@@ -130,83 +229,88 @@ describe('frozen preview boot receipt discovery', () => {
     expect(() => validatePreviewArtifact(artifact, dispatched, proof, NOW)).toThrow();
   });
 
-  it('binds v2 generated source artifacts to the same trusted dispatch run', async () => {
-    const dispatched = {
-      ...run,
-      event: 'workflow_dispatch',
-      head_branch: 'main',
-      head_sha: 'f'.repeat(40),
-      pull_requests: [],
-    };
-    const generated = {
-      candidateCommit: 'e'.repeat(40),
-      candidateTree: 'd'.repeat(40),
-      targetSha: 'f'.repeat(40),
-      targetRef: 'main',
-      sourceBundle: 'main.bundle',
-      sourceBundleSha256: 'c'.repeat(64),
-    };
-    const ios = { ...identity, ...generated };
-    const android = { ...identity, ...generated };
-    const preview = {
-      ...receipt,
-      version: 2,
-      sourceBaseSha: 'b'.repeat(40),
-      sourceBaseRef: 'main',
-      sourceArtifact: 'mobile-ota-preview-source',
-      platforms: { ios, android },
-      candidates: [
-        {
-          targetRef: 'main',
-          targetSha: generated.targetSha,
-          commitHash: generated.candidateCommit,
-          treeHash: generated.candidateTree,
-          sourceBundle: generated.sourceBundle,
-          sourceBundleSha256: generated.sourceBundleSha256,
-          platforms: Object.fromEntries(
-            ['ios', 'android'].map((platform) => [
-              platform,
+  it.each([false, true])(
+    'binds v2 generated source artifacts to the same trusted dispatch run (release: %s)',
+    async (release) => {
+      const dispatched = {
+        ...run,
+        event: 'workflow_dispatch',
+        head_branch: 'main',
+        head_sha: 'f'.repeat(40),
+        pull_requests: [],
+      };
+      const generated = {
+        candidateCommit: 'e'.repeat(40),
+        candidateTree: 'd'.repeat(40),
+        targetSha: 'f'.repeat(40),
+        targetRef: 'main',
+        sourceBundle: 'main.bundle',
+        sourceBundleSha256: 'c'.repeat(64),
+      };
+      const ios = { ...identity, ...generated };
+      const android = { ...identity, ...generated };
+      const preview = release
+        ? releasePreviewReceipt()
+        : {
+            ...receipt,
+            version: 2,
+            sourceBaseSha: 'b'.repeat(40),
+            sourceBaseRef: 'main',
+            sourceArtifact: 'mobile-ota-preview-source',
+            platforms: { ios, android },
+            candidates: [
               {
-                status: 'published',
-                receipt: { ...identity, commitHash: generated.candidateCommit, branch: receipt.branch },
+                targetRef: 'main',
+                targetSha: generated.targetSha,
+                commitHash: generated.candidateCommit,
+                treeHash: generated.candidateTree,
+                sourceBundle: generated.sourceBundle,
+                sourceBundleSha256: generated.sourceBundleSha256,
+                platforms: Object.fromEntries(
+                  ['ios', 'android'].map((platform) => [
+                    platform,
+                    {
+                      status: 'published',
+                      receipt: { ...identity, commitHash: generated.candidateCommit, branch: receipt.branch },
+                    },
+                  ]),
+                ),
               },
-            ]),
-          ),
-        },
-      ],
-    };
-    const source = {
-      ...artifact,
-      id: 21,
-      name: preview.sourceArtifact,
-      workflow_run: { id: 10, head_sha: dispatched.head_sha },
-    };
-    const overrides = {
-      '/actions/workflows/mobile-ota-preview.yml/runs': { workflow_runs: [dispatched] },
-      '/actions/runs/10/artifacts': { artifacts: [{ ...artifact, workflow_run: source.workflow_run }, source] },
-    };
-    expect(await resolvePreviewReceipt(proof, fakeGithub(overrides, preview))).toEqual({
-      ...preview,
-      sourceArtifactId: 21,
-    });
-    await expect(
-      resolvePreviewReceipt(
-        proof,
-        fakeGithub(
-          {
-            ...overrides,
-            '/actions/runs/10/artifacts': {
-              artifacts: [
-                { ...artifact, workflow_run: source.workflow_run },
-                { ...source, workflow_run: { id: 11, head_sha: dispatched.head_sha } },
-              ],
+            ],
+          };
+      const source = {
+        ...artifact,
+        id: 21,
+        name: preview.sourceArtifact,
+        workflow_run: { id: 10, head_sha: dispatched.head_sha },
+      };
+      const overrides = {
+        '/actions/workflows/mobile-ota-preview.yml/runs': { workflow_runs: [dispatched] },
+        '/actions/runs/10/artifacts': { artifacts: [{ ...artifact, workflow_run: source.workflow_run }, source] },
+      };
+      expect(await resolvePreviewReceipt(proof, fakeGithub(overrides, preview))).toEqual({
+        ...preview,
+        sourceArtifactId: 21,
+      });
+      await expect(
+        resolvePreviewReceipt(
+          proof,
+          fakeGithub(
+            {
+              ...overrides,
+              '/actions/runs/10/artifacts': {
+                artifacts: [
+                  { ...artifact, workflow_run: source.workflow_run },
+                  { ...source, workflow_run: { id: 11, head_sha: dispatched.head_sha } },
+                ],
+              },
             },
-          },
-          preview,
+            preview,
+          ),
         ),
-      ),
-    ).rejects.toThrow('does not match');
-  });
+      ).rejects.toThrow('does not match');
+    },
+  );
 
   it.each([
     { path: '.github/workflows/production-deploy.yml' },

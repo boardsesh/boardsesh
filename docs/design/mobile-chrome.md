@@ -124,6 +124,8 @@ Discover  (@ 40° +)                       ((board) (*))
   history and ⋯ ran into it on the closed Duo. A bar item's image is not
   clipped (a photo shows square), react-native-screens loads any image source after it makes the
   item, and a bar item cannot draw initials, so the horizontal bar keeps the glass avatar.
+  The title-only angle stays in the horizontal header, including when unfolded;
+  the current-climb capsule reserves its native title-item width beside the rail.
 - On an iPad the trailing group stays native items (history and ⋯, or the board switcher) with the
   glass bulb after them as a custom view: react-native-screens has no item with both a tap and a
   long-press menu, and the long press opens Board controls. A compact-width iPad also moves + into

@@ -811,8 +811,11 @@ describe('CollapsingTopChrome', () => {
         render(<CollapsingTopChrome {...makeProps({ canCreate: true })} />);
         expect(labels(ctrl.nativeLeftItems)).toEqual(['account', 'create.label']);
         expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'board', 'lightbulb']);
-        // Every item has left the bar, so the capsule has the whole bar.
-        expect(ctrl.nativeCenterItemSides).toEqual({ leading: {}, trailing: {} });
+        // The symbol items move to the rail; the title-only angle stays beside the capsule.
+        expect(ctrl.nativeCenterItemSides).toEqual({
+          leading: {},
+          trailing: { nativeItems: 1, titleItems: 1 },
+        });
       });
 
       it('gives + an SF Symbol, its label and the highest visibility priority, and fires onCreate', () => {
@@ -869,7 +872,7 @@ describe('CollapsingTopChrome', () => {
         expect(onCreate).toHaveBeenCalledTimes(1);
       });
 
-      it('keeps the angle on the rail beside the capsule, and logs no history anchor', () => {
+      it('reserves the angle beside the capsule, and logs no rail history anchor', () => {
         ctrl.frameWidth = 375;
         ctrl.board = board;
         const { container } = render(
@@ -879,7 +882,24 @@ describe('CollapsingTopChrome', () => {
           />,
         );
         expect(labels(ctrl.nativeRightItems)).toEqual(['40°', 'history', 'list-menu']);
+        expect(ctrl.nativeCenterItemSides).toEqual({
+          leading: {},
+          trailing: { nativeItems: 1, titleItems: 1 },
+        });
         expect(container.querySelector('[data-native-anchor]')).toBeNull();
+      });
+
+      it('gives a fixed-angle board the full bar width beside the rail', () => {
+        ctrl.board = { ...board, isAngleAdjustable: false };
+        render(
+          <CollapsingTopChrome
+            {...makeProps({ hideLight: true, climbListBarActions: climbList })}
+            centerContent={<button>On the wall</button>}
+          />,
+        );
+
+        expect(labels(ctrl.nativeRightItems)).toEqual(['history', 'list-menu']);
+        expect(ctrl.nativeCenterItemSides).toEqual({ leading: {}, trailing: {} });
       });
     });
 

@@ -43,7 +43,7 @@ The bar itself depends on the device:
   Music's Search: iOS sets it apart at the right of the bar and brings the Climbs
   screen's climb-name search field into the bar (see "Climbs search" below).
   iOS 18, iOS 26.0 (react-native-screens builds a UISearchTab only from 26.1)
-  and the iPad sidebar keep an ordinary labelled tab. The climber can turn
+  the iPad sidebar, and iPhone Duo keep an ordinary labelled tab. The climber can turn
   the search tab off in the Climbs list's View options (Climbs ⋯ › View options
   › Tab bar › Search from the tab bar, the same page as Settings › Climbs &
   grades › Climb list), which brings back the bar from before #8261.
@@ -53,10 +53,22 @@ The bar itself depends on the device:
   answer the tab layout and the Climbs screen both read). It is read once per
   launch, so a flip applies after the app restarts: changing a tab's role remounts
   the tab, and Settings can be open inside the Climbs stack. The queue accessory and scroll minimization ride
-  the iOS 26 bar. On an iOS 27 iPhone Climbs is the bar's prominent tab, search tab or not, so
+  the iOS 26 bar. On an iOS 27 iPhone other than Duo, Climbs is the bar's prominent tab, search tab or not, so
   it stays on screen at the right when the bar collapses, as Music's Search does;
   the collapsed accessory fills the room left between it and the selected tab. On iOS 18 the bar has neither, and the current climb rides
   the floating JS queue bar just above the native bar.
+iPhone Duo (`iPhone19,4`) keeps the ordinary Climbs tab in every fold state.
+Sentry [BOARDSESH-135](https://boardsesh.sentry.io/issues/BOARDSESH-135) recorded
+27 native launch crashes on this model in 2.8.0 and 2.8.1: attaching the screen's
+search controller makes UIKit build a floating-tab morph preview before its
+container reaches a window. `useClimbsTabBarSearchAvailable` excludes the hardware
+ID synchronously, before tabs mount; it disables the search role, header search
+controller, prominent placement and the setting together. Do not gate the role
+on live rail insets or fold geometry: the initial measurement can be zero and a
+role change remounts the Climbs stack. A second tap opens Filters, where climb-name
+search remains available. This workaround needs real Duo cold-launch and folding
+QA before removing it.
+
 - **Platter controls (iOS 26):** the open platter shows the lightbulb and the tick. The
   collapsed platter has one 44pt slot: the bulb while a board is bound and nobody holds it,
   otherwise the tick. A mark on the thumbnail's top-trailing corner shows who holds the board in

@@ -7,7 +7,7 @@ import { TabletSidebar } from '../../src/components/navigation/TabletSidebar';
 import { IpadPlayPane } from '../../src/components/play-drawer/IpadPlayPane';
 import { QueueBottomAccessory } from '../../src/components/queue-control/QueueBottomAccessory';
 import { useAccessoryHostRoute } from '../../src/hooks/use-accessory-host-route';
-import { useClimbsTabBarSearch } from '../../src/hooks/use-climbs-tab-bar-search';
+import { useClimbsTabBarSearch, useClimbsTabBarSearchAvailable } from '../../src/hooks/use-climbs-tab-bar-search';
 import { useTabChrome } from '../../src/hooks/use-bottom-accessory';
 import { useDeviceLayout } from '../../src/hooks/use-device-layout';
 import { useStickyAccessoryPresence } from '../../src/hooks/use-sticky-accessory-presence';
@@ -101,8 +101,9 @@ export default function TabLayout() {
   // bar collapses on scroll (WWDC26 "Modernize your UIKit app"), like Apple Music's
   // Search. The API is iOS 27-only and react-native-screens warns below it. iPhone
   // only: that is where the bar collapses.
+  const climbsSearchTabAvailable = useClimbsTabBarSearchAvailable();
   const prominentClimbsTab =
-    liquidGlassTabBar && !deviceLayout.isPad && Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 27;
+    climbsSearchTabAvailable && Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 27;
   // On iPhone Duo the bar is a vertical rail, and collapsing it on scroll leaves
   // only Climbs: Home, Record, Discover and Profile disappear until the climber
   // scrolls back up. HIG ("Designing for iPhone Duo"): in navigation-focused

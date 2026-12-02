@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { modelId } from 'expo-device';
 import { getSetting } from '../settings';
 import { useTabChrome } from './use-bottom-accessory';
 import { useDeviceLayout } from './use-device-layout';
@@ -9,6 +10,7 @@ type ClimbsTabBarSearchInputs = {
   isPad: boolean;
   /** `Platform.Version`; iOS reports a dotted string such as "26.1". */
   osVersion: string | number;
+  deviceModelId: string | null;
 };
 
 /**
@@ -34,14 +36,19 @@ export function climbsTabBarSearchAvailable({
   liquidGlassTabBar,
   isPad,
   osVersion,
+  deviceModelId,
 }: ClimbsTabBarSearchInputs): boolean {
-  return liquidGlassTabBar && !isPad && supportsUiSearchTab(osVersion);
+  // BOARDSESH-135: on iPhone Duo, attaching the search controller to the
+  // adaptive rail during cold launch crashes UIKit's morph-preview setup.
+  // Use the hardware ID, available before any tab mounts, and keep this choice
+  // across folding: changing the role with live geometry remounts the stack.
+  return liquidGlassTabBar && !isPad && deviceModelId !== 'iPhone19,4' && supportsUiSearchTab(osVersion);
 }
 
 export function useClimbsTabBarSearchAvailable(): boolean {
   const { liquidGlassTabBar } = useTabChrome();
   const { isPad } = useDeviceLayout();
-  return climbsTabBarSearchAvailable({ liquidGlassTabBar, isPad, osVersion: Platform.Version });
+  return climbsTabBarSearchAvailable({ liquidGlassTabBar, isPad, osVersion: Platform.Version, deviceModelId: modelId });
 }
 
 // The choice this launch runs with. See `climbsTabBarSearchLaunchChoice`.
