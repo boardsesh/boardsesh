@@ -14,7 +14,7 @@ import {
   type PauseState,
 } from '../policy';
 
-const closed: PauseState = { strikes: 0, pauseLevel: 0, pausedUntil: null, lastStrikeAt: null };
+const closed: PauseState = { strikes: 0, pauseLevel: 0, pausedUntil: null, strikesCountedAt: null };
 const response = (status: number, elapsedMs = 150, retryAfterSeconds: number | null = null) =>
   judgeAttempt({ kind: 'response', status, retryAfterSeconds, elapsedMs });
 const MINUTE = 60_000;
@@ -87,13 +87,24 @@ describe('partner webhook delivery policy', () => {
   });
 
   it('forgives one strike per quiet 10 minutes', () => {
-    const struck = { strikes: 4, lastStrikeAt: new Date(0) };
+    const struck = { strikes: 4, strikesCountedAt: new Date(0) };
     expect(currentStrikes(struck, 9 * MINUTE)).toBe(4);
     expect(currentStrikes(struck, 25 * MINUTE)).toBe(2);
     expect(currentStrikes(struck, 3 * 60 * MINUTE)).toBe(0);
     // Four strikes an hour ago, then one more: no pause.
     const later = nextPauseState({ ...closed, ...struck }, response(503), 60 * MINUTE);
     expect(later).toMatchObject({ strikes: 1, pausedUntil: null });
+  });
+
+  it('credits each quiet 10 minutes once, however many attempts follow', () => {
+    const struck: PauseState = { strikes: 5, pauseLevel: 1, pausedUntil: null, strikesCountedAt: new Date(0) };
+    let state = struck;
+    // Five fast 403s at the ten-minute mark: a failure, but neither a strike nor a success.
+    for (let attempt = 0; attempt < 5; attempt++) state = nextPauseState(state, response(403), 10 * MINUTE);
+    expect(state).toMatchObject({ strikes: 4, pauseLevel: 1 });
+    expect(currentStrikes(state, 10 * MINUTE)).toBe(4);
+    // The next quiet 10 minutes forgive exactly one more.
+    expect(currentStrikes(state, 20 * MINUTE)).toBe(3);
   });
 
   it('never pauses an endpoint that is only occasionally slow', () => {

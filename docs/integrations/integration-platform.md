@@ -3770,9 +3770,12 @@ Sequence proposal is superseded by these implemented delivery rules:
   attempt.
   The pause: a timeout, connection error, `408`, `429`, `5xx` or any answer
   slower than 4 seconds adds a strike (capped at five); a `2xx` within 4
-  seconds removes one, and one strike is forgiven per 10 minutes since the
-  last (`last_strike_at`). At five, the app pauses 60 s × 2^level (the pause
-  stops at an hour). Only a failing strike raises the level; a slow `2xx`
+  seconds removes one, and one strike is forgiven per whole 10 minutes since
+  `strikes_counted_at`: the last strike, moved forward 10 minutes for each
+  strike already forgiven, so a quiet spell is credited once however many
+  attempts (a fast `403`, say, which neither adds nor removes a strike)
+  follow it. At five, the app pauses 60 s × 2^level (the pause stops at an
+  hour). Only a failing strike raises the level; a slow `2xx`
   pauses again at the same level, so a cold-starting receiver is never pushed
   towards one delivery an hour. The level resets once strikes reach zero.
   `Retry-After` on a `429` or `503` (seconds or an HTTP date, capped at an

@@ -105,11 +105,12 @@ export const webhookDeliveries = pgTable(
  * - `leaseUntil`/`leaseToken`: the one attempt in flight for this app;
  * - `budgetMs`/`budgetAt`: a token bucket of delivery time (milliseconds of
  *   worker time the app may still spend, as of `budgetAt`);
- * - `strikes`/`lastStrikeAt`/`pauseLevel`/`pausedUntil`: the slow-or-failing
+ * - `strikes`/`strikesCountedAt`/`pauseLevel`/`pausedUntil`: the slow-or-failing
  *   pause. Slow and failed attempts add strikes, fast successes and quiet
  *   10-minute spells remove them; at the limit the app's deliveries wait with a
  *   backoff that doubles per `pauseLevel`. `Retry-After` on a 429 or 503 also
- *   sets `pausedUntil`.
+ *   sets `pausedUntil`. `strikesCountedAt` is where quiet time counts from:
+ *   the last strike, moved forward 10 minutes per strike already forgiven.
  * Written in `observe` and `enforce` (PARTNER_WEBHOOK_FAIRNESS_MODE), read
  * to refuse only in `enforce`.
  */
@@ -122,7 +123,7 @@ export const partnerWebhookEndpointState = pgTable('partner_webhook_endpoint_sta
   budgetMs: integer('budget_ms').default(60_000).notNull(),
   budgetAt: timestamp('budget_at', { withTimezone: true }).defaultNow().notNull(),
   strikes: integer('strikes').default(0).notNull(),
-  lastStrikeAt: timestamp('last_strike_at', { withTimezone: true }),
+  strikesCountedAt: timestamp('strikes_counted_at', { withTimezone: true }),
   pauseLevel: integer('pause_level').default(0).notNull(),
   pausedUntil: timestamp('paused_until', { withTimezone: true }),
 });
