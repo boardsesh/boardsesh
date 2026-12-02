@@ -6,13 +6,15 @@
  * and unpublishes one whose marks all cleared. Discover's per-board filter
  * finds it beside the cohort playlists.
  */
-import { and, asc, eq, like, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, like, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
 import { runRefreshRecommendations, type JobLogger } from '@boardsesh/db/jobs';
 import { RECOMMENDATIONS_USER_ID } from '@boardsesh/db/queries';
 import { db } from '../db/client';
 import { generatedPlaylistsForBoardCondition } from '../graphql/resolvers/playlists/queries/discover';
+import { playlistQueries } from '../graphql/resolvers/playlists/queries';
 
 const PREFIX = 'new-benchmark-playlists-';
 const BOARD = 'tension';
@@ -51,6 +53,38 @@ async function setBenchmark(names: readonly string[], benchmark: 'real' | 'nan')
       ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET benchmark_difficulty = EXCLUDED.benchmark_difficulty
     `);
   }
+}
+
+const signedOut = {
+  connectionId: 'conn-new-benchmarks',
+  isAuthenticated: false,
+  userId: undefined,
+  sessionId: null,
+  boardPath: null,
+  controllerId: null,
+  controllerApiKey: null,
+} as unknown as ConnectionContext;
+
+/** Discover's generated shelf for a TB2 Spray at 40° of `sizeId`: the new-benchmarks card's climb count, if listed. */
+async function discoveredCount(sizeId: number, band: { minClimbs?: number } = {}): Promise<number | undefined> {
+  const result = await playlistQueries.discoverPlaylists(
+    null,
+    {
+      input: {
+        boardType: BOARD,
+        layoutId: LAYOUT,
+        sizeId,
+        angle: ANGLE,
+        generatedRecommendation: true,
+        pageSize: 50,
+        ...band,
+      },
+    },
+    signedOut,
+  );
+  const published = await playlist();
+  const card = (result.playlists as { uuid: string; climbCount: number }[]).find((row) => row.uuid === published.uuid);
+  return card?.climbCount;
 }
 
 function nightly(now: Date) {
@@ -142,6 +176,28 @@ describe('new-benchmarks playlists', () => {
       .from(dbSchema.playlists)
       .where(generatedPlaylistsForBoardCondition({ boardType: BOARD, layoutId: LAYOUT, sizeId: 6, angle: 45 }));
     expect(otherAngle.map((row) => row.key)).not.toContain(KEY);
+
+    // Discover counts only the climbs that fit the viewer's size, the way the
+    // playlist trims itself when opened. mid-a fits only size 7, new-a both.
+    await db
+      .update(dbSchema.boardClimbs)
+      .set({ compatibleSizeIds: [7] })
+      .where(eq(dbSchema.boardClimbs.uuid, climbUuid('mid-a')));
+    await db
+      .update(dbSchema.boardClimbs)
+      .set({ compatibleSizeIds: [6, 7] })
+      .where(inArray(dbSchema.boardClimbs.uuid, [climbUuid('new-a')]));
+    expect(await discoveredCount(6)).toBe(5);
+    expect(await discoveredCount(7)).toBe(2);
+    // No climb fits size 99: the card is hidden instead of opening empty.
+    expect(await discoveredCount(99)).toBeUndefined();
+    // The size band reads the trimmed count too.
+    expect(await discoveredCount(6, { minClimbs: 6 })).toBeUndefined();
+    expect(await discoveredCount(6, { minClimbs: 5 })).toBe(5);
+    await db
+      .update(dbSchema.boardClimbs)
+      .set({ compatibleSizeIds: [6] })
+      .where(inArray(dbSchema.boardClimbs.uuid, [climbUuid('mid-a'), climbUuid('new-a')]));
 
     // Night four: nothing changed, so the playlist is not rewritten.
     const fourth = await nightly(new Date('2026-12-04T06:00:00.000Z'));
