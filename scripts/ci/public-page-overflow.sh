@@ -38,6 +38,7 @@ database_container=$(docker run -d --rm --shm-size=256m -p 127.0.0.1::5432 \
 db_binding=$(docker port "$database_container" 5432/tcp)
 [[ "$db_binding" =~ ^127\.0\.0\.1:[0-9]+$ ]]
 export DATABASE_URL="postgresql://postgres:password@$db_binding/main"
+export PUBLIC_CLIMB_ISOLATED_FIXTURE=1 PUBLIC_CLIMB_FIXTURE_CONTAINER="$database_container"
 export READ_REPLICA_URL='' ADMIN_DATABASE_URL="$DATABASE_URL" WEB_DATABASE_URL=''
 for ((attempt=0; attempt<60; attempt++)); do
   if docker exec "$database_container" pg_isready -h 127.0.0.1 -U postgres -d main >/dev/null; then break; fi
@@ -88,7 +89,7 @@ until curl --noproxy '*' -fsS --max-time 5 -H 'Content-Type: application/json' \
   if (( SECONDS >= deadline )); then echo 'Seeded Kilter configuration did not become available' >&2; exit 1; fi
   sleep 1
 done
-vp exec tsx packages/web/scripts/export-climb-streaming-boards.ts "$log_dir/streaming-boards.json"
+vp exec tsx packages/web/scripts/export-climb-streaming-boards.ts "$log_dir/streaming-boards.json" --ensure-isolated-fixture
 export PLAYWRIGHT_CLIMB_STREAMING_BOARDS="$log_dir/streaming-boards.json"
 browser_specs=(e2e/public-page-overflow.spec.ts e2e/climb-streaming.spec.ts)
 if [[ -n "${PUBLIC_CLIMB_BASELINE:-}" ]]; then browser_specs=(e2e/climb-streaming.spec.ts); fi

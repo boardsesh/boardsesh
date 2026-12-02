@@ -219,7 +219,9 @@ Dispatch the existing CI workflow at the candidate commit with
 The empty default keeps ordinary CI unchanged. The isolated runner saves the
 candidate standalone runtime, verifies ancestor/dependency-lock compatibility,
 builds the baseline sequentially, restores candidate source even on failure,
-and measures the two saved builds against the same seeded database. It does not
+and measures the two saved builds against the same seeded database. The harness inserts one attested CI-only named
+board for the existing test user, without updating or deleting seeded rows; the
+exporter remains read-only unless the explicit isolated-fixture flag is passed. It does not
 create worktrees, deploy, alter a shared database, or publish artifacts externally.
 
 The paired JSON artifact records source SHAs, build IDs, Chromium version,

@@ -1,8 +1,14 @@
-/** Read-only discovery against the isolated CI fixture, never a deployment database. */
+/** Read-only by default; optional insertion is restricted to the attested isolated CI fixture. */
 import { writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { closePool, createDb } from '@boardsesh/db/client';
-import { userBoards } from '@boardsesh/db/schema';
+import { userBoards, users } from '@boardsesh/db/schema';
+import {
+  assertFixtureContainer,
+  assertIsolatedFixtureEnvironment,
+  type FixtureContainer,
+} from './climb-streaming-fixture-guard';
 
 async function main() {
   const output = process.argv[2];
@@ -15,7 +21,59 @@ async function main() {
     }
   }
   try {
-    const boards = await createDb()
+    const database = createDb();
+    if (process.argv.includes('--ensure-isolated-fixture')) {
+      const expected = assertIsolatedFixtureEnvironment(process.env);
+      const containers = JSON.parse(
+        execFileSync('docker', ['inspect', expected.containerId], { encoding: 'utf8' }),
+      ) as FixtureContainer[];
+      if (containers.length !== 1) throw new Error('Expected one harness database container');
+      assertFixtureContainer(containers[0], expected);
+      const [owner] = await database
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, 'test@boardsesh.com'))
+        .limit(1);
+      if (!owner) throw new Error('Missing existing seeded test user for public-climb fixture');
+      const slug = 'ci-climb-streaming-8335';
+      await database
+        .insert(userBoards)
+        .values({
+          uuid: '83350000-0000-4000-8000-000000008335',
+          slug,
+          ownerId: owner.id,
+          name: 'CI climb streaming board',
+          boardType: 'kilter',
+          layoutId: 1,
+          sizeId: 10,
+          setIds: '1,20',
+          angle: 40,
+          isPublic: true,
+          isUnlisted: false,
+          gymId: null,
+        })
+        .onConflictDoNothing();
+      const [fixture] = await database.select().from(userBoards).where(eq(userBoards.slug, slug)).limit(1);
+      if (
+        !fixture ||
+        fixture.uuid !== '83350000-0000-4000-8000-000000008335' ||
+        fixture.ownerId !== owner.id ||
+        fixture.boardType !== 'kilter' ||
+        fixture.layoutId !== 1 ||
+        fixture.sizeId !== 10 ||
+        fixture.setIds !== '1,20' ||
+        fixture.angle !== 40 ||
+        !fixture.isPublic ||
+        fixture.isUnlisted ||
+        fixture.gymId !== null ||
+        fixture.deletedAt !== null
+      ) {
+        throw new Error('Existing CI fixture conflicts with the required public Kilter configuration; no rows changed');
+      }
+      await writeFile(output, JSON.stringify([`/b/${slug}/40/list`]));
+      return;
+    }
+    const boards = await database
       .select({ slug: userBoards.slug })
       .from(userBoards)
       .where(
