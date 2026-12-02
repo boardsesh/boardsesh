@@ -494,12 +494,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     throw new Error(
       'Usage: measure-public-page-startup.ts <baseline-origin> <candidate-origin> <backend-origin> <baseline-sha> <candidate-sha> <output-dir>',
     );
-  await measureStartup({
+  void measureStartup({
     baselineOrigin,
     candidateOrigin,
     backendOrigin,
     baselineSha,
     candidateSha,
     outputDirectory: resolve(outputDirectory),
+  }).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : 'Startup measurement failed');
+    process.exitCode = 1;
   });
 }

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   assertStartupTrial,
@@ -10,6 +12,27 @@ import {
 } from '../measure-public-page-startup';
 
 describe('public startup measurement protocol', () => {
+  it('runs the real CLI under the package module format and rejects remote targets', () => {
+    const execution = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        fileURLToPath(new URL('../measure-public-page-startup.ts', import.meta.url)),
+        'https://example.invalid',
+        'http://127.0.0.1:3000',
+        'http://127.0.0.1:8080',
+        'baseline',
+        'candidate',
+        '/tmp/public-startup-rejected-target',
+      ],
+      { encoding: 'utf8', timeout: 10_000 },
+    );
+    expect(execution.error).toBeUndefined();
+    expect(execution.status).toBe(1);
+    expect(execution.stderr).toContain('Startup measurement requires loopback origins');
+    expect(execution.stderr).not.toContain('Transform failed');
+  });
   const completeTrial = {
     errors: [] as string[],
     pendingScriptUrls: [] as string[],
