@@ -40,9 +40,25 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - name: Validate immutable revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
+          set -euo pipefail
           [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+            for selected_sha in "$BASELINE_SHA" "$CANDIDATE_SHA"; do
+              status=$(gh api --method GET "repos/$GH_REPO/compare/$selected_sha...$WORKFLOW_SHA" --jq '.status')
+              case "$status" in
+                ahead|identical) ;;
+                *) echo 'Selected revision is not an ancestor of the immutable workflow commit' >&2; exit 1 ;;
+              esac
+            done
+          fi
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.CANDIDATE_SHA }}
