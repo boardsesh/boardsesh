@@ -32,7 +32,7 @@ rsync -a --exclude='.env*' --exclude='.next/cache' packages/web/.next/standalone
 rsync -a packages/web/.next/static/ "$baseline_runtime_dir/packages/web/.next/static/"
 rsync -a packages/web/public/ "$baseline_runtime_dir/packages/web/public/"
 restore_comparison_source
-vp exec tsx packages/web/scripts/export-climb-streaming-boards.ts "$log_dir/streaming-boards.json"
+vp exec tsx packages/web/scripts/export-climb-streaming-boards.ts "$log_dir/streaming-boards.json" --ensure-isolated-fixture
 export PLAYWRIGHT_CLIMB_STREAMING_BOARDS="$log_dir/streaming-boards.json"
 vp exec tsx packages/web/scripts/measure-public-climb-comparison.ts \
   "$baseline_runtime_dir/packages/web" "$web_dir" "$baseline_sha" "$candidate_sha" "$log_dir/paired-measurements.json"

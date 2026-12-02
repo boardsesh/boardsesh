@@ -48,13 +48,21 @@ The board most specs land on:
 ## Production streaming guard fixture
 
 `climb-streaming.spec.ts` runs only through the isolated production public-page
-harness. Its read-only exporter requires at least one active, public, listed
-Kilter board with layout 1, size 10, no gym, and a linked climb at 40 degrees.
-It reads up to twelve matching named boards from the seeded database and fails
-explicitly when none exposes a climb; it does not create or repair seed data.
-The tuple route uses the default test board above. This named-board assumption
-has not yet been verified against the currently pinned image by a production
-harness run; passing component/relay tests does not establish it.
+harness. The current pinned image did not contain the previously assumed public
+Kilter 12x12 named board; that first comparison failed before recording samples.
+The harness now inserts its own `ci-climb-streaming-8335` public, listed, nongym
+Kilter board (layout 1, size 10, sets 1,20, angle 40), owned by the existing
+`test@boardsesh.com` user. The same row serves baseline and candidate. It never
+updates or deletes an existing row: a conflicting fixture fails explicitly.
+
+The insertion requires `--ensure-isolated-fixture`, CI, an explicit fixture gate,
+and the database container ID supplied by the harness that started it. The helper
+verifies Docker reports that exact running digest-pinned dev image bound to the
+same loopback port as DATABASE_URL. Other database URLs must be unset or match.
+The exporter remains read-only without the flag. No seed image rebuild or
+production data change is needed. The tuple route and climb rows still use the
+default seeded board contract above. A successful rerun is required before the
+new fixture path or the performance comparison can be called verified.
 
 ## Updating the contract
 
