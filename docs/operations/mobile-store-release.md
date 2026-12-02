@@ -27,13 +27,18 @@ platforms. The font is registered before JavaScript renders icons; Expo's asset
 loader remains available for browsers and binaries without that registration.
 The plugin hashes the font file into each native runtime, so this requires new
 store binaries. Existing installs retain their compatible icon-loading fix from
-#8291 until they update. Version 2.8.1 has not been publicly released; its existing
-tester uploads do not change this patch target. The coordinator assigns new
-store build numbers rather than reusing those uploads.
+#8291 until they update. A [read-only store audit on 2 December 2026](https://github.com/boardsesh/boardsesh/actions/runs/46774736146)
+confirmed that Apple released version 2.8.1 build 2. Later native changes target
+2.8.2; they cannot be uploaded to the closed 2.8.1 train. Before rebuilding, enable
+Hotspot Configuration for `com.boardsesh.app`, regenerate its App Store distribution
+profile with the existing signing certificate, and update the Production
+`IOS_APP_PROVISIONING_PROFILE_BASE64` secret. The profile used by the failed 2.8.1
+build 4 runs lacked the entitlement required by the WLED setup change in #8288.
 
-For this patch, the requested rollout is 100% after store approval. Use the exact
-validated build pair with Build-pair plan and manual iOS handoff below; do not use the
-phased-release procedure for this release.
+The 2.8.1 patch's requested rollout was 100% after store approval. Use Build-pair
+plan and manual iOS handoff below when preparing the 2.8.2 follow-up. A version-only
+bump does not start tester builds; after fixing the profile, dispatch the native
+workflows from main with `force_native=true` and `source_sha` left blank.
 
 After a native fingerprint change, older binaries keep their last compatible OTA.
 Ordinary main publishes cannot deliver new JavaScript to those older runtimes until
