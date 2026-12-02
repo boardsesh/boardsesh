@@ -1,5 +1,5 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { act, fireEvent, waitFor, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
@@ -39,6 +39,7 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request: vi.fn() }) }));
 
 import { GymReportProblemHost, ReportBoardButton, ReportGymButton } from '../gym-report-problem';
+import { loadGymReportRuntime } from '../gym-report-loader';
 
 const gym = { uuid: 'gym-1', name: 'Crux', slug: 'crux', listingState: 'RUN_BY_GYM' as const, canClaim: false };
 const boards = [
@@ -55,6 +56,14 @@ function renderGymPage(hostGym = gym) {
     </QueryClientProvider>,
   );
 }
+
+// The host loads the dialog with a dynamic import. The first one transforms the
+// dialog's whole module tree: about 1.3 s on a quiet laptop, more on a busy CI
+// runner, past findBy's 1 s wait, so whichever case ran first failed. Load it
+// once here; every case then times the page, not the transform.
+beforeAll(async () => {
+  await loadGymReportRuntime();
+}, 30_000);
 
 beforeEach(() => {
   session.status = 'authenticated';
