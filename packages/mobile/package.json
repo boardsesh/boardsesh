@@ -37,6 +37,7 @@
     "@boardsesh/key-value-storage": "workspace:*",
     "@boardsesh/led-controller": "workspace:*",
     "@boardsesh/logbook": "workspace:*",
+    "@boardsesh/new-benchmarks": "workspace:*",
     "@boardsesh/offline-sync": "workspace:*",
     "@boardsesh/party-profile": "workspace:*",
     "@boardsesh/play-view": "workspace:*",

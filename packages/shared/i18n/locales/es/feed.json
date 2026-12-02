@@ -58,6 +58,19 @@
           "seeAll": "Ver todos",
           "unknownClimb": "Bloque desconocido"
         },
+        "newBenchmarks": {
+          "titleVerified": "Nuevos bloques verificados",
+          "titleBenchmarks": "Nuevos bloques benchmark",
+          "titleMixed": "Novedades en tus plafones",
+          "caption_one": "{{count}} nuevo en tu plafón {{size}}",
+          "caption_other": "{{count}} nuevos en tu plafón {{size}}",
+          "captionBoards_one": "{{count}} nuevo en tus plafones",
+          "captionBoards_other": "{{count}} nuevos en tus plafones",
+          "eyebrowVerified": "Verificado {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
+          "seeAll_one": "Ver {{count}}",
+          "seeAll_other": "Ver los {{count}}"
+        },
         "playlists": {
           "title": "A tu nivel, sin encadenar",
           "all": "Todas las listas"

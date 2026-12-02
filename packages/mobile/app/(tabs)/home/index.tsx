@@ -42,6 +42,7 @@ import { useCrewFeed } from '../../../src/lib/graphql/hooks/use-crew-feed';
 import { useHomeBoard } from '../../../src/lib/graphql/hooks/use-home-board';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
+  NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
   RECENT_BETA_LINKS_QUERY_KEY,
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
@@ -290,6 +291,7 @@ export default function HomeTab() {
   const sessionCardVisible = sectionLayout.visible.session;
   const playlistsVisible = sectionLayout.visible.playlists;
   const betaVisible = sectionLayout.visible.beta;
+  const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
   // The spinner follows the feed's refetch while the feed shows, as it always
   // has. Without the feed it follows the sections' own refetches.
   const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
@@ -309,6 +311,9 @@ export default function HomeTab() {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
     }
     if (betaVisible) sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }));
+    if (newBenchmarksVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
+    }
     if (sectionRefetches.length > 0) {
       latestRefreshRef.current += 1;
       const refresh = latestRefreshRef.current;
@@ -327,6 +332,7 @@ export default function HomeTab() {
     sessionCardVisible,
     playlistsVisible,
     betaVisible,
+    newBenchmarksVisible,
     feedVisible,
     feed,
     isAuthenticated,

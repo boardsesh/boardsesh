@@ -887,6 +887,9 @@ importers:
       '@boardsesh/logbook':
         specifier: workspace:*
         version: link:../shared/logbook
+      '@boardsesh/new-benchmarks':
+        specifier: workspace:*
+        version: link:../shared/new-benchmarks
       '@boardsesh/offline-sync':
         specifier: workspace:*
         version: link:../shared/offline-sync

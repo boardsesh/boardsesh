@@ -19,11 +19,20 @@ Six sections. The climber shows or hides each one and orders the first five. The
 | `board`       | Your board    | `BoardSummaryCard` (moved from Session): Browse climbs, Change board                            | hidden  |
 | `session`     | Session       | Start a session, or the running session's timer and Open session. Both open the Session tab     | hidden  |
 | `playlists`   | Playlists     | Liked climbs and Projects (smart playlists, with counts), then All playlists on Discover        | hidden  |
+| `newBenchmarks` | New benchmarks | New benchmarks that fit the climber's boards, their grade first (`HomeNewBenchmarksSection`); see below | shown |
 | `climbingNow` | Climbing now  | `LiveSessionsRail`, unchanged                                                                   | shown   |
 | `beta`        | Fresh beta    | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below             | hidden  |
 | `feed`        | Feed          | Crew feed (My crew) or the board's recent sessions (gym scope); locked last                     | shown   |
 
 The defaults are today's Home (Climbing now, then the feed), so nobody's Home changes on an update. **Focused** shows Your board, Session and Playlists and hides Climbing now, Fresh beta and the feed, which is the Boardz Home (#6289). Focused keeps the climber's order; **Restore defaults** resets order and switches.
+
+### New benchmarks
+
+`HomeNewBenchmarksSection`, on by default right after Back to your projects. It reads `newBenchmarksForMe` (docs/data/new-benchmarks.md): climbs that became benchmarks in the last 30 days, fit the board's size and sets, and the climber has not sent, their grade range first. Gym scope asks for the selected board; My crew asks for every board they own or follow, and boards that fit the same way share one shelf.
+
+- Three large-art rows, the title in the board's own word: "New Verified climbs" on Kilter, "New benchmarks" elsewhere, "New on your boards" across a mix. Each row's eyebrow carries the word and the date it was marked; the subtitle is grade · angle · setter. Nothing is drawn over the climb.
+- A row opens the climb in the play drawer at its marked angle, on the board's size and sets. "See all N" opens the board's generated playlist and stores a seen mark (`newBenchmarksSeen:{viewerId}:{fitKey}` in its own MMKV instance, `src/lib/new-benchmarks-seen.ts`); the shelf stays hidden until a newer mark lands. Without a published playlist (fewer than 5 marks on the layout and angle) there is no See all row.
+- Nothing is drawn while signed out, while loading, with no new climb, or once seen.
 
 Rules that hold in every layout:
 
