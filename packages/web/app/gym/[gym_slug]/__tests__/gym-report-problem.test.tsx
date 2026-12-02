@@ -13,6 +13,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 const session = vi.hoisted(() => ({ status: 'authenticated' as 'authenticated' | 'unauthenticated' | 'loading' }));
+const viewer = vi.hoisted(() => ({ expectedKey: undefined as string | undefined }));
+vi.mock('../gym-viewer-context', () => ({ useGymExpectedViewer: () => viewer.expectedKey }));
+vi.mock('../gym-interaction-providers', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('@/app/components/providers/session-provider', () => ({
   useOptionalBrowserSession: () => ({
     data: session.status === 'authenticated' ? { user: { id: 'viewer' } } : null,
@@ -53,6 +58,7 @@ function renderGymPage(hostGym = gym) {
 
 beforeEach(() => {
   session.status = 'authenticated';
+  viewer.expectedKey = undefined;
   openAuthModal.mockReset();
   trackGymFunnelEvent.mockReset();
   window.history.replaceState(null, '', '/gym/crux');
@@ -110,5 +116,27 @@ describe('Report a problem on the gym page', () => {
     window.history.replaceState(null, '', '/gym/crux?report=gym');
     renderGymPage();
     expect(await screen.findByLabelText(/Closed for good/)).toBeTruthy();
+  });
+
+  it('keeps application management sign-in intent in the callback without changing the current URL', async () => {
+    session.status = 'unauthenticated';
+    window.history.replaceState(null, '', '/gym/crux/manage');
+    renderGymPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
+    await waitFor(() =>
+      expect(openAuthModal).toHaveBeenCalledWith(
+        expect.objectContaining({ callbackUrl: '/gym/crux/manage?report=board-a' }),
+      ),
+    );
+    expect(window.location.search).toBe('');
+  });
+
+  it('preserves current-URL report intent for the public viewer retirement boundary', async () => {
+    session.status = 'unauthenticated';
+    viewer.expectedKey = 'anonymous';
+    renderGymPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
+    await waitFor(() => expect(openAuthModal).toHaveBeenCalled());
+    expect(window.location.search).toBe('?report=board-a');
   });
 });

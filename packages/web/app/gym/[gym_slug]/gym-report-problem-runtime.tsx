@@ -14,6 +14,7 @@ import { useReportRequest } from '@/app/components/directory-reports/use-report-
 import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
 import GymInteractionProviders from './gym-interaction-providers';
 import { useLocaleRouter } from '@/app/lib/i18n/use-locale-router';
+import { useGymExpectedViewer } from './gym-viewer-context';
 
 /** One board row as the report dialog needs it. Built on the server from the listing it renders. */
 export type GymReportBoard = {
@@ -67,7 +68,12 @@ function GymReportProblemFlow({
     setActiveKey(key);
     setOpen(true);
   }, []);
-  const requestReport = useReportRequest({ onOpen: openReport, isKnownKey, preserveAnonymousReturn: true });
+  const expectedViewerKey = useGymExpectedViewer();
+  const requestReport = useReportRequest({
+    onOpen: openReport,
+    isKnownKey,
+    preserveAnonymousReturn: expectedViewerKey !== undefined,
+  });
 
   const [delivered, setDelivered] = useState(false);
   useEffect(() => {
