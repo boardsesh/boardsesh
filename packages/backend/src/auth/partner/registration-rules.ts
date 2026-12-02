@@ -10,6 +10,16 @@ import { BOARD_TYPE_LABELS } from '@boardsesh/board-constants';
 export const PARTNER_APPS_PER_DEVELOPER = 10;
 export const PARTNER_REDIRECT_URIS_PER_APP = 10;
 
+/**
+ * New apps one account may register in any rolling window, deleted apps
+ * included (`partner_app_registrations` keeps a row for every app ever
+ * registered). Twice the 10-app cap: room to set up, throw away and redo a full
+ * set of apps in one month, while delete-and-recreate cannot turn one account
+ * into an endless supply of fresh client ids.
+ */
+export const PARTNER_APP_REGISTRATIONS_PER_WINDOW = 20;
+export const PARTNER_APP_REGISTRATION_WINDOW_DAYS = 30;
+
 /** Decision 22's launch caps, written to every new app's `oauth_app_policy` row. */
 export const PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS = 25;
 export const PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY = 20;
@@ -86,6 +96,10 @@ export type PartnerRegistrationRefusal =
   | 'invalid_input'
   | 'email_not_verified'
   | 'app_limit_reached'
+  /** Too many new apps in the rolling window, deleted apps included. */
+  | 'registration_limit_reached'
+  /** Boardsesh banned the developer's account (`partner_developer_bans`). */
+  | 'developer_banned'
   | 'not_found'
   | 'suspended'
   | 'no_secret'

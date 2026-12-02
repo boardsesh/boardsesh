@@ -122,6 +122,86 @@ describe('DeveloperAppsContent', () => {
     expect(screen.queryByRole('button', { name: 'Register an app' })).toBeNull();
   });
 
+  it('says the account is banned, with no list and no way to register', async () => {
+    mocks.request.mockRejectedValue(graphQLRefusal({ code: 'FORBIDDEN', reason: 'DEVELOPER_BANNED' }));
+    renderConsole();
+    expect(await screen.findByText("This account can't use developer apps")).toBeTruthy();
+    expect(screen.getByText(/banned this account from the developer console.*support@boardsesh\.com/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Register/ })).toBeNull();
+  });
+
+  it('keeps the form open and says registration is paused, while the apps stay listed', async () => {
+    serve({
+      MyOAuthClients: () => ({ myOAuthClients: [app()] }),
+      CreateOAuthClient: () => {
+        throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'REGISTRATION_PAUSED' });
+      },
+    });
+    renderConsole();
+    expect(await screen.findByRole('listitem', { name: 'Hangboard Planner' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Register an app' }));
+    const form = await screen.findByRole('dialog', { name: 'Register an app' });
+    fireEvent.change(within(form).getByLabelText(/App name/), { target: { value: 'Campus Log' } });
+    fireEvent.change(within(form).getByLabelText(/Publisher/), { target: { value: 'Planner Labs' } });
+    fireEvent.change(within(form).getByLabelText(/Privacy policy URL/), {
+      target: { value: 'https://planner.example/privacy' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Redirect URIs/), {
+      target: { value: 'https://planner.example/oauth/campus' },
+    });
+    fireEvent.click(within(form).getByRole('checkbox', { name: /I accept the Boardsesh developer terms/ }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Register app' }));
+    expect(await within(form).findByText(/New app registration is paused for now/)).toBeTruthy();
+    // The form keeps what was typed, and the app behind it is still listed.
+    expect((within(form).getByLabelText(/App name/) as HTMLInputElement).value).toBe('Campus Log');
+    expect(screen.getByRole('listitem', { name: 'Hangboard Planner', hidden: true })).toBeTruthy();
+  });
+
+  it('says registration is paused when a newcomer asks for the confirmation email', async () => {
+    serve({
+      MyOAuthClients: () => {
+        throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+      },
+      PartnerDeveloperEmailStatus: () => ({
+        partnerDeveloperEmailStatus: { email: 'dev@planner.example', verified: false },
+      }),
+      RequestPartnerDeveloperEmail: () => {
+        throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'REGISTRATION_PAUSED' });
+      },
+    });
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation email' }));
+    expect(await screen.findByText(/New developer sign-up is paused for now/)).toBeTruthy();
+    expect(screen.queryByText('The email could not be sent. Wait one minute, then try again.')).toBeNull();
+  });
+
+  it('words the rolling registration limit with its numbers', async () => {
+    serve({
+      MyOAuthClients: () => ({ myOAuthClients: [] }),
+      CreateOAuthClient: () => {
+        throw graphQLRefusal({ code: 'BAD_USER_INPUT', reason: 'REGISTRATION_LIMIT_REACHED' }, 'Server text');
+      },
+    });
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Register your first app' }));
+    const form = await screen.findByRole('dialog', { name: 'Register an app' });
+    fireEvent.change(within(form).getByLabelText(/App name/), { target: { value: 'Campus Log' } });
+    fireEvent.change(within(form).getByLabelText(/Publisher/), { target: { value: 'Planner Labs' } });
+    fireEvent.change(within(form).getByLabelText(/Privacy policy URL/), {
+      target: { value: 'https://planner.example/privacy' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Redirect URIs/), {
+      target: { value: 'https://planner.example/oauth/campus' },
+    });
+    fireEvent.click(within(form).getByRole('checkbox', { name: /I accept the Boardsesh developer terms/ }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Register app' }));
+    expect(
+      await within(form).findByText(
+        'This account registered 20 apps in the last 30 days, which is the limit. Deleted apps count too, so try again later.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('offers a retry, not "invite-only", when the backend could not check the invite', async () => {
     mocks.request.mockRejectedValueOnce(
       graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'ALLOWLIST_UNAVAILABLE', retryAfterSeconds: 60 }),

@@ -9,8 +9,10 @@ import Typography from '@mui/material/Typography';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { CONFIRM_PARTNER_DEVELOPER_EMAIL } from '@boardsesh/graphql/operations';
+import { SUPPORT_EMAIL } from '@boardsesh/developer-docs';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import { classifyConsoleError } from '@/app/lib/developer-apps/console-errors';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 
 export default function VerifyDeveloperEmail() {
@@ -19,7 +21,7 @@ export default function VerifyDeveloperEmail() {
   const { token: authToken } = useWsAuthToken();
   const captured = useRef(false);
   const [challenge, setChallenge] = useState<string | null>(null);
-  const [result, setResult] = useState<'idle' | 'working' | 'verified' | 'failed'>('idle');
+  const [result, setResult] = useState<'idle' | 'working' | 'verified' | 'failed' | 'banned'>('idle');
   useEffect(() => {
     if (captured.current) return;
     captured.current = true;
@@ -38,8 +40,8 @@ export default function VerifyDeveloperEmail() {
       );
       setResult(response.confirmPartnerDeveloperEmail ? 'verified' : 'failed');
       if (response.confirmPartnerDeveloperEmail) setChallenge(null);
-    } catch {
-      setResult('failed');
+    } catch (error) {
+      setResult(classifyConsoleError(error).kind === 'banned' ? 'banned' : 'failed');
     }
   };
   return (
@@ -65,6 +67,9 @@ export default function VerifyDeveloperEmail() {
             {result === 'working' ? t('emailVerification.confirming') : t('emailVerification.confirm')}
           </Button>
           {result === 'failed' ? <Alert severity="error">{t('emailVerification.invalid')}</Alert> : null}
+          {result === 'banned' ? (
+            <Alert severity="error">{t('states.banned.body', { email: SUPPORT_EMAIL })}</Alert>
+          ) : null}
         </>
       )}
       <MuiLink component={LocaleLink} href="/developers/apps">

@@ -33,6 +33,10 @@
       "title": "App registration is paused",
       "body": "Boardsesh paused partner apps for a moment. Try again in a minute."
     },
+    "banned": {
+      "title": "This account can't use developer apps",
+      "body": "Boardsesh banned this account from the developer console and suspended its apps. If you think that's a mistake, email {{email}}."
+    },
     "failed": {
       "title": "Your apps didn't load",
       "body": "Check your connection and try again.",
@@ -151,6 +155,8 @@
     "gone": "This app no longer exists. The list has been refreshed.",
     "suspended": "Boardsesh suspended this app, so it can't be changed.",
     "emailNotVerified": "Verify your email address before you register an app.",
+    "registrationPaused": "New app registration is paused for now. Your apps keep working, and you can still edit them. Try again later.",
+    "registrationLimitReached": "This account registered {{apps}} apps in the last {{days}} days, which is the limit. Deleted apps count too, so try again later.",
     "generic": "Something went wrong. Try again."
   },
   "signInAgain": {
@@ -218,6 +224,7 @@
     "sending": "Sending…",
     "sent": "Check your inbox. The link expires in 30 minutes.",
     "failed": "The email could not be sent. Wait one minute, then try again.",
+    "registrationPaused": "New developer sign-up is paused for now, so the confirmation email can't be sent. Try again later.",
     "confirmDescription": "Confirm only if you requested a developer email for this signed-in account.",
     "signInHelp": "Sign in in a new tab, then return here. Use the same account that requested this email.",
     "signIn": "Sign in",

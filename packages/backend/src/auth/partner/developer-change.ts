@@ -11,11 +11,12 @@ import type { PartnerDatabase } from './tables';
 /**
  * Advisory lock namespace for one developer's registrations (#6982, BA-08). The
  * second key is the developer id hashed; a collision only adds a wait. Taken
- * before any row lock, so it never joins the issuers' lock order.
+ * before any row lock, so it never joins the issuers' lock order. A developer
+ * ban (`moderation.ts`) takes it too, so a ban and a registration never overlap.
  */
 const REGISTRATION_LOCK_NAMESPACE = 6982;
 
-export async function lockDeveloper(transaction: PartnerDatabase, developerId: string): Promise<void> {
+export async function lockDeveloper(transaction: Pick<PartnerDatabase, 'execute'>, developerId: string): Promise<void> {
   await transaction.execute(
     sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK_NAMESPACE}, hashtext(${developerId}))`,
   );

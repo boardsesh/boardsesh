@@ -33,6 +33,10 @@
       "title": "El registro de apps está en pausa",
       "body": "Boardsesh ha pausado las apps de terceros un momento. Inténtalo de nuevo en un minuto."
     },
+    "banned": {
+      "title": "Esta cuenta no puede usar la consola de desarrollador",
+      "body": "Boardsesh ha vetado esta cuenta en la consola de desarrollador y ha suspendido sus apps. Si crees que es un error, escribe a {{email}}."
+    },
     "failed": {
       "title": "Tus apps no se cargaron",
       "body": "Revisa tu conexión e inténtalo de nuevo.",
@@ -151,6 +155,8 @@
     "gone": "Esta app ya no existe. Se actualizó la lista.",
     "suspended": "Boardsesh suspendió esta app, así que no se puede cambiar.",
     "emailNotVerified": "Verifica tu correo electrónico antes de registrar una app.",
+    "registrationPaused": "El registro de apps nuevas está en pausa por ahora. Tus apps siguen funcionando y puedes seguir editándolas. Vuelve a intentarlo más tarde.",
+    "registrationLimitReached": "Esta cuenta ha registrado {{apps}} apps en los últimos {{days}} días, que es el límite. Las apps eliminadas también cuentan, así que vuelve a intentarlo más tarde.",
     "generic": "Algo salió mal. Inténtalo de nuevo."
   },
   "signInAgain": {
@@ -218,6 +224,7 @@
     "sending": "Enviando…",
     "sent": "Revisa tu bandeja de entrada. El enlace caduca en 30 minutos.",
     "failed": "No se pudo enviar el correo. Espera un minuto y vuelve a intentarlo.",
+    "registrationPaused": "El registro de nuevos desarrolladores está en pausa por ahora, así que no se puede enviar el correo de confirmación. Vuelve a intentarlo más tarde.",
     "confirmDescription": "Confirma solo si solicitaste este correo para la cuenta con la que has iniciado sesión.",
     "signInHelp": "Inicia sesión en otra pestaña y vuelve aquí. Usa la cuenta que solicitó este correo.",
     "signIn": "Iniciar sesión",

@@ -16,6 +16,9 @@ describe('classifyConsoleError', () => {
     [{ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' }, 'email-not-verified'],
     [{ code: 'FORBIDDEN', reason: 'SUSPENDED' }, 'suspended'],
     [{ code: 'FORBIDDEN', reason: 'RECENT_SIGN_IN_REQUIRED', maxAgeSeconds: 300 }, 'sign-in-again'],
+    [{ code: 'SERVICE_UNAVAILABLE', reason: 'REGISTRATION_PAUSED' }, 'registration-paused'],
+    [{ code: 'FORBIDDEN', reason: 'DEVELOPER_BANNED' }, 'banned'],
+    [{ code: 'BAD_USER_INPUT', reason: 'REGISTRATION_LIMIT_REACHED' }, 'registration-limit'],
     [{ code: 'RATE_LIMITED', retryAfterSeconds: 12 }, 'rate-limited'],
     [{ code: 'INTERNAL_SERVER_ERROR' }, 'failed'],
   ])('reads %j as %s, by code and reason', (extensions, kind) => {

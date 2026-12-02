@@ -13,7 +13,9 @@ import {
   REQUEST_PARTNER_DEVELOPER_EMAIL,
   type PartnerDeveloperEmailStatusResponse,
 } from '@boardsesh/graphql/operations';
+import { SUPPORT_EMAIL } from '@boardsesh/developer-docs';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import { classifyConsoleError } from '@/app/lib/developer-apps/console-errors';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 
 /** Kept visible when open registration asks for independent email proof. */
@@ -23,7 +25,8 @@ export default function DeveloperEmailPanel() {
   const { data: session } = useSession();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** The message for a request that did not send, or null. */
+  const [failure, setFailure] = useState<string | null>(null);
   const status = useQuery({
     queryKey: ['partnerDeveloperEmailStatus', session?.user?.id],
     queryFn: () =>
@@ -33,12 +36,15 @@ export default function DeveloperEmailPanel() {
   });
   const request = async () => {
     setSending(true);
-    setFailed(false);
+    setFailure(null);
     try {
       await createGraphQLHttpClient(token).request(REQUEST_PARTNER_DEVELOPER_EMAIL);
       setSent(true);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      const problem = classifyConsoleError(error);
+      if (problem.kind === 'registration-paused') setFailure(t('emailVerification.registrationPaused'));
+      else if (problem.kind === 'banned') setFailure(t('states.banned.body', { email: SUPPORT_EMAIL }));
+      else setFailure(t('emailVerification.failed'));
     } finally {
       setSending(false);
     }
@@ -50,7 +56,7 @@ export default function DeveloperEmailPanel() {
         {t('emailVerification.description', { email: status.data?.partnerDeveloperEmailStatus.email ?? '' })}
       </Typography>
       {sent ? <Alert severity="success">{t('emailVerification.sent')}</Alert> : null}
-      {failed ? <Alert severity="error">{t('emailVerification.failed')}</Alert> : null}
+      {failure ? <Alert severity="error">{failure}</Alert> : null}
       <Button variant="contained" onClick={() => void request()} disabled={sending || !token}>
         {sending ? t('emailVerification.sending') : t('emailVerification.send')}
       </Button>

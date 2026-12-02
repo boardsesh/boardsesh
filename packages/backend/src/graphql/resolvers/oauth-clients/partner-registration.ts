@@ -9,8 +9,12 @@ import { sendPartnerDeveloperVerificationEmail } from '../../../email/partner-de
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import {
   PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE,
+  PARTNER_CONSOLE_DEVELOPER_BANNED,
   PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
+  PARTNER_CONSOLE_REGISTRATION_PAUSED,
 } from '@boardsesh/auth-protocol/partner-oauth';
+import { eq } from 'drizzle-orm';
+import { oauthClient } from '@boardsesh/db/schema/auth';
 import type {
   ConnectionContext,
   CreateOAuthClientInput,
@@ -22,8 +26,13 @@ import {
   __resetPartnerDeveloperAccessForTests,
   checkPartnerDeveloperAccess,
 } from '../../../auth/partner/developer-access';
+import { isPartnerDeveloperBanned, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
 import { loadPartnerAuthority } from '../../../auth/partner/load-authority';
 import { readPartnerOAuthMode, type PartnerOAuthMode } from '../../../auth/partner/mode';
+import {
+  __resetPartnerRegistrationFlagForTests,
+  isPartnerRegistrationOpen,
+} from '../../../services/partner-registration-flag';
 import {
   PartnerRegistrationError,
   type PartnerAppCredentials,
@@ -64,10 +73,11 @@ function registrationMode(): PartnerOAuthMode {
   return deploymentMode;
 }
 
-/** Forgets the mode and the cached `developer-console` answers, as a fresh deploy would. */
+/** Forgets the mode and the cached `developer-console` and `developer-registration` answers, as a fresh deploy would. */
 export function __resetPartnerRegistrationDeploymentForTests(): void {
   deploymentMode = undefined;
   __resetPartnerDeveloperAccessForTests();
+  __resetPartnerRegistrationFlagForTests();
 }
 
 function rateLimited(error: RateLimitError, operation: string): GraphQLError {
@@ -145,9 +155,47 @@ async function chargeAddressLimit(
   }
 }
 
+/**
+ * A banned developer (`partner_developer_bans`, `auth/partner/moderation.ts`)
+ * can do nothing in the console: not list, register, edit, rotate or delete
+ * apps, not touch webhooks, not ask for or confirm an email proof. A new
+ * account with a banned account's address counts as banned too. Asked after
+ * the developer's own rate limit, so a banned account that keeps asking spends
+ * its own bucket before it costs a database read.
+ */
+async function requireNotBanned(developerId: string): Promise<void> {
+  const keyring = partnerBanKeyringFromEnvironment();
+  if (!(await isPartnerDeveloperBanned(db as unknown as RegistrationDatabase, developerId, keyring))) return;
+  throw new GraphQLError('Boardsesh banned this account from developer apps, and its apps are suspended.', {
+    extensions: { code: 'FORBIDDEN', reason: PARTNER_CONSOLE_DEVELOPER_BANNED },
+  });
+}
+
+/** What may continue while new registration is paused. */
+type RegistrationKind = 'new-app' | 'email-proof';
+
+/**
+ * The `developer-registration` pause (`services/partner-registration-flag.ts`),
+ * asked only by the two operations that start something new: registering an app
+ * and asking for a developer email proof. In `open` it fails closed. An account
+ * that already owns an app may still ask for a proof, so a developer whose
+ * address changed can keep managing the apps they have.
+ */
+async function requireRegistrationOpen(mode: PartnerOAuthMode, developerId: string, kind: RegistrationKind) {
+  if (await isPartnerRegistrationOpen(mode)) return;
+  if (kind === 'email-proof' && (await db.$count(oauthClient, eq(oauthClient.userId, developerId))) > 0) return;
+  throw new GraphQLError('New app registration is paused. Apps already registered keep working.', {
+    extensions: { code: 'SERVICE_UNAVAILABLE', reason: PARTNER_CONSOLE_REGISTRATION_PAUSED },
+  });
+}
+
 const REFUSAL_CODES: Record<PartnerRegistrationRefusal, string> = {
   invalid_input: 'BAD_USER_INPUT',
   app_limit_reached: 'BAD_USER_INPUT',
+  // REGISTRATION_LIMIT_REACHED: the console words it with the window's numbers.
+  registration_limit_reached: 'BAD_USER_INPUT',
+  // DEVELOPER_BANNED: a ban committed while a registration waited for the developer's lock.
+  developer_banned: 'FORBIDDEN',
   no_secret: 'BAD_USER_INPUT',
   // The console shows the message in the form: registration waits for the terms.
   terms_unpublished: 'BAD_USER_INPUT',
@@ -177,10 +225,12 @@ function refusalError(error: PartnerRegistrationError): GraphQLError {
 /**
  * Every operation's way in. The order is the contract: the mode first, so an
  * off deployment does nothing at all; then the account and its own limit; then
- * the `developer-console` flag; then the address limit, which only invited
- * developers spend. `allowlist` requires the developer-console invite. `open` instead requires
- * independent ownership proof of the exact current developer email. The legacy
- * `emailVerified` stamp never grants access.
+ * the developer ban; then the `developer-console` flag or the email proof; then,
+ * for a new app only, the registration pause; then the address limit, which
+ * only invited or proven developers spend, and never while registration is
+ * paused. `allowlist` requires the developer-console invite. `open` instead
+ * requires independent ownership proof of the exact current developer email.
+ * The legacy `emailVerified` stamp never grants access.
  */
 export async function withRegistration<Result>(
   ctx: ConnectionContext,
@@ -190,6 +240,7 @@ export async function withRegistration<Result>(
     developerId: string,
     database: RegistrationDatabase,
   ) => Promise<Result>,
+  { newApp = false }: { newApp?: boolean } = {},
 ): Promise<Result> {
   const mode = registrationMode();
   if (mode === 'off') {
@@ -204,6 +255,7 @@ export async function withRegistration<Result>(
   const developerId = ctx.userId;
   if (!developerId) throw new Error('Authentication required to perform this operation');
   await chargeDeveloperLimit(ctx, kind);
+  await requireNotBanned(developerId);
   if (mode !== 'open') await requireInvitedDeveloper(developerId);
   if (
     mode === 'open' &&
@@ -213,6 +265,7 @@ export async function withRegistration<Result>(
       extensions: { code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' },
     });
   }
+  if (newApp) await requireRegistrationOpen(mode, developerId, 'new-app');
   await chargeAddressLimit(ctx, kind);
 
   let runtime: PartnerRuntime | null;
@@ -286,11 +339,16 @@ function clientIdArgument(clientId: unknown): string {
   return clientId;
 }
 
-/** Proof operations need no proof themselves; allowlist mode still requires an invite. */
+/**
+ * Proof operations need no proof themselves; allowlist mode still requires an
+ * invite. A banned account can do none of them, and a new proof waits while
+ * registration is paused.
+ */
 async function withDeveloperEmail<Result>(
   ctx: ConnectionContext,
   kind: 'read' | 'write',
   work: (database: RegistrationDatabase, userId: string) => Promise<Result>,
+  { newProof = false }: { newProof?: boolean } = {},
 ): Promise<Result> {
   const mode = registrationMode();
   if (mode === 'off')
@@ -302,7 +360,9 @@ async function withDeveloperEmail<Result>(
   requireAuthenticated(ctx);
   if (!ctx.userId) throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
   await chargeDeveloperLimit(ctx, kind, 'email');
+  await requireNotBanned(ctx.userId);
   if (mode !== 'open') await requireInvitedDeveloper(ctx.userId);
+  if (newProof) await requireRegistrationOpen(mode, ctx.userId, 'email-proof');
   // Verification traffic has its own address bucket; unverified accounts cannot spend app writes.
   await chargeAddressLimit(ctx, kind, 'email');
   try {
@@ -327,10 +387,15 @@ export const oauthClientQueries = {
 
 export const oauthClientMutations = {
   requestPartnerDeveloperEmail: (_: unknown, _args: unknown, ctx: ConnectionContext) =>
-    withDeveloperEmail(ctx, 'write', async (database, userId) => {
-      await requestPartnerDeveloperEmail(database, userId, sendPartnerDeveloperVerificationEmail);
-      return true;
-    }),
+    withDeveloperEmail(
+      ctx,
+      'write',
+      async (database, userId) => {
+        await requestPartnerDeveloperEmail(database, userId, sendPartnerDeveloperVerificationEmail);
+        return true;
+      },
+      { newProof: true },
+    ),
   confirmPartnerDeveloperEmail: (_: unknown, { token }: { token: string }, ctx: ConnectionContext) =>
     withDeveloperEmail(ctx, 'write', (database, userId) => confirmPartnerDeveloperEmail(database, userId, token)),
   createOAuthClient: (
@@ -338,24 +403,28 @@ export const oauthClientMutations = {
     { input }: { input: CreateOAuthClientInput },
     ctx: ConnectionContext,
   ): Promise<OAuthClientCredentials> =>
-    withRegistration(ctx, 'write', async (registration, developerId, database) =>
-      toCredentials(
-        await registration.createApp(
-          database,
-          developerId,
-          {
-            name: input.name,
-            publisherName: input.publisherName,
-            homepageUrl: input.homepageUrl,
-            privacyPolicyUrl: input.privacyPolicyUrl,
-            applicationType: lowerCaseEnum(input.applicationType),
-            tokenEndpointAuthMethod: lowerCaseEnum(input.tokenEndpointAuthMethod),
-            redirectUris: input.redirectUris,
-            acceptedTermsVersion: input.acceptedTermsVersion,
-          },
-          { requireEmailProof: registrationMode() === 'open' },
+    withRegistration(
+      ctx,
+      'write',
+      async (registration, developerId, database) =>
+        toCredentials(
+          await registration.createApp(
+            database,
+            developerId,
+            {
+              name: input.name,
+              publisherName: input.publisherName,
+              homepageUrl: input.homepageUrl,
+              privacyPolicyUrl: input.privacyPolicyUrl,
+              applicationType: lowerCaseEnum(input.applicationType),
+              tokenEndpointAuthMethod: lowerCaseEnum(input.tokenEndpointAuthMethod),
+              redirectUris: input.redirectUris,
+              acceptedTermsVersion: input.acceptedTermsVersion,
+            },
+            { requireEmailProof: registrationMode() === 'open' },
+          ),
         ),
-      ),
+      { newApp: true },
     ),
 
   updateOAuthClient: (

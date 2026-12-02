@@ -33,6 +33,10 @@
       "title": "L'enregistrement d'apps est en pause",
       "body": "Boardsesh a mis les apps partenaires en pause un instant. Réessaie dans une minute."
     },
+    "banned": {
+      "title": "Ce compte ne peut pas utiliser la console",
+      "body": "Boardsesh a banni ce compte de la console développeur et suspendu ses apps. Si tu penses que c'est une erreur, écris à {{email}}."
+    },
     "failed": {
       "title": "Tes apps ne se sont pas chargées",
       "body": "Vérifie ta connexion et réessaie.",
@@ -151,6 +155,8 @@
     "gone": "Cette app n'existe plus. La liste a été actualisée.",
     "suspended": "Boardsesh a suspendu cette app, elle ne peut donc pas être modifiée.",
     "emailNotVerified": "Vérifie ton adresse e-mail avant d'enregistrer une app.",
+    "registrationPaused": "L'enregistrement de nouvelles apps est en pause pour le moment. Tes apps continuent de fonctionner et tu peux toujours les modifier. Réessaie plus tard.",
+    "registrationLimitReached": "Ce compte a enregistré {{apps}} apps au cours des {{days}} derniers jours, soit la limite. Les apps supprimées comptent aussi, alors réessaie plus tard.",
     "generic": "Une erreur est survenue. Réessaie."
   },
   "signInAgain": {
@@ -218,6 +224,7 @@
     "sending": "Envoi…",
     "sent": "Consulte ta boîte de réception. Le lien expire dans 30 minutes.",
     "failed": "L’e-mail n’a pas pu être envoyé. Attends une minute, puis réessaie.",
+    "registrationPaused": "L'inscription de nouveaux développeurs est en pause pour le moment, l'e-mail de confirmation ne peut donc pas être envoyé. Réessaie plus tard.",
     "confirmDescription": "Confirme uniquement si tu as demandé cet e-mail pour le compte actuellement connecté.",
     "signInHelp": "Connecte-toi dans un nouvel onglet, puis reviens ici. Utilise le compte qui a demandé cet e-mail.",
     "signIn": "Se connecter",

@@ -1431,6 +1431,9 @@ Rules enforced without a human:
 | --- | --- | --- |
 | Developer account | Signed in. In `allowlist`, invited by `developer-console`, with the account email check on creation. In `open`, independent ownership proof of the exact current account email replaces the invitation; legacy `emailVerified` is not proof | Accountability without paperwork |
 | Apps per developer | 10 | Bounds a single bad actor |
+| New apps per developer | 20 in any rolling 30 days, deleted apps included (`partner_app_registrations` keeps a row for every app ever registered) | The 10-app cap counts only apps that still exist, so without this a developer could delete and recreate apps without end. 20 is twice the cap: room to set up, throw away and redo a full set of apps in one month |
+| Developer ban | An admin can ban one account: every console operation is refused and every app it owns is suspended ([below](#pausing-registration-and-banning-a-developer)) | Stops one bad actor from registering more apps after a suspension |
+| New registration | Can be paused for everyone with the `developer-registration` server flag; existing apps keep working ([below](#pausing-registration-and-banning-a-developer)) | Stops a wave of new developers without stopping partner traffic |
 | Redirect URIs per app | 10 | |
 | Redirect URI forms | `https://…` (any host); `http://127.0.0.1:{any port}/…` and `http://[::1]…` (loopback, RFC 8252 §7.3, port ignored when matching); private-use schemes with a dot, `com.example.app:/…` (RFC 8252 §7.1). Rejected: `http://` elsewhere, `javascript:`, `data:`, `file:`, fragments, wildcards, any URI on a `boardsesh.com` host, and the schemes `boardsesh` and `com.boardsesh*` (our own app's) | Loopback lets scripts and local AI-built tools integrate with no hosting |
 | Matching | Exact string, except the loopback port | |
@@ -1446,8 +1449,9 @@ line is on every app; a verified-domain badge (the developer proves control of
 the homepage domain with a `/.well-known/` file) is a later, automated
 addition, not an approval queue.
 
-Admin tools: suspend an app (with a reason the developer sees), list an app's
-connection count and error rate. Backend scripts remain available under
+Admin tools: suspend an app (with a reason the developer sees), ban a developer
+(which suspends all their apps), pause new registration for everyone, list an
+app's connection count and error rate. Backend scripts remain available under
 `packages/backend/src/scripts/`; the global-admin app list also shows counts
 and supports audited connection-cap changes.
 
@@ -1459,8 +1463,11 @@ served by `graphql/resolvers/oauth-clients/partner-registration.ts` on the
 ordinary GraphQL pool. Each checks, in this order: the mode (`off` answers
 `NOT_FOUND`, `hold` answers `SERVICE_UNAVAILABLE`, before anything else); a
 signed-in Boardsesh account (first-party credentials only: a partner token is
-opaque and never authenticates GraphQL); the developer's own rate limit;
-admission; then the per-address limit. In `allowlist`, admission checks the
+opaque and never authenticates GraphQL); the developer's own rate limit; the
+developer ban (`FORBIDDEN`, reason `DEVELOPER_BANNED`); admission; for a new
+app or a new email proof only, the registration pause (`SERVICE_UNAVAILABLE`,
+reason `REGISTRATION_PAUSED`); then the per-address limit. Webhook settings and
+the email proof operations go through the same steps. In `allowlist`, admission checks the
 PostHog flag `developer-console` for the account's user id (below), and creating
 an app additionally accepts either the account's `emailVerified` or independent
 proof of its exact current email. In `open`, admission requires the independent
@@ -1526,6 +1533,9 @@ interval. App operations require the completed proof, not the legacy
 same-address proof intact and sends no new challenge. Changing the account
 email requires new proof. Selecting `open` is therefore a public-registration
 decision, after the stage D gates; it is not an alternate allowlist spelling.
+In `open`, new registration also needs the `developer-registration` server flag
+on, and turning that flag off is how to stop new developers without stopping
+anything else ([Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer)).
 
 **Rate limits.** Writes: 10 a minute per developer and 30 per address. Reads:
 60 and 120. The developer's bucket is charged once the account is known, so only
@@ -1555,7 +1565,11 @@ consent screen again before the next code goes anywhere. Tokens already issued
 keep working, and Connected apps still lists the scopes on the app's live tokens.
 Removing a URI, or editing the name, publisher, homepage or privacy policy, keeps
 consent. Each developer's
-writes take an advisory lock, so the 10-app cap holds under a race. Every new
+writes take an advisory lock, so the 10-app cap holds under a race. The same
+transaction, under the same lock, refuses a banned developer (a ban takes the
+lock too, so a registration queued behind a ban sees it) and refuses a 21st app
+in 30 days (`BAD_USER_INPUT`, reason `REGISTRATION_LIMIT_REACHED`), then writes
+the new app's `partner_app_registrations` row. Every new
 app gets an `oauth_app_policy` row with decision 22's launch caps: 25 active
 connections and 20 new a day. Consent enforces them (F13).
 
@@ -1633,7 +1647,8 @@ returns its new secret. A retired `.invalid` address gets nothing. The
 registration takes the sender as `notifyDeveloper`, which the tests replace.
 
 **Changing a suspended app.** Refused, delete included: the record stays for ops
-and still counts toward the developer's 10.
+and still counts toward the developer's 10. A ban suspends every app of the
+account this way.
 
 **Deleting an app** (`lockAppForDeletion` in `auth/partner/locks.ts`) takes
 every lock its cascade will need first, in the partner lock order rather than
@@ -1754,11 +1769,15 @@ every create/edit; it does not mark the app trusted or waive consent.
 
 **Admin commands** (`packages/backend/src/scripts/partner-app-admin.ts`). Each
 acts on exactly one id given on the command line and writes nothing without
-`--apply`; a dry run's transaction is read-only.
+`--apply`; a dry run's transaction is read-only. `--actor` is the acting
+admin's own Boardsesh user id: it must be an account with the global admin role
+(`actor_not_admin` otherwise), and it is recorded with the reason.
 
 ```
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --reason "<shown to the developer>" [--apply]
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<shown to the developer>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>" [--apply]
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts revoke-user --user-id <id> [--apply]
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --client-id <id> --publisher "<shown to climbers>" [--apply]
 ```
@@ -1767,6 +1786,13 @@ vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --cl
 authorize, token and revoke call, and records `suspended_at` and the reason on
 the policy row. Tokens are kept, so `unsuspend` brings the app back. Other
 backend instances drop its browser origins within the 60-second origin cache.
+Both write a `partner_app_suspension_audit` row (app, owner, actor, reason,
+time), which outlives the app. `ban` and `unban` are in
+[Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer).
+The four moderation commands are functions in `auth/partner/moderation.ts`
+(`suspendPartnerApp`, `unsuspendPartnerApp`, `banPartnerDeveloper`,
+`unbanPartnerDeveloper`). The admin page, a later PR, will call the same
+functions.
 `revoke-user` calls `public.partner_revoke_user()`, the function the password
 trigger calls, and reports the rows before and after. `set-publisher` sets the
 "Made by" name under registration's rules, for an app registered before the column
@@ -2785,9 +2811,132 @@ climber has to sign in once more after the web is on.
 | --- | --- | --- |
 | Everything, for a while | Backend `hold`. The web can stay as it is: it reads `hold` as on and keeps guarding links | `503` with `Retry-After: 60` on every OAuth and `/v1` route and every console operation. Apps retry; nobody is disconnected. `DELETE /v1/connection` answers `503` too; Connected apps (#7406) keeps Disconnect working in every mode |
 | Everything, until further notice | Backend `off`, then web `off` | `404` everywhere, and Better Auth is not loaded. Refresh tokens are kept, so turning it back on brings connections back |
+| New apps and new developers only | Turn off the `developer-registration` flag in PostHog, or set `FEATURE_FLAG_OVERRIDES=developer-registration=false` on the backend ([below](#pausing-registration-and-banning-a-developer)) | Nothing. Registered apps keep connecting climbers and serving `/v1`; only the console's register button and the first email proof are refused |
+| One developer | `ban` ([below](#pausing-registration-and-banning-a-developer)) | Every app of that account gets `invalid_client` and `401`, as after `suspend`. `unban` lets the developer back into the console; each app stays suspended until `unsuspend` |
 | One app | `suspend` ([admin commands](#admin-commands)) | `invalid_client` from the token endpoint, `401` from the API. `unsuspend` brings it back with its tokens |
 | One climber's connections | `revoke-user` | Every connection of that climber ends, as after a password reset |
 | Password resets failing because of the revocation trigger | Mode `off` on both, then `ALTER TABLE user_credentials DISABLE TRIGGER trg_user_credentials_partner_revoke_insert;` and the same for `trg_user_credentials_partner_revoke_update` | Nothing: partner OAuth is off. Before turning it back on, enable both triggers and run `revoke-user` for every climber who reset or set a password meanwhile, or their old connections come back |
+
+### Pausing registration and banning a developer
+
+Two levers for `open`, where any account with a proven email can register apps.
+Neither touches consent, the token endpoint, `/v1` or webhooks for apps that are
+not suspended.
+
+**Pause new registration.** The `developer-registration` server flag
+(`services/partner-registration-flag.ts`) must be on for two console operations:
+registering a new app (`createOAuthClient`) and asking for a developer email
+proof (`requestPartnerDeveloperEmail`). While it is off, both answer
+`SERVICE_UNAVAILABLE` with reason `REGISTRATION_PAUSED`, and the console says
+"New app registration is paused for now. Your apps keep working, and you can
+still edit them." A newcomer asking for the email proof sees "New developer
+sign-up is paused for now, so the confirmation email can't be sent." Everything
+else carries on: listing, editing, new secrets,
+deleting, webhook settings, confirming an email link already sent, and every app
+already registered. An account that already owns an app can still ask for an
+email proof, so a developer whose address changed keeps managing their apps.
+
+| Mode | What decides | Nothing set up |
+| --- | --- | --- |
+| `open` | `FEATURE_FLAG_OVERRIDES` first, in every environment: `developer-registration=false` pauses, `developer-registration` opens. Otherwise PostHog's answer for the fixed id `system:developer-registration`, kept 60 s per replica | Paused. Create the flag before switching to `open` |
+| `allowlist` | Only `FEATURE_FLAG_OVERRIDES=developer-registration=false`, which pauses. PostHog is not asked: the `developer-console` invitation already decides who registers | Open, as today |
+
+To pause without a deploy, turn the flag off in PostHog: every replica follows
+within 60 seconds. Turn it back on the same way. The environment override is the
+kill switch for when PostHog itself is the problem; changing a Railway variable
+restarts the backend. The flag is one answer for the whole service, so give it a
+plain 100% release condition: a condition on a person property or a cohort never
+matches `system:developer-registration`.
+
+It fails closed. When PostHog does not answer, the last answer stands for one
+more minute, then registration reads as paused until PostHog answers again; a
+flag PostHog does not have reads as paused too. That is the rule for server
+gates in [feature-flags.md](../operations/feature-flags.md#how-a-server-flag-resolves),
+and it fits here: a pause is what the owner reaches for when strangers
+misbehave, so an outage must not reopen registration, and what closing costs is
+small (nobody registers a new app for a while, and the console says so). Every
+app already registered keeps working through the outage.
+
+A pause nobody chose does not stay quiet. In `open`, when registration reads as
+paused because PostHog has no such flag, the backend has no PostHog key,
+`POSTHOG_HOST` is not https, or PostHog did not answer for more than a minute,
+each replica logs one error naming that cause, at most once an hour (the source
+only, never a key or a host). PostHog's own "off" and the override log nothing:
+those are decisions. At boot every replica logs one line with the state
+registration starts in and where it came from, for example "At boot, new app
+registration is paused (mode open, from flag-missing)".
+
+**Ban a developer.** `ban` records a row in `partner_developer_bans` (account,
+a keyed digest of its address, reason, admin, time) and, in the same transaction, suspends every app the account
+owns that is not suspended already, each exactly as `suspend` does and with an
+audit row. An app that was already suspended keeps its own earlier reason. The
+ban takes the developer's registration lock first, so a registration in flight
+finishes first and is suspended too, and one queued behind it is refused. From
+then on every console operation of that account, reads included, answers
+`FORBIDDEN` with reason `DEVELOPER_BANNED`, and the console says the account
+can't use developer apps and names support@boardsesh.com. The ban's reason is
+written as each app's suspension reason, which the developer sees on the app
+card if the ban is ever lifted.
+
+```
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
+```
+
+Run each without `--apply` first: the dry run lists the apps the ban would
+suspend. Banning a banned account keeps the ban as it was and suspends any of its
+apps that someone unsuspended since. `unban` fills `lifted_at`, `lifted_by` and
+`lift_reason` on the ban row and keeps it, so the history stays. Its `--user-id`
+is the banned account's id, which works after that account was deleted, or the
+id of a new account whose address matches a ban in force; the report's
+`liftedBans` lists every row it lifted and whether it matched by account or by
+address. The account can use the console again at once, but its apps stay
+suspended until each is
+`unsuspend`ed. While the ban is in force, `unsuspend` refuses that developer's
+apps (`developer_banned`): lift the ban first. `unsuspend` takes the owner's
+registration lock before it reads, the order `ban` uses, so the two never
+interleave into a live app under a ban. At most one ban per account is in force.
+
+A ban outlives the account. The table has no foreign keys, like the audit
+tables, so deleting the account leaves the row, and the row keeps
+`pb1.<keyring version>.<HMAC>` of the account's normalized address (trimmed,
+lower case), never the address. The key is derived from `PARTNER_OAUTH_SECRETS`
+(the newest version when the ban is made), the keyring every mode that serves
+the console already requires, the way webhook secret sealing derives its key. A
+lookup computes one digest per configured keyring version, so a new account with
+the same address is banned too, on every console operation and inside
+registration, while the ban is in force. Retiring a keyring version stops
+matching addresses whose ban was made under it; their account ids still match.
+`CURRENT_STORE_DELETED_EMAIL_KEY`, the deleted-account digest key, was not used:
+only the staged first-party auth modes need it, so production may not have it
+yet. `ban` refuses with `keyring_unavailable` when the keyring is missing.
+
+**Delete-and-recreate.** The 10-app cap counts apps that exist, so registration
+also counts `partner_app_registrations`, one row per app ever registered,
+written in the registration's transaction and kept when the app is deleted: at
+most 20 new apps in any rolling 30 days (`PARTNER_APP_REGISTRATIONS_PER_WINDOW`
+and `PARTNER_APP_REGISTRATION_WINDOW_DAYS` in `registration-rules.ts`). The
+21st answers `BAD_USER_INPUT` with reason `REGISTRATION_LIMIT_REACHED`.
+Migration 0355 backfills a row for every app that exists when it runs, from
+`oauth_app_policy`; apps deleted before that deploy left no row anywhere and are
+not counted.
+
+The service functions (`auth/partner/moderation.ts`), which the command line
+calls and the admin page will call:
+
+| Function | Input | What it does |
+| --- | --- | --- |
+| `suspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Suspends it; the reason is shown to the developer |
+| `unsuspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Brings it back with its tokens; the reason goes to the audit. Refused while the owner is banned |
+| `banPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account | Records the ban with its address digest and suspends every app it owns |
+| `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account id, live or deleted | Lifts every ban in force on that id or on its address (`liftedBans`); apps stay suspended |
+
+Each runs in one READ COMMITTED transaction (read-only without `apply`) and
+throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or
+over-500-character reason, a malformed id), `account_not_found`, `app_not_found`,
+`actor_not_admin` (the actor lacks the global admin role), `developer_banned`
+(unsuspend while the owner is banned) or `keyring_unavailable` (ban without
+`PARTNER_OAUTH_SECRETS`).
 
 ### The switch-on day
 
@@ -2809,7 +2958,7 @@ a sign-in older than 30 days never counts.
 | A | `allowlist` | The owner's test app, test accounts only | 25 live, 20 new in 24 hours | Everything in "Before the first switch-on" is done | 3 days |
 | B | `allowlist` | Sequence and DivePeaks developers, their own accounts only | 25 live, 20 new in 24 hours | Stage A clean | 7 days |
 | C | `allowlist` | Real climbers | 25 live, 20 new in 24 hours | Stage B clean | Until stage D |
-| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8) | |
+| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8); the `developer-registration` flag created at 100% in PostHog (without it, `open` registration reads as paused) | |
 
 Milestone 2 implements independent email proof for `open` registration. In
 `allowlist`, admission still uses the developer flag. Moving to stage D remains
@@ -2944,13 +3093,17 @@ the `boardsesh_runtime` login. Each command acts on one id, prints the rows befo
 and after, and writes nothing without `--apply`.
 
 ```
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --reason "<shown to the developer>"
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id>
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<shown to the developer>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts revoke-user --user-id <id>
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --client-id <id> --publisher "<shown to climbers>"
 ```
 
-Add `--apply` once the dry run shows the right rows. `suspend` keeps the app's
+Add `--apply` once the dry run shows the right rows. `--actor` is your own
+Boardsesh user id, which must hold the global admin role; it is recorded with the
+reason. `suspend` keeps the app's
 tokens, and other backend instances stop answering its browser origins within 60
 seconds. `revoke-user` runs `partner_revoke_user()`, the function the password
 trigger calls, in READ COMMITTED. Details are in

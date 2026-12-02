@@ -1,11 +1,12 @@
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { communityRoles } from '@boardsesh/db/schema';
+import { isPartnerDeveloperBanned } from './developer-ban';
 import { lockDeveloper, requireRecentSignIn } from './developer-change';
 import { hasVerifiedPartnerDeveloperEmail } from './developer-email';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware, isAPIError } from 'better-auth/api';
-import { and, asc, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   oauthAppPolicy,
   oauthClient,
@@ -14,6 +15,7 @@ import {
   oauthConsent,
   oauthGrants,
   oauthVerification,
+  partnerAppRegistrations,
   users,
 } from '@boardsesh/db/schema/auth';
 import type { WebSignInProof } from '@boardsesh/shared-schema';
@@ -29,6 +31,8 @@ import {
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
   PARTNER_APP_AUTH_METHODS,
+  PARTNER_APP_REGISTRATION_WINDOW_DAYS,
+  PARTNER_APP_REGISTRATIONS_PER_WINDOW,
   PARTNER_APPS_PER_DEVELOPER,
   PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
   PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
@@ -281,6 +285,10 @@ function redirectUriChange(
   return added === 0 && removed === 0 ? null : { added, removed };
 }
 
+function developerBanned(): PartnerRegistrationError {
+  return new PartnerRegistrationError('developer_banned', 'Boardsesh banned this account from registering apps.');
+}
+
 /** A lock or statement timeout is a retry, never a broken app. */
 async function inRegistrationTransaction<Result>(
   database: PartnerDatabase,
@@ -404,6 +412,8 @@ export function createPartnerRegistration({
       const created = await inRegistrationTransaction(database, async (transaction) => {
         // Serializes this developer's registrations, so the app count below holds under a race.
         await lockDeveloper(transaction, developerId);
+        // Asked again under the lock a ban takes too: a ban committed while this waited wins.
+        if (await isPartnerDeveloperBanned(transaction, developerId, configuration.secrets)) throw developerBanned();
         const input = normalizePartnerAppInput(rawInput, configuration.developerTermsVersion, {
           allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
         });
@@ -424,6 +434,22 @@ export function createPartnerRegistration({
           throw new PartnerRegistrationError(
             'app_limit_reached',
             `An account can register at most ${PARTNER_APPS_PER_DEVELOPER} apps.`,
+          );
+        }
+        // Every app registered in the window, deleted ones included: the cap above
+        // counts only apps that still exist, so it alone allows delete-and-recreate.
+        const windowStart = new Date(Date.now() - PARTNER_APP_REGISTRATION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+        const registeredInWindow = await transaction.$count(
+          partnerAppRegistrations,
+          and(
+            eq(partnerAppRegistrations.developerUserId, developerId),
+            gt(partnerAppRegistrations.registeredAt, windowStart),
+          ),
+        );
+        if (registeredInWindow >= PARTNER_APP_REGISTRATIONS_PER_WINDOW) {
+          throw new PartnerRegistrationError(
+            'registration_limit_reached',
+            `An account can register at most ${PARTNER_APP_REGISTRATIONS_PER_WINDOW} apps in ${PARTNER_APP_REGISTRATION_WINDOW_DAYS} days, deleted apps included.`,
           );
         }
 
@@ -452,6 +478,10 @@ export function createPartnerRegistration({
             termsAcceptedAt: new Date(),
           })
           .returning();
+        // Outlives the app, so the window above still counts it after a delete.
+        await transaction
+          .insert(partnerAppRegistrations)
+          .values({ clientId: row.clientId, developerUserId: developerId, registeredAt: row.createdAt ?? new Date() });
         const credentials: PartnerAppCredentials = {
           app: toRecord(row, policy, 0),
           clientSecret: registered.client_secret ?? null,

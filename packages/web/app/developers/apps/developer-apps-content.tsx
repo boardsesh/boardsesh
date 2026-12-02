@@ -1,6 +1,13 @@
 'use client';
 
-import { APPS_PER_DEVELOPER, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY } from '@boardsesh/developer-docs';
+import {
+  APP_REGISTRATION_WINDOW_DAYS,
+  APP_REGISTRATIONS_PER_WINDOW,
+  APPS_PER_DEVELOPER,
+  EARLY_ACCESS_LIVE_CLIMBERS,
+  EARLY_ACCESS_NEW_PER_DAY,
+  SUPPORT_EMAIL,
+} from '@boardsesh/developer-docs';
 
 import React, { useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
@@ -10,6 +17,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PauseCircleOutlined from '@mui/icons-material/PauseCircleOutlined';
 import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
@@ -123,6 +131,15 @@ export default function DeveloperAppsContent() {
           return t('states.paused.body');
         case 'invite-check-failed':
           return t('states.inviteCheckFailed.body');
+        case 'registration-paused':
+          return t('errors.registrationPaused');
+        case 'registration-limit':
+          return t('errors.registrationLimitReached', {
+            apps: APP_REGISTRATIONS_PER_WINDOW,
+            days: APP_REGISTRATION_WINDOW_DAYS,
+          });
+        case 'banned':
+          return t('states.banned.body', { email: SUPPORT_EMAIL });
         default:
           return t('errors.generic');
       }
@@ -165,7 +182,7 @@ export default function DeveloperAppsContent() {
         setSignInAgain('form');
         return null;
       }
-      if (problem.kind === 'gone' || problem.kind === 'suspended') {
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
         setFormTarget(null);
         showMessage(problemMessage(problem), 'error');
         void queryClient.invalidateQueries({ queryKey });
@@ -206,7 +223,7 @@ export default function DeveloperAppsContent() {
         return;
       }
       showMessage(problemMessage(problem), 'error');
-      if (problem.kind === 'gone' || problem.kind === 'suspended') {
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
         setPending(null);
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -240,6 +257,17 @@ export default function DeveloperAppsContent() {
       );
     }
     if (listProblem?.kind === 'email-not-verified') return <DeveloperEmailPanel />;
+    if (listProblem?.kind === 'banned') {
+      return (
+        <StatePanel
+          tone="brand"
+          icon={<BlockOutlined />}
+          title={t('states.banned.title')}
+          body={t('states.banned.body', { email: SUPPORT_EMAIL })}
+          actions={null}
+        />
+      );
+    }
     if (listProblem) {
       const gate = {
         'not-available': { icon: <LockOutlined />, key: 'notAvailable' },

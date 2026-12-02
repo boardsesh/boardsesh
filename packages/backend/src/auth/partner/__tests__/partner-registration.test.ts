@@ -14,6 +14,8 @@ import {
   oauthGrants,
   oauthRefreshToken,
   oauthVerification,
+  partnerAppRegistrations,
+  partnerDeveloperBans,
   userCredentials,
   users,
 } from '@boardsesh/db/schema/auth';
@@ -26,8 +28,11 @@ import { disconnectPartnerConnection } from '../connection';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../authority';
 import { PARTNER_SCOPES } from '../configuration';
 import { logger } from '../../../utils/logger';
+import { banPartnerDeveloper, type PartnerModerationDatabase } from '../moderation';
 import { managedClientProblem, type PartnerAppChangeNotice, type PartnerAppChangeNotifier } from '../registration';
 import {
+  PARTNER_APP_REGISTRATION_WINDOW_DAYS,
+  PARTNER_APP_REGISTRATIONS_PER_WINDOW,
   PARTNER_APPS_PER_DEVELOPER,
   PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
   PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
@@ -656,6 +661,110 @@ describe('partner app registration', () => {
       expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.ownerUserId, developerId))).toBe(
         PARTNER_APPS_PER_DEVELOPER,
       );
+    });
+
+    it(`refuses app ${PARTNER_APP_REGISTRATIONS_PER_WINDOW + 1} in ${PARTNER_APP_REGISTRATION_WINDOW_DAYS} days, counting deleted apps`, async () => {
+      const developerId = await createDeveloper();
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      // Registered and since deleted: inside the window, and older than it.
+      await db.insert(partnerAppRegistrations).values([
+        ...Array.from({ length: PARTNER_APP_REGISTRATIONS_PER_WINDOW - 2 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS - 1),
+        })),
+        ...Array.from({ length: 5 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS + 1),
+        })),
+      ]);
+      // A real delete-and-recreate: the deleted app's row stays and still counts.
+      const first = await register(developerId);
+      expect(
+        await runtime.registration.deleteApp(consoleDatabase, developerId, first.app.clientId, freshSignIn()),
+      ).toBe(true);
+      const [kept] = await db
+        .select()
+        .from(partnerAppRegistrations)
+        .where(eq(partnerAppRegistrations.clientId, first.app.clientId));
+      expect(kept).toMatchObject({ developerUserId: developerId });
+      await register(developerId);
+      expect((await refusal(register(developerId))).reason).toBe('registration_limit_reached');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(1);
+      expect(await db.$count(partnerAppRegistrations, eq(partnerAppRegistrations.developerUserId, developerId))).toBe(
+        PARTNER_APP_REGISTRATIONS_PER_WINDOW + 5,
+      );
+    });
+
+    it('refuses a banned developer inside the registration transaction, whatever the caller checked', async () => {
+      const developerId = await createDeveloper();
+      await db.insert(partnerDeveloperBans).values({ userId: developerId, reason: 'Spam apps', bannedBy: 'admin' });
+      expect((await refusal(register(developerId))).reason).toBe('developer_banned');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      await db
+        .update(partnerDeveloperBans)
+        .set({ liftedAt: new Date(), liftedBy: 'admin', liftReason: 'Appeal upheld' })
+        .where(eq(partnerDeveloperBans.userId, developerId));
+      expect((await register(developerId)).app.clientId).toBeTruthy();
+    });
+
+    it('refuses a registration that waited on the developer lock while a ban committed', async () => {
+      const developerId = await createDeveloper();
+      const adminId = await createDeveloper();
+      await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+      const raw = postgres(getWorkerDatabaseUrl(), { max: 1, onnotice: () => {} });
+      let banWritten!: () => void;
+      const banHoldsLock = new Promise<void>((resolve) => {
+        banWritten = resolve;
+      });
+      let commitBan!: () => void;
+      const banMayCommit = new Promise<void>((resolve) => {
+        commitBan = resolve;
+      });
+      // The real ban, held open after its writes, still holding the developer's lock.
+      const holdingDatabase: PartnerModerationDatabase = {
+        transaction: (work, config) =>
+          db.transaction(async (transaction) => {
+            const result = await work(transaction);
+            banWritten();
+            await banMayCommit;
+            return result;
+          }, config),
+      };
+      try {
+        const ban = banPartnerDeveloper(holdingDatabase, {
+          developerUserId: developerId,
+          actorUserId: adminId,
+          reason: 'Spam apps',
+          apply: true,
+          keyring: TEST_CONFIGURATION.secrets,
+        });
+        await banHoldsLock;
+        const registering = register(developerId).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        // A barrier on what the database says: the registration waits on the developer lock.
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const [row] = await raw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`;
+          if (row.waiting >= 1) break;
+          if (Date.now() > deadline) throw new Error('The registration never waited on the developer lock');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        commitBan();
+        await ban;
+        const refused = await registering;
+        expect(refused).toBeInstanceOf(PartnerRegistrationError);
+        expect((refused as PartnerRegistrationError).reason).toBe('developer_banned');
+        expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      } finally {
+        commitBan();
+        await raw.end({ timeout: 5 });
+      }
     });
 
     it(`refuses more than ${PARTNER_REDIRECT_URIS_PER_APP} redirect URIs`, async () => {

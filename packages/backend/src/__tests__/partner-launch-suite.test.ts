@@ -24,10 +24,12 @@ import {
   users,
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
+import { communityRoles } from '@boardsesh/db/schema';
 import { insertCurrentStorePasswordIdentity } from '../auth/current-store/password-identity';
 import { db } from '../db/client';
 import { redisClientManager } from '../redis/client';
-import { revokePartnerUser, suspendPartnerApp, unsuspendPartnerApp } from '../scripts/partner-app-admin';
+import { suspendPartnerApp, unsuspendPartnerApp } from '../auth/partner/moderation';
+import { revokePartnerUser } from '../scripts/partner-app-admin';
 import { runPartnerOAuthSweep } from '../services/partner-oauth-sweep';
 import { logger } from '../utils/logger';
 import { startFakePosthogFlags, type FakePosthogFlags } from './helpers/fake-posthog-flags';
@@ -2627,11 +2629,16 @@ describe('partner OAuth on, in the real server', () => {
         const climber = await newClimber();
         const openScreen = await openAuthorize((await startAuthorization(app)).url, climber);
 
-        const dryRun = await suspendPartnerApp(db, { clientId: app.clientId, reason: 'Abuse report', apply: false });
+        // The acting admin: an account with the global admin role, as moderation requires.
+        const adminId = `admin-${randomUUID()}`;
+        await db.insert(users).values({ id: adminId, email: `${adminId}@example.invalid` });
+        await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+        const moderation = { clientId: app.clientId, actorUserId: adminId };
+        const dryRun = await suspendPartnerApp(db, { ...moderation, reason: 'Abuse report', apply: false });
         expect(dryRun.applied).toBe(false);
         expect((await callMe(app, connection.tokens.access_token)).status).toBe(200);
 
-        await suspendPartnerApp(db, { clientId: app.clientId, reason: 'Abuse report', apply: true });
+        await suspendPartnerApp(db, { ...moderation, reason: 'Abuse report', apply: true });
         expect(await callMe(app, connection.tokens.access_token)).toEqual({
           status: 401,
           body: { challenge: 'invalid_token' },
@@ -2650,7 +2657,7 @@ describe('partner OAuth on, in the real server', () => {
         // Suspension is not revocation.
         expect((await connectionRow(connection)).revokedAt).toBeNull();
 
-        await unsuspendPartnerApp(db, { clientId: app.clientId, apply: true });
+        await unsuspendPartnerApp(db, { ...moderation, reason: 'Report withdrawn', apply: true });
         await expectAlive(connection);
       },
       SUITE_DEADLINE_MS,

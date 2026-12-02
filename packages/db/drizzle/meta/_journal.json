@@ -2479,6 +2479,20 @@
       "when": 1795709980133,
       "tag": "0353_quantum_board_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796241397007,
+      "tag": "0354_partner_developer_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796241403159,
+      "tag": "0355_backfill_partner_app_registrations",
+      "breakpoints": true
     }
   ]
 }
