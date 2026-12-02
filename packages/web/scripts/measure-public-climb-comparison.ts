@@ -93,66 +93,69 @@ async function main() {
     name: string,
     environment: Record<string, string>,
   ) {
+    if (stopping) throw new Error('Comparison interrupted');
     const log = await open(join(dirname(output), `${name}.log`), 'a');
     try {
+      if (stopping) throw new Error('Comparison interrupted');
       const child = spawn(command, args, {
         cwd,
         env: { ...process.env, ...environment },
         detached: true,
         stdio: ['ignore', log.fd, log.fd],
       });
+      ownedProcesses.add(child);
       await new Promise<void>((resolve, reject) => {
         child.once('spawn', () => resolve());
-        child.once('error', reject);
+        child.once('error', (error) => {
+          if (!child.pid) ownedProcesses.delete(child);
+          reject(error);
+        });
       });
-      ownedProcesses.add(child);
+      if (stopping) throw new Error('Comparison interrupted');
       return child;
     } finally {
       await log.close();
     }
   }
   async function stopAll() {
-    const children = [...ownedProcesses];
     await Promise.all(
-      children.map(async (child) => {
-        if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
+      [...ownedProcesses].map(async (child) => {
+        if (!child.pid) {
           ownedProcesses.delete(child);
           return;
         }
-        let finish: () => void = () => {};
-        const exited = new Promise<void>((resolve) => {
-          finish = resolve;
-          child.once('exit', () => resolve());
-        });
-        try {
-          process.kill(-child.pid, 'SIGTERM');
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-          finish();
-        }
-        let killFailure: unknown;
-        const hardKill = setTimeout(() => {
+        const groupPid = -child.pid;
+        const groupExists = () => {
           try {
-            process.kill(-child.pid!, 'SIGKILL');
+            process.kill(groupPid, 0);
+            return true;
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') killFailure = error;
-            finish();
+            if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+            throw error;
           }
-        }, 10_000);
-        let deadline: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            exited,
-            new Promise<void>((_, reject) => {
-              deadline = setTimeout(() => reject(new Error('Owned runtime did not exit after SIGKILL')), 15_000);
-            }),
-          ]);
-          if (killFailure) throw killFailure;
-          ownedProcesses.delete(child);
-        } finally {
-          clearTimeout(hardKill);
-          clearTimeout(deadline);
+        };
+        const signal = (name: NodeJS.Signals) => {
+          try {
+            process.kill(groupPid, name);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+          }
+        };
+        // A wrapper leader can exit before its backend/Next descendants. Retain
+        // ownership until the detached process GROUP disappears, not just exit.
+        if (groupExists()) signal('SIGTERM');
+        const startedAt = Date.now();
+        let forced = false;
+        while (groupExists()) {
+          const elapsedMs = Date.now() - startedAt;
+          if (elapsedMs >= 15_000) throw new Error('Owned runtime process group survived SIGKILL');
+          if (!forced && elapsedMs >= 10_000) {
+            forced = true;
+            signal('SIGKILL');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
         }
+        ownedProcesses.delete(child);
       }),
     );
   }
