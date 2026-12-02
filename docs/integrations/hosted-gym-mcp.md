@@ -333,26 +333,44 @@ connections. Its own limits, per process:
   300 a minute.
 - Three timeouts or failed connections in a row from one site stop fetches
   there for five minutes. In `pilot` the count is per exact `client_id`, so
-  junk paths on `chatgpt.com` cannot stop the real client's fetches. A 5xx or
-  429 answer never counts. A `client_id` whose document validated in the last
-  day skips the stop and the global and per-domain budgets; there is at most one
-  fetch per `client_id` in flight anyway.
-- DNS asks for A and AAAA separately; one family failing does not fail a host
-  the other family answers for.
+  junk paths on `chatgpt.com` cannot stop the real client's fetches. Any HTTP
+  answer resets the count, and a 5xx or 429 never counts.
+- A `client_id` whose document validated in this process in the last day skips
+  the stop and the ordinary global and per-domain budgets, so junk on its site
+  cannot crowd out its refresh. It has caps of its own instead (8 such fetches at
+  once, 2 per domain) and loses the exemption as soon as one of its own fetches
+  times out or comes back invalid.
+- DNS asks for A and AAAA separately, each with its own 2-second deadline, so a
+  family that fails or hangs does not fail a host the other family answers for.
 
 When no fresh document comes back (a timeout, a 5xx, a full budget, a stopped
-site), the request still goes on to the provider, inside its permit. A client
-with a stored record keeps working from that record for up to seven days after
-its last good fetch, so a restart or an outage at the assistant does not cut off
-its climbers. A client with no stored record gets 503. Every use with a fresh
-document refreshes the record.
+site):
+
+- Authorize and consent answer 503. A stored record never runs the consent
+  screen or redirect URI checks again, so it must not issue codes or name a
+  client on the consent screen.
+- Token requests (refresh, code exchange) and revoke go on to the provider,
+  inside their permit. A client with a stored record keeps working from that
+  record for up to 24 hours after its last good fetch
+  (`oauth_mcp_client_policy.metadata_verified_at`), so a restart or a short
+  outage at the assistant does not cut off its climbers. Serving the record does
+  not restart that window; only a fetched document that passes every check
+  does. `@better-auth/cimd` on its own fails closed once its 60-minute default
+  freshness passes; 24 hours is our chosen tolerance for an outage at the
+  assistant's host.
+- A client with no stored record, a record older than 24 hours, or a record
+  marked invalid (below) gets 503. A disabled client gets 400 and a suspended
+  one 403, as with a fresh document.
 
 A document's `client_name` must pass the developer app-name rules (no
 Boardsesh or board brand, however disguised), and its `client_uri`,
 `policy_uri` and `tos_uri` may not point at boardsesh.com. A document that
-fails a check is refused with 400 and never served from a stored record; when
-the client had a stored record, that is logged at error level (see "Partner
-alerts" in [integration-platform.md](integration-platform.md#partner-alerts)).
+fails any check (including a 404 after the owner deletes it, or a dropped
+redirect URI) is refused with 400. For a stored client this also writes
+`metadata_invalid_at`, which ends the stored-record window until a document that
+passes clears it, so a later request whose fetch merely fails cannot bring the
+old record back. That is logged at error level (see "Partner alerts" in
+[integration-platform.md](integration-platform.md#partner-alerts)).
 The name rule refuses any name that contains a brand, so in `on` mode an
 assistant called "... Extension" is refused for containing "tension". The rule
 is shared with developer apps and is being reworked separately. The consent

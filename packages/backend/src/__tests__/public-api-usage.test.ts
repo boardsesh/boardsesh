@@ -243,6 +243,20 @@ describe('public API operational usage', () => {
     );
   });
 
+  it('never pages on callers over their own metadata fetch limit, however many', () => {
+    for (let minute = 0; minute < 3; minute += 1) {
+      for (let refusal = 0; refusal < 20; refusal += 1) recordPartnerBusyRefusal('oauth', 'metadata_rate_limited');
+      flushPublicApiUsage();
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledTimes(3);
+    expect(warning).toHaveBeenLastCalledWith(
+      '[public-api-usage] partner requests refused while busy',
+      expect.objectContaining({ route_family: 'oauth', metadata_rate_limited: 20, busy_minutes_of_last_10: 0 }),
+    );
+  });
+
   it('pages on busy refusals in 3 of the last 10 minutes, and forgets older minutes', () => {
     for (let minute = 0; minute < 3; minute += 1) {
       recordPartnerBusyRefusal('api', 'lock_timeout');

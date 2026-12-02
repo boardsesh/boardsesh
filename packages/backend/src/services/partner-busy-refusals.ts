@@ -7,8 +7,9 @@
 
 /**
  * What a partner request was refused for, other than its own limits.
- * - `metadata_unavailable`: 503, no fresh client metadata document and no stored client to fall back on.
- * - `metadata_rate_limited`: 429, the caller's address already had a metadata fetch in flight, or 30 this minute.
+ * - `metadata_unavailable`: 503, no fresh client metadata document and no stored record it may use.
+ * - `metadata_rate_limited`: 429, the caller's address already had a metadata fetch in flight, or 30 this
+ *   minute. Counted and logged at warn only: anyone can cause it, so it never pages.
  */
 export type PartnerBusyReason =
   | 'lock_timeout'

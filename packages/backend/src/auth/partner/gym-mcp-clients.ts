@@ -32,13 +32,19 @@ const MAX_METADATA_CACHE_AGE_MS = 5 * 60_000;
 const MAX_METADATA_CACHE_ENTRIES = 256;
 const MAX_OUTSTANDING_NETWORK_PREPARATIONS = 16;
 /**
- * A stored metadata client whose document cannot be fetched right now keeps
- * working from its stored record for this long after its last good fetch.
- * Every use refreshes that record, so only a long outage reaches the limit.
+ * While its document cannot be fetched, a stored metadata client may still
+ * refresh and revoke tokens from its record for this long after its last good
+ * fetch (`oauth_mcp_client_policy.metadata_verified_at`). Authorize and consent
+ * always need a fresh document. `@better-auth/cimd` alone fails closed once its
+ * 60-minute default freshness passes; 24 hours is our chosen tolerance for an
+ * outage at the assistant's host.
  */
-export const GYM_MCP_STALE_METADATA_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+export const GYM_MCP_STALE_METADATA_MAX_AGE_MS = 24 * 60 * 60_000;
 const SITE_REFUSAL_LOG_INTERVAL_MS = 60_000;
 const INVALID_KNOWN_CLIENT_LOG_INTERVAL_MS = 60 * 60_000;
+const INVALID_KNOWN_CLIENTS_LOG_INTERVAL_MS = 60_000;
+/** The only routes a stored record may serve: refreshing, redeeming and revoking tokens. */
+const STORED_RECORD_ROUTE = /\/oauth2\/(?:token|revoke)$/;
 
 /**
  * Limits on fetching, all per process. A "site" is a registrable domain
@@ -61,6 +67,8 @@ export interface GymMcpMetadataFetchLimits {
   maxUnreachableSites: number;
   knownGoodMs: number;
   maxKnownGoodClients: number;
+  knownGoodConcurrent: number;
+  knownGoodConcurrentPerSite: number;
 }
 
 export const GYM_MCP_METADATA_FETCH_LIMITS: GymMcpMetadataFetchLimits = {
@@ -83,11 +91,19 @@ export const GYM_MCP_METADATA_FETCH_LIMITS: GymMcpMetadataFetchLimits = {
   maxUnreachableSites: 1024,
   /**
    * A client id whose document validated this recently in this process skips
-   * the site refusal and the global and per-site budgets. After a restart a
-   * stored client gets the same outcome from the stale fallback in `resolve`.
+   * the site refusal and the global and per-site budgets, until one of its own
+   * fetches times out or comes back invalid. After a restart a stored client
+   * gets a similar outcome on token routes from the stored record in `resolve`.
    */
   knownGoodMs: 24 * 60 * 60_000,
   maxKnownGoodClients: 1024,
+  /**
+   * Known-good fetches have caps of their own, so ids an attacker got
+   * validated and then hangs cannot hold every outstanding fetch. Past them a
+   * known-good fetch takes the ordinary slots like any other.
+   */
+  knownGoodConcurrent: 8,
+  knownGoodConcurrentPerSite: 2,
 };
 
 class InvalidGymMcpMetadata extends Error {}
@@ -103,10 +119,11 @@ export type GymMcpMetadataCheck =
   | 'consent_screen';
 
 /**
- * No fresh document. The OAuth operation, inside its permit, falls back to the
- * stored client when there is one: a stored client whose document could not be
- * fetched keeps working from its record; one whose document is now invalid is
- * refused, and that is logged.
+ * No fresh document. The OAuth operation, inside its permit, decides with the
+ * stored client: on a token route, one whose document could not be fetched
+ * keeps working from its record for up to 24 hours; one whose document is now
+ * invalid is refused, marked, and logged. Authorize and consent never get this
+ * far without a fresh document unless it was invalid.
  */
 export type GymMcpUnverifiedMetadata =
   | { kind: 'unverified'; clientId: string; reason: 'invalid'; failedCheck: GymMcpMetadataCheck }
@@ -410,6 +427,9 @@ export function createGymMcpClientDiscovery(
   let lastSiteRefusalLogAt: number | undefined;
   let siteRefusalsNotLogged = 0;
   const lastInvalidKnownClientLogAt = new Map<string, number>();
+  let lastInvalidKnownClientsLogAt: number | undefined;
+  let knownGoodRunning = 0;
+  const knownGoodRunningBySite = new Map<string, number>();
 
   const validatedFetch: ClientMetadataResourceFetch = async (input) => {
     const requestedUrl = input instanceof Request ? input.url : String(input);
@@ -438,8 +458,15 @@ export function createGymMcpClientDiscovery(
     },
   });
 
-  /** The server-owned policy every gym MCP client gets, fresh or stored. */
-  async function withGymPolicy(clientId: string, client: SchemaClient<Scope[]>): Promise<SchemaClient<Scope[]>> {
+  /**
+   * The server-owned policy every gym MCP client gets, fresh or stored. A
+   * fresh document also records the good fetch and clears any invalid mark.
+   */
+  async function withGymPolicy(
+    clientId: string,
+    client: SchemaClient<Scope[]>,
+    { freshDocument }: { freshDocument: boolean },
+  ): Promise<SchemaClient<Scope[]>> {
     if (client.tokenEndpointAuthMethod !== 'none' || client.jwks || client.jwksUri) {
       throw new APIError('BAD_REQUEST', {
         error: 'invalid_client',
@@ -452,7 +479,18 @@ export function createGymMcpClientDiscovery(
       .where(eq(oauthClient.clientId, clientId));
     // This is part of the same transaction as client creation. The CIMD
     // callback is best-effort, so it cannot establish required policy.
-    await databaseHandle.insert(oauthMcpClientPolicy).values({ clientId }).onConflictDoNothing();
+    if (freshDocument) {
+      const verifiedAt = new Date();
+      await databaseHandle
+        .insert(oauthMcpClientPolicy)
+        .values({ clientId, metadataVerifiedAt: verifiedAt })
+        .onConflictDoUpdate({
+          target: oauthMcpClientPolicy.clientId,
+          set: { metadataVerifiedAt: verifiedAt, metadataInvalidAt: null },
+        });
+    } else {
+      await databaseHandle.insert(oauthMcpClientPolicy).values({ clientId }).onConflictDoNothing();
+    }
     const [policy] = await databaseHandle
       .select()
       .from(oauthMcpClientPolicy)
@@ -470,13 +508,19 @@ export function createGymMcpClientDiscovery(
 
   /**
    * A stored client's document now fails a check: every refresh for it gets 400
-   * and its climbers will be disconnected by their assistant. Once an hour per
-   * client id, error level.
+   * and its climbers will be disconnected by their assistant. Error level, at
+   * most once an hour per client id and once a minute in all.
    */
   function reportInvalidKnownClient(clientId: string, failedCheck: GymMcpMetadataCheck) {
     const now = Date.now();
     const lastAt = lastInvalidKnownClientLogAt.get(clientId);
     if (lastAt !== undefined && now - lastAt < INVALID_KNOWN_CLIENT_LOG_INTERVAL_MS) return;
+    if (
+      lastInvalidKnownClientsLogAt !== undefined &&
+      now - lastInvalidKnownClientsLogAt < INVALID_KNOWN_CLIENTS_LOG_INTERVAL_MS
+    )
+      return;
+    lastInvalidKnownClientsLogAt = now;
     setBounded(lastInvalidKnownClientLogAt, clientId, now, limits.maxKnownGoodClients);
     logger.error("[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks", {
       clientId,
@@ -485,10 +529,18 @@ export function createGymMcpClientDiscovery(
     });
   }
 
+  const invalidClientError = () =>
+    new APIError('BAD_REQUEST', {
+      error: 'invalid_client',
+      error_description: 'The assistant client identity could not be verified.',
+    });
+
   /**
-   * No fresh document for this request. A stored client whose document could
-   * not be fetched keeps working from its record (stale if error) for up to
-   * seven days after its last good fetch; anything else is refused.
+   * No fresh document for this request, which is a token route unless the
+   * document was invalid. An invalid document refuses the request and ends
+   * the stored record's window until a document passes again. A document that
+   * could not be fetched lets a stored client refresh and revoke from its
+   * record for up to 24 hours after its last good fetch; anything else is 503.
    */
   async function resolveUnverified(
     clientId: string,
@@ -497,24 +549,39 @@ export function createGymMcpClientDiscovery(
   ): Promise<SchemaClient<Scope[]>> {
     const stored = existing?.clientDiscoveryId === 'cimd' ? existing : null;
     if (snapshot.reason === 'invalid') {
-      if (stored) reportInvalidKnownClient(clientId, snapshot.failedCheck);
-      throw new APIError('BAD_REQUEST', {
-        error: 'invalid_client',
-        error_description: 'The assistant client identity could not be verified.',
-      });
+      if (stored) {
+        // Committed with the 400: an owner who deletes the document or drops a
+        // redirect URI must not have the old record brought back by a later
+        // request whose fetch merely fails.
+        await databaseHandle
+          .update(oauthMcpClientPolicy)
+          .set({ metadataInvalidAt: new Date() })
+          .where(eq(oauthMcpClientPolicy.clientId, clientId));
+        reportInvalidKnownClient(clientId, snapshot.failedCheck);
+      }
+      throw invalidClientError();
     }
-    const lastGoodAt = stored?.updatedAt ?? stored?.createdAt;
+    if (stored?.disabled) throw invalidClientError();
+    const [policy] = stored
+      ? await databaseHandle
+          .select({
+            verifiedAt: oauthMcpClientPolicy.metadataVerifiedAt,
+            invalidAt: oauthMcpClientPolicy.metadataInvalidAt,
+          })
+          .from(oauthMcpClientPolicy)
+          .where(eq(oauthMcpClientPolicy.clientId, clientId))
+      : [];
     if (
       !stored ||
-      stored.disabled ||
-      !lastGoodAt ||
-      Date.now() - new Date(lastGoodAt).getTime() > GYM_MCP_STALE_METADATA_MAX_AGE_MS
+      !policy?.verifiedAt ||
+      policy.invalidAt ||
+      Date.now() - policy.verifiedAt.getTime() > GYM_MCP_STALE_METADATA_MAX_AGE_MS
     ) {
       recordPartnerBusyRefusal('oauth', 'metadata_unavailable');
       // Rolled back and answered as is: nothing was written for this request.
       throw new PartnerRefusal(unavailableClient(snapshot.retryAfterSeconds));
     }
-    return withGymPolicy(clientId, stored);
+    return withGymPolicy(clientId, stored, { freshDocument: false });
   }
 
   const discovery: ClientDiscovery = {
@@ -540,7 +607,7 @@ export function createGymMcpClientDiscovery(
       const discoveryContext = { ...context, context: { ...context.context, getPlugin } };
       const client = await cimd.resolve(discoveryContext, clientId, existing);
       if (!client) return null;
-      return withGymPolicy(clientId, client);
+      return withGymPolicy(clientId, client, { freshDocument: true });
     },
   };
 
@@ -695,11 +762,14 @@ export function createGymMcpClientDiscovery(
     const settledAt = Date.now();
     const key = refusalKey(clientId, site);
     if (outcome.kind === 'unreachable') {
+      // A known-good id that starts timing out goes back to the ordinary limits.
+      knownGoodClients.delete(clientId);
       recordUnreachable(key, settledAt);
       return;
     }
     // Any answer at all, even a 404 or a 503, shows the site is reachable.
     if (outcome.kind !== 'busy') unreachableStreaks.delete(key);
+    if (outcome.kind === 'invalid') knownGoodClients.delete(clientId);
     if (outcome.kind === 'document') {
       setBounded(knownGoodClients, clientId, settledAt + limits.knownGoodMs, limits.maxKnownGoodClients);
       if (outcome.lifetimeMs > 0) {
@@ -715,14 +785,29 @@ export function createGymMcpClientDiscovery(
 
   /**
    * Waits for a fetch slot, re-checks the site, then fetches. A known-good
-   * client id skips the slot and the global and per-site budgets: there is at
-   * most one fetch per client id in flight, and junk on the same site must
-   * not crowd out the real client's refresh.
+   * client id skips the ordinary slot and the global and per-site budgets, so
+   * junk on the same site cannot crowd out the real client's refresh. It has
+   * caps of its own instead (8 at once, 2 per site), and there is at most one
+   * fetch per client id in flight anyway.
    */
   async function fetchWithSlot(clientId: string, site: string, requester: string | undefined): Promise<FetchOutcome> {
-    if (isKnownGood(clientId, Date.now())) {
+    if (
+      isKnownGood(clientId, Date.now()) &&
+      knownGoodRunning < limits.knownGoodConcurrent &&
+      (knownGoodRunningBySite.get(site) ?? 0) < limits.knownGoodConcurrentPerSite
+    ) {
       fetchStarts.push({ site, requester, timestamp: Date.now() });
-      const outcome = await fetchOnce(clientId);
+      knownGoodRunning += 1;
+      knownGoodRunningBySite.set(site, (knownGoodRunningBySite.get(site) ?? 0) + 1);
+      let outcome: FetchOutcome;
+      try {
+        outcome = await fetchOnce(clientId);
+      } finally {
+        knownGoodRunning -= 1;
+        const remaining = (knownGoodRunningBySite.get(site) ?? 1) - 1;
+        if (remaining <= 0) knownGoodRunningBySite.delete(site);
+        else knownGoodRunningBySite.set(site, remaining);
+      }
       rememberOutcome(clientId, site, outcome);
       return outcome;
     }
@@ -756,7 +841,28 @@ export function createGymMcpClientDiscovery(
     }
   }
 
-  function toPreparation(clientId: string, site: string, outcome: FetchOutcome): GymMcpMetadataPreparation {
+  /**
+   * No document could be fetched. Token routes go on to try the stored record;
+   * authorize and consent need a fresh document, so they get 503 here, before
+   * any permit: a stored record never runs the consent-screen or redirect
+   * checks again, so it must not issue new codes or show a name on consent.
+   */
+  function withoutDocument(
+    clientId: string,
+    retryAfterSeconds: number,
+    storedRecordAllowed: boolean,
+  ): GymMcpMetadataPreparation {
+    if (storedRecordAllowed) return { kind: 'unverified', clientId, reason: 'unavailable', retryAfterSeconds };
+    recordPartnerBusyRefusal('oauth', 'metadata_unavailable');
+    return refused(unavailableClient(retryAfterSeconds));
+  }
+
+  function toPreparation(
+    clientId: string,
+    site: string,
+    outcome: FetchOutcome,
+    storedRecordAllowed: boolean,
+  ): GymMcpMetadataPreparation {
     switch (outcome.kind) {
       case 'document':
         return { kind: 'prepared', clientId, document: outcome.document };
@@ -766,12 +872,7 @@ export function createGymMcpClientDiscovery(
       case 'unavailable':
       case 'busy': {
         const refusedMs = refusedFor(refusalKey(clientId, site), clientId, Date.now());
-        return {
-          kind: 'unverified',
-          clientId,
-          reason: 'unavailable',
-          retryAfterSeconds: Math.max(2, Math.ceil(refusedMs / 1000)),
-        };
+        return withoutDocument(clientId, Math.max(2, Math.ceil(refusedMs / 1000)), storedRecordAllowed);
       }
     }
   }
@@ -794,16 +895,15 @@ export function createGymMcpClientDiscovery(
     }
     documents.delete(clientId);
     const site = siteOf(clientId);
+    const storedRecordAllowed = STORED_RECORD_ROUTE.test(new URL(request.url).pathname);
 
     const pending = inflight.get(clientId);
-    if (pending) return toPreparation(clientId, site, await pending);
+    if (pending) return toPreparation(clientId, site, await pending, storedRecordAllowed);
 
-    // A refused site is not fetched. The request still goes on, to be served
-    // from the stored client if there is one, or refused inside its permit.
+    // A refused site is not fetched. A token request still goes on, to be
+    // served from the stored client if there is one, or refused in its permit.
     const refusedMs = refusedFor(refusalKey(clientId, site), clientId, now);
-    if (refusedMs > 0) {
-      return { kind: 'unverified', clientId, reason: 'unavailable', retryAfterSeconds: Math.ceil(refusedMs / 1000) };
-    }
+    if (refusedMs > 0) return withoutDocument(clientId, Math.ceil(refusedMs / 1000), storedRecordAllowed);
     if (requester !== undefined) {
       pruneFetchStarts(now);
       if ((activeRequesters.get(requester) ?? 0) >= limits.concurrentPerRequester) {
@@ -823,7 +923,7 @@ export function createGymMcpClientDiscovery(
       releaseRequesterPlace();
     });
     inflight.set(clientId, flight);
-    return toPreparation(clientId, site, await flight);
+    return toPreparation(clientId, site, await flight, storedRecordAllowed);
   }
 
   async function runPrepared(preparation: GymMcpMetadataPreparation, work: () => Promise<Response>): Promise<Response> {

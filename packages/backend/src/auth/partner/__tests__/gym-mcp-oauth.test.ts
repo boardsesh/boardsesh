@@ -621,6 +621,10 @@ describe('hosted gym OAuth boundaries', () => {
   }, 30_000);
 
   describe('when the metadata document cannot be used', () => {
+    const socketHangUp: ClientMetadataResourceFetch = async () => {
+      throw new Error('socket hang up');
+    };
+
     /** A runtime of its own stands in for a freshly started process: nothing in memory knows the client. */
     async function freshProcess(fetchMetadata: ClientMetadataResourceFetch) {
       const freshRuntime = await createPartnerAuthorityRuntime(
@@ -636,40 +640,112 @@ describe('hosted gym OAuth boundaries', () => {
       return { handler: (request: Request) => freshRuntime.handleRequest(request) };
     }
 
-    it('keeps refreshing a stored client from its record when the first fetch after a restart fails', async () => {
-      const { client, issued } = await issueGymTokens();
-      const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(async () => {
-        throw new Error('socket hang up');
-      });
-      const refreshed = await environment.refresh(client, issued.refresh_token!, await freshProcess(fetchMetadata));
-      expect(refreshed.response.status, JSON.stringify(refreshed.body)).toBe(200);
-      expect(refreshed.body.access_token).toEqual(expect.any(String));
-      expect(fetchMetadata).toHaveBeenCalledOnce();
-    });
+    async function storedPolicy() {
+      const [policy] = await db.select().from(oauthMcpClientPolicy).where(eq(oauthMcpClientPolicy.clientId, CLIENT_ID));
+      return policy;
+    }
 
-    it('answers 503 for a client nobody stored, and stores nothing', async () => {
-      const unknownClientId = `https://assistant-${randomUUID()}.example/client.json`;
-      const target = await freshProcess(async () => new Response(null, { status: 503 }));
+    function authorizeRequest(clientId: string, redirectUri: string): Request {
       const query = new URLSearchParams({
-        client_id: unknownClientId,
-        redirect_uri: `${new URL(unknownClientId).origin}/callback`,
+        client_id: clientId,
+        redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'gyms:read',
         resource: GYM_MCP_RESOURCE,
         code_challenge: 'a'.repeat(43),
         code_challenge_method: 'S256',
       });
-      const response = await target.handler(new Request(`${TEST_CONFIGURATION.issuer}/oauth2/authorize?${query}`));
+      return new Request(`${TEST_CONFIGURATION.issuer}/oauth2/authorize?${query}`);
+    }
+
+    it('records each good fetch, and keeps refreshing a stored client from its record after a restart', async () => {
+      const { client, issued } = await issueGymTokens();
+      const verifiedAt = (await storedPolicy()).metadataVerifiedAt;
+      expect(verifiedAt).toBeInstanceOf(Date);
+      expect((await storedPolicy()).metadataInvalidAt).toBeNull();
+
+      const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(socketHangUp);
+      const refreshed = await environment.refresh(client, issued.refresh_token!, await freshProcess(fetchMetadata));
+      expect(refreshed.response.status, JSON.stringify(refreshed.body)).toBe(200);
+      expect(refreshed.body.access_token).toEqual(expect.any(String));
+      expect(fetchMetadata).toHaveBeenCalledOnce();
+      // Serving the stored record is not a good fetch: the window does not restart.
+      expect((await storedPolicy()).metadataVerifiedAt).toEqual(verifiedAt);
+    });
+
+    it.each([
+      { ageMs: 24 * 60 * 60_000 - 60_000, status: 200 },
+      { ageMs: 24 * 60 * 60_000 + 60_000, status: 503 },
+    ])('serves the stored record only within 24 hours of the last good fetch: $ageMs ms', async ({ ageMs, status }) => {
+      const { client, issued } = await issueGymTokens();
+      await db
+        .update(oauthMcpClientPolicy)
+        .set({ metadataVerifiedAt: new Date(Date.now() - ageMs) })
+        .where(eq(oauthMcpClientPolicy.clientId, CLIENT_ID));
+      const refreshed = await environment.refresh(client, issued.refresh_token!, await freshProcess(socketHangUp));
+      expect(refreshed.response.status, JSON.stringify(refreshed.body)).toBe(status);
+    });
+
+    it('never lets authorize use the stored record, while a token refresh can', async () => {
+      const { client, issued } = await issueGymTokens();
+      const target = await freshProcess(socketHangUp);
+      const authorized = await target.handler(authorizeRequest(CLIENT_ID, REDIRECT_URI));
+      expect(authorized.status).toBe(503);
+      expect(await authorized.json()).toMatchObject({ error: 'temporarily_unavailable' });
+      const refreshed = await environment.refresh(client, issued.refresh_token!, target);
+      expect(refreshed.response.status, JSON.stringify(refreshed.body)).toBe(200);
+    });
+
+    it('refuses a disabled stored client with 400 and a suspended one with 403', async () => {
+      const { client, issued } = await issueGymTokens();
+      try {
+        await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, CLIENT_ID));
+        const disabled = await environment.refresh(client, issued.refresh_token!, await freshProcess(socketHangUp));
+        expect(disabled.response.status).toBe(400);
+        expect(disabled.body.error).toBe('invalid_client');
+
+        await db.update(oauthClient).set({ disabled: false }).where(eq(oauthClient.clientId, CLIENT_ID));
+        await db
+          .update(oauthMcpClientPolicy)
+          .set({ suspendedAt: new Date() })
+          .where(eq(oauthMcpClientPolicy.clientId, CLIENT_ID));
+        const suspended = await environment.refresh(client, issued.refresh_token!, await freshProcess(socketHangUp));
+        expect(suspended.response.status).toBe(403);
+      } finally {
+        await db.update(oauthClient).set({ disabled: false }).where(eq(oauthClient.clientId, CLIENT_ID));
+        await db
+          .update(oauthMcpClientPolicy)
+          .set({ suspendedAt: null })
+          .where(eq(oauthMcpClientPolicy.clientId, CLIENT_ID));
+      }
+    });
+
+    it('answers 503 for a client nobody stored, and stores nothing', async () => {
+      const unknownClientId = `https://assistant-${randomUUID()}.example/client.json`;
+      const target = await freshProcess(async () => new Response(null, { status: 503 }));
+      const response = await target.handler(
+        authorizeRequest(unknownClientId, `${new URL(unknownClientId).origin}/callback`),
+      );
       expect(response.status).toBe(503);
       expect(await response.json()).toMatchObject({ error: 'temporarily_unavailable' });
       expect(await db.select().from(oauthClient).where(eq(oauthClient.clientId, unknownClientId))).toHaveLength(0);
     });
 
-    it('refuses a stored client whose document now fails its checks, and says so at error level', async () => {
+    it('answers 400 for a client nobody stored whose document is invalid, and stores nothing', async () => {
+      const unknownClientId = `https://assistant-${randomUUID()}.example/client.json`;
+      const target = await freshProcess(async () => new Response('not found', { status: 404 }));
+      const response = await target.handler(
+        authorizeRequest(unknownClientId, `${new URL(unknownClientId).origin}/callback`),
+      );
+      expect(response.status).toBe(400);
+      expect(await db.select().from(oauthClient).where(eq(oauthClient.clientId, unknownClientId))).toHaveLength(0);
+    });
+
+    it('refuses a stored client whose document now fails its checks, says so, and ends the stored-record window', async () => {
       const { client, issued } = await issueGymTokens();
       const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
       try {
-        const target = await freshProcess(async () =>
+        const renamed = await freshProcess(async () =>
           Response.json({
             client_id: CLIENT_ID,
             client_name: 'Boardsesh Gym Assistant',
@@ -677,16 +753,24 @@ describe('hosted gym OAuth boundaries', () => {
             token_endpoint_auth_method: 'none',
           }),
         );
-        const refused = await environment.refresh(client, issued.refresh_token!, target);
+        const refused = await environment.refresh(client, issued.refresh_token!, renamed);
         expect(refused.response.status).toBe(400);
         expect(refused.body.error).toBe('invalid_client');
         expect(errorLine).toHaveBeenCalledWith(
           "[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks",
           expect.objectContaining({ clientId: CLIENT_ID, failedCheck: 'consent_screen', error: expect.any(Error) }),
         );
+        expect((await storedPolicy()).metadataInvalidAt).toBeInstanceOf(Date);
+
+        // The document was invalid; a fetch that now merely fails must not bring the old record back.
+        const afterwards = await environment.refresh(client, issued.refresh_token!, await freshProcess(socketHangUp));
+        expect(afterwards.response.status).toBe(503);
       } finally {
         errorLine.mockRestore();
       }
+      // The next document that passes clears the mark.
+      await issueGymTokens();
+      expect((await storedPolicy()).metadataInvalidAt).toBeNull();
     });
   });
 });
