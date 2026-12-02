@@ -668,6 +668,7 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "active": "Activa",
+    "boardseshApp": "App de Boardsesh",
     "suspended": "Suspendida",
     "banned": "Desarrollador vetado",
     "reason": "Motivo: {{reason}}",
@@ -679,6 +680,7 @@
     "banAction": "Vetar desarrollador",
     "unbanAction": "Levantar veto",
     "unsuspendNeedsUnban": "Levanta el veto al desarrollador antes de reactivar esta app.",
+    "signInAgainBody": "Para suspender una app o vetar a un desarrollador necesitas haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más con tu sesión puede hacerlo.",
     "moderation": {
       "suspend": {
         "title": "¿Suspender {{name}}?",
@@ -709,6 +711,8 @@
         "done": "{{name}} puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas."
       },
       "reason": "Motivo",
+      "confirmName": "Escribe {{name}} para confirmar",
+      "confirmNameHelp": "Es una de las apps propias de Boardsesh. Suspenderla la detiene para todos los escaladores que la usan.",
       "message": "Mensaje para el desarrollador (opcional)",
       "messageHelp": "Se añade al correo. El motivo no se envía por correo.",
       "cancel": "Cancelar",
@@ -717,11 +721,14 @@
         "notFound": "Esa app o cuenta ya no existe. Recarga la página.",
         "invalid": "Revisa el motivo: de 1 a 500 caracteres. El mensaje puede tener hasta 1000.",
         "generic": "No se ha podido guardar. Inténtalo de nuevo.",
-        "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app."
+        "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app.",
+        "rateLimited": "Demasiados cambios seguidos. Espera un minuto y vuelve a intentarlo.",
+        "targetIsAdmin": "No se puede vetar a un administrador. Quítale primero el rol de administrador."
       }
     },
     "history": {
       "title": "Historial de moderación",
+      "titleFor": "Historial de moderación de {{name}}",
       "loading": "Cargando historial",
       "loadError": "No se ha podido cargar el historial.",
       "empty": "Todavía no hay suspensiones, vetos ni cambios de límites.",

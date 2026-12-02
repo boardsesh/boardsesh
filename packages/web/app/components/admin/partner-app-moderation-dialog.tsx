@@ -29,6 +29,8 @@ interface PartnerModerationDialogProps {
   action: PartnerModerationAction;
   /** The app's name for suspend and unsuspend, the developer's for ban and unban. */
   subject: string;
+  /** When set, the admin types exactly this (one of Boardsesh's own apps) before confirming. */
+  confirmName?: string;
   onCancel: () => void;
   /** Resolves once the change is saved; a rejection keeps the dialog open with an error. */
   onConfirm: (input: PartnerModerationInput) => Promise<void>;
@@ -93,6 +95,7 @@ function useCopy(action: PartnerModerationAction, subject: string) {
 export default function PartnerModerationDialog({
   action,
   subject,
+  confirmName,
   onCancel,
   onConfirm,
 }: PartnerModerationDialogProps) {
@@ -100,12 +103,15 @@ export default function PartnerModerationDialog({
   const copy = useCopy(action, subject);
   const [reason, setReason] = useState('');
   const [developerMessage, setDeveloperMessage] = useState('');
+  const [typedName, setTypedName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmedReason = reason.trim();
+  const nameConfirmed = confirmName === undefined || typedName.trim() === confirmName;
+  const ready = trimmedReason.length > 0 && nameConfirmed;
 
   const confirm = async () => {
-    if (!trimmedReason || saving) return;
+    if (!ready || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -118,11 +124,15 @@ export default function PartnerModerationDialog({
       setError(
         reason === 'DEVELOPER_BANNED'
           ? t('partnerApps.moderation.errors.developerBanned')
-          : code === 'NOT_FOUND'
-            ? t('partnerApps.moderation.errors.notFound')
-            : code === 'BAD_USER_INPUT'
-              ? t('partnerApps.moderation.errors.invalid')
-              : t('partnerApps.moderation.errors.generic'),
+          : reason === 'TARGET_IS_ADMIN'
+            ? t('partnerApps.moderation.errors.targetIsAdmin')
+            : code === 'RATE_LIMITED'
+              ? t('partnerApps.moderation.errors.rateLimited')
+              : code === 'NOT_FOUND'
+                ? t('partnerApps.moderation.errors.notFound')
+                : code === 'BAD_USER_INPUT'
+                  ? t('partnerApps.moderation.errors.invalid')
+                  : t('partnerApps.moderation.errors.generic'),
       );
       setSaving(false);
     }
@@ -152,8 +162,22 @@ export default function PartnerModerationDialog({
             multiline
             minRows={2}
             disabled={saving}
+            autoFocus
             slotProps={{ htmlInput: { maxLength: MODERATION_REASON_MAX_LENGTH } }}
           />
+          {confirmName !== undefined && (
+            <TextField
+              label={t('partnerApps.moderation.confirmName', { name: confirmName })}
+              value={typedName}
+              onChange={(event) => setTypedName(event.target.value)}
+              helperText={t('partnerApps.moderation.confirmNameHelp')}
+              error={typedName.length > 0 && !nameConfirmed}
+              required
+              fullWidth
+              disabled={saving}
+              slotProps={{ htmlInput: { autoComplete: 'off', spellCheck: false } }}
+            />
+          )}
           {copy.emails && (
             <TextField
               label={t('partnerApps.moderation.message')}
@@ -177,7 +201,7 @@ export default function PartnerModerationDialog({
         <Button
           variant="contained"
           color={copy.destructive ? 'error' : 'primary'}
-          disabled={!trimmedReason || saving}
+          disabled={!ready || saving}
           onClick={() => void confirm()}
         >
           {copy.confirm}

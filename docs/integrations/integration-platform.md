@@ -1779,6 +1779,15 @@ under each app, a Moderation history section that loads on opening: its
 suspensions, its limit changes and its developer's bans, newest first, with the
 admin's name and reason.
 
+An app whose owner holds the global admin role is one of Boardsesh's own (the
+local training MCP app is registered by an admin through the ordinary console).
+The directory marks it with `ownerIsAdmin`, a yes or no and never the roles; the
+page shows a Boardsesh app chip, offers no Ban on it, and asks the admin to type
+the app's name before suspending it. The server refuses to ban the acting admin
+or any global admin (`FORBIDDEN` with `TARGET_IS_ADMIN`, from
+`banPartnerDeveloper`, the command line included): revoke the role first if such
+an account really must be banned.
+
 The page calls four GraphQL mutations, `suspendPartnerApp`,
 `unsuspendPartnerApp`, `banPartnerDeveloper` and `unbanPartnerDeveloper`
 (`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`), and the query
@@ -1786,27 +1795,55 @@ The page calls four GraphQL mutations, `suspendPartnerApp`,
 `apply` on and the signed-in admin as the actor, so it writes the same rows as
 the command line. Access is the cap mutation's: `requireAdmin` with no board, so
 a global admin only, rate limited per admin (20 a minute for suspend and
-unsuspend, 10 for ban and unban). No admin operation asks for a recent sign-in,
-so these do not either; the service checks the actor's global admin role again
-inside its transaction. A refusal keeps its reason: `NOT_FOUND` with
-`APP_NOT_FOUND` or `ACCOUNT_NOT_FOUND`, `BAD_USER_INPUT` with `INVALID_INPUT`,
-`CONFLICT` with `DEVELOPER_BANNED` (unsuspend while the owner is banned; the page
-greys out Unsuspend app and says to unban first), `FORBIDDEN` with
-`ACTOR_NOT_ADMIN`, `SERVICE_UNAVAILABLE` with `KEYRING_UNAVAILABLE` (a ban on a
+unsuspend, 10 for ban and unban); the service checks the actor's global admin
+role again inside its transaction.
+
+Suspend and ban, the two that take something away, also need the admin's own
+www sign-in from the last five minutes, after their last password change:
+`requireRecentSignIn` (`auth/partner/developer-change.ts`), the rule the
+developer console applies to redirect URI changes, new secrets and deletions.
+The sign-in comes from `ConnectionContext.webSignIn`, which only HTTP
+authentication with a www session sets, so a native app token and a WebSocket
+call are refused for these two. The refusal is the console's: `FORBIDDEN` with
+`RECENT_SIGN_IN_REQUIRED` and `maxAgeSeconds`, and the page opens the console's
+Sign in again dialog, which signs out, signs in and comes back to
+`/admin/partner-apps`. Unsuspend and unban do not ask, so putting things back
+stays quick from any admin session.
+
+A refusal keeps its reason: `NOT_FOUND` with `APP_NOT_FOUND` or
+`ACCOUNT_NOT_FOUND`, `BAD_USER_INPUT` with `INVALID_INPUT`, `CONFLICT` with
+`DEVELOPER_BANNED` (unsuspend while the owner is banned; the page greys out
+Unsuspend app and says to unban first), `FORBIDDEN` with `ACTOR_NOT_ADMIN` or
+`TARGET_IS_ADMIN`, `SERVICE_UNAVAILABLE` with `KEYRING_UNAVAILABLE` (a ban on a
 backend without `PARTNER_OAUTH_SECRETS`), and `SERVICE_UNAVAILABLE` with no
 reason when the 5 s lock or 30 s statement timeout runs out.
+
+`suspendPartnerApp` takes any `oauth_client` id, not only the apps the page
+lists. A client the directory does not list, such as a client-metadata
+registration from the hosted gym tools (no owner, no policy row), is suspended
+the same way (`disabled`, an audit row with no owner) and the result's `app` is
+null; `unsuspendPartnerApp` brings it back. That is the admin kill switch for
+such a client: call the mutation with its client id from an admin session, or
+use the command line's `suspend`. It has no owner, so no email goes out and no
+ban can reach it.
 
 Suspend, unsuspend and a new ban email the developer
 (`sendPartnerModerationEmail` in `email/partner-app-emails.ts`), once committed
 and only at a verified address (`email_verified`, or a developer email proof for
 the same address). The email says what happened and when, names the app and its
 client ID (a ban lists every app it suspended), and points at
-support@boardsesh.com. The admin's reason is never in it: a suspension's reason
-already shows on the app's card, and the reasons for an unsuspension or a ban are
-kept for admins. The dialog's optional message to the developer is the only
-admin text that goes in. A failed send is logged by action name and never undoes
-the moderation. Changing only a suspended app's reason, banning a banned account
-again and unbanning send nothing. The command line sends no email.
+support@boardsesh.com. The admin's reason is never in the email, but it is not
+private either: a suspension's reason shows on the app's card in the console,
+and a ban's reason becomes the `suspensionReason` of each app it suspends, so
+the developer sees it there too (once the ban is lifted and the console opens
+again). Only an unsuspension's and an unban's reasons are kept for admins alone.
+The dialog's optional message to the developer is the only admin text that goes
+in the email. One developer gets at most five moderation emails an hour, across
+admins and replicas (`checkRateLimitRedis`, with the in-memory limiter when
+Redis is down); past that the email is skipped and a warning logged, and the
+moderation itself goes through. A failed send is logged by action name and never
+undoes the moderation. Changing only a suspended app's reason, banning a banned
+account again and unbanning send nothing. The command line sends no email.
 
 **Admin commands, the fallback** (`packages/backend/src/scripts/partner-app-admin.ts`).
 For when the page is down, or for a dry run. Each
@@ -2979,9 +3016,10 @@ Each runs in one READ COMMITTED transaction (read-only without `apply`) and
 throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or
 over-500-character reason, a malformed id), `account_not_found`, `app_not_found`,
 `actor_not_admin` (the actor lacks the global admin role), `developer_banned`
-(unsuspend while the owner is banned) or `keyring_unavailable` (ban without
-`PARTNER_OAUTH_SECRETS`). The admin page's
-mutations call them with `apply` on ([admin commands](#admin-commands)).
+(unsuspend while the owner is banned), `keyring_unavailable` (ban without
+`PARTNER_OAUTH_SECRETS`) or `target_is_admin` (ban of the acting admin or any
+global admin, dry run included). The admin page's mutations call them with
+`apply` on ([admin commands](#admin-commands)).
 
 ### The switch-on day
 
@@ -3138,17 +3176,24 @@ apply again.
 for the app, publisher or developer, then:
 
 1. Suspend app (or Unsuspend app) on the app's row. Type the reason. For a
-   suspension the developer sees it on the app's card.
+   suspension the developer sees it on the app's card. A Boardsesh app (one an
+   admin owns) also asks you to type its name.
 2. Ban developer (or Unban developer) under the developer. A ban suspends every
-   app they own. While it is in force, Unsuspend app is greyed out: unban first,
-   then unsuspend each app that should come back.
+   app they own, and its reason shows on each of them. While it is in force,
+   Unsuspend app is greyed out: unban first, then unsuspend each app that should
+   come back. Admins cannot be banned, so Boardsesh apps have no Ban.
 3. Add a message to the developer if they should read more than the standard
    email. The reason is never emailed.
 4. Open Moderation history under the app to check what changed, who did it and
    why.
 
-Suspend, unsuspend and ban email the developer at a verified address; unban
+Suspend and ban need a sign-in from the last five minutes; if yours is older,
+the page asks you to sign in again and brings you back. Suspend, unsuspend and
+ban email the developer at a verified address, at most five an hour each; unban
 does not. The page needs no database credentials and records you as the actor.
+To stop a client the page does not list (a gym tools client-metadata
+registration), call `suspendPartnerApp` with its client id or use the command
+line's `suspend`.
 
 **The command line is the fallback**, for when the page or the backend's GraphQL
 is down, for a dry run, and for `revoke-user` and `set-publisher`, which the page

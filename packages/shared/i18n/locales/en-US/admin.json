@@ -668,6 +668,7 @@
     "previous": "Previous page",
     "next": "Next page",
     "active": "Active",
+    "boardseshApp": "Boardsesh app",
     "suspended": "Suspended",
     "banned": "Developer banned",
     "reason": "Reason: {{reason}}",
@@ -679,6 +680,7 @@
     "banAction": "Ban developer",
     "unbanAction": "Unban developer",
     "unsuspendNeedsUnban": "Unban the developer before you unsuspend this app.",
+    "signInAgainBody": "Suspending an app or banning a developer needs a sign-in from the last {{minutes}} minutes. That way, nobody else holding your session can do it.",
     "moderation": {
       "suspend": {
         "title": "Suspend {{name}}?",
@@ -709,6 +711,8 @@
         "done": "{{name}} can use the developer console again. Their apps are still suspended."
       },
       "reason": "Reason",
+      "confirmName": "Type {{name}} to confirm",
+      "confirmNameHelp": "This is one of Boardsesh's own apps. Suspending it stops it for every climber who uses it.",
       "message": "Message to the developer (optional)",
       "messageHelp": "Added to the email. The reason is not emailed.",
       "cancel": "Cancel",
@@ -717,11 +721,14 @@
         "notFound": "That app or account no longer exists. Reload the page.",
         "invalid": "Check the reason: 1 to 500 characters. The message can be up to 1000.",
         "generic": "Couldn't save that. Try again.",
-        "developerBanned": "The developer is banned. Unban them first, then unsuspend the app."
+        "developerBanned": "The developer is banned. Unban them first, then unsuspend the app.",
+        "rateLimited": "Too many changes in a row. Wait a minute, then try again.",
+        "targetIsAdmin": "Admins can't be banned. Remove the admin role first."
       }
     },
     "history": {
       "title": "Moderation history",
+      "titleFor": "Moderation history for {{name}}",
       "loading": "Loading history",
       "loadError": "Couldn't load the history.",
       "empty": "No suspensions, bans or limit changes yet.",

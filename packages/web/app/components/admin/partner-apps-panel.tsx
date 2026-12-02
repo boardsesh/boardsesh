@@ -37,7 +37,10 @@ import {
   type UpdatePartnerAppLimitsMutationResponse,
   type UpdatePartnerAppLimitsMutationVariables,
 } from '@boardsesh/graphql/operations';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import SignInAgainDialog from '@/app/developers/apps/sign-in-again-dialog';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
+import { classifyConsoleError } from '@/app/lib/developer-apps/console-errors';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import PartnerAppHistory from './partner-app-history';
 import PartnerModerationDialog, {
@@ -47,6 +50,8 @@ import PartnerModerationDialog, {
 
 const PAGE_SIZE = 50;
 const POSTGRES_INTEGER_MAX = 2_147_483_647;
+/** Where a fresh sign-in comes back to after a refused suspend or ban. */
+const ADMIN_PARTNER_APPS_PATH = '/admin/partner-apps';
 
 // Below `md` the table becomes one stacked card per app: CSS media queries
 // through responsive sx values, so the layout never waits for JavaScript.
@@ -143,12 +148,17 @@ function PartnerAppRow({
               {app.clientId}
             </Typography>
             {app.publisherName && <Typography variant="body2">{app.publisherName}</Typography>}
-            <Chip
-              size="small"
-              variant="outlined"
-              color={suspended ? 'warning' : 'success'}
-              label={t(suspended ? 'partnerApps.suspended' : 'partnerApps.active')}
-            />
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+              <Chip
+                size="small"
+                variant="outlined"
+                color={suspended ? 'warning' : 'success'}
+                label={t(suspended ? 'partnerApps.suspended' : 'partnerApps.active')}
+              />
+              {app.ownerIsAdmin && (
+                <Chip size="small" variant="outlined" color="info" label={t('partnerApps.boardseshApp')} />
+              )}
+            </Stack>
             {suspended && app.suspensionReason && (
               <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                 {t('partnerApps.reason', { reason: app.suspensionReason })}
@@ -189,13 +199,16 @@ function PartnerAppRow({
                 </Typography>
               </>
             )}
-            <Button
-              color={app.ownerBan ? 'primary' : 'error'}
-              variant="outlined"
-              onClick={() => onModerate({ action: app.ownerBan ? 'unban' : 'ban', app })}
-            >
-              {t(app.ownerBan ? 'partnerApps.unbanAction' : 'partnerApps.banAction')}
-            </Button>
+            {/* A global admin cannot be banned (the server refuses too): their apps are Boardsesh's own. */}
+            {!app.ownerIsAdmin && (
+              <Button
+                color={app.ownerBan ? 'primary' : 'error'}
+                variant="outlined"
+                onClick={() => onModerate({ action: app.ownerBan ? 'unban' : 'ban', app })}
+              >
+                {t(app.ownerBan ? 'partnerApps.unbanAction' : 'partnerApps.banAction')}
+              </Button>
+            )}
           </Stack>
         </TableCell>
         <TableCell sx={CELL_SX}>
@@ -269,7 +282,7 @@ function PartnerAppRow({
       </TableRow>
       <TableRow sx={ROW_SX}>
         <TableCell colSpan={5} sx={HISTORY_CELL_SX}>
-          <PartnerAppHistory clientId={app.clientId} token={token} version={historyVersion} />
+          <PartnerAppHistory clientId={app.clientId} appName={appLabel(app)} token={token} version={historyVersion} />
         </TableCell>
       </TableRow>
     </>
@@ -290,6 +303,7 @@ export default function PartnerAppsPanel() {
   const [moderating, setModerating] = useState<ModerationTarget | null>(null);
   const [moderationNotice, setModerationNotice] = useState<string | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
+  const [signInAgain, setSignInAgain] = useState(false);
   const requestGeneration = useRef(0);
   const currentToken = useRef(token);
   currentToken.current = token;
@@ -343,11 +357,14 @@ export default function PartnerAppsPanel() {
     );
   }, []);
 
-  const moderate = async (target: ModerationTarget, { reason, developerMessage }: PartnerModerationInput) => {
-    if (!token) return;
+  /** Sends one moderation and applies the result; resolves with whether anything changed. */
+  const sendModeration = async (
+    target: ModerationTarget,
+    { reason, developerMessage }: PartnerModerationInput,
+  ): Promise<boolean> => {
+    // The dialog shows a rejection as an error, so a signed-out page never sits on "saving".
+    if (!token) throw new Error('Not signed in');
     const client = createGraphQLHttpClient(token);
-    const name =
-      target.action === 'suspend' || target.action === 'unsuspend' ? appLabel(target.app) : developerLabel(target.app);
     let changed: boolean;
     switch (target.action) {
       case 'suspend': {
@@ -386,6 +403,23 @@ export default function PartnerAppsPanel() {
         changed = unbanPartnerDeveloper.changed;
         break;
       }
+    }
+    return changed;
+  };
+
+  const moderate = async (target: ModerationTarget, input: PartnerModerationInput) => {
+    const name =
+      target.action === 'suspend' || target.action === 'unsuspend' ? appLabel(target.app) : developerLabel(target.app);
+    let changed: boolean;
+    try {
+      changed = await sendModeration(target, input);
+    } catch (error) {
+      // Suspend and ban need a sign-in from the last few minutes: the console's
+      // dialog sends the admin through sign-in and back here.
+      if (classifyConsoleError(error).kind !== 'sign-in-again') throw error;
+      setModerating(null);
+      setSignInAgain(true);
+      return;
     }
     setModerating(null);
     setHistoryVersion((previous) => previous + 1);
@@ -488,8 +522,20 @@ export default function PartnerAppsPanel() {
               ? appLabel(moderating.app)
               : developerLabel(moderating.app)
           }
+          // Suspending one of Boardsesh's own apps stops it for everyone: type its name first.
+          confirmName={
+            moderating.action === 'suspend' && moderating.app.ownerIsAdmin ? appLabel(moderating.app) : undefined
+          }
           onCancel={() => setModerating(null)}
           onConfirm={(input) => moderate(moderating, input)}
+        />
+      )}
+      {signInAgain && (
+        <SignInAgainDialog
+          fromForm={false}
+          returnPath={ADMIN_PARTNER_APPS_PATH}
+          body={t('partnerApps.signInAgainBody', { minutes: PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60 })}
+          onClose={() => setSignInAgain(false)}
         />
       )}
     </Stack>

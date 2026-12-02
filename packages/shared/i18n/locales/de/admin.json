@@ -668,6 +668,7 @@
     "previous": "Vorherige Seite",
     "next": "Nächste Seite",
     "active": "Aktiv",
+    "boardseshApp": "Boardsesh-App",
     "suspended": "Gesperrt",
     "banned": "Entwickler*in ausgeschlossen",
     "reason": "Grund: {{reason}}",
@@ -679,6 +680,7 @@
     "banAction": "Entwickler*in ausschließen",
     "unbanAction": "Ausschluss aufheben",
     "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
+    "signInAgainBody": "Eine App sperren oder Entwickler*innen ausschließen geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
     "moderation": {
       "suspend": {
         "title": "{{name}} sperren?",
@@ -709,6 +711,8 @@
         "done": "{{name}} kann die Entwicklerkonsole wieder nutzen. Die Apps sind weiter gesperrt."
       },
       "reason": "Grund",
+      "confirmName": "Gib {{name}} zur Bestätigung ein",
+      "confirmNameHelp": "Das ist eine eigene App von Boardsesh. Eine Sperre stoppt sie für alle Kletterer*innen, die sie nutzen.",
       "message": "Nachricht an die Entwickler*in (optional)",
       "messageHelp": "Wird in die E-Mail übernommen. Der Grund wird nicht gemailt.",
       "cancel": "Abbrechen",
@@ -717,11 +721,14 @@
         "notFound": "Diese App oder dieses Konto gibt es nicht mehr. Lade die Seite neu.",
         "invalid": "Prüf den Grund: 1 bis 500 Zeichen. Die Nachricht darf bis zu 1000 Zeichen haben.",
         "generic": "Das konnte nicht gespeichert werden. Versuch es erneut.",
-        "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App."
+        "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App.",
+        "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute und versuch es dann erneut.",
+        "targetIsAdmin": "Admins können nicht ausgeschlossen werden. Entzieh zuerst die Admin-Rolle."
       }
     },
     "history": {
       "title": "Moderationsverlauf",
+      "titleFor": "Moderationsverlauf für {{name}}",
       "loading": "Verlauf wird geladen",
       "loadError": "Der Verlauf konnte nicht geladen werden.",
       "empty": "Noch keine Sperren, Ausschlüsse oder Limitänderungen.",

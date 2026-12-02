@@ -668,6 +668,7 @@
     "previous": "Pagina precedente",
     "next": "Pagina successiva",
     "active": "Attiva",
+    "boardseshApp": "App di Boardsesh",
     "suspended": "Sospesa",
     "banned": "Sviluppatore escluso",
     "reason": "Motivo: {{reason}}",
@@ -679,6 +680,7 @@
     "banAction": "Escludi sviluppatore",
     "unbanAction": "Revoca esclusione",
     "unsuspendNeedsUnban": "Revoca l’esclusione dello sviluppatore prima di riattivare questa app.",
+    "signInAgainBody": "Per sospendere un’app o escludere uno sviluppatore serve un accesso degli ultimi {{minutes}} minuti. Così nessun altro che ha la tua sessione può farlo.",
     "moderation": {
       "suspend": {
         "title": "Sospendere {{name}}?",
@@ -709,6 +711,8 @@
         "done": "{{name}} può di nuovo usare la console sviluppatore. Le sue app restano sospese."
       },
       "reason": "Motivo",
+      "confirmName": "Scrivi {{name}} per confermare",
+      "confirmNameHelp": "È una delle app di Boardsesh. Sospenderla la ferma per tutti i climber che la usano.",
       "message": "Messaggio per lo sviluppatore (facoltativo)",
       "messageHelp": "Viene aggiunto all’email. Il motivo non viene inviato.",
       "cancel": "Annulla",
@@ -717,11 +721,14 @@
         "notFound": "Questa app o questo account non esiste più. Ricarica la pagina.",
         "invalid": "Controlla il motivo: da 1 a 500 caratteri. Il messaggio può averne fino a 1000.",
         "generic": "Impossibile salvare. Riprova.",
-        "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app."
+        "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app.",
+        "rateLimited": "Troppe modifiche di fila. Aspetta un minuto e riprova.",
+        "targetIsAdmin": "Gli amministratori non possono essere esclusi. Togli prima il ruolo di amministratore."
       }
     },
     "history": {
       "title": "Cronologia di moderazione",
+      "titleFor": "Cronologia di moderazione di {{name}}",
       "loading": "Caricamento della cronologia",
       "loadError": "Impossibile caricare la cronologia.",
       "empty": "Ancora nessuna sospensione, esclusione o modifica dei limiti.",

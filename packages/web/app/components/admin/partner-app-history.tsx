@@ -53,10 +53,13 @@ function useEntryLabel() {
  */
 export default function PartnerAppHistory({
   clientId,
+  appName,
   token,
   version,
 }: {
   clientId: string;
+  /** Names the section for screen readers: every row has one. */
+  appName: string;
   token: string;
   version: number;
 }) {
@@ -98,7 +101,11 @@ export default function PartnerAppHistory({
       slotProps={{ transition: { unmountOnExit: true } }}
       sx={{ bgcolor: 'transparent', '&::before': { display: 'none' } }}
     >
-      <AccordionSummary expandIcon={<ExpandMoreOutlined />} sx={{ px: 0, minHeight: 44 }}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreOutlined />}
+        aria-label={t('partnerApps.history.titleFor', { name: appName })}
+        sx={{ px: 0, minHeight: 44 }}
+      >
         <Typography variant="body2">{t('partnerApps.history.title')}</Typography>
       </AccordionSummary>
       <AccordionDetails sx={{ px: 0 }}>

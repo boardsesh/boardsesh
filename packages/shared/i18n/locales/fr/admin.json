@@ -668,6 +668,7 @@
     "previous": "Page précédente",
     "next": "Page suivante",
     "active": "Active",
+    "boardseshApp": "App Boardsesh",
     "suspended": "Suspendue",
     "banned": "Développeur banni",
     "reason": "Raison : {{reason}}",
@@ -679,6 +680,7 @@
     "banAction": "Bannir le développeur",
     "unbanAction": "Lever le bannissement",
     "unsuspendNeedsUnban": "Levez le bannissement du développeur avant de réactiver cette app.",
+    "signInAgainBody": "Pour suspendre une app ou bannir un développeur, il faut une connexion de moins de {{minutes}} minutes. Ainsi, personne d’autre ayant accès à votre session ne peut le faire.",
     "moderation": {
       "suspend": {
         "title": "Suspendre {{name}} ?",
@@ -709,6 +711,8 @@
         "done": "{{name}} peut de nouveau utiliser la console développeur. Ses apps restent suspendues."
       },
       "reason": "Raison",
+      "confirmName": "Saisissez {{name}} pour confirmer",
+      "confirmNameHelp": "C’est une app de Boardsesh. La suspendre l’arrête pour tous les grimpeurs qui l’utilisent.",
       "message": "Message au développeur (facultatif)",
       "messageHelp": "Ajouté à l’e-mail. La raison n’est pas envoyée par e-mail.",
       "cancel": "Annuler",
@@ -717,11 +721,14 @@
         "notFound": "Cette app ou ce compte n’existe plus. Rechargez la page.",
         "invalid": "Vérifiez la raison : de 1 à 500 caractères. Le message peut en compter jusqu’à 1000.",
         "generic": "Impossible d’enregistrer. Réessayez.",
-        "developerBanned": "Le développeur est banni. Levez d’abord le bannissement, puis réactivez l’app."
+        "developerBanned": "Le développeur est banni. Levez d’abord le bannissement, puis réactivez l’app.",
+        "rateLimited": "Trop de modifications d’affilée. Attendez une minute, puis réessayez.",
+        "targetIsAdmin": "Impossible de bannir un administrateur. Retirez d’abord le rôle d’administrateur."
       }
     },
     "history": {
       "title": "Historique de modération",
+      "titleFor": "Historique de modération de {{name}}",
       "loading": "Chargement de l’historique",
       "loadError": "Impossible de charger l’historique.",
       "empty": "Aucune suspension, aucun bannissement ni changement de limites pour l’instant.",

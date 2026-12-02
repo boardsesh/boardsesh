@@ -1,17 +1,20 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED } from '@boardsesh/auth-protocol/partner-oauth';
 import type { AdminPartnerApp, AdminPartnerAppHistoryEntry } from '@boardsesh/shared-schema';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import PartnerAppsPanel from '../partner-apps-panel';
 
 const mockRequest = vi.fn();
+const tokenHolder = vi.hoisted(() => ({ token: 'global-admin-token' as string | null }));
 vi.mock('react-i18next', () => ({
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) => tFromCatalog(namespace, key, options),
+    i18n: { language: 'en-US' },
   }),
 }));
-vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: 'global-admin-token' }) }));
+vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: tokenHolder.token }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request: mockRequest }) }));
 vi.mock('@boardsesh/graphql/operations', () => ({
   ADMIN_PARTNER_APPS: 'DIRECTORY',
@@ -36,6 +39,7 @@ const app: AdminPartnerApp = {
   suspendedByUserId: null,
   suspendedByName: null,
   ownerBan: null,
+  ownerIsAdmin: false,
   homepageUrl: 'https://planner.example.invalid',
   createdAt: '2026-11-17T12:00:00.000Z',
   activeConnections: 12,
@@ -61,7 +65,15 @@ const directory = { adminPartnerApps: { apps: [app], totalCount: 1, hasMore: fal
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tokenHolder.token = 'global-admin-token';
 });
+
+/** A graphql-request failure carrying one GraphQL error. */
+function refusal(code: string, reason?: string) {
+  return Object.assign(new Error(code), {
+    response: { errors: [{ message: code, extensions: { code, ...(reason ? { reason } : {}) } }] },
+  });
+}
 
 /** Answers each operation with its own response, and records nothing else. */
 function serve(responses: Record<string, (variables: Record<string, unknown>) => unknown>) {
@@ -326,7 +338,7 @@ describe('suspending and banning from the directory', () => {
     render(<PartnerAppsPanel />);
     await screen.findByText('Training Planner');
     expect(requestsFor('HISTORY')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Moderation history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Moderation history for Training Planner' }));
     expect(await screen.findByText('Suspended by Ana Admin')).toBeTruthy();
     expect(screen.getByText(/· Phishing reports$/)).toBeTruthy();
     expect(screen.getByText('Limits changed by admin: 25 → 5 active, 20 → 2 new per 24 hours')).toBeTruthy();
@@ -337,5 +349,83 @@ describe('suspending and banning from the directory', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Phishing reports' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
     await waitFor(() => expect(requestsFor('HISTORY')).toHaveLength(2));
+  });
+});
+
+describe('Boardsesh apps, fresh sign-ins and other refusals', () => {
+  it("labels an admin-owned app, offers no ban, and asks for the app's name before suspending it", async () => {
+    const ownApp = { ...app, clientId: 'boardsesh-training', name: 'Boardsesh Training', ownerIsAdmin: true };
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [ownApp], totalCount: 1, hasMore: false } }),
+      SUSPEND: () => ({ suspendPartnerApp: { changed: true, app: { ...suspendedApp, ...ownApp, disabled: true } } }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Boardsesh Training');
+    expect(screen.getByText('Boardsesh app')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ban developer' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Suspend app' });
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Leaking tokens' } });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    const typed = within(dialog).getByLabelText(/^Type Boardsesh Training to confirm/);
+    fireEvent.change(typed, { target: { value: 'Boardsesh Trainin' } });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(typed, { target: { value: 'Boardsesh Training' } });
+    expect(confirm.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(requestsFor('SUSPEND')).toHaveLength(1));
+  });
+
+  it('sends the admin through sign-in and back to this page when the sign-in is too old', async () => {
+    serve({
+      DIRECTORY: () => directory,
+      SUSPEND: () => {
+        throw refusal('FORBIDDEN', PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED);
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Phishing reports' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
+
+    const signIn = await screen.findByRole('dialog', { name: 'Sign in again to make this change' });
+    expect(within(signIn).getByText(/Suspending an app or banning a developer needs a sign-in/)).toBeTruthy();
+    const link = within(signIn).getByRole('link', { name: 'Sign in again' });
+    const callback = new URL(link.getAttribute('href') ?? '', 'https://www.example.test').searchParams.get(
+      'callbackUrl',
+    );
+    expect(new URL(callback ?? '', 'https://www.example.test').searchParams.get('callbackUrl')).toBe(
+      '/admin/partner-apps',
+    );
+    expect(screen.queryByText('Suspend Training Planner?')).toBeNull();
+  });
+
+  it('says to wait when rate limited, and shows an error if the sign-in went away mid-dialog', async () => {
+    serve({
+      DIRECTORY: () => directory,
+      SUSPEND: () => {
+        throw refusal('RATE_LIMITED');
+      },
+    });
+    const { rerender } = render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend app' }));
+    const dialog = await screen.findByRole('dialog');
+    const reason = within(dialog).getByLabelText(/^Reason/);
+    expect(document.activeElement).toBe(reason);
+    fireEvent.change(reason, { target: { value: 'Phishing reports' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
+    expect(await within(dialog).findByText('Too many changes in a row. Wait a minute, then try again.')).toBeTruthy();
+
+    tokenHolder.token = null;
+    rerender(<PartnerAppsPanel />);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
+    expect(await within(dialog).findByText("Couldn't save that. Try again.")).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Suspend app' }).hasAttribute('disabled')).toBe(false);
+    expect(requestsFor('SUSPEND')).toHaveLength(1);
   });
 });
