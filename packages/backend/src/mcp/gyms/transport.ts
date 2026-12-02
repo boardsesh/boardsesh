@@ -11,6 +11,8 @@ import { PartnerRateLimited, RateLimitLedger } from '../../handlers/partner-rate
 import { getPartnerLimitIdentity } from '../../utils/client-ip';
 import { logger } from '../../utils/logger';
 import { recordGymMcpPendingAuthAddressRefusal, recordPublicApiRequest } from '../../services/public-api-usage';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
+import { getPostgresErrorCode } from '../../utils/postgres-errors';
 import {
   GYM_MCP_RESOURCE,
   GYM_MCP_SCOPES,
@@ -193,6 +195,7 @@ export function createGymMcpHandler({
       pendingAuthByAddress.set(authenticationAddress, pendingAddressCalls + 1);
       reservedAddress = authenticationAddress;
       if (activeRequests >= MAX_ACTIVE_REQUESTS) {
+        recordPartnerBusyRefusal('mcp', 'admission_queue');
         reply(res, 503, { error: 'temporarily_unavailable' }, { 'Retry-After': '2' });
         return true;
       }
@@ -273,6 +276,8 @@ export function createGymMcpHandler({
       } else if (error instanceof WorkoutBodyError) {
         reply(res, error.status, { error: 'invalid_request', message: error.message });
       } else {
+        const busyReason = partnerBusyReason(getPostgresErrorCode(error));
+        if (busyReason) recordPartnerBusyRefusal('mcp', busyReason);
         logger.error('Gym MCP request failed', {
           requestId,
           errorName: error instanceof Error ? error.name : 'unknown',

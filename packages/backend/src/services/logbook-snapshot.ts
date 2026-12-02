@@ -31,6 +31,7 @@ import {
   type LogbookFeedTick,
   type LogbookPageReader,
 } from './logbook-feed';
+import { partnerBusyReason, recordPartnerBusyRefusal } from './partner-busy-refusals';
 
 /**
  * The complete logbook snapshot a partner app downloads before following the
@@ -279,7 +280,10 @@ export async function startLogbookSnapshot(
   } catch (error) {
     // A chunk holding the old row, or another start on this connection. Nothing
     // was committed, so the caller can simply come back.
-    if (isOutOfTimeError(error)) return { status: 'unavailable', reason: 'busy' };
+    if (isOutOfTimeError(error)) {
+      recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
+      return { status: 'unavailable', reason: 'busy' };
+    }
     throw error;
   }
 }

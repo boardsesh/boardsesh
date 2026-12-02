@@ -20,9 +20,12 @@ import {
   prunePartnerWebhookHistory,
   reconcilePartnerWebhookJobs,
   relayPartnerWebhookEvents,
+  reportFailingPartnerWebhooks,
+  resetPartnerWebhookAlertForTests,
   startPartnerWebhooks,
   webhookResponseAction,
 } from '../services/partner-webhooks/worker';
+import { logger } from '../utils/logger';
 import { rotateOwnedWebhookSecret, updateOwnedWebhook } from '../services/partner-webhooks/settings';
 import type { PartnerDatabase } from '../auth/partner/tables';
 import { produceLogbookWebhookEvents } from '../services/partner-webhooks/logbook';
@@ -423,6 +426,45 @@ describe('durable partner webhook lifecycle', () => {
         retryLimit: 0,
       }),
     );
+  });
+
+  it('alerts at most once an hour while an enabled endpoint has failed for over 48 hours', async () => {
+    const state = await fixture();
+    const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    // logger.error is overloaded; these lines are always (message, fields).
+    const errorCalls = () => errorLine.mock.calls as unknown as Array<[string, { client_ids?: string[] }]>;
+    const alertsNaming = (clientId: string) =>
+      errorCalls().filter(
+        ([message, fields]) =>
+          message === '[PartnerWebhooks] Endpoint failing for over 48 hours' &&
+          (fields.client_ids ?? []).includes(clientId),
+      ).length;
+    const failingFor = (hours: number) =>
+      db
+        .update(oauthClientWebhooks)
+        .set({ failingSince: new Date(Date.now() - hours * 3_600_000), lastFailureAt: new Date() })
+        .where(eq(oauthClientWebhooks.clientId, state.clientId));
+    try {
+      await failingFor(47);
+      resetPartnerWebhookAlertForTests();
+      await reportFailingPartnerWebhooks(db);
+      expect(alertsNaming(state.clientId)).toBe(0);
+
+      await failingFor(49);
+      resetPartnerWebhookAlertForTests();
+      await reportFailingPartnerWebhooks(db);
+      expect(alertsNaming(state.clientId)).toBe(1);
+      expect(errorCalls().at(-1)?.[1]).toEqual(
+        expect.objectContaining({ endpoints: expect.any(Number), error: expect.any(Error) }),
+      );
+      await reportFailingPartnerWebhooks(db);
+      expect(alertsNaming(state.clientId)).toBe(1);
+      await reportFailingPartnerWebhooks(db, new Date(Date.now() + 3_600_000));
+      expect(alertsNaming(state.clientId)).toBe(2);
+    } finally {
+      errorLine.mockRestore();
+      resetPartnerWebhookAlertForTests();
+    }
   });
 
   it('disables after three failing days and prunes only terminal history', async () => {

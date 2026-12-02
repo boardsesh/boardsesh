@@ -1,6 +1,6 @@
 import type { PgBoss } from 'pg-boss';
 import { PARTNER_CONNECTION_NOTICES_QUEUE } from '@boardsesh/db/job-queue-schema';
-import { and, asc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, lt, lte, min, or } from 'drizzle-orm';
 import {
   oauthClient,
   partnerConnectionNotices,
@@ -129,11 +129,51 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
   }
 }
 
+/** A climber should hear about a new connection within minutes; an hour means mail is not going out. */
+export const PARTNER_CONNECTION_NOTICE_ALERT_AGE_MS = 60 * 60 * 1000;
+const UNDELIVERED_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+let lastUndeliveredAlertAt: number | undefined;
+
+/**
+ * One error-level line, at most once an hour, when any connection notice is
+ * still undelivered an hour after it was written: counts and age only, never an
+ * address, app or climber.
+ */
+export async function reportUndeliveredPartnerConnectionNotices(
+  database: Database = db,
+  now = new Date(),
+): Promise<void> {
+  if (lastUndeliveredAlertAt !== undefined && now.getTime() - lastUndeliveredAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS)
+    return;
+  const [undelivered] = await database
+    .select({ notices: count(), oldest: min(partnerConnectionNotices.createdAt) })
+    .from(partnerConnectionNotices)
+    .where(
+      and(
+        isNull(partnerConnectionNotices.deliveredAt),
+        lt(partnerConnectionNotices.createdAt, new Date(now.getTime() - PARTNER_CONNECTION_NOTICE_ALERT_AGE_MS)),
+      ),
+    );
+  if (!undelivered || undelivered.notices === 0) return;
+  lastUndeliveredAlertAt = now.getTime();
+  logger.error('[PartnerConnectionNotice] Notices undelivered for over an hour', {
+    notices: undelivered.notices,
+    oldest_minutes: undelivered.oldest ? Math.floor((now.getTime() - undelivered.oldest.getTime()) / 60_000) : null,
+    error: new Error('Partner connection notices undelivered for over an hour'),
+  });
+}
+
+/** Lets a test start from a quiet alert. */
+export function resetPartnerConnectionNoticeAlertForTests(): void {
+  lastUndeliveredAlertAt = undefined;
+}
+
 export async function startPartnerConnectionNotices(boss: PgBoss): Promise<void> {
   await boss.schedule(PARTNER_CONNECTION_NOTICES_QUEUE, '* * * * *', null, { tz: 'UTC' });
   await boss.work(PARTNER_CONNECTION_NOTICES_QUEUE, async () => {
     try {
       await runPartnerConnectionNotices();
+      await reportUndeliveredPartnerConnectionNotices();
     } catch {
       throw new Error('PARTNER_CONNECTION_NOTICE_FAILED');
     }

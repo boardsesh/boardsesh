@@ -5,10 +5,10 @@ import {
   validateCimdMetadata,
   validateClientIdUrl,
 } from '@better-auth/cimd';
-import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import type { ClientDiscovery, ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
+import { getDomain } from 'tldts';
 import { oauthClient, oauthMcpClientPolicy } from '@boardsesh/db/schema/auth';
 import {
   GYM_MCP_RESOURCE,
@@ -18,23 +18,89 @@ import {
   gymMcpAllowsClientMetadata,
   type GymMcpConfiguration,
 } from '../../mcp/gyms/configuration';
+import { getPublicHttps } from '../../services/partner-webhooks/transport';
+import { validatePartnerAppLink, validatePartnerAppName } from './registration-rules';
 import { createPartnerDatabaseHandle } from './transaction';
 import type { PartnerDatabase } from './tables';
 
 const MAX_DOCUMENT_BYTES = 5 * 1024;
 const FETCH_TIMEOUT_MS = 5000;
-const FETCHES_PER_MINUTE = 600;
-const FETCHES_PER_ORIGIN_PER_MINUTE = 300;
+/** ChatGPT and Claude both publish `max-age=300`; nothing is kept longer than that. */
+const MAX_METADATA_CACHE_AGE_MS = 5 * 60_000;
 const MAX_METADATA_CACHE_ENTRIES = 256;
-const MAX_METADATA_CACHE_AGE_MS = 60_000;
 const MAX_OUTSTANDING_NETWORK_PREPARATIONS = 16;
+
+/**
+ * Limits on fetching, all per process. A "site" is a registrable domain
+ * (`attacker.example` for `a.b.attacker.example`, `x.github.io` for itself),
+ * so subdomains and paths cannot spread one sender across many keys.
+ */
+export interface GymMcpMetadataFetchLimits {
+  concurrent: number;
+  queueLimit: number;
+  queueDeadlineMs: number;
+  concurrentPerSite: number;
+  concurrentPerRequester: number;
+  fetchesPerMinute: number;
+  fetchesPerSitePerMinute: number;
+  fetchesPerRequesterPerMinute: number;
+  unreachableSiteMs: number;
+  maxUnreachableSites: number;
+  knownGoodMs: number;
+  maxKnownGoodClients: number;
+}
+
+export const GYM_MCP_METADATA_FETCH_LIMITS: GymMcpMetadataFetchLimits = {
+  /** Fetches running at once, everywhere. */
+  concurrent: 4,
+  /** Fetches waiting for one of those, and how long each may wait. */
+  queueLimit: 8,
+  queueDeadlineMs: 1000,
+  /** Fetches to one site running at once. */
+  concurrentPerSite: 2,
+  /** Fetches one address group may have running or waiting. Joining a fetch of the same client id is free. */
+  concurrentPerRequester: 1,
+  fetchesPerMinute: 600,
+  fetchesPerSitePerMinute: 300,
+  fetchesPerRequesterPerMinute: 30,
+  /** A site that timed out or could not be reached is not fetched again for this long. */
+  unreachableSiteMs: 5 * 60_000,
+  maxUnreachableSites: 1024,
+  /** A client id whose document validated this recently is still fetched while its site is refused. */
+  knownGoodMs: 24 * 60 * 60_000,
+  maxKnownGoodClients: 1024,
+};
 
 class InvalidGymMcpMetadata extends Error {}
 
-/** Network I/O finishes before the OAuth request acquires any database locks. */
+/**
+ * What preparing a request decided. `prepared` carries the checked document
+ * the OAuth operation reads; `refused` is the whole answer.
+ */
+export type GymMcpMetadataPreparation =
+  | { kind: 'not-metadata-client' }
+  | { kind: 'prepared'; clientId: string; document: string }
+  | { kind: 'refused'; response: Response };
+
+export const NOT_A_METADATA_CLIENT: GymMcpMetadataPreparation = { kind: 'not-metadata-client' };
+
 export interface GymMcpClientDiscovery {
   discovery: ClientDiscovery;
-  withPreparedMetadata(request: Request, work: () => Promise<Response>): Promise<Response>;
+  /**
+   * Fetches and checks the metadata document a request's `client_id` names.
+   * This is the only network I/O, so call it before taking an admission permit
+   * or opening a transaction. `requester` is the caller's address group; it may
+   * have one fetch in flight.
+   */
+  prepareMetadata(request: Request, requester?: string): Promise<GymMcpMetadataPreparation>;
+  /** Runs the OAuth operation with an already prepared document. No network I/O. */
+  runPrepared(preparation: GymMcpMetadataPreparation, work: () => Promise<Response>): Promise<Response>;
+  /** Both steps, for a caller that holds nothing shared while it waits. */
+  withPreparedMetadata(request: Request, work: () => Promise<Response>, requester?: string): Promise<Response>;
+}
+
+function refused(response: Response): GymMcpMetadataPreparation {
+  return { kind: 'refused', response };
 }
 
 function invalidClient(): Response {
@@ -47,12 +113,25 @@ function invalidClient(): Response {
   );
 }
 
-function unavailableClient(): Response {
+function unavailableClient(retryAfterSeconds = 2): Response {
   return Response.json(
     { error: 'temporarily_unavailable', error_description: 'Assistant sign-in is busy. Try again shortly.' },
     {
       status: 503,
-      headers: { 'cache-control': 'no-store', 'retry-after': '2' },
+      headers: { 'cache-control': 'no-store', 'retry-after': String(retryAfterSeconds) },
+    },
+  );
+}
+
+function requesterLimited(retryAfterSeconds: number): Response {
+  return Response.json(
+    {
+      error: 'rate_limited',
+      error_description: 'Too many assistant sign-ins from this address at once. Try again shortly.',
+    },
+    {
+      status: 429,
+      headers: { 'cache-control': 'no-store', 'retry-after': String(retryAfterSeconds) },
     },
   );
 }
@@ -73,6 +152,27 @@ function publicClientMetadata(raw: unknown): unknown {
   delete normalized.jwks;
   delete normalized.jwks_uri;
   return normalized;
+}
+
+/**
+ * The fields the consent screen shows follow the partner app rules: a name that
+ * neither uses nor imitates Boardsesh or a board brand, and links that do not
+ * point at boardsesh.com. A document named "Boardsesh Gym Assistant" is refused.
+ */
+function presentableOnConsentScreen(metadata: Record<string, unknown>): boolean {
+  try {
+    if (metadata.client_name !== undefined) validatePartnerAppName(metadata.client_name);
+    for (const [field, link] of [
+      ['client_uri', metadata.client_uri],
+      ['policy_uri', metadata.policy_uri],
+      ['tos_uri', metadata.tos_uri],
+    ] as const) {
+      if (link !== undefined) validatePartnerAppLink(link, field);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Bounded shared-cache freshness. Ambiguous cache directives always revalidate. */
@@ -125,6 +225,23 @@ async function requestClientId(request: Request): Promise<string | null> {
   return null;
 }
 
+/** The registrable domain a client id lives on, or its host when it has none (an IP address). */
+function siteOf(clientId: string): string {
+  const { hostname } = new URL(clientId);
+  return getDomain(hostname, { allowPrivateDomains: true }) ?? hostname;
+}
+
+/**
+ * Checks a client id needs before anything is fetched: the CIMD URL rules, the
+ * pilot origin list, and port 443, the only port the transport connects to.
+ */
+function fetchableClientId(configuration: GymMcpConfiguration | undefined, clientId: string): boolean {
+  if (clientId.length > 2048 || validateClientIdUrl(clientId)) return false;
+  if (!gymMcpAllowsClientMetadata(configuration, clientId)) return false;
+  return new URL(clientId).port === '';
+}
+
+/** The bytes of a document under the size cap. A transport failure mid-body is reported as such. */
 async function readMetadataBody(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new InvalidGymMcpMetadata('Missing client metadata');
@@ -145,25 +262,107 @@ async function readMetadataBody(response: Response): Promise<string> {
   }
 }
 
+/** The default transport: the webhook rules, as a `ClientMetadataResourceFetch`. */
+const fetchClientMetadataDocument: ClientMetadataResourceFetch = (input, init) =>
+  getPublicHttps(input instanceof Request ? input.url : String(input), {
+    signal: init?.signal ?? undefined,
+    headers: Object.fromEntries(new Headers(init?.headers).entries()),
+  });
+
+/**
+ * One fetch's result.
+ * - `unreachable`: it timed out, or no connection could be made. The site is refused for a while.
+ * - `unavailable`: the site answered 429 or 5xx. Only this request is refused.
+ * - `busy`: a limit on fetching refused it before any network I/O.
+ */
+type FetchOutcome =
+  | { kind: 'document'; document: string; lifetimeMs: number }
+  | { kind: 'invalid' }
+  | { kind: 'unreachable' }
+  | { kind: 'unavailable' }
+  | { kind: 'busy' };
+
+/** A small FIFO of fetch slots with a short wait, so a burst queues briefly and is then refused. */
+function createFetchSlots(limit: number, queueLimit: number, queueDeadlineMs: number) {
+  let running = 0;
+  const waiters: Array<{ grant: (granted: boolean) => void; deadline: ReturnType<typeof setTimeout> }> = [];
+  function releaser(): () => void {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      running -= 1;
+      const next = waiters.shift();
+      if (!next) return;
+      clearTimeout(next.deadline);
+      running += 1;
+      next.grant(true);
+    };
+  }
+  return {
+    acquire(): Promise<(() => void) | null> {
+      if (running < limit && waiters.length === 0) {
+        running += 1;
+        return Promise.resolve(releaser());
+      }
+      if (waiters.length >= queueLimit) return Promise.resolve(null);
+      return new Promise((resolve) => {
+        const waiter = {
+          grant: (granted: boolean) => resolve(granted ? releaser() : null),
+          deadline: setTimeout(() => {
+            waiters.splice(waiters.indexOf(waiter), 1);
+            waiter.grant(false);
+          }, queueDeadlineMs),
+        };
+        waiter.deadline.unref();
+        waiters.push(waiter);
+      });
+    },
+  };
+}
+
+/** Insertion-ordered map trimmed from the oldest end. */
+function setBounded<Value>(map: Map<string, Value>, key: string, value: Value, maxEntries: number) {
+  map.delete(key);
+  while (map.size >= maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
 /**
  * The SDK validates and stores CIMD records. Its fetch seam reads only this
  * request's already fetched document, so no plugin path can fetch while an
- * OAuth transaction is open. Public clients never supply JWKS or secrets.
+ * OAuth transaction is open or an admission permit is held. Public clients
+ * never supply JWKS or secrets.
  */
 export function createGymMcpClientDiscovery(
   database: PartnerDatabase,
   {
-    fetchMetadata = fetchClientMetadataResource,
+    fetchMetadata = fetchClientMetadataDocument,
     configuration,
-  }: { fetchMetadata?: ClientMetadataResourceFetch; configuration?: GymMcpConfiguration } = {},
+    limits = GYM_MCP_METADATA_FETCH_LIMITS,
+  }: {
+    fetchMetadata?: ClientMetadataResourceFetch;
+    configuration?: GymMcpConfiguration;
+    limits?: GymMcpMetadataFetchLimits;
+  } = {},
 ): GymMcpClientDiscovery {
   const databaseHandle = createPartnerDatabaseHandle(database);
   const prepared = new AsyncLocalStorage<{ clientId: string; document: string }>();
-  let activeFetches = 0;
+  const fetchSlots = createFetchSlots(limits.concurrent, limits.queueLimit, limits.queueDeadlineMs);
   let outstandingNetworkPreparations = 0;
-  const activeOrigins = new Map<string, number>();
-  const fetchStarts: Array<{ origin: string; timestamp: number }> = [];
+  const activeSites = new Map<string, number>();
+  const activeRequesters = new Map<string, number>();
+  const fetchStarts: Array<{ site: string; requester: string | undefined; timestamp: number }> = [];
   const documents = new Map<string, { document: string; expiresAt: number }>();
+  const unreachableSites = new Map<string, number>();
+  const knownGoodClients = new Map<string, number>();
+  /** One fetch per client id at a time; a second request for it waits on the first. */
+  const inflight = new Map<string, Promise<FetchOutcome>>();
+
   const validatedFetch: ClientMetadataResourceFetch = async (input) => {
     const requestedUrl = input instanceof Request ? input.url : String(input);
     const snapshot = prepared.getStore();
@@ -183,10 +382,10 @@ export function createGymMcpClientDiscovery(
     metadataRevalidationInterval: 0,
     maxCacheEntries: 100,
     metadataFetchPolicy: {
-      maximumConcurrentFetches: 4,
-      maximumConcurrentFetchesPerOrigin: 2,
-      maximumFetchesPerMinute: FETCHES_PER_MINUTE,
-      maximumFetchesPerOriginPerMinute: FETCHES_PER_ORIGIN_PER_MINUTE,
+      maximumConcurrentFetches: limits.concurrent,
+      maximumConcurrentFetchesPerOrigin: limits.concurrentPerSite,
+      maximumFetchesPerMinute: limits.fetchesPerMinute,
+      maximumFetchesPerOriginPerMinute: limits.fetchesPerSitePerMinute,
     },
   });
   const discovery: ClientDiscovery = {
@@ -239,123 +438,233 @@ export function createGymMcpClientDiscovery(
       return { ...client, scopes: [...GYM_MCP_SCOPES], requirePKCE: true, skipConsent: false };
     },
   };
+
+  /** Milliseconds the site stays refused, or 0. A client id that validated recently is never refused for its site. */
+  function siteRefusedFor(site: string, clientId: string, now: number): number {
+    const until = unreachableSites.get(site);
+    if (until === undefined) return 0;
+    if (until <= now) {
+      unreachableSites.delete(site);
+      return 0;
+    }
+    const goodUntil = knownGoodClients.get(clientId);
+    return goodUntil !== undefined && goodUntil > now ? 0 : until - now;
+  }
+
+  function pruneFetchStarts(now: number) {
+    while (fetchStarts[0] && fetchStarts[0].timestamp <= now - 60_000) fetchStarts.shift();
+  }
+
+  function holdRequesterPlace(requester: string | undefined): () => void {
+    if (requester === undefined) return () => undefined;
+    activeRequesters.set(requester, (activeRequesters.get(requester) ?? 0) + 1);
+    return () => {
+      const remaining = (activeRequesters.get(requester) ?? 1) - 1;
+      if (remaining <= 0) activeRequesters.delete(requester);
+      else activeRequesters.set(requester, remaining);
+    };
+  }
+
+  /** Network I/O for one document under one deadline. Never throws. */
+  async function fetchOnce(clientId: string): Promise<FetchOutcome> {
+    // The transport's DNS lookup has its own deadline; this caps lookups a
+    // caller has already given up on until they really settle.
+    if (outstandingNetworkPreparations >= MAX_OUTSTANDING_NETWORK_PREPARATIONS) return { kind: 'busy' };
+    const controller = new AbortController();
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<FetchOutcome>((resolve) => {
+      deadlineTimer = setTimeout(() => {
+        controller.abort();
+        resolve({ kind: 'unreachable' });
+      }, FETCH_TIMEOUT_MS);
+      deadlineTimer.unref();
+    });
+    outstandingNetworkPreparations += 1;
+    const fetchAndCheck = async (): Promise<FetchOutcome> => {
+      let response: Response;
+      try {
+        response = await fetchMetadata(clientId, {
+          method: 'GET',
+          redirect: 'error',
+          signal: controller.signal,
+          headers: { accept: 'application/json' },
+        });
+      } catch {
+        return { kind: 'unreachable' };
+      }
+      if (response.status === 429 || response.status >= 500) {
+        await response.body?.cancel().catch(() => undefined);
+        return { kind: 'unavailable' };
+      }
+      if (
+        response.status !== 200 ||
+        !/^application\/(?:[a-z0-9!#$&^_.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')
+      ) {
+        await response.body?.cancel().catch(() => undefined);
+        return { kind: 'invalid' };
+      }
+      let rawDocument: string;
+      try {
+        rawDocument = await readMetadataBody(response);
+      } catch (error) {
+        return error instanceof InvalidGymMcpMetadata ? { kind: 'invalid' } : { kind: 'unreachable' };
+      }
+      let parsed: unknown;
+      try {
+        parsed = publicClientMetadata(JSON.parse(rawDocument) as unknown);
+      } catch {
+        return { kind: 'invalid' };
+      }
+      const validation = validateCimdMetadata(clientId, parsed, {
+        metadataProfile: 'mcp-2026-07-28',
+        originBoundFields: ['post_logout_redirect_uris'],
+      });
+      if (
+        !validation.valid ||
+        (validation.metadata.token_endpoint_auth_method ?? 'none') !== 'none' ||
+        validation.metadata.jwks ||
+        validation.metadata.jwks_uri ||
+        // The document as stored, not the validator's stripped copy.
+        !presentableOnConsentScreen(parsed as Record<string, unknown>)
+      )
+        return { kind: 'invalid' };
+      if (controller.signal.aborted) return { kind: 'unreachable' };
+      return {
+        kind: 'document',
+        document: JSON.stringify(parsed),
+        lifetimeMs: metadataFreshnessMs(response.headers, Date.now()),
+      };
+    };
+    // Never rejects: anything unexpected in checking a document refuses it.
+    const networkPreparation = fetchAndCheck().catch((): FetchOutcome => ({ kind: 'invalid' }));
+    void networkPreparation.then(() => {
+      outstandingNetworkPreparations -= 1;
+    });
+    try {
+      return await Promise.race([networkPreparation, deadline]);
+    } finally {
+      clearTimeout(deadlineTimer);
+      controller.abort();
+    }
+  }
+
+  /** Waits for a fetch slot, re-checks the site, fetches, and records what the site did. */
+  async function fetchWithSlot(clientId: string, site: string, requester: string | undefined): Promise<FetchOutcome> {
+    const releaseSlot = await fetchSlots.acquire();
+    if (!releaseSlot) return { kind: 'busy' };
+    try {
+      const now = Date.now();
+      pruneFetchStarts(now);
+      // Another fetch may have found the site unreachable while this one waited.
+      if (siteRefusedFor(site, clientId, now) > 0) return { kind: 'unreachable' };
+      if (
+        (activeSites.get(site) ?? 0) >= limits.concurrentPerSite ||
+        fetchStarts.length >= limits.fetchesPerMinute ||
+        fetchStarts.filter((entry) => entry.site === site).length >= limits.fetchesPerSitePerMinute
+      )
+        return { kind: 'busy' };
+      fetchStarts.push({ site, requester, timestamp: now });
+      activeSites.set(site, (activeSites.get(site) ?? 0) + 1);
+      let outcome: FetchOutcome;
+      try {
+        outcome = await fetchOnce(clientId);
+      } finally {
+        const remaining = (activeSites.get(site) ?? 1) - 1;
+        if (remaining <= 0) activeSites.delete(site);
+        else activeSites.set(site, remaining);
+      }
+      const settledAt = Date.now();
+      if (outcome.kind === 'unreachable') {
+        setBounded(unreachableSites, site, settledAt + limits.unreachableSiteMs, limits.maxUnreachableSites);
+      } else if (outcome.kind === 'document') {
+        setBounded(knownGoodClients, clientId, settledAt + limits.knownGoodMs, limits.maxKnownGoodClients);
+        if (outcome.lifetimeMs > 0) {
+          setBounded(
+            documents,
+            clientId,
+            { document: outcome.document, expiresAt: settledAt + outcome.lifetimeMs },
+            MAX_METADATA_CACHE_ENTRIES,
+          );
+        }
+      }
+      return outcome;
+    } finally {
+      releaseSlot();
+    }
+  }
+
+  function toPreparation(clientId: string, site: string, outcome: FetchOutcome): GymMcpMetadataPreparation {
+    switch (outcome.kind) {
+      case 'document':
+        return { kind: 'prepared', clientId, document: outcome.document };
+      case 'invalid':
+        return refused(invalidClient());
+      case 'unreachable': {
+        const refusedFor = siteRefusedFor(site, clientId, Date.now());
+        return refused(unavailableClient(Math.max(2, Math.ceil(refusedFor / 1000))));
+      }
+      case 'unavailable':
+      case 'busy':
+        return refused(unavailableClient());
+    }
+  }
+
+  async function prepareMetadata(request: Request, requester?: string): Promise<GymMcpMetadataPreparation> {
+    let clientId: string | null;
+    try {
+      clientId = await requestClientId(request);
+    } catch {
+      return refused(invalidClient());
+    }
+    if (!clientId || !isCimdClientIdUrlCandidate(clientId)) return NOT_A_METADATA_CLIENT;
+    if (!fetchableClientId(configuration, clientId)) return refused(invalidClient());
+    const now = Date.now();
+    const cached = documents.get(clientId);
+    if (cached && cached.expiresAt > now) {
+      documents.delete(clientId);
+      documents.set(clientId, cached);
+      return { kind: 'prepared', clientId, document: cached.document };
+    }
+    documents.delete(clientId);
+    const site = siteOf(clientId);
+
+    const pending = inflight.get(clientId);
+    if (pending) return toPreparation(clientId, site, await pending);
+
+    const refusedFor = siteRefusedFor(site, clientId, now);
+    if (refusedFor > 0) return refused(unavailableClient(Math.ceil(refusedFor / 1000)));
+    if (requester !== undefined) {
+      pruneFetchStarts(now);
+      if ((activeRequesters.get(requester) ?? 0) >= limits.concurrentPerRequester) {
+        return refused(requesterLimited(2));
+      }
+      const recent = fetchStarts.filter((entry) => entry.requester === requester);
+      if (recent.length >= limits.fetchesPerRequesterPerMinute) {
+        return refused(requesterLimited(Math.max(1, Math.ceil((recent[0].timestamp + 60_000 - now) / 1000))));
+      }
+    }
+
+    const releaseRequesterPlace = holdRequesterPlace(requester);
+    const flight = fetchWithSlot(clientId, site, requester).finally(() => {
+      inflight.delete(clientId);
+      releaseRequesterPlace();
+    });
+    inflight.set(clientId, flight);
+    return toPreparation(clientId, site, await flight);
+  }
+
+  async function runPrepared(preparation: GymMcpMetadataPreparation, work: () => Promise<Response>): Promise<Response> {
+    if (preparation.kind === 'refused') return preparation.response;
+    if (preparation.kind === 'not-metadata-client') return work();
+    return prepared.run({ clientId: preparation.clientId, document: preparation.document }, work);
+  }
+
   return {
     discovery,
-    async withPreparedMetadata(request, work) {
-      let clientId: string | null;
-      try {
-        clientId = await requestClientId(request);
-      } catch {
-        return invalidClient();
-      }
-      if (!clientId || !isCimdClientIdUrlCandidate(clientId)) return work();
-      if (
-        clientId.length > 2048 ||
-        validateClientIdUrl(clientId) ||
-        !gymMcpAllowsClientMetadata(configuration, clientId)
-      )
-        return invalidClient();
-      const origin = new URL(clientId).origin;
-      const now = Date.now();
-      const cached = documents.get(clientId);
-      if (cached && cached.expiresAt > now) {
-        documents.delete(clientId);
-        documents.set(clientId, cached);
-        return prepared.run({ clientId, document: cached.document }, work);
-      }
-      documents.delete(clientId);
-      while (fetchStarts[0] && fetchStarts[0].timestamp <= now - 60_000) fetchStarts.shift();
-      if (
-        activeFetches >= 4 ||
-        outstandingNetworkPreparations >= MAX_OUTSTANDING_NETWORK_PREPARATIONS ||
-        (activeOrigins.get(origin) ?? 0) >= 2 ||
-        fetchStarts.length >= FETCHES_PER_MINUTE ||
-        fetchStarts.filter((entry) => entry.origin === origin).length >= FETCHES_PER_ORIGIN_PER_MINUTE
-      )
-        return unavailableClient();
-      fetchStarts.push({ origin, timestamp: now });
-      activeFetches += 1;
-      activeOrigins.set(origin, (activeOrigins.get(origin) ?? 0) + 1);
-      let document: string;
-      const controller = new AbortController();
-      let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-      const deadline = new Promise<never>((_resolve, reject) => {
-        deadlineTimer = setTimeout(() => {
-          controller.abort();
-          reject(new Error('Client metadata deadline'));
-        }, FETCH_TIMEOUT_MS);
-        deadlineTimer.unref();
-      });
-      try {
-        // dns.lookup in the pinned transport cannot itself be cancelled. A
-        // complete deadline releases the HTTP request, while the separate
-        // outstanding bound caps abandoned lookups until they really settle.
-        outstandingNetworkPreparations += 1;
-        const networkPreparation = (async () => {
-          const response = await fetchMetadata(clientId!, {
-            method: 'GET',
-            redirect: 'error',
-            signal: controller.signal,
-            headers: { accept: 'application/json' },
-          });
-          if (response.status === 429 || response.status >= 500) {
-            await response.body?.cancel();
-            throw new Error('Client metadata unavailable');
-          }
-          if (
-            response.status !== 200 ||
-            !/^application\/(?:[a-z0-9!#$&^_.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')
-          ) {
-            await response.body?.cancel();
-            throw new InvalidGymMcpMetadata('Client metadata refused');
-          }
-          const rawDocument = await readMetadataBody(response);
-          const parsed = publicClientMetadata(JSON.parse(rawDocument) as unknown);
-          const validation = validateCimdMetadata(clientId!, parsed, {
-            metadataProfile: 'mcp-2026-07-28',
-            originBoundFields: ['post_logout_redirect_uris'],
-          });
-          if (
-            !validation.valid ||
-            (validation.metadata.token_endpoint_auth_method ?? 'none') !== 'none' ||
-            validation.metadata.jwks ||
-            validation.metadata.jwks_uri
-          )
-            throw new InvalidGymMcpMetadata('Client metadata refused');
-          controller.signal.throwIfAborted();
-          return { document: JSON.stringify(parsed), lifetime: metadataFreshnessMs(response.headers, Date.now()) };
-        })();
-        void networkPreparation.then(
-          () => {
-            outstandingNetworkPreparations -= 1;
-          },
-          () => {
-            outstandingNetworkPreparations -= 1;
-          },
-        );
-        const snapshot = await Promise.race([networkPreparation, deadline]);
-        document = snapshot.document;
-        if (snapshot.lifetime > 0) {
-          while (documents.size >= MAX_METADATA_CACHE_ENTRIES) {
-            const oldest = documents.keys().next().value;
-            if (oldest === undefined) break;
-            documents.delete(oldest);
-          }
-          documents.set(clientId, { document, expiresAt: Date.now() + snapshot.lifetime });
-        }
-      } catch (error) {
-        return error instanceof InvalidGymMcpMetadata || error instanceof SyntaxError
-          ? invalidClient()
-          : unavailableClient();
-      } finally {
-        clearTimeout(deadlineTimer);
-        controller.abort();
-        activeFetches -= 1;
-        const remaining = (activeOrigins.get(origin) ?? 1) - 1;
-        if (remaining === 0) activeOrigins.delete(origin);
-        else activeOrigins.set(origin, remaining);
-      }
-      return prepared.run({ clientId, document }, work);
+    prepareMetadata,
+    runPrepared,
+    async withPreparedMetadata(request, work, requester) {
+      return runPrepared(await prepareMetadata(request, requester), work);
     },
   };
 }

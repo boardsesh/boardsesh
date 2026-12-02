@@ -7,7 +7,10 @@ import {
   runPartnerConnectionNotices,
   prunePartnerConnectionNotices,
   PARTNER_CONNECTION_NOTICE_RETENTION_MS,
+  reportUndeliveredPartnerConnectionNotices,
+  resetPartnerConnectionNoticeAlertForTests,
 } from '../services/partner-connection-notices';
+import { logger } from '../utils/logger';
 import { attachPartnerState, createApp, createUser } from '../auth/partner/__tests__/revocation-fixtures';
 
 async function pendingNotice() {
@@ -28,6 +31,44 @@ async function pendingNotice() {
 }
 
 describe('durable partner connection notices', () => {
+  it('alerts at most once an hour while a notice is undelivered after an hour, with counts only', async () => {
+    const connectionId = await pendingNotice();
+    await db
+      .update(partnerConnectionNotices)
+      .set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+      .where(eq(partnerConnectionNotices.connectionId, connectionId));
+    const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    // logger.error is overloaded; these lines are always (message, fields).
+    const alerts = () =>
+      (errorLine.mock.calls as unknown as Array<[string, Record<string, unknown>]>).filter(
+        ([message]) => message === '[PartnerConnectionNotice] Notices undelivered for over an hour',
+      );
+    try {
+      resetPartnerConnectionNoticeAlertForTests();
+      await reportUndeliveredPartnerConnectionNotices(db);
+      expect(alerts()).toHaveLength(1);
+      const fields = alerts()[0][1];
+      expect(fields).toEqual({
+        notices: expect.any(Number),
+        oldest_minutes: expect.any(Number),
+        error: expect.any(Error),
+      });
+      expect(fields.notices).toBeGreaterThanOrEqual(1);
+      expect(fields.oldest_minutes).toBeGreaterThanOrEqual(119);
+      await reportUndeliveredPartnerConnectionNotices(db);
+      expect(alerts()).toHaveLength(1);
+      await reportUndeliveredPartnerConnectionNotices(db, new Date(Date.now() + 60 * 60 * 1000));
+      expect(alerts()).toHaveLength(2);
+    } finally {
+      errorLine.mockRestore();
+      resetPartnerConnectionNoticeAlertForTests();
+      await db
+        .update(partnerConnectionNotices)
+        .set({ deliveredAt: new Date() })
+        .where(eq(partnerConnectionNotices.connectionId, connectionId));
+    }
+  });
+
   it('keeps a failed email durable and retries without repeating a delivered notice', async () => {
     const connectionId = await pendingNotice();
     const send = vi.fn().mockRejectedValueOnce(new Error('SMTP unavailable')).mockResolvedValue(undefined);

@@ -116,7 +116,8 @@ describe('PartnerConsentContent', () => {
         ],
       }),
     );
-    expect(screen.getByText('Client identity: claude.ai')).toBeTruthy();
+    // Shown at the same weight as "Made by": the assistant's own name proves nothing.
+    expect(screen.getByText('Client identity: claude.ai').className).toContain('MuiTypography-body1');
     expect(screen.getByText(/Access covers every gym you can manage now and any you manage later/)).toBeTruthy();
     expect(screen.getByText('Change staff access where your current role allows it')).toBeTruthy();
     expect(screen.queryByText("It can't change anything in your account, and it never sees your password.")).toBeNull();

@@ -4,10 +4,12 @@ const { capture, log, warn } = vi.hoisted(() => ({ capture: vi.fn(), log: vi.fn(
 vi.mock('../services/analytics/posthog', () => ({ captureBackendEvent: capture }));
 vi.mock('../utils/logger', () => ({ logger: { info: log, warn: vi.fn(), error: warn } }));
 
+import { recordPartnerBusyRefusal } from '../services/partner-busy-refusals';
 import {
   flushPublicApiUsage,
   recordPartnerConnectionCapRefusal,
   recordPublicApiRequest,
+  resetPublicApiUsageAlertsForTests,
   startPublicApiUsageReporter,
   stopPublicApiUsageReporter,
 } from '../services/public-api-usage';
@@ -15,6 +17,7 @@ import {
 describe('public API operational usage', () => {
   beforeEach(() => {
     stopPublicApiUsageReporter();
+    resetPublicApiUsageAlertsForTests();
     vi.clearAllMocks();
     vi.useFakeTimers();
   });
@@ -25,28 +28,29 @@ describe('public API operational usage', () => {
   });
 
   it('reports bounded aggregate latency and errors without climber identifiers', () => {
-    for (let index = 0; index < 95; index++) recordPublicApiRequest('app_one', 'api', 200, 40);
-    for (let index = 0; index < 5; index++) recordPublicApiRequest('app_one', 'api', 500, 900);
+    for (let index = 0; index < 94; index++) recordPublicApiRequest('app_one', 'api', 200, 40);
+    for (let index = 0; index < 6; index++) recordPublicApiRequest('app_one', 'api', 500, 900);
     flushPublicApiUsage();
     expect(log).toHaveBeenCalledWith('[public-api-usage] per-minute summary', {
       client_id: 'app_one',
       surface: 'api',
       requests: 100,
       client_errors: 0,
-      server_errors: 5,
+      server_errors: 6,
       rate_limited: 0,
       connection_cap_refusals: 0,
       pending_auth_address_refusals: 0,
-      p95_ms: 50,
+      p95_ms: 1000,
     });
-    expect(warn).toHaveBeenCalledExactlyOnceWith(
-      '[public-api-usage] app needs attention',
-      expect.objectContaining({
-        client_id: 'app_one',
-        server_errors: 5,
-        error: expect.any(Error),
-      }),
-    );
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[public-api-usage] app needs attention', {
+      client_id: 'app_one',
+      surface: 'api',
+      window_minutes: 60,
+      requests: 100,
+      server_errors: 6,
+      rate_limited: 0,
+      error: expect.any(Error),
+    });
     flushPublicApiUsage();
     expect(log).toHaveBeenCalledTimes(1);
   });
@@ -105,6 +109,94 @@ describe('public API operational usage', () => {
 
     vi.advanceTimersByTime(1);
     recordPartnerConnectionCapRefusal('app_cooldown');
+    flushPublicApiUsage();
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  describe('error and 429 ratios over the last hour', () => {
+    /** One request a minute, the traffic production actually sees. */
+    function oneRequestAMinute(clientId: string, statuses: number[]) {
+      for (const status of statuses) {
+        recordPublicApiRequest(clientId, 'api', status, 30);
+        vi.advanceTimersByTime(60_000);
+        flushPublicApiUsage();
+      }
+    }
+    const ratioAlerts = () =>
+      warn.mock.calls.filter(([, fields]) => (fields as { window_minutes?: number }).window_minutes === 60);
+
+    it('alerts at one request a minute once 20 requests show over 5% server errors', () => {
+      oneRequestAMinute('app_slow', [...Array.from({ length: 17 }, () => 200), 503, 503]);
+      expect(ratioAlerts()).toHaveLength(0);
+      oneRequestAMinute('app_slow', [200]);
+      expect(ratioAlerts()).toHaveLength(1);
+      expect(ratioAlerts()[0][1]).toEqual(
+        expect.objectContaining({ client_id: 'app_slow', requests: 20, server_errors: 2, rate_limited: 0 }),
+      );
+    });
+
+    it('alerts at most once an hour per app, then again while the ratio stays over', () => {
+      oneRequestAMinute(
+        'app_down',
+        Array.from({ length: 20 }, () => 500),
+      );
+      expect(ratioAlerts()).toHaveLength(1);
+      oneRequestAMinute(
+        'app_down',
+        Array.from({ length: 59 }, () => 500),
+      );
+      expect(ratioAlerts()).toHaveLength(1);
+      oneRequestAMinute('app_down', [500]);
+      expect(ratioAlerts()).toHaveLength(2);
+    });
+
+    it('alerts on over 20% 429s and stays quiet at exactly 20%', () => {
+      oneRequestAMinute('app_limited', [...Array.from({ length: 16 }, () => 200), 429, 429, 429, 429]);
+      expect(ratioAlerts()).toHaveLength(0);
+      oneRequestAMinute('app_limited', [429]);
+      expect(ratioAlerts()).toHaveLength(1);
+    });
+
+    it('forgets minutes older than an hour', () => {
+      oneRequestAMinute('app_recovered', [500, 500]);
+      vi.advanceTimersByTime(60 * 60_000);
+      oneRequestAMinute(
+        'app_recovered',
+        Array.from({ length: 19 }, () => 200),
+      );
+      expect(ratioAlerts()).toHaveLength(0);
+    });
+
+    it('never judges requests no app authenticated', () => {
+      for (let minute = 0; minute < 30; minute += 1) {
+        recordPublicApiRequest(undefined, 'api', 503, 5);
+        vi.advanceTimersByTime(60_000);
+        flushPublicApiUsage();
+      }
+      expect(ratioAlerts()).toHaveLength(0);
+    });
+  });
+
+  it('reports busy refusals once a minute per route family, with counts only', () => {
+    recordPartnerBusyRefusal('oauth', 'lock_timeout');
+    recordPartnerBusyRefusal('oauth', 'lock_timeout');
+    recordPartnerBusyRefusal('oauth', 'admission_queue');
+    recordPartnerBusyRefusal('api', 'deadlock');
+    flushPublicApiUsage();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith('[public-api-usage] partner requests refused while busy', {
+      route_family: 'oauth',
+      total: 3,
+      lock_timeout: 2,
+      statement_timeout: 0,
+      deadlock: 0,
+      admission_queue: 1,
+      error: expect.any(Error),
+    });
+    expect(warn).toHaveBeenCalledWith(
+      '[public-api-usage] partner requests refused while busy',
+      expect.objectContaining({ route_family: 'api', total: 1, deadlock: 1 }),
+    );
     flushPublicApiUsage();
     expect(warn).toHaveBeenCalledTimes(2);
   });

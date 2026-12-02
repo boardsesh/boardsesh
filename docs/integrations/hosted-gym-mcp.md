@@ -296,7 +296,8 @@ origins; include the defaults when adding another trusted assistant. An empty
 list refuses every metadata identity. Malformed origins also refuse gym metadata
 and emit `INVALID_PILOT_CLIENT_ORIGINS` at most once per minute; training
 integrations keep loading normally.
-Subdomains and non-default ports require their own explicit entries. This
+Subdomains require their own explicit entries; a non-default port is never
+fetched in any mode. This
 restriction applies in `pilot`; `on` admits other validated public HTTPS
 metadata identities. The providers' current published identities are
 [ChatGPT](https://chatgpt.com/oauth/client.json) and
@@ -312,13 +313,33 @@ connects does not delete anyone else's assistant. Suspending the policy through
 blocks existing MCP access tokens as well as new connections.
 
 Client metadata has a 5 KB streaming cap and a five-second total deadline,
-including DNS lookup and body reading. The transport validates public DNS
-addresses, pins the selected address, verifies TLS against the original host,
-and never follows redirects. A bounded validated cache retains metadata for at
-most 60 seconds and respects restrictive cache directives such as `no-store`,
-`private`, and `no-cache`. Metadata fetching finishes before OAuth database
-locks are taken. Public clients use S256 PKCE; client secrets and remote key
-fetches are not required.
+including DNS lookup and body reading. It goes through the same transport as
+webhook delivery: public HTTPS on port 443 only (a `client_id` naming another
+port is refused before any fetch), every DNS answer public and looked up on a
+cancellable resolver, the connection pinned to the checked address, TLS
+verified against the original host, and redirects never followed. A bounded
+validated cache retains metadata for at most five minutes and respects
+restrictive cache directives such as `no-store`, `private`, and `no-cache`.
+
+The fetch finishes before the request takes an admission permit or a database
+lock, so a slow metadata server never holds one of the partner pool's
+connections. Its own limits, per process:
+
+- Four fetches at once, with up to eight more waiting at most one second;
+  past that the request gets 503.
+- One fetch at a time per address group (an IPv4 address, an IPv6 /48, or every
+  Cloudflare Worker together), and 30 a minute; past that, 429. A second request
+  for a `client_id` already being fetched waits for that fetch instead.
+- Per registrable domain (`example.com` for `a.b.example.com`): two at once and
+  300 a minute. A domain whose fetch timed out or could not be reached is
+  refused with 503 for five minutes, except for a `client_id` that fetched
+  cleanly in the last day. A 5xx or 429 answer refuses only that request.
+
+A document's `client_name` must pass the developer app-name rules (no
+Boardsesh or board brand, however disguised), and its `client_uri`,
+`policy_uri` and `tos_uri` may not point at boardsesh.com. The consent screen
+shows the verified `client_id` host at the same weight as a developer app's
+"Made by", because the name is the client's own claim.
 
 The per-address authentication cap is shared by users behind a provider's
 egress address. The fixed `pending_auth_address_refusals` field in per-minute
@@ -351,8 +372,13 @@ Before opening access, verify a real ChatGPT and Claude browser sign-in, a
 read-only connection, an approved write, a denied role boundary, token refresh,
 and disconnect from Connected apps. A code change alone does not establish that
 the public endpoint is activated or that either provider's live client passed.
-Before enabling `on`, decide the open-registration policy and retention of
-unconnected CIMD clients; the current implementation does not expire those
-client records. The pilot origin restriction remains a pilot-only policy.
+Before enabling `on`, decide the open-registration policy. A CIMD client row is
+written when anyone starts an authorization with its `client_id`, signed in or
+not. The hourly partner OAuth sweep deletes such a row after seven days without
+a touch when it has no connection, consent, token, consent screen, subject or
+retry receipt, is not developer-owned and is neither disabled nor suspended
+(`services/gym-mcp-client-retention.ts`). The next authorization registers it
+again from its document. The pilot origin restriction remains a pilot-only
+policy.
 
 Preview inheritance from a Redis-only session requires a recent direct public-board merge audit on the current survivor. Older CLI merges and later flattened merge chains fail closed; report a fresh climb on the survivor to establish its current binding. No Redis binding is rewritten by the merge.

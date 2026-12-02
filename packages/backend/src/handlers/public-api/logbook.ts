@@ -21,6 +21,7 @@ import {
 } from '../../services/logbook-snapshot';
 import { serializeLogbookTick, type LogbookClimbMetadata } from '../../services/logbook-tick-serializer';
 import { logger } from '../../utils/logger';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
 import { PartnerSessionReadTooLarge, PARTNER_SESSION_TOO_LARGE_MESSAGE } from '../../services/public-api/sessions';
 import { getPostgresErrorCode } from '../../utils/postgres-errors';
 import { chargePartnerLimit, peekPartnerLimit } from '../partner-rate-limits';
@@ -166,7 +167,10 @@ export async function serveLogbookTick(context: LogbookRouteContext, tickId: str
         message: PARTNER_SESSION_TOO_LARGE_MESSAGE,
         refusal: 'session_too_large',
       });
-    if (ranOutOfTime(error)) return unavailable(requestId);
+    if (ranOutOfTime(error)) {
+      recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
+      return unavailable(requestId);
+    }
     throw error;
   }
 }
@@ -372,7 +376,10 @@ async function readSnapshotPage(
   withinRead: LogbookPageReader,
 ): Promise<LogbookSnapshotPage | null> {
   const permit = await logbook.snapshotAdmission.acquireRead();
-  if (!permit) return null;
+  if (!permit) {
+    recordPartnerBusyRefusal('api', 'admission_queue');
+    return null;
+  }
   try {
     return await readLogbookSnapshotPage(logbook.snapshots, { binding, cursor, limit, withinRead });
   } finally {
@@ -394,7 +401,10 @@ async function startSnapshot(
   const limited = await peekPartnerLimit(limitIdentity, 'api-snapshot-create', SNAPSHOTS_CREATED_PER_CONNECTION);
 
   const permit = await logbook.snapshotAdmission.acquireRead();
-  if (!permit) return { outcome: unavailable(requestId) };
+  if (!permit) {
+    recordPartnerBusyRefusal('api', 'admission_queue');
+    return { outcome: unavailable(requestId) };
+  }
   let started: Awaited<ReturnType<typeof startLogbookSnapshot>>;
   try {
     started = await startLogbookSnapshot(logbook.snapshots, binding, { createAllowed: limited === null });

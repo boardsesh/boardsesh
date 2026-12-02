@@ -38,7 +38,12 @@ import {
   type PartnerRegistration,
 } from './registration';
 import { PARTNER_DISABLED_PATHS } from './routes';
-import { createGymMcpClientDiscovery, type GymMcpClientDiscovery } from './gym-mcp-clients';
+import {
+  createGymMcpClientDiscovery,
+  NOT_A_METADATA_CLIENT,
+  type GymMcpClientDiscovery,
+  type GymMcpMetadataPreparation,
+} from './gym-mcp-clients';
 import { GYM_MCP_RESOURCE, GYM_MCP_SCOPES } from '../../mcp/gyms/configuration';
 import { gymMcpConsentGuard } from './gym-mcp-guard';
 import { partnerAdapterSchema, type PartnerDatabase } from './tables';
@@ -49,6 +54,8 @@ import {
   partnerPoolOverrides,
   type PartnerRequestOptions,
 } from './transaction';
+
+export type PartnerHandleOptions = PartnerRequestOptions & { preparation?: GymMcpMetadataPreparation };
 
 export type PartnerAuthorityOptions = BetterAuthOptions & {
   plugins: [ReturnType<typeof oauthProvider>, ...BetterAuthPlugin[]];
@@ -70,7 +77,17 @@ export interface PartnerAuthorityRuntime {
   registeredOrigins: PartnerRegisteredOrigins;
   /** The developer console's backend, reached through the GraphQL entry point. */
   registration: PartnerRegistration;
-  handleRequest(request: Request, options?: PartnerRequestOptions): Promise<Response>;
+  /**
+   * The network I/O a request needs before it may hold an admission permit:
+   * today, fetching a gym MCP client's metadata document. Call it first, then
+   * pass the result to `handleRequest`. A `refused` result is the whole answer.
+   */
+  prepareRequest(request: Request, requester?: string): Promise<GymMcpMetadataPreparation>;
+  /**
+   * Serves one request. Without `preparation` it prepares inline, which is
+   * only right for a caller holding no permit; the HTTP routes always pass one.
+   */
+  handleRequest(request: Request, options?: PartnerHandleOptions): Promise<Response>;
   /** The published RFC 8414 document, built once. Reads no table. */
   discoveryResponse(logContext?: PartnerRequestOptions['logContext']): Promise<Response>;
   /**
@@ -278,9 +295,14 @@ export async function createPartnerAuthorityRuntime(
     admission: createPartnerAdmissionGate(PARTNER_ADMISSION_LIMITS),
     registeredOrigins,
     registration: createPartnerRegistration({ authority, configuration, registeredOrigins, notifyDeveloper }),
-    handleRequest: (request, options) => {
+    prepareRequest: async (request, requester) =>
+      gymMcpClients ? gymMcpClients.prepareMetadata(request, requester) : NOT_A_METADATA_CLIENT,
+    handleRequest: (request, { preparation, ...options } = {}) => {
       const serve = () => handlePartnerRequest(database, request, authority.handler, options);
-      return gymMcpClients ? gymMcpClients.withPreparedMetadata(request, serve) : serve();
+      if (!gymMcpClients) return preparation?.kind === 'refused' ? Promise.resolve(preparation.response) : serve();
+      return preparation
+        ? gymMcpClients.runPrepared(preparation, serve)
+        : gymMcpClients.withPreparedMetadata(request, serve);
     },
     discoveryResponse: (logContext) =>
       handlePartnerRequest(

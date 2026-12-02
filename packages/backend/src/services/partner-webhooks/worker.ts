@@ -370,6 +370,46 @@ export async function disableFailingPartnerWebhooks(
     );
 }
 
+/** Endpoints are disabled after three days of failures; at two, someone should already be looking. */
+export const PARTNER_WEBHOOK_FAILING_ALERT_MS = 48 * 60 * 60 * 1000;
+const FAILING_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+let lastFailingAlertAt: number | undefined;
+
+/**
+ * One error-level line, at most once an hour, naming the apps whose endpoint has
+ * failed for over 48 hours and is still enabled: the hours before the three-day
+ * disable, or any endpoint the disable step has not reached.
+ */
+export async function reportFailingPartnerWebhooks(database: Database = db, now = new Date()): Promise<void> {
+  if (lastFailingAlertAt !== undefined && now.getTime() - lastFailingAlertAt < FAILING_ALERT_COOLDOWN_MS) return;
+  const failing = await database
+    .select({ clientId: oauthClientWebhooks.clientId, failingSince: oauthClientWebhooks.failingSince })
+    .from(oauthClientWebhooks)
+    .where(
+      and(
+        eq(oauthClientWebhooks.enabled, true),
+        sql`${oauthClientWebhooks.lastFailureAt} >= now() - interval '1 day'`,
+        lt(oauthClientWebhooks.failingSince, new Date(now.getTime() - PARTNER_WEBHOOK_FAILING_ALERT_MS)),
+      ),
+    )
+    .orderBy(asc(oauthClientWebhooks.failingSince))
+    .limit(20);
+  if (failing.length === 0) return;
+  lastFailingAlertAt = now.getTime();
+  const oldest = failing[0].failingSince;
+  logger.error('[PartnerWebhooks] Endpoint failing for over 48 hours', {
+    endpoints: failing.length,
+    client_ids: failing.map((endpoint) => endpoint.clientId),
+    oldest_failing_hours: oldest ? Math.floor((now.getTime() - oldest.getTime()) / 3_600_000) : null,
+    error: new Error('Partner webhook endpoint failing for over 48 hours and still enabled'),
+  });
+}
+
+/** Lets a test start from a quiet alert. */
+export function resetPartnerWebhookAlertForTests(): void {
+  lastFailingAlertAt = undefined;
+}
+
 /** Repair jobs lost to a worker crash/lease failure without forgetting durable deliveries. */
 export async function reconcilePartnerWebhookJobs(boss: PgBoss, database: Database = db): Promise<void> {
   await database.transaction(async (transaction) => {
@@ -503,6 +543,7 @@ export async function startPartnerWebhooks(boss: PgBoss): Promise<void> {
         },
       ],
       ['disable', () => disableFailingPartnerWebhooks()],
+      ['failing-alert', () => reportFailingPartnerWebhooks()],
       ['reconcile', () => reconcilePartnerWebhookJobs(boss)],
       [
         'reseal',

@@ -13,6 +13,7 @@ import {
   PARTNER_ADMISSION_LIMITS,
   type PartnerAuthorityRuntime,
 } from '../auth/partner/authority';
+import { createGymMcpClientDiscovery } from '../auth/partner/gym-mcp-clients';
 import { PARTNER_DISABLED_PATHS, PARTNER_ROUTES } from '../auth/partner/routes';
 import { createPartnerDatabaseHandle, PARTNER_POOL_MAX } from '../auth/partner/transaction';
 import { db } from '../db/client';
@@ -797,6 +798,90 @@ describe('partner OAuth routes on the API host', () => {
           expect((await Promise.all(slowPosts)).every((result) => result.status === 408)).toBe(true);
         } finally {
           await slowHost.close();
+        }
+      },
+      TEST_DEADLINE_MS,
+    );
+
+    it(
+      'holds no admission permit while a gym MCP client metadata server is slow',
+      async () => {
+        const pendingFetches: Array<() => void> = [];
+        const slowMetadata = createGymMcpClientDiscovery(environment.database, {
+          // Answers only when the test lets it, or never: the deadline is five seconds.
+          fetchMetadata: (_input, init) =>
+            new Promise<Response>((resolve) => {
+              const answer = () => resolve(new Response('not found', { status: 404 }));
+              pendingFetches.push(answer);
+              init?.signal?.addEventListener('abort', answer, { once: true });
+            }),
+        });
+        const gymRuntime = await createPartnerAuthorityRuntime(
+          environment.database,
+          { ...TEST_CONFIGURATION, gymMcp: { mode: 'on', pilotUserIds: [] } },
+          {
+            plugins: [testSessionBridge(createPartnerDatabaseHandle(environment.database))],
+            logbook: { feed: db, snapshots: db },
+            gymMcpClients: slowMetadata,
+            close: async () => {},
+          },
+        );
+        const gymHost = await startPartnerHost({ mode: 'allowlist', loadRuntime: async () => gymRuntime });
+        try {
+          const client = await environment.createClient({ publicClient: true });
+          const issued = await environment.issueTokens(client);
+          const slowAddresses = Array.from({ length: PARTNER_POOL_MAX }, () => randomClientIp());
+          // A different site each, so only the per-address and global bounds apply.
+          const slowTokens = slowAddresses.map((clientIp, index) =>
+            gymHost.send('POST', TOKEN_PATH, {
+              clientIp,
+              ...formBody({
+                grant_type: 'authorization_code',
+                code: 'never-issued',
+                client_id: `https://assistant.slow-site-${index}-${randomUUID()}.example/${randomUUID()}`,
+              }),
+            }),
+          );
+          await vi.waitFor(() => expect(pendingFetches).toHaveLength(PARTNER_POOL_MAX));
+
+          // The same address may not start a second fetch while its first waits.
+          const second = await gymHost.send('POST', TOKEN_PATH, {
+            clientIp: slowAddresses[0],
+            ...formBody({
+              grant_type: 'authorization_code',
+              code: 'never-issued',
+              client_id: `https://assistant.other-${randomUUID()}.example/${randomUUID()}`,
+            }),
+          });
+          expect(second.status).toBe(429);
+          expect(JSON.parse(second.body).error).toBe('rate_limited');
+
+          // Every permit is free while the slow servers hold their requests.
+          const permits = await Promise.all(
+            Array.from({ length: PARTNER_POOL_MAX }, () => gymRuntime.admission.acquire('token')),
+          );
+          expect(permits.every((permit) => permit !== null)).toBe(true);
+          for (const permit of permits) permit?.release();
+
+          const started = performance.now();
+          const refreshed = await gymHost.send('POST', TOKEN_PATH, {
+            ...formBody({
+              grant_type: 'refresh_token',
+              refresh_token: issued.refresh_token!,
+              ...clientCredentials(client),
+            }),
+          });
+          expect(refreshed.status, refreshed.body).toBe(200);
+          // Had the slow fetches held permits, this would wait out the 1 s queue and answer 503.
+          expect(performance.now() - started).toBeLessThan(1000);
+          expect(pendingFetches).toHaveLength(PARTNER_POOL_MAX);
+
+          for (const answer of pendingFetches) answer();
+          const slowResults = await Promise.all(slowTokens);
+          expect(slowResults.map((result) => result.status)).toEqual(slowAddresses.map(() => 400));
+        } finally {
+          for (const answer of pendingFetches) answer();
+          await gymHost.close();
         }
       },
       TEST_DEADLINE_MS,

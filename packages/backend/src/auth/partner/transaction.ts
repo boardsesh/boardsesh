@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
 import { logger } from '../../utils/logger';
 import { getPostgresErrorCode } from '../../utils/postgres-errors';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
 import type { DedicatedPoolOverrides } from '@boardsesh/db/client';
 import type { PartnerDatabase } from './tables';
 
@@ -43,6 +44,8 @@ export interface PartnerConsentDecision {
 export interface PartnerRequestState {
   /** A lock wait or statement timeout aborted this request's transaction. */
   databaseBusy: boolean;
+  /** The Postgres code that set `databaseBusy`, for the refusal alert. */
+  databaseBusyCode?: string;
   /** The climber approved consent in this request, so a disconnected connection may reconnect. */
   consentApproved: boolean;
   /** Set only by the consent guard, after it has checked and spent the climber's consent link. */
@@ -86,7 +89,10 @@ export function isPartnerDatabaseBusy(error: unknown): boolean {
 /** The adapter calls this because stock endpoints can turn a query failure into a generic 500. */
 export function recordPartnerRequestError(error: unknown): void {
   const active = activeTransaction.getStore();
-  if (active && isPartnerDatabaseBusy(error)) active.state.databaseBusy = true;
+  if (active && isPartnerDatabaseBusy(error)) {
+    active.state.databaseBusy = true;
+    active.state.databaseBusyCode ??= getPostgresErrorCode(error);
+  }
 }
 
 export function partnerBusyResponse(): Response {
@@ -171,7 +177,11 @@ export async function handlePartnerRequest(
       return rejectPartnerServerFailure(await handler(request));
     });
   } catch (error) {
-    if (requestState?.databaseBusy || isPartnerDatabaseBusy(error)) return partnerBusyResponse();
+    if (requestState?.databaseBusy || isPartnerDatabaseBusy(error)) {
+      const busyCode = isPartnerDatabaseBusy(error) ? getPostgresErrorCode(error) : requestState?.databaseBusyCode;
+      recordPartnerBusyRefusal('oauth', partnerBusyReason(busyCode) ?? 'lock_timeout');
+      return partnerBusyResponse();
+    }
     if (error instanceof PartnerRefusal) {
       logger.info('Partner OAuth request refused', { ...logContext, status: error.response.status });
       return error.response;

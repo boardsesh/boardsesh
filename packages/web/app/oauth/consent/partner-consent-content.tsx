@@ -199,8 +199,12 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
             {t('consent.publisher', { publisher })}
           </Typography>
         ) : null}
+        {/* An assistant names itself; the host it proved it controls is the part a climber can trust. */}
         {details.client.identifierHost ? (
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          <Typography
+            variant="body1"
+            sx={{ overflowWrap: 'anywhere', fontWeight: themeTokens.typography.fontWeight.medium }}
+          >
             {t('consent.clientIdentity', { host: details.client.identifierHost })}
           </Typography>
         ) : null}
