@@ -85,6 +85,9 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-apps.ts': ['../../../auth/partner/developer-ban'],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
+  // Its gym MCP step, which deletes unconnected metadata clients in plain SQL and
+  // borrows only the sweep's busy-error check and database type.
+  'packages/backend/src/services/gym-mcp-client-retention.ts': ['../auth/partner/retention'],
   // The ops script: set-publisher applies registration's own name rules, and
   // suspend, unsuspend, ban and unban are the moderation service (plain SQL).
   'packages/backend/src/scripts/partner-app-admin.ts': [
