@@ -83,6 +83,7 @@ function fixture(
     releaseTag?: string;
     releaseCommitSha?: string;
     releaseCommitMessage?: string;
+    baseCommitMessage?: string;
     ancestry?: string;
     annotated?: boolean;
   } = {},
@@ -97,8 +98,15 @@ function fixture(
     getTag: vi.fn(async () => ({ data: { object: { type: 'commit', sha: options.releaseCommitSha ?? releaseSha } } })),
   };
   const repos = {
-    getCommit: vi.fn(async () => ({
-      data: { commit: { message: options.releaseCommitMessage ?? `Native-iOS-Fingerprint: ${releaseRuntime}` } },
+    getCommit: vi.fn(async ({ ref }: { ref: string }) => ({
+      data: {
+        commit: {
+          message:
+            ref === options.sourceBaseSha && (options.sourceBaseRef ?? '').startsWith('codex/ios-store-')
+              ? (options.baseCommitMessage ?? `Native-Version: 2.8.1\nNative-iOS-Fingerprint: ${releaseRuntime}`)
+              : (options.releaseCommitMessage ?? `Native-iOS-Fingerprint: ${releaseRuntime}`),
+        },
+      },
     })),
     compareCommitsWithBasehead: vi.fn(async () => ({ data: { status: options.ancestry ?? 'ahead' } })),
     getBranch: vi.fn(async ({ branch: ref }: { branch: string }) => {
@@ -279,6 +287,55 @@ describe('preview base-context reconciliation', () => {
     expect(outputs.get('release_tag')).toBe('');
     expect(outputs.get('needs_reset')).toBe('true');
     expect(git.getRef).not.toHaveBeenCalled();
+  });
+
+  it('pins a frozen store PR base on its first automatic preview without a prior release record', async () => {
+    const { run, git, repos } = fixture({
+      previous: null,
+      sourceBaseRef: 'codex/ios-store-2.8.1',
+      sourceBaseSha: releaseSha,
+    });
+    const outputs = await run();
+    expect(repos.getCommit).toHaveBeenCalledWith(expect.objectContaining({ ref: releaseSha }));
+    expect(git.getRef).toHaveBeenCalledWith(expect.objectContaining({ ref: `tags/${releaseTag}` }));
+    expect(outputs.get('release_tag')).toBe(releaseTag);
+    expect(outputs.get('release_sha')).toBe(releaseSha);
+    expect(outputs.get('release_runtime')).toBe(releaseRuntime);
+    expect(outputs.get('needs_reset')).toBe('true');
+    expect(outputs.get('reuse_candidate')).toBe('');
+  });
+
+  it.each([
+    `Native-Version: 2.8.2\nNative-iOS-Fingerprint: ${releaseRuntime}`,
+    `Native-iOS-Fingerprint: ${releaseRuntime}`,
+    'Native-Version: 2.8.1',
+    `Native-Version: 2.8.1\nNative-Version: 2.8.1\nNative-iOS-Fingerprint: ${releaseRuntime}`,
+    `Native-Version: 2.8.1\nNative-iOS-Fingerprint: ${releaseRuntime}\nNative-iOS-Fingerprint: ${releaseRuntime}`,
+  ])('refuses a frozen store base with mismatched or incomplete release trailers (%s)', async (baseCommitMessage) => {
+    const { run, git } = fixture({
+      sourceBaseRef: 'codex/ios-store-2.8.1',
+      sourceBaseSha: releaseSha,
+      baseCommitMessage,
+    });
+    await expect(run()).rejects.toThrow('Frozen iOS preview base does not attest');
+    expect(git.getRef).not.toHaveBeenCalled();
+  });
+
+  it('refuses a frozen store base whose approved release tag resolves elsewhere', async () => {
+    const { run } = fixture({
+      sourceBaseRef: 'codex/ios-store-2.8.1',
+      sourceBaseSha: releaseSha,
+      releaseCommitSha: 'f'.repeat(40),
+    });
+    await expect(run()).rejects.toThrow('Approved iOS release tag must match the frozen PR base');
+  });
+
+  it('lets an explicit empty dispatch select main even when the PR targets a frozen store base', async () => {
+    const { run, git, repos } = fixture({ sourceBaseRef: 'codex/ios-store-2.8.1', sourceBaseSha: releaseSha });
+    const outputs = await run('workflow_dispatch');
+    expect(outputs.get('release_tag')).toBe('');
+    expect(git.getRef).not.toHaveBeenCalled();
+    expect(repos.getCommit).not.toHaveBeenCalled();
   });
 
   it('records the pinned release context on the preview deployment', async () => {

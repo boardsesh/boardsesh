@@ -431,6 +431,19 @@ jobs:
               }
               releaseTag = previousBases.releaseTag;
             }
+            let baseInferredRelease = false;
+            const frozenBase = /^codex\/ios-store-(\d+\.\d+\.\d+)$/.exec(pr.base.ref);
+            if (context.eventName === 'pull_request' && !releaseTag && frozenBase) {
+              if (!fullSha.test(pr.base.sha)) throw new Error('Frozen iOS preview base must be a commit.');
+              const { data: baseCommit } = await github.rest.repos.getCommit({ ...context.repo, ref: pr.base.sha });
+              const versions = [...baseCommit.commit.message.matchAll(/^Native-Version: (\d+\.\d+\.\d+)$/gm)];
+              const fingerprints = [...baseCommit.commit.message.matchAll(/^Native-iOS-Fingerprint: ([0-9a-f]{40})$/gm)];
+              if (versions.length !== 1 || versions[0][1] !== frozenBase[1] || fingerprints.length !== 1) {
+                throw new Error('Frozen iOS preview base does not attest its version and native fingerprint.');
+              }
+              releaseTag = `release/ios-v${versions[0][1]}-${fingerprints[0][1].slice(0, 12)}`;
+              baseInferredRelease = true;
+            }
             let releaseSha = '';
             let releaseRuntime = '';
             if (releaseTag) {
@@ -444,6 +457,9 @@ jobs:
               }
               if (tagObject.type !== 'commit' || !fullSha.test(tagObject.sha)) throw new Error('Release tag must resolve to a commit.');
               releaseSha = tagObject.sha;
+              if (baseInferredRelease && releaseSha !== pr.base.sha) {
+                throw new Error('Approved iOS release tag must match the frozen PR base.');
+              }
               const { data: releaseCommit } = await github.rest.repos.getCommit({ ...context.repo, ref: releaseSha });
               const fingerprints = [...releaseCommit.commit.message.matchAll(/^Native-iOS-Fingerprint: ([0-9a-f]{40})$/gm)];
               if (fingerprints.length !== 1 || !fingerprints[0][1].startsWith(releaseMatch[1])) {
