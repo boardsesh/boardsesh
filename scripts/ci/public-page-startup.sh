@@ -53,6 +53,7 @@ SYNC_CUTOFF_ADMIN_DATABASE_URL="$DATABASE_URL" SYNC_CUTOFF_DEVELOPMENT_BOOTSTRAP
   vp exec tsx packages/db/scripts/bootstrap-sync-deletions-cutoff-development.ts --apply
 (cd packages/db && vp exec drizzle-kit migrate)
 vp exec tsx packages/db/scripts/ensure-dev-job-queue-schema.ts
+PUBLIC_PAGE_STARTUP_SEED=1 vp exec tsx packages/db/scripts/seed-public-page-startup.ts
 
 export NEXTAUTH_SECRET=public-startup-ci-only IRON_SESSION_PASSWORD=public-startup-ci-only-no-authentication
 export NEXT_PUBLIC_WS_URL=ws://127.0.0.1:8080/graphql BACKEND_INTERNAL_URL=http://127.0.0.1:8080/graphql

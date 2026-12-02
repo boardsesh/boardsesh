@@ -151,24 +151,25 @@ async function discoverFixtures(origin: string, backendOrigin: string): Promise<
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      query:
-        'query StartupGym { searchGyms(input: { requireSlug: true, boardTypes: ["kilter"], limit: 1 }) { gyms { slug } } }',
+      query: 'query StartupGym { gymBySlug(slug: "public-page-startup-fixture") { slug isPublic boardCount } }',
     }),
     signal: AbortSignal.timeout(30_000),
   });
   const payload = (await response.json()) as {
-    data?: { searchGyms?: { gyms?: Array<{ slug?: string }> } };
+    data?: { gymBySlug?: { slug?: string; isPublic?: boolean; boardCount?: number } };
     errors?: unknown;
   };
-  const gymSlug = payload.data?.searchGyms?.gyms?.[0]?.slug;
-  if (!response.ok || payload.errors || !gymSlug) throw new Error('Seed image has no public Kilter gym with a slug');
-  const gym = await readPage(origin, `/gym/${encodeURIComponent(gymSlug)}`);
+  const gym = payload.data?.gymBySlug;
+  const gymSlug = gym?.slug;
+  if (!response.ok || payload.errors || gymSlug !== 'public-page-startup-fixture' || !gym?.isPublic || !gym.boardCount)
+    throw new Error('The deterministic startup gym and its public Kilter installation are missing');
+  const gymPage = await readPage(origin, `/gym/${encodeURIComponent(gymSlug)}`);
   const list = await readPage(origin, '/kilter/original/12x12-square/screw_bolt/40/list');
   const climbHref = /<a\b[^>]*\bhref="([^"]*\/view\/[^"?#]+)"/i.exec(list.html)?.[1];
   if (!climbHref || !climbHref.startsWith('/')) throw new Error('Seeded Kilter list has no crawlable climb link');
   const climb = await readPage(origin, climbHref.replace(/&amp;/g, '&'));
   return [
-    { kind: 'gym', path: gym.path, heading: gym.heading },
+    { kind: 'gym', path: gymPage.path, heading: gymPage.heading },
     { kind: 'climb', path: climb.path, heading: climb.heading },
   ];
 }
