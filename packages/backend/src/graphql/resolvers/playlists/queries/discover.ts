@@ -10,6 +10,7 @@ import { creatorDisplayNameSql, playlistSaveCountSql } from '../helpers/saves-an
 import { findPlaylistCreators } from './playlist-creator-search';
 import {
   contentVisibilityCondition,
+  newBenchmarksPlaylistKey,
   GENERATED_RECOMMENDATION_KIND_PART,
   type GeneratedRecommendationKind,
 } from '@boardsesh/db/queries';
@@ -17,6 +18,25 @@ import {
 /** A public co-owner cannot disclose another owner's restricted association. */
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
   contentVisibilityCondition('playlist', dbSchema.playlists.uuid, dbSchema.playlistOwnership.userId, viewerId);
+
+/**
+ * The generated playlists that belong to one board configuration: its cohort
+ * playlists (`{board}:{layout}:{size}:{angle}:{variant}`) and its
+ * new-benchmarks playlist (`new-benchmarks:{board}:{layout}:{angle}`), which is
+ * stored for the whole layout and trimmed to the size when opened.
+ */
+export function generatedPlaylistsForBoardCondition(board: {
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+  angle: number;
+}): SQL {
+  const { boardType, layoutId, sizeId, angle } = board;
+  return or(
+    sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${boardType}:${layoutId}:${sizeId}:${angle}:%`}`,
+    eq(dbSchema.playlists.generatedRecommendation, newBenchmarksPlaylistKey(boardType, layoutId, angle)),
+  )!;
+}
 
 /** The public playlist row both Discover and search return (before the grade band). */
 const PUBLIC_PLAYLIST_SELECT = {
@@ -247,7 +267,12 @@ export const discoverPlaylists = async (
     input.angle != null
   ) {
     conditions.push(
-      sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${input.boardType}:${input.layoutId}:${input.sizeId}:${input.angle}:%`}`,
+      generatedPlaylistsForBoardCondition({
+        boardType: input.boardType,
+        layoutId: input.layoutId,
+        sizeId: input.sizeId,
+        angle: input.angle,
+      }),
     );
   }
 

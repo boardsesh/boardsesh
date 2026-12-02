@@ -16,6 +16,7 @@ export {
   type RefreshRecommendationsResult,
   type SendStatsOutcome,
 } from './refresh-recommendations';
+export { type NewBenchmarkPlaylistsResult } from './new-benchmark-playlists';
 export {
   refreshBenchmarkMarks,
   HISTORY_SEEDED_BENCHMARK_BOARDS,

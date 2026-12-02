@@ -9,7 +9,9 @@
  *   4. Take the weekly `board_climb_stats_history` snapshot for the boards no
  *      sync daemon snapshots.
  *   5. Diff every board's official benchmarks into `board_benchmark_marks`
- *      (`refreshBenchmarkMarks`, docs/data/new-benchmarks.md).
+ *      (`refreshBenchmarkMarks`), then rebuild the Boardsesh-made "New
+ *      benchmarks" playlists from it (`refreshNewBenchmarkPlaylists`). See
+ *      docs/data/new-benchmarks.md.
  *
  * Callers: the CLI `packages/db/scripts/refresh-recommendations.ts` and the
  * batch worker's `refresh-recommendations` family (docs/backend/background-workers.md).
@@ -42,6 +44,7 @@ import {
   type CohortVariant,
 } from './cohort-playlists';
 import { refreshBenchmarkMarks, type BenchmarkMarksBoardResult } from './benchmark-marks';
+import { planNewBenchmarkPlaylistWrites, type NewBenchmarkPlaylistsResult } from './new-benchmark-playlists';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
 
@@ -99,6 +102,7 @@ export type RefreshRecommendationsResult = {
   playlists: Array<{ name: string; count: number; skipped: boolean }>;
   history: Array<{ board: string; written: number; skipped: boolean }>;
   benchmarkMarks: BenchmarkMarksBoardResult[];
+  newBenchmarkPlaylists: NewBenchmarkPlaylistsResult;
 };
 
 const SEND_STATS_HOGQL = `
@@ -278,6 +282,71 @@ export async function refreshCohortPlaylistBand(
   }
 }
 
+/** One Boardsesh-made playlist as it should stand after the write. */
+type GeneratedPlaylistSpec = {
+  /** The `generated_recommendation` key the upsert conflicts on. */
+  key: string;
+  boardType: string;
+  layoutId: number;
+  name: string;
+  color: string;
+  icon: string;
+  /** In position order. Never empty: callers skip rather than publish an empty playlist. */
+  climbs: ReadonlyArray<{ climbUuid: string; angle: number }>;
+};
+
+/**
+ * Upsert a Boardsesh-made playlist (a cohort list or a new-benchmarks list) by
+ * its key and atomically swap its climbs inside the caller's transaction: a
+ * crash mid-swap must never leave a published playlist empty. Owned by the
+ * recommendations system user, whose public name is "Boardsesh". Then
+ * recompute its grade band (`refreshCohortPlaylistBand`).
+ */
+async function writeGeneratedPlaylist(
+  transaction: JobDatabase,
+  spec: GeneratedPlaylistSpec,
+  log: JobLogger,
+): Promise<void> {
+  const { key, boardType, layoutId, name, color, icon, climbs } = spec;
+  const inserted = await transaction
+    .insert(playlists)
+    .values({
+      uuid: randomUUID(),
+      boardType,
+      layoutId,
+      name,
+      description: null,
+      isPublic: true,
+      color,
+      icon,
+      generatedRecommendation: key,
+    })
+    .onConflictDoUpdate({
+      target: playlists.generatedRecommendation,
+      set: { name, color, icon, isPublic: true, updatedAt: new Date() },
+    })
+    .returning({ id: playlists.id });
+
+  const playlistId = inserted[0].id;
+
+  await transaction
+    .insert(playlistOwnership)
+    .values({ playlistId, userId: SYSTEM_USER_ID, role: 'owner' })
+    .onConflictDoNothing();
+
+  await transaction.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
+  await transaction.insert(playlistClimbs).values(
+    climbs.map((climb, index) => ({
+      playlistId,
+      climbUuid: climb.climbUuid,
+      angle: climb.angle,
+      position: index,
+    })),
+  );
+
+  await refreshCohortPlaylistBand(transaction, playlistId, name, log);
+}
+
 async function upsertCohortPlaylist(
   db: JobDatabase,
   transact: JobTransact,
@@ -316,49 +385,63 @@ async function upsertCohortPlaylist(
 
   const key = cohortKey(cohort, variant);
 
-  // Upsert the playlist and atomically swap its climbs — a crash mid-swap must
-  // never leave a published playlist empty.
-  await transact(async (transaction) => {
-    const inserted = await transaction
-      .insert(playlists)
-      .values({
-        uuid: randomUUID(),
+  await transact((transaction) =>
+    writeGeneratedPlaylist(
+      transaction,
+      {
+        key,
         boardType: cohort.boardType,
         layoutId: cohort.layoutId,
         name,
-        description: null,
-        isPublic: true,
         color: variant.color,
         icon: variant.icon,
-        generatedRecommendation: key,
-      })
-      .onConflictDoUpdate({
-        target: playlists.generatedRecommendation,
-        set: { name, color: variant.color, icon: variant.icon, isPublic: true, updatedAt: new Date() },
-      })
-      .returning({ id: playlists.id });
-
-    const playlistId = inserted[0].id;
-
-    await transaction
-      .insert(playlistOwnership)
-      .values({ playlistId, userId: SYSTEM_USER_ID, role: 'owner' })
-      .onConflictDoNothing();
-
-    await transaction.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
-    await transaction.insert(playlistClimbs).values(
-      refs.map((ref, index) => ({
-        playlistId,
-        climbUuid: ref.climb_uuid,
-        angle: cohort.angle,
-        position: index,
-      })),
-    );
-
-    await refreshCohortPlaylistBand(transaction, playlistId, name, log);
-  });
+        climbs: refs.map((ref) => ({ climbUuid: ref.climb_uuid, angle: cohort.angle })),
+      },
+      log,
+    ),
+  );
 
   return { name, count: refs.length, skipped: false };
+}
+
+/**
+ * Build, refresh or unpublish the new-benchmarks playlists, one transaction per
+ * playlist, through the same writer as the cohort lists. Unpublish, never
+ * delete: a list comes back if its layout gets marks again.
+ */
+async function refreshNewBenchmarkPlaylists(
+  db: JobDatabase,
+  transact: JobTransact,
+  signal: AbortSignal,
+  log: JobLogger,
+): Promise<NewBenchmarkPlaylistsResult> {
+  const plan = await planNewBenchmarkPlaylistWrites(db);
+  const written: NewBenchmarkPlaylistsResult['written'] = [];
+  for (const write of plan.writes) {
+    signal.throwIfAborted();
+    await transact((transaction) => writeGeneratedPlaylist(transaction, write.spec, log));
+    written.push({ name: write.spec.name, count: write.spec.climbs.length });
+    log.info(`[recs]   ${write.spec.name} → ${write.spec.climbs.length} climbs (${write.markCount} new marks)`);
+  }
+  for (const playlist of plan.unpublish) {
+    signal.throwIfAborted();
+    await transact((transaction) =>
+      transaction
+        .update(playlists)
+        .set({ isPublic: false, updatedAt: new Date() })
+        .where(eq(playlists.id, playlist.id)),
+    );
+    log.info(`[recs]   ${playlist.key} → unpublished (no new marks left)`);
+  }
+  log.info(
+    `[recs]   new-benchmarks playlists: ${written.length} written, ${plan.unchanged.length} unchanged, ${plan.belowMinimum.length} below the minimum, ${plan.unpublish.length} unpublished`,
+  );
+  return {
+    written,
+    unchanged: plan.unchanged.length,
+    belowMinimum: plan.belowMinimum.length,
+    unpublished: plan.unpublish.length,
+  };
 }
 
 export async function runRefreshRecommendations(
@@ -409,6 +492,9 @@ export async function runRefreshRecommendations(
   // week's snapshot.
   log.info('[recs] diffing official benchmarks into the new-benchmarks ledger…');
   const benchmarkMarks = await refreshBenchmarkMarks({ db, transact, signal, log, now: options.now ?? new Date() });
+  signal.throwIfAborted();
+  log.info('[recs] generating new-benchmarks playlists…');
+  const newBenchmarkPlaylists = await refreshNewBenchmarkPlaylists(db, transact, signal, log);
   log.info('[recs] done.');
-  return { sendStats, playlists: playlistResults, history, benchmarkMarks };
+  return { sendStats, playlists: playlistResults, history, benchmarkMarks, newBenchmarkPlaylists };
 }
