@@ -375,7 +375,7 @@ export const SHARED_EVENTS = {
   // | 'projects' | 'newBenchmarks' | 'playlists', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
   // playlist's type). Projects 'climb' over shelf views is #7691's open rate;
-  // newBenchmarks sends 'climb' and 'all' (docs/data/new-benchmarks.md). Divide by Home
+  // newBenchmarks sends 'climb', 'all' and 'seen' (Mark as seen) (docs/data/new-benchmarks.md). Divide by Home
   // screen views for the share of Home visits that act on a section. Added
   // together with retiring 'Add to Queue', which had no call site left.
   HomeSectionTapped: 'Home Section Tapped',

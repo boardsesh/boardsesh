@@ -69,7 +69,15 @@
           "eyebrowVerified": "Vérifié {{date}}",
           "eyebrowBenchmark": "Benchmark {{date}}",
           "seeAll_one": "Voir {{count}} bloc",
-          "seeAll_other": "Voir les {{count}}"
+          "seeAll_other": "Voir les {{count}}",
+          "markSeen": "Marquer comme vu",
+          "markSeenA11y": "Marquer ces nouveaux blocs benchmark comme vus",
+          "listCaptionVerified_one": "{{count}} nouveau bloc vérifié",
+          "listCaptionVerified_other": "{{count}} nouveaux blocs vérifiés",
+          "listCaptionBenchmark_one": "{{count}} nouveau bloc benchmark",
+          "listCaptionBenchmark_other": "{{count}} nouveaux blocs benchmark",
+          "listEmpty": "Rien de nouveau sur tes boards pour le moment",
+          "listError": "Impossible de charger les nouveaux blocs benchmark"
         },
         "playlists": {
           "title": "À ton niveau, pas encore enchaînées",

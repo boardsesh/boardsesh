@@ -69,7 +69,15 @@
           "eyebrowVerified": "Verifiziert {{date}}",
           "eyebrowBenchmark": "Benchmark {{date}}",
           "seeAll_one": "{{count}} ansehen",
-          "seeAll_other": "Alle {{count}} ansehen"
+          "seeAll_other": "Alle {{count}} ansehen",
+          "markSeen": "Als gesehen markieren",
+          "markSeenA11y": "Diese neuen Benchmark-Boulder als gesehen markieren",
+          "listCaptionVerified_one": "{{count}} neuer verifizierter Boulder",
+          "listCaptionVerified_other": "{{count}} neue verifizierte Boulder",
+          "listCaptionBenchmark_one": "{{count}} neuer Benchmark-Boulder",
+          "listCaptionBenchmark_other": "{{count}} neue Benchmark-Boulder",
+          "listEmpty": "Gerade nichts Neues auf deinen Boards",
+          "listError": "Neue Benchmark-Boulder konnten nicht geladen werden"
         },
         "playlists": {
           "title": "Auf deinem Level, noch nicht getoppt",

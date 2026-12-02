@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, type QueryStatus, type FetchStatus } from '@tanstack/react-query';
 import {
   GET_NEW_BENCHMARKS_FOR_ME,
   type GetNewBenchmarksForMeQueryResponse,
@@ -10,14 +11,13 @@ import { getHttpClient } from '../../lib/graphql/client';
 import { newBenchmarksForMeQueryKey } from '../../lib/graphql/query-keys';
 import { useAuth } from '../../providers/auth-provider';
 
-/** Three show, and the server ranks this many so a crew of boards can share them. */
-const PER_BOARD = 3;
 /** New marks land once a night; an hour keeps a long session from asking again. */
 const STALE_MS = 60 * 60 * 1000;
 
 /**
- * The new-benchmarks shelves for Home (`newBenchmarksForMe`). `boardUuid` is
- * Home's selected board in gym mode; null asks for every board in crew mode.
+ * The new-benchmarks shelves (`newBenchmarksForMe`). `boardUuid` is Home's
+ * selected board in gym mode; null asks for every board in crew mode. Home asks
+ * for 3 climbs a shelf, its See all list for 50.
  *
  * `shelves` is `undefined` until there is an answer: while signed out, before the viewer id
  * is read, while loading, and with no signal before the first answer. The
@@ -30,11 +30,18 @@ const STALE_MS = 60 * 60 * 1000;
 export function useNewBenchmarkShelves(
   boardUuid: string | null,
   enabled: boolean,
-): { shelves: NewBenchmarkShelf[] | undefined; viewerId: string | undefined } {
+  perBoard: number,
+): {
+  shelves: NewBenchmarkShelf[] | undefined;
+  viewerId: string | undefined;
+  status: QueryStatus;
+  fetchStatus: FetchStatus;
+  refetch: () => void;
+} {
   const { isAuthenticated } = useAuth();
   const { userId: viewerId } = useStoredUserId(enabled && isAuthenticated);
-  const { data } = useQuery({
-    queryKey: newBenchmarksForMeQueryKey(viewerId ?? '', boardUuid),
+  const { data, status, fetchStatus, refetch } = useQuery({
+    queryKey: newBenchmarksForMeQueryKey(viewerId ?? '', boardUuid, perBoard),
     enabled: enabled && isAuthenticated && !!viewerId,
     staleTime: STALE_MS,
     retry: false,
@@ -42,9 +49,17 @@ export function useNewBenchmarkShelves(
       const response = await getHttpClient().request<
         GetNewBenchmarksForMeQueryResponse,
         GetNewBenchmarksForMeQueryVariables
-      >(GET_NEW_BENCHMARKS_FOR_ME, { boardUuid, perBoard: PER_BOARD });
+      >(GET_NEW_BENCHMARKS_FOR_ME, { boardUuid, perBoard });
       return response.newBenchmarksForMe;
     },
   });
-  return isAuthenticated && viewerId ? { shelves: data, viewerId } : { shelves: undefined, viewerId: undefined };
+  const retry = useCallback(() => void refetch({ cancelRefetch: false }), [refetch]);
+  const signedIn = isAuthenticated && !!viewerId;
+  return {
+    shelves: signedIn ? data : undefined,
+    viewerId: signedIn ? viewerId : undefined,
+    status,
+    fetchStatus,
+    refetch: retry,
+  };
 }
