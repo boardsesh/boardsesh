@@ -63,6 +63,7 @@ export default async function HomePageContent({
   ]);
   const { t: website } = await getServerTranslationForLocale(locale, 'website');
   const showsHeroVideo = locale === 'en-US';
+  const sprayGuideHref = buildDocsUrl('help/spray-walls', locale);
   return (
     <Box component="main" className={styles.main} sx={{ pt: 'var(--global-header-height)' }}>
       {supportBanner}
@@ -162,18 +163,18 @@ export default async function HomePageContent({
       </Box>
       <PageCard className={styles.sprayCard}>
         <PageSection title={website('sprayTitle')} lead={website('sprayLead')}>
-          <WebsiteJourneyLink href="/spraywalls" event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
+          <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
             {website('sprayRoute')}
           </WebsiteJourneyLink>
           <MuiLink
             component={LocaleLink}
-            href={buildDocsUrl('help/spray-walls', locale)}
+            href={buildDocsUrl('help/spray-walls#photo', locale)}
             sx={{ ...LINK_TARGET, ml: 2 }}
           >
             {website('photoGuide')}
           </MuiLink>
         </PageSection>
-        {/* The real home wall /spraywalls shows: beside the copy on a laptop, under it on a phone. */}
+        {/* The real home wall the spray wall guide shows: beside the copy on a laptop, under it on a phone. */}
         <Image
           src={resolveMarketingStaticAssetUrl('/images/help/spray-wall-photo.webp')}
           alt={website('homeSprayPhotoAlt')}
@@ -196,7 +197,7 @@ export default async function HomePageContent({
           ))}
           <QuantumCompatibilityChip />
           <WebsiteJourneyChip
-            href="/spraywalls"
+            href={sprayGuideHref}
             event={spraywallPathClicked('home-chip')}
             label={website('wallCard')}
           />
@@ -247,7 +248,7 @@ export default async function HomePageContent({
           </PageCard>
           <PageCard>
             <PageSection headingLevel={3} title={website('wallCard')} lead={website('sprayNoLights')}>
-              <WebsiteJourneyLink href="/spraywalls" event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
+              <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
                 {website('sprayRoute')}
               </WebsiteJourneyLink>
             </PageSection>

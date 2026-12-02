@@ -145,7 +145,7 @@ describe('supported boards public entry', () => {
       '/gyms/tension',
       '/gyms/moonboard',
       '/gyms?boardType=woods',
-      '/spraywalls',
+      'https://docs.boardsesh.com/en/help/spray-walls',
       '/spraywalls/find',
     ]) {
       expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();

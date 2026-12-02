@@ -4642,7 +4642,7 @@ return 503. The handler is `noindex, follow` and stays out of the sitemap.
 ### Finding a public spray wall
 
 `/spraywalls/find` is the public spray-wall directory, linked from `/boards`
-and `/spraywalls`. It follows the gym directory's compact rows, town search,
+and the Docs spray wall guide (`docs.boardsesh.com/<lang>/help/spray-walls`). It follows the gym directory's compact rows, town search,
 map and optional nearby search. Results link to each wall's existing `/b/{slug}`
 page. Name and angle filters apply to both ordinary and proximity searches.
 The first 24 results are server-rendered, with numbered pagination; nearby
@@ -4661,9 +4661,10 @@ visibility again.
 
 The clean directory and its translated routes are indexable and in the static
 sitemap. Search, filter and pagination variants are `noindex, follow` and
-canonicalize to the clean directory. The `/spraywalls` setup page keeps its
-photo instructions; the `/boards` gallery instead says “Bring your own spray wall”
-and offers separate find and setup links.
+canonicalize to the clean directory. The setup page moved to the Docs guide on
+2026-12-03, and `/spraywalls` redirects there (`docs/operations/docs-site.md`).
+The `/boards` gallery says “Bring your own spray wall” and offers separate find
+and setup links.
 The [supported-board gallery guide](../www-refresh/boards-readability.md)
 documents its image layout and navigation.
 

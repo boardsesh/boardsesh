@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
@@ -51,7 +52,7 @@ export default async function ForGymsPage() {
           </PageSection>
         </PageCard>
         <Prose>{t('sprayLead')}</Prose>
-        <MuiLink component={LocaleLink} href="/spraywalls">
+        <MuiLink component={LocaleLink} href={buildDocsUrl('help/spray-walls', locale)}>
           {t('sprayRoute')}
         </MuiLink>
       </Box>

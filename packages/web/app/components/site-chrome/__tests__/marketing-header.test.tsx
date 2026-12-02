@@ -176,7 +176,13 @@ describe('MarketingHeader', () => {
   // must not learn how wide the screen is).
   // -----------------------------------------------------------------------
   describe('primary nav', () => {
-    const NAV_PATHS = ['/boards', '/gyms', '/spraywalls', '/playlists', 'https://docs.boardsesh.com/en/help'];
+    const NAV_PATHS = [
+      '/boards',
+      '/gyms',
+      'https://docs.boardsesh.com/en/help/spray-walls',
+      '/playlists',
+      'https://docs.boardsesh.com/en/help',
+    ];
 
     for (const [label, pathname] of [
       ['the default header', '/some-page'],
@@ -194,6 +200,14 @@ describe('MarketingHeader', () => {
         expect(hrefs).toEqual(NAV_PATHS);
       });
     }
+
+    // Spray walls now links to Docs, so the www directory under its old path is not that page.
+    it('never marks a Docs link as the current page on /spraywalls/find', () => {
+      mockPathname = '/spraywalls/find';
+      const { container } = render(<MarketingHeader />);
+
+      expect(container.querySelector('nav a[aria-current="page"]')).toBeNull();
+    });
 
     it('labels each nav link from the catalog', () => {
       const { container } = render(<MarketingHeader />);

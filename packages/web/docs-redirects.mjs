@@ -29,11 +29,12 @@ export function buildDocsRedirects() {
         has: [{ type: 'cookie', key: 'boardsesh-locale', value: locale }],
       })),
   );
-  const pathRules = LEGACY_DOCS_REDIRECTS.flatMap(({ source, destination }) =>
+  const pathRules = LEGACY_DOCS_REDIRECTS.flatMap(({ source, destination, soak }) =>
     locales.map((locale) => ({
       source: `${locale === 'en-US' ? '' : `/${locale}`}${source}`,
       destination: destinationForPath(destination, locale),
-      permanent: locale !== 'en-US' && DOCS_REDIRECTS_PERMANENT,
+      // A newly moved path soaks as 307 for 14 days before it may become 308.
+      permanent: locale !== 'en-US' && DOCS_REDIRECTS_PERMANENT && !soak,
     })),
   );
   // A saved preference affects only unprefixed URLs. Explicit locale paths

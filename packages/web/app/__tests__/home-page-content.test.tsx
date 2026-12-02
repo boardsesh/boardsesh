@@ -316,7 +316,7 @@ describe('HomePageContent', () => {
       ).toBeTruthy();
       const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
       expect(hrefs).toContain('/bring-your-logbook');
-      expect(hrefs).toContain('/spraywalls');
+      expect(hrefs).toContain('https://docs.boardsesh.com/en/help/spray-walls');
       expect(hrefs).toContain('/gyms?claim=1');
       expect(hrefs).toContain('/for-gyms');
     });
