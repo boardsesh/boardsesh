@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { brandColorsDark, materialSurfaces } from '@boardsesh/velvet-tokens';
+import { brandColors, materialSurfaces } from '@boardsesh/velvet-tokens';
 export const dynamic = 'force-static';
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Boardsesh',
     start_url: '/',
     display: 'standalone',
-    background_color: materialSurfaces.dark.background,
-    theme_color: brandColorsDark.primaryFill,
+    background_color: materialSurfaces.light.secondaryBackground,
+    theme_color: brandColors.primaryFill,
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

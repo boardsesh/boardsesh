@@ -23,15 +23,13 @@
 /* From 1024px the phone sits beside the text it illustrates instead of centred
    in an empty column. */
 @media (min-width: 64rem) {
-  .figure:has(> .phone),
-  .figure:has(> .cropped) {
+  .figure:has(.phone):not(:has(.cropped)) {
     float: right;
     clear: right;
     width: 15rem;
     margin: 0.25rem 0 1.5rem 2rem;
   }
-  .figure:has(> .phone) .phone,
-  .figure:has(> .cropped) .phone {
+  .figure:has(.phone):not(:has(.cropped)) .phone {
     width: 100%;
     margin: 0;
   }
@@ -62,6 +60,11 @@
 .state h3,
 .state p {
   margin-block: 0.5rem;
+}
+.state h3 {
+  color: var(--color-fd-foreground);
+  font-size: 1.0625rem;
+  font-weight: 650;
 }
 .buttonCrop {
   position: relative;
@@ -178,5 +181,13 @@
 @media (max-width: 40rem) {
   .diagram {
     padding: 1rem;
+  }
+  .flow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .flow > .arrow {
+    margin-left: 1rem;
+    transform: rotate(90deg);
   }
 }

@@ -84,7 +84,7 @@ body {
 #nd-page .prose > :first-child {
   margin-top: 0;
 }
-#nd-page .prose p {
+#nd-page .prose p:not(.not-prose *) {
   margin-block: 1.1em;
   text-wrap: pretty;
   overflow-wrap: break-word;
@@ -95,7 +95,7 @@ body {
 
 /* Headings: 36 / 25 / 20 / 17px. More space above than below, so a heading reads
    as the start of what follows. */
-#nd-page .prose h2 {
+#nd-page .prose h2:not(.not-prose *) {
   margin-top: 2.4em;
   margin-bottom: 0.55em;
   font-size: 1.5625rem;
@@ -105,7 +105,7 @@ body {
   text-wrap: balance;
   clear: both;
 }
-#nd-page .prose h3 {
+#nd-page .prose h3:not(.not-prose *) {
   margin-top: 1.9em;
   margin-bottom: 0.45em;
   font-size: 1.25rem;
@@ -113,9 +113,8 @@ body {
   font-weight: 620;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  clear: both;
 }
-#nd-page .prose h4 {
+#nd-page .prose h4:not(.not-prose *) {
   margin-top: 1.6em;
   margin-bottom: 0.35em;
   font-size: var(--doc-body);
@@ -130,7 +129,7 @@ body {
 
 /* ---------- Links ---------- */
 /* Colour carries the link; a thin tinted underline confirms it and firms up on hover. */
-#nd-page .prose a:not([data-card]):not(:is(h2, h3, h4) a) {
+#nd-page .prose a:not([data-card], .not-prose a, :is(h2, h3, h4) a) {
   color: var(--color-fd-primary);
   font-weight: inherit;
   text-decoration-line: underline;
@@ -141,7 +140,7 @@ body {
   overflow-wrap: anywhere;
   transition: text-decoration-color 0.15s;
 }
-#nd-page .prose a:not([data-card]):not(:is(h2, h3, h4) a):hover {
+#nd-page .prose a:not([data-card], .not-prose a, :is(h2, h3, h4) a):hover {
   text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
@@ -152,11 +151,11 @@ body {
 }
 
 /* ---------- Lists ---------- */
-#nd-page .prose :is(ul, ol) {
+#nd-page .prose :is(ul, ol):not(.not-prose *) {
   margin-block: 1.1em;
   padding-inline-start: 1.4em;
 }
-#nd-page .prose li {
+#nd-page .prose li:not(.not-prose *) {
   margin-block: 0.35em;
   padding-inline-start: 0.2em;
 }
@@ -191,7 +190,7 @@ body {
   margin-block: 1.25rem 1.5rem;
   border-color: var(--color-fd-border);
   border-radius: 10px;
-  background: var(--color-fd-card);
+  background: var(--color-fd-background);
   font-size: 0.875rem;
 }
 #nd-page figure.shiki :is(pre, code) {
@@ -273,16 +272,20 @@ button[data-search-full] {
 }
 
 /* ---------- Previous / next ---------- */
-/* A single card takes half the row and keeps its side. */
 #nd-page > div.grid:last-child {
   margin-top: 3rem;
-  grid-template-columns: 1fr 1fr;
 }
-#nd-page > div.grid:last-child > a:only-child {
-  grid-column: 1;
-}
-#nd-page > div.grid:last-child > a.text-end:only-child {
-  grid-column: 2;
+/* A single card takes half the row and keeps its side. */
+@media (min-width: 40.0625rem) {
+  #nd-page > div.grid:last-child {
+    grid-template-columns: 1fr 1fr;
+  }
+  #nd-page > div.grid:last-child > a:only-child {
+    grid-column: 1;
+  }
+  #nd-page > div.grid:last-child > a.text-end:only-child {
+    grid-column: 2;
+  }
 }
 
 /* ---------- Phones ---------- */
@@ -296,17 +299,11 @@ button[data-search-full] {
   #nd-page > h1 + p {
     font-size: var(--doc-body);
   }
-  #nd-page .prose h2 {
+  #nd-page .prose h2:not(.not-prose *) {
     margin-top: 2em;
     font-size: 1.375rem;
   }
   #nd-page .prose h3 {
     font-size: 1.1875rem;
-  }
-  #nd-page > div.grid:last-child {
-    grid-template-columns: 1fr;
-  }
-  #nd-page > div.grid:last-child > a {
-    grid-column: 1;
   }
 }
