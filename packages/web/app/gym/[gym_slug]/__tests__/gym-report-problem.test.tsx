@@ -1,5 +1,5 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { act, fireEvent, waitFor, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
@@ -39,6 +39,7 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request: vi.fn() }) }));
 
 import { GymReportProblemHost, ReportBoardButton, ReportGymButton } from '../gym-report-problem';
+import { loadGymReportRuntime } from '../gym-report-loader';
 
 const gym = { uuid: 'gym-1', name: 'Crux', slug: 'crux', listingState: 'RUN_BY_GYM' as const, canClaim: false };
 const boards = [
@@ -55,6 +56,12 @@ function renderGymPage(hostGym = gym) {
     </QueryClientProvider>,
   );
 }
+
+// The dialog runtime is a dynamic import. On a cold CI worker its first
+// transform outlasts findByRole's 1 s wait, so warm it once before any test.
+beforeAll(async () => {
+  await loadGymReportRuntime();
+});
 
 beforeEach(() => {
   session.status = 'authenticated';
