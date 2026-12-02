@@ -3119,21 +3119,25 @@ before milestone 2 opens registration, against the read replica numbers in
 Each line below is logged at error level with an `Error` attached, so the
 Sentry transport forwards it ([backend logging](../backend/logging.md)). None
 carries a token, code, email address, IP address or secret: counts, app client
-ids and ages only. Routing these Sentry issues to a person (an alert rule, a
-channel, someone on call) is an owner step in Sentry. Nothing in this repository
-can show that it is done.
+ids, metadata hosts and ages only. Routing these Sentry issues to a person (an
+alert rule, a channel, someone on call) is an owner step in Sentry. Nothing in
+this repository can show that it is done.
+
+Every window and cooldown below is kept in memory by each backend process. With
+several replicas, each judges the traffic it served and may send its own line,
+and a deploy starts every window again.
 
 | Message | Fires when | At most | What to do |
 | --- | --- | --- | --- |
-| `[public-api-usage] app needs attention` with `window_minutes: 60` | One authenticated app, on one surface (`api`, `oauth`, `mcp`), made at least 20 requests in the last 60 minutes, and over 5% of them were 5xx or over 20% were 429 | Once an hour per app | Read that app's per-minute summaries. Many 5xx: look for our own failures on its routes. Many 429: the app is polling too fast or retrying without backoff; write to its developer |
+| `[public-api-usage] app needs attention` with `window_minutes: 60` | One authenticated app, on one surface (`api`, `oauth`, `mcp`), made at least 20 requests in the last 60 minutes, and either over 5% were 5xx, over 20% were 429 with at least 10 of them, or at least half were 4xx | Once an hour per app | Read that app's per-minute summaries. Many 5xx: look for our own failures on its routes. Many 429: the app is polling too fast or retrying without backoff. Many 4xx: its requests are malformed or outside its scopes. Write to its developer about the last two |
 | `[public-api-usage] app needs attention` with `connection_cap_refusals` | The app hit its active or new-connection cap | Once per 15 minutes per app | A sudden burst of new connections can be phishing. Check the app before raising its cap |
-| `[public-api-usage] partner requests refused while busy` | A partner request got 503 because of a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`) or no admission permit in time. `route_family` is `oauth`, `api` or `mcp`, with a count per reason | Once a minute per route family | One line now and then is expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)) |
+| `[public-api-usage] partner requests refused while busy` | A route family (`oauth`, `api`, `mcp`) refused at least 5 requests in one minute, or refused any in 3 of the last 10 minutes, for: a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`), no admission permit in time, no client metadata document and no stored client (`metadata_unavailable`), or one address fetching too much client metadata (`metadata_rate_limited`). Below that the same line is logged at warn | Once a minute per route family | A few now and then are expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)). Mostly `metadata_*`: read the next two rows |
+| `[GymMcpMetadata] Client metadata site refused after repeated timeouts` | Three fetches in a row from one site (a registrable domain; in `pilot`, one exact client id) timed out or could not connect, so it is not fetched for 5 minutes | Once a minute, counting the sites it left out | Stored clients there keep working from their records. If it is a real assistant's site, check our outbound network and DNS |
+| `[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks` | A gym MCP client that has a stored record published a document we refuse (`failedCheck` names the check). Every refresh for it now answers 400, so its connections will drop | Once an hour per client | Read the document. If our rule is wrong, fix the rule; otherwise tell the assistant's developer |
 | `[PartnerWebhooks] Endpoint failing for over 48 hours` | An enabled webhook endpoint has failed since more than 48 hours ago and failed again in the last day. It is disabled at three days | Once an hour | Tell the developer before the endpoint is disabled. If an endpoint is over three days and still enabled, the maintenance `disable` step is failing |
-| `[PartnerConnectionNotice] Notices undelivered for over an hour` | A "new app connected" email to a climber is still undelivered an hour after its connection | Once an hour | Check the email provider and the `PARTNER_CONNECTION_NOTICES_QUEUE` job |
+| `[PartnerConnectionNotice] Notices undelivered for over an hour` | A "new app connected" email to a climber, still being retried, is undelivered an hour after its connection | Once an hour | Check the email provider and the `PARTNER_CONNECTION_NOTICES_QUEUE` job |
+| `[PartnerConnectionNotice] Notices given up after the last attempt` | A notice failed its tenth attempt and will not be sent. Reported once per notice; the line counts the ones since the last | Once an hour | The climber was never told about the connection. Check the email provider |
 | `[PartnerFeed] Write transaction holds the feed horizon` | The oldest write transaction is over 5 minutes old | Once per 15 minutes | See [Incremental sync](#incremental-sync) |
-
-Gym MCP metadata fetches refused for being busy (429 or 503 before any permit
-is taken) are not counted here. The hosted gym MCP doc has their limits.
 
 ### The edge
 

@@ -832,15 +832,20 @@ describe('partner OAuth routes on the API host', () => {
           const issued = await environment.issueTokens(client);
           const slowAddresses = Array.from({ length: PARTNER_POOL_MAX }, () => randomClientIp());
           // A different site each, so only the per-address and global bounds apply.
+          let slowSettled = 0;
           const slowTokens = slowAddresses.map((clientIp, index) =>
-            gymHost.send('POST', TOKEN_PATH, {
-              clientIp,
-              ...formBody({
-                grant_type: 'authorization_code',
-                code: 'never-issued',
-                client_id: `https://assistant.slow-site-${index}-${randomUUID()}.example/${randomUUID()}`,
+            gymHost
+              .send('POST', TOKEN_PATH, {
+                clientIp,
+                ...formBody({
+                  grant_type: 'authorization_code',
+                  code: 'never-issued',
+                  client_id: `https://assistant.slow-site-${index}-${randomUUID()}.example/${randomUUID()}`,
+                }),
+              })
+              .finally(() => {
+                slowSettled += 1;
               }),
-            }),
           );
           await vi.waitFor(() => expect(pendingFetches).toHaveLength(PARTNER_POOL_MAX));
 
@@ -856,14 +861,16 @@ describe('partner OAuth routes on the API host', () => {
           expect(second.status).toBe(429);
           expect(JSON.parse(second.body).error).toBe('rate_limited');
 
-          // Every permit is free while the slow servers hold their requests.
+          // Every permit is free while the slow servers hold their requests. A
+          // permit held by a slow fetch would leave this queued, and the gate
+          // answers a queued request only once a permit frees or its 1 s passes.
           const permits = await Promise.all(
             Array.from({ length: PARTNER_POOL_MAX }, () => gymRuntime.admission.acquire('token')),
           );
           expect(permits.every((permit) => permit !== null)).toBe(true);
           for (const permit of permits) permit?.release();
 
-          const started = performance.now();
+          // An unrelated refresh gets a permit and succeeds while they are still waiting.
           const refreshed = await gymHost.send('POST', TOKEN_PATH, {
             ...formBody({
               grant_type: 'refresh_token',
@@ -872,9 +879,8 @@ describe('partner OAuth routes on the API host', () => {
             }),
           });
           expect(refreshed.status, refreshed.body).toBe(200);
-          // Had the slow fetches held permits, this would wait out the 1 s queue and answer 503.
-          expect(performance.now() - started).toBeLessThan(1000);
           expect(pendingFetches).toHaveLength(PARTNER_POOL_MAX);
+          expect(slowSettled).toBe(0);
 
           for (const answer of pendingFetches) answer();
           const slowResults = await Promise.all(slowTokens);

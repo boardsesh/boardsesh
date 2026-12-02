@@ -5,7 +5,7 @@ import {
   validateCimdMetadata,
   validateClientIdUrl,
 } from '@better-auth/cimd';
-import type { ClientDiscovery, ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
+import type { ClientDiscovery, ClientMetadataResourceFetch, SchemaClient, Scope } from '@better-auth/oauth-provider';
 import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { getDomain } from 'tldts';
@@ -19,8 +19,10 @@ import {
   type GymMcpConfiguration,
 } from '../../mcp/gyms/configuration';
 import { getPublicHttps } from '../../services/partner-webhooks/transport';
+import { recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
+import { logger } from '../../utils/logger';
 import { validatePartnerAppLink, validatePartnerAppName } from './registration-rules';
-import { createPartnerDatabaseHandle } from './transaction';
+import { createPartnerDatabaseHandle, PartnerRefusal } from './transaction';
 import type { PartnerDatabase } from './tables';
 
 const MAX_DOCUMENT_BYTES = 5 * 1024;
@@ -29,11 +31,21 @@ const FETCH_TIMEOUT_MS = 5000;
 const MAX_METADATA_CACHE_AGE_MS = 5 * 60_000;
 const MAX_METADATA_CACHE_ENTRIES = 256;
 const MAX_OUTSTANDING_NETWORK_PREPARATIONS = 16;
+/**
+ * A stored metadata client whose document cannot be fetched right now keeps
+ * working from its stored record for this long after its last good fetch.
+ * Every use refreshes that record, so only a long outage reaches the limit.
+ */
+export const GYM_MCP_STALE_METADATA_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+const SITE_REFUSAL_LOG_INTERVAL_MS = 60_000;
+const INVALID_KNOWN_CLIENT_LOG_INTERVAL_MS = 60 * 60_000;
 
 /**
  * Limits on fetching, all per process. A "site" is a registrable domain
  * (`attacker.example` for `a.b.attacker.example`, `x.github.io` for itself),
- * so subdomains and paths cannot spread one sender across many keys.
+ * so subdomains and paths cannot spread one sender across many keys. In
+ * `pilot`, where only listed origins are fetched, a site is refused by exact
+ * client id instead, so junk paths cannot get the real client refused.
  */
 export interface GymMcpMetadataFetchLimits {
   concurrent: number;
@@ -44,6 +56,7 @@ export interface GymMcpMetadataFetchLimits {
   fetchesPerMinute: number;
   fetchesPerSitePerMinute: number;
   fetchesPerRequesterPerMinute: number;
+  failuresBeforeRefusingSite: number;
   unreachableSiteMs: number;
   maxUnreachableSites: number;
   knownGoodMs: number;
@@ -63,15 +76,41 @@ export const GYM_MCP_METADATA_FETCH_LIMITS: GymMcpMetadataFetchLimits = {
   fetchesPerMinute: 600,
   fetchesPerSitePerMinute: 300,
   fetchesPerRequesterPerMinute: 30,
-  /** A site that timed out or could not be reached is not fetched again for this long. */
+  /** Timeouts or failed connections in a row, each within `unreachableSiteMs` of the last, before a site is refused. */
+  failuresBeforeRefusingSite: 3,
+  /** A refused site is not fetched again for this long. */
   unreachableSiteMs: 5 * 60_000,
   maxUnreachableSites: 1024,
-  /** A client id whose document validated this recently is still fetched while its site is refused. */
+  /**
+   * A client id whose document validated this recently in this process skips
+   * the site refusal and the global and per-site budgets. After a restart a
+   * stored client gets the same outcome from the stale fallback in `resolve`.
+   */
   knownGoodMs: 24 * 60 * 60_000,
   maxKnownGoodClients: 1024,
 };
 
 class InvalidGymMcpMetadata extends Error {}
+
+/** The check a fetched document failed. Logged when it was a stored client's. */
+export type GymMcpMetadataCheck =
+  | 'status'
+  | 'content_type'
+  | 'size'
+  | 'json'
+  | 'schema'
+  | 'auth_method'
+  | 'consent_screen';
+
+/**
+ * No fresh document. The OAuth operation, inside its permit, falls back to the
+ * stored client when there is one: a stored client whose document could not be
+ * fetched keeps working from its record; one whose document is now invalid is
+ * refused, and that is logged.
+ */
+export type GymMcpUnverifiedMetadata =
+  | { kind: 'unverified'; clientId: string; reason: 'invalid'; failedCheck: GymMcpMetadataCheck }
+  | { kind: 'unverified'; clientId: string; reason: 'unavailable'; retryAfterSeconds: number };
 
 /**
  * What preparing a request decided. `prepared` carries the checked document
@@ -80,6 +119,7 @@ class InvalidGymMcpMetadata extends Error {}
 export type GymMcpMetadataPreparation =
   | { kind: 'not-metadata-client' }
   | { kind: 'prepared'; clientId: string; document: string }
+  | GymMcpUnverifiedMetadata
   | { kind: 'refused'; response: Response };
 
 export const NOT_A_METADATA_CLIENT: GymMcpMetadataPreparation = { kind: 'not-metadata-client' };
@@ -271,13 +311,13 @@ const fetchClientMetadataDocument: ClientMetadataResourceFetch = (input, init) =
 
 /**
  * One fetch's result.
- * - `unreachable`: it timed out, or no connection could be made. The site is refused for a while.
- * - `unavailable`: the site answered 429 or 5xx. Only this request is refused.
+ * - `unreachable`: it timed out, or no connection could be made. Repeated, the site is refused for a while.
+ * - `unavailable`: the site answered 429 or 5xx. Only this request goes without a fresh document.
  * - `busy`: a limit on fetching refused it before any network I/O.
  */
 type FetchOutcome =
   | { kind: 'document'; document: string; lifetimeMs: number }
-  | { kind: 'invalid' }
+  | { kind: 'invalid'; check: GymMcpMetadataCheck }
   | { kind: 'unreachable' }
   | { kind: 'unavailable' }
   | { kind: 'busy' };
@@ -332,6 +372,9 @@ function setBounded<Value>(map: Map<string, Value>, key: string, value: Value, m
   map.set(key, value);
 }
 
+/** What `resolve` reads: this request's checked document, or why there is none. */
+type PreparedSnapshot = Extract<GymMcpMetadataPreparation, { kind: 'prepared' }> | GymMcpUnverifiedMetadata;
+
 /**
  * The SDK validates and stores CIMD records. Its fetch seam reads only this
  * request's already fetched document, so no plugin path can fetch while an
@@ -351,22 +394,28 @@ export function createGymMcpClientDiscovery(
   } = {},
 ): GymMcpClientDiscovery {
   const databaseHandle = createPartnerDatabaseHandle(database);
-  const prepared = new AsyncLocalStorage<{ clientId: string; document: string }>();
+  const prepared = new AsyncLocalStorage<PreparedSnapshot>();
   const fetchSlots = createFetchSlots(limits.concurrent, limits.queueLimit, limits.queueDeadlineMs);
   let outstandingNetworkPreparations = 0;
   const activeSites = new Map<string, number>();
   const activeRequesters = new Map<string, number>();
   const fetchStarts: Array<{ site: string; requester: string | undefined; timestamp: number }> = [];
   const documents = new Map<string, { document: string; expiresAt: number }>();
+  /** Timeouts and failed connections in a row per refusal key, and when the last one was. */
+  const unreachableStreaks = new Map<string, { failures: number; lastAt: number }>();
   const unreachableSites = new Map<string, number>();
   const knownGoodClients = new Map<string, number>();
   /** One fetch per client id at a time; a second request for it waits on the first. */
   const inflight = new Map<string, Promise<FetchOutcome>>();
+  let lastSiteRefusalLogAt: number | undefined;
+  let siteRefusalsNotLogged = 0;
+  const lastInvalidKnownClientLogAt = new Map<string, number>();
 
   const validatedFetch: ClientMetadataResourceFetch = async (input) => {
     const requestedUrl = input instanceof Request ? input.url : String(input);
     const snapshot = prepared.getStore();
-    if (!snapshot || requestedUrl !== snapshot.clientId) throw new Error('Client metadata was not prepared');
+    if (!snapshot || snapshot.kind !== 'prepared' || requestedUrl !== snapshot.clientId)
+      throw new Error('Client metadata was not prepared');
     return new Response(snapshot.document, {
       status: 200,
       // Every OAuth interaction prepares a fresh bounded response. Never let
@@ -388,6 +437,86 @@ export function createGymMcpClientDiscovery(
       maximumFetchesPerOriginPerMinute: limits.fetchesPerSitePerMinute,
     },
   });
+
+  /** The server-owned policy every gym MCP client gets, fresh or stored. */
+  async function withGymPolicy(clientId: string, client: SchemaClient<Scope[]>): Promise<SchemaClient<Scope[]>> {
+    if (client.tokenEndpointAuthMethod !== 'none' || client.jwks || client.jwksUri) {
+      throw new APIError('BAD_REQUEST', {
+        error: 'invalid_client',
+        error_description: 'Assistant clients must use PKCE without a shared secret.',
+      });
+    }
+    await databaseHandle
+      .update(oauthClient)
+      .set({ requirePKCE: true, skipConsent: false, scopes: [...GYM_MCP_SCOPES] })
+      .where(eq(oauthClient.clientId, clientId));
+    // This is part of the same transaction as client creation. The CIMD
+    // callback is best-effort, so it cannot establish required policy.
+    await databaseHandle.insert(oauthMcpClientPolicy).values({ clientId }).onConflictDoNothing();
+    const [policy] = await databaseHandle
+      .select()
+      .from(oauthMcpClientPolicy)
+      .where(eq(oauthMcpClientPolicy.clientId, clientId));
+    if (!policy || policy.suspendedAt) {
+      throw new APIError('FORBIDDEN', {
+        error: 'access_denied',
+        error_description: 'This assistant cannot be connected.',
+      });
+    }
+    // This is the server-owned capability ceiling, not a user's grant.
+    // Existing tokens and consents retain their original scope lists.
+    return { ...client, scopes: [...GYM_MCP_SCOPES], requirePKCE: true, skipConsent: false };
+  }
+
+  /**
+   * A stored client's document now fails a check: every refresh for it gets 400
+   * and its climbers will be disconnected by their assistant. Once an hour per
+   * client id, error level.
+   */
+  function reportInvalidKnownClient(clientId: string, failedCheck: GymMcpMetadataCheck) {
+    const now = Date.now();
+    const lastAt = lastInvalidKnownClientLogAt.get(clientId);
+    if (lastAt !== undefined && now - lastAt < INVALID_KNOWN_CLIENT_LOG_INTERVAL_MS) return;
+    setBounded(lastInvalidKnownClientLogAt, clientId, now, limits.maxKnownGoodClients);
+    logger.error("[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks", {
+      clientId,
+      failedCheck,
+      error: new Error('Stored gym MCP client metadata document failed validation'),
+    });
+  }
+
+  /**
+   * No fresh document for this request. A stored client whose document could
+   * not be fetched keeps working from its record (stale if error) for up to
+   * seven days after its last good fetch; anything else is refused.
+   */
+  async function resolveUnverified(
+    clientId: string,
+    existing: SchemaClient<Scope[]> | null,
+    snapshot: GymMcpUnverifiedMetadata,
+  ): Promise<SchemaClient<Scope[]>> {
+    const stored = existing?.clientDiscoveryId === 'cimd' ? existing : null;
+    if (snapshot.reason === 'invalid') {
+      if (stored) reportInvalidKnownClient(clientId, snapshot.failedCheck);
+      throw new APIError('BAD_REQUEST', {
+        error: 'invalid_client',
+        error_description: 'The assistant client identity could not be verified.',
+      });
+    }
+    const lastGoodAt = stored?.updatedAt ?? stored?.createdAt;
+    if (
+      !stored ||
+      stored.disabled ||
+      !lastGoodAt ||
+      Date.now() - new Date(lastGoodAt).getTime() > GYM_MCP_STALE_METADATA_MAX_AGE_MS
+    ) {
+      recordPartnerBusyRefusal('oauth', 'metadata_unavailable');
+      // Rolled back and answered as is: nothing was written for this request.
+      throw new PartnerRefusal(unavailableClient(snapshot.retryAfterSeconds));
+    }
+    return withGymPolicy(clientId, stored);
+  }
+
   const discovery: ClientDiscovery = {
     ...cimd,
     async resolve(context, clientId, existing) {
@@ -398,6 +527,7 @@ export function createGymMcpClientDiscovery(
           error_description: 'Client metadata was not verified.',
         });
       }
+      if (snapshot.kind === 'unverified') return resolveUnverified(clientId, existing, snapshot);
       // Provider registration defaults also affect admin-created training
       // clients. Apply these defaults only inside this discovery's context.
       const originalGetPlugin = context.context.getPlugin.bind(context.context);
@@ -410,45 +540,55 @@ export function createGymMcpClientDiscovery(
       const discoveryContext = { ...context, context: { ...context.context, getPlugin } };
       const client = await cimd.resolve(discoveryContext, clientId, existing);
       if (!client) return null;
-      if (client.tokenEndpointAuthMethod !== 'none' || client.jwks || client.jwksUri) {
-        throw new APIError('BAD_REQUEST', {
-          error: 'invalid_client',
-          error_description: 'Assistant clients must use PKCE without a shared secret.',
-        });
-      }
-      await databaseHandle
-        .update(oauthClient)
-        .set({ requirePKCE: true, skipConsent: false, scopes: [...GYM_MCP_SCOPES] })
-        .where(eq(oauthClient.clientId, clientId));
-      // This is part of the same transaction as client creation. The CIMD
-      // callback is best-effort, so it cannot establish required policy.
-      await databaseHandle.insert(oauthMcpClientPolicy).values({ clientId }).onConflictDoNothing();
-      const [policy] = await databaseHandle
-        .select()
-        .from(oauthMcpClientPolicy)
-        .where(eq(oauthMcpClientPolicy.clientId, clientId));
-      if (!policy || policy.suspendedAt) {
-        throw new APIError('FORBIDDEN', {
-          error: 'access_denied',
-          error_description: 'This assistant cannot be connected.',
-        });
-      }
-      // This is the server-owned capability ceiling, not a user's grant.
-      // Existing tokens and consents retain their original scope lists.
-      return { ...client, scopes: [...GYM_MCP_SCOPES], requirePKCE: true, skipConsent: false };
+      return withGymPolicy(clientId, client);
     },
   };
 
-  /** Milliseconds the site stays refused, or 0. A client id that validated recently is never refused for its site. */
-  function siteRefusedFor(site: string, clientId: string, now: number): number {
-    const until = unreachableSites.get(site);
+  /** What a timeout or failed connection counts against: the site, or in `pilot` the exact client id. */
+  function refusalKey(clientId: string, site: string): string {
+    return configuration?.mode === 'pilot' ? clientId : site;
+  }
+
+  function isKnownGood(clientId: string, now: number): boolean {
+    const goodUntil = knownGoodClients.get(clientId);
+    return goodUntil !== undefined && goodUntil > now;
+  }
+
+  /** Milliseconds the key stays refused, or 0. A known-good client id is never refused. */
+  function refusedFor(key: string, clientId: string, now: number): number {
+    const until = unreachableSites.get(key);
     if (until === undefined) return 0;
     if (until <= now) {
-      unreachableSites.delete(site);
+      unreachableSites.delete(key);
       return 0;
     }
-    const goodUntil = knownGoodClients.get(clientId);
-    return goodUntil !== undefined && goodUntil > now ? 0 : until - now;
+    return isKnownGood(clientId, now) ? 0 : until - now;
+  }
+
+  /** Counts a timeout or failed connection; the last of `failuresBeforeRefusingSite` in a row refuses the key. */
+  function recordUnreachable(key: string, now: number) {
+    const previous = unreachableStreaks.get(key);
+    const failures = previous && now - previous.lastAt <= limits.unreachableSiteMs ? previous.failures + 1 : 1;
+    if (failures < limits.failuresBeforeRefusingSite) {
+      setBounded(unreachableStreaks, key, { failures, lastAt: now }, limits.maxUnreachableSites);
+      return;
+    }
+    unreachableStreaks.delete(key);
+    setBounded(unreachableSites, key, now + limits.unreachableSiteMs, limits.maxUnreachableSites);
+    // One line a minute at most; the next one says how many it left out.
+    if (lastSiteRefusalLogAt !== undefined && now - lastSiteRefusalLogAt < SITE_REFUSAL_LOG_INTERVAL_MS) {
+      siteRefusalsNotLogged += 1;
+      return;
+    }
+    lastSiteRefusalLogAt = now;
+    logger.error('[GymMcpMetadata] Client metadata site refused after repeated timeouts', {
+      site: key,
+      failures,
+      refusedMinutes: limits.unreachableSiteMs / 60_000,
+      otherSitesRefused: siteRefusalsNotLogged,
+      error: new Error('Gym MCP client metadata site unreachable'),
+    });
+    siteRefusalsNotLogged = 0;
   }
 
   function pruneFetchStarts(now: number) {
@@ -496,38 +636,40 @@ export function createGymMcpClientDiscovery(
         await response.body?.cancel().catch(() => undefined);
         return { kind: 'unavailable' };
       }
-      if (
-        response.status !== 200 ||
-        !/^application\/(?:[a-z0-9!#$&^_.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')
-      ) {
+      if (response.status !== 200) {
         await response.body?.cancel().catch(() => undefined);
-        return { kind: 'invalid' };
+        return { kind: 'invalid', check: 'status' };
+      }
+      if (!/^application\/(?:[a-z0-9!#$&^_.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
+        await response.body?.cancel().catch(() => undefined);
+        return { kind: 'invalid', check: 'content_type' };
       }
       let rawDocument: string;
       try {
         rawDocument = await readMetadataBody(response);
       } catch (error) {
-        return error instanceof InvalidGymMcpMetadata ? { kind: 'invalid' } : { kind: 'unreachable' };
+        return error instanceof InvalidGymMcpMetadata ? { kind: 'invalid', check: 'size' } : { kind: 'unreachable' };
       }
       let parsed: unknown;
       try {
         parsed = publicClientMetadata(JSON.parse(rawDocument) as unknown);
       } catch {
-        return { kind: 'invalid' };
+        return { kind: 'invalid', check: 'json' };
       }
       const validation = validateCimdMetadata(clientId, parsed, {
         metadataProfile: 'mcp-2026-07-28',
         originBoundFields: ['post_logout_redirect_uris'],
       });
+      if (!validation.valid) return { kind: 'invalid', check: 'schema' };
       if (
-        !validation.valid ||
         (validation.metadata.token_endpoint_auth_method ?? 'none') !== 'none' ||
         validation.metadata.jwks ||
-        validation.metadata.jwks_uri ||
-        // The document as stored, not the validator's stripped copy.
-        !presentableOnConsentScreen(parsed as Record<string, unknown>)
+        validation.metadata.jwks_uri
       )
-        return { kind: 'invalid' };
+        return { kind: 'invalid', check: 'auth_method' };
+      // The document as stored, not the validator's stripped copy.
+      if (!presentableOnConsentScreen(parsed as Record<string, unknown>))
+        return { kind: 'invalid', check: 'consent_screen' };
       if (controller.signal.aborted) return { kind: 'unreachable' };
       return {
         kind: 'document',
@@ -536,7 +678,7 @@ export function createGymMcpClientDiscovery(
       };
     };
     // Never rejects: anything unexpected in checking a document refuses it.
-    const networkPreparation = fetchAndCheck().catch((): FetchOutcome => ({ kind: 'invalid' }));
+    const networkPreparation = fetchAndCheck().catch((): FetchOutcome => ({ kind: 'invalid', check: 'schema' }));
     void networkPreparation.then(() => {
       outstandingNetworkPreparations -= 1;
     });
@@ -548,15 +690,49 @@ export function createGymMcpClientDiscovery(
     }
   }
 
-  /** Waits for a fetch slot, re-checks the site, fetches, and records what the site did. */
+  /** Records what one fetch said about its client id and its site. */
+  function rememberOutcome(clientId: string, site: string, outcome: FetchOutcome) {
+    const settledAt = Date.now();
+    const key = refusalKey(clientId, site);
+    if (outcome.kind === 'unreachable') {
+      recordUnreachable(key, settledAt);
+      return;
+    }
+    // Any answer at all, even a 404 or a 503, shows the site is reachable.
+    if (outcome.kind !== 'busy') unreachableStreaks.delete(key);
+    if (outcome.kind === 'document') {
+      setBounded(knownGoodClients, clientId, settledAt + limits.knownGoodMs, limits.maxKnownGoodClients);
+      if (outcome.lifetimeMs > 0) {
+        setBounded(
+          documents,
+          clientId,
+          { document: outcome.document, expiresAt: settledAt + outcome.lifetimeMs },
+          MAX_METADATA_CACHE_ENTRIES,
+        );
+      }
+    }
+  }
+
+  /**
+   * Waits for a fetch slot, re-checks the site, then fetches. A known-good
+   * client id skips the slot and the global and per-site budgets: there is at
+   * most one fetch per client id in flight, and junk on the same site must
+   * not crowd out the real client's refresh.
+   */
   async function fetchWithSlot(clientId: string, site: string, requester: string | undefined): Promise<FetchOutcome> {
+    if (isKnownGood(clientId, Date.now())) {
+      fetchStarts.push({ site, requester, timestamp: Date.now() });
+      const outcome = await fetchOnce(clientId);
+      rememberOutcome(clientId, site, outcome);
+      return outcome;
+    }
     const releaseSlot = await fetchSlots.acquire();
     if (!releaseSlot) return { kind: 'busy' };
     try {
       const now = Date.now();
       pruneFetchStarts(now);
-      // Another fetch may have found the site unreachable while this one waited.
-      if (siteRefusedFor(site, clientId, now) > 0) return { kind: 'unreachable' };
+      // Another fetch may have got the site refused while this one waited.
+      if (refusedFor(refusalKey(clientId, site), clientId, now) > 0) return { kind: 'busy' };
       if (
         (activeSites.get(site) ?? 0) >= limits.concurrentPerSite ||
         fetchStarts.length >= limits.fetchesPerMinute ||
@@ -573,20 +749,7 @@ export function createGymMcpClientDiscovery(
         if (remaining <= 0) activeSites.delete(site);
         else activeSites.set(site, remaining);
       }
-      const settledAt = Date.now();
-      if (outcome.kind === 'unreachable') {
-        setBounded(unreachableSites, site, settledAt + limits.unreachableSiteMs, limits.maxUnreachableSites);
-      } else if (outcome.kind === 'document') {
-        setBounded(knownGoodClients, clientId, settledAt + limits.knownGoodMs, limits.maxKnownGoodClients);
-        if (outcome.lifetimeMs > 0) {
-          setBounded(
-            documents,
-            clientId,
-            { document: outcome.document, expiresAt: settledAt + outcome.lifetimeMs },
-            MAX_METADATA_CACHE_ENTRIES,
-          );
-        }
-      }
+      rememberOutcome(clientId, site, outcome);
       return outcome;
     } finally {
       releaseSlot();
@@ -598,14 +761,18 @@ export function createGymMcpClientDiscovery(
       case 'document':
         return { kind: 'prepared', clientId, document: outcome.document };
       case 'invalid':
-        return refused(invalidClient());
-      case 'unreachable': {
-        const refusedFor = siteRefusedFor(site, clientId, Date.now());
-        return refused(unavailableClient(Math.max(2, Math.ceil(refusedFor / 1000))));
-      }
+        return { kind: 'unverified', clientId, reason: 'invalid', failedCheck: outcome.check };
+      case 'unreachable':
       case 'unavailable':
-      case 'busy':
-        return refused(unavailableClient());
+      case 'busy': {
+        const refusedMs = refusedFor(refusalKey(clientId, site), clientId, Date.now());
+        return {
+          kind: 'unverified',
+          clientId,
+          reason: 'unavailable',
+          retryAfterSeconds: Math.max(2, Math.ceil(refusedMs / 1000)),
+        };
+      }
     }
   }
 
@@ -631,15 +798,21 @@ export function createGymMcpClientDiscovery(
     const pending = inflight.get(clientId);
     if (pending) return toPreparation(clientId, site, await pending);
 
-    const refusedFor = siteRefusedFor(site, clientId, now);
-    if (refusedFor > 0) return refused(unavailableClient(Math.ceil(refusedFor / 1000)));
+    // A refused site is not fetched. The request still goes on, to be served
+    // from the stored client if there is one, or refused inside its permit.
+    const refusedMs = refusedFor(refusalKey(clientId, site), clientId, now);
+    if (refusedMs > 0) {
+      return { kind: 'unverified', clientId, reason: 'unavailable', retryAfterSeconds: Math.ceil(refusedMs / 1000) };
+    }
     if (requester !== undefined) {
       pruneFetchStarts(now);
       if ((activeRequesters.get(requester) ?? 0) >= limits.concurrentPerRequester) {
+        recordPartnerBusyRefusal('oauth', 'metadata_rate_limited');
         return refused(requesterLimited(2));
       }
       const recent = fetchStarts.filter((entry) => entry.requester === requester);
       if (recent.length >= limits.fetchesPerRequesterPerMinute) {
+        recordPartnerBusyRefusal('oauth', 'metadata_rate_limited');
         return refused(requesterLimited(Math.max(1, Math.ceil((recent[0].timestamp + 60_000 - now) / 1000))));
       }
     }
@@ -656,7 +829,7 @@ export function createGymMcpClientDiscovery(
   async function runPrepared(preparation: GymMcpMetadataPreparation, work: () => Promise<Response>): Promise<Response> {
     if (preparation.kind === 'refused') return preparation.response;
     if (preparation.kind === 'not-metadata-client') return work();
-    return prepared.run({ clientId: preparation.clientId, document: preparation.document }, work);
+    return prepared.run(preparation, work);
   }
 
   return {

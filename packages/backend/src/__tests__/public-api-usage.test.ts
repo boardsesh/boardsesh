@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const { capture, log, warn } = vi.hoisted(() => ({ capture: vi.fn(), log: vi.fn(), warn: vi.fn() }));
+// `warn` is the error-level mock, as it always was in this file; `warning` is warn level.
+const { capture, log, warn, warning } = vi.hoisted(() => ({
+  capture: vi.fn(),
+  log: vi.fn(),
+  warn: vi.fn(),
+  warning: vi.fn(),
+}));
 vi.mock('../services/analytics/posthog', () => ({ captureBackendEvent: capture }));
-vi.mock('../utils/logger', () => ({ logger: { info: log, warn: vi.fn(), error: warn } }));
+vi.mock('../utils/logger', () => ({ logger: { info: log, warn: warning, error: warn } }));
 
 import { recordPartnerBusyRefusal } from '../services/partner-busy-refusals';
 import {
@@ -47,6 +53,7 @@ describe('public API operational usage', () => {
       surface: 'api',
       window_minutes: 60,
       requests: 100,
+      client_errors: 0,
       server_errors: 6,
       rate_limited: 0,
       error: expect.any(Error),
@@ -150,11 +157,38 @@ describe('public API operational usage', () => {
       expect(ratioAlerts()).toHaveLength(2);
     });
 
-    it('alerts on over 20% 429s and stays quiet at exactly 20%', () => {
-      oneRequestAMinute('app_limited', [...Array.from({ length: 16 }, () => 200), 429, 429, 429, 429]);
+    it('alerts on over 20% 429s only once there are at least 10 of them', () => {
+      // 5 of 20 is 25%, but five 429s in a quiet hour is not worth a page.
+      oneRequestAMinute('app_quiet', [...Array.from({ length: 15 }, () => 200), 429, 429, 429, 429, 429]);
+      expect(ratioAlerts()).toHaveLength(0);
+      // 9 of 39 is 23%: still under 10.
+      oneRequestAMinute('app_limited', [
+        ...Array.from({ length: 30 }, () => 200),
+        ...Array.from({ length: 9 }, () => 429),
+      ]);
       expect(ratioAlerts()).toHaveLength(0);
       oneRequestAMinute('app_limited', [429]);
       expect(ratioAlerts()).toHaveLength(1);
+      expect(ratioAlerts()[0][1]).toEqual(expect.objectContaining({ client_id: 'app_limited', rate_limited: 10 }));
+    });
+
+    it('stays quiet at exactly 20% 429s', () => {
+      oneRequestAMinute('app_edge', [
+        ...Array.from({ length: 40 }, () => 200),
+        ...Array.from({ length: 10 }, () => 429),
+      ]);
+      expect(ratioAlerts()).toHaveLength(0);
+    });
+
+    it('alerts when half of an hour is 4xx', () => {
+      oneRequestAMinute('app_broken', [
+        ...Array.from({ length: 10 }, () => 200),
+        ...Array.from({ length: 9 }, () => 404),
+      ]);
+      expect(ratioAlerts()).toHaveLength(0);
+      oneRequestAMinute('app_broken', [403]);
+      expect(ratioAlerts()).toHaveLength(1);
+      expect(ratioAlerts()[0][1]).toEqual(expect.objectContaining({ client_id: 'app_broken', client_errors: 10 }));
     });
 
     it('forgets minutes older than an hour', () => {
@@ -177,27 +211,53 @@ describe('public API operational usage', () => {
     });
   });
 
-  it('reports busy refusals once a minute per route family, with counts only', () => {
+  it('reports busy refusals once a minute per route family, with counts only, at warn below the floor', () => {
     recordPartnerBusyRefusal('oauth', 'lock_timeout');
     recordPartnerBusyRefusal('oauth', 'lock_timeout');
     recordPartnerBusyRefusal('oauth', 'admission_queue');
     recordPartnerBusyRefusal('api', 'deadlock');
     flushPublicApiUsage();
-    expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith('[public-api-usage] partner requests refused while busy', {
+    expect(warn).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledTimes(2);
+    expect(warning).toHaveBeenCalledWith('[public-api-usage] partner requests refused while busy', {
       route_family: 'oauth',
       total: 3,
+      busy_minutes_of_last_10: 1,
       lock_timeout: 2,
       statement_timeout: 0,
       deadlock: 0,
       admission_queue: 1,
-      error: expect.any(Error),
+      metadata_unavailable: 0,
+      metadata_rate_limited: 0,
     });
-    expect(warn).toHaveBeenCalledWith(
-      '[public-api-usage] partner requests refused while busy',
-      expect.objectContaining({ route_family: 'api', total: 1, deadlock: 1 }),
-    );
     flushPublicApiUsage();
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('pages on 5 busy refusals in a minute', () => {
+    for (let refusal = 0; refusal < 5; refusal += 1) recordPartnerBusyRefusal('mcp', 'metadata_unavailable');
+    flushPublicApiUsage();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      '[public-api-usage] partner requests refused while busy',
+      expect.objectContaining({ route_family: 'mcp', total: 5, metadata_unavailable: 5, error: expect.any(Error) }),
+    );
+  });
+
+  it('pages on busy refusals in 3 of the last 10 minutes, and forgets older minutes', () => {
+    for (let minute = 0; minute < 3; minute += 1) {
+      recordPartnerBusyRefusal('api', 'lock_timeout');
+      flushPublicApiUsage();
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(warning).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      '[public-api-usage] partner requests refused while busy',
+      expect.objectContaining({ route_family: 'api', busy_minutes_of_last_10: 3, error: expect.any(Error) }),
+    );
+    vi.advanceTimersByTime(10 * 60_000);
+    recordPartnerBusyRefusal('api', 'lock_timeout');
+    flushPublicApiUsage();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warning).toHaveBeenCalledTimes(3);
   });
 });

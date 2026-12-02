@@ -325,21 +325,39 @@ The fetch finishes before the request takes an admission permit or a database
 lock, so a slow metadata server never holds one of the partner pool's
 connections. Its own limits, per process:
 
-- Four fetches at once, with up to eight more waiting at most one second;
-  past that the request gets 503.
+- Four fetches at once, with up to eight more waiting at most one second.
 - One fetch at a time per address group (an IPv4 address, an IPv6 /48, or every
   Cloudflare Worker together), and 30 a minute; past that, 429. A second request
   for a `client_id` already being fetched waits for that fetch instead.
 - Per registrable domain (`example.com` for `a.b.example.com`): two at once and
-  300 a minute. A domain whose fetch timed out or could not be reached is
-  refused with 503 for five minutes, except for a `client_id` that fetched
-  cleanly in the last day. A 5xx or 429 answer refuses only that request.
+  300 a minute.
+- Three timeouts or failed connections in a row from one site stop fetches
+  there for five minutes. In `pilot` the count is per exact `client_id`, so
+  junk paths on `chatgpt.com` cannot stop the real client's fetches. A 5xx or
+  429 answer never counts. A `client_id` whose document validated in the last
+  day skips the stop and the global and per-domain budgets; there is at most one
+  fetch per `client_id` in flight anyway.
+- DNS asks for A and AAAA separately; one family failing does not fail a host
+  the other family answers for.
+
+When no fresh document comes back (a timeout, a 5xx, a full budget, a stopped
+site), the request still goes on to the provider, inside its permit. A client
+with a stored record keeps working from that record for up to seven days after
+its last good fetch, so a restart or an outage at the assistant does not cut off
+its climbers. A client with no stored record gets 503. Every use with a fresh
+document refreshes the record.
 
 A document's `client_name` must pass the developer app-name rules (no
 Boardsesh or board brand, however disguised), and its `client_uri`,
-`policy_uri` and `tos_uri` may not point at boardsesh.com. The consent screen
-shows the verified `client_id` host at the same weight as a developer app's
-"Made by", because the name is the client's own claim.
+`policy_uri` and `tos_uri` may not point at boardsesh.com. A document that
+fails a check is refused with 400 and never served from a stored record; when
+the client had a stored record, that is logged at error level (see "Partner
+alerts" in [integration-platform.md](integration-platform.md#partner-alerts)).
+The name rule refuses any name that contains a brand, so in `on` mode an
+assistant called "... Extension" is refused for containing "tension". The rule
+is shared with developer apps and is being reworked separately. The consent
+screen shows the verified `client_id` host at the same weight as a developer
+app's "Made by", because the name is the client's own claim.
 
 The per-address authentication cap is shared by users behind a provider's
 egress address. The fixed `pending_auth_address_refusals` field in per-minute
@@ -372,13 +390,17 @@ Before opening access, verify a real ChatGPT and Claude browser sign-in, a
 read-only connection, an approved write, a denied role boundary, token refresh,
 and disconnect from Connected apps. A code change alone does not establish that
 the public endpoint is activated or that either provider's live client passed.
-Before enabling `on`, decide the open-registration policy. A CIMD client row is
-written when anyone starts an authorization with its `client_id`, signed in or
-not. The hourly partner OAuth sweep deletes such a row after seven days without
-a touch when it has no connection, consent, token, consent screen, subject or
-retry receipt, is not developer-owned and is neither disabled nor suspended
+Before enabling `on`, decide the open-registration policy and whether to delete
+unconnected CIMD clients. A CIMD client row is written when anyone starts an
+authorization with its `client_id`, signed in or not. With
+`GYM_MCP_UNCONNECTED_CLIENT_SWEEP=on` the hourly partner OAuth sweep deletes
+such a row after seven days without a touch when it has no connection, consent,
+token, consent screen, subject or retry receipt, is not developer-owned, is
+neither disabled nor suspended and keeps the default connection caps
 (`services/gym-mcp-client-retention.ts`). The next authorization registers it
-again from its document. The pilot origin restriction remains a pilot-only
-policy.
+again from its document. The switch is off by default and waits for the owner's
+decision ([better-auth-rollout.md](../auth/better-auth-rollout.md), section 1).
+Until it is on, these rows are kept. The pilot origin restriction remains a
+pilot-only policy.
 
 Preview inheritance from a Redis-only session requires a recent direct public-board merge audit on the current survivor. Older CLI merges and later flattened merge chains fail closed; report a fresh climb on the survivor to establish its current binding. No Redis binding is rewritten by the merge.

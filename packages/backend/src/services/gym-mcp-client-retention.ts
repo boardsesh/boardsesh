@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   gymMcpWriteReceipts,
@@ -18,6 +18,21 @@ import { isPartnerSweepBusy, type PartnerSweepDatabase } from '../auth/partner/r
 /** A metadata client nobody has connected is kept this long after it was last registered or refreshed. */
 export const UNCONNECTED_GYM_MCP_CLIENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * The switch for this sweep (docs/auth/better-auth-rollout.md, section 1). Off
+ * unless set to `on`: deleting these rows waits for the owner's decision.
+ */
+export const GYM_MCP_UNCONNECTED_CLIENT_SWEEP_ENV = 'GYM_MCP_UNCONNECTED_CLIENT_SWEEP';
+
+export function unconnectedGymMcpClientSweepEnabled(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return environment[GYM_MCP_UNCONNECTED_CLIENT_SWEEP_ENV]?.trim().toLowerCase() === 'on';
+}
+
+/** The `oauth_mcp_client_policy` column defaults. A row with other caps was tuned by an admin and stays. */
+const DEFAULT_MCP_CLIENT_CAPS = { maxActiveConnections: 10_000, maxNewConnectionsPerDay: 1000 } as const;
+
 const BATCH_SIZE = 200;
 const MAX_BATCHES = 50;
 
@@ -29,9 +44,10 @@ type SweepTransaction = Parameters<Parameters<PartnerSweepDatabase['transaction'
  * `client_id`. Persisting only after consent would mean changing how the
  * provider loads a client, so instead this deletes the rows nobody went on to
  * use: no connection, consent, token, consent screen or subject ever, not
- * touched for seven days, not developer-owned, not disabled and not suspended
- * (a suspension must outlive the row's next registration, so those stay). The
- * next authorization with that `client_id` registers it again from its document.
+ * touched for seven days, not developer-owned, not disabled, not suspended and
+ * with the default caps (a suspension or tuned cap must outlive the row's next
+ * registration, so those stay). The next authorization with that `client_id`
+ * registers it again from its document.
  */
 function unconnectedClients(transaction: SweepTransaction, cutoff: Date) {
   const noRowFor = (table: PgTable, clientIdColumn: AnyPgColumn) =>
@@ -67,7 +83,14 @@ function unconnectedClients(transaction: SweepTransaction, cutoff: Date) {
             .select({ one: sql`1` })
             .from(oauthMcpClientPolicy)
             .where(
-              and(eq(oauthMcpClientPolicy.clientId, oauthClient.clientId), isNotNull(oauthMcpClientPolicy.suspendedAt)),
+              and(
+                eq(oauthMcpClientPolicy.clientId, oauthClient.clientId),
+                or(
+                  isNotNull(oauthMcpClientPolicy.suspendedAt),
+                  ne(oauthMcpClientPolicy.maxActiveConnections, DEFAULT_MCP_CLIENT_CAPS.maxActiveConnections),
+                  ne(oauthMcpClientPolicy.maxNewConnectionsPerDay, DEFAULT_MCP_CLIENT_CAPS.maxNewConnectionsPerDay),
+                ),
+              ),
             ),
         ),
       ),

@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vite-plus/test';
 import { oauthClient, oauthConnections, oauthMcpClientPolicy } from '@boardsesh/db/schema/auth';
 import { db } from '../../db/client';
 import { createUser } from '../../auth/partner/__tests__/revocation-fixtures';
-import { sweepUnconnectedGymMcpClients, UNCONNECTED_GYM_MCP_CLIENT_RETENTION_MS } from '../gym-mcp-client-retention';
+import {
+  sweepUnconnectedGymMcpClients,
+  unconnectedGymMcpClientSweepEnabled,
+  UNCONNECTED_GYM_MCP_CLIENT_RETENTION_MS,
+} from '../gym-mcp-client-retention';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -15,6 +19,7 @@ async function metadataClient(
     disabled?: boolean;
     discovery?: string | null;
     suspended?: boolean;
+    maxActiveConnections?: number;
   } = {},
 ): Promise<string> {
   const clientId = `https://assistant-${randomUUID()}.example/client.json`;
@@ -29,7 +34,11 @@ async function metadataClient(
     createdAt: touchedAt,
     updatedAt: touchedAt,
   });
-  await db.insert(oauthMcpClientPolicy).values({ clientId, suspendedAt: overrides.suspended ? new Date() : null });
+  await db.insert(oauthMcpClientPolicy).values({
+    clientId,
+    suspendedAt: overrides.suspended ? new Date() : null,
+    ...(overrides.maxActiveConnections === undefined ? {} : { maxActiveConnections: overrides.maxActiveConnections }),
+  });
   return clientId;
 }
 
@@ -41,6 +50,7 @@ describe('unconnected gym MCP metadata clients', () => {
     const disabled = await metadataClient({ disabled: true });
     const developerOwned = await metadataClient({ userId: await createUser('retention-developer') });
     const notMetadata = await metadataClient({ discovery: null });
+    const tunedCaps = await metadataClient({ maxActiveConnections: 50 });
     const connected = await metadataClient();
     await db.insert(oauthConnections).values({
       id: randomUUID(),
@@ -48,7 +58,7 @@ describe('unconnected gym MCP metadata clients', () => {
       clientId: connected,
       revokedAt: new Date(),
     });
-    const kept = [recent, suspended, disabled, developerOwned, notMetadata, connected];
+    const kept = [recent, suspended, disabled, developerOwned, notMetadata, tunedCaps, connected];
 
     const result = await sweepUnconnectedGymMcpClients(db);
     expect(result.busy).toBe(false);
@@ -85,5 +95,15 @@ describe('unconnected gym MCP metadata clients', () => {
         .from(oauthClient)
         .where(inArray(oauthClient.clientId, [justInside])),
     ).toEqual([]);
+  });
+
+  it('is off unless the owner sets GYM_MCP_UNCONNECTED_CLIENT_SWEEP=on', () => {
+    expect(unconnectedGymMcpClientSweepEnabled({})).toBe(false);
+    for (const value of ['', 'off', 'true', '1', 'yes']) {
+      expect(unconnectedGymMcpClientSweepEnabled({ GYM_MCP_UNCONNECTED_CLIENT_SWEEP: value })).toBe(false);
+    }
+    for (const value of ['on', ' ON ']) {
+      expect(unconnectedGymMcpClientSweepEnabled({ GYM_MCP_UNCONNECTED_CLIENT_SWEEP: value })).toBe(true);
+    }
   });
 });

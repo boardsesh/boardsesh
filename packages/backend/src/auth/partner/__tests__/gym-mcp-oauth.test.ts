@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
+import { logger } from '../../../utils/logger';
 import {
   gymMcpWriteReceipts,
   oauthAccessToken,
@@ -617,4 +619,74 @@ describe('hosted gym OAuth boundaries', () => {
       vi.unstubAllEnvs();
     }
   }, 30_000);
+
+  describe('when the metadata document cannot be used', () => {
+    /** A runtime of its own stands in for a freshly started process: nothing in memory knows the client. */
+    async function freshProcess(fetchMetadata: ClientMetadataResourceFetch) {
+      const freshRuntime = await createPartnerAuthorityRuntime(
+        environment.database,
+        { ...TEST_CONFIGURATION, gymMcp: { mode: 'on', pilotUserIds: [] } },
+        {
+          close: async () => {},
+          logbook: { feed: db, snapshots: db },
+          gymMcpClients: createGymMcpClientDiscovery(environment.database, { fetchMetadata }),
+          plugins: [testSessionBridge(createPartnerDatabaseHandle(environment.database))],
+        },
+      );
+      return { handler: (request: Request) => freshRuntime.handleRequest(request) };
+    }
+
+    it('keeps refreshing a stored client from its record when the first fetch after a restart fails', async () => {
+      const { client, issued } = await issueGymTokens();
+      const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(async () => {
+        throw new Error('socket hang up');
+      });
+      const refreshed = await environment.refresh(client, issued.refresh_token!, await freshProcess(fetchMetadata));
+      expect(refreshed.response.status, JSON.stringify(refreshed.body)).toBe(200);
+      expect(refreshed.body.access_token).toEqual(expect.any(String));
+      expect(fetchMetadata).toHaveBeenCalledOnce();
+    });
+
+    it('answers 503 for a client nobody stored, and stores nothing', async () => {
+      const unknownClientId = `https://assistant-${randomUUID()}.example/client.json`;
+      const target = await freshProcess(async () => new Response(null, { status: 503 }));
+      const query = new URLSearchParams({
+        client_id: unknownClientId,
+        redirect_uri: `${new URL(unknownClientId).origin}/callback`,
+        response_type: 'code',
+        scope: 'gyms:read',
+        resource: GYM_MCP_RESOURCE,
+        code_challenge: 'a'.repeat(43),
+        code_challenge_method: 'S256',
+      });
+      const response = await target.handler(new Request(`${TEST_CONFIGURATION.issuer}/oauth2/authorize?${query}`));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ error: 'temporarily_unavailable' });
+      expect(await db.select().from(oauthClient).where(eq(oauthClient.clientId, unknownClientId))).toHaveLength(0);
+    });
+
+    it('refuses a stored client whose document now fails its checks, and says so at error level', async () => {
+      const { client, issued } = await issueGymTokens();
+      const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+      try {
+        const target = await freshProcess(async () =>
+          Response.json({
+            client_id: CLIENT_ID,
+            client_name: 'Boardsesh Gym Assistant',
+            redirect_uris: [REDIRECT_URI],
+            token_endpoint_auth_method: 'none',
+          }),
+        );
+        const refused = await environment.refresh(client, issued.refresh_token!, target);
+        expect(refused.response.status).toBe(400);
+        expect(refused.body.error).toBe('invalid_client');
+        expect(errorLine).toHaveBeenCalledWith(
+          "[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks",
+          expect.objectContaining({ clientId: CLIENT_ID, failedCheck: 'consent_screen', error: expect.any(Error) }),
+        );
+      } finally {
+        errorLine.mockRestore();
+      }
+    });
+  });
 });

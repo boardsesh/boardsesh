@@ -33,21 +33,37 @@ export const PARTNER_APP_ALERT_THRESHOLDS = {
   /** Alerts when the ratio is over these. */
   serverErrorRatio: 0.05,
   rateLimitedRatio: 0.2,
+  /** The 429 ratio also needs this many 429s, so a handful in a quiet hour stays quiet. */
+  minimumRateLimited: 10,
+  /** 4xx at or over half of the hour: the app's requests are malformed or out of scope. */
+  clientErrorRatio: 0.5,
   /** One ratio line per app per hour, one cap line per app per 15 minutes. */
   ratioAlertCooldownMs: 60 * 60_000,
   capAlertCooldownMs: 15 * 60_000,
+  /**
+   * Busy refusals: an error-level line when a route family refused this many in
+   * one minute, or refused any in this many of the last 10 minutes; warn otherwise.
+   */
+  busyRefusalsPerMinute: 5,
+  busyMinutesOutOfTen: 3,
 } as const;
 
-/** Each authenticated app's per-minute counts for the last hour. */
+/**
+ * Each authenticated app's per-minute counts for the last hour. Per process:
+ * with several backend replicas, each judges the traffic it served.
+ */
 interface MinuteCounts {
   at: number;
   requests: number;
+  clientErrors: number;
   serverErrors: number;
   rateLimited: number;
 }
 const appWindows = new Map<string, { clientId: string; surface: UsageBucket['surface']; minutes: MinuteCounts[] }>();
 const lastCapAlertAt = new Map<string, number>();
 const lastRatioAlertAt = new Map<string, number>();
+/** When each route family refused anything, one entry per minute, for the last 10 minutes. */
+const busyMinutes = new Map<string, number[]>();
 
 function bucketFor(clientId: string | undefined, surface: UsageBucket['surface']): UsageBucket {
   const identity = clientId ?? '(unauthenticated)';
@@ -129,15 +145,26 @@ function rememberMinute(bucket: UsageBucket, now: number): void {
   window.minutes.push({
     at: now,
     requests: bucket.requests,
+    clientErrors: bucket.clientErrors,
     serverErrors: bucket.serverErrors,
     rateLimited: bucket.rateLimited,
   });
 }
 
-/** Judges each app's last hour: at least 20 requests, and over 5% server errors or over 20% 429s. */
+/**
+ * Judges each app's last hour: at least 20 requests, and over 5% server errors,
+ * over 20% 429s with at least 10 of them, or at least half 4xx.
+ */
 function reportAppWindows(now: number): void {
-  const { windowMs, minimumRequests, serverErrorRatio, rateLimitedRatio, ratioAlertCooldownMs } =
-    PARTNER_APP_ALERT_THRESHOLDS;
+  const {
+    windowMs,
+    minimumRequests,
+    serverErrorRatio,
+    rateLimitedRatio,
+    minimumRateLimited,
+    clientErrorRatio,
+    ratioAlertCooldownMs,
+  } = PARTNER_APP_ALERT_THRESHOLDS;
   for (const [appKey, window] of appWindows) {
     window.minutes = window.minutes.filter((minute) => minute.at > now - windowMs);
     if (window.minutes.length === 0) {
@@ -147,21 +174,25 @@ function reportAppWindows(now: number): void {
     const totals = window.minutes.reduce(
       (sum, minute) => ({
         requests: sum.requests + minute.requests,
+        clientErrors: sum.clientErrors + minute.clientErrors,
         serverErrors: sum.serverErrors + minute.serverErrors,
         rateLimited: sum.rateLimited + minute.rateLimited,
       }),
-      { requests: 0, serverErrors: 0, rateLimited: 0 },
+      { requests: 0, clientErrors: 0, serverErrors: 0, rateLimited: 0 },
     );
     if (totals.requests < minimumRequests) continue;
-    const serverErrorShare = totals.serverErrors / totals.requests;
-    const rateLimitedShare = totals.rateLimited / totals.requests;
-    if (serverErrorShare <= serverErrorRatio && rateLimitedShare <= rateLimitedRatio) continue;
+    const overServerErrors = totals.serverErrors / totals.requests > serverErrorRatio;
+    const overRateLimited =
+      totals.rateLimited >= minimumRateLimited && totals.rateLimited / totals.requests > rateLimitedRatio;
+    const overClientErrors = totals.clientErrors / totals.requests >= clientErrorRatio;
+    if (!overServerErrors && !overRateLimited && !overClientErrors) continue;
     if (!alertDue(lastRatioAlertAt, appKey, now, ratioAlertCooldownMs)) continue;
     logger.error('[public-api-usage] app needs attention', {
       client_id: window.clientId,
       surface: window.surface,
       window_minutes: windowMs / 60_000,
       requests: totals.requests,
+      client_errors: totals.clientErrors,
       server_errors: totals.serverErrors,
       rate_limited: totals.rateLimited,
       error: new Error('Partner app error or 429 ratio over the last hour exceeded its threshold'),
@@ -169,16 +200,31 @@ function reportAppWindows(now: number): void {
   }
 }
 
-/** One line per route family that refused anything since the last flush. Counts only. */
-function reportBusyRefusals(): void {
+/**
+ * One line per route family that refused anything since the last flush, with
+ * counts only. Error level, so Sentry sees it, once the refusals are more than
+ * a blip: 5 in the minute, or refusals in 3 of the last 10 minutes. Warn below.
+ */
+function reportBusyRefusals(now: number): void {
+  const { busyRefusalsPerMinute, busyMinutesOutOfTen } = PARTNER_APP_ALERT_THRESHOLDS;
+  for (const [family, minutes] of busyMinutes) {
+    const recent = minutes.filter((at) => at > now - 10 * 60_000);
+    if (recent.length === 0) busyMinutes.delete(family);
+    else busyMinutes.set(family, recent);
+  }
   for (const [family, counts] of takePartnerBusyRefusals()) {
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-    logger.error('[public-api-usage] partner requests refused while busy', {
-      route_family: family,
-      total,
-      ...counts,
-      error: new Error(`Partner ${family} requests refused: database or admission queue busy`),
-    });
+    const minutes = [...(busyMinutes.get(family) ?? []), now];
+    busyMinutes.set(family, minutes);
+    const fields = { route_family: family, total, busy_minutes_of_last_10: minutes.length, ...counts };
+    if (total >= busyRefusalsPerMinute || minutes.length >= busyMinutesOutOfTen) {
+      logger.error('[public-api-usage] partner requests refused while busy', {
+        ...fields,
+        error: new Error(`Partner ${family} requests refused: database, admission queue or client metadata busy`),
+      });
+    } else {
+      logger.warn('[public-api-usage] partner requests refused while busy', fields);
+    }
   }
 }
 
@@ -213,12 +259,13 @@ export function flushPublicApiUsage(): void {
     }
   }
   reportAppWindows(now);
-  reportBusyRefusals();
+  reportBusyRefusals(now);
 }
 
 /** Forgets every window and cooldown, so one test's traffic cannot reach the next. */
 export function resetPublicApiUsageAlertsForTests(): void {
   appWindows.clear();
+  busyMinutes.clear();
   lastCapAlertAt.clear();
   lastRatioAlertAt.clear();
 }

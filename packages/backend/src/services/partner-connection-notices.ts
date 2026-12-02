@@ -112,6 +112,7 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
         willRetry,
         errorName: error instanceof Error ? error.name : 'unknown',
       });
+      if (!willRetry) reportGivenUpNotice();
       const delayMs = Math.min(24 * 60 * 60 * 1000, 60_000 * 2 ** Math.min(notice.attempts, 10));
       await db
         .update(partnerConnectionNotices)
@@ -133,11 +134,30 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
 export const PARTNER_CONNECTION_NOTICE_ALERT_AGE_MS = 60 * 60 * 1000;
 const UNDELIVERED_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
 let lastUndeliveredAlertAt: number | undefined;
+let lastGivenUpAlertAt: number | undefined;
+let givenUpSinceLastAlert = 0;
 
 /**
- * One error-level line, at most once an hour, when any connection notice is
- * still undelivered an hour after it was written: counts and age only, never an
- * address, app or climber.
+ * A notice failed its tenth and last attempt. That happens once per notice; the
+ * line is error level at most once an hour and counts the ones in between.
+ */
+function reportGivenUpNotice(now = Date.now()): void {
+  givenUpSinceLastAlert += 1;
+  if (lastGivenUpAlertAt !== undefined && now - lastGivenUpAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS) return;
+  lastGivenUpAlertAt = now;
+  logger.error('[PartnerConnectionNotice] Notices given up after the last attempt', {
+    notices: givenUpSinceLastAlert,
+    attempts: PARTNER_CONNECTION_NOTICE_MAX_ATTEMPTS,
+    error: new Error('Partner connection notices given up undelivered'),
+  });
+  givenUpSinceLastAlert = 0;
+}
+
+/**
+ * One error-level line, at most once an hour, when a connection notice still
+ * being retried is undelivered an hour after it was written: counts and age
+ * only, never an address, app or climber. A notice that used up its attempts
+ * stays undelivered for good and is reported once, when it gives up.
  */
 export async function reportUndeliveredPartnerConnectionNotices(
   database: Database = db,
@@ -151,6 +171,7 @@ export async function reportUndeliveredPartnerConnectionNotices(
     .where(
       and(
         isNull(partnerConnectionNotices.deliveredAt),
+        lt(partnerConnectionNotices.attempts, PARTNER_CONNECTION_NOTICE_MAX_ATTEMPTS),
         lt(partnerConnectionNotices.createdAt, new Date(now.getTime() - PARTNER_CONNECTION_NOTICE_ALERT_AGE_MS)),
       ),
     );
@@ -166,6 +187,8 @@ export async function reportUndeliveredPartnerConnectionNotices(
 /** Lets a test start from a quiet alert. */
 export function resetPartnerConnectionNoticeAlertForTests(): void {
   lastUndeliveredAlertAt = undefined;
+  lastGivenUpAlertAt = undefined;
+  givenUpSinceLastAlert = 0;
 }
 
 export async function startPartnerConnectionNotices(boss: PgBoss): Promise<void> {

@@ -1,12 +1,22 @@
 /**
- * Counts of partner requests answered 503 because the database or an admission
- * queue was busy. State only, no logging: request paths import this, and
- * `public-api-usage.ts` reports the counts once a minute (docs/integrations/
- * integration-platform.md "Partner alerts").
+ * Counts of partner requests refused because the database, an admission queue
+ * or a gym MCP client metadata fetch was busy. State only, no logging: request
+ * paths import this, and `public-api-usage.ts` reports the counts once a minute
+ * (docs/integrations/integration-platform.md "Partner alerts").
  */
 
-/** What a partner request was refused for, other than its own limits. */
-export type PartnerBusyReason = 'lock_timeout' | 'statement_timeout' | 'deadlock' | 'admission_queue';
+/**
+ * What a partner request was refused for, other than its own limits.
+ * - `metadata_unavailable`: 503, no fresh client metadata document and no stored client to fall back on.
+ * - `metadata_rate_limited`: 429, the caller's address already had a metadata fetch in flight, or 30 this minute.
+ */
+export type PartnerBusyReason =
+  | 'lock_timeout'
+  | 'statement_timeout'
+  | 'deadlock'
+  | 'admission_queue'
+  | 'metadata_unavailable'
+  | 'metadata_rate_limited';
 export type PartnerRouteFamily = 'oauth' | 'api' | 'mcp';
 export type PartnerBusyCounts = Record<PartnerBusyReason, number>;
 
@@ -23,13 +33,25 @@ export function partnerBusyReason(postgresCode: string | undefined): PartnerBusy
   return postgresCode === undefined ? undefined : BUSY_REASON_BY_POSTGRES_CODE[postgresCode];
 }
 
+export function emptyPartnerBusyCounts(): PartnerBusyCounts {
+  return {
+    lock_timeout: 0,
+    statement_timeout: 0,
+    deadlock: 0,
+    admission_queue: 0,
+    metadata_unavailable: 0,
+    metadata_rate_limited: 0,
+  };
+}
+
 /**
- * A partner request answered 503 because a lock wait, statement timeout or
- * deadlock ended its transaction, or because no admission permit came free in
- * time. Counted only; the next per-minute report names the counts.
+ * A partner request refused because a lock wait, statement timeout or deadlock
+ * ended its transaction, because no admission permit came free in time, or
+ * because client metadata could not be fetched. Counted only; the next
+ * per-minute report names the counts.
  */
 export function recordPartnerBusyRefusal(family: PartnerRouteFamily, reason: PartnerBusyReason): void {
-  const counts = refusals.get(family) ?? { lock_timeout: 0, statement_timeout: 0, deadlock: 0, admission_queue: 0 };
+  const counts = refusals.get(family) ?? emptyPartnerBusyCounts();
   counts[reason] += 1;
   refusals.set(family, counts);
 }

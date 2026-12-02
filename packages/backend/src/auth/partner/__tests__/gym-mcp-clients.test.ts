@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
-import { createGymMcpClientDiscovery, GYM_MCP_METADATA_FETCH_LIMITS } from '../gym-mcp-clients';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+  createGymMcpClientDiscovery,
+  GYM_MCP_METADATA_FETCH_LIMITS,
+  type GymMcpMetadataPreparation,
+} from '../gym-mcp-clients';
 import type { PartnerDatabase } from '../tables';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { readGymMcpConfiguration } from '../../../mcp/gyms/configuration';
+import { takePartnerBusyRefusals } from '../../../services/partner-busy-refusals';
+import { logger } from '../../../utils/logger';
 
 const CLIENT_ID = 'https://assistant.example/oauth/client.json';
 const document = {
@@ -20,6 +26,14 @@ function authorize(clientId = CLIENT_ID): Request {
 function createDiscovery(fetchMetadata: ClientMetadataResourceFetch) {
   return createGymMcpClientDiscovery({} as unknown as PartnerDatabase, { fetchMetadata });
 }
+
+/** No fresh document: the OAuth operation falls back to the stored client inside its permit. */
+const unavailable = expect.objectContaining({ kind: 'unverified', reason: 'unavailable' });
+const invalid = (failedCheck?: string) =>
+  expect.objectContaining({ kind: 'unverified', reason: 'invalid', ...(failedCheck ? { failedCheck } : {}) });
+const prepared = expect.objectContaining({ kind: 'prepared' });
+const statusOf = (preparation: GymMcpMetadataPreparation) =>
+  preparation.kind === 'refused' ? preparation.response.status : undefined;
 
 describe('gym MCP metadata preparation', () => {
   it.each([
@@ -101,15 +115,14 @@ describe('gym MCP metadata preparation', () => {
     vi.useFakeTimers();
     try {
       const clients = createDiscovery(async () => new Promise<Response>(() => {}));
-      const work = vi.fn(async () => new Response());
-      const result = clients.withPreparedMetadata(authorize(), work);
+      const result = clients.prepareMetadata(authorize());
       await vi.advanceTimersByTimeAsync(5000);
-      expect((await result).status).toBe(503);
-      expect(work).not.toHaveBeenCalled();
+      expect(await result).toEqual(unavailable);
     } finally {
       vi.useRealTimers();
     }
   });
+
   it('finishes the bounded secure fetch before entering the OAuth operation', async () => {
     const order: string[] = [];
     const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(async () => {
@@ -129,6 +142,15 @@ describe('gym MCP metadata preparation', () => {
       expect.objectContaining({ method: 'GET', redirect: 'error' }),
     ]);
     await expect(clients.discovery.fetchClientMetadataResource!(CLIENT_ID)).rejects.toThrow('not prepared');
+  });
+
+  it('never hands the plugin a document it could not fetch', async () => {
+    const clients = createDiscovery(async () => new Response(null, { status: 503 }));
+    const response = await clients.withPreparedMetadata(authorize(), async () => {
+      await expect(clients.discovery.fetchClientMetadataResource!(CLIENT_ID)).rejects.toThrow('not prepared');
+      return new Response('checked');
+    });
+    expect(await response.text()).toBe('checked');
   });
 
   it('does not fetch managed partner identities', async () => {
@@ -200,23 +222,19 @@ describe('gym MCP metadata preparation', () => {
     { ...document, token_endpoint_auth_method: 'private_key_jwt', jwks_uri: 'https://assistant.example/keys.json' },
     { ...document, token_endpoint_auth_method: 'client_secret_post' },
     { ...document, client_name: '' },
-  ])('does not start OAuth for invalid or secret-bearing metadata', async (metadata) => {
+  ])('never prepares invalid or secret-bearing metadata', async (metadata) => {
     const clients = createDiscovery(async () => Response.json(metadata));
-    const work = vi.fn();
-    const response = await clients.withPreparedMetadata(authorize(), work);
-    expect(response.status).toBe(400);
-    expect(work).not.toHaveBeenCalled();
+    expect(await clients.prepareMetadata(authorize())).toEqual(invalid());
   });
 
-  it('rejects redirects and oversized documents before OAuth starts', async () => {
-    for (const response of [
-      new Response(null, { status: 302, headers: { location: CLIENT_ID } }),
-      Response.json({ ...document, description: 'x'.repeat(6000) }),
-    ]) {
+  it('marks redirects and oversized documents invalid, naming the check', async () => {
+    for (const [response, check] of [
+      [new Response(null, { status: 302, headers: { location: CLIENT_ID } }), 'status'],
+      [Response.json({ ...document, description: 'x'.repeat(6000) }), 'size'],
+      [new Response('{}', { headers: { 'content-type': 'text/html' } }), 'content_type'],
+    ] as const) {
       const clients = createDiscovery(async () => response);
-      const work = vi.fn();
-      expect((await clients.withPreparedMetadata(authorize(), work)).status).toBe(400);
-      expect(work).not.toHaveBeenCalled();
+      expect(await clients.prepareMetadata(authorize())).toEqual(invalid(check));
     }
   });
 
@@ -267,31 +285,37 @@ function heldTransport() {
   return { held, fetchMetadata };
 }
 
+/** A transport that cannot connect, as a reset or a refused connection would. */
+const unreachable: ClientMetadataResourceFetch = async () => {
+  throw new Error('socket hang up');
+};
+
 describe('gym MCP metadata fetch bounds', () => {
-  const work = async () => new Response('ok');
+  afterEach(() => {
+    takePartnerBusyRefusals();
+    vi.restoreAllMocks();
+  });
 
   it('lets one address run one fetch at a time, and shares a fetch of the same client id', async () => {
     const { held, fetchMetadata } = heldTransport();
     const clients = createDiscovery(fetchMetadata);
-    const first = clients.withPreparedMetadata(authorize(), work, 'address-a');
+    const first = clients.prepareMetadata(authorize(), 'address-a');
     await vi.waitFor(() => expect(held).toHaveLength(1));
 
-    const otherClient = await clients.withPreparedMetadata(
-      authorize('https://second.example/client.json'),
-      work,
-      'address-a',
-    );
-    expect(otherClient.status).toBe(429);
-    expect(otherClient.headers.get('retry-after')).toBe('2');
-    expect((await otherClient.json()).error).toBe('rate_limited');
+    const otherClient = await clients.prepareMetadata(authorize('https://second.example/client.json'), 'address-a');
+    expect(statusOf(otherClient)).toBe(429);
+    if (otherClient.kind !== 'refused') throw new Error('expected a refusal');
+    expect(otherClient.response.headers.get('retry-after')).toBe('2');
+    expect((await otherClient.response.json()).error).toBe('rate_limited');
+    expect(takePartnerBusyRefusals().get('oauth')?.metadata_rate_limited).toBe(1);
 
-    const sameClient = clients.withPreparedMetadata(authorize(), work, 'address-a');
-    const otherAddress = clients.withPreparedMetadata(authorize('https://third.example/client.json'), work, 'b');
+    const sameClient = clients.prepareMetadata(authorize(), 'address-a');
+    const otherAddress = clients.prepareMetadata(authorize('https://third.example/client.json'), 'b');
     await vi.waitFor(() => expect(held).toHaveLength(2));
     for (const { answer } of held) answer();
-    expect((await first).status).toBe(200);
-    expect((await sameClient).status).toBe(200);
-    expect((await otherAddress).status).toBe(200);
+    expect(await first).toEqual(prepared);
+    expect(await sameClient).toEqual(prepared);
+    expect(await otherAddress).toEqual(prepared);
     expect(fetchMetadata).toHaveBeenCalledTimes(2);
   });
 
@@ -301,27 +325,23 @@ describe('gym MCP metadata fetch bounds', () => {
       const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(async () => new Response(null, { status: 404 }));
       const clients = createDiscovery(fetchMetadata);
       for (let index = 0; index < 30; index += 1) {
-        const answered = await clients.withPreparedMetadata(
-          authorize(`https://assistant.example/${index}`),
-          work,
-          'address',
+        expect(await clients.prepareMetadata(authorize(`https://assistant.example/${index}`), 'address')).toEqual(
+          invalid('status'),
         );
-        expect(answered.status).toBe(400);
       }
-      const limited = await clients.withPreparedMetadata(authorize('https://assistant.example/31'), work, 'address');
-      expect(limited.status).toBe(429);
-      expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+      const limited = await clients.prepareMetadata(authorize('https://assistant.example/31'), 'address');
+      expect(statusOf(limited)).toBe(429);
       expect(fetchMetadata).toHaveBeenCalledTimes(30);
       vi.setSystemTime(Date.now() + 60_001);
-      expect(
-        (await clients.withPreparedMetadata(authorize('https://assistant.example/32'), work, 'address')).status,
-      ).toBe(400);
+      expect(await clients.prepareMetadata(authorize('https://assistant.example/32'), 'address')).toEqual(
+        invalid('status'),
+      );
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('queues past the global bound briefly, then answers 503', async () => {
+  it('queues past the global bound briefly, then goes without a fresh document', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { held, fetchMetadata } = heldTransport();
@@ -329,81 +349,111 @@ describe('gym MCP metadata fetch bounds', () => {
         fetchMetadata,
         limits: { ...GYM_MCP_METADATA_FETCH_LIMITS, concurrent: 1, queueLimit: 1 },
       });
-      const running = clients.withPreparedMetadata(authorize('https://one.example/client.json'), work, 'a');
+      const running = clients.prepareMetadata(authorize('https://one.example/client.json'), 'a');
       await vi.waitFor(() => expect(held).toHaveLength(1));
-      const waiting = clients.withPreparedMetadata(authorize('https://two.example/client.json'), work, 'b');
-      const refusedAtOnce = await clients.withPreparedMetadata(
-        authorize('https://three.example/client.json'),
-        work,
-        'c',
-      );
-      expect(refusedAtOnce.status).toBe(503);
+      const waiting = clients.prepareMetadata(authorize('https://two.example/client.json'), 'b');
+      expect(await clients.prepareMetadata(authorize('https://three.example/client.json'), 'c')).toEqual(unavailable);
       await vi.advanceTimersByTimeAsync(1000);
-      expect((await waiting).status).toBe(503);
+      expect(await waiting).toEqual(unavailable);
       held[0].answer();
-      expect((await running).status).toBe(200);
+      expect(await running).toEqual(prepared);
       expect(fetchMetadata).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('refuses a whole site for five minutes after a fetch there times out', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  it('refuses a whole site for five minutes only after three failures in a row, and logs it once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     try {
-      const { held, fetchMetadata } = heldTransport();
+      const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(unreachable);
       const clients = createDiscovery(fetchMetadata);
-      const slow = clients.withPreparedMetadata(authorize('https://a.slow.example/client.json'), work, 'a');
-      await vi.advanceTimersByTimeAsync(5000);
-      expect((await slow).status).toBe(503);
+      for (let failure = 1; failure <= 3; failure += 1) {
+        expect(await clients.prepareMetadata(authorize(`https://a.slow.example/${failure}`), `r${failure}`)).toEqual(
+          unavailable,
+        );
+      }
+      expect(fetchMetadata).toHaveBeenCalledTimes(3);
+      expect(errorLine).toHaveBeenCalledOnce();
+      expect(errorLine.mock.calls[0]?.[0]).toBe(
+        '[GymMcpMetadata] Client metadata site refused after repeated timeouts',
+      );
 
       // Another subdomain and path of the same registrable domain: no fetch at all.
-      const refused = await clients.withPreparedMetadata(authorize('https://b.slow.example/other'), work, 'b');
-      expect(refused.status).toBe(503);
-      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(290);
-      expect(fetchMetadata).toHaveBeenCalledTimes(1);
+      const refused = await clients.prepareMetadata(authorize('https://b.slow.example/other'), 'b');
+      expect(refused).toEqual(unavailable);
+      if (refused.kind !== 'unverified' || refused.reason !== 'unavailable') throw new Error('expected unavailable');
+      expect(refused.retryAfterSeconds).toBeGreaterThan(290);
+      expect(fetchMetadata).toHaveBeenCalledTimes(3);
 
       vi.setSystemTime(Date.now() + 5 * 60_000 + 1);
-      const retried = clients.withPreparedMetadata(authorize('https://b.slow.example/other'), work, 'b');
-      await vi.waitFor(() => expect(held).toHaveLength(2));
-      held[1].answer();
-      expect((await retried).status).toBe(200);
+      fetchMetadata.mockImplementation(async (input) =>
+        Response.json({ ...document, client_id: String(input), redirect_uris: ['https://b.slow.example/cb'] }),
+      );
+      expect(await clients.prepareMetadata(authorize('https://b.slow.example/other'), 'b')).toEqual(prepared);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('keeps fetching a client id that validated recently, and never refuses a site for a 5xx', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-    try {
-      const { held, fetchMetadata } = heldTransport();
-      const clients = createDiscovery(fetchMetadata);
-      const known = 'https://assistant.example/oauth/known.json';
-      const first = clients.withPreparedMetadata(authorize(known), work, 'a');
-      await vi.waitFor(() => expect(held).toHaveLength(1));
-      held[0].answer(Response.json({ ...document, client_id: known }, { headers: { 'cache-control': 'no-store' } }));
-      expect((await first).status).toBe(200);
+  it('forgets a failure streak once a fetch from the site succeeds', async () => {
+    const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(unreachable);
+    const clients = createDiscovery(fetchMetadata);
+    for (const path of ['1', '2']) await clients.prepareMetadata(authorize(`https://flaky.example/${path}`), path);
+    fetchMetadata.mockImplementationOnce(async (input) => Response.json({ ...document, client_id: String(input) }));
+    expect(await clients.prepareMetadata(authorize('https://flaky.example/good'), 'g')).toEqual(prepared);
+    for (const path of ['3', '4']) await clients.prepareMetadata(authorize(`https://flaky.example/${path}`), path);
+    // Two failures since the success: still fetched.
+    await clients.prepareMetadata(authorize('https://flaky.example/5'), '5');
+    expect(fetchMetadata).toHaveBeenCalledTimes(6);
+  });
 
-      const slow = clients.withPreparedMetadata(authorize('https://other.assistant.example/x'), work, 'b');
-      await vi.advanceTimersByTimeAsync(5000);
-      expect((await slow).status).toBe(503);
-
-      const again = clients.withPreparedMetadata(authorize(known), work, 'a');
-      await vi.waitFor(() => expect(held).toHaveLength(3));
-      held[2].answer(Response.json({ ...document, client_id: known }));
-      expect((await again).status).toBe(200);
-
-      const failing = clients.withPreparedMetadata(authorize('https://flaky.example/client.json'), work, 'c');
-      await vi.waitFor(() => expect(held).toHaveLength(4));
-      held[3].answer(new Response(null, { status: 502 }));
-      expect((await failing).status).toBe(503);
-      const next = clients.withPreparedMetadata(authorize('https://flaky.example/client.json'), work, 'c');
-      await vi.waitFor(() => expect(held).toHaveLength(5));
-      held[4].answer(Response.json({ ...document, client_id: 'https://flaky.example/client.json' }));
-      expect((await next).status).toBe(200);
-    } finally {
-      vi.useRealTimers();
+  it('in pilot, refuses only the exact client id, so junk paths never get the real client refused', async () => {
+    const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(unreachable);
+    const clients = createGymMcpClientDiscovery({} as unknown as PartnerDatabase, {
+      fetchMetadata,
+      configuration: { mode: 'pilot', pilotUserIds: [] },
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await clients.prepareMetadata(authorize(`https://chatgpt.com/junk-${attempt}`), `junk-${attempt}`);
     }
+    await clients.prepareMetadata(authorize('https://chatgpt.com/oauth/client.json'), 'real');
+    expect(fetchMetadata).toHaveBeenCalledTimes(4);
+  });
+
+  it('lets a known-good client id past a refused site and past full global and per-site budgets', async () => {
+    const { held, fetchMetadata } = heldTransport();
+    const clients = createGymMcpClientDiscovery({} as unknown as PartnerDatabase, {
+      fetchMetadata,
+      limits: { ...GYM_MCP_METADATA_FETCH_LIMITS, concurrent: 1, queueLimit: 0, concurrentPerSite: 1 },
+    });
+    const known = 'https://assistant.example/oauth/known.json';
+    const first = clients.prepareMetadata(authorize(known), 'a');
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0].answer(Response.json({ ...document, client_id: known }, { headers: { 'cache-control': 'no-store' } }));
+    expect(await first).toEqual(prepared);
+
+    // Junk on the same site holds the only global slot and the only per-site place.
+    const junk = clients.prepareMetadata(authorize('https://assistant.example/junk'), 'b');
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    const again = clients.prepareMetadata(authorize(known), 'a');
+    await vi.waitFor(() => expect(held).toHaveLength(3));
+    held[2].answer(Response.json({ ...document, client_id: known }));
+    expect(await again).toEqual(prepared);
+    held[1].answer(new Response(null, { status: 404 }));
+    expect(await junk).toEqual(invalid('status'));
+  });
+
+  it('never refuses a site for a 5xx answer', async () => {
+    const fetchMetadata = vi.fn<ClientMetadataResourceFetch>(async () => new Response(null, { status: 502 }));
+    const clients = createDiscovery(fetchMetadata);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(await clients.prepareMetadata(authorize('https://flaky.example/client.json'), `r${attempt}`)).toEqual(
+        unavailable,
+      );
+    }
+    expect(fetchMetadata).toHaveBeenCalledTimes(5);
   });
 
   it.each([
@@ -414,15 +464,13 @@ describe('gym MCP metadata fetch bounds', () => {
     { policy_uri: 'https://boardsesh.com/privacy' },
   ])('refuses a document that could pass for first-party: %o', async (fields) => {
     const clients = createDiscovery(async () => Response.json({ ...document, ...fields }));
-    const workSpy = vi.fn(work);
-    expect((await clients.withPreparedMetadata(authorize(), workSpy)).status).toBe(400);
-    expect(workSpy).not.toHaveBeenCalled();
+    expect(await clients.prepareMetadata(authorize())).toEqual(invalid('consent_screen'));
   });
 
   it.each(['ChatGPT', 'Claude', 'Gym assistant'])('accepts an ordinary assistant name: %s', async (clientName) => {
     const clients = createDiscovery(async () =>
       Response.json({ ...document, client_name: clientName, client_uri: 'https://assistant.example/' }),
     );
-    expect((await clients.withPreparedMetadata(authorize(), work)).status).toBe(200);
+    expect(await clients.prepareMetadata(authorize())).toEqual(prepared);
   });
 });

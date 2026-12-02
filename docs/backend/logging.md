@@ -214,10 +214,12 @@ Neither routine diagnostic stream sends PostHog events.
 
 The partner alerts use `logger.error` with an `Error`, so the Sentry transport
 captures them in production: an app's error or 429 ratio over the last hour,
-connection-cap refusals, requests refused while the database or an admission
-queue was busy, webhook endpoints failing for over 48 hours, connection notices
-undelivered for over an hour, and write transactions older than five minutes.
-Each has a cooldown so repeated failures do not flood Sentry. The table of
+connection-cap refusals, requests refused while the database, an admission
+queue or a gym MCP metadata fetch was busy (warn below its floor), gym MCP
+metadata sites refused after repeated timeouts, stored assistants whose metadata
+document turned invalid, webhook endpoints failing for over 48 hours, connection
+notices undelivered for over an hour or given up, and write transactions older
+than five minutes. Each has a cooldown so repeated failures do not flood Sentry. The table of
 messages, thresholds and what to do is
 [Partner alerts](../integrations/integration-platform.md#partner-alerts). Use
 structured logs for routine diagnostics and Sentry for these actionable
