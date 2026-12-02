@@ -27,6 +27,8 @@ describe('developer docs numbers match the backend', () => {
 
   it('registration caps', () => {
     expect(page.APPS_PER_DEVELOPER).toBe(constant(rules, 'PARTNER_APPS_PER_DEVELOPER'));
+    expect(page.APP_REGISTRATIONS_PER_WINDOW).toBe(constant(rules, 'PARTNER_APP_REGISTRATIONS_PER_WINDOW'));
+    expect(page.APP_REGISTRATION_WINDOW_DAYS).toBe(constant(rules, 'PARTNER_APP_REGISTRATION_WINDOW_DAYS'));
     expect(page.REDIRECT_URIS_PER_APP).toBe(constant(rules, 'PARTNER_REDIRECT_URIS_PER_APP'));
     expect(page.EARLY_ACCESS_LIVE_CLIMBERS).toBe(constant(rules, 'PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS'));
     expect(page.EARLY_ACCESS_NEW_PER_DAY).toBe(constant(rules, 'PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY'));

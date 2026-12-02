@@ -8,16 +8,27 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-p
 import {
   PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE,
   PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
+  PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED,
+  PARTNER_CONSOLE_REGISTRATION_PAUSED,
   PARTNER_DEVELOPER_CONSOLE_FLAG,
 } from '@boardsesh/auth-protocol/partner-oauth';
 import type { ConnectionContext, CreateOAuthClientInput } from '@boardsesh/shared-schema';
-import { oauthClient, partnerDeveloperEmails, users } from '@boardsesh/db/schema/auth';
+import {
+  oauthAccessToken,
+  oauthClient,
+  partnerAppRegistrations,
+  partnerDeveloperEmails,
+  users,
+} from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
 import { API_HOSTNAME } from '../handlers/api-host';
 import { redisClientManager } from '../redis/client';
-import { createPartnerTestEnvironment } from '../auth/partner/__tests__/partner-fixture';
+import { createPartnerTestEnvironment, TEST_RESOURCE } from '../auth/partner/__tests__/partner-fixture';
+import { findPartnerApiPrincipal } from '../auth/partner/bearer';
+import { PARTNER_APP_REGISTRATIONS_PER_WINDOW } from '../auth/partner/registration-rules';
 import { startFakePosthogFlags, type FakePosthogFlags } from './helpers/fake-posthog-flags';
 import { webSessionBearer } from './helpers/partner-launch-harness';
+import { PARTNER_REGISTRATION_FLAG } from '../auth/partner/registration-pause';
 import {
   __resetPartnerRegistrationDeploymentForTests,
   oauthClientMutations,
@@ -679,6 +690,12 @@ describe('the other modes', () => {
     posthog.invite(...userIds);
   }
 
+  /** `open` registration needs the `developer-registration` flag on: here, PostHog's answer. */
+  function registrationOpenInPosthog(): void {
+    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    posthog.setSystemFlag(PARTNER_REGISTRATION_FLAG, true);
+  }
+
   it('pauses every operation in hold, before anything else', async () => {
     vi.stubEnv('PARTNER_OAUTH_MODE', 'hold');
     const developerId = await createDeveloper();
@@ -695,6 +712,7 @@ describe('the other modes', () => {
   it('opens registration only after independent email proof, without an invite', async () => {
     vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
     vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
+    registrationOpenInPosthog();
     const listed = await createDeveloper();
     const verifiedOutsider = await createDeveloper();
     stubInvited(listed);
@@ -744,6 +762,7 @@ describe('the other modes', () => {
     async () => {
       vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
       vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
+      vi.stubEnv('FEATURE_FLAG_OVERRIDES', PARTNER_REGISTRATION_FLAG);
       const sharedAddress = randomClientIp();
       await enoughWindowLeft(20_000);
       // Invalid confirmations never send email, and four accounts exceed the shared thirty-write budget.
@@ -845,5 +864,212 @@ describe('the other modes', () => {
     await expect(oauthClientQueries.myOAuthClients(undefined, {}, context(developerId))).rejects.toMatchObject({
       extensions: { code: 'FORBIDDEN', reason: 'NOT_ALLOWLISTED' },
     });
+  });
+});
+
+describe('pausing new registration (`developer-registration`)', () => {
+  let environment: Awaited<ReturnType<typeof createPartnerTestEnvironment>>;
+
+  beforeAll(async () => {
+    environment = await createPartnerTestEnvironment();
+  });
+
+  afterAll(async () => {
+    await environment?.close();
+  });
+
+  afterEach(() => {
+    posthog.setSystemFlag(PARTNER_REGISTRATION_FLAG, null);
+    posthog.setOutage(false);
+    resetDeployment();
+  });
+
+  /** Signed in at www just now, so a delete needs no new sign-in. */
+  const context = (userId: string): ConnectionContext => ({
+    connectionId: `test-${randomUUID()}`,
+    isAuthenticated: true,
+    userId,
+    webSignIn: { authenticatedAtMs: Date.now(), linkGuarded: true },
+  });
+
+  const PUBLIC_APP: CreateOAuthClientInput = { ...APP_INPUT, tokenEndpointAuthMethod: 'NONE' };
+
+  async function provenDeveloper(): Promise<string> {
+    const developerId = await createDeveloper();
+    await db.insert(partnerDeveloperEmails).values({
+      userId: developerId,
+      email: `${developerId}@example.invalid`,
+      requestedAt: new Date(),
+      verifiedAt: new Date(),
+    });
+    return developerId;
+  }
+
+  function openDeployment(): void {
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
+    vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
+    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+  }
+
+  /** What a replica sees once its 60-second answer has run out. */
+  function flagChangedInPosthog(enabled: boolean | null): void {
+    posthog.setSystemFlag(PARTNER_REGISTRATION_FLAG, enabled);
+    __resetPartnerRegistrationDeploymentForTests();
+  }
+
+  const PAUSED = { extensions: { code: 'SERVICE_UNAVAILABLE', reason: PARTNER_CONSOLE_REGISTRATION_PAUSED } };
+
+  it(
+    'in open, turning the flag off in PostHog refuses new apps and new email proofs, and nothing else',
+    async () => {
+      await enoughWindowLeft();
+      openDeployment();
+      flagChangedInPosthog(true);
+      const developerId = await provenDeveloper();
+      const created = await oauthClientMutations.createOAuthClient(
+        undefined,
+        { input: PUBLIC_APP },
+        context(developerId),
+      );
+      const { clientId } = created.client;
+      // An app made earlier, with a climber connected and a live token.
+      const connectedApp = await environment.createClient();
+      const tokens = await environment.issueTokens(connectedApp);
+
+      flagChangedInPosthog(false);
+
+      await expect(
+        oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+      ).rejects.toMatchObject(PAUSED);
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(1);
+      // A newcomer cannot start the email proof either, and no challenge is written.
+      const newcomer = await createDeveloper();
+      await expect(
+        oauthClientMutations.requestPartnerDeveloperEmail(undefined, {}, context(newcomer)),
+      ).rejects.toMatchObject(PAUSED);
+      expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, newcomer))).toBe(0);
+      await expect(oauthClientQueries.partnerDeveloperEmailStatus(undefined, {}, context(newcomer))).resolves.toEqual({
+        email: `${newcomer}@example.invalid`,
+        verified: false,
+      });
+      // A developer who owns an app may still prove an address. A deliverable one,
+      // already proven, so the request goes through the pause and sends nothing.
+      const setAddress = async (email: string) => {
+        await db.update(users).set({ email }).where(eq(users.id, developerId));
+        await db.update(partnerDeveloperEmails).set({ email }).where(eq(partnerDeveloperEmails.userId, developerId));
+      };
+      await setAddress(`${developerId}@example.test`);
+      await expect(
+        oauthClientMutations.requestPartnerDeveloperEmail(undefined, {}, context(developerId)),
+      ).resolves.toBe(true);
+      // Back to an address the change emails below skip.
+      await setAddress(`${developerId}@example.invalid`);
+
+      // Everything about the apps that exist carries on.
+      const listed = await oauthClientQueries.myOAuthClients(undefined, {}, context(developerId));
+      expect(listed.map((app) => app.clientId)).toEqual([clientId]);
+      await expect(
+        oauthClientMutations.updateOAuthClient(
+          undefined,
+          { input: { clientId, name: 'Hangboard Planner Two' } },
+          context(developerId),
+        ),
+      ).resolves.toMatchObject({ name: 'Hangboard Planner Two' });
+      await expect(oauthClientMutations.deleteOAuthClient(undefined, { clientId }, context(developerId))).resolves.toBe(
+        true,
+      );
+      // Consent, the token endpoint and the /v1 bearer check never read the flag.
+      const [accessToken] = await db
+        .select({ token: oauthAccessToken.token })
+        .from(oauthAccessToken)
+        .where(eq(oauthAccessToken.clientId, connectedApp.clientId));
+      const bearer = await findPartnerApiPrincipal(environment.database, {
+        accessTokenHash: accessToken.token,
+        resource: TEST_RESOURCE,
+      });
+      expect(bearer.principal?.clientId).toBe(connectedApp.clientId);
+      expect((await environment.refresh(connectedApp, tokens.refresh_token!)).response.status).toBe(200);
+
+      flagChangedInPosthog(true);
+      await expect(
+        oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+      ).resolves.toMatchObject({ clientSecret: null });
+    },
+    TEST_DEADLINE_MS,
+  );
+
+  it('in open, fails closed: a flag PostHog does not have, or PostHog not answering, pauses registration', async () => {
+    openDeployment();
+    const developerId = await provenDeveloper();
+    flagChangedInPosthog(null);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).rejects.toMatchObject(PAUSED);
+
+    flagChangedInPosthog(true);
+    posthog.setOutage(true);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).rejects.toMatchObject(PAUSED);
+    expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+    // The console itself is up: the list answers.
+    await expect(oauthClientQueries.myOAuthClients(undefined, {}, context(developerId))).resolves.toEqual([]);
+  });
+
+  it('in open, the environment decides first: =false pauses whatever PostHog says, on opens without it', async () => {
+    openDeployment();
+    const developerId = await provenDeveloper();
+    flagChangedInPosthog(true);
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${PARTNER_REGISTRATION_FLAG}=false`);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).rejects.toMatchObject(PAUSED);
+
+    posthog.setOutage(true);
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', PARTNER_REGISTRATION_FLAG);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).resolves.toMatchObject({ clientSecret: null });
+  });
+
+  it('is harmless in allowlist: PostHog is never asked, and only an explicit override pauses', async () => {
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'allowlist');
+    vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
+    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    const developerId = await createDeveloper();
+    posthog.invite(developerId);
+    // Off in PostHog, and still no effect: the invitation is the gate here.
+    flagChangedInPosthog(false);
+    const askedBefore = posthog.asked(`system:${PARTNER_REGISTRATION_FLAG}`);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).resolves.toMatchObject({ clientSecret: null });
+    expect(posthog.asked(`system:${PARTNER_REGISTRATION_FLAG}`)).toBe(askedBefore);
+
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${PARTNER_REGISTRATION_FLAG}=false`);
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).rejects.toMatchObject(PAUSED);
+    expect(await oauthClientQueries.myOAuthClients(undefined, {}, context(developerId))).toHaveLength(1);
+  });
+
+  it('refuses a new app past the rolling registration limit, counting deleted apps', async () => {
+    openDeployment();
+    flagChangedInPosthog(true);
+    const developerId = await provenDeveloper();
+    const recent = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await db.insert(partnerAppRegistrations).values(
+      Array.from({ length: PARTNER_APP_REGISTRATIONS_PER_WINDOW }, () => ({
+        clientId: `deleted-${randomUUID()}`,
+        developerUserId: developerId,
+        registeredAt: recent,
+      })),
+    );
+    await expect(
+      oauthClientMutations.createOAuthClient(undefined, { input: PUBLIC_APP }, context(developerId)),
+    ).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT', reason: PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED },
+    });
+    expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
   });
 });

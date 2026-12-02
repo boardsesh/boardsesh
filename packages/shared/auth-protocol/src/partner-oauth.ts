@@ -77,3 +77,26 @@ export const PARTNER_DEVELOPER_CONSOLE_FLAG = 'developer-console';
  * uninvited.
  */
 export const PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE = 'ALLOWLIST_UNAVAILABLE';
+
+/**
+ * The `extensions.reason` of a new app registration, or a request for a
+ * developer email proof, refused while new registration is paused (the
+ * `developer-registration` server flag is off, or PostHog cannot say). The code
+ * is `SERVICE_UNAVAILABLE`. Everything else in the console keeps working, so
+ * the console says registration is paused and the developer's apps carry on.
+ */
+export const PARTNER_CONSOLE_REGISTRATION_PAUSED = 'REGISTRATION_PAUSED';
+
+/**
+ * The `extensions.reason` of every console operation refused because Boardsesh
+ * banned the developer's account. The code is `FORBIDDEN`. The ban also
+ * suspended the developer's apps.
+ */
+export const PARTNER_CONSOLE_DEVELOPER_BANNED = 'DEVELOPER_BANNED';
+
+/**
+ * The `extensions.reason` of a new app refused because the account registered
+ * too many apps in the rolling window, deleted ones included. The code is
+ * `BAD_USER_INPUT`.
+ */
+export const PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED = 'REGISTRATION_LIMIT_REACHED';

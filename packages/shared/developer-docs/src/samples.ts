@@ -16,6 +16,9 @@ export const SUPPORT_EMAIL = 'support@boardsesh.com';
 export const EARLY_ACCESS_LIVE_CLIMBERS = 25;
 export const EARLY_ACCESS_NEW_PER_DAY = 20;
 export const APPS_PER_DEVELOPER = 10;
+/** New apps one account may register in any rolling window, deleted apps included. */
+export const APP_REGISTRATIONS_PER_WINDOW = 20;
+export const APP_REGISTRATION_WINDOW_DAYS = 30;
 export const REDIRECT_URIS_PER_APP = 10;
 export const ACCESS_TOKEN_SECONDS = 3600;
 export const REFRESH_TOKEN_DAYS = 90;

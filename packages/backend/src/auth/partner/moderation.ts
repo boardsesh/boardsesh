@@ -1,0 +1,451 @@
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import {
+  oauthAppPolicy,
+  oauthClient,
+  oauthConnections,
+  partnerAppSuspensionAudit,
+  partnerDeveloperBans,
+  users,
+} from '@boardsesh/db/schema/auth';
+import type { Database } from '../../db/client';
+import { lockDeveloper } from './developer-change';
+
+/**
+ * Partner moderation: suspend and unsuspend one app, ban and unban one
+ * developer (docs/integrations/integration-platform.md, "Pausing registration
+ * and banning a developer"). The admin command line
+ * (`scripts/partner-app-admin.ts`) and the admin GraphQL operations both call
+ * these, so the two can never disagree on what a suspension or a ban does.
+ *
+ * Every function acts on exactly one id, takes the admin's own user id as the
+ * actor and a reason, and writes nothing unless `apply` is true: without it the
+ * transaction is read-only and the report says what `apply` would do. Each runs
+ * in one READ COMMITTED transaction with a 5 s lock timeout and a 30 s statement
+ * timeout.
+ */
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type PartnerModerationDatabase = Pick<Database, 'transaction'>;
+
+/** Reasons are shown to the developer (a suspended app's card) and kept in the audit, so they stay short. */
+export const PARTNER_MODERATION_REASON_MAX_LENGTH = 500;
+const MAX_ID_LENGTH = 128;
+const LOCK_TIMEOUT = '5s';
+const STATEMENT_TIMEOUT = '30s';
+
+export type PartnerModerationRefusal = 'invalid_input' | 'app_not_found' | 'account_not_found';
+
+/** A refusal whose message is safe to show the admin. Nothing was written. */
+export class PartnerModerationError extends Error {
+  constructor(
+    readonly reason: PartnerModerationRefusal,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'PartnerModerationError';
+  }
+}
+
+function requireId(value: string, label: string): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_ID_LENGTH || /\s/.test(value)) {
+    throw new PartnerModerationError('invalid_input', `${label} must be one id of 1 to ${MAX_ID_LENGTH} characters.`);
+  }
+  return value;
+}
+
+/** Trimmed, 1 to 500 characters. */
+export function partnerModerationReason(raw: string): string {
+  const reason = typeof raw === 'string' ? raw.trim() : '';
+  if (reason.length === 0 || reason.length > PARTNER_MODERATION_REASON_MAX_LENGTH) {
+    throw new PartnerModerationError(
+      'invalid_input',
+      `The reason must be 1 to ${PARTNER_MODERATION_REASON_MAX_LENGTH} characters.`,
+    );
+  }
+  return reason;
+}
+
+/** READ COMMITTED always, and read-only unless `apply`, so a dry run cannot write. */
+export function inPartnerAdminTransaction<Result>(
+  database: PartnerModerationDatabase,
+  apply: boolean,
+  work: (transaction: Transaction) => Promise<Result>,
+): Promise<Result> {
+  return database.transaction(
+    async (transaction) => {
+      await transaction.execute(
+        sql`select set_config('lock_timeout', ${LOCK_TIMEOUT}, true),
+                   set_config('statement_timeout', ${STATEMENT_TIMEOUT}, true)`,
+      );
+      return work(transaction);
+    },
+    { isolationLevel: 'read committed', accessMode: apply ? 'read write' : 'read only' },
+  );
+}
+
+async function requireAccount(transaction: Transaction, userId: string, label: string): Promise<void> {
+  const [account] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId));
+  if (!account) throw new PartnerModerationError('account_not_found', `No account has ${label} ${userId}.`);
+}
+
+export interface PartnerAppState {
+  disabled: boolean;
+  suspendedAt: string | null;
+  suspensionReason: string | null;
+}
+
+export interface PartnerAppAdminReport {
+  command: 'suspend' | 'unsuspend';
+  applied: boolean;
+  clientId: string;
+  name: string | null;
+  ownerUserId: string | null;
+  actorUserId: string;
+  liveConnections: number;
+  before: PartnerAppState;
+  /** The state after `apply`, or the state `apply` would leave. */
+  after: PartnerAppState;
+  /** False when the app was already in the requested state, so nothing would change. */
+  changes: boolean;
+}
+
+type AppRow = typeof oauthClient.$inferSelect;
+type PolicyRow = typeof oauthAppPolicy.$inferSelect;
+
+function appState(app: Pick<AppRow, 'disabled'>, policy: PolicyRow | null): PartnerAppState {
+  return {
+    disabled: app.disabled === true,
+    suspendedAt: policy?.suspendedAt?.toISOString() ?? null,
+    suspensionReason: policy?.suspensionReason ?? null,
+  };
+}
+
+/** One app, its policy row and its live connections. A missing app is a refusal. */
+export async function readPartnerApp(transaction: Transaction, clientId: string) {
+  const [found] = await transaction
+    .select({ app: oauthClient, policy: oauthAppPolicy })
+    .from(oauthClient)
+    .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
+    .where(eq(oauthClient.clientId, clientId));
+  if (!found) throw new PartnerModerationError('app_not_found', `No app has client id ${clientId}.`);
+  const liveConnections = await transaction.$count(
+    oauthConnections,
+    and(eq(oauthConnections.clientId, clientId), isNull(oauthConnections.revokedAt)),
+  );
+  return { ...found, liveConnections, state: appState(found.app, found.policy) };
+}
+
+/**
+ * The suspension itself, shared by `suspendPartnerApp` and a ban. `disabled` is
+ * what stops the app: the provider refuses a disabled client at authorize,
+ * token and revoke, the `/v1` bearer check refuses its tokens, and registered
+ * origins drop it. `suspended_at` and the reason are what the developer and
+ * Connected apps see. Tokens stay, so an unsuspend brings the app back. The
+ * first suspension's time stays; a later one only changes the reason.
+ */
+async function writeSuspension(
+  transaction: Transaction,
+  {
+    clientId,
+    ownerUserId,
+    policy,
+    actorUserId,
+    reason,
+    now,
+  }: {
+    clientId: string;
+    ownerUserId: string | null;
+    policy: Pick<PolicyRow, 'suspendedAt'> | null;
+    actorUserId: string;
+    reason: string;
+    now: Date;
+  },
+): Promise<void> {
+  await transaction
+    .update(oauthClient)
+    .set({ disabled: true, updatedAt: now })
+    .where(eq(oauthClient.clientId, clientId));
+  const suspendedAt = policy?.suspendedAt ?? now;
+  if (ownerUserId) {
+    await transaction
+      .insert(oauthAppPolicy)
+      .values({ clientId, ownerUserId, suspendedAt, suspensionReason: reason, updatedAt: now })
+      .onConflictDoUpdate({
+        target: oauthAppPolicy.clientId,
+        set: { suspendedAt, suspensionReason: reason, updatedAt: now },
+      });
+  }
+  await transaction
+    .insert(partnerAppSuspensionAudit)
+    .values({ clientId, ownerUserId, action: 'suspend', actorUserId, reason, createdAt: now });
+}
+
+/**
+ * Suspends one app. `reason` is shown to the developer on the app's card.
+ * Suspending a suspended app keeps its first time and takes the new reason.
+ */
+export async function suspendPartnerApp(
+  database: PartnerModerationDatabase,
+  input: { clientId: string; actorUserId: string; reason: string; apply: boolean },
+): Promise<PartnerAppAdminReport> {
+  const clientId = requireId(input.clientId, 'The client id');
+  const actorUserId = requireId(input.actorUserId, 'The actor');
+  const reason = partnerModerationReason(input.reason);
+  const { apply } = input;
+  return inPartnerAdminTransaction(database, apply, async (transaction) => {
+    await requireAccount(transaction, actorUserId, 'actor id');
+    const { app, policy, liveConnections, state } = await readPartnerApp(transaction, clientId);
+    const now = new Date();
+    const ownerUserId = policy?.ownerUserId ?? app.userId;
+    const changes = !state.disabled || !state.suspendedAt || state.suspensionReason !== reason;
+    if (apply && changes) {
+      await writeSuspension(transaction, { clientId, ownerUserId, policy, actorUserId, reason, now });
+    }
+    return {
+      command: 'suspend',
+      applied: apply && changes,
+      clientId,
+      name: app.name,
+      ownerUserId,
+      actorUserId,
+      liveConnections,
+      before: state,
+      after: { disabled: true, suspendedAt: state.suspendedAt ?? now.toISOString(), suspensionReason: reason },
+      changes,
+    };
+  });
+}
+
+/**
+ * Brings one app back with its tokens. Works whatever suspended it, a ban
+ * included: lifting a ban never unsuspends an app, so each comes back on its own.
+ * `reason` goes to the audit only.
+ */
+export async function unsuspendPartnerApp(
+  database: PartnerModerationDatabase,
+  input: { clientId: string; actorUserId: string; reason: string; apply: boolean },
+): Promise<PartnerAppAdminReport> {
+  const clientId = requireId(input.clientId, 'The client id');
+  const actorUserId = requireId(input.actorUserId, 'The actor');
+  const reason = partnerModerationReason(input.reason);
+  const { apply } = input;
+  return inPartnerAdminTransaction(database, apply, async (transaction) => {
+    await requireAccount(transaction, actorUserId, 'actor id');
+    const { app, policy, liveConnections, state } = await readPartnerApp(transaction, clientId);
+    const ownerUserId = policy?.ownerUserId ?? app.userId;
+    const changes = state.disabled || state.suspendedAt !== null || state.suspensionReason !== null;
+    if (apply && changes) {
+      const now = new Date();
+      await transaction
+        .update(oauthClient)
+        .set({ disabled: false, updatedAt: now })
+        .where(eq(oauthClient.clientId, clientId));
+      await transaction
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: null, suspensionReason: null, updatedAt: now })
+        .where(eq(oauthAppPolicy.clientId, clientId));
+      await transaction
+        .insert(partnerAppSuspensionAudit)
+        .values({ clientId, ownerUserId, action: 'unsuspend', actorUserId, reason, createdAt: now });
+    }
+    return {
+      command: 'unsuspend',
+      applied: apply && changes,
+      clientId,
+      name: app.name,
+      ownerUserId,
+      actorUserId,
+      liveConnections,
+      before: state,
+      after: { disabled: false, suspendedAt: null, suspensionReason: null },
+      changes,
+    };
+  });
+}
+
+export interface PartnerDeveloperBanState {
+  /** Null only in a dry run's `after`: the row `apply` would write has no id yet. */
+  banId: number | null;
+  reason: string;
+  bannedBy: string;
+  bannedAt: string;
+}
+
+export interface PartnerDeveloperAppSummary {
+  clientId: string;
+  name: string | null;
+  /** After the command (or what `apply` would leave). */
+  suspended: boolean;
+}
+
+export interface PartnerDeveloperBanReport {
+  command: 'ban' | 'unban';
+  applied: boolean;
+  developerUserId: string;
+  actorUserId: string;
+  /** The ban in force before the command, or null. */
+  before: PartnerDeveloperBanState | null;
+  /** The ban in force after `apply`, or the one `apply` would leave; null once lifted. */
+  after: PartnerDeveloperBanState | null;
+  /** False when there was nothing to do: already banned with every app suspended, or not banned. */
+  changes: boolean;
+  /** The apps this ban suspends (or would). Always empty for unban: lifting a ban suspends and unsuspends nothing. */
+  suspendedClientIds: string[];
+  /** Every app the account owns. */
+  apps: PartnerDeveloperAppSummary[];
+}
+
+async function banInForce(transaction: Transaction, userId: string, lock: boolean) {
+  const query = transaction
+    .select()
+    .from(partnerDeveloperBans)
+    .where(and(eq(partnerDeveloperBans.userId, userId), isNull(partnerDeveloperBans.liftedAt)));
+  const [ban] = lock ? await query.for('update') : await query;
+  return ban ?? null;
+}
+
+function banState(ban: typeof partnerDeveloperBans.$inferSelect | null): PartnerDeveloperBanState | null {
+  if (!ban) return null;
+  return { banId: ban.id, reason: ban.reason, bannedBy: ban.bannedBy, bannedAt: ban.bannedAt.toISOString() };
+}
+
+/**
+ * Every app the account owns, by the registration's owner (`oauth_client.user_id`)
+ * or by its policy row, in client id order so two runs lock apps in one order.
+ */
+async function ownedApps(transaction: Transaction, developerUserId: string) {
+  return transaction
+    .select({
+      clientId: oauthClient.clientId,
+      name: oauthClient.name,
+      userId: oauthClient.userId,
+      disabled: oauthClient.disabled,
+      policy: oauthAppPolicy,
+    })
+    .from(oauthClient)
+    .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
+    .where(or(eq(oauthClient.userId, developerUserId), eq(oauthAppPolicy.ownerUserId, developerUserId)))
+    .orderBy(asc(oauthClient.clientId));
+}
+
+/**
+ * Bans one developer. In one transaction: records the ban (actor, reason, time)
+ * and suspends every app the account owns that is not suspended already, each
+ * exactly as `suspendPartnerApp` would, with the ban's reason and an audit row.
+ * An app that was already suspended keeps its own, earlier reason.
+ *
+ * From the moment it commits, every developer console operation of that
+ * account is refused with `DEVELOPER_BANNED` (listing, registering, editing,
+ * rotating, deleting, webhooks and the email proof), and the suspended apps stop
+ * at the token endpoint and `/v1`. Banning a banned account keeps the ban in
+ * force as it was and suspends any app that has been unsuspended since.
+ *
+ * It takes the developer's registration lock first, the one every console
+ * change takes, so a registration in flight finishes first and its app is
+ * suspended here too, and one queued behind the ban is refused.
+ */
+export async function banPartnerDeveloper(
+  database: PartnerModerationDatabase,
+  input: { developerUserId: string; actorUserId: string; reason: string; apply: boolean },
+): Promise<PartnerDeveloperBanReport> {
+  const developerUserId = requireId(input.developerUserId, 'The developer');
+  const actorUserId = requireId(input.actorUserId, 'The actor');
+  const reason = partnerModerationReason(input.reason);
+  const { apply } = input;
+  return inPartnerAdminTransaction(database, apply, async (transaction) => {
+    // Row locks need a writable transaction; a dry run reads without them.
+    if (apply) await lockDeveloper(transaction, developerUserId);
+    await requireAccount(transaction, actorUserId, 'actor id');
+    const developerQuery = transaction.select({ id: users.id }).from(users).where(eq(users.id, developerUserId));
+    const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
+    if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+
+    const before = await banInForce(transaction, developerUserId, apply);
+    const apps = await ownedApps(transaction, developerUserId);
+    const toSuspend = apps.filter((app) => app.disabled !== true || !app.policy?.suspendedAt);
+    const changes = before === null || toSuspend.length > 0;
+    const now = new Date();
+    let after: PartnerDeveloperBanState | null = banState(before) ?? {
+      banId: null,
+      reason,
+      bannedBy: actorUserId,
+      bannedAt: now.toISOString(),
+    };
+
+    if (apply && changes) {
+      if (!before) {
+        const [written] = await transaction
+          .insert(partnerDeveloperBans)
+          .values({ userId: developerUserId, reason, bannedBy: actorUserId, bannedAt: now })
+          .returning();
+        after = banState(written);
+      }
+      for (const app of toSuspend) {
+        await writeSuspension(transaction, {
+          clientId: app.clientId,
+          ownerUserId: app.policy?.ownerUserId ?? app.userId,
+          policy: app.policy,
+          actorUserId,
+          reason: app.policy?.suspendedAt && app.policy.suspensionReason ? app.policy.suspensionReason : reason,
+          now,
+        });
+      }
+    }
+
+    return {
+      command: 'ban',
+      applied: apply && changes,
+      developerUserId,
+      actorUserId,
+      before: banState(before),
+      after,
+      changes,
+      suspendedClientIds: toSuspend.map((app) => app.clientId),
+      apps: apps.map((app) => ({ clientId: app.clientId, name: app.name, suspended: true })),
+    };
+  });
+}
+
+/**
+ * Lifts the ban in force on one developer, keeping its row with who lifted it,
+ * when and why. The account can use the console again at once. Its apps stay
+ * suspended: unsuspend each one that should come back.
+ */
+export async function unbanPartnerDeveloper(
+  database: PartnerModerationDatabase,
+  input: { developerUserId: string; actorUserId: string; reason: string; apply: boolean },
+): Promise<PartnerDeveloperBanReport> {
+  const developerUserId = requireId(input.developerUserId, 'The developer');
+  const actorUserId = requireId(input.actorUserId, 'The actor');
+  const reason = partnerModerationReason(input.reason);
+  const { apply } = input;
+  return inPartnerAdminTransaction(database, apply, async (transaction) => {
+    if (apply) await lockDeveloper(transaction, developerUserId);
+    await requireAccount(transaction, actorUserId, 'actor id');
+    await requireAccount(transaction, developerUserId, 'id');
+    const before = await banInForce(transaction, developerUserId, apply);
+    const changes = before !== null;
+    if (apply && before) {
+      await transaction
+        .update(partnerDeveloperBans)
+        .set({ liftedAt: new Date(), liftedBy: actorUserId, liftReason: reason })
+        .where(eq(partnerDeveloperBans.id, before.id));
+    }
+    const apps = await ownedApps(transaction, developerUserId);
+    return {
+      command: 'unban',
+      applied: apply && changes,
+      developerUserId,
+      actorUserId,
+      before: banState(before),
+      after: null,
+      changes,
+      suspendedClientIds: [],
+      apps: apps.map((app) => ({
+        clientId: app.clientId,
+        name: app.name,
+        suspended: app.disabled === true || Boolean(app.policy?.suspendedAt),
+      })),
+    };
+  });
+}

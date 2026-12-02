@@ -14,6 +14,8 @@ import {
   oauthGrants,
   oauthRefreshToken,
   oauthVerification,
+  partnerAppRegistrations,
+  partnerDeveloperBans,
   userCredentials,
   users,
 } from '@boardsesh/db/schema/auth';
@@ -28,6 +30,8 @@ import { PARTNER_SCOPES } from '../configuration';
 import { logger } from '../../../utils/logger';
 import { managedClientProblem, type PartnerAppChangeNotice, type PartnerAppChangeNotifier } from '../registration';
 import {
+  PARTNER_APP_REGISTRATION_WINDOW_DAYS,
+  PARTNER_APP_REGISTRATIONS_PER_WINDOW,
   PARTNER_APPS_PER_DEVELOPER,
   PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
   PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
@@ -656,6 +660,52 @@ describe('partner app registration', () => {
       expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.ownerUserId, developerId))).toBe(
         PARTNER_APPS_PER_DEVELOPER,
       );
+    });
+
+    it(`refuses app ${PARTNER_APP_REGISTRATIONS_PER_WINDOW + 1} in ${PARTNER_APP_REGISTRATION_WINDOW_DAYS} days, counting deleted apps`, async () => {
+      const developerId = await createDeveloper();
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      // Registered and since deleted: inside the window, and older than it.
+      await db.insert(partnerAppRegistrations).values([
+        ...Array.from({ length: PARTNER_APP_REGISTRATIONS_PER_WINDOW - 2 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS - 1),
+        })),
+        ...Array.from({ length: 5 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS + 1),
+        })),
+      ]);
+      // A real delete-and-recreate: the deleted app's row stays and still counts.
+      const first = await register(developerId);
+      expect(
+        await runtime.registration.deleteApp(consoleDatabase, developerId, first.app.clientId, freshSignIn()),
+      ).toBe(true);
+      const [kept] = await db
+        .select()
+        .from(partnerAppRegistrations)
+        .where(eq(partnerAppRegistrations.clientId, first.app.clientId));
+      expect(kept).toMatchObject({ developerUserId: developerId });
+      await register(developerId);
+      expect((await refusal(register(developerId))).reason).toBe('registration_limit_reached');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(1);
+      expect(await db.$count(partnerAppRegistrations, eq(partnerAppRegistrations.developerUserId, developerId))).toBe(
+        PARTNER_APP_REGISTRATIONS_PER_WINDOW + 5,
+      );
+    });
+
+    it('refuses a banned developer inside the registration transaction, whatever the caller checked', async () => {
+      const developerId = await createDeveloper();
+      await db.insert(partnerDeveloperBans).values({ userId: developerId, reason: 'Spam apps', bannedBy: 'admin' });
+      expect((await refusal(register(developerId))).reason).toBe('developer_banned');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      await db
+        .update(partnerDeveloperBans)
+        .set({ liftedAt: new Date(), liftedBy: 'admin', liftReason: 'Appeal upheld' })
+        .where(eq(partnerDeveloperBans.userId, developerId));
+      expect((await register(developerId)).app.clientId).toBeTruthy();
     });
 
     it(`refuses more than ${PARTNER_REDIRECT_URIS_PER_APP} redirect URIs`, async () => {

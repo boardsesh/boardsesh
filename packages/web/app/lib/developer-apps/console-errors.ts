@@ -1,6 +1,9 @@
 import {
   PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE,
+  PARTNER_CONSOLE_DEVELOPER_BANNED,
   PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
+  PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED,
+  PARTNER_CONSOLE_REGISTRATION_PAUSED,
 } from '@boardsesh/auth-protocol/partner-oauth';
 
 /**
@@ -19,6 +22,15 @@ export type ConsoleProblem =
   | { kind: 'invite-check-failed' }
   /** PARTNER_OAUTH_MODE is hold. */
   | { kind: 'paused' }
+  /**
+   * New app registration (and new email proofs) is paused; every existing app,
+   * and the rest of the console, keeps working.
+   */
+  | { kind: 'registration-paused' }
+  /** Boardsesh banned this account: every console operation is refused and its apps are suspended. */
+  | { kind: 'banned' }
+  /** Too many apps registered in the rolling window, deleted ones included. */
+  | { kind: 'registration-limit' }
   | { kind: 'email-not-verified' }
   /**
    * A redirect URI change, a new secret or a deletion, from a session signed in
@@ -58,9 +70,11 @@ export function classifyConsoleError(error: unknown): ConsoleProblem {
     case 'SERVICE_UNAVAILABLE':
       if (reason === 'BUSY') return { kind: 'busy' };
       if (reason === PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE) return { kind: 'invite-check-failed' };
+      if (reason === PARTNER_CONSOLE_REGISTRATION_PAUSED) return { kind: 'registration-paused' };
       return { kind: 'paused' };
     case 'FORBIDDEN':
       if (reason === 'NOT_ALLOWLISTED') return { kind: 'not-allowlisted' };
+      if (reason === PARTNER_CONSOLE_DEVELOPER_BANNED) return { kind: 'banned' };
       if (reason === 'EMAIL_NOT_VERIFIED') return { kind: 'email-not-verified' };
       if (reason === 'SUSPENDED') return { kind: 'suspended' };
       if (reason === PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED) return { kind: 'sign-in-again' };
@@ -68,6 +82,7 @@ export function classifyConsoleError(error: unknown): ConsoleProblem {
     case 'RATE_LIMITED':
       return { kind: 'rate-limited' };
     case 'BAD_USER_INPUT':
+      if (reason === PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED) return { kind: 'registration-limit' };
       return message ? { kind: 'invalid-input', message } : { kind: 'failed' };
     default:
       return { kind: 'failed' };

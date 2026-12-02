@@ -33,6 +33,10 @@
       "title": "Die App-Registrierung ist pausiert",
       "body": "Boardsesh hat Partner-Apps kurz pausiert. Versuch es in einer Minute noch mal."
     },
+    "banned": {
+      "title": "Dieses Konto kann die Entwicklerkonsole nicht nutzen",
+      "body": "Boardsesh hat dieses Konto von der Entwicklerkonsole ausgeschlossen und seine Apps gesperrt. Wenn du das für einen Fehler hältst, schreib an {{email}}."
+    },
     "failed": {
       "title": "Deine Apps wurden nicht geladen",
       "body": "Prüfe deine Verbindung und versuch es noch mal.",
@@ -151,6 +155,8 @@
     "gone": "Diese App gibt es nicht mehr. Die Liste wurde aktualisiert.",
     "suspended": "Boardsesh hat diese App gesperrt, deshalb kann sie nicht geändert werden.",
     "emailNotVerified": "Bestätige deine E-Mail-Adresse, bevor du eine App registrierst.",
+    "registrationPaused": "Die Registrierung neuer Apps ist vorerst pausiert. Deine Apps laufen weiter, und du kannst sie weiterhin bearbeiten. Versuch es später noch mal.",
+    "registrationLimitReached": "Dieses Konto hat in den letzten {{days}} Tagen {{apps}} Apps registriert, das ist die Grenze. Gelöschte Apps zählen mit, versuch es also später noch mal.",
     "generic": "Etwas ist schiefgelaufen. Versuch es noch mal."
   },
   "signInAgain": {

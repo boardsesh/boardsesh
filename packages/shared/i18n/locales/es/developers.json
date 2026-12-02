@@ -33,6 +33,10 @@
       "title": "El registro de apps está en pausa",
       "body": "Boardsesh ha pausado las apps de terceros un momento. Inténtalo de nuevo en un minuto."
     },
+    "banned": {
+      "title": "Esta cuenta no puede usar la consola de desarrollador",
+      "body": "Boardsesh ha vetado esta cuenta en la consola de desarrollador y ha suspendido sus apps. Si crees que es un error, escribe a {{email}}."
+    },
     "failed": {
       "title": "Tus apps no se cargaron",
       "body": "Revisa tu conexión e inténtalo de nuevo.",
@@ -151,6 +155,8 @@
     "gone": "Esta app ya no existe. Se actualizó la lista.",
     "suspended": "Boardsesh suspendió esta app, así que no se puede cambiar.",
     "emailNotVerified": "Verifica tu correo electrónico antes de registrar una app.",
+    "registrationPaused": "El registro de apps nuevas está en pausa por ahora. Tus apps siguen funcionando y puedes seguir editándolas. Vuelve a intentarlo más tarde.",
+    "registrationLimitReached": "Esta cuenta ha registrado {{apps}} apps en los últimos {{days}} días, que es el límite. Las apps eliminadas también cuentan, así que vuelve a intentarlo más tarde.",
     "generic": "Algo salió mal. Inténtalo de nuevo."
   },
   "signInAgain": {
