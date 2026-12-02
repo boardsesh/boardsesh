@@ -3697,30 +3697,93 @@ Sequence proposal is superseded by these implemented delivery rules:
   this is not a pg-boss singleton-key debounce. Each maintenance run processes
   at most ten producer pages of 1,000 feed rows and 100 ready connections each,
   and ten relay pages of 100 outbox events. The cursor and pending bits preserve
-  unfinished work for later runs.
+  unfinished work for later runs. The producer takes ready connections
+  round-robin by app (each app's longest-waiting connection, then each app's
+  second), so one app's connections cannot fill a page. Before each relay page,
+  unrelayed `logbook.changed` events for the same app, connection, generation
+  and endpoint version collapse into the newest; none of them was sent, so the
+  one that is still follows every change.
 - Signature, retry table and `410` handling are specified in partner-api.md
   section 5 (`Boardsesh-Signature: t=…,v1=…`, HMAC-SHA256 over `t.rawBody`).
   Nine exponential retry delays total roughly 17–26 hours with jitter;
-  scheduling and endpoint time add to elapsed delivery time.
-- One pg-boss job per delivery, data = a `webhook_deliveries` ledger row id
-  (`id`, `client_id`, `connection_id`, `connection_generation`, `event`,
-  `raw_body text`, `status`, `attempts`,
-  `last_status_code`, `last_error`, `delivered_at`). The handler re-checks the
-  connection generation before sending, so a climber who disconnected between the event and a
-  retry gets nothing sent, except `connection.revoked`, which skips that check
-  by design. `2xx` completes; `410` completes, switches the
-  app's webhook off and cancels its pending jobs; `408`, `429`, `5xx`, timeout
-  and connection errors throw so pg-boss retries; any other `4xx` completes
-  as failed (the app will reject the same bytes again). Job options:
-  `singletonKey` = ledger id, `retryLimit: 9`, `retryDelay: 120`,
-  `retryBackoff: true`, `retryDelayMax: 32000`, `expireInSeconds: 30`. The
-  explicit `retryDelayMax` matters: `DEFAULT_JOB_OPTIONS` in `job-queue.ts`
-  caps every backoff at 120 seconds, which would turn 17 hours of retries into
-  about 18 minutes. Reconciliation deletes exhausted or lost jobs and re-sends
-  the same delivery id with a computed `startAfter`; recovery retains exponential
-  backoff rather than retrying immediately every minute. Each backend replica
-  runs eight deliveries concurrently, at most two per client, with a 10-second
-  transport deadline. These are per-replica limits, not a global client quota.
+  scheduling, pauses and endpoint time add to elapsed delivery time. A real
+  delivery is settled `expired` without an attempt once it is 72 hours old.
+- One `webhook_deliveries` ledger row per delivery (`id`, `client_id`,
+  `connection_id`, `connection_generation`, `event`, `raw_body text`,
+  `status`, `attempts`, `last_status_code`, `last_error`, `delivered_at`,
+  `job_id`, `next_attempt_at`). The handler re-checks the connection
+  generation before sending, so a climber who disconnected between the event
+  and a retry gets nothing sent, except `connection.revoked`, which skips that
+  check by design. `2xx` completes; `410` completes, switches the app's
+  webhook off and cancels its pending jobs; `408`, `429`, `5xx`, timeout and
+  connection errors retry; any other `4xx` completes as failed (the app will
+  reject the same bytes again).
+- **The ledger schedules attempts, not pg-boss.** Endpoint outcomes never throw.
+  When another attempt is due, or the attempt has to wait (below), the
+  handler writes `next_attempt_at` and a fresh `job_id` and inserts that job
+  with `startAfter` in the same transaction, so waiting never spends an
+  attempt and `Retry-After` can be honoured. A job whose id is not the row's
+  `job_id` (null means the delivery id, as for the relay's first job and every
+  row from before this change) is a stale wake-up and does nothing. pg-boss's
+  own retries (`retryLimit: 9`, `retryDelay: 120`, `retryBackoff: true`,
+  `retryDelayMax: 32000`, `expireInSeconds: 30`) only cover a handler that
+  throws on our side; the explicit `retryDelayMax` still matters there, since
+  `DEFAULT_JOB_OPTIONS` in `job-queue.ts` caps backoff at 120 seconds.
+  Reconciliation checks the job the row names, looks again a minute after an
+  alive job is due rather than every minute, and replaces a lost or exhausted
+  job with a fresh id at `next_attempt_at` or a recovery backoff.
+- **Fairness.** pg-boss 12.33 (`dist/manager.js` `work()`,
+  `dist/plans.js` `fetchNextJob`) fetches by `priority desc, created_on`:
+  FIFO, no round-robin. `localGroupConcurrency` is an in-memory count per
+  process, so ten apps at two each could hold all eight workers of a replica;
+  `groupConcurrency` counts `active` rows of the group at fetch time across
+  replicas but is not exact under concurrent fetches (two fetches can both
+  claim one group). So deliveries use `groupConcurrency: 1` per app only to
+  skip a busy app's backlog at fetch time, and the handler claims the slot
+  exactly. `partner_webhook_endpoint_state` holds per app: a 15-second lease
+  (one attempt in flight per app, released on settle), a token bucket of
+  delivery time (60 s, refilled at 30 s a minute, charged each attempt's
+  duration with a 100 ms floor), and a pause. Claims for one developer take
+  a transaction advisory lock (namespace 7813, the developer id hashed) and
+  refuse a third concurrent attempt across that developer's apps. A refused
+  claim moves the delivery to when the slot frees (at most the 5-second
+  transport deadline, plus up to a second of jitter), when the bucket refills,
+  or when the pause ends, without an attempt.
+  The pause: a timeout, connection error, `408`, `429`, `5xx` or any answer
+  slower than 2 seconds adds a strike (capped at five); a `2xx` within 2
+  seconds removes one. At five, the app pauses 60 s × 2^level (level capped
+  so the pause stops at an hour) and the level goes up; the level resets once
+  strikes reach zero. `Retry-After` on a `429` or `503` (seconds or an HTTP
+  date, capped at an hour) also pauses the whole app and sets the floor for
+  that delivery's next attempt. Worst case for one developer with ten apps
+  that answer `503` after 4.9 s: two workers of one replica's eight while the
+  strikes build (five attempts per app), then one probe per app per pause,
+  falling to one an hour.
+  The relay takes each page round-robin across apps (`row_number()` per app
+  by `occurred_at`, ordered by that rank) and never gives an app more than its
+  free share of 50 open (`pending` or `retrying`) deliveries
+  (`webhook_deliveries_open_client_idx`); the rest wait unrelayed in the
+  outbox. Pruning repeats 500-row batches until a short batch or 10 seconds.
+- **Two lanes.** Real deliveries are inserted at priority 0 in a per-app group
+  and run on eight workers per replica (`minPriority: 0`); `webhook.test` and
+  `webhook.verification` at priority -1 in a `test:<client>` group, on one
+  worker of their own (`maxPriority: -1`). Console checks get one attempt,
+  never claim the app's slot, budget or pause, never touch the failure streak,
+  and are bounded at 10 per app and 30 per developer each hour (waiting outbox
+  rows plus deliveries created in the hour), on top of the console's 10 writes
+  a minute.
+- **Verification.** Saving a new URL, changing the URL, or switching an
+  endpoint back on stores it with `enabled = false` and `disabled_reason =
+  'verification_pending'`; no events are produced for it. The console's check
+  button then queues a signed `webhook.verification` instead of
+  `webhook.test`. A `2xx` within the 5-second deadline switches it on, clears
+  the failure streak and resets the app's delivery state, in the settle
+  transaction, only if the endpoint version still matches. Any other answer
+  leaves it pending. An event-list edit of an endpoint that is on keeps it on;
+  endpoints that were on before this change are grandfathered. The 2xx is an
+  acknowledgement, not an echo of a challenge: it shows the receiver accepts
+  signed Boardsesh posts, not that it checked the signature. An echo
+  (returning a value from the body) is the stronger follow-up.
 - Maintenance runs every minute. Producer, relay, disable/notify, reconciliation,
   resealing, pruning and health reporting each catch their own faults; a failed
   producer cannot skip workout/test delivery relay or the other steps. Any failed
@@ -3748,10 +3811,19 @@ Sequence proposal is superseded by these implemented delivery rules:
   connection's tokens/data. The recipient probes current auth, refreshes once,
   and coordinates any deletion with reconnect/token replacement. Test delivery
   of an old revocation after reconnect and after a concurrent token replacement.
-- An app is switched off and emailed after a failure streak exceeding 72 hours,
-  with no success and no gap between failures longer than 24 hours. A failure
-  within the last 24 hours is required at disable time; quiet days alone do not
-  disable an endpoint. The console has a re-enable button.
+- An app is switched off and emailed when its failure streak is more than 72
+  hours old and either it failed in the last 24 hours or at least three real
+  deliveries settled `failed` since the streak began. `failing_since` is set at
+  the first failure after the last fast success (a `2xx` within 2 seconds) and
+  cleared only by a fast success or a verification; a slow `2xx` leaves it, so
+  answering `200` after 4.9 s no longer resets the streak. There is no gap
+  rule any more: the old "a 24-hour gap starts a new streak" kept an endpoint
+  that failed every sparse delivery (one `403`-ing since 2026-11-26) enabled
+  forever. One delivery that fails all its attempts within 72 hours and then
+  goes quiet still does not switch an endpoint off. Tests, verifications and
+  our own `signing_unavailable` / `expired` settlements never count. Owner
+  edits no longer clear the streak; switching back on requires a
+  verification, whose `2xx` does. The console has a re-enable button.
 
 ---
 

@@ -88,7 +88,12 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
             isNull(oauthConnections.revokedAt),
           ),
         )
-        .orderBy(asc(partnerWebhookDebounce.lastEnqueuedAt))
+        // Round-robin across apps: every app's longest-waiting connection, then
+        // every app's second, so one app's many connections cannot fill the page.
+        .orderBy(
+          sql`row_number() over (partition by ${oauthConnections.clientId} order by ${partnerWebhookDebounce.lastEnqueuedAt})`,
+          asc(partnerWebhookDebounce.lastEnqueuedAt),
+        )
         .limit(100);
       for (const { debounce, clientId } of ready) {
         await enqueuePartnerWebhookEvent(transaction, {
