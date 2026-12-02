@@ -1,0 +1,21 @@
+# Once-off MoonBoard migration admission
+
+Bearer-authenticated routes under `/api/moonboard-migration` use the authenticated Boardsesh member. JSON bodies are capped at 4 KiB, unknown properties and query parameters are rejected, and responses use `Cache-Control: no-store`.
+
+| Route | Body | Result |
+| --- | --- | --- |
+| `POST /account` | `{ "username": "…", "password": "…" }` | Verify the provider identity and encrypt/store credentials; no import is requested. |
+| `DELETE /account` | `{}` or empty | Cancel unfinished requests and remove credentials and mapping. |
+| `POST /request` | `{}` or empty | Explicitly authorize one import of the currently linked account. |
+| `GET /status` | empty | Link state and request ID, state, requested/completed timestamps only. |
+| `POST /cancel` | `{}` or empty | Cancel unfinished requests and revoke worker leases. |
+
+The existing `/api/moonboard-import` CSV import is unchanged. These routes do not enqueue provider-sync jobs or discover accounts. MoonBoard is excluded from Aurora's periodic scheduler by a positive provider allowlist.
+
+`POST /account` delegates to an injected credential verifier. The production adapter uses the password grant verified against the current native app: one form-urlencoded POST to the pinned MoonBoard TLS token endpoint (`api-version=1.0`, `clientid=com.board.bs`, `granttype=password`), with redirects rejected, a 15-second timeout and a 64-KiB response cap. It accepts the server-returned access token only long enough to check its future expiry and verified string `Id`/`Username` identity; a name-identifier claim, when present, must match. Tokens are discarded. There are no automatic login retries. A caller cannot supply an account ID, access token, source URL, or database URL. Every login attempt is charged before provider access: one attempt per minute and three per hour per Boardsesh member and normalized hashed MoonBoard username. The existing Redis limiter shares budgets between backend instances, with the repository's per-instance memory fallback during Redis outages; a local sliding cooldown also prevents adjacent fixed-window retries.
+
+Linking or replacing credentials rotates `linked_at` and cancels unfinished consent. Only `/request` creates a job. Concurrent/repeated pending, running, or retryable requests return the same request ID; requesting after cancellation or attention creates a new ID. A completed `(member, verified MoonBoard account)` cannot be restarted, including after unlinking, account switching, or relinking. Completion and source receipts are retained when credentials are removed.
+
+Admission serializes per member, then locks mapping, credential, and job rows in that order. The worker uses the same mapping/credential order at commit. Both use `md5(encrypted_username || ':' || encrypted_password || ':' || linked_at::text)` for the credential generation. Cancellation clears owner/lease and changes state, so a stale worker's request/owner/generation/state fence fails. Status never returns stored credentials, raw worker errors, source records, account identifiers, or logbook contents.
+
+Synthetic database tests accept only local `*_test` PostgreSQL databases with no URL overrides and isolate their tables in a unique temporary schema. No production migration or deployment is required to review this code.

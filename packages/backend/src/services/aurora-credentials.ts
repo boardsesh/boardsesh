@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AuroraClimbingClient, assertAuroraBoardName } from '@boardsesh/aurora-sync/api';
 import { decrypt, encrypt } from '@boardsesh/crypto';
 import {
@@ -278,7 +278,7 @@ export async function getAuroraCredentialStatuses(userId: string): Promise<Auror
           eq(providerSyncControls.boardType, auroraCredentials.boardType),
         ),
       )
-      .where(eq(auroraCredentials.userId, userId)),
+      .where(and(eq(auroraCredentials.userId, userId), inArray(auroraCredentials.boardType, AURORA_BOARDS))),
     db
       .select({
         boardType: userBoardMappings.boardType,
@@ -287,7 +287,7 @@ export async function getAuroraCredentialStatuses(userId: string): Promise<Auror
         linkedAt: userBoardMappings.linkedAt,
       })
       .from(userBoardMappings)
-      .where(eq(userBoardMappings.userId, userId)),
+      .where(and(eq(userBoardMappings.userId, userId), inArray(userBoardMappings.boardType, AURORA_BOARDS))),
   ]);
 
   const statusesByBoard = new Map<string, AuroraCredentialStatus>();

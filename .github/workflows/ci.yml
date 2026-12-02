@@ -571,6 +571,16 @@ jobs:
               # out of a rebuilt image, and only this job runs it.
               - 'packages/db/scripts/load-board-snapshots*'
               - 'packages/db/src/catalog-snapshot.ts'
+              # Once-off MoonBoard imports use node:test, outside Vitest's graph.
+              - 'packages/db/src/moonboard/**'
+              - 'packages/db/scripts/moonboard-logbook-identity.test.ts'
+              - 'packages/shared-schema/src/moonboard-import.ts'
+              - 'packages/db/src/queries/ticks/user-tick-mutation-lock.ts'
+              - 'packages/db/src/queries/climb-stats/**'
+              - 'packages/db/src/queries/util/**'
+              - 'scripts/pack-moonboard-import.mjs'
+              - 'scripts/__tests__/pack-moonboard-import.test.mjs'
+              - 'scripts/__tests__/ci-moonboard-migration-workflow.test.ts'
             staticAssets:
               - 'packages/web/public/images/**/*.webp'
               - 'packages/web/public/videos/**/*.mp4'
@@ -1293,6 +1303,26 @@ jobs:
           scripts/moonboard-catalog-run-lock.test.ts
           scripts/moonboard-catalog-run-lock.integration.test.ts
           scripts/import-moonboard-catalog-args.test.ts
+      # These native node:test suites must run explicitly: the writer and
+      # admission fixtures use unique schemas in a local, disposable *_test DB.
+      # The URL guard rejects remote hosts, production names and URL overrides.
+      - name: Verify once-off MoonBoard import admission, writer and artifact safety
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: moonboard_user_import_test
+          MOONBOARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/moonboard_user_import_test
+        run: |
+          createdb "$PGDATABASE"
+          vp exec node --import tsx --test \
+            packages/db/src/moonboard/__tests__/logbook.test.ts \
+            packages/db/src/moonboard/__tests__/migration.test.ts \
+            packages/db/src/moonboard/__tests__/requests.test.ts \
+            packages/db/scripts/moonboard-logbook-identity.test.ts \
+            scripts/__tests__/pack-moonboard-import.test.mjs
+          vp test run --project scripts --reporter=agent scripts/__tests__/ci-moonboard-migration-workflow.test.ts
       # A trigger function with no pinned search_path cannot resolve an
       # unqualified type or table while pg_restore holds search_path at '',
       # which aborts a --data-only restore on the first affected table with zero
