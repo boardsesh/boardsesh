@@ -70,6 +70,14 @@ export const PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED = 'RECENT_SIGN_IN_REQUIRED'
 export const PARTNER_DEVELOPER_CONSOLE_FLAG = 'developer-console';
 
 /**
+ * The PostHog flag that pauses new app registration in `open` mode. Only the
+ * backend asks it (`services/partner-registration-flag.ts`), for the fixed id
+ * `system:developer-registration`. It lives here so the partner e2e stack can
+ * force it on by name without importing backend code.
+ */
+export const PARTNER_REGISTRATION_FLAG = 'developer-registration';
+
+/**
  * The `extensions.reason` of a console operation the backend could not check:
  * PostHog did not answer the `developer-console` question (down, slow, or the
  * flag missing). The code is `SERVICE_UNAVAILABLE`. The console says it could
