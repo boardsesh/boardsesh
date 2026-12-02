@@ -26,6 +26,8 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     suspendedByName: String
     "The ban in force on the owner's account, or null."
     ownerBan: AdminPartnerDeveloperBan
+    "The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned."
+    ownerIsAdmin: Boolean!
     activeConnections: Int!
     newConnectionsLast24Hours: Int!
     maxActiveConnections: Int!

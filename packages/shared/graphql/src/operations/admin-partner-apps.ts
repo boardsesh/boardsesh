@@ -15,7 +15,7 @@ import type {
 
 const ADMIN_PARTNER_APP_FIELDS = `
   clientId name publisherName ownerUserId ownerName ownerEmail homepageUrl createdAt disabled suspendedAt suspensionReason
-  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName }
+  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName } ownerIsAdmin
   activeConnections newConnectionsLast24Hours maxActiveConnections maxNewConnectionsPerDay
 `;
 

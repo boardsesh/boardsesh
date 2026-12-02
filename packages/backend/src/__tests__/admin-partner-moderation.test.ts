@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { PARTNER_CONSOLE_DEVELOPER_BANNED } from '@boardsesh/auth-protocol/partner-oauth';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import {
+  PARTNER_CONSOLE_DEVELOPER_BANNED,
+  PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
+} from '@boardsesh/auth-protocol/partner-oauth';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { communityRoles, partnerAppCapAudit } from '@boardsesh/db/schema/app';
 import {
@@ -23,6 +27,9 @@ import {
   type TestClient,
 } from '../auth/partner/__tests__/partner-fixture';
 import { findPartnerApiPrincipal } from '../auth/partner/bearer';
+import { banPartnerDeveloper } from '../auth/partner/moderation';
+import { createContext, removeContext } from '../graphql/context';
+import { logger } from '../utils/logger';
 import { PARTNER_REGISTRATION_FLAG } from '../services/partner-registration-flag';
 import type { PartnerModerationNotice } from '../email/partner-app-emails';
 import {
@@ -80,8 +87,19 @@ beforeEach(async () => {
   adminName = `Admin ${userId.slice(0, 8)}`;
   await db.update(users).set({ name: adminName }).where(eq(users.id, userId));
   await db.insert(communityRoles).values({ userId, role: 'admin', boardType: null });
-  admin = { userId, isAuthenticated: true, connectionId: randomUUID() } as ConnectionContext;
+  admin = signedInAt(userId, Date.now());
 });
+
+/** An HTTP request from a www session signed in at `authenticatedAtMs`. */
+function signedInAt(userId: string, authenticatedAtMs: number): ConnectionContext {
+  return {
+    userId,
+    isAuthenticated: true,
+    connectionId: randomUUID(),
+    transport: 'http',
+    webSignIn: { authenticatedAtMs, linkGuarded: true },
+  } as ConnectionContext;
+}
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -143,26 +161,84 @@ function sentNotices(): PartnerModerationNotice[] {
 }
 
 describe('who may moderate', () => {
-  it('refuses signed-out visitors, ordinary accounts and board-scoped admins, and changes nothing', async () => {
+  it('refuses signed-out visitors, ordinary accounts and board-scoped admins at requireAdmin, and changes nothing', async () => {
     const { developerId, app } = await developerWithConnectedApp();
     const scopedAdmin = await createUser('scoped-admin');
     await db.insert(communityRoles).values({ userId: scopedAdmin, role: 'admin', boardType: 'kilter' });
-    for (const context of [
-      { isAuthenticated: false },
-      { userId: await createUser('ordinary'), isAuthenticated: true },
-      { userId: scopedAdmin, isAuthenticated: true },
-    ] as ConnectionContext[]) {
-      await expect(suspend(app.clientId, {}, context)).rejects.toThrow();
-      await expect(unsuspend(app.clientId, {}, context)).rejects.toThrow();
-      await expect(ban(developerId, {}, context)).rejects.toThrow();
-      await expect(unban(developerId, context)).rejects.toThrow();
+    // Each caller has a fresh www sign-in, so the only thing that can refuse it
+    // first is `requireAdmin`; the service's own actor check words it differently.
+    const signedOut = { isAuthenticated: false, connectionId: randomUUID() } as ConnectionContext;
+    const callers: Array<[ConnectionContext, string]> = [
+      [signedOut, 'Authentication required to perform this operation'],
+      [signedInAt(await createUser('ordinary'), Date.now()), 'Admin role required for this operation'],
+      [signedInAt(scopedAdmin, Date.now()), 'Admin role required for this operation'],
+    ];
+    for (const [context, refusal] of callers) {
+      await expect(suspend(app.clientId, {}, context)).rejects.toThrow(refusal);
+      await expect(unsuspend(app.clientId, {}, context)).rejects.toThrow(refusal);
+      await expect(ban(developerId, {}, context)).rejects.toThrow(refusal);
+      await expect(unban(developerId, context)).rejects.toThrow(refusal);
       await expect(
         adminPartnerModerationQueries.adminPartnerAppHistory(null, { clientId: app.clientId }, context),
-      ).rejects.toThrow();
+      ).rejects.toThrow(refusal);
     }
     expect(await appState(app.clientId)).toEqual({ disabled: false, suspended: false });
     expect(await db.$count(partnerDeveloperBans, eq(partnerDeveloperBans.userId, developerId))).toBe(0);
     expect(sendModerationEmail).not.toHaveBeenCalled();
+  });
+
+  it('needs a www sign-in from the last five minutes to suspend or ban, but not to put things back', async () => {
+    const { developerId, app } = await developerWithConnectedApp();
+    const adminId = admin.userId!;
+    const refusal = { extensions: { code: 'FORBIDDEN', reason: PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED } };
+    // A native app token: HTTP, but no www sign-in on the context.
+    const nativeToken = { userId: adminId, isAuthenticated: true, connectionId: randomUUID(), transport: 'http' };
+    // A WebSocket connection, built the way the socket server builds it: never a www sign-in.
+    const webSocket = createContext({ isAuthenticated: true, userId: adminId });
+    const stale = signedInAt(adminId, Date.now() - (PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS + 60) * 1000);
+    try {
+      for (const context of [nativeToken as ConnectionContext, webSocket, stale]) {
+        await expect(suspend(app.clientId, {}, context)).rejects.toMatchObject(refusal);
+        await expect(ban(developerId, {}, context)).rejects.toMatchObject(refusal);
+      }
+      expect(await appState(app.clientId)).toEqual({ disabled: false, suspended: false });
+      expect(await db.$count(partnerDeveloperBans, eq(partnerDeveloperBans.userId, developerId))).toBe(0);
+      expect(await db.$count(partnerAppSuspensionAudit, eq(partnerAppSuspensionAudit.clientId, app.clientId))).toBe(0);
+
+      // Unsuspend and unban stay quick: any admin credential will do.
+      await suspend(app.clientId);
+      await expect(unsuspend(app.clientId, {}, webSocket)).resolves.toMatchObject({ changed: true });
+      await ban(developerId);
+      await expect(unban(developerId, nativeToken as ConnectionContext)).resolves.toMatchObject({ changed: true });
+    } finally {
+      removeContext(webSocket.connectionId);
+    }
+  });
+
+  it('refuses to ban the acting admin or another global admin, dry run included', async () => {
+    const otherAdmin = await environment.createClimber();
+    await db.insert(communityRoles).values({ userId: otherAdmin.userId, role: 'admin', boardType: null });
+    const adminApp = await environment.createClient({ owner: otherAdmin });
+    const refusal = { extensions: { code: 'FORBIDDEN', reason: 'TARGET_IS_ADMIN' } };
+    await expect(ban(admin.userId!)).rejects.toMatchObject(refusal);
+    await expect(ban(otherAdmin.userId)).rejects.toMatchObject(refusal);
+    await expect(
+      banPartnerDeveloper(db, {
+        developerUserId: otherAdmin.userId,
+        actorUserId: admin.userId!,
+        reason: 'Spam',
+        apply: false,
+      }),
+    ).rejects.toMatchObject({ reason: 'target_is_admin' });
+    expect(await db.$count(partnerDeveloperBans, eq(partnerDeveloperBans.userId, otherAdmin.userId))).toBe(0);
+    expect(await appState(adminApp.clientId)).toEqual({ disabled: false, suspended: false });
+
+    // The directory says which apps are Boardsesh's own, as a yes or no only.
+    const listed = await adminPartnerAppQueries.adminPartnerApps(null, { input: { query: adminApp.clientId } }, admin);
+    expect(listed.apps[0]).toMatchObject({ clientId: adminApp.clientId, ownerIsAdmin: true });
+    const { app } = await developerWithConnectedApp();
+    const ordinary = await adminPartnerAppQueries.adminPartnerApps(null, { input: { query: app.clientId } }, admin);
+    expect(ordinary.apps[0]).toMatchObject({ clientId: app.clientId, ownerIsAdmin: false });
   });
 });
 
@@ -258,6 +334,48 @@ describe('suspending and unsuspending an app', () => {
     sendModerationEmail.mockClear();
     await expect(suspend(unproven.app.clientId)).resolves.toMatchObject({ changed: true });
     expect(sendModerationEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends one developer at most five moderation emails an hour, and still moderates past that', async () => {
+    const { app } = await developerWithConnectedApp();
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      for (let round = 0; round < 3; round += 1) {
+        await expect(suspend(app.clientId)).resolves.toMatchObject({ changed: true });
+        await expect(unsuspend(app.clientId)).resolves.toMatchObject({ changed: true });
+      }
+      expect(sendModerationEmail).toHaveBeenCalledTimes(5);
+      expect(await appState(app.clientId)).toEqual({ disabled: false, suspended: false });
+      expect(JSON.stringify(warn.mock.calls)).toContain('hourly maximum');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('suspends a client the directory never lists, such as a client-metadata client with no owner', async () => {
+    // A gym MCP client-metadata registration: an oauth_client row with no user and no policy row.
+    const clientId = `https://gym-tools.example.test/client-${randomUUID()}.json`;
+    await db.insert(oauthClient).values({
+      id: randomUUID(),
+      clientId,
+      userId: null,
+      redirectUris: ['https://gym-tools.example.test/callback'],
+    });
+    const result = await suspend(clientId);
+    expect(result).toEqual({ changed: true, app: null });
+    const [row] = await db
+      .select({ disabled: oauthClient.disabled })
+      .from(oauthClient)
+      .where(eq(oauthClient.clientId, clientId));
+    expect(row.disabled).toBe(true);
+    const [audit] = await db
+      .select()
+      .from(partnerAppSuspensionAudit)
+      .where(eq(partnerAppSuspensionAudit.clientId, clientId));
+    expect(audit).toMatchObject({ action: 'suspend', ownerUserId: null, actorUserId: admin.userId });
+    // No owner, so no email, and no account a ban could reach.
+    expect(sendModerationEmail).not.toHaveBeenCalled();
+    await expect(unsuspend(clientId)).resolves.toEqual({ changed: true, app: null });
   });
 
   it('answers NOT_FOUND for a missing app and BAD_USER_INPUT for a blank reason, writing nothing', async () => {

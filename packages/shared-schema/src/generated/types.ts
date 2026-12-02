@@ -280,6 +280,8 @@ export type AdminPartnerApp = {
   /** The ban in force on the owner's account, or null. */
   ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
+  ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
   ownerUserId: Scalars['ID']['output'];
   publisherName?: Maybe<Scalars['String']['output']>;
@@ -16871,6 +16873,7 @@ export type AdminPartnerAppResolvers<
   newConnectionsLast24Hours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   ownerBan?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
   ownerEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ownerIsAdmin?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   ownerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   publisherName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

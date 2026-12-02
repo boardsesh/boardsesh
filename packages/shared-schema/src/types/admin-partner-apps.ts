@@ -20,6 +20,7 @@ export interface AdminPartnerApp {
   suspendedByUserId: string | null;
   suspendedByName: string | null;
   ownerBan: AdminPartnerDeveloperBan | null;
+  ownerIsAdmin: boolean;
   activeConnections: number;
   newConnectionsLast24Hours: number;
   maxActiveConnections: number;

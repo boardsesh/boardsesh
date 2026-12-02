@@ -9,7 +9,8 @@ import {
   partnerDeveloperBans,
   users,
 } from '@boardsesh/db/schema/auth';
-import { partnerAppCapAudit } from '@boardsesh/db/schema/app';
+import { communityRoles, partnerAppCapAudit } from '@boardsesh/db/schema/app';
+import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import type {
   AdminPartnerApp,
   AdminPartnerAppConnection,
@@ -109,6 +110,23 @@ async function bansInForce(database: DirectoryDatabase, ownerIds: string[]) {
   );
 }
 
+/**
+ * The owners holding the global admin role, by the predicate `requireAdmin` uses.
+ * Their apps are Boardsesh's own (the local training MCP is registered by an
+ * admin through the console), which the page labels and will not ban. Only the
+ * yes or no leaves this function, never the roles.
+ */
+async function globalAdmins(database: DirectoryDatabase, ownerIds: string[]): Promise<Set<string>> {
+  if (ownerIds.length === 0) return new Set();
+  const roles = await database
+    .select({ userId: communityRoles.userId, role: communityRoles.role, boardType: communityRoles.boardType })
+    .from(communityRoles)
+    .where(inArray(communityRoles.userId, ownerIds));
+  return new Set(
+    ownerIds.filter((ownerId) => rolesGrantAdmin(roles.filter((candidate) => candidate.userId === ownerId))),
+  );
+}
+
 async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Date): Promise<AdminPartnerApp[]> {
   if (rows.length === 0) return [];
   const appIds = rows.map((app) => app.clientId);
@@ -118,7 +136,8 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
   // Separate grouped counts avoid multiplying connections by token/grant rows.
   // Approval-only connections have no connectedAt and never count. A revoked
   // connection still counts toward the same rolling-day admission limit.
-  const [activeCounts, recentCounts, suspensions, bans] = await Promise.all([
+  const ownerIds = [...new Set(rows.map((app) => app.ownerUserId))];
+  const [activeCounts, recentCounts, suspensions, bans, adminOwners] = await Promise.all([
     database
       .select({ clientId: oauthConnections.clientId, connections: count() })
       .from(oauthConnections)
@@ -141,7 +160,8 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
       )
       .groupBy(oauthConnections.clientId),
     suspendedBy(database, suspendedIds),
-    bansInForce(database, [...new Set(rows.map((app) => app.ownerUserId))]),
+    bansInForce(database, ownerIds),
+    globalAdmins(database, ownerIds),
   ]);
   const activeByClient = new Map(activeCounts.map((row) => [row.clientId, row.connections]));
   const recentByClient = new Map(recentCounts.map((row) => [row.clientId, row.connections]));
@@ -156,6 +176,7 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
       suspendedByUserId: suspension?.actorUserId ?? null,
       suspendedByName: suspension?.actorName ?? null,
       ownerBan: bans.get(app.ownerUserId) ?? null,
+      ownerIsAdmin: adminOwners.has(app.ownerUserId),
       activeConnections: activeByClient.get(app.clientId) ?? 0,
       newConnectionsLast24Hours: recentByClient.get(app.clientId) ?? 0,
     };

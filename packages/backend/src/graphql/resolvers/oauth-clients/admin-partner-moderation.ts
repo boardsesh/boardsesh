@@ -10,6 +10,8 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import { partnerAppCapAudit } from '@boardsesh/db/schema/app';
+import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED } from '@boardsesh/auth-protocol/partner-oauth';
 import type {
   AdminPartnerAppHistoryEntry,
   AdminPartnerAppModerationResult,
@@ -17,6 +19,8 @@ import type {
   AdminPartnerDeveloperModerationResult,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
+import { requireRecentSignIn } from '../../../auth/partner/developer-change';
+import { PartnerRegistrationError } from '../../../auth/partner/registration-rules';
 import {
   banPartnerDeveloper,
   PARTNER_MODERATION_REASON_MAX_LENGTH,
@@ -35,6 +39,8 @@ import {
 } from '../../../email/partner-app-emails';
 import { logger } from '../../../utils/logger';
 import { getPostgresErrorCode } from '../../../utils/postgres-errors';
+import { RateLimitError } from '../../../utils/rate-limiter';
+import { checkRateLimitRedis } from '../../../utils/redis-rate-limiter';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
 import { readDirectoryApps } from './admin-partner-apps';
@@ -49,15 +55,46 @@ import { readDirectoryApps } from './admin-partner-apps';
  *
  * Access is the cap mutation's: `requireAdmin` with no board, so only a global
  * admin, and a per-operation rate limit. The service checks the actor's global
- * admin role again inside its transaction. No admin operation asks for a recent
- * sign-in today, so these do not either.
+ * admin role again inside its transaction. Suspend and ban, the two that take
+ * something away, also need the admin's own www sign-in from the last five
+ * minutes (`requireRecentSignIn`, the developer console's rule for redirect,
+ * secret and delete changes), so a native app token or a WebSocket call cannot
+ * make them. Unsuspend and unban do not: putting things back must stay quick.
  *
  * Suspend, unsuspend and a new ban email the developer once committed, at a
- * verified address only, and never wait for the mail server: a failed email is
- * logged and the moderation stands.
+ * verified address only, at most five an hour per developer, and never wait for
+ * the mail server: a failed or skipped email is logged and the moderation stands.
  */
 
 const HISTORY_LIMIT = 50;
+/** Moderation emails one developer may get in an hour; past it they are skipped, not queued. */
+const EMAILS_PER_DEVELOPER_PER_HOUR = 5;
+const EMAIL_WINDOW_MS = 60 * 60 * 1000;
+
+type SignInDatabase = Parameters<typeof requireRecentSignIn>[0];
+
+/**
+ * The acting admin signed in at www within `PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS`,
+ * after their last password change. The refusal is the console's sign-in-again
+ * error, so the page reuses its dialog.
+ */
+async function requireAdminRecentSignIn(ctx: ConnectionContext, adminUserId: string): Promise<void> {
+  try {
+    // One FOR SHARE read of the admin's row and password time; plain SQL on the GraphQL pool.
+    await requireRecentSignIn(db as unknown as SignInDatabase, adminUserId, ctx.webSignIn);
+  } catch (error) {
+    if (error instanceof PartnerRegistrationError) {
+      throw new GraphQLError(error.message, {
+        extensions: {
+          code: 'FORBIDDEN',
+          reason: PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
+          maxAgeSeconds: PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS,
+        },
+      });
+    }
+    throw error;
+  }
+}
 
 const clientIdField = z.string().trim().min(1).max(200);
 const developerIdField = z.string().trim().min(1).max(200);
@@ -95,6 +132,8 @@ const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   developer_banned: 'CONFLICT',
   // A ban keeps an address digest keyed by PARTNER_OAUTH_SECRETS; without it the backend cannot ban.
   keyring_unavailable: 'SERVICE_UNAVAILABLE',
+  // Global admins (the acting admin included) cannot be banned: their apps are Boardsesh's own.
+  target_is_admin: 'FORBIDDEN',
 };
 
 /** `lock_not_available` and `query_canceled`: the service's 5 s lock and 30 s statement timeouts. */
@@ -150,9 +189,30 @@ type NoticeBody = DistributiveOmit<PartnerModerationNotice, 'developerEmail'>;
 type DistributiveOmit<Union, Key extends PropertyKey> = Union extends unknown ? Omit<Union, Key> : never;
 
 /**
- * After commit. The address read is awaited, the send is not; neither can fail
- * the request, because the moderation has already happened. Logs name the
- * action, never an address.
+ * At most `EMAILS_PER_DEVELOPER_PER_HOUR` per developer, across every admin and
+ * replica (Redis, with the in-memory limiter when Redis is down), so a run of
+ * suspend and unsuspend cannot flood one inbox. False means skip this one.
+ */
+async function withinEmailCap(developerUserId: string): Promise<boolean> {
+  try {
+    await checkRateLimitRedis(
+      `partner-moderation-email:${developerUserId}`,
+      'moderation-email',
+      EMAILS_PER_DEVELOPER_PER_HOUR,
+      EMAIL_WINDOW_MS,
+      { fixedWindowFallback: true },
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof RateLimitError) return false;
+    throw error;
+  }
+}
+
+/**
+ * After commit. The address read and the cap are awaited, the send is not;
+ * none of them can fail the request, because the moderation has already
+ * happened. Logs name the action, never an address.
  */
 async function notifyDeveloper(developerUserId: string | null, notice: NoticeBody): Promise<void> {
   if (!developerUserId) return;
@@ -161,6 +221,13 @@ async function notifyDeveloper(developerUserId: string | null, notice: NoticeBod
     if (!developerEmail) {
       logger.warn('[PartnerApps] No moderation email: the developer email is not verified', {
         action: notice.action,
+      });
+      return;
+    }
+    if (!(await withinEmailCap(developerUserId))) {
+      logger.warn('[PartnerApps] No moderation email: this developer had the hourly maximum already', {
+        action: notice.action,
+        limit: EMAILS_PER_DEVELOPER_PER_HOUR,
       });
       return;
     }
@@ -351,6 +418,7 @@ export const adminPartnerModerationMutations = {
     await requireAdmin(ctx);
     await applyRateLimit(ctx, 20, 'suspendPartnerApp');
     const { clientId, reason, developerMessage } = validateInput(SuspendPartnerAppInputSchema, input, 'input');
+    await requireAdminRecentSignIn(ctx, adminId(ctx));
     const report = await moderate(() =>
       suspendPartnerApp(db, { clientId, actorUserId: adminId(ctx), reason, apply: true }),
     );
@@ -398,6 +466,7 @@ export const adminPartnerModerationMutations = {
     await requireAdmin(ctx);
     await applyRateLimit(ctx, 10, 'banPartnerDeveloper');
     const { developerUserId, reason, developerMessage } = validateInput(BanPartnerDeveloperInputSchema, input, 'input');
+    await requireAdminRecentSignIn(ctx, adminId(ctx));
     const report = await moderate(() =>
       banPartnerDeveloper(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
     );

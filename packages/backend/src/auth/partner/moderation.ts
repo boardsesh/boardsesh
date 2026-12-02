@@ -50,7 +50,9 @@ export type PartnerModerationRefusal =
   /** Unsuspend refused: a ban is in force on the app's owner. Lift the ban first. */
   | 'developer_banned'
   /** A ban needs `PARTNER_OAUTH_SECRETS` to record the account's address digest. */
-  | 'keyring_unavailable';
+  | 'keyring_unavailable'
+  /** Ban refused: the account holds the global admin role (the acting admin included). */
+  | 'target_is_admin';
 
 /** A refusal whose message is safe to show the admin. Nothing was written. */
 export class PartnerModerationError extends Error {
@@ -112,13 +114,17 @@ async function requireAccount(transaction: Transaction, userId: string, label: s
  */
 async function requireAdminActor(transaction: Transaction, actorUserId: string): Promise<void> {
   await requireAccount(transaction, actorUserId, 'actor id');
+  if (!(await isGlobalAdmin(transaction, actorUserId))) {
+    throw new PartnerModerationError('actor_not_admin', `Account ${actorUserId} is not a Boardsesh admin.`);
+  }
+}
+
+async function isGlobalAdmin(transaction: Transaction, userId: string): Promise<boolean> {
   const roles = await transaction
     .select({ role: communityRoles.role, boardType: communityRoles.boardType })
     .from(communityRoles)
-    .where(eq(communityRoles.userId, actorUserId));
-  if (!rolesGrantAdmin(roles)) {
-    throw new PartnerModerationError('actor_not_admin', `Account ${actorUserId} is not a Boardsesh admin.`);
-  }
+    .where(eq(communityRoles.userId, userId));
+  return rolesGrantAdmin(roles);
 }
 
 /** The ban in force on one account by its id, if any. */
@@ -406,6 +412,9 @@ async function ownedApps(transaction: Transaction, developerUserId: string) {
  * It takes the developer's registration lock first, the one every console
  * change takes, so a registration in flight finishes first and its app is
  * suspended here too, and one queued behind the ban is refused.
+ *
+ * Refused with `target_is_admin` for the acting admin and for any account with
+ * the global admin role, dry run included: their apps are Boardsesh's own.
  */
 export async function banPartnerDeveloper(
   database: PartnerModerationDatabase,
@@ -439,6 +448,15 @@ export async function banPartnerDeveloper(
       .where(eq(users.id, developerUserId));
     const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
     if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    // A global admin's apps are Boardsesh's own (the local training MCP among
+    // them), and an admin banning themself would lock the console. Revoke the
+    // role first if an admin account really must be banned.
+    if (developerUserId === actorUserId || (await isGlobalAdmin(transaction, developerUserId))) {
+      throw new PartnerModerationError(
+        'target_is_admin',
+        `Account ${developerUserId} is a Boardsesh admin. Admins cannot be banned; revoke the role first.`,
+      );
+    }
 
     const before = await banInForce(transaction, developerUserId, apply);
     const apps = await ownedApps(transaction, developerUserId);

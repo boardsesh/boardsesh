@@ -277,6 +277,8 @@ export type AdminPartnerApp = {
   /** The ban in force on the owner's account, or null. */
   ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
+  ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
   ownerUserId: Scalars['ID']['output'];
   publisherName?: Maybe<Scalars['String']['output']>;
