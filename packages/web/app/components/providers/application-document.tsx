@@ -1,6 +1,6 @@
 import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
-import localFont from 'next/font/local';
+import { documentDisplayFont } from './document-display-font';
 import ApplicationProviderStack from './application-provider-stack';
 import { CONSENT_PREPAINT_SCRIPT } from '@/app/lib/consent';
 import { getDeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
@@ -9,15 +9,6 @@ import { LOCALE_HTML_LANG, ROOT_NAMESPACES, type Locale } from '@/app/lib/i18n/c
 import { classifyMarketingBrowser } from '@/app/lib/marketing-platform';
 import { loadServerResources } from '@/app/lib/i18n/server';
 import '@/app/components/index.css';
-
-const displayFont = localFont({
-  src: '../../fonts/GeistVF.woff',
-  variable: '--font-display',
-  display: 'swap',
-  // Turbopack shares this font's CSS across document roots. Only application
-  // headings use it; marketing pages must not preload an unused custom font.
-  preload: false,
-});
 
 export default async function ApplicationDocument({
   children,
@@ -39,7 +30,12 @@ export default async function ApplicationDocument({
   const assetOrigin = process.env.NEXT_PUBLIC_NEXT_ASSET_BASE_URL;
   const developerHref = buildDocsUrl(getDeveloperDocsState() === 'unavailable' ? 'api' : 'developers', locale);
   return (
-    <html className={displayFont.variable} lang={LOCALE_HTML_LANG[locale]} data-theme="dark" suppressHydrationWarning>
+    <html
+      className={documentDisplayFont.variable}
+      lang={LOCALE_HTML_LANG[locale]}
+      data-theme="dark"
+      suppressHydrationWarning
+    >
       <head>
         {assetOrigin ? <link rel="preconnect" href={assetOrigin} crossOrigin="anonymous" /> : null}
         <script dangerouslySetInnerHTML={{ __html: CONSENT_PREPAINT_SCRIPT }} />

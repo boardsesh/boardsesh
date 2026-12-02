@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, waitFor, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
@@ -13,6 +13,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 const session = vi.hoisted(() => ({ status: 'authenticated' as 'authenticated' | 'unauthenticated' | 'loading' }));
+const viewer = vi.hoisted(() => ({ expectedKey: undefined as string | undefined }));
+vi.mock('../gym-viewer-context', () => ({ useGymExpectedViewer: () => viewer.expectedKey }));
+vi.mock('../gym-interaction-providers', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('@/app/components/providers/session-provider', () => ({
   useOptionalBrowserSession: () => ({
     data: session.status === 'authenticated' ? { user: { id: 'viewer' } } : null,
@@ -53,16 +58,17 @@ function renderGymPage(hostGym = gym) {
 
 beforeEach(() => {
   session.status = 'authenticated';
+  viewer.expectedKey = undefined;
   openAuthModal.mockReset();
   trackGymFunnelEvent.mockReset();
   window.history.replaceState(null, '', '/gym/crux');
 });
 
 describe('Report a problem on the gym page', () => {
-  it('opens the dialog on a board from its row flag, naming the board and the gym', () => {
+  it('opens the dialog on a board from its row flag, naming the board and the gym', async () => {
     renderGymPage();
     fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByText('Kilter at Crux')).toBeTruthy();
     // The other board at this gym is offered as the duplicate.
     fireEvent.click(screen.getByLabelText(/Listed twice/));
@@ -72,10 +78,10 @@ describe('Report a problem on the gym page', () => {
     );
   });
 
-  it('opens the gym report from the details button', () => {
+  it('opens the gym report from the details button', async () => {
     renderGymPage();
     fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }));
-    expect(screen.getByLabelText(/Closed for good/)).toBeTruthy();
+    expect(await screen.findByLabelText(/Closed for good/)).toBeTruthy();
   });
 
   it('ignores a button for another gym', () => {
@@ -89,13 +95,15 @@ describe('Report a problem on the gym page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('sends a signed-out climber through the login modal, back to this board', () => {
+  it('sends a signed-out climber through the login modal, back to this board', async () => {
     session.status = 'unauthenticated';
     renderGymPage();
     fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(openAuthModal).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Log in to report a problem', callbackUrl: '/gym/crux?report=board-a' }),
+    await waitFor(() =>
+      expect(openAuthModal).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Log in to report a problem', callbackUrl: '/gym/crux?report=board-a' }),
+      ),
     );
 
     // Email and password sign in on the page: the dialog follows straight away.
@@ -108,5 +116,27 @@ describe('Report a problem on the gym page', () => {
     window.history.replaceState(null, '', '/gym/crux?report=gym');
     renderGymPage();
     expect(await screen.findByLabelText(/Closed for good/)).toBeTruthy();
+  });
+
+  it('keeps application management sign-in intent in the callback without changing the current URL', async () => {
+    session.status = 'unauthenticated';
+    window.history.replaceState(null, '', '/gym/crux/manage');
+    renderGymPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
+    await waitFor(() =>
+      expect(openAuthModal).toHaveBeenCalledWith(
+        expect.objectContaining({ callbackUrl: '/gym/crux/manage?report=board-a' }),
+      ),
+    );
+    expect(window.location.search).toBe('');
+  });
+
+  it('preserves current-URL report intent for the public viewer retirement boundary', async () => {
+    session.status = 'unauthenticated';
+    viewer.expectedKey = 'anonymous';
+    renderGymPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem with Kilter' }));
+    await waitFor(() => expect(openAuthModal).toHaveBeenCalled());
+    expect(window.location.search).toBe('?report=board-a');
   });
 });

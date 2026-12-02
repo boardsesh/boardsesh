@@ -1,56 +1,59 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useSession } from 'next-auth/react';
+import React, { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
-import { gymPageCtaClicked } from '@boardsesh/analytics';
-import ReportDuplicateDialog from '@/app/components/gym-entity/report-duplicate-dialog';
-import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
+import { useTranslation } from 'react-i18next';
+import { useMarketingSession } from '@/app/components/marketing/marketing-session-store';
+import type { GymReportDuplicateCtaProps } from './gym-report-duplicate-runtime';
 
-type GymReportDuplicateCtaProps = {
-  gymUuid: string;
-  gymName: string;
-  latitude?: number | null;
-  longitude?: number | null;
-};
-
-/**
- * Client island: a low-key "report a duplicate" flag on the public gym page. Any
- * signed-in climber who spots a second listing of this gym can point us at it; the
- * island renders nothing for logged-out visitors (the page's main SEO audience).
- */
-export default function GymReportDuplicateCta({ gymUuid, gymName, latitude, longitude }: GymReportDuplicateCtaProps) {
+export default function GymReportDuplicateCta(props: GymReportDuplicateCtaProps) {
   const { t } = useTranslation('boards');
-  const { status } = useSession();
-  const [open, setOpen] = useState(false);
-
-  if (status !== 'authenticated') return null;
-
+  const { t: common } = useTranslation('common');
+  const { session } = useMarketingSession();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [Runtime, setRuntime] = useState<React.ComponentType<GymReportDuplicateCtaProps> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const activate = () => {
+    setFailed(false);
+    void Promise.all([import('./gym-report-duplicate-runtime'), import('./gym-interaction-providers')])
+      .then(([{ default: Component }, { default: Providers }]) => {
+        if (!mounted.current) return;
+        setRuntime(
+          () =>
+            function DuplicateRuntime(runtimeProps: GymReportDuplicateCtaProps) {
+              return (
+                <Providers>
+                  <Component {...runtimeProps} initialOpen />
+                </Providers>
+              );
+            },
+        );
+      })
+      .catch(() => {
+        if (mounted.current) setFailed(true);
+      });
+  };
+  if (session.status !== 'authenticated') return null;
+  if (Runtime) return <Runtime {...props} />;
   return (
     <Box sx={{ mb: 3 }}>
       <Button
         variant="text"
         size="small"
         startIcon={<FlagOutlined sx={{ fontSize: 16 }} />}
-        onClick={() => {
-          trackGymFunnelEvent(gymPageCtaClicked({ cta: 'report-duplicate', gymUuid }));
-          setOpen(true);
-        }}
+        onClick={activate}
         sx={{ textTransform: 'none', color: 'text.secondary' }}
       >
-        {t('reportDuplicate.cta')}
+        {failed ? common('actions.retry') : t('reportDuplicate.cta')}
       </Button>
-      <ReportDuplicateDialog
-        gymUuid={gymUuid}
-        gymName={gymName}
-        latitude={latitude}
-        longitude={longitude}
-        open={open}
-        onClose={() => setOpen(false)}
-      />
     </Box>
   );
 }

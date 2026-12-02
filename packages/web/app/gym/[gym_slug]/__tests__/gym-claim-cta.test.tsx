@@ -31,7 +31,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh, replace: routerReplace, push: vi.fn() }),
 }));
 
-const GymClaimCta = (await import('../gym-claim-cta')).default;
+const GymClaimCta = (await import('../gym-claim-runtime')).default;
 const GymClaimParamCleanup = (await import('../gym-claim-param-cleanup')).default;
 const GymClaimCalloutMirror = (await import('../gym-claim-callout')).default;
 const GymRunByClaimLink = (await import('../gym-run-by-claim-link')).default;

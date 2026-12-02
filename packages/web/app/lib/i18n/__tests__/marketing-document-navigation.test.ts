@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { needsMarketingDocumentNavigation, navigateAcrossMarketingDocument } from '../marketing-document-navigation';
+import {
+  documentForPath,
+  needsMarketingDocumentNavigation,
+  navigateAcrossMarketingDocument,
+} from '../marketing-document-navigation';
 import { __resetSessionInboundCampaignForTests } from '@/app/lib/inbound-campaign';
 
 const assign = vi.fn();
@@ -22,6 +26,20 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('marketing document boundaries', () => {
   it.each([
+    ['/fr/gym/the-wall/?claim=1', 'public-entity'],
+    ['/b/the-wall/40/view/the-climb?wall=capability', 'public-entity'],
+    ['/kilter/original/12x12/bolt/40/view/the-climb', 'public-entity'],
+    ['/gyms/new', 'application'],
+    ['/gym/the-wall/manage', 'application'],
+    ['/gym/the-wall/poster', 'application'],
+    ['/b/the-wall/40/list', 'application'],
+    ['/b/the-wall/40/play/the-climb', 'application'],
+    ['/it/apps/kilter', 'marketing'],
+  ])('classifies the exact document for %s as %s', (path, expected) => {
+    expect(documentForPath(path)).toBe(expected);
+  });
+
+  it.each([
     ['/', '/auth/login', true],
     ['/', '/settings', true],
     ['/auth/login', '/', true],
@@ -33,6 +51,14 @@ describe('marketing document boundaries', () => {
     ['/apps/kilter', '/compare/spray-wall-apps', false],
     ['/auth/login', '/settings', false],
     ['/profile/climber', '/profile/climber/statistics', false],
+    ['/', '/gym/the-wall', true],
+    ['/gym/the-wall', '/gym/the-wall/manage', true],
+    ['/gym/the-wall/poster', '/gym/the-wall', true],
+    ['/gym/the-wall', '/gyms/new', true],
+    ['/gym/the-wall', '/b/the-board/40/view/the-climb', false],
+    ['/es/gym/the-wall', '/es/gym/another-wall', false],
+    ['/kilter/original/12x12/bolt/40/view/the-climb', '/kilter/original/12x12/bolt/40/list', true],
+    ['/b/the-board/40/view/the-climb', '/b/the-board/40/play/the-climb', true],
   ])('%s → %s requires a new document: %s', (source, target, expected) => {
     expect(needsMarketingDocumentNavigation(source as string, target as string)).toBe(expected);
   });

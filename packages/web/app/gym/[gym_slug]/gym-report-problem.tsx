@@ -1,134 +1,90 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
-import { gymPageCtaClicked } from '@boardsesh/analytics';
-import ReportProblemDialog from '@/app/components/directory-reports/report-problem-dialog';
-import type {
-  ReportBoardSetup,
-  ReportGymSubject,
-  ReportProblemTarget,
-} from '@/app/components/directory-reports/report-problem-logic';
-import type { StoreButtonLabels } from '@/app/components/marketing/store-install-buttons';
-import { GYM_REPORT_KEY } from '@/app/components/directory-reports/report-return-param';
-import { useReportRequest } from '@/app/components/directory-reports/use-report-request';
-import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
-import { useLocaleRouter } from '@/app/lib/i18n/use-locale-router';
+import { GYM_REPORT_KEY, readReportReturnKey } from '@/app/components/directory-reports/report-return-param';
+import { loadGymReportRuntime } from './gym-report-loader';
+import type GymReportProblemRuntime from './gym-report-problem-runtime';
+export type { GymReportBoard } from './gym-report-problem-runtime';
 
-/** One board row as the report dialog needs it. Built on the server from the listing it renders. */
-export type GymReportBoard = {
-  uuid: string;
-  /** The row's name, gym prefix stripped. */
-  name: string;
-  /** Name plus the row's subtitle, so two boards that share a name can be told apart in the duplicate picker. */
-  label: string;
-  ownerId: string | null;
-  /** The setup the listing shows, for "Set up wrong"'s setup fields; null for a spray wall. */
-  setup: ReportBoardSetup | null;
-};
-
-/**
- * The buttons and the one dialog are separate islands, so the page can drop a
- * flag into each server-rendered board row without wrapping the page in a
- * provider. A button names its gym and what to report; the host for that gym
- * opens the dialog. Taps only happen in the browser, after the host has mounted.
- */
-type ReportRequestListener = (gymUuid: string, key: string) => void;
-const reportRequestListeners = new Set<ReportRequestListener>();
-
-function requestGymReport(gymUuid: string, key: string): void {
-  for (const listener of reportRequestListeners) listener(gymUuid, key);
+type ReportProps = React.ComponentProps<typeof GymReportProblemRuntime>;
+type Listener = (gymUuid: string, key: string, trigger?: HTMLElement) => void;
+const listeners = new Set<Listener>();
+const pending = new Map<string, string>();
+const pendingFocus = new Map<string, HTMLElement>();
+function requestGymReport(gymUuid: string, key: string, trigger?: HTMLElement) {
+  if (trigger) pendingFocus.set(gymUuid, trigger);
+  pending.set(gymUuid, key);
+  listeners.forEach((listener) => listener(gymUuid, key, trigger));
 }
 
-/**
- * Report a problem for one gym and its boards: the dialog, and the board list
- * handed to the browser once rather than once per row. The gym page renders it
- * only while the `directory-reports` flag is on and only for viewers who can't
- * edit the gym (staff have Manage gym).
- *
- * The buttons render the same markup for every visitor; who is signed in is
- * settled in the browser when the climber taps (`useReportRequest`).
- */
-export function GymReportProblemHost({
-  gym,
-  boards,
-  countAsGymPageCta = true,
-  setupSuggestionsEnabled = false,
-  storeLabels = null,
-}: {
-  gym: ReportGymSubject;
-  boards: GymReportBoard[];
-  /** Count taps as `Gym Page CTA Clicked`. Off outside the public gym page (the manage lock state). */
-  countAsGymPageCta?: boolean;
-  /** The `directory-setup-suggestions` flag: "Set up wrong" offers the setup fields. */
-  setupSuggestionsEnabled?: boolean;
-  /** The store badges' words, for the app link after a suggestion changed a board. */
-  storeLabels?: StoreButtonLabels | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const router = useLocaleRouter();
-  // Kept after close so the dialog doesn't empty itself while it fades out.
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-  const boardsByUuid = useMemo(() => new Map(boards.map((board) => [board.uuid, board])), [boards]);
-
-  const isKnownKey = useCallback((key: string) => key === GYM_REPORT_KEY || boardsByUuid.has(key), [boardsByUuid]);
-  const openReport = useCallback((key: string) => {
-    setActiveKey(key);
-    setOpen(true);
-  }, []);
-  const requestReport = useReportRequest({ onOpen: openReport, isKnownKey });
-
+export function GymReportProblemHost(props: ReportProps) {
+  const { t } = useTranslation('common');
+  const [Runtime, setRuntime] = useState<React.ComponentType<ReportProps> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [activeKey, setActiveKey] = useState<string | undefined>(undefined);
+  const [sequence, setSequence] = useState(0);
+  const triggerRef = useRef<HTMLElement | undefined>(undefined);
+  const importing = useRef(false);
+  const mounted = useRef(true);
   useEffect(() => {
-    const listener: ReportRequestListener = (gymUuid, key) => {
-      if (gymUuid !== gym.uuid || !isKnownKey(key)) return;
-      if (countAsGymPageCta) trackGymFunnelEvent(gymPageCtaClicked({ cta: 'report-problem', gymUuid }));
-      requestReport(key);
+    mounted.current = true;
+    const activate = (gymUuid: string, key: string, trigger?: HTMLElement) => {
+      if (gymUuid !== props.gym.uuid || importing.current) return;
+      if (trigger) triggerRef.current = trigger;
+      setActiveKey(key);
+      setSequence((previous) => previous + 1);
+      pending.delete(gymUuid);
+      if (importing.current) return;
+      importing.current = true;
+      setFailed(false);
+      void loadGymReportRuntime()
+        .then(({ default: Component }) => {
+          if (mounted.current) {
+            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+            setRuntime(() => Component);
+          }
+        })
+        .catch(() => {
+          if (mounted.current) setFailed(true);
+        })
+        .finally(() => {
+          importing.current = false;
+        });
     };
-    reportRequestListeners.add(listener);
+    listeners.add(activate);
+    const intent = pending.get(props.gym.uuid) ?? readReportReturnKey(window.location.search);
+    if (intent) activate(props.gym.uuid, intent, pendingFocus.get(props.gym.uuid));
     return () => {
-      reportRequestListeners.delete(listener);
+      mounted.current = false;
+      listeners.delete(activate);
+      pending.delete(props.gym.uuid);
+      pendingFocus.delete(props.gym.uuid);
     };
-  }, [countAsGymPageCta, gym.uuid, isKnownKey, requestReport]);
-
-  const target = useMemo((): ReportProblemTarget | null => {
-    if (activeKey === null) return null;
-    if (activeKey === GYM_REPORT_KEY) return { kind: 'gym', gym };
-    const board = boardsByUuid.get(activeKey);
-    if (!board) return null;
-    return {
-      kind: 'board',
-      // The public listing carries no creator name (the anonymous leaderboard
-      // embed shares its fields), so the routing line says "the climber who
-      // added this board".
-      board: {
-        uuid: board.uuid,
-        name: board.name,
-        ownerId: board.ownerId,
-        ownerDisplayName: null,
-        setup: board.setup,
-      },
-      gym,
-      otherBoards: boards
-        .filter((other) => other.uuid !== board.uuid)
-        .map((other) => ({ uuid: other.uuid, label: other.label })),
-    };
-  }, [activeKey, boards, boardsByUuid, gym]);
-
+  }, [props.gym.uuid]);
   return (
-    <ReportProblemDialog
-      open={open && target !== null}
-      onClose={() => setOpen(false)}
-      target={target}
-      setupSuggestionsEnabled={setupSuggestionsEnabled}
-      storeLabels={storeLabels}
-      // The page renders per request, so a refresh puts the new setup on the board's row.
-      onSetupApplied={router.refresh}
-    />
+    <>
+      {Runtime && (
+        <Runtime
+          key={sequence}
+          {...props}
+          initialKey={activeKey}
+          restoreTrigger={() => {
+            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+          }}
+        />
+      )}
+      {failed && (
+        <Button onClick={() => requestGymReport(props.gym.uuid, activeKey ?? GYM_REPORT_KEY, triggerRef.current)}>
+          {t('actions.retry')}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -147,7 +103,7 @@ export function ReportBoardButton({
     <Tooltip title={t('report.action')}>
       <IconButton
         aria-label={t('report.actionAria', { name: boardName })}
-        onClick={() => requestGymReport(gymUuid, boardUuid)}
+        onClick={(event) => requestGymReport(gymUuid, boardUuid, event.currentTarget)}
         sx={{ width: 44, height: 44, color: 'var(--neutral-500)' }}
       >
         <FlagOutlined fontSize="small" />
@@ -168,7 +124,7 @@ export function ReportGymButton({ gymUuid, variant = 'text' }: { gymUuid: string
       variant={variant}
       size={variant === 'text' ? 'small' : 'medium'}
       startIcon={<FlagOutlined sx={{ fontSize: variant === 'text' ? 16 : undefined }} />}
-      onClick={() => requestGymReport(gymUuid, GYM_REPORT_KEY)}
+      onClick={(event) => requestGymReport(gymUuid, GYM_REPORT_KEY, event.currentTarget)}
       sx={{ textTransform: 'none', minHeight: 44, ...(variant === 'text' ? { color: 'text.secondary' } : {}) }}
     >
       {t('report.action')}

@@ -156,7 +156,7 @@ const BoardAngleLayout = (await import('@/app/(site)/[board_name]/[layout_id]/[s
 const BoardListLayout = (await import('@/app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/layout'))
   .default;
 const ClimbViewPage = (
-  await import('@/app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page')
+  await import('@/app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page')
 ).default;
 const LegacyPlayPage = (
   await import('@/app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/play/[climb_uuid]/page')

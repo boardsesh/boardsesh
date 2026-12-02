@@ -11,13 +11,26 @@ import MarketingChrome from './marketing-chrome';
 import { CONSENT_PREPAINT_SCRIPT } from '@/app/lib/consent';
 import { LOCALE_HTML_LANG, type Locale } from '@/app/lib/i18n/config';
 import { classifyMarketingBrowser } from '@/app/lib/marketing-platform';
+import type { MarketingBrowser } from '@/app/lib/marketing-platform';
 import { BUILD_RELEASE } from '@/app/api/health/build-release';
 import { devEditorHostnames } from '@/app/lib/i18n/dev-editor';
 import '@/app/components/index.css';
 import styles from './marketing-document.module.css';
 
 /** This document's render inputs are public build data plus an explicit locale. */
-export default async function MarketingDocument({ children, locale }: { children: React.ReactNode; locale: Locale }) {
+export default async function MarketingDocument({
+  children,
+  locale,
+  displayFontClassName = styles.displayFonts,
+  initialBrowser = classifyMarketingBrowser(''),
+  sharedHtml = true,
+}: {
+  children: React.ReactNode;
+  locale: Locale;
+  displayFontClassName?: string;
+  initialBrowser?: MarketingBrowser;
+  sharedHtml?: boolean;
+}) {
   const DevTranslationEditor =
     process.env.NODE_ENV === 'development'
       ? (await import('@/app/components/i18n/dev-translation-editor')).default
@@ -46,7 +59,7 @@ export default async function MarketingDocument({ children, locale }: { children
       })
     : null;
   return (
-    <html className={styles.displayFonts} lang={LOCALE_HTML_LANG[locale]} data-theme="dark" suppressHydrationWarning>
+    <html className={displayFontClassName} lang={LOCALE_HTML_LANG[locale]} data-theme="dark" suppressHydrationWarning>
       <head>
         {assetOrigin ? <link rel="preconnect" href={assetOrigin} crossOrigin="anonymous" /> : null}
         <meta name="boardsesh-release" content={BUILD_RELEASE} />
@@ -59,7 +72,7 @@ export default async function MarketingDocument({ children, locale }: { children
               <MarketingRuntime>
                 {editor}
                 <CapacitorRetirementGate copy={retirementCopy}>
-                  <MarketingPreviewProvider initialBrowser={classifyMarketingBrowser('')} sharedHtml>
+                  <MarketingPreviewProvider initialBrowser={initialBrowser} sharedHtml={sharedHtml}>
                     <MarketingChrome locale={locale} developerHref={buildDocsUrl('api', locale)}>
                       {children}
                     </MarketingChrome>

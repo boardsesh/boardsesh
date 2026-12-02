@@ -12,6 +12,7 @@ import itKiosk from '@boardsesh/i18n/locales/it/kiosk.json';
 import zhKiosk from '@boardsesh/i18n/locales/zh-CN/kiosk.json';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
 const visibility = vi.hoisted(() => ({ enabled: false }));
 vi.mock('@/app/lib/boards/board-visibility.server', () => ({
   getBoardVisibilityFlags: async () => ({ 'quantum-board': visibility.enabled }),
@@ -42,7 +43,7 @@ vi.mock('@/app/lib/backend-url', () => ({
   getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com',
 }));
 
-const { generateMetadata } = await import('@/app/(site)/gym/[gym_slug]/page');
+const { generateMetadata } = await import('@/app/(public-entity)/gym/[gym_slug]/page');
 
 // The base fixture is a GEOCODED commercial gym, because that is the only kind
 // of gym this page still offers to the index. A pin-less row is a climber's home

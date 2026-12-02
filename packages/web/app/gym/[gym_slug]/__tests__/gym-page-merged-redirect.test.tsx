@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import type { Gym } from '@boardsesh/shared-schema';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
 vi.mock('@/app/lib/server-board-discovery', () => ({ getBoardDiscovery: vi.fn(async () => []) }));
 
 // Next's real `permanentRedirect` throws NEXT_REDIRECT and nothing after it
@@ -39,7 +40,7 @@ const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
 const { getLocale } = await import('@/app/lib/i18n/get-locale');
-const GymPage = (await import('@/app/(site)/gym/[gym_slug]/page')).default;
+const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 
 function mergedGym(canonicalSlug: string): Gym {
   return {
