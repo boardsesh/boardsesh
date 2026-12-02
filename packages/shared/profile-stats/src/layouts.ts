@@ -33,8 +33,10 @@ export const BOARD_TYPES: readonly BoardName[] = SUPPORTED_BOARDS;
  * partition are gated until SW-05 — so it is fetched and charted but not listed
  * here. SW-11 (#5444) gives the filter a real spray story.
  */
-// Quantum can carry profile ticks before its browse geometry has hydrated.
-export const BOARD_FILTER_TYPES: readonly BoardName[] = [...PICKER_BOARDS, 'quantum'];
+// Quantum can carry profile ticks before its browse geometry has hydrated, so it
+// is always offered. The picker list now includes it too: dedupe, or the filter
+// shows two Quantum rows that share one key and select together.
+export const BOARD_FILTER_TYPES: readonly BoardName[] = [...new Set<BoardName>([...PICKER_BOARDS, 'quantum'])];
 
 /** Stable ordering for layout series/legends across charts. */
 export const LAYOUT_ORDER = [

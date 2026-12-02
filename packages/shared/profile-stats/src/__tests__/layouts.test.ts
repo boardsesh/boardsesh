@@ -38,6 +38,10 @@ describe('BOARD_FILTER_TYPES', () => {
     expect(BOARD_FILTER_TYPES).toContain('quantum');
   });
 
+  it('lists each board once', () => {
+    expect(new Set(BOARD_FILTER_TYPES).size).toBe(BOARD_FILTER_TYPES.length);
+  });
+
   it('is a subset of what the profile fetches', () => {
     // A filter row for a board we never fetch would select an always-empty view.
     for (const boardName of BOARD_FILTER_TYPES) {
