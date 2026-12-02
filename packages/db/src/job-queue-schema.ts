@@ -728,6 +728,11 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     // Written by the playlist_climbs delete trigger (offline sync tombstones).
     { table: 'sync_deletions', privileges: ['INSERT'] },
     { table: 'board_climb_stats_history', privileges: ['SELECT', 'INSERT'] },
+    // The new-benchmarks ledger the job diffs into: new marks are inserted,
+    // cleared and relisted marks updated, never deleted
+    // (docs/data/new-benchmarks.md). Granted with the table's own migration,
+    // ahead of the job code that writes it.
+    { table: 'board_benchmark_marks', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     // The weekly history-snapshot watermark.
     { table: 'board_shared_syncs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     // The two reserved system users. ON CONFLICT (id) reads the id; no other

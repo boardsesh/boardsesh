@@ -70,3 +70,4 @@ export * from './offline-write-delivery';
 
 export * from './gym-inventory';
 export * from './directory-reports';
+export * from './benchmark-marks';
