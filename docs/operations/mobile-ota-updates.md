@@ -2191,11 +2191,17 @@ the latest Android build.
    `main`, so an unmerged fix cannot be backported.
 2. Run the **Mobile OTA Backport** workflow (`mobile-ota-backport.yml`, `workflow_dispatch`) with the
    approved `version` (e.g. `2.1.0`), the `platform` (`all`/`ios`/`android`), and the fix commit
-   SHA(s). Leave `dry_run` on for the first pass.
-3. It checks out `release/<platform>-v<version>-<shortfp>`, cherry-picks the fix, overlays the exact
-   workflow commit's dependency-light publish/source-map tooling, and commits that overlay so `eoas`
-   sees a clean tree. It then verifies the resolved fingerprint's 12-char prefix equals the anchor's
-   `<shortfp>`. A mismatch means the cherry-pick or tooling changed native inputs — it aborts,
+   SHA(s). Leave `dry_run` on for the first pass. If that binary already received newer OTAs,
+   set `source_sha` to the full SHA of its current deployed source, proven by the live bundle
+   hash and the publish receipt or source-map Debug ID. This preserves intervening fixes instead
+   of replacing them with the older embedded source. The SHA must already be on main and descend
+   from the approved anchor. Without `source_sha`, the frozen release anchor remains the baseline.
+3. It verifies the baseline's full native runtime against the approved anchor before applying any
+   fixes. An explicit source requires the anchor's full native fingerprint trailer; legacy anchors
+   without a trailer can use only their own frozen source, whose resolved full hash must match the
+   tag prefix. It then cherry-picks the fix, overlays the exact workflow commit's dependency-light
+   publish/source-map tooling, and commits that overlay so `eoas` sees a clean tree. The final tree
+   must resolve to the same full runtime as the verified baseline. A mismatch aborts,
    because an OTA would resolve a fingerprint no shipped binary has and silently never land. Anchors
    without an audited `@sentry/react-native` uploader (`7.11.0`, `8.24.0`, `8.32.0` or `8.33.0`) or its required
    dependencies also abort in the shared compatibility preflight, before publishing. Do not change that

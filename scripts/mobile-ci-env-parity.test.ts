@@ -307,18 +307,19 @@ describe('mobile CI env parity (OTA fingerprint invariant)', () => {
 
   it('resolves every explicit workflow fingerprint through expo-updates from packages/mobile', () => {
     const expectedWorkflowResolvers = [
-      { name: NATIVE_IOS, platform: 'ios' },
-      { name: NATIVE_ANDROID, platform: 'android' },
-      { name: OTA_BACKPORT, platform: '"$PLATFORM"' },
+      { name: NATIVE_IOS, platform: 'ios', count: 1 },
+      { name: NATIVE_ANDROID, platform: 'android', count: 1 },
+      // Verify the deployed baseline and the patched tree independently.
+      { name: OTA_BACKPORT, platform: '"$PLATFORM"', count: 2 },
       // The republish guard: a native build asks the OTA workflow to publish under
       // the fingerprint it just shipped, and the workflow re-resolves to confirm
       // main hasn't moved to a new native change in the meantime.
-      { name: OTA, platform: '"$PLATFORM"' },
+      { name: OTA, platform: '"$PLATFORM"', count: 7 },
     ];
-    for (const { name, platform } of expectedWorkflowResolvers) {
+    for (const { name, platform, count } of expectedWorkflowResolvers) {
       const source = readWorkflow(name);
       const resolverCalls = source.match(/vp exec expo-updates runtimeversion:resolve/g) ?? [];
-      expect(resolverCalls, `${name} must resolve each explicit fingerprint`).toHaveLength(name === OTA ? 7 : 1);
+      expect(resolverCalls, `${name} must resolve each explicit fingerprint`).toHaveLength(count);
       expect(source).toContain(
         `cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform ${platform}`,
       );
