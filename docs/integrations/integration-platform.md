@@ -3170,6 +3170,44 @@ changes:
 
 - **Turning on** (`off` to `allowlist`): the web first, then the backend.
 - **Turning off** (to `off`): the backend first, then the web.
+- **Opening** (`allowlist` to `open`): the backend first, then the web.
+- **Closing again** (`open` to `allowlist`): the web first, then the backend.
+
+The rule for the last two: the backend is the authority on who may register, and
+the web only decides who sees the console. In `open` the web skips its
+`developer-console` check (`developer-console-access.server.ts`), and the
+backend skips `requireInvitedDeveloper` and asks for a verified developer email
+instead (`withRegistration` in `partner-registration.ts`).
+
+Opening the backend first leaves a window, until the second deploy finishes,
+where the backend admits people the web still sends to a 404. No one sees that
+in the browser (the GraphQL endpoint itself is public). Opening the web first
+would show the console to everyone while the backend still answers "Developer
+apps are invite-only for now", an error the public sees. Closing runs the other
+way for the same reason: the web hides the console first, then the backend stops
+admitting.
+
+Invited developers are affected the moment the backend reads `open`. They need
+the developer email proof (`withRegistration` calls
+`hasVerifiedPartnerDeveloperEmail`), so their console operations answer
+`EMAIL_NOT_VERIFIED` until they confirm the link. Their apps keep serving
+climbers. Production had 0 completed proofs on 2026-12-02 (read-only replica
+check), so tell the existing developers before the flip.
+
+Each service reads its own variable, so there is no atomic switch. Run the
+commands one at a time and wait for each deploy to finish before the next:
+
+```sh
+railway variables --service boardsesh-backend --environment production --set PARTNER_OAUTH_MODE=open
+railway variables --service boardsesh-web --environment production --set PARTNER_OAUTH_MODE=open
+```
+
+To close, run the same two commands in the other order with
+`PARTNER_OAUTH_MODE=allowlist`. To stop quickly, use `hold` on the backend as in
+the table below: it pauses registration and also pauses every connected app's
+token and `/v1` calls. Opening needs the [Stage D
+checklist](#stage-d-checklist) done first. `DEVELOPER_DOCS_PUBLICATION` flips to
+`open` in a separate PR once both services read `open`, as described below.
 
 The public docs at `docs.boardsesh.com` use the committed
 `DEVELOPER_DOCS_PUBLICATION` value in `packages/docs/lib/publication.ts`, not a
@@ -3354,7 +3392,41 @@ a sign-in older than 30 days never counts.
 | A | `allowlist` | The owner's test app, test accounts only | 25 live, 20 new in 24 hours | Everything in "Before the first switch-on" is done | 3 days |
 | B | `allowlist` | Sequence and DivePeaks developers, their own accounts only | 25 live, 20 new in 24 hours | Stage A clean | 7 days |
 | C | `allowlist` | Real climbers | 25 live, 20 new in 24 hours | Stage B clean | Until stage D |
-| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8); the `developer-registration` flag created at 100% in PostHog (without it, `open` registration reads as paused). Not a gate: the Cloudflare flood rule, declared and held back until the zone moves to Pro; the backend's per-address and per-app limits are the launch protection, revisited after the first single-source flood | |
+| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | The [Stage D checklist](#stage-d-checklist) below | |
+
+Where production stands on 2026-12-02: stage A started on 2026-11-17 (the
+[evidence comment on #7430](https://github.com/boardsesh/boardsesh/issues/7430#issuecomment-6950404188)).
+Stages B and C are done: Sequence and DivePeaks shipped their integrations
+around 2026-11-25, real climbers connect, and partner workouts already run for
+Sequence. The owner confirmed this on 2026-12-02; no log, dashboard or issue
+comment records the day each stage began, so none is given here. Production is
+still `allowlist`.
+
+#### Stage D checklist
+
+What must be true before `PARTNER_OAUTH_MODE=open`. State on 2026-12-04:
+
+| Item | State |
+| --- | --- |
+| Independent developer email proof (single-use link, 30 minutes, one-minute resend) | Done |
+| Connection emails to climbers (decision 8) | Implemented and scheduled; 20 of 20 production notices show a delivery time on 2026-12-02 (SMTP accepted them); inbox receipt not checked. Needs `SMTP_USER` and `SMTP_PASSWORD` on the backend (`email-service.ts`) |
+| Registration pause switch, developer ban and admin suspend page | Done (#8355, #8362) |
+| Second independent agent security review | In progress; the registration hardening it asked for is merged (#8365), the rest is below |
+| Agent docs acceptance run (see [the acceptance test](#acceptance-test-an-agent-integrates-alone)) | In progress |
+| Open-mode end-to-end coverage | Done (#8354, #8368) |
+| `developer-registration` PostHog flag (#8355; it fails closed in `open`) | Owner step: create it at 100% before the flip or nobody can register |
+| Cloudflare flood rule | Declared and merged (#8353), held back until the zone is on Pro (USD 20 to 25 a month). Not a stage D gate: the backend's per-address and per-app limits are the launch protection |
+| Fixes from the 2026-12-02 security review | In progress, one PR each, listed below |
+| Tell existing developers to confirm their email proof | Owner step, before the flip |
+| Phone consent matrix and the `hold` rehearsal (stage A steps 3 and 4) | Owner step, not recorded |
+| Mode flip, backend then web ([order](#turning-it-on-and-off)) | Owner step |
+| Docs-site `DEVELOPER_DOCS_PUBLICATION` to `open` | PR #8369, merges after the mode switch |
+
+Security-review fixes: #8365 (registration hardening) is merged. Still open:
+
+- #8359: gym MCP metadata fetch, and alerts.
+- #8360: webhook delivery fairness (ships in observe mode).
+- #8363: API resource limits (ships in observe mode).
 
 Milestone 2 implements independent email proof for `open` registration. In
 `allowlist`, admission still uses the developer flag. Moving to stage D remains
@@ -3362,7 +3434,11 @@ an operator action after its launch checks; implementing the proof does not
 change the deployed mode. The earlier fallback to flag-only `open` admission
 is superseded by this proof.
 
-**Stage A.**
+**Stage A.** Started 2026-11-17 (step 1). For the phone consent matrix (step 3),
+the `hold` and `off` rehearsal (step 4), the log sample, the bearer check's p95
+and database load (step 5) and the alerts (step 6), no result is recorded in
+the repository docs: not recorded. Until the owner writes each result down,
+treat them as open owner steps. The steps were:
 
 1. Web `allowlist`, then backend `allowlist`, with the owner's test account in
    the `developer-console` flag.
@@ -3380,7 +3456,23 @@ is superseded by this proof.
 6. Set up alerts on per-app error and `429` ratios, cap hits and lock timeouts
    (gate 7).
 
-**Stage B.** It relies on the Cloudflare Worker egress limits (#7403) and the
+**Production evidence, read-only, 2026-12-02.**
+
+- Migrations: every partner migration is applied in production (newest 0353).
+- PostHog `app-workouts` is on for 100% of users (flag id 1100014). Production
+  partner workouts so far: 1 completed.
+- Baseline for gate 6, 7 days to 2026-12-02 from Railway proxy metrics:
+  `/v1/logbook/changes` 904 requests, p95 605 to 777 ms; the token endpoint 298
+  requests, p95 0.9 to 1.1 s; zero 429s and zero 5xx on partner routes.
+- Log sample for gate 7: 7 days of backend and web deploy logs searched for
+  bearer, refresh, secret and code patterns, 0 real hits. Sentry and PostHog
+  properties were not sampled.
+- Alerts (gate 7) are still open. Ratio alerts need 100 requests a minute per
+  app and traffic is about 1 a minute, so they cannot fire. Lock timeouts return
+  503 with no error log. A code PR is in progress.
+
+**Stage B.** Done (owner-reported): Sequence and DivePeaks shipped their integrations around
+2026-11-25, confirmed by the owner on 2026-12-02. It relied on the Cloudflare Worker egress limits (#7403) and the
 `/v1` concurrency routing (#7404), both in the fast-path stack: every
 Worker-hosted partner reaches us from one `CF-Connecting-IP`, and without them
 they would share one bucket. The edge flood rule for `api.boardsesh.com`
@@ -3394,17 +3486,14 @@ the two developers' user ids to the `developer-console` flag (one PostHog edit,
 nothing to deploy), send them [partner-api.md](partner-api.md), ask them
 to connect only their own accounts, and turn every question into a doc fix.
 
-**Stage C.** The caps stay at 25 live and 20 new a day. Emailing climbers when
-an app connects (decision 8) is deferred on the strength of those caps, so
-raising an app's caps is a stage D step, or an owner decision that brings
-decision 8 forward with it. When that time comes, in the app's policy row (the
-numbers here are an example):
-
-```sql
-UPDATE oauth_app_policy
-SET max_active_connections = 500, max_new_connections_per_day = 100
-WHERE client_id = '<the app''s client id>';
-```
+**Stage C.** Done (owner-reported): real climbers connect to Sequence and DivePeaks (owner,
+2026-12-02). The caps stay at 25 live and 20 new a day. Climbers are emailed
+when an app connects: `partner-connection-notices.ts` in the backend queues the
+notice and `sendPartnerConnectionEmail` sends "An app connected to your
+Boardsesh account" with a link to Settings. A global admin raises an app's caps
+on `/admin/partner-apps`, which writes an audit row. The row it changes is the
+app's policy row. Do not edit that row by hand: raw SQL skips the audit row.
+Use `/admin/partner-apps`.
 
 Caps count from the first code exchange, not the approval. A public app can
 still be filled by someone with many accounts, since anyone can run its flow to
@@ -3674,9 +3763,8 @@ identity-authority migration (BA-04):
 - Revocation lives in the database. A trigger on `user_credentials` calls
   `partner_revoke_user()` on every password write, and foreign-key cascades
   cover account deletion, so no first-party writer has to remember to call it.
-- Open registration (stage D) stays closed until BA-02 ships or registration
-  sends its own email proof, because `emailVerified` was stamped without proof
-  while verification was off.
+- Open registration (stage D) stays closed until the Stage D checklist is done,
+  because `emailVerified` was stamped without proof while verification was off.
 
 The first-party migration keeps its own flags and gates; neither gate is waived
 by the other succeeding. Two of its steps touch partner code later: BA-05's
@@ -3777,10 +3865,13 @@ The Sequence handoff builds on milestone 1. Design in
 partner-api.md. Results are read with `GET /v1/workouts/{id}`. Acceptance as
 listed there.
 
-Device gates remain: verify launch, account mismatch, cold restart after a lost
-Start response, shared-session ownership and End on supported iOS/Android
-devices. Synthetic backend and mobile tests do not replace those checks or the
-Sequence partner trial.
+Partner workouts run in production for Sequence (owner, 2026-12-02). The
+mobile `app-workouts` flag defaults to off in the code
+(`feature-flags-provider.tsx`); the rollout state is in PostHog, and no repo
+doc records it. No device matrix is recorded either: launch, account mismatch,
+cold restart after a lost Start response, shared-session ownership and End on
+supported iOS and Android devices stay open until someone records the result.
+Synthetic backend and mobile tests do not replace those checks.
 
 ### Milestone 4: webhooks
 
@@ -3797,11 +3888,11 @@ Deliver that event after reconnect and race it with token replacement: the
 client preserves the new credential set and data. Transport failures never
 cause deletion.
 
-Operator gates remain: prebuild the global feed index on a populated database,
-deploy migrations and backend workers, configure the encryption keyring, and
-verify signed delivery, retries, rotation, failure email and reconnect handling
-against an external test endpoint. Production subscriptions are not enabled by
-this implementation.
+Webhooks are live in production: subscriptions work whenever the mode is not
+`off`. Read-only evidence on 2026-12-02: 5 endpoints, 125 deliveries all time,
+and the maintenance job had 0 failures in 7 days. Operator checks with no
+recorded result: failure email and auto-disable have never been exercised, and
+key rotation has not been observed.
 
 ### Later, each on demand
 
@@ -3856,8 +3947,6 @@ bug: fix it and rerun.
 
 ## Open questions
 
-- **LEGAL.md wording** (above): Marco to approve before the first outside app
-  goes live in milestone 1.
 - **"Only me" ticks in `logbook:read`.** This design includes them and says so
   on the consent screen. The alternative is Strava's split (`read` vs
   `read_all`), which first needs privacy changes to reach the feed.
@@ -3875,9 +3964,10 @@ bug: fix it and rerun.
 - **Connection caps after stage D** were resolved on 2026-11-17: retain 25
   live and 20 new connections per rolling 24 hours. The earlier 200-new-a-day
   proposal is superseded. Global admins can change either cap per app.
-- **How a developer asks for higher caps.** There is no request form in the
-  console; global admins now change caps through an audited operation. Who handles
-  such requests once registration opens, and how fast, is open.
+- **How a developer asks for higher caps** was resolved on 2026-12-02: email
+  support@boardsesh.com with the app's client id and the number of climbers
+  expected. A global admin changes the cap on `/admin/partner-apps`, an audited
+  operation. There is still no request form in the console.
 
 ## Related docs
 
@@ -3967,6 +4057,10 @@ completion before `08:57:48.9059149Z`. Current index presence, validity or the
 migration's short duration cannot prove historical build mode or order. Retain
 the unconfirmed finding if that receipt cannot be recovered; do not recreate
 the index just to obtain a receipt.
+
+Read-only check on the replica, 2026-12-02: `logbook_changes_global_position_idx`
+on `(txid, seq)` exists and is valid. Build mode still cannot be proven, so O1
+stays unconfirmed, and it is not a stage D blocker.
 
 API error/cap and five-minute write-horizon alerts use sanitized
 error-level events through the existing Sentry transport with a 15-minute

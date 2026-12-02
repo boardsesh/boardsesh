@@ -13,11 +13,10 @@ the same API, the same scopes and the same limits.
 
 Status: v1 is implemented through milestones 2–4: developer guides and
 self-service registration, workouts and webhooks. This describes the
-implemented contract; it does not announce production activation. Availability
-and registration remain controlled by the staged rollout in
-[integration-platform.md](integration-platform.md). In allowlist mode, only
-invited developer accounts can register; open mode requires a separate email
-verification. Each app starts with the connection caps in section 1.
+implemented contract. Availability and registration are controlled by the staged
+rollout in [integration-platform.md](integration-platform.md). In `allowlist`
+mode, only invited developer accounts can register; in `open` mode any
+developer who proves their email can. Each app starts with the connection caps in section 1.
 
 The developer overview, guides, reference and changelog are implemented at
 `https://docs.boardsesh.com/en/developers`, with Markdown guides and `/llms.txt` for
@@ -58,12 +57,21 @@ Everything is HTTPS.
 
 ## 1. Registering your app
 
-Sign in at `https://www.boardsesh.com/developers/apps` with a Boardsesh
-account whose email is verified, accept the developer terms
-(`https://www.boardsesh.com/developers/terms`), and create an app. It is usable
-immediately.
-During early access the console only lets in developer accounts the Boardsesh
-team has invited; anyone else sees "App registration is invite-only for now".
+Open registration, when it is on:
+
+1. Sign in at `https://www.boardsesh.com/developers/apps` with a Boardsesh
+   account.
+2. Prove your developer email. The console emails a single-use link to your
+   account's address; it opens a page where you confirm (the link alone does not
+   verify anything). It works for 30 minutes, and you can ask for another one
+   after one minute. A verified email from sign-up does not count: the proof is
+   for the address your account has now.
+3. Accept the developer terms (`https://www.boardsesh.com/developers/terms`).
+4. Create an app. It is usable immediately.
+
+While registration is invite-only (`allowlist` mode), the console only lets in
+developer accounts the Boardsesh team has invited, and the email proof is not
+asked for. Anyone else sees "App registration is invite-only for now".
 "We couldn't check your invite" means Boardsesh could not look you up just
 then; try again in a minute.
 
@@ -129,10 +137,11 @@ the console, and reply to the email.
 Limits that apply to every app (see section 6 for request rates):
 
 - 10 apps per developer account.
-- During early access, 25 climbers connected to an app at once, and 20 new
-  connections in any 24 hours. A reconnect counts as new. The console shows both
-  numbers on each app. If your app needs more, ask the Boardsesh team; there is
-  no request form yet.
+- 25 climbers connected to an app at once, and 20 new connections in any 24
+  hours. A reconnect counts as new. The console shows both numbers on each app.
+  If your app needs more, email support@boardsesh.com with the app's client id
+  and how many climbers you expect. A Boardsesh admin changes the cap for that
+  app. There is no request form.
 - The consent screen tells climbers that Boardsesh has not reviewed your app.
   That is true of every app; it is not a warning about yours.
 - Browser-only apps work: the token, revoke and API endpoints answer CORS for
