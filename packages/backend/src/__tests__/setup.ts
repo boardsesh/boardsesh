@@ -36,6 +36,7 @@ const TABLES_TO_RESET = [
   'board_climb_holds',
   'board_climb_stats',
   'board_climb_stats_history',
+  'board_benchmark_marks',
   'board_shared_syncs',
   'board_climbs',
   'board_leds',

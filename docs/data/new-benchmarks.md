@@ -29,7 +29,7 @@ records what changed.
 | `kind`            | `official` (v1, the board's own list), `community` or `classic` (reserved).                   |
 | `first_marked_at` | When the mark was first seen. Set once and never moved.                                       |
 | `cleared_at`      | Set while the climb is off the list; NULL while it is on it.                                  |
-| `is_baseline`     | True for marks that were already there when the ledger started, or that tripped the breaker. |
+| `is_baseline`     | True for marks that were already there when the ledger started, that a guard stored as baseline, or that moved from a baseline mark. |
 
 One row per (`board_type`, `climb_uuid`, `angle`, `kind`), unique with
 `NULLS NOT DISTINCT`. A "new benchmark" is a row with `is_baseline = false` and
@@ -51,13 +51,103 @@ board and list:
   mark is gone gets `cleared_at`. A cleared row whose mark comes back has
   `cleared_at` set back to NULL and keeps its `first_marked_at`, so a dropped and
   relisted climb is never announced twice.
-- **Circuit breaker:** new marks are grouped by layout and by the UTC day they
-  are dated. A group larger than max(200, 5% of the layout's current marks) is
-  stored as baseline and logged as a warning. It exists for churn that is not a
-  real release: a Kilter alias merge, a MoonBoard re-import. The largest real
-  release seen so far, MoonBoard's 157 marks in the week of 2026-11-30, passes.
+- **Alias moves:** when a dedup pass merges a climb into another
+  (`board_climb_aliases`), its benchmark moves with it: the canonical climb
+  gains a mark and the alias source loses one. A new mark on a canonical climb
+  whose alias source has a ledger row at the same angle (cleared or not, uuids
+  compared case-insensitively) is a move, not a new benchmark. The new row
+  takes the source row's `first_marked_at` and `is_baseline`; the source row is
+  cleared as usual. Moves never count toward the guards below.
+
+Three guards then store new marks as baseline instead of new, each logged as a
+`benchmark breaker tripped` warning. They run in this order, each over the
+marks the earlier ones left new:
+
+1. **Churn:** only marks tied together by `board_climb_aliases` count. An add is
+   alias-linked when its climb is the canonical of an alias whose source lost a
+   mark this run (at another angle; at the same angle it is a move). A clear is
+   alias-linked when its climb is such a source. A layout whose linked adds and
+   linked clears in one later run are both above 20 and within 10% of each
+   other stores the linked adds as baseline: a dedup pass that shuffled marks
+   between merged climbs, not a release. Unlinked adds and clears never count,
+   so a real batch that lands beside an unrelated clear-out stays new.
+2. **Layout breaker:** new marks grouped by layout and by the UTC day they are
+   dated. A group larger than max(200, 5% of the layout's current marks) is
+   baseline.
+3. **Board breaker:** the same limit over the whole board, per UTC day: when the
+   new marks across all of a board's layouts are more than max(200, 5% of the
+   board's current marks), that day's new marks on the board are baseline. It
+   catches churn spread thin over many layouts, each under its own limit.
+
+The breakers exist for churn that is not a real release: a Kilter alias merge, a
+MoonBoard re-import.
+
+**MoonBoard marks are dated when our importer first sees them, not when Moon
+published them.** A catalog importer that has not run for a while therefore
+lands everything it missed as one batch. The 2026-12-02 batch (157 marks, at
+most 58 on one layout, including all 57 MoonBoard 2016 @25° benchmarks, on a
+board of about 3,070 marks) was confirmed as real on 2026-12-02 and comes out
+as new, dated 2026-12-02. It passes every guard, also beside a clear-out of the
+same size; a planner test pins that shape.
 
 Running the diff again on the ledger it produced plans nothing.
+
+## The nightly job: `refreshBenchmarkMarks`
+
+`packages/db/src/jobs/benchmark-marks.ts`, the last step of the nightly
+`refresh-recommendations` batch family (after the weekly history catch-up, so a
+seeded first run sees this week's MoonBoard snapshot).
+
+- **Boards:** every board type with a real benchmark today or an uncleared
+  ledger row, minus `spray` (a spray wall has no official list). Production has
+  marks on Kilter, Tension, MoonBoard, Decoy, Grasshopper and So iLL. A new
+  board type joins on its own, with a baseline first run.
+- **Current marks:** `board_climb_stats` filtered by `realBenchmarkCondition`,
+  read through `board_climb_stats_real_benchmark_idx`, LEFT joined to
+  `board_climbs` for the layout. A stats row whose climb has not arrived yet is
+  still a mark, so it joins the baseline instead of turning up as new later.
+- **Ledger and aliases:** the ledger read LEFT joins `board_climbs` for each
+  row's layout, so the churn guard can count clears per layout. On a later run
+  the climbs that gained a mark are looked up in `board_climb_aliases` by
+  `canonical_uuid` (`board_climb_aliases_canonical_idx`, 500 a statement); a
+  night with no new marks reads no aliases.
+- **One transaction per board.** The ledger read, the alias read, the plan and
+  the batched writes (500 rows a statement) run in one `transact` call. A run cut off half
+  way through a first run leaves no partial baseline that would make the rest
+  of the board look new the next night.
+- **Log lines:** one per board (`current, new, moved, baseline, cleared,
+  relisted`), plus a `benchmark breaker tripped` warning per guard that fired,
+  naming the guard.
+
+### Seeding Tension and MoonBoard from history
+
+Kilter stays a plain baseline: its Verified list took over the column around
+2026-11-09, so history would date all 5,000 marks as new. Tension and MoonBoard
+(`HISTORY_SEEDED_BENCHMARK_BOARDS`) have history worth reading, so their first
+run dates each current mark from `board_climb_stats_history`
+(`benchmarkSeedsFromHistory`):
+
+| The mark's earliest real-benchmark history row      | Stored as                                     |
+| --------------------------------------------------- | --------------------------------------------- |
+| In the board's first snapshot (within one day of it) | baseline, dated at that snapshot              |
+| In a later snapshot                                  | new, dated at that snapshot                   |
+| None: the mark is in no snapshot yet                 | new, dated at the run                         |
+| No history rows at all for the board's marks         | the whole board is a plain baseline           |
+
+The third row is Tension's release in the week of 2026-11-30: 9 marks on TB2
+Spray (layout 11) after the 2026-11-25 snapshot. The first run must list them
+as new; that is the launch acceptance check. MoonBoard history starts in July
+2026 (2,888 marks in its first snapshot, all baseline), then +44 in September
+and +157 in the week of 2026-11-30, which are dated.
+
+"Real" again means `realBenchmarkCondition`: a mark whose history rows are all
+NaN has no real row. The board's first snapshot is the earliest history row of
+any currently marked climb. Benchmarks are old, popular climbs, so in practice
+that is the board's first snapshot, and the read stays on the marked
+climb-angles: it matches 500 marked (climb, angle) pairs at a time on both
+columns through `board_climb_stats_history_lookup_idx` (board_type, climb_uuid,
+angle), once, on the board's first run. It never reads a marked climb's other
+angles or the board's whole history. Later runs do not read history at all.
 
 ## Production rollout
 
