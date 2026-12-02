@@ -307,3 +307,43 @@ button[data-search-full] {
     font-size: 1.1875rem;
   }
 }
+
+/* ---------- API reference ---------- */
+/* Sidebar operations: a method badge then the short name, instead of "(GET /v1/me)". */
+.boardsesh-method {
+  flex-shrink: 0;
+  min-width: 3.25rem;
+  font-family: var(--doc-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.boardsesh-method[data-method='GET'] {
+  color: var(--color-green-600);
+}
+.boardsesh-method[data-method='POST'] {
+  color: var(--color-blue-600);
+}
+.boardsesh-method[data-method='PUT'],
+.boardsesh-method[data-method='PATCH'] {
+  color: var(--color-orange-600);
+}
+.boardsesh-method[data-method='DELETE'] {
+  color: var(--color-red-600);
+}
+.dark .boardsesh-method[data-method='GET'] {
+  color: var(--color-green-400);
+}
+.dark .boardsesh-method[data-method='POST'] {
+  color: var(--color-blue-400);
+}
+.dark .boardsesh-method:is([data-method='PUT'], [data-method='PATCH']) {
+  color: var(--color-orange-400);
+}
+.dark .boardsesh-method[data-method='DELETE'] {
+  color: var(--color-red-400);
+}
+#nd-page > h1 + p code {
+  font-family: var(--doc-mono);
+  font-size: 0.86em;
+}

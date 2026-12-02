@@ -53,7 +53,7 @@ for (const [id, document] of Object.entries(documents)) {
         for (const lang of DOCS_LANGUAGES) {
           const suffix = lang === 'en' ? '' : `.${lang}`;
           const path = file.path.replace(/\.mdx$/, `${suffix}.mdx`);
-          const content = `${banner}\n\nimport { APIPage } from '@/components/api-page';\n\n## ${operation.method.toUpperCase()} \`${operation.path}\` [#operation]\n\n<APIPage document="${id as ApiDocumentId}" operations={${JSON.stringify(operations)}} />\n\n[${documents[id as ApiDocumentId].info.title}](/${lang}/api/${id})\n`;
+          const content = `${banner}\n\nimport { APIPage } from '@/components/api-page';\n\n<APIPage document="${id as ApiDocumentId}" operations={${JSON.stringify(operations)}} />\n\n[${documents[id as ApiDocumentId].info.title}](/${lang}/api/${id})\n`;
           translated.push({ path, content });
         }
       }

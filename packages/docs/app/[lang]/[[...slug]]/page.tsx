@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { DocsPage, DocsBody, DocsTitle, DocsDescription } from 'fumadocs-ui/page';
 import { isPagePublished } from '../../../lib/publication';
@@ -6,6 +7,12 @@ import { source } from '../../../lib/source';
 import { getMDXComponents } from '../../../mdx-components';
 
 export const dynamicParams = false;
+
+/** Descriptions are plain frontmatter text; show `identifiers` as code, not as backticks. */
+function inlineCode(text: string | undefined): ReactNode {
+  if (!text) return text;
+  return text.split(/`([^`]+)`/).map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
+}
 export function generateStaticParams() {
   return source.generateParams().filter((page) => isPagePublished(page.slug ?? []));
 }
@@ -15,9 +22,9 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
   if (!page) notFound();
   const MDX = page.data.body;
   return (
-    <DocsPage toc={page.data.toc}>
+    <DocsPage toc={page.data.toc} full={page.data.full}>
       <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription>{page.data.description}</DocsDescription>
+      <DocsDescription>{inlineCode(page.data.description)}</DocsDescription>
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>

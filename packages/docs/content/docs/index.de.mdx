@@ -3,12 +3,18 @@ title: "Boardsesh-Dokumentation"
 description: "Hilfe für deine nächste Board-Session."
 ---
 
+<HomeSearch label={"Anleitungen, Fragen und API durchsuchen"} />
+
+<InstallLinks placement={"help"} iosLabel={"Laden im App Store"} androidLabel={"Jetzt bei Google Play"} />
+
 ## Hilfe [#help]
 
-Finde Hilfe für deine Klettersessions.
+<GuideCards guides={[{"href": "/de/help/board-and-bluetooth", "title": "Bring einen Boulder an dein Board", "body": "Bring einen Boulder an die Wand, steuere das Board und reparier eines, das sich nicht verbindet.", "shot": "drive-timed"}, {"href": "/de/help/finding-climbs", "title": "Boulder finden, spielen und speichern", "body": "Wisch durch Listen, filtere nach Grad oder Griff und bau Playlists.", "shot": "discover"}, {"href": "/de/help/sessions", "title": "Mit deiner Crew klettern", "body": "Starte eine Session und lad deine Crew per QR-Code ein.", "shot": "live-sessions"}, {"href": "/de/help/logbook", "title": "Dein Routenbuch und Beta-Videos", "body": "Trag Begehungen ein, ändere sie und häng Beta-Videos an.", "shot": "logbook"}, {"href": "/de/help/spray-walls", "title": "Richte deine Spraywall ein", "body": "Fotografier deine Spraywall und korrigier die Griffe, die Boardsesh findet.", "shot": "spray-editor-select"}]} faq={{"href": "/de/faq", "title": "Was Kletterer*innen zuerst fragen", "questions": [{"href": "/de/faq#operator", "title": "Wer betreibt Boardsesh?"}, {"href": "/de/faq#funding", "title": "Wie kann es kostenlos sein?"}, {"href": "/de/faq#compatibility", "title": "Kann ich es mit Kilter, Tension oder MoonBoard nutzen?"}, {"href": "/de/faq#import", "title": "Kann ich meine Kilter- oder Tension-Historie mitnehmen?"}]}} />
 
-[Boardsesh](https://www.boardsesh.com)
+## Entwickler*innen [#developers]
 
-- [Hilfe](/de/help)
-- [Häufige Fragen](/de/faq)
-- [API-Referenz](/de/api)
+<LinkCards items={[{"href": "/de/developers", "title": "Verbinde eine App mit dem Routenbuch einer Kletterer*in", "body": "Lass einen Trainingsplaner, ein Routenbuch oder dein eigenes Skript die Boardsesh-Einträge einer Kletterer*in lesen, sobald sie zugestimmt hat. Sie kann die Verbindung jederzeit trennen."}, {"href": "/de/developers/auth", "title": "Verbinde ein Kletterkonto mit OAuth", "body": "Registriere eine App, autorisiere mit PKCE und speichere erneuerte Zugangsdaten sicher."}, {"href": "/de/developers/sync", "title": "Halte das ganze Logbuch synchron", "body": "Lade einen vollständigen Snapshot, speichere Änderungen und Cursor zusammen und erhole dich sicher von Ablauf."}, {"href": "/de/developers/errors", "title": "Behandle API-Fehler und Grenzen", "body": "Erkenne, wann du erneuern, das Logbuch neu laden, warten oder neu verbinden musst."}]} />
+
+## API-Referenz [#api]
+
+<LinkCards items={[{"href": "/de/api/rest", "title": "Öffentliche REST-Referenz", "body": "Nutze /api/v1/ für öffentliche Boulder, Grade, Board-Konfigurationen und Slugs. Diese Leserouten verwenden keine Anmelde-Cookies, registrieren niemanden und ändern keine Profile."}, {"href": "/de/api/partner", "title": "Boardsesh-API-Referenz für Apps", "body": "Erkunde die REST-API mit Scopes und lade ihren OpenAPI-3.1-Vertrag herunter."}, {"href": "/de/api/graphql", "title": "Internes GraphQL-Schema", "body": "GraphQL und Sitzungsprotokolle betreiben die Boardsesh-Apps. Das sind interne Schnittstellen, keine unterstützte API für das Backend einer anderen App. Forks betreiben ihren eigenen Dienst. Siehe die Referenz und die Regeln zum gehosteten Dienst."}]} />
