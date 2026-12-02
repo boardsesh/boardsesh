@@ -224,6 +224,7 @@
     "sending": "Enviando…",
     "sent": "Revisa tu bandeja de entrada. El enlace caduca en 30 minutos.",
     "failed": "No se pudo enviar el correo. Espera un minuto y vuelve a intentarlo.",
+    "registrationPaused": "El registro de nuevos desarrolladores está en pausa por ahora, así que no se puede enviar el correo de confirmación. Vuelve a intentarlo más tarde.",
     "confirmDescription": "Confirma solo si solicitaste este correo para la cuenta con la que has iniciado sesión.",
     "signInHelp": "Inicia sesión en otra pestaña y vuelve aquí. Usa la cuenta que solicitó este correo.",
     "signIn": "Iniciar sesión",

@@ -42,7 +42,7 @@ export default function DeveloperEmailPanel() {
       setSent(true);
     } catch (error) {
       const problem = classifyConsoleError(error);
-      if (problem.kind === 'registration-paused') setFailure(t('errors.registrationPaused'));
+      if (problem.kind === 'registration-paused') setFailure(t('emailVerification.registrationPaused'));
       else if (problem.kind === 'banned') setFailure(t('states.banned.body', { email: SUPPORT_EMAIL }));
       else setFailure(t('emailVerification.failed'));
     } finally {

@@ -224,6 +224,7 @@
     "sending": "Invio…",
     "sent": "Controlla la posta. Il link scade tra 30 minuti.",
     "failed": "Impossibile inviare l’email. Aspetta un minuto e riprova.",
+    "registrationPaused": "La registrazione di nuovi sviluppatori è in pausa per ora, quindi non è possibile inviare l'email di conferma. Riprova più tardi.",
     "confirmDescription": "Conferma solo se hai richiesto questa email per l’account con cui hai effettuato l’accesso.",
     "signInHelp": "Accedi in una nuova scheda, poi torna qui. Usa l’account che ha richiesto questa email.",
     "signIn": "Accedi",

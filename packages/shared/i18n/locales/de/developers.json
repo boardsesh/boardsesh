@@ -224,6 +224,7 @@
     "sending": "Wird gesendet…",
     "sent": "Schau in dein Postfach. Der Link läuft in 30 Minuten ab.",
     "failed": "Die E-Mail konnte nicht gesendet werden. Warte eine Minute und versuche es erneut.",
+    "registrationPaused": "Neue Entwickler-Anmeldungen sind vorerst pausiert, deshalb kann die Bestätigungs-E-Mail nicht gesendet werden. Versuch es später noch mal.",
     "confirmDescription": "Bestätige nur, wenn du diese E-Mail für das angemeldete Konto angefordert hast.",
     "signInHelp": "Melde dich in einem neuen Tab an und kehre hierher zurück. Nutze das Konto, das diese E-Mail angefordert hat.",
     "signIn": "Anmelden",

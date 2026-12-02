@@ -224,6 +224,7 @@
     "sending": "Sending…",
     "sent": "Check your inbox. The link expires in 30 minutes.",
     "failed": "The email could not be sent. Wait one minute, then try again.",
+    "registrationPaused": "New developer sign-up is paused for now, so the confirmation email can't be sent. Try again later.",
     "confirmDescription": "Confirm only if you requested a developer email for this signed-in account.",
     "signInHelp": "Sign in in a new tab, then return here. Use the same account that requested this email.",
     "signIn": "Sign in",
