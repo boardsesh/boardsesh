@@ -10,12 +10,14 @@
  * first run is all-or-nothing: a run cut off half way must never leave a
  * partial baseline that makes the rest of the board look new the next night.
  */
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { boardBenchmarkMarks, type BenchmarkMarkKind } from '../schema/app/benchmark-marks';
-import { boardClimbs, boardClimbStats, boardClimbStatsHistory } from '../schema/boards/unified';
+import { boardClimbAliases, boardClimbs, boardClimbStats, boardClimbStatsHistory } from '../schema/boards/unified';
 import { realBenchmarkCondition } from '../queries/climbs/benchmark';
 import {
+  benchmarkMarkKey,
   planBenchmarkMarkDiff,
+  type BenchmarkClimbAlias,
   type BenchmarkMarkBreakerTrip,
   type CurrentBenchmarkMark,
 } from '../queries/benchmark-marks/plan-diff';
@@ -35,7 +37,7 @@ const EXCLUDED_BOARD_TYPES = ['spray'];
  */
 export const HISTORY_SEEDED_BENCHMARK_BOARDS: readonly string[] = ['tension', 'moonboard'];
 
-/** Climb uuids per history lookup, and rows per ledger write statement. */
+/** (climb, angle) pairs per history lookup, uuids per alias lookup, and rows per ledger write statement. */
 const BATCH_SIZE = 500;
 
 export type BenchmarkMarksBoardResult = {
@@ -43,8 +45,10 @@ export type BenchmarkMarksBoardResult = {
   firstRun: boolean;
   current: number;
   inserted: number;
-  /** Inserted rows that are not baseline: the board's new benchmarks this run. */
+  /** Inserted rows that are not baseline or a move: the board's new benchmarks this run. */
   newMarks: number;
+  /** Inserted rows that moved from an alias source and kept its date. */
+  moves: number;
   cleared: number;
   relisted: number;
   breakerTrips: BenchmarkMarkBreakerTrip[];
@@ -106,9 +110,10 @@ async function readCurrentMarks(db: JobDatabase, boardType: string): Promise<Cur
 
 /**
  * The history summaries for today's marks on one board, read only on a seeded
- * board's first run. Batched by climb uuid through
- * `board_climb_stats_history_lookup_idx` (board_type, climb_uuid, angle), so it
- * reads the marked climbs' rows and never scans the board's whole history.
+ * board's first run. Batched by marked (climb, angle) pair and matched on both
+ * columns, through `board_climb_stats_history_lookup_idx` (board_type,
+ * climb_uuid, angle), so it reads the marked angles' rows only: never a marked
+ * climb's other angles, never the board's whole history.
  * Real-benchmark means `realBenchmarkCondition`: history holds NaN rows.
  */
 async function readHistorySummaries(
@@ -117,19 +122,15 @@ async function readHistorySummaries(
   current: readonly CurrentBenchmarkMark[],
   signal: AbortSignal,
 ): Promise<BenchmarkHistorySummary[]> {
-  const anglesByClimb = new Map<string, Set<number>>();
-  for (const mark of current) {
-    if (mark.angle === null) continue;
-    const angles = anglesByClimb.get(mark.climbUuid) ?? new Set<number>();
-    angles.add(mark.angle);
-    anglesByClimb.set(mark.climbUuid, angles);
+  const pairsByKey = new Map<string, { climbUuid: string; angle: number }>();
+  for (const { climbUuid, angle } of current) {
+    if (angle !== null) pairsByKey.set(benchmarkMarkKey({ climbUuid, angle }), { climbUuid, angle });
   }
-  const climbUuids = [...anglesByClimb.keys()];
+  const pairs = [...pairsByKey.values()];
   const summaries: BenchmarkHistorySummary[] = [];
-  for (let start = 0; start < climbUuids.length; start += BATCH_SIZE) {
+  for (let start = 0; start < pairs.length; start += BATCH_SIZE) {
     signal.throwIfAborted();
-    const batch = climbUuids.slice(start, start + BATCH_SIZE);
-    const batchAngles = [...new Set(batch.flatMap((climbUuid) => [...(anglesByClimb.get(climbUuid) ?? [])]))];
+    const batch = pairs.slice(start, start + BATCH_SIZE);
     // created_at is a timestamp without time zone written in UTC; epoch
     // seconds read it as UTC whatever the session's zone.
     const rows = await db
@@ -147,13 +148,15 @@ async function readHistorySummaries(
       .where(
         and(
           eq(boardClimbStatsHistory.boardType, boardType),
-          inArray(boardClimbStatsHistory.climbUuid, batch),
-          inArray(boardClimbStatsHistory.angle, batchAngles),
+          or(
+            ...batch.map(({ climbUuid, angle }) =>
+              and(eq(boardClimbStatsHistory.climbUuid, climbUuid), eq(boardClimbStatsHistory.angle, angle)),
+            ),
+          ),
         ),
       )
       .groupBy(boardClimbStatsHistory.climbUuid, boardClimbStatsHistory.angle);
     for (const row of rows) {
-      if (!anglesByClimb.get(row.climbUuid)?.has(row.angle)) continue;
       summaries.push({
         climbUuid: row.climbUuid,
         angle: row.angle,
@@ -163,6 +166,32 @@ async function readHistorySummaries(
     }
   }
   return summaries;
+}
+
+/**
+ * The alias rows pointing at `canonicalUuids` on one board, batched through
+ * `board_climb_aliases_canonical_idx`. Only climbs that gained a mark this run
+ * are asked about, so a quiet night reads nothing.
+ */
+async function readAliasesTo(
+  db: JobDatabase,
+  boardType: string,
+  canonicalUuids: readonly string[],
+): Promise<BenchmarkClimbAlias[]> {
+  const aliases: BenchmarkClimbAlias[] = [];
+  for (let start = 0; start < canonicalUuids.length; start += BATCH_SIZE) {
+    const rows = await db
+      .select({ aliasUuid: boardClimbAliases.aliasUuid, canonicalUuid: boardClimbAliases.canonicalUuid })
+      .from(boardClimbAliases)
+      .where(
+        and(
+          eq(boardClimbAliases.boardType, boardType),
+          inArray(boardClimbAliases.canonicalUuid, canonicalUuids.slice(start, start + BATCH_SIZE)),
+        ),
+      );
+    aliases.push(...rows);
+  }
+  return aliases;
 }
 
 async function boardHasLedgerRows(db: JobDatabase, boardType: string): Promise<boolean> {
@@ -189,18 +218,34 @@ async function diffBoard(
   signal.throwIfAborted();
 
   const plan = await transact(async (transaction) => {
+    // The climb's layout lets the churn guard count clears per layout. A LEFT
+    // join: a cleared mark's climb may be gone.
     const ledger = await transaction
       .select({
         id: boardBenchmarkMarks.id,
         climbUuid: boardBenchmarkMarks.climbUuid,
         angle: boardBenchmarkMarks.angle,
+        layoutId: boardClimbs.layoutId,
         firstMarkedAt: boardBenchmarkMarks.firstMarkedAt,
         clearedAt: boardBenchmarkMarks.clearedAt,
         isBaseline: boardBenchmarkMarks.isBaseline,
       })
       .from(boardBenchmarkMarks)
+      .leftJoin(
+        boardClimbs,
+        and(
+          eq(boardClimbs.uuid, boardBenchmarkMarks.climbUuid),
+          eq(boardClimbs.boardType, boardBenchmarkMarks.boardType),
+        ),
+      )
       .where(and(eq(boardBenchmarkMarks.boardType, boardType), eq(boardBenchmarkMarks.kind, OFFICIAL)));
-    const diff = planBenchmarkMarkDiff({ current, ledger, now, seeds });
+    const ledgerKeys = new Set(ledger.map(benchmarkMarkKey));
+    const gainedClimbs =
+      ledger.length === 0
+        ? []
+        : [...new Set(current.filter((mark) => !ledgerKeys.has(benchmarkMarkKey(mark))).map((mark) => mark.climbUuid))];
+    const aliases = await readAliasesTo(transaction, boardType, gainedClimbs);
+    const diff = planBenchmarkMarkDiff({ current, ledger, now, seeds, aliases });
 
     for (let start = 0; start < diff.inserts.length; start += BATCH_SIZE) {
       await transaction
@@ -234,22 +279,34 @@ async function diffBoard(
   });
 
   for (const trip of plan.breakerTrips) {
-    log.warn(
-      `[recs]   benchmarks ${boardType} layout ${trip.layoutId ?? 'unknown'}: ${trip.count} new marks dated ${trip.day} exceed the breaker (${trip.threshold}); stored as baseline`,
-      { title: 'benchmark breaker tripped' },
-    );
+    log.warn(`[recs]   benchmarks ${boardType} ${describeBreakerTrip(trip)}; stored as baseline`, {
+      title: 'benchmark breaker tripped',
+    });
   }
 
+  const moved = new Set(plan.moves);
   return {
     board: boardType,
     firstRun: plan.firstRun,
     current: current.length,
     inserted: plan.inserts.length,
-    newMarks: plan.inserts.filter((insert) => !insert.isBaseline).length,
+    newMarks: plan.inserts.filter((insert) => !insert.isBaseline && !moved.has(insert)).length,
+    moves: plan.moves.length,
     cleared: plan.clearIds.length,
     relisted: plan.relistIds.length,
     breakerTrips: plan.breakerTrips,
   };
+}
+
+function describeBreakerTrip(trip: BenchmarkMarkBreakerTrip): string {
+  switch (trip.reason) {
+    case 'layout':
+      return `layout ${trip.layoutId ?? 'unknown'}: ${trip.count} new marks dated ${trip.day} exceed the layout breaker (${trip.threshold})`;
+    case 'board':
+      return `all layouts: ${trip.count} new marks dated ${trip.day} exceed the board breaker (${trip.threshold})`;
+    case 'churn':
+      return `layout ${trip.layoutId ?? 'unknown'}: ${trip.count} alias-linked new marks against ${trip.clears} cleared on ${trip.day} look like a re-import`;
+  }
 }
 
 /** Diff every board's official benchmarks into `board_benchmark_marks`. */
@@ -267,7 +324,7 @@ export async function refreshBenchmarkMarks(
     const result = await diffBoard(options, boardType, historySeededBoards);
     results.push(result);
     log.info(
-      `[recs]   benchmarks ${boardType} → ${result.current} current, ${result.firstRun ? 'first run, ' : ''}${result.newMarks} new, ${result.inserted - result.newMarks} baseline, ${result.cleared} cleared, ${result.relisted} relisted`,
+      `[recs]   benchmarks ${boardType} → ${result.current} current, ${result.firstRun ? 'first run, ' : ''}${result.newMarks} new, ${result.moves} moved, ${result.inserted - result.newMarks - result.moves} baseline, ${result.cleared} cleared, ${result.relisted} relisted`,
     );
   }
   return results;
