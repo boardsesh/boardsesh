@@ -41,6 +41,11 @@ export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
   // Which board account a Boardsesh user is. Written by the backend and the
   // sync workers; the web only reads it (sitemap, profile).
   'user_board_mappings',
+  // Once-off MoonBoard import requests. Written by the backend and the import
+  // worker; the web never touches it. Its completion trigger deletes a row of
+  // aurora_credentials as the trigger's owner, so a web write here would reach
+  // a table the web may only read.
+  'moonboard_import_jobs',
   ...BACKEND_ONLY_PARTNER_TABLES,
 ]);
 export function protectedIdentityTable(name: string): boolean {
