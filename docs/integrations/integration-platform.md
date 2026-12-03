@@ -3258,6 +3258,11 @@ above, set publication in a separate reviewed PR using this mapping:
 - Neither service `off`, with either `allowlist` or `hold`: `invitation`.
 - Both services `open`: `open`.
 
+The `open` flip PR (`docs/developer-docs-open-publication`) exists as a draft. It
+stays a draft and merges only after production web and backend both run
+`PARTNER_OAUTH_MODE=open`. Rolling back to `allowlist` means a matching
+`invitation` PR.
+
 `invitation` builds the guides with `noindex, follow` and excludes them from the
 sitemap. `unavailable` leaves the guides out of the static export. The same gate
 also omits their agent files after slice 6 (#8306) adds them. After a shutdown,

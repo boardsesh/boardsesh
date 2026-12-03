@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in, verify your developer email and accept the developer terms to create an app in the console. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
+<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in to Boardsesh, send the confirmation email from the developer console, open the link and confirm, accept the developer terms, then register your app. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
 
 ## What an app can do [#capabilities]
 
@@ -77,7 +77,7 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 - limit runs from 1 to 200 and defaults to 100. A page can be empty and still have hasMore: true.
 - Changes are kept for 90 days. An older cursor answers 410 cursor_expired; start a full download without a cursor.
 - A request body over 64 KB answers 413.
-- Early access: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours.
+- Limits: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours. For higher limits, email support@boardsesh.com with the app’s client ID.
 - New apps: {APP_REGISTRATIONS_PER_WINDOW} per developer account in any {APP_REGISTRATION_WINDOW_DAYS} days, deleted apps included.
 - Every response carries Boardsesh-Request-Id and RateLimit headers. A 429 carries Retry-After in seconds.
 

@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi, verifica la tua email sviluppatore e accetta i termini per creare un’app nella console. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
+<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi a Boardsesh, invia l’email di conferma dalla console per sviluppatori, apri il link e conferma, accetta i termini per sviluppatori, poi registra la tua app. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
 
 ## Cosa può fare un'app [#capabilities]
 
@@ -77,7 +77,7 @@ Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni ris
 - limit va da 1 a 200 e vale 100 per default. Una pagina può essere vuota e avere comunque hasMore: true.
 - I cambiamenti restano per 90 giorni. Un cursore più vecchio risponde 410 cursor_expired; avvia un download completo senza cursore.
 - Un corpo della richiesta oltre 64 KB risponde 413.
-- Accesso anticipato: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore.
+- Limiti: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore. Per limiti più alti, scrivi a support@boardsesh.com con il client ID della tua app.
 - Nuove app: {APP_REGISTRATIONS_PER_WINDOW} per account sviluppatore in {APP_REGISTRATION_WINDOW_DAYS} giorni, app eliminate incluse.
 - Ogni risposta porta Boardsesh-Request-Id e gli header RateLimit. Un 429 porta Retry-After in secondi.
 
