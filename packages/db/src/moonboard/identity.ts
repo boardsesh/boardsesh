@@ -12,6 +12,22 @@ export const HOLDSETUP_TO_LAYOUT: Readonly<Record<number, number>> = {
   23: 1,
 };
 
+/**
+ * MoonBoard configuration ids per hold setup and the angle each one stands
+ * for, as the MoonBoard catalogue spells them on every problem's
+ * `configurations` (`apiId` 2 is "25°" everywhere; 1 and 3 are "40°", on
+ * different boards). A list item names its angle only through this pair.
+ */
+export const SETUP_CONFIGURATION_ANGLES: Readonly<Record<number, Readonly<Record<number, number>>>> = {
+  1: { 2: 25, 3: 40 }, // MoonBoard 2016
+  15: { 1: 40, 2: 25 }, // MoonBoard Masters 2017
+  17: { 1: 40, 2: 25 }, // MoonBoard Masters 2019
+  19: { 1: 40 }, // Mini MoonBoard 2020
+  21: { 2: 25, 3: 40 }, // MoonBoard 2024
+  22: { 1: 40 }, // Mini MoonBoard 2025
+  23: { 3: 40 }, // MoonBoard 2010
+};
+
 export function catalogClimbUuid(problem: { id: number }): string {
   return uuidv5(`moonboard:${problem.id}`, uuidv5.DNS);
 }

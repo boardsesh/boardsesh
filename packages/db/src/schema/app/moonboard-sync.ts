@@ -62,5 +62,48 @@ export const moonboardLogbookEntries = pgTable(
   ],
 );
 
+/**
+ * One row per MoonBoard list the import turned into a playlist. No playlist FK:
+ * the receipt outlives a playlist the climber deletes, so a later run never
+ * brings it back. The favourites list has no row; its items become favourites.
+ */
+export const moonboardListReceipts = pgTable(
+  'moonboard_list_receipts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    listId: text('list_id').notNull(),
+    playlistUuid: text('playlist_uuid').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.accountId, table.listId] })],
+);
+
+/**
+ * One row per MoonBoard list item the import matched to a climb, whether it
+ * added a favourite or playlist climb or found one already there. No FK to
+ * either: a heart or playlist climb the climber removes stays removed.
+ * Unmatched items get no row, so a later run can still match them.
+ */
+export const moonboardListItemReceipts = pgTable(
+  'moonboard_list_item_receipts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    listItemId: text('list_item_id').notNull(),
+    listId: text('list_id').notNull(),
+    climbUuid: text('climb_uuid').notNull(),
+    angle: integer('angle').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.accountId, table.listItemId] })],
+);
+
 export type MoonBoardImportJob = typeof moonboardImportJobs.$inferSelect;
 export type MoonBoardLogbookEntry = typeof moonboardLogbookEntries.$inferSelect;
+export type MoonBoardListReceipt = typeof moonboardListReceipts.$inferSelect;
+export type MoonBoardListItemReceipt = typeof moonboardListItemReceipts.$inferSelect;
