@@ -369,12 +369,12 @@
         "partialBody": "部分 MoonBoard 数据可能尚未导入。可以放心重新导入同一文件，以补齐缺失内容。"
       },
       "logbookImport": {
-        "title": "把你的 MoonBoard 攀爬记录搬过来",
-        "intro": "你在 MoonBoard 上的完攀、难度和备注，复制到你的 Boardsesh 攀爬记录。",
+        "title": "把你的 MoonBoard 攀爬记录、收藏和清单搬过来",
+        "intro": "你的完攀、难度和备注会进入 Boardsesh 攀爬记录。收藏仍是收藏，清单会变成线路集。",
         "points": {
-          "login": "用你的 MoonBoard 账号登录，我们才能复制你的攀爬记录。账号信息加密保存，不作他用。",
-          "once": "我们只复制一次。可能需要一段时间，完成后你的线路会出现在攀爬记录里。",
-          "unlink": "随时可以在“设置 › 已连接应用”中取消关联。已复制的线路会保留。"
+          "login": "用你的 MoonBoard 账号登录，我们才能复制你的攀爬记录、收藏和清单。账号信息加密保存，不作他用。",
+          "once": "我们只复制一次。可能需要一段时间，完成后所有内容都会出现在 Boardsesh 中。",
+          "unlink": "随时可以在“设置 › 已连接应用”中取消关联。已复制的内容会保留。"
         },
         "fields": {
           "username": "MoonBoard 邮箱或用户名",
@@ -391,26 +391,26 @@
         "retry": "重试",
         "ready": {
           "title": "MoonBoard 已关联",
-          "body": "准备好后就复制你的攀爬记录。我们只复制一次，所以请先在 MoonBoard 上记好最近的攀爬活动。",
+          "body": "准备好后就复制你的攀爬记录、收藏和清单。我们只复制一次，所以请先在 MoonBoard 上记好最近的攀爬活动。",
           "stopped": "上次复制没有完成就停止了，请再试一次。",
-          "request": "复制我的攀爬记录"
+          "request": "全部复制"
         },
         "inProgress": {
-          "title": "你的攀爬记录正在路上",
+          "title": "你的 MoonBoard 线路正在路上",
           "queued": "正在排队",
           "copying": "正在复制",
           "retrying": "遇到问题，正在重试",
-          "body": "可能需要一段时间。完成后你的线路会出现在攀爬记录里，你可以先关闭此页面。"
+          "body": "可能需要一段时间。完成后你的攀爬记录、收藏和线路集会补全，你可以先关闭此页面。"
         },
         "done": {
-          "title": "你的 MoonBoard 攀爬记录已到",
-          "body": "你的 MoonBoard 线路已在 Boardsesh 攀爬记录中。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
+          "title": "你的 MoonBoard 线路已到",
+          "body": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路集。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
           "close": "完成"
         },
         "unlink": "取消关联 MoonBoard",
         "unlinkConfirm": {
           "title": "取消关联 MoonBoard？",
-          "message": "我们会删除你的 MoonBoard 账号信息，并停止尚未完成的复制。已复制的线路会保留在你的攀爬记录中。",
+          "message": "我们会删除你的 MoonBoard 账号信息，并停止尚未完成的复制。已复制的内容会保留在 Boardsesh 中。",
           "confirm": "取消关联",
           "cancel": "取消"
         },
@@ -421,16 +421,16 @@
           "rateLimited_other": "尝试次数过多，请在 {{count}} 分钟后重试。",
           "moonboardUnavailable_one": "暂时无法连接 MoonBoard，请在 {{count}} 分钟后重试。",
           "moonboardUnavailable_other": "暂时无法连接 MoonBoard，请在 {{count}} 分钟后重试。",
-          "notOpen": "搬运 MoonBoard 攀爬记录的功能尚未开启，请稍后再来。",
+          "notOpen": "搬运 MoonBoard 线路的功能尚未开启，请稍后再来。",
           "notLinked": "请先关联你的 MoonBoard 账号。",
           "signedOut": "请重新登录 Boardsesh 后再试。",
           "network": "没有网络连接，请检查信号后重试。",
           "failed": "操作未成功，请重试。"
         },
         "card": {
-          "copy": "用你的 MoonBoard 账号把攀爬记录搬过来。已经有 MoonBoard CSV 导出文件？在这里导入。",
-          "start": "搬运我的攀爬记录",
-          "request": "复制我的攀爬记录",
+          "copy": "用你的 MoonBoard 账号把攀爬记录、收藏和清单搬过来。已经有 MoonBoard CSV 导出文件？在这里导入。",
+          "start": "全部搬过来",
+          "request": "全部复制",
           "progress": "查看进度",
           "manage": "管理关联",
           "status": {

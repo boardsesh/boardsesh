@@ -17,7 +17,7 @@ export type MoonBoardImportStep =
   | 'load-failed'
   /** No MoonBoard account linked: the login form. */
   | 'connect'
-  /** Linked, nothing copied yet (or the last try was cancelled or stopped): "Copy my logbook". */
+  /** Linked, nothing copied yet (or the last try was cancelled or stopped): "Copy everything over". */
   | 'ready'
   /** Asked for and not finished. */
   | 'in-progress'
@@ -63,7 +63,7 @@ export function moonBoardImportProgressFor(status: MoonBoardImportStatus | undef
   }
 }
 
-/** The last try stopped before it finished, so "Copy my logbook" says to try again. */
+/** The last try stopped before it finished, so the ready step says to try again. */
 export function moonBoardImportLastTryStopped(status: MoonBoardImportStatus | undefined): boolean {
   return status?.linked === true && status.import?.status === 'needs-attention';
 }

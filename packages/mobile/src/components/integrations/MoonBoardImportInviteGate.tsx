@@ -30,7 +30,7 @@ export function resetMoonBoardImportInviteSessionForTests(): void {
 }
 
 /**
- * Opens "Bring your MoonBoard logbook over" once for a signed-in climber whose
+ * Opens "Bring your MoonBoard logbook, favorites and lists over" once for a signed-in climber whose
  * active board is a MoonBoard, while `moonboard-logbook-import` is on. Renders
  * nothing.
  *

@@ -236,7 +236,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'moonboard-logbook-import',
     label: 'MoonBoard logbook import',
     description:
-      'The once-only "Bring your MoonBoard logbook over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring my logbook over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
+      'The once-only "Bring your MoonBoard logbook, favorites and lists over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring it all over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
     defaultEnabled: false,
   },
   {

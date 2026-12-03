@@ -689,7 +689,7 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                 }}
                                                                               />
-                                                                              {/* "Bring your MoonBoard logbook over": the once-only
+                                                                              {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
                                                                               invite and the MoonBoard card in Connected apps both
                                                                               open it. A plain modal with its own top bar. */}
                                                                               <Stack.Screen

@@ -44,7 +44,7 @@ function entryPillLabel(
 }
 
 /**
- * The MoonBoard card's way into "Bring your MoonBoard logbook over", for a
+ * The MoonBoard card's way into "Bring your MoonBoard logbook, favorites and lists over", for a
  * climber who said "Not now" to the invite or never saw it. Shown only while
  * `moonboard-logbook-import` is on; it stands where "Request your data" (the
  * email to Moon Climbing) stood.

@@ -399,7 +399,7 @@ export type AppSettings = {
    */
   locationAskSnoozedUntil: number | null;
   /**
-   * The accounts already shown the "Bring your MoonBoard logbook over" invite on
+   * The accounts already shown the MoonBoard logbook import invite on
    * this install, newest last and capped (`lib/moonboard-import/invite-seen.ts`).
    * Written before the invite opens, so a dismissal, a link or a force-quit all
    * count as seen. Kept through sign-out, so signing back in does not ask again.

@@ -369,12 +369,12 @@
         "partialBody": "Some MoonBoard data may not have been imported. Re-importing the same file is safe and will fill in the gaps."
       },
       "logbookImport": {
-        "title": "Bring your MoonBoard logbook over",
-        "intro": "Your sends, grades and notes from MoonBoard, copied into your Boardsesh logbook.",
+        "title": "Bring your MoonBoard logbook, favorites and lists over",
+        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Your favorites stay favorites, and your lists become playlists.",
         "points": {
-          "login": "Sign in with your MoonBoard login so we can copy your logbook. We keep it encrypted and use it for nothing else.",
-          "once": "We copy it once. It can take a while, and your climbs show up in your logbook when it's done.",
-          "unlink": "Unlink any time in Settings › Connected apps. Climbs already copied stay."
+          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted and use it for nothing else.",
+          "once": "We copy them once. It can take a while, and everything shows up in Boardsesh when it's done.",
+          "unlink": "Unlink any time in Settings › Connected apps. Anything already copied stays."
         },
         "fields": {
           "username": "MoonBoard email or username",
@@ -391,26 +391,26 @@
         "retry": "Try again",
         "ready": {
           "title": "MoonBoard connected",
-          "body": "Copy your logbook over when you're ready. We do it once, so log any last sessions on MoonBoard first.",
+          "body": "Copy your logbook, favorites and lists over when you're ready. We do it once, so log any last sessions on MoonBoard first.",
           "stopped": "Your last copy stopped before it finished. Try it again.",
-          "request": "Copy my logbook"
+          "request": "Copy everything over"
         },
         "inProgress": {
-          "title": "Your logbook is on its way",
+          "title": "Your MoonBoard climbs are on their way",
           "queued": "Waiting its turn",
           "copying": "Copying now",
           "retrying": "Hit a snag, trying again",
-          "body": "This can take a while. Your climbs show up in your logbook when it's done, and you can close this screen."
+          "body": "This can take a while. Your logbook, favorites and playlists fill in when it's done, and you can close this screen."
         },
         "done": {
-          "title": "Your MoonBoard logbook is in",
-          "body": "Your MoonBoard climbs are in your Boardsesh logbook. We don't need your MoonBoard login any more, so you can unlink it.",
+          "title": "Your MoonBoard climbs are in",
+          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
           "close": "Done"
         },
         "unlink": "Unlink MoonBoard",
         "unlinkConfirm": {
           "title": "Unlink MoonBoard?",
-          "message": "We delete your MoonBoard login and stop a copy that hasn't finished. Climbs already copied stay in your logbook.",
+          "message": "We delete your MoonBoard login and stop a copy that hasn't finished. Anything already copied stays in Boardsesh.",
           "confirm": "Unlink",
           "cancel": "Cancel"
         },
@@ -421,16 +421,16 @@
           "rateLimited_other": "Too many tries. Try again in {{count}} minutes.",
           "moonboardUnavailable_one": "We can't reach MoonBoard right now. Try again in {{count}} minute.",
           "moonboardUnavailable_other": "We can't reach MoonBoard right now. Try again in {{count}} minutes.",
-          "notOpen": "Bringing MoonBoard logbooks over isn't switched on yet. Check back soon.",
+          "notOpen": "Bringing MoonBoard climbs over isn't switched on yet. Check back soon.",
           "notLinked": "Connect your MoonBoard account first.",
           "signedOut": "Sign in to Boardsesh again, then try once more.",
           "network": "No connection. Check your signal and try again.",
           "failed": "That didn't work. Try again."
         },
         "card": {
-          "copy": "Bring your MoonBoard logbook over with your MoonBoard login. Already have a MoonBoard CSV export? Import the file here.",
-          "start": "Bring my logbook over",
-          "request": "Copy my logbook",
+          "copy": "Bring your MoonBoard logbook, favorites and lists over with your MoonBoard login. Already have a MoonBoard CSV export? Import the file here.",
+          "start": "Bring it all over",
+          "request": "Copy everything over",
           "progress": "See progress",
           "manage": "Manage link",
           "status": {

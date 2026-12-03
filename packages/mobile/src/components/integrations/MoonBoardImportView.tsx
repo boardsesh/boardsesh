@@ -94,12 +94,12 @@ const Point = memo(function Point({ icon, text }: { icon: IconName; text: string
 });
 
 /**
- * "Bring your MoonBoard logbook over": connect a MoonBoard account, then ask for
+ * "Bring your MoonBoard logbook, favorites and lists over": connect a MoonBoard account, then ask for
  * the once-off copy and follow it. Prop-driven so stories render every step;
  * `MoonBoardImportScreen` owns the calls and the state.
  *
  * Linking and copying are two taps on purpose. Connect only checks the login and
- * keeps it encrypted; nothing is copied until the climber taps "Copy my logbook".
+ * keeps it encrypted; nothing is copied until the climber taps "Copy everything over".
  */
 export function MoonBoardImportView({
   source,

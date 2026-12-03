@@ -369,12 +369,12 @@
         "partialBody": "Alcuni dati MoonBoard potrebbero non essere stati importati. Reimportare lo stesso file è sicuro e colma i vuoti."
       },
       "logbookImport": {
-        "title": "Porta qui il tuo diario MoonBoard",
-        "intro": "Le tue ripetizioni, i gradi e le note da MoonBoard, copiati nel tuo diario Boardsesh.",
+        "title": "Porta qui diario, preferiti e liste di MoonBoard",
+        "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti restano preferiti e le liste diventano playlist.",
         "points": {
-          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare il tuo diario. Le conserviamo cifrate e non le usiamo per nient'altro.",
-          "once": "Lo copiamo una volta sola. Può volerci un po', e i tuoi blocchi compaiono nel diario quando abbiamo finito.",
-          "unlink": "Scollega quando vuoi in Impostazioni › App collegate. I blocchi già copiati restano."
+          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare diario, preferiti e liste. Le conserviamo cifrate e non le usiamo per nient'altro.",
+          "once": "Copiamo tutto una volta sola. Può volerci un po', e tutto compare in Boardsesh quando abbiamo finito.",
+          "unlink": "Scollega quando vuoi in Impostazioni › App collegate. Quello che è già copiato resta."
         },
         "fields": {
           "username": "Email o nome utente MoonBoard",
@@ -391,26 +391,26 @@
         "retry": "Riprova",
         "ready": {
           "title": "MoonBoard collegato",
-          "body": "Copia il tuo diario quando vuoi. Lo facciamo una volta sola, quindi registra prima su MoonBoard le ultime sessioni.",
+          "body": "Copia diario, preferiti e liste quando vuoi. Lo facciamo una volta sola, quindi registra prima su MoonBoard le ultime sessioni.",
           "stopped": "L'ultima copia si è fermata prima di finire. Riprova.",
-          "request": "Copia il mio diario"
+          "request": "Copia tutto"
         },
         "inProgress": {
-          "title": "Il tuo diario sta arrivando",
+          "title": "I tuoi blocchi MoonBoard stanno arrivando",
           "queued": "In attesa del suo turno",
           "copying": "Copia in corso",
           "retrying": "C'è stato un intoppo, nuovo tentativo in corso",
-          "body": "Può volerci un po'. I tuoi blocchi compaiono nel diario quando abbiamo finito, e puoi chiudere questa schermata."
+          "body": "Può volerci un po'. Diario, preferiti e playlist si riempiono quando abbiamo finito, e puoi chiudere questa schermata."
         },
         "done": {
-          "title": "Il tuo diario MoonBoard è arrivato",
-          "body": "I tuoi blocchi MoonBoard sono nel tuo diario Boardsesh. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
+          "title": "I tuoi blocchi MoonBoard sono arrivati",
+          "body": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
           "close": "Fine"
         },
         "unlink": "Scollega MoonBoard",
         "unlinkConfirm": {
           "title": "Scollegare MoonBoard?",
-          "message": "Cancelliamo le tue credenziali MoonBoard e fermiamo una copia non ancora finita. I blocchi già copiati restano nel tuo diario.",
+          "message": "Cancelliamo le tue credenziali MoonBoard e fermiamo una copia non ancora finita. Quello che è già copiato resta in Boardsesh.",
           "confirm": "Scollega",
           "cancel": "Annulla"
         },
@@ -421,16 +421,16 @@
           "rateLimited_other": "Troppi tentativi. Riprova tra {{count}} minuti.",
           "moonboardUnavailable_one": "Al momento non riusciamo a raggiungere MoonBoard. Riprova tra {{count}} minuto.",
           "moonboardUnavailable_other": "Al momento non riusciamo a raggiungere MoonBoard. Riprova tra {{count}} minuti.",
-          "notOpen": "Portare qui i diari MoonBoard non è ancora attivo. Torna a trovarci presto.",
+          "notOpen": "Portare qui i tuoi blocchi MoonBoard non è ancora attivo. Torna a trovarci presto.",
           "notLinked": "Collega prima il tuo account MoonBoard.",
           "signedOut": "Accedi di nuovo a Boardsesh, poi riprova.",
           "network": "Nessuna connessione. Controlla il segnale e riprova.",
           "failed": "Non ha funzionato. Riprova."
         },
         "card": {
-          "copy": "Porta qui il tuo diario MoonBoard con le tue credenziali MoonBoard. Hai già un'esportazione CSV di MoonBoard? Importa il file qui.",
-          "start": "Porta qui il mio diario",
-          "request": "Copia il mio diario",
+          "copy": "Porta qui diario, preferiti e liste di MoonBoard con le tue credenziali MoonBoard. Hai già un'esportazione CSV di MoonBoard? Importa il file qui.",
+          "start": "Porta qui tutto",
+          "request": "Copia tutto",
           "progress": "Vedi l'avanzamento",
           "manage": "Gestisci collegamento",
           "status": {

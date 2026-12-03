@@ -698,7 +698,7 @@ export function BoardAccountsSection() {
 const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
-  // On, the card offers "Bring my logbook over" in place of "Request your data"
+  // On, the card offers "Bring it all over" in place of "Request your data"
   // (the email to Moon Climbing). Off, it stays as it was, so climbers keep a
   // working way to get their data until the import runs.
   const logbookImportEnabled = useFeatureFlag('moonboard-logbook-import') === true;

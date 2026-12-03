@@ -1,4 +1,4 @@
-// The once-only "Bring your MoonBoard logbook over" invite: who sees it, and
+// The once-only "Bring your MoonBoard logbook, favorites and lists over" invite: who sees it, and
 // the record that they have.
 //
 // Once only means once per account on this install, kept in the synchronous
