@@ -34,7 +34,7 @@ describe('BOARD_FILTER_TYPES', () => {
     expect(BOARD_FILTER_TYPES).not.toContain('spray');
   });
 
-  it('offers Quantum independently of browse geometry hydration', () => {
+  it('offers Quantum', () => {
     expect(BOARD_FILTER_TYPES).toContain('quantum');
   });
 
