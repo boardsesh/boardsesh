@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi a Boardsesh, invia l’email di conferma dalla console per sviluppatori, apri il link e conferma, accetta i termini per sviluppatori, poi registra la tua app. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
+<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi a Boardsesh. Nella console per sviluppatori, richiedi l’email di conferma e apri il suo link entro 30 minuti. Accetta i termini per sviluppatori, poi registra la tua app. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
 
 ## Cosa può fare un'app [#capabilities]
 
@@ -17,6 +17,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Scaricare tutto il diario una volta e poi chiedere solo ciò che è cambiato. Una modifica di solito compare entro un secondo.
 - Leggere il suo nome visualizzato e il suo avatar, se chiedi quello scope.
 - Il climber può scollegare la tua app in qualsiasi momento da Impostazioni, App collegate. La tua chiamata successiva fallisce e tu cancelli quello che avevi salvato.
+- Creare allenamenti per il climber e leggere i risultati di quelli creati dalla tua app. I webhook facoltativi ti dicono quando sincronizzare o quando qualcuno si scollega. Il [riferimento dell’API partner](/it/developers/reference) elenca le route.
 - La sincronizzazione completa di sessioni e allenamenti richiede sessions:read. Non include video di beta né il controllo del pannello.
 
 ## Come funziona [#steps]
@@ -34,6 +35,8 @@ Chiedi il set più piccolo che ti serve. La schermata di consenso elenca ognuno 
 - `logbook:read`: Ogni salita su ogni pannello, comprese quelle che il climber tiene private.
 - `sessions:read`: Sessioni completate, note private del riepilogo, durata registrata e allenamenti completi, inclusi quelli di altre app. Richiede logbook:read.
 - `profile:read`: Nome visualizzato e avatar.
+- `workouts:write`: Creare e annullare allenamenti per il climber.
+- `workouts:read`: Leggere gli allenamenti creati dalla tua app, risultati inclusi.
 - `offline_access`: Un refresh token, per continuare a leggere mentre il climber è assente. Da solo non apre alcun dato.
 
 ## Le regole che sorprendono gli sviluppatori [#rules]
