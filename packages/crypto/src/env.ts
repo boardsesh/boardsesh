@@ -28,3 +28,28 @@ export function getEncryptionSecret(): string {
 
   throw new Error(`${ENV_VAR_NAME} environment variable is not set`);
 }
+
+export const MOONBOARD_ENV_VAR_NAME = 'MOONBOARD_CREDENTIALS_SECRET';
+
+/**
+ * Get the secret for MoonBoard account credentials.
+ *
+ * Fails closed: there is no development fallback and no fallback to the shared
+ * key. A value equal to the shared key (or its development default) is
+ * rejected, so a copy-paste of the shared key cannot slip through.
+ *
+ * @throws Error if the secret is missing, empty, or equal to the shared key
+ */
+export function getMoonBoardCredentialsSecret(): string {
+  const secret = process.env[MOONBOARD_ENV_VAR_NAME];
+
+  if (!secret || secret.trim().length === 0) {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} environment variable is not set`);
+  }
+
+  if (secret === process.env[ENV_VAR_NAME] || secret === DEFAULT_DEV_KEY) {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} must differ from ${ENV_VAR_NAME}`);
+  }
+
+  return secret;
+}

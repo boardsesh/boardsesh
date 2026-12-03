@@ -17,7 +17,7 @@ export type MoonBoardMigrationStatus = {
     completedAt: string | null;
   } | null;
 };
-/** Only a trusted verifier may supply this identity. Ciphertexts use @boardsesh/crypto. */
+/** Only a trusted verifier may supply this identity. Ciphertexts use encryptMoonBoardCredential (MOONBOARD_CREDENTIALS_SECRET), never the shared key. */
 export type MoonBoardMigrationAccount = {
   accountId: string;
   username: string;

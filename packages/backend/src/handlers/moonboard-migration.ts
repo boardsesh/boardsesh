@@ -5,11 +5,13 @@ import { applyCorsHeaders } from './cors';
 import { validateHttpAuthToken } from './auth-admission';
 import { sendJson } from './http-utils';
 import { moonBoardMigrationService } from '../services/moonboard-migration';
+import { MoonBoardCredentialKeyUnavailable } from '../services/moonboard-credential-key';
 import {
   MoonBoardVerificationRejected,
   MoonBoardVerificationUnavailable,
 } from '../services/moonboard-migration-verifier';
 import { RateLimitError } from '../utils/rate-limiter';
+import { logger } from '../utils/logger';
 
 const MAX_BODY_BYTES = 4096;
 const linkBody = z
@@ -108,6 +110,9 @@ export async function handleMoonBoardMigration(req: IncomingMessage, res: Server
         { error: 'MoonBoard account verification is temporarily unavailable' },
         { 'Retry-After': '60' },
       );
+    } else if (error instanceof MoonBoardCredentialKeyUnavailable) {
+      logger.error('[MoonBoardMigration] MOONBOARD_CREDENTIALS_SECRET is missing or equals the shared key');
+      sendJson(res, 503, { error: 'MoonBoard account linking is not available yet' });
     } else if (error instanceof MoonBoardVerificationRejected) {
       sendJson(res, 422, { error: 'MoonBoard credentials could not be verified' });
     } else if (error instanceof MoonBoardMigrationNotLinked) {

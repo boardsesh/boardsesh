@@ -14,6 +14,18 @@ The existing `/api/moonboard-import` CSV import is unchanged. These routes do no
 
 `POST /account` delegates to an injected credential verifier. The production adapter uses the password grant verified against the current native app: one form-urlencoded POST to the pinned MoonBoard TLS token endpoint (`api-version=1.0`, `clientid=com.board.bs`, `granttype=password`), with redirects rejected, a 15-second timeout and a 64-KiB response cap. It accepts the server-returned access token only long enough to check its future expiry and verified string `Id`/`Username` identity; a name-identifier claim, when present, must match. Tokens are discarded. There are no automatic login retries. A caller cannot supply an account ID, access token, source URL, or database URL. Every login attempt is charged before provider access: one attempt per minute and three per hour per Boardsesh member and normalized hashed MoonBoard username. The existing Redis limiter shares budgets between backend instances, with the repository's per-instance memory fallback during Redis outages; a local sliding cooldown also prevents adjacent fixed-window retries.
 
+## Credential key
+
+MoonBoard credentials have their own encryption key, `MOONBOARD_CREDENTIALS_SECRET`. They are never encrypted with the shared `AURORA_CREDENTIALS_SECRET`, and the companion worker that decrypts them needs only the MoonBoard key.
+
+- The backend must have `MOONBOARD_CREDENTIALS_SECRET` set before `POST /account` can link an account. Without it the route answers 503 before charging a login attempt or contacting MoonBoard, and logs one line naming the variable. The other routes do not need it.
+- It must differ from `AURORA_CREDENTIALS_SECRET`. A value equal to the shared key (or to the shared key's development default) is refused the same way as a missing one. There is no development fallback.
+- The format matches the shared helpers: AES-256-GCM, a PBKDF2-SHA256 key (100,000 iterations), and base64 of IV + auth tag + ciphertext. `@boardsesh/crypto` exposes `encryptMoonBoardCredential` / `decryptMoonBoardCredential`, built on `encryptWithSecret` / `decryptWithSecret`.
+- `packages/backend/.env.development` carries a development-only value. For tooling that needs the real key, reference it from 1Password with `op run`: `MOONBOARD_CREDENTIALS_SECRET="op://Boardsesh/MoonBoard encryption key/password"`.
+- Rotating the key makes every stored MoonBoard credential unreadable; members relink.
+
+## Admission
+
 Linking or replacing credentials rotates `linked_at` and cancels unfinished consent. Only `/request` creates a job. Concurrent/repeated pending, running, or retryable requests return the same request ID; requesting after cancellation or attention creates a new ID. A completed `(member, verified MoonBoard account)` cannot be restarted, including after unlinking, account switching, or relinking. Completion and source receipts are retained when credentials are removed.
 
 Admission serializes per member, then locks mapping, credential, and job rows in that order. The worker uses the same mapping/credential order at commit. Both use `md5(encrypted_username || ':' || encrypted_password || ':' || linked_at::text)` for the credential generation. Cancellation clears owner/lease and changes state, so a stale worker's request/owner/generation/state fence fails. Status never returns stored credentials, raw worker errors, source records, account identifiers, or logbook contents.

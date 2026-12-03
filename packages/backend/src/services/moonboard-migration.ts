@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
-import { encrypt } from '@boardsesh/crypto';
+import { encryptMoonBoardCredential } from '@boardsesh/crypto';
 import { createPool } from '@boardsesh/db/client';
 import {
   linkMoonBoardMigrationAccount,
@@ -16,6 +16,7 @@ import {
   MoonBoardVerificationRejected,
   type MoonBoardCredentialVerifier,
 } from './moonboard-migration-verifier';
+import { assertMoonBoardCredentialKey } from './moonboard-credential-key';
 
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -35,11 +36,14 @@ export function createMoonBoardMigrationService(dependencies: {
   client: () => postgres.Sql;
   verifyCredentials: MoonBoardCredentialVerifier;
   encryptCredential?: (value: string) => string;
+  assertCredentialKey?: () => void;
   admitLinkAttempt?: (userId: string, username: string) => Promise<void>;
 }) {
-  const encryptCredential = dependencies.encryptCredential ?? encrypt;
+  const encryptCredential = dependencies.encryptCredential ?? encryptMoonBoardCredential;
+  const assertCredentialKey = dependencies.assertCredentialKey ?? assertMoonBoardCredentialKey;
   return {
     async link(userId: string, username: string, password: string) {
+      assertCredentialKey();
       await (dependencies.admitLinkAttempt ?? admitMoonBoardLinkAttempt)(userId, username);
       const verified = await dependencies.verifyCredentials(username, password);
       if (

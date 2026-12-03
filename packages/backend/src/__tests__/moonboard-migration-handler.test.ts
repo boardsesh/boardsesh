@@ -5,6 +5,7 @@ import {
   MoonBoardVerificationUnavailable,
 } from '../services/moonboard-migration-verifier';
 import { RateLimitError } from '../utils/rate-limiter';
+import { MoonBoardCredentialKeyUnavailable } from '../services/moonboard-credential-key';
 const { service, validate } = vi.hoisted(() => ({
   service: { link: vi.fn(), request: vi.fn(), status: vi.fn(), cancel: vi.fn(), disconnect: vi.fn() },
   validate: vi.fn(),
@@ -121,6 +122,13 @@ describe('explicit MoonBoard migration admission', () => {
       expect(res.headers['cache-control']).toBe('no-store');
       if (status === 429 || status === 503) expect(res.headers['retry-after']).toBe('60');
     }
+  });
+  it('reports a missing MoonBoard key as unavailable without detail', async () => {
+    service.link.mockRejectedValueOnce(new MoonBoardCredentialKeyUnavailable());
+    const res = await run('account', 'POST', '{"username":"name","password":"secret"}');
+    expect(res.statusCode).toBe(503);
+    expect(res.body).not.toMatch(/secret|MOONBOARD_CREDENTIALS_SECRET|AURORA/);
+    expect(res.headers['cache-control']).toBe('no-store');
   });
   it('preflights stay unauthenticated and no-store', async () => {
     const res = await run('account', 'OPTIONS', '', false);
