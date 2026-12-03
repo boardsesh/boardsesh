@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { boardseshTicks } from '../../schema/app/ascents.js';
 import { boardClimbs, boardClimbStats } from '../../schema/boards/unified.js';
 import { applyMoonBoardLogbook, MoonBoardLogbookNeedsAttention, normalizeMoonBoardLogbook } from '../logbook.js';
 import { catalogClimbUuid } from '../identity.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
+import { createLooseTable } from './fixture-tables.js';
 
 const sourceRow = (apiId = 1, overrides: Record<string, unknown> = {}) => ({
   apiId,
@@ -170,44 +170,13 @@ const sql = url
   : undefined;
 const canonical = catalogClimbUuid({ id: 42 });
 
-// Synthetic schema derived from the actual columns; exercise the real writer,
-// shared mutation lock, transaction and statistics recomputation without mocks.
-async function fixtureTable(table: PgTable) {
-  const config = getTableConfig(table);
-  const columns = config.columns.map((column) => {
-    const type =
-      column.name === 'id'
-        ? 'bigserial'
-        : column.name === 'origin'
-          ? 'tick_origin'
-          : column.dataType === 'number'
-            ? 'double precision'
-            : column.dataType === 'boolean'
-              ? 'boolean'
-              : column.dataType === 'date' || column.getSQLType().startsWith('timestamp')
-                ? 'timestamp'
-                : column.dataType === 'json'
-                  ? 'jsonb'
-                  : 'text';
-    const defaultValue = ['created_at', 'updated_at'].includes(column.name)
-      ? ' DEFAULT now()'
-      : column.name === 'origin'
-        ? " DEFAULT 'native'"
-        : column.name === 'attempt_count'
-          ? ' DEFAULT 1'
-          : '';
-    return `"${column.name}" ${type}${defaultValue}`;
-  });
-  await sql!.unsafe(`CREATE TABLE "${config.name}" (${columns.join(',')})`);
-}
-
 before(async () => {
   if (!sql) return;
   await sql.unsafe(`CREATE SCHEMA "${schema}"`);
   await sql.unsafe(
     "CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import')",
   );
-  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) await fixtureTable(table);
+  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) await createLooseTable(sql, table);
   await sql.unsafe(`
     CREATE UNIQUE INDEX ON boardsesh_ticks(uuid);
     CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);

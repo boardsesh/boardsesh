@@ -7,10 +7,16 @@ import { acquireUserTickMutationLock } from '../queries/ticks/user-tick-mutation
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
 import { catalogClimbUuid, terminalCanonicalUuid, HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
-import type { MoonBoardLogbookImportOptions, MoonBoardLogbookImportResult, MoonLogRow } from './types.js';
+import { MoonBoardLogbookNeedsAttention } from './errors.js';
+import { applyMoonBoardLists, normalizeMoonBoardLists } from './lists.js';
+import type {
+  MoonBoardListImportResult,
+  MoonBoardLogbookImportOptions,
+  MoonBoardLogbookImportResult,
+  MoonLogRow,
+} from './types.js';
 export type { MoonBoardLogbookImportOptions, MoonBoardLogbookImportResult, MoonLogRow } from './types.js';
-
-export class MoonBoardLogbookNeedsAttention extends Error {}
+export { MoonBoardLogbookNeedsAttention } from './errors.js';
 
 // A nonzero explicit count is authoritative; reject contradictions before the
 // broader CSV classifier can replace that evidence with a label's fixed bucket.
@@ -154,7 +160,11 @@ type Candidate = {
   attempt_count: number;
 };
 
-/** Atomically import a complete snapshot, recording durable source identities. */
+/**
+ * Atomically import a complete snapshot, recording durable source identities.
+ * A snapshot that also carries `lists` brings favourites and lists over in the
+ * same transaction; one without it imports the logbook alone, as before.
+ */
 export async function applyMoonBoardLogbook(
   client: postgres.Sql,
   userId: string,
@@ -166,9 +176,13 @@ export async function applyMoonBoardLogbook(
     throw new MoonBoardLogbookNeedsAttention('Snapshot belongs to another account');
   }
   const rows = normalizeMoonBoardLogbook(snapshot);
+  // Validate every list before the transaction opens, so a malformed one writes nothing.
+  const listSnapshot = (snapshot as { lists?: unknown }).lists;
+  const lists = listSnapshot === undefined ? undefined : normalizeMoonBoardLists(listSnapshot);
   const rollback = new Error('moonboard_logbook_dry_run');
   let inserted = 0;
   let claimed = 0;
+  let listResult: MoonBoardListImportResult | undefined;
   try {
     await client.begin(async (connection) => {
       const db = drizzle(Object.assign(connection, { options: client.options }) as unknown as postgres.Sql);
@@ -276,11 +290,14 @@ export async function applyMoonBoardLogbook(
           VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
       }
       if (changes.length) await recomputeClimbStatsBulk(db, changes);
+      if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
       await options.beforeCommit?.(connection);
       if (options.dryRun) throw rollback;
     });
   } catch (error) {
     if (error !== rollback) throw error;
   }
-  return { count: rows.length, inserted, claimed };
+  return listResult
+    ? { count: rows.length, inserted, claimed, lists: listResult }
+    : { count: rows.length, inserted, claimed };
 }

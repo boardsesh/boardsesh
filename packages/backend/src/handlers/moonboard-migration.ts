@@ -38,7 +38,10 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   return raw.trim() ? (JSON.parse(raw) as unknown) : {};
 }
 
-/** Authenticated, explicit once-off migration consent; separate from CSV imports. */
+/**
+ * Authenticated, explicit consent to one once-off import of the linked
+ * account's logbook, favourites and lists; separate from CSV imports.
+ */
 export async function handleMoonBoardMigration(req: IncomingMessage, res: ServerResponse): Promise<void> {
   // Include preflight failures in the no-store contract too.
   res.setHeader('Cache-Control', 'no-store');

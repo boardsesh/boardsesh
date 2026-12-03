@@ -2500,6 +2500,13 @@
       "when": 1796251031135,
       "tag": "0356_moonboard_oneoff_user_import",
       "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1796283375519,
+      "tag": "0357_moonboard_list_receipts",
+      "breakpoints": true
     }
   ]
 }

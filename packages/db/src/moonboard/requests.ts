@@ -80,7 +80,7 @@ async function statusOn(
   };
 }
 
-/** Linking stores credentials only; it never grants permission to read a logbook. */
+/** Linking stores credentials only; it never grants permission to read a logbook, favourites or lists. */
 export async function linkMoonBoardMigrationAccount(
   sql: postgres.Sql,
   userId: string,
@@ -106,7 +106,10 @@ export async function linkMoonBoardMigrationAccount(
   }) as Promise<MoonBoardMigrationStatus>;
 }
 
-/** This is the only operation that admits work. Repeated active requests reuse the same identity. */
+/**
+ * This is the only operation that admits work: one import of the linked
+ * account's logbook, favourites and lists. Repeated active requests reuse the same identity.
+ */
 export async function requestMoonBoardMigration(sql: postgres.Sql, userId: string): Promise<MoonBoardMigrationStatus> {
   return sql.begin(async (tx) => {
     await lockAccount(tx, userId);

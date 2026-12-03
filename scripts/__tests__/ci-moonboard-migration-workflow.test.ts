@@ -17,6 +17,7 @@ const filters = parse(
 ) as { dbMigrations: string[] };
 const suites = [
   'packages/db/src/moonboard/__tests__/logbook.test.ts',
+  'packages/db/src/moonboard/__tests__/lists.test.ts',
   'packages/db/src/moonboard/__tests__/migration.test.ts',
   'packages/db/src/moonboard/__tests__/requests.test.ts',
   'packages/db/scripts/moonboard-logbook-identity.test.ts',

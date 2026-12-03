@@ -1,6 +1,14 @@
-/** Explicit, once-off MoonBoard migration writer. */
+/** Explicit, once-off MoonBoard migration writer: logbook, favourites and lists. */
 export { applyMoonBoardLogbook, normalizeMoonBoardLogbook, MoonBoardLogbookNeedsAttention } from './logbook.js';
-export type { MoonBoardLogbookImportOptions, MoonBoardLogbookImportResult, MoonLogRow } from './types.js';
+export { normalizeMoonBoardLists } from './lists.js';
+export type {
+  MoonBoardListImportResult,
+  MoonBoardLogbookImportOptions,
+  MoonBoardLogbookImportResult,
+  MoonList,
+  MoonListItem,
+  MoonLogRow,
+} from './types.js';
 export {
   linkMoonBoardMigrationAccount,
   requestMoonBoardMigration,
