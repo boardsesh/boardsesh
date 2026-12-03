@@ -88,6 +88,22 @@ A concurrent build that fails leaves an `INVALID` index behind; it is not used b
 planner and must be dropped (`DROP INDEX CONCURRENTLY`) before retrying. Check with
 `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`.
 
+### Columns the companion import worker reads through views
+
+The companion import worker's restricted login reads eight tables through views in the
+`moonboard_import` schema: `aurora_credentials`, `user_board_mappings`,
+`sync_daemon_leases`, `board_climb_stats`, `playlists`, `playlist_ownership`,
+`playlist_climbs` and `user_favorites`. The views' filters also read columns of
+`moonboard_import_jobs` and `moonboard_list_receipts`.
+
+Postgres refuses to drop a column, or change its type, while a view depends on it, so a
+migration that does either to one of those columns fails while the views exist. Start
+that migration with `DROP SCHEMA IF EXISTS moonboard_import CASCADE;`. `boardsesh_owner`
+may run it because it owns that schema. After the migration, the operator re-applies the
+worker's grants file as `boardsesh_owner`; until then the worker's login stops at startup.
+
+Adding a column needs neither step.
+
 ## When main takes your number
 
 Migration numbers are first-come-first-served, and every open migration PR appends to
