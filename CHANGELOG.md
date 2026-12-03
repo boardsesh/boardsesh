@@ -4,11 +4,25 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-03
+
+### Fixed
+
+- Quantum Board shows up once in your profile board filter ([#8361](https://github.com/boardsesh/boardsesh/pull/8361))
+
 ## 2026-12-02
 
 ### App update
 
 A new version shipped to the App Store.
+
+### New
+
+- Help pages are easier to read: light by default, with a dark switch that remembers your pick ([#8337](https://github.com/boardsesh/boardsesh/pull/8337))
+
+### Improved
+
+- Gym and climb pages get you to the details sooner on your phone. ([#8343](https://github.com/boardsesh/boardsesh/pull/8343))
 
 ### Fixed
 

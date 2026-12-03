@@ -1,6 +1,27 @@
 {
-  "generatedAt": "2026-12-02T03:25:41.072Z",
+  "generatedAt": "2026-12-03T09:33:23.121Z",
   "entries": [
+    {
+      "prNumber": 8361,
+      "category": "fixed",
+      "title": "Quantum Board shows up once in your profile board filter",
+      "mergedAt": "2026-12-03T09:28:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8361"
+    },
+    {
+      "prNumber": 8337,
+      "category": "new",
+      "title": "Help pages are easier to read: light by default, with a dark switch that remembers your pick",
+      "mergedAt": "2026-12-02T06:08:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8337"
+    },
+    {
+      "prNumber": 8343,
+      "category": "improved",
+      "title": "Gym and climb pages get you to the details sooner on your phone.",
+      "mergedAt": "2026-12-02T06:08:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8343"
+    },
     {
       "prNumber": 8332,
       "category": "fixed",
