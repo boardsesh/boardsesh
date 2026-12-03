@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   decrypt,
@@ -7,7 +8,7 @@ import {
   encryptMoonBoardCredential,
   encryptWithSecret,
 } from '../crypto';
-import { getMoonBoardCredentialsSecret, MOONBOARD_ENV_VAR_NAME } from '../env';
+import { getMoonBoardCredentialsSecret, MOONBOARD_DEV_KEY, MOONBOARD_ENV_VAR_NAME } from '../env';
 
 const SHARED_SECRET = 'shared-test-only-secret';
 const MOONBOARD_SECRET = 'moonboard-test-only-secret';
@@ -70,8 +71,9 @@ describe('MoonBoard credentials', () => {
   ])('fails closed when the secret is %s, even in development with the shared key set', (_label, value) => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
+    // Stub first so vi.unstubAllEnvs() restores a value from the developer's shell.
+    vi.stubEnv(MOONBOARD_ENV_VAR_NAME, value ?? '');
     if (value === undefined) delete process.env[MOONBOARD_ENV_VAR_NAME];
-    else vi.stubEnv(MOONBOARD_ENV_VAR_NAME, value);
     expect(() => getMoonBoardCredentialsSecret()).toThrow(
       'MOONBOARD_CREDENTIALS_SECRET environment variable is not set',
     );
@@ -91,6 +93,43 @@ describe('MoonBoard credentials', () => {
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', '');
     vi.stubEnv(MOONBOARD_ENV_VAR_NAME, 'changeme-development-key');
     expect(() => encryptMoonBoardCredential('moon-user')).toThrow('must differ');
+  });
+
+  it.each([
+    ['a trailing space', `${MOONBOARD_SECRET} `],
+    ['a trailing newline', `${MOONBOARD_SECRET}\n`],
+    ['a leading tab', `\t${MOONBOARD_SECRET}`],
+    ['the shared key plus a trailing newline', `${SHARED_SECRET}\n`],
+  ])('rejects a secret with %s', (_label, value) => {
+    vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
+    vi.stubEnv(MOONBOARD_ENV_VAR_NAME, value);
+    expect(() => encryptMoonBoardCredential('moon-user')).toThrow(
+      'MOONBOARD_CREDENTIALS_SECRET must not start or end with whitespace',
+    );
+  });
+
+  it('accepts the public development value only when NODE_ENV is development', () => {
+    vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
+    vi.stubEnv(MOONBOARD_ENV_VAR_NAME, MOONBOARD_DEV_KEY);
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(decryptMoonBoardCredential(encryptMoonBoardCredential('moon-user'))).toBe('moon-user');
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['production', 'production'],
+    ['test', 'test'],
+  ])('rejects the public development value when NODE_ENV is %s', (_label, nodeEnv) => {
+    vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
+    vi.stubEnv(MOONBOARD_ENV_VAR_NAME, MOONBOARD_DEV_KEY);
+    vi.stubEnv('NODE_ENV', nodeEnv ?? '');
+    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    expect(() => encryptMoonBoardCredential('moon-user')).toThrow('public development value');
+  });
+
+  it('matches the development value the backend ships', () => {
+    const backendEnv = readFileSync(new URL('../../../backend/.env.development', import.meta.url), 'utf8');
+    expect(backendEnv).toMatch(new RegExp(`^${MOONBOARD_ENV_VAR_NAME}=${MOONBOARD_DEV_KEY}$`, 'm'));
   });
 
   it('rejects an empty explicit secret', () => {

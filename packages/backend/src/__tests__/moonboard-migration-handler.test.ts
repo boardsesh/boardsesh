@@ -129,6 +129,7 @@ describe('explicit MoonBoard migration admission', () => {
     expect(res.statusCode).toBe(503);
     expect(res.body).not.toMatch(/secret|MOONBOARD_CREDENTIALS_SECRET|AURORA/);
     expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['retry-after']).toBe('60');
   });
   it('preflights stay unauthenticated and no-store', async () => {
     const res = await run('account', 'OPTIONS', '', false);

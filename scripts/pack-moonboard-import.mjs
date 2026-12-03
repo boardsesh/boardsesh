@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 export const NODE_VERSION = '22.23.4';
-export const TEST_VERSION = '1.0.1-sync.0';
+export const TEST_VERSION = '1.0.1-sync.1';
 const ROOTS = ['@boardsesh/db', '@boardsesh/crypto'];
 const RUNTIME_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'];
 const METADATA_FIELDS = [

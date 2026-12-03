@@ -112,7 +112,7 @@ export async function handleMoonBoardMigration(req: IncomingMessage, res: Server
       );
     } else if (error instanceof MoonBoardCredentialKeyUnavailable) {
       logger.error('[MoonBoardMigration] MOONBOARD_CREDENTIALS_SECRET is missing or equals the shared key');
-      sendJson(res, 503, { error: 'MoonBoard account linking is not available yet' });
+      sendJson(res, 503, { error: 'MoonBoard account linking is not available yet' }, { 'Retry-After': '60' });
     } else if (error instanceof MoonBoardVerificationRejected) {
       sendJson(res, 422, { error: 'MoonBoard credentials could not be verified' });
     } else if (error instanceof MoonBoardMigrationNotLinked) {

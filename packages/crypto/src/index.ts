@@ -9,4 +9,4 @@ export {
   encryptMoonBoardCredential,
   decryptMoonBoardCredential,
 } from './crypto';
-export { MOONBOARD_ENV_VAR_NAME, getMoonBoardCredentialsSecret } from './env';
+export { MOONBOARD_ENV_VAR_NAME, MOONBOARD_DEV_KEY, getMoonBoardCredentialsSecret } from './env';

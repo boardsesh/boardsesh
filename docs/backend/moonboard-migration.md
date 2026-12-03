@@ -18,10 +18,10 @@ The existing `/api/moonboard-import` CSV import is unchanged. These routes do no
 
 MoonBoard credentials have their own encryption key, `MOONBOARD_CREDENTIALS_SECRET`. They are never encrypted with the shared `AURORA_CREDENTIALS_SECRET`, and the companion worker that decrypts them needs only the MoonBoard key.
 
-- The backend must have `MOONBOARD_CREDENTIALS_SECRET` set before `POST /account` can link an account. Without it the route answers 503 before charging a login attempt or contacting MoonBoard, and logs one line naming the variable. The other routes do not need it.
-- It must differ from `AURORA_CREDENTIALS_SECRET`. A value equal to the shared key (or to the shared key's development default) is refused the same way as a missing one. There is no development fallback.
+- The backend must have `MOONBOARD_CREDENTIALS_SECRET` set before `POST /account` can link an account. Without it the route answers 503 with `Retry-After: 60` before charging a login attempt or contacting MoonBoard, and logs one line naming the variable. The other routes do not need it.
+- It must differ from `AURORA_CREDENTIALS_SECRET`. A value equal to the shared key (or to the shared key's development default) is refused the same way as a missing one, and so is a value with leading or trailing whitespace, so the backend and the companion worker cannot derive different keys from one stored value. There is no generated fallback.
 - The format matches the shared helpers: AES-256-GCM, a PBKDF2-SHA256 key (100,000 iterations), and base64 of IV + auth tag + ciphertext. `@boardsesh/crypto` exposes `encryptMoonBoardCredential` / `decryptMoonBoardCredential`, built on `encryptWithSecret` / `decryptWithSecret`.
-- `packages/backend/.env.development` carries a development-only value. For tooling that needs the real key, reference it from 1Password with `op run`: `MOONBOARD_CREDENTIALS_SECRET="op://Boardsesh/MoonBoard encryption key/password"`.
+- `packages/backend/.env.development` carries a public development value (`MOONBOARD_DEV_KEY` in `@boardsesh/crypto`). It is accepted only when `NODE_ENV` is `development`; deployed hosts leave `NODE_ENV` unset or set it to `production`, so a copied development file is refused. The real key lives in the operator's secret store.
 - Rotating the key makes every stored MoonBoard credential unreadable; members relink.
 
 ## Admission
