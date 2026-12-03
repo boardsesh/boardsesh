@@ -18,7 +18,7 @@ const gymMcpReceiptRetentionSchema = readFileSync(
   'utf8',
 );
 const gymMcpMetadataFreshnessSchema = readFileSync(
-  new URL('../../../db/drizzle/0356_gym_mcp_metadata_freshness.sql', import.meta.url),
+  new URL('../../../db/drizzle/0357_gym_mcp_metadata_freshness.sql', import.meta.url),
   'utf8',
 );
 const sitemapSummarySchema = readFileSync(
