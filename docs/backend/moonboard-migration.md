@@ -7,7 +7,7 @@ Bearer-authenticated routes under `/api/moonboard-migration` use the authenticat
 | `POST /account` | `{ "username": "…", "password": "…" }` | Verify the provider identity and encrypt/store credentials; no import is requested. |
 | `DELETE /account` | `{}` or empty | Cancel unfinished requests and remove credentials and mapping. |
 | `POST /request` | `{}` or empty | Explicitly authorize one import of the currently linked account. |
-| `GET /status` | empty | Link state and request ID, state, requested/completed timestamps only. |
+| `GET /status` | empty | Link state and request ID, state, requested/completed timestamps and an attention `reason` only. |
 | `POST /cancel` | `{}` or empty | Cancel unfinished requests and revoke worker leases. |
 
 The existing `/api/moonboard-import` CSV import is unchanged. These routes do not enqueue provider-sync jobs or discover accounts. MoonBoard is excluded from Aurora's periodic scheduler by a positive provider allowlist.
@@ -29,5 +29,18 @@ MoonBoard credentials have their own encryption key, `MOONBOARD_CREDENTIALS_SECR
 Linking or replacing credentials rotates `linked_at` and cancels unfinished consent. Only `/request` creates a job. Concurrent/repeated pending, running, or retryable requests return the same request ID; requesting after cancellation or attention creates a new ID. A completed `(member, verified MoonBoard account)` cannot be restarted, including after unlinking, account switching, or relinking. Completion and source receipts are retained when credentials are removed.
 
 Admission serializes per member, then locks mapping, credential, and job rows in that order. The worker uses the same mapping/credential order at commit. Both use `md5(encrypted_username || ':' || encrypted_password || ':' || linked_at::text)` for the credential generation. Cancellation clears owner/lease and changes state, so a stale worker's request/owner/generation/state fence fails. Status never returns stored credentials, raw worker errors, source records, account identifiers, or logbook contents.
+
+### Attention reasons
+
+`import.reason` is `null` unless `status` is `needs-attention` and the stored error is exactly one of two values the member can fix by relinking:
+
+| `reason` | Meaning |
+| --- | --- |
+| `credentials_rejected` | The companion worker could not sign in with the saved password. |
+| `credential_unreadable` | The saved credentials could not be read. |
+
+Every other stored error, and any variant of these two (different case, extra text), reads as `null`; the stored text never leaves the database. The value is chosen in SQL, so raw error text is not selected at all.
+
+Relinking with new credentials (`POST /account`) cancels the `needs-attention` request, which clears its error, and rotates `linked_at`, so the next `POST /request` gets a fresh request ID and a new credential generation that the companion worker has not refused. A `complete` import still cannot be requested again.
 
 Synthetic database tests accept only local `*_test` PostgreSQL databases with no URL overrides and isolate their tables in a unique temporary schema. No production migration or deployment is required to review this code.

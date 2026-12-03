@@ -8,5 +8,11 @@ export {
   disconnectMoonBoardMigrationAccount,
   getMoonBoardMigrationStatus,
   MoonBoardMigrationNotLinked,
+  MOONBOARD_MIGRATION_ATTENTION_REASONS,
 } from './requests.js';
-export type { MoonBoardMigrationAccount, MoonBoardMigrationStatus, MoonBoardMigrationState } from './requests.js';
+export type {
+  MoonBoardMigrationAccount,
+  MoonBoardMigrationAttentionReason,
+  MoonBoardMigrationStatus,
+  MoonBoardMigrationState,
+} from './requests.js';

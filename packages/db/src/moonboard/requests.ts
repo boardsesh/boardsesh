@@ -8,6 +8,14 @@ export type MoonBoardMigrationState =
   | 'needs-attention'
   | 'cancelled'
   | 'complete';
+/**
+ * Why a request needs attention, when the member can fix it by relinking.
+ * credentials_rejected: the companion worker could not sign in with the saved
+ * password. credential_unreadable: the saved credentials could not be read.
+ * Every other stored error stays internal and reads as null.
+ */
+export const MOONBOARD_MIGRATION_ATTENTION_REASONS = ['credentials_rejected', 'credential_unreadable'] as const;
+export type MoonBoardMigrationAttentionReason = (typeof MOONBOARD_MIGRATION_ATTENTION_REASONS)[number];
 export type MoonBoardMigrationStatus = {
   linked: boolean;
   import: {
@@ -15,6 +23,8 @@ export type MoonBoardMigrationStatus = {
     status: MoonBoardMigrationState;
     requestedAt: string;
     completedAt: string | null;
+    /** Set only for needs-attention with an allowlisted error; never raw error text. */
+    reason: MoonBoardMigrationAttentionReason | null;
   } | null;
 };
 /** Only a trusted verifier may supply this identity. Ciphertexts use encryptMoonBoardCredential (MOONBOARD_CREDENTIALS_SECRET), never the shared key. */
@@ -48,7 +58,9 @@ async function statusOn(
 ): Promise<MoonBoardMigrationStatus> {
   const rows = await sql`SELECT m.board_user_id_text,
     (c.encrypted_username IS NOT NULL AND c.encrypted_password IS NOT NULL) AS has_credentials,
-    j.request_id,j.status,j.requested_at::text,j.completed_at::text
+    j.request_id,j.status,j.requested_at::text,j.completed_at::text,
+    CASE WHEN j.status='needs-attention' AND j.last_error IN ${sql([...MOONBOARD_MIGRATION_ATTENTION_REASONS])}
+      THEN j.last_error END AS reason
     FROM user_board_mappings m
     LEFT JOIN aurora_credentials c ON c.user_id=m.user_id AND c.board_type='moonboard'
     LEFT JOIN moonboard_import_jobs j ON j.user_id=m.user_id AND j.account_id=m.board_user_id_text
@@ -62,6 +74,7 @@ async function statusOn(
           status: row.status as MoonBoardMigrationState,
           requestedAt: row.requested_at as string,
           completedAt: row.completed_at as string | null,
+          reason: (row.reason ?? null) as MoonBoardMigrationAttentionReason | null,
         }
       : null,
   };

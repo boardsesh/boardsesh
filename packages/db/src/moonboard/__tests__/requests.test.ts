@@ -155,3 +155,52 @@ void test('disconnect revokes running consent and reconnect alone never resumes 
   assert.equal((await getMoonBoardMigrationStatus(sql!, 'user')).import?.status, 'cancelled');
   assert.notEqual((await requestMoonBoardMigration(sql!, 'user')).import?.requestId, first.import?.requestId);
 });
+
+void test('status explains needs-attention only with allowlisted reasons, never raw error text', options, async () => {
+  await linkMoonBoardMigrationAccount(sql!, 'user', account);
+  assert.equal((await requestMoonBoardMigration(sql!, 'user')).import?.reason, null);
+  for (const reason of ['credentials_rejected', 'credential_unreadable'] as const) {
+    await sql!`UPDATE moonboard_import_jobs SET status='needs-attention',last_error=${reason}`;
+    assert.equal((await getMoonBoardMigrationStatus(sql!, 'user')).import?.reason, reason);
+  }
+  for (const lastError of [
+    'retry_limit_reached',
+    'request_invalidated',
+    'logbook_credentials_rejected',
+    'credentials_rejected ',
+    'CREDENTIALS_REJECTED',
+    'credentials_rejected: private source detail',
+    null,
+  ]) {
+    await sql!`UPDATE moonboard_import_jobs SET status='needs-attention',last_error=${lastError}`;
+    const status = await getMoonBoardMigrationStatus(sql!, 'user');
+    assert.equal(status.import?.status, 'needs-attention');
+    assert.equal(status.import?.reason, null, String(lastError));
+    assert.equal(JSON.stringify(status).includes('private source detail'), false);
+  }
+  for (const state of ['pending', 'running', 'retryable', 'cancelled', 'complete']) {
+    await sql!`UPDATE moonboard_import_jobs SET status=${state},last_error='credentials_rejected'`;
+    assert.equal((await getMoonBoardMigrationStatus(sql!, 'user')).import?.reason, null, state);
+  }
+});
+void test('relinking after rejected credentials clears the reason and the next request is fresh', options, async () => {
+  await linkMoonBoardMigrationAccount(sql!, 'user', account);
+  const first = await requestMoonBoardMigration(sql!, 'user');
+  const [rejected] = await sql!`UPDATE moonboard_import_jobs
+    SET status='needs-attention',last_error='credentials_rejected',attempts=1 RETURNING credential_version`;
+  assert.equal((await getMoonBoardMigrationStatus(sql!, 'user')).import?.reason, 'credentials_rejected');
+
+  const relinked = await linkMoonBoardMigrationAccount(sql!, 'user', { ...account, encryptedPassword: 'new-cipher' });
+  assert.equal(relinked.import?.status, 'cancelled');
+  assert.equal(relinked.import?.reason, null);
+
+  const next = await requestMoonBoardMigration(sql!, 'user');
+  assert.equal(next.import?.status, 'pending');
+  assert.equal(next.import?.reason, null);
+  assert.notEqual(next.import?.requestId, first.import?.requestId);
+  const [job] = await sql!`SELECT * FROM moonboard_import_jobs`;
+  assert.notEqual(job.credential_version, rejected.credential_version);
+  assert.equal(job.last_error, null);
+  assert.equal(job.attempts, 0);
+  assert.equal((await sql!`SELECT * FROM moonboard_import_jobs`).length, 1);
+});
