@@ -71,6 +71,13 @@ describe('moonBoardImportStepFor', () => {
     expect(moonBoardImportStepFor(closed(linkedWith('complete')), false)).toBe('done');
   });
 
+  it('shows a finished copy as done after the server deletes the saved login, never the login form', () => {
+    const forgotten = { ...linkedWith('complete'), linked: false };
+    expect(moonBoardImportStepFor(forgotten, false)).toBe('done');
+    expect(moonBoardImportStepFor(closed(forgotten), false)).toBe('done');
+    expect(moonBoardImportStepFor(forgotten, true)).toBe('done');
+  });
+
   it('asks for the login again when the last import stopped on the saved login', () => {
     for (const reason of ['credentials_rejected', 'credential_unreadable'] as const) {
       expect(moonBoardImportStepFor(linkedWith('needs-attention', reason), false)).toBe('relink');

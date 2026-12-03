@@ -80,7 +80,10 @@ async function statusOn(
   };
 }
 
-/** Linking stores credentials only; it never grants permission to read a logbook, favourites or lists. */
+/**
+ * Linking stores credentials only; it never grants permission to read a logbook, favourites or lists.
+ * An account whose import is already complete is linked without them: that import never runs again.
+ */
 export async function linkMoonBoardMigrationAccount(
   sql: postgres.Sql,
   userId: string,
@@ -96,6 +99,13 @@ export async function linkMoonBoardMigrationAccount(
       VALUES(${userId},'moonboard',NULL,${account.accountId},${account.username},clock_timestamp())
       ON CONFLICT(user_id,board_type) DO UPDATE SET board_user_id=NULL,
       board_user_id_text=excluded.board_user_id_text,board_username=excluded.board_username,linked_at=excluded.linked_at`;
+    const finished = await tx`SELECT 1 FROM moonboard_import_jobs
+      WHERE user_id=${userId} AND account_id=${account.accountId} AND status='complete'`;
+    if (finished.length) {
+      // The completion trigger's rule (moonboard_forget_login_after_import): a finished account keeps no login.
+      await tx`DELETE FROM aurora_credentials WHERE user_id=${userId} AND board_type='moonboard'`;
+      return statusOn(tx, userId);
+    }
     await tx`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password,sync_status)
       VALUES(${userId},'moonboard',${account.encryptedUsername},${account.encryptedPassword},'active')
       ON CONFLICT(user_id,board_type) DO UPDATE SET encrypted_username=excluded.encrypted_username,
@@ -109,10 +119,13 @@ export async function linkMoonBoardMigrationAccount(
 /**
  * This is the only operation that admits work: one import of the linked
  * account's logbook, favourites and lists. Repeated active requests reuse the same identity.
+ * A finished import is returned as it is, with or without a stored login.
  */
 export async function requestMoonBoardMigration(sql: postgres.Sql, userId: string): Promise<MoonBoardMigrationStatus> {
   return sql.begin(async (tx) => {
     await lockAccount(tx, userId);
+    const current = await statusOn(tx, userId);
+    if (current.import?.status === 'complete') return current;
     const rows = await tx`SELECT m.board_user_id_text AS account_id,
       md5(c.encrypted_username || ':' || c.encrypted_password || ':' || m.linked_at::text) AS credential_version
       FROM user_board_mappings m JOIN aurora_credentials c ON c.user_id=m.user_id AND c.board_type='moonboard'

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import postgres from 'postgres';
 import {
   linkMoonBoardMigrationAccount,
@@ -12,6 +11,7 @@ import {
   MoonBoardMigrationNotLinked,
 } from '../requests.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
+import { applyGeneratedMigration } from './fixture-tables.js';
 
 const url = localMoonBoardTestDatabaseUrl(process.env.MOONBOARD_TEST_DATABASE_URL);
 const schema = `moonboard_requests_${randomUUID().replaceAll('-', '')}`;
@@ -33,17 +33,14 @@ before(async () => {
       sync_status text, sync_error text,last_sync_error text,credential_failure_count integer DEFAULT 0,
       last_credential_failure_at timestamp,consecutive_failures integer DEFAULT 0,provider_retry_after_until timestamptz,
       updated_at timestamp DEFAULT now(),UNIQUE(user_id,board_type));`);
-  const migration = await readFile(
-    new URL('../../../drizzle/0356_moonboard_oneoff_user_import.sql', import.meta.url),
-    'utf8',
-  );
-  await sql.unsafe(migration.replaceAll('"public"."users"', `"${schema}"."users"`));
+  await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
+  await applyGeneratedMigration(sql, schema, '_moonboard_list_receipts');
+  await applyGeneratedMigration(sql, schema, '_moonboard_forget_login_after_import');
 });
 beforeEach(async () => {
   if (!sql) return;
-  await sql.unsafe(
-    'TRUNCATE moonboard_import_jobs,moonboard_logbook_entries,user_board_mappings,aurora_credentials,users CASCADE',
-  );
+  await sql.unsafe(`TRUNCATE moonboard_import_jobs,moonboard_logbook_entries,moonboard_list_receipts,
+    moonboard_list_item_receipts,user_board_mappings,aurora_credentials,users CASCADE`);
   await sql`INSERT INTO users VALUES ('user'),('other')`;
 });
 after(async () => {
@@ -204,3 +201,158 @@ void test('relinking after rejected credentials clears the reason and the next r
   assert.equal(job.attempts, 0);
   assert.equal((await sql!`SELECT * FROM moonboard_import_jobs`).length, 1);
 });
+
+const secondAccount = {
+  accountId: 'second-account',
+  username: 'synthetic-two',
+  encryptedUsername: 'cipher-user-2',
+  encryptedPassword: 'cipher-password-2',
+};
+const storedLogins = async () =>
+  (await sql!`SELECT user_id,board_type,encrypted_password FROM aurora_credentials ORDER BY user_id,board_type`).map(
+    (row) => `${row.user_id}:${row.board_type}:${row.encrypted_password}`,
+  );
+
+void test(
+  'completing the import forgets that login and keeps the link, the job and every receipt',
+  options,
+  async () => {
+    await linkMoonBoardMigrationAccount(sql!, 'user', account);
+    // Another climber linked to the same MoonBoard account, and another board's login, are left alone.
+    await linkMoonBoardMigrationAccount(sql!, 'other', { ...account, encryptedPassword: 'other-cipher' });
+    await sql!`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password)
+      VALUES ('user','tension','tension-user','tension-password')`;
+    const requested = await requestMoonBoardMigration(sql!, 'user');
+    await requestMoonBoardMigration(sql!, 'other');
+    await sql!`UPDATE moonboard_import_jobs SET status='running',owner='worker',lease_until=now()+interval '1 hour'`;
+    await sql!`INSERT INTO moonboard_logbook_entries(user_id,account_id,entry_id,tick_uuid)
+      VALUES ('user',${account.accountId},'entry','tick')`;
+    await sql!`INSERT INTO moonboard_list_receipts(user_id,account_id,list_id,playlist_uuid)
+      VALUES ('user',${account.accountId},'list','playlist')`;
+    await sql!`INSERT INTO moonboard_list_item_receipts(user_id,account_id,list_item_id,list_id,climb_uuid,angle)
+      VALUES ('user',${account.accountId},'item','list','climb',40)`;
+
+    // The import worker marks the job complete.
+    const [completed] = await sql!`UPDATE moonboard_import_jobs
+      SET status='complete',completed_at=now(),owner=NULL,lease_until=NULL,updated_at=now()
+      WHERE user_id='user' AND status='running' AND owner='worker' RETURNING completed_at::text`;
+
+    assert.deepEqual(await storedLogins(), ['other:moonboard:other-cipher', 'user:tension:tension-password']);
+    const [mapping] =
+      await sql!`SELECT board_user_id_text,board_username FROM user_board_mappings WHERE user_id='user'`;
+    assert.deepEqual({ ...mapping }, { board_user_id_text: account.accountId, board_username: account.username });
+    for (const table of ['moonboard_logbook_entries', 'moonboard_list_receipts', 'moonboard_list_item_receipts']) {
+      assert.equal((await sql!.unsafe(`SELECT * FROM ${table}`)).length, 1, table);
+    }
+    assert.deepEqual(await getMoonBoardMigrationStatus(sql!, 'user'), {
+      linked: false,
+      import: {
+        requestId: requested.import!.requestId,
+        status: 'complete',
+        requestedAt: requested.import!.requestedAt,
+        completedAt: completed.completed_at,
+        reason: null,
+      },
+    });
+    assert.equal((await getMoonBoardMigrationStatus(sql!, 'other')).linked, true);
+  },
+);
+
+void test(
+  'a login with no DELETE on credentials completes the job under any DateStyle, and the login is still forgotten',
+  options,
+  async () => {
+    const role = `moonboard_worker_${randomUUID().replaceAll('-', '')}`;
+    await sql!.unsafe(`CREATE ROLE "${role}" NOLOGIN;
+      GRANT USAGE ON SCHEMA "${schema}" TO "${role}";
+      GRANT SELECT, UPDATE ON moonboard_import_jobs TO "${role}"`);
+    try {
+      await linkMoonBoardMigrationAccount(sql!, 'user', account);
+      await requestMoonBoardMigration(sql!, 'user');
+      await sql!`UPDATE moonboard_import_jobs SET status='running',owner='worker'`;
+      await assert.rejects(
+        sql!.begin(async (tx) => {
+          await tx.unsafe(`SET LOCAL ROLE "${role}"`);
+          await tx`DELETE FROM aurora_credentials`;
+        }),
+        (error: unknown) => (error as { code?: string }).code === '42501',
+      );
+      await sql!.begin(async (tx) => {
+        await tx.unsafe(`SET LOCAL ROLE "${role}"`);
+        // The generation was computed under ISO; the trigger pins ISO whatever the caller uses.
+        await tx.unsafe(`SET LOCAL datestyle = 'SQL, DMY'`);
+        const updated = await tx`UPDATE moonboard_import_jobs SET status='complete',completed_at=now()
+          WHERE status='running' AND owner='worker' RETURNING user_id`;
+        assert.equal(updated.length, 1);
+      });
+      assert.deepEqual(await storedLogins(), []);
+      assert.equal((await getMoonBoardMigrationStatus(sql!, 'user')).import?.status, 'complete');
+    } finally {
+      await sql!.unsafe(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`);
+    }
+  },
+);
+
+void test('an old job completing late never deletes a login saved after it was requested', options, async () => {
+  // The climber switched to another MoonBoard account while the first import ran.
+  await linkMoonBoardMigrationAccount(sql!, 'user', account);
+  await requestMoonBoardMigration(sql!, 'user');
+  await sql!`UPDATE moonboard_import_jobs SET status='running',owner='worker' WHERE user_id='user'`;
+  await linkMoonBoardMigrationAccount(sql!, 'user', secondAccount);
+  // The same account, linked again with a new password while its import ran.
+  await linkMoonBoardMigrationAccount(sql!, 'other', account);
+  await requestMoonBoardMigration(sql!, 'other');
+  await sql!`UPDATE moonboard_import_jobs SET status='running',owner='worker' WHERE user_id='other'`;
+  await linkMoonBoardMigrationAccount(sql!, 'other', { ...account, encryptedPassword: 'changed-cipher' });
+
+  // Both old jobs are cancelled now; a late write that skips the fence marks them complete anyway.
+  await sql!`UPDATE moonboard_import_jobs SET status='complete',completed_at=now()`;
+  assert.deepEqual(await storedLogins(), ['other:moonboard:changed-cipher', 'user:moonboard:cipher-password-2']);
+  assert.deepEqual(await getMoonBoardMigrationStatus(sql!, 'user'), { linked: true, import: null });
+  assert.equal((await getMoonBoardMigrationStatus(sql!, 'other')).linked, true);
+});
+
+void test('only a change to complete forgets the login', options, async () => {
+  await linkMoonBoardMigrationAccount(sql!, 'user', account);
+  await requestMoonBoardMigration(sql!, 'user');
+  for (const state of ['running', 'retryable', 'needs-attention', 'pending', 'running', 'cancelled'] as const) {
+    await sql!`UPDATE moonboard_import_jobs SET status=${state},updated_at=now()`;
+    assert.deepEqual(await storedLogins(), ['user:moonboard:cipher-password'], state);
+  }
+  await sql!`UPDATE moonboard_import_jobs SET status='complete',completed_at=now()`;
+  assert.deepEqual(await storedLogins(), []);
+  // The same login put back by hand: touching a job that is already complete deletes nothing.
+  await sql!`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password)
+    VALUES ('user','moonboard',${account.encryptedUsername},${account.encryptedPassword})`;
+  await sql!`UPDATE moonboard_import_jobs SET status='complete',updated_at=now()`;
+  assert.deepEqual(await storedLogins(), ['user:moonboard:cipher-password']);
+});
+
+void test(
+  'relinking a finished account keeps no login, and asking again returns the finished import',
+  options,
+  async () => {
+    await linkMoonBoardMigrationAccount(sql!, 'user', account);
+    const first = await requestMoonBoardMigration(sql!, 'user');
+    await sql!`UPDATE moonboard_import_jobs SET status='complete',completed_at=now()`;
+    const finished = await getMoonBoardMigrationStatus(sql!, 'user');
+    assert.equal(finished.linked, false);
+    assert.equal(finished.import?.requestId, first.import?.requestId);
+
+    assert.deepEqual(
+      await linkMoonBoardMigrationAccount(sql!, 'user', { ...account, encryptedPassword: 'new-cipher' }),
+      finished,
+    );
+    assert.deepEqual(await storedLogins(), []);
+    assert.deepEqual(await requestMoonBoardMigration(sql!, 'user'), finished);
+    // Unlinking and linking that account again changes nothing either.
+    await disconnectMoonBoardMigrationAccount(sql!, 'user');
+    assert.deepEqual(await linkMoonBoardMigrationAccount(sql!, 'user', account), finished);
+    assert.deepEqual(await requestMoonBoardMigration(sql!, 'user'), finished);
+    assert.deepEqual(await storedLogins(), []);
+    assert.equal((await sql!`SELECT * FROM moonboard_import_jobs`).length, 1);
+    // A different account still links with its login, ready for its own import.
+    assert.deepEqual(await linkMoonBoardMigrationAccount(sql!, 'user', secondAccount), { linked: true, import: null });
+    assert.deepEqual(await storedLogins(), ['user:moonboard:cipher-password-2']);
+  },
+);

@@ -372,7 +372,7 @@
         "title": "Hol dein MoonBoard-Routenbuch, deine Favoriten und Listen rüber",
         "intro": "Deine Begehungen, Grade und Notizen landen in deinem Boardsesh-Routenbuch. Deine Favoriten bleiben Favoriten, und deine Listen werden zu Playlists.",
         "points": {
-          "login": "Melde dich mit deinem MoonBoard-Login an, damit wir dein Routenbuch, deine Favoriten und Listen kopieren können. Wir speichern es verschlüsselt und nutzen es für nichts anderes.",
+          "login": "Melde dich mit deinem MoonBoard-Login an, damit wir dein Routenbuch, deine Favoriten und Listen kopieren können. Wir speichern es verschlüsselt, nutzen es für nichts anderes und löschen dein Passwort, sobald alles kopiert ist.",
           "once": "Wir kopieren alles einmal. Das kann dauern, und alles taucht in Boardsesh auf, sobald es fertig ist.",
           "unlink": "Trenn die Verbindung jederzeit unter Einstellungen › Verbundene Apps. Schon Kopiertes bleibt."
         },
@@ -409,7 +409,7 @@
         },
         "done": {
           "title": "Deine MoonBoard-Boulder sind da",
-          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
+          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
           "close": "Fertig"
         },
         "unlink": "MoonBoard trennen",

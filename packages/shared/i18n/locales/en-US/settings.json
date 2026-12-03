@@ -372,7 +372,7 @@
         "title": "Bring your MoonBoard logbook, favorites and lists over",
         "intro": "Your sends, grades and notes land in your Boardsesh logbook. Your favorites stay favorites, and your lists become playlists.",
         "points": {
-          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted and use it for nothing else.",
+          "login": "Sign in with your MoonBoard login so we can copy your logbook, favorites and lists. We keep it encrypted, use it for nothing else, and delete your password once everything is copied.",
           "once": "We copy them once. It can take a while, and everything shows up in Boardsesh when it's done.",
           "unlink": "Unlink any time in Settings › Connected apps. Anything already copied stays."
         },
@@ -409,7 +409,7 @@
         },
         "done": {
           "title": "Your MoonBoard climbs are in",
-          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
+          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
           "close": "Done"
         },
         "unlink": "Unlink MoonBoard",
