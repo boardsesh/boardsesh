@@ -61,7 +61,7 @@ Running the diff again on the ledger it produced plans nothing.
 
 ## Production rollout
 
-Migration `0357_new_benchmark_marks` also adds
+Migration `0358_new_benchmark_marks` also adds
 `board_climb_stats_real_benchmark_idx`, a partial index over the real benchmarks
 only, a few thousand rows per board. The nightly diff reads every board's
 marks through it instead of scanning `board_climb_stats`.
