@@ -12,7 +12,7 @@ export type { MoonBoardLogbookImportOptions, MoonBoardLogbookImportResult, MoonL
 
 export class MoonBoardLogbookNeedsAttention extends Error {}
 
-// Native SQL honors a nonzero explicit count; reject contradictions before the
+// A nonzero explicit count is authoritative; reject contradictions before the
 // broader CSV classifier can replace that evidence with a label's fixed bucket.
 const FIXED_LABEL_COUNTS = new Map([
   ['flashed', 1],
@@ -22,7 +22,7 @@ const FIXED_LABEL_COUNTS = new Map([
 ]);
 const MANY_ATTEMPT_LABELS = new Set(['more than 3 tries', '> 3 tries', '>3 tries']);
 const REST_ASCENT_LABELS = new Set([...FIXED_LABEL_COUNTS.keys(), ...MANY_ATTEMPT_LABELS, 'project', 'fail']);
-/** Only meanings observed in the app are accepted; unknown history holds the entire job. */
+/** Only known field meanings are accepted; unknown history holds the entire job. */
 export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
   const value = snapshot as {
     schemaVersion: number;
@@ -53,7 +53,7 @@ export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
     const angle = /^([0-9]+)°$/.exec(String(row.climbedAngle));
     const date = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?$/.exec(String(row.dateClimbed));
     const parsedDate = date ? new Date(`${date[1]}T12:00:00Z`) : new Date(NaN);
-    // The live logbook screen proves these are personal fields; grade/rating are community metadata.
+    // These are the member's personal fields; grade/rating are community metadata.
     const difficulty =
       row.userGrade === null || (typeof row.userGrade === 'string' && !row.userGrade.trim())
         ? null
@@ -127,7 +127,7 @@ export function normalizeMoonBoardLogbook(snapshot: unknown): MoonLogRow[] {
       throw new MoonBoardLogbookNeedsAttention('An attempt carries a personal rating that cannot be preserved');
     }
     ids.add(id);
-    // Midnight values represent calendar dates in the observed export. Match the
+    // Midnight values represent calendar dates in the source logbook. Match the
     // existing Moon importer's neutral-noon date convention; do not infer an instant.
     return {
       entryId: id,

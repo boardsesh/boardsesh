@@ -111,7 +111,7 @@ void test('personal grade and stars override public metadata, with explicit unse
   }
 });
 
-void test('known REST ascent buckets reuse the CSV classifier and retain minimum-count approximations', () => {
+void test('known ascent buckets reuse the CSV classifier and retain minimum-count approximations', () => {
   const cases = [
     ['Flashed', 0, 'flash', 1],
     ['Flashed', 1, 'flash', 1],

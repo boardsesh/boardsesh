@@ -18,8 +18,8 @@ function reply(accessToken = token(), extra: Record<string, unknown> = {}) {
 function verifier(fetcher: typeof fetch) {
   return createMoonBoardCredentialVerifier({ fetch: fetcher, now: () => NOW * 1000 });
 }
-describe('MoonBoard native password-grant verifier', () => {
-  it('uses only the pinned proven form transport once and returns verified identity while discarding tokens', async () => {
+describe('MoonBoard credential verifier', () => {
+  it('sends one fixed login request and returns verified identity while discarding tokens', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(reply());
     const verify = verifier(fetcher);
     expect(await verify('name+&é', 'password+&é')).toEqual({ accountId: 'verified', username: 'canonical' });
@@ -65,7 +65,7 @@ describe('MoonBoard native password-grant verifier', () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
     }
   });
-  it('does not retry failed grants and never copies upstream errors', async () => {
+  it('does not retry failed logins and never copies upstream errors', async () => {
     for (const status of [400, 401, 403, 500]) {
       const fetcher = vi
         .fn<typeof fetch>()

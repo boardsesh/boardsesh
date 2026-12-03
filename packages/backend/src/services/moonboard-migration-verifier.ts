@@ -59,8 +59,8 @@ function verifiedIdentity(value: unknown, nowSeconds: number): MoonBoardVerified
     !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(body.accessToken)
   )
     throw new MoonBoardVerificationUnavailable();
-  // This token is accepted only from this request's pinned TLS origin. It is
-  // never client supplied, persisted, logged, or used as a logbook bearer here.
+  // This token comes only from this request's fixed HTTPS origin. It is never
+  // client supplied, persisted, logged, or used for anything but this check.
   const claims: unknown = JSON.parse(Buffer.from(body.accessToken.split('.')[1]!, 'base64url').toString('utf8'));
   if (typeof claims !== 'object' || claims === null || Array.isArray(claims))
     throw new MoonBoardVerificationUnavailable();
@@ -84,7 +84,7 @@ function verifiedIdentity(value: unknown, nowSeconds: number): MoonBoardVerified
   return { accountId: payload.Id, username: payload.Username };
 }
 
-/** One password grant only. No redirects, automatic retries, client tokens or configurable hosts. */
+/** One login check only. No redirects, automatic retries, client tokens or configurable hosts. */
 export function createMoonBoardCredentialVerifier(
   dependencies: {
     fetch?: typeof fetch;
