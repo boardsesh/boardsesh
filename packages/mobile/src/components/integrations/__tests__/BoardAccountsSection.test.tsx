@@ -243,6 +243,11 @@ vi.mock('../../Button', () => ({
     createElement('button', { 'data-button': title, disabled: !!disabled, onClick: onPress }),
 }));
 
+// The entry has its own status query and route; here it only has to be there or not.
+vi.mock('../MoonBoardLogbookImportEntry', () => ({
+  MoonBoardLogbookImportEntry: () => createElement('div', { 'data-moonboard-logbook-import-entry': 'true' }),
+}));
+
 import { BoardAccountsSection } from '../BoardAccountsSection';
 import { LinkBoardAccountModal } from '../LinkBoardAccountModal';
 
@@ -464,6 +469,29 @@ describe('BoardAccountsSection — MoonBoard card', () => {
     const { container } = render(<BoardAccountsSection />);
     expect(button(container, 'aurora.moonboard.import')).not.toBeNull();
     expect(button(container, 'aurora.moonboard.requestData')).not.toBeNull();
+    expect(container.querySelector('[data-moonboard-logbook-import-entry]')).toBeNull();
+    expect(container.textContent).toContain('aurora.moonboard.copy');
+  });
+
+  it('swaps the Moon Climbing email for the logbook import while moonboard-logbook-import is on', () => {
+    mocks.flags = { 'moonboard-logbook-import': true };
+    const { container } = render(<BoardAccountsSection />);
+    expect(container.querySelector('[data-moonboard-logbook-import-entry]')).not.toBeNull();
+    expect(button(container, 'aurora.moonboard.requestData')).toBeNull();
+    // The CSV import stays: a climber who already has an export can still use it.
+    expect(button(container, 'aurora.moonboard.import')).not.toBeNull();
+    expect(container.textContent).toContain('aurora.moonboard.logbookImport.card.copy');
+    expect(container.textContent).not.toContain('aurora.moonboard.copy');
+  });
+
+  it('keeps the email while the flag is unresolved or off', () => {
+    for (const value of [undefined, false]) {
+      mocks.flags = { 'moonboard-logbook-import': value };
+      const { container, unmount } = render(<BoardAccountsSection />);
+      expect(button(container, 'aurora.moonboard.requestData')).not.toBeNull();
+      expect(container.querySelector('[data-moonboard-logbook-import-entry]')).toBeNull();
+      unmount();
+    }
   });
 
   it('copies the request body and opens a subject-only MoonBoard email after confirming', async () => {

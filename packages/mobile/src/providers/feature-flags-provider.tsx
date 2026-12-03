@@ -233,6 +233,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'moonboard-logbook-import',
+    label: 'MoonBoard logbook import',
+    description:
+      'The once-only "Bring your MoonBoard logbook over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring my logbook over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
+    defaultEnabled: false,
+  },
+  {
     key: 'add-board-wizard',
     label: 'Add a board wizard',
     description:
@@ -613,6 +620,16 @@ export function useDirectoryReportsEnabled(): boolean {
  */
 export function useDirectorySetupSuggestionsEnabled(): boolean {
   return useFeatureFlag('directory-setup-suggestions') === true;
+}
+
+/**
+ * Bring a MoonBoard logbook over (docs/backend/moonboard-migration.md, "The app").
+ * Positive and fail-closed: off, missing or unresolved shows no invite and keeps
+ * the MoonBoard card's "Request your data" email, because the backend refuses a
+ * link or an import request while its own copy of the same flag is off.
+ */
+export function useMoonBoardLogbookImportEnabled(): boolean {
+  return useFeatureFlag('moonboard-logbook-import') === true;
 }
 
 /**

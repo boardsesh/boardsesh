@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { LinkBoardAccountModal, errorMessageFor } from './LinkBoardAccountModal';
+import { MoonBoardLogbookImportEntry } from './MoonBoardLogbookImportEntry';
 import {
   AURORA_CREDENTIALS_QUERY_KEY,
   AURORA_UNSYNCED_QUERY_KEY,
@@ -697,6 +698,10 @@ export function BoardAccountsSection() {
 const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
+  // On, the card offers "Bring my logbook over" in place of "Request your data"
+  // (the email to Moon Climbing). Off, it stays as it was, so climbers keep a
+  // working way to get their data until the import runs.
+  const logbookImportEnabled = useFeatureFlag('moonboard-logbook-import') === true;
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -846,8 +851,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
         </View>
       </View>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-        {t('aurora.moonboard.copy')}
+        {logbookImportEnabled ? t('aurora.moonboard.logbookImport.card.copy') : t('aurora.moonboard.copy')}
       </Text>
+      {logbookImportEnabled ? <MoonBoardLogbookImportEntry /> : null}
       <View style={styles.actionRow}>
         <Button
           title={t('aurora.moonboard.import')}
@@ -858,13 +864,15 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           disabled={importPhase === 'importing'}
           onPress={handleImportPress}
         />
-        <Button
-          title={t('aurora.moonboard.requestData')}
-          icon="open.external"
-          variant="text"
-          size="small"
-          onPress={handleRequestData}
-        />
+        {logbookImportEnabled ? null : (
+          <Button
+            title={t('aurora.moonboard.requestData')}
+            icon="open.external"
+            variant="text"
+            size="small"
+            onPress={handleRequestData}
+          />
+        )}
       </View>
 
       <MoonBoardImportDialog

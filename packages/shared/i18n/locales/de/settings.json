@@ -367,6 +367,79 @@
         "attemptsSummary": "{{imported}} importiert, {{skipped}} übersprungen (schon vorhanden), {{failed}} ohne Zuordnung",
         "unresolvedTitle": "{{count}} MoonBoard-Boulder ließen sich nicht zuordnen",
         "partialBody": "Vielleicht sind nicht alle MoonBoard-Daten durchgekommen. Dieselbe Datei nochmal zu importieren ist unbedenklich und füllt die Lücken."
+      },
+      "logbookImport": {
+        "title": "Hol dein MoonBoard-Routenbuch rüber",
+        "intro": "Deine Begehungen, Grade und Notizen von MoonBoard, kopiert in dein Boardsesh-Routenbuch.",
+        "points": {
+          "login": "Melde dich mit deinem MoonBoard-Login an, damit wir dein Routenbuch kopieren können. Wir speichern es verschlüsselt und nutzen es für nichts anderes.",
+          "once": "Wir kopieren es einmal. Das kann dauern, und deine Boulder tauchen in deinem Routenbuch auf, sobald es fertig ist.",
+          "unlink": "Trenn die Verbindung jederzeit unter Einstellungen › Verbundene Apps. Schon kopierte Boulder bleiben."
+        },
+        "fields": {
+          "username": "MoonBoard-E-Mail oder -Benutzername",
+          "password": "MoonBoard-Passwort",
+          "showPassword": "Passwort anzeigen",
+          "hidePassword": "Passwort verbergen"
+        },
+        "connect": "MoonBoard verbinden",
+        "notNow": "Jetzt nicht",
+        "close": "Schließen",
+        "disclaimer": "Funktioniert mit MoonBoard. Boardsesh ist weder von Moon Climbing gemacht noch unterstützt.",
+        "loading": "Deine MoonBoard-Verbindung wird geprüft",
+        "loadFailed": "Wir konnten deine MoonBoard-Verbindung nicht prüfen.",
+        "retry": "Nochmal versuchen",
+        "ready": {
+          "title": "MoonBoard verbunden",
+          "body": "Kopier dein Routenbuch, wenn du so weit bist. Wir machen das einmal, trag also vorher deine letzten Sessions auf MoonBoard ein.",
+          "stopped": "Die letzte Kopie hat vor dem Ende aufgehört. Versuch es nochmal.",
+          "request": "Mein Routenbuch kopieren"
+        },
+        "inProgress": {
+          "title": "Dein Routenbuch ist unterwegs",
+          "queued": "Wartet, bis es dran ist",
+          "copying": "Wird gerade kopiert",
+          "retrying": "Kleiner Hänger, neuer Versuch läuft",
+          "body": "Das kann dauern. Deine Boulder tauchen in deinem Routenbuch auf, sobald es fertig ist, und du kannst diesen Bildschirm schließen."
+        },
+        "done": {
+          "title": "Dein MoonBoard-Routenbuch ist da",
+          "body": "Deine MoonBoard-Boulder sind in deinem Boardsesh-Routenbuch. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
+          "close": "Fertig"
+        },
+        "unlink": "MoonBoard trennen",
+        "unlinkConfirm": {
+          "title": "MoonBoard trennen?",
+          "message": "Wir löschen deinen MoonBoard-Login und stoppen eine Kopie, die noch nicht fertig ist. Schon kopierte Boulder bleiben in deinem Routenbuch.",
+          "confirm": "Trennen",
+          "cancel": "Abbrechen"
+        },
+        "unlinked": "MoonBoard getrennt",
+        "errors": {
+          "wrongLogin": "MoonBoard hat diese E-Mail bzw. diesen Benutzernamen und dieses Passwort nicht akzeptiert.",
+          "rateLimited_one": "Zu viele Versuche. Probier es in {{count}} Minute nochmal.",
+          "rateLimited_other": "Zu viele Versuche. Probier es in {{count}} Minuten nochmal.",
+          "moonboardUnavailable_one": "Wir erreichen MoonBoard gerade nicht. Probier es in {{count}} Minute nochmal.",
+          "moonboardUnavailable_other": "Wir erreichen MoonBoard gerade nicht. Probier es in {{count}} Minuten nochmal.",
+          "notOpen": "Das Rüberholen von MoonBoard-Routenbüchern ist noch nicht eingeschaltet. Schau bald wieder vorbei.",
+          "notLinked": "Verbinde zuerst dein MoonBoard-Konto.",
+          "signedOut": "Melde dich nochmal bei Boardsesh an und versuch es dann erneut.",
+          "network": "Keine Verbindung. Prüf deinen Empfang und versuch es nochmal.",
+          "failed": "Das hat nicht geklappt. Versuch es nochmal."
+        },
+        "card": {
+          "copy": "Hol dein MoonBoard-Routenbuch mit deinem MoonBoard-Login rüber. Du hast schon einen MoonBoard-CSV-Export? Importier die Datei hier.",
+          "start": "Mein Routenbuch rüberholen",
+          "request": "Mein Routenbuch kopieren",
+          "progress": "Fortschritt ansehen",
+          "manage": "Verbindung verwalten",
+          "status": {
+            "connected": "Verbunden",
+            "copying": "Wird kopiert",
+            "copied": "Kopiert",
+            "stopped": "Gestoppt"
+          }
+        }
       }
     },
     "mobile": {

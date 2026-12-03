@@ -43,4 +43,18 @@ Every other stored error, and any variant of these two (different case, extra te
 
 Relinking with new credentials (`POST /account`) cancels the `needs-attention` request, which clears its error, and rotates `linked_at`, so the next `POST /request` gets a fresh request ID and a new credential generation that the companion worker has not refused. A `complete` import still cannot be requested again.
 
+## The `moonboard-logbook-import` flag
+
+`server.ts` sends these routes through `handlers/moonboard-migration-gate.ts`. While the whole-service flag `moonboard-logbook-import` is off, `POST /account` and `POST /request` answer `503 { "error": "MoonBoard logbook import is not open yet", "code": "moonboard_import_closed" }` with `Cache-Control: no-store`, before the body is read or anything is stored. `GET /status`, `POST /cancel` and `DELETE /account` always reach the handler, so a member can always see and remove a link. The flag is evaluated for the fixed id `system:moonboard-logbook-import`, `FEATURE_FLAG_OVERRIDES` decides it in every environment, and it fails closed (see [feature-flags.md](../operations/feature-flags.md)).
+
+## The app
+
+The app reads the same key per climber (`useMoonBoardLogbookImportEnabled`). With it off, nothing below shows and the MoonBoard card keeps "Request your data".
+
+- **The invite.** `MoonBoardImportInviteGate` opens `/moonboard-import?source=invite` once for a signed-in climber whose active board is a MoonBoard, from the tabs, on a launch that did not come in through a link and after the first-run walkthrough. It stands down on the QA and recovery prompts' routes, and they on its. Before it opens it reads `GET /status`: an account that already linked or asked for an import is recorded as invited and not asked; a status it cannot read (an older server, the flag closed server-side, no signal) skips that launch and keeps the invite owed.
+- **Once only.** The record is `moonboardImportInviteSeenBy` in the synchronous settings store, the account ids invited on this install (newest 20), written before the invite opens, so "Not now", a link or a force-quit all count. It survives sign-out. Another install learns from the status read above, so an account that linked anywhere is never asked again; one that only said "Not now" elsewhere is asked once more on a new install.
+- **The screen.** `/moonboard-import` takes a MoonBoard email or username and password and calls `POST /account`. That only links; the climber then taps "Copy my logbook" for `POST /request`. The status query polls every 30 s while an import is pending, running or retryable. The password lives in screen state only, is cleared as soon as the link call answers, is never logged or sent to analytics, and is not held by a React Query mutation. The fields carry no autofill content types, so iOS neither offers the Boardsesh password there nor saves a MoonBoard one as a Boardsesh login.
+- **Errors.** 422 → "MoonBoard didn't accept that…"; 429 and the MoonBoard-unreachable 503 → wait the `Retry-After` minutes, with Connect off until then; `moonboard_import_closed` or 404 → "not switched on yet"; 409 → "connect first"; 401 → "sign in again"; anything else → "try again". A server message is never shown.
+- **Connected apps.** The MoonBoard card shows a status pill and one button into the same screen ("Bring my logbook over", "Copy my logbook", "See progress", "Manage link"). The CSV import stays.
+
 Synthetic database tests accept only local `*_test` PostgreSQL databases with no URL overrides and isolate their tables in a unique temporary schema. No production migration or deployment is required to review this code.

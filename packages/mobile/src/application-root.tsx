@@ -112,6 +112,7 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
+import { MoonBoardImportInviteGate } from './components/integrations/MoonBoardImportInviteGate';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
 import { WindowInsetPublisher } from './hooks/use-window-bottom-inset';
@@ -688,6 +689,16 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                 }}
                                                                               />
+                                                                              {/* "Bring your MoonBoard logbook over": the once-only
+                                                                              invite and the MoonBoard card in Connected apps both
+                                                                              open it. A plain modal with its own top bar. */}
+                                                                              <Stack.Screen
+                                                                                name="moonboard-import"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
                                                                               <Stack.Screen
                                                                                 name="account"
                                                                                 options={{
@@ -825,6 +836,10 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
+                                                                          {/* Once-only MoonBoard logbook invite, behind the
+                                                                          moonboard-logbook-import flag. Stands down on the QA
+                                                                          and recovery prompts' routes, and they on its. */}
+                                                                          <MoonBoardImportInviteGate />
                                                                           {/* Tester-only diagnostic for the Android-16 edge-to-edge
                                                             touch-dead bug; a root sibling (stays tappable while the
                                                             <Stack> hit-region is frozen). No-op unless built with

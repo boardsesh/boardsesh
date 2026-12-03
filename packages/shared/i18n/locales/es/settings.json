@@ -399,6 +399,79 @@
         "attemptsSummary": "{{imported}} importados, {{skipped}} omitidos (ya existían), {{failed}} sin emparejar",
         "unresolvedTitle": "{{count}} problemas de MoonBoard no se pudieron emparejar",
         "partialBody": "Es posible que algunos datos de MoonBoard no se hayan importado. Volver a importar el mismo archivo es seguro y completará lo que falte."
+      },
+      "logbookImport": {
+        "title": "Trae tu logbook de MoonBoard",
+        "intro": "Tus encadenes, grados y notas de MoonBoard, copiados a tu logbook de Boardsesh.",
+        "points": {
+          "login": "Inicia sesión con tu cuenta de MoonBoard para que copiemos tu logbook. La guardamos cifrada y no la usamos para nada más.",
+          "once": "Lo copiamos una sola vez. Puede tardar un rato y tus bloques aparecen en tu logbook cuando termina.",
+          "unlink": "Desvincula cuando quieras en Ajustes › Aplicaciones conectadas. Lo que ya copiamos se queda."
+        },
+        "fields": {
+          "username": "Correo o usuario de MoonBoard",
+          "password": "Contraseña de MoonBoard",
+          "showPassword": "Mostrar contraseña",
+          "hidePassword": "Ocultar contraseña"
+        },
+        "connect": "Conectar MoonBoard",
+        "notNow": "Ahora no",
+        "close": "Cerrar",
+        "disclaimer": "Compatible con MoonBoard. Boardsesh no está hecho ni respaldado por Moon Climbing.",
+        "loading": "Comprobando tu vínculo con MoonBoard",
+        "loadFailed": "No pudimos comprobar tu vínculo con MoonBoard.",
+        "retry": "Reintentar",
+        "ready": {
+          "title": "MoonBoard conectado",
+          "body": "Copia tu logbook cuando quieras. Lo hacemos una sola vez, así que registra antes en MoonBoard tus últimas sesiones.",
+          "stopped": "La última copia se detuvo antes de terminar. Vuelve a intentarlo.",
+          "request": "Copiar mi logbook"
+        },
+        "inProgress": {
+          "title": "Tu logbook está en camino",
+          "queued": "Esperando su turno",
+          "copying": "Copiando ahora",
+          "retrying": "Hubo un problema, lo intentamos de nuevo",
+          "body": "Puede tardar un rato. Tus bloques aparecen en tu logbook cuando termina, y puedes cerrar esta pantalla."
+        },
+        "done": {
+          "title": "Tu logbook de MoonBoard ya está aquí",
+          "body": "Tus bloques de MoonBoard están en tu logbook de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "close": "Listo"
+        },
+        "unlink": "Desvincular MoonBoard",
+        "unlinkConfirm": {
+          "title": "¿Desvincular MoonBoard?",
+          "message": "Borramos tu cuenta de MoonBoard y paramos una copia que no haya terminado. Lo que ya copiamos se queda en tu logbook.",
+          "confirm": "Desvincular",
+          "cancel": "Cancelar"
+        },
+        "unlinked": "MoonBoard desvinculado",
+        "errors": {
+          "wrongLogin": "MoonBoard no aceptó ese correo o usuario y contraseña.",
+          "rateLimited_one": "Demasiados intentos. Vuelve a probar en {{count}} minuto.",
+          "rateLimited_other": "Demasiados intentos. Vuelve a probar en {{count}} minutos.",
+          "moonboardUnavailable_one": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minuto.",
+          "moonboardUnavailable_other": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minutos.",
+          "notOpen": "Traer logbooks de MoonBoard aún no está activado. Vuelve pronto.",
+          "notLinked": "Conecta antes tu cuenta de MoonBoard.",
+          "signedOut": "Vuelve a iniciar sesión en Boardsesh y prueba otra vez.",
+          "network": "Sin conexión. Revisa tu señal y vuelve a intentarlo.",
+          "failed": "No funcionó. Vuelve a intentarlo."
+        },
+        "card": {
+          "copy": "Trae tu logbook de MoonBoard con tu cuenta de MoonBoard. ¿Ya tienes una exportación CSV de MoonBoard? Importa el archivo aquí.",
+          "start": "Traer mi logbook",
+          "request": "Copiar mi logbook",
+          "progress": "Ver progreso",
+          "manage": "Gestionar vínculo",
+          "status": {
+            "connected": "Conectado",
+            "copying": "Copiando",
+            "copied": "Copiado",
+            "stopped": "Detenido"
+          }
+        }
       }
     }
   },

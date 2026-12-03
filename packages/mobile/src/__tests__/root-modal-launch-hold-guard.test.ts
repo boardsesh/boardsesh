@@ -101,6 +101,7 @@ describe('root modal routes and the launch update gate', () => {
       'join/[sessionId]',
       'moderation',
       'moderation/spray-walls',
+      'moonboard-import',
       'onboarding',
       'play',
       'privacy-consent',

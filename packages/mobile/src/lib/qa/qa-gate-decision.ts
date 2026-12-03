@@ -7,13 +7,15 @@ import { DEEP_LINK_SEGMENTS } from '../deep-link-segments';
  * `send-recovery`: that gate runs beside this one on a launch and reads SQLite
  * while this one waits on the network, so its notice is usually up first.
  * Stacking a second modal on it would bury the one the climber is reading, and
- * the brief offers itself again on the next launch.
+ * the brief offers itself again on the next launch. `moonboard-import` for the
+ * same reason: the MoonBoard logbook invite may already be up.
  */
 export const QA_BLOCKED_TOP_SEGMENTS: ReadonlySet<string> = new Set([
   ...DEEP_LINK_SEGMENTS,
   'onboarding',
   'qa',
   'send-recovery',
+  'moonboard-import',
 ]);
 
 export type QaGateInput = {
