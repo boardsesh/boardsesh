@@ -59,7 +59,7 @@ type ListDraft = Omit<MoonList, 'items'> & {
 };
 
 /**
- * Accept only the observed list envelope: one flat row per list item, an empty
+ * Accept only the known list envelope: one flat row per list item, an empty
  * list as one row with no problem, at most one favourites list. Anything else
  * holds the whole job, logbook included, before a row is written.
  */
@@ -107,7 +107,7 @@ export function normalizeMoonBoardLists(value: unknown): MoonListSnapshot {
       !isWholeNumber(configuration, 0) ||
       !Number.isSafeInteger(order) ||
       // Type-checked only: the favourites list is known by its reserved name, and
-      // what an empty list's row carries here has not been observed.
+      // the value an empty list's row carries is not known.
       !Number.isSafeInteger(listType) ||
       typeof listname !== 'string' ||
       !listname.trim() ||
