@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   AMBIGUOUS_BOARD_ACCOUNT_CIRCUITS_SYNC_ERROR,
   FOREIGN_BOARD_ACCOUNT_CIRCUITS_SYNC_ERROR,
@@ -9,6 +10,7 @@ import {
   CredentialSyncError,
   formatSyncHealthSummary,
   sharedSyncCooldownAfterError,
+  syncableAuroraCredentialsFilter,
   SyncRunner,
   type SyncHealthSnapshot,
 } from './sync-runner';
@@ -1708,4 +1710,19 @@ describe('the daemon pool honours DB_POOL_MAX', () => {
       warn.mockRestore();
     }
   });
+});
+
+it('positively admits only supported Aurora password providers, excluding MoonBoard migration credentials', () => {
+  const query = new PgDialect().sqlToQuery(syncableAuroraCredentialsFilter()!);
+  expect(query.sql).toContain('"board_type" in (');
+  expect(query.params).toEqual([
+    'pending',
+    'active',
+    'error',
+    'tension',
+    'decoy',
+    'touchstone',
+    'grasshopper',
+    'soill',
+  ]);
 });

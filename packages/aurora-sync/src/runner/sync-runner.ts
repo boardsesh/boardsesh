@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { eq, ne, and, or, isNotNull, sql } from 'drizzle-orm';
+import { eq, inArray, and, or, isNotNull, sql } from 'drizzle-orm';
 
 import { auroraCredentials } from '@boardsesh/db/schema/auth';
 import {
@@ -46,7 +46,7 @@ import { MAX_CREDENTIAL_FAILURES } from '../api/credential-policy';
 import { isAuroraRequestError, isTransientAuroraError, isTransientSharedSyncAuroraError } from '../api/errors';
 import { decrypt, encrypt } from '@boardsesh/crypto';
 import type { LocationSyncSummary } from '@boardsesh/location-sync';
-import { isAuroraBoardName, type AuroraBoardName } from '../api/types';
+import { AURORA_BOARDS, isAuroraBoardName, type AuroraBoardName } from '../api/types';
 import {
   DaemonLease,
   SYNC_DAEMON_DISABLED_MESSAGE,
@@ -95,10 +95,10 @@ export function sharedSyncCooldownAfterError(error: unknown, configuredCooldownM
     : fullCooldownMs;
 }
 
-// aurora-sync owns every board EXCEPT kilter (which kilter-sync drives via its
-// own OAuth flow), so every credential query here excludes this board_type.
-// Named once so the scheduler filter and the health snapshot can't drift.
+// Positive provider allowlist: MoonBoard migration credentials must never enter
+// Aurora's periodic scheduler. Kilter uses its own OAuth runner.
 const KILTER_BOARD_TYPE = 'kilter';
+const AURORA_PASSWORD_BOARDS = AURORA_BOARDS.filter((board) => board !== KILTER_BOARD_TYPE);
 
 // Consecutive-failure count at which we emit a distinct FLAPPING log event.
 // The credential is already backing off and rotating out (the starvation fix);
@@ -161,7 +161,7 @@ type CredentialFailureUpdate = {
 
 /**
  * Which credentials this runner can sync: a live status, the secrets a login
- * needs, and any board but Kilter. Exported so a background job claiming one
+ * needs, and a supported Aurora password provider. Exported so a background job claiming one
  * named credential applies exactly the daemon's eligibility.
  */
 export function syncableAuroraCredentialsFilter() {
@@ -174,7 +174,7 @@ export function syncableAuroraCredentialsFilter() {
     isNotNull(auroraCredentials.encryptedUsername),
     isNotNull(auroraCredentials.encryptedPassword),
     isNotNull(auroraCredentials.auroraUserId),
-    ne(auroraCredentials.boardType, KILTER_BOARD_TYPE),
+    inArray(auroraCredentials.boardType, AURORA_PASSWORD_BOARDS),
   );
 }
 
@@ -1224,16 +1224,15 @@ export class SyncRunner {
   /**
    * Read-only fleet snapshot for the health summary: counts by sync_status,
    * how many syncable credentials are currently inside a backoff window, and
-   * the oldest attempt clock. Scoped to aurora credentials (board_type != kilter)
+   * the oldest attempt clock. Scoped to the Aurora password-provider allowlist
    * and served by the same partial index the scheduler uses. One aggregate scan
    * over a small table — safe to run every cycle even under an overlapping
    * second daemon instance (#3539), since it never writes.
    */
   private async getSyncHealthSnapshot(): Promise<SyncHealthSnapshot> {
     const { db } = this.getClient();
-    // Aurora's fleet is everything that isn't kilter; kilter-sync's runner
-    // passes the complementary predicate to the same query.
-    return getCredentialFleetSnapshot(db, ne(auroraCredentials.boardType, KILTER_BOARD_TYPE));
+    // Use the same positive provider boundary as credential admission.
+    return getCredentialFleetSnapshot(db, inArray(auroraCredentials.boardType, AURORA_PASSWORD_BOARDS));
   }
 
   /**

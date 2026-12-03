@@ -28,3 +28,46 @@ export function getEncryptionSecret(): string {
 
   throw new Error(`${ENV_VAR_NAME} environment variable is not set`);
 }
+
+export const MOONBOARD_ENV_VAR_NAME = 'MOONBOARD_CREDENTIALS_SECRET';
+
+/**
+ * The public development value in packages/backend/.env.development. Accepted
+ * only when NODE_ENV is 'development'; deployed hosts leave NODE_ENV unset or
+ * set it to 'production', so a copied development file cannot key real data.
+ */
+export const MOONBOARD_DEV_KEY = 'dev-moonboard-credentials-key-change-me';
+
+/**
+ * Get the secret for MoonBoard account credentials.
+ *
+ * Fails closed: there is no fallback to the shared key and no generated
+ * development default. A value equal to the shared key (or the shared key's
+ * development default) is rejected, so a copy-paste of the shared key cannot
+ * slip through. Leading or trailing whitespace is rejected so the backend and
+ * the companion worker cannot derive different keys from one stored value.
+ *
+ * @throws Error if the secret is missing, empty, padded with whitespace, equal
+ * to the shared key, or the public development value outside development
+ */
+export function getMoonBoardCredentialsSecret(): string {
+  const secret = process.env[MOONBOARD_ENV_VAR_NAME];
+
+  if (!secret || secret.trim().length === 0) {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} environment variable is not set`);
+  }
+
+  if (secret !== secret.trim()) {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} must not start or end with whitespace`);
+  }
+
+  if (secret === process.env[ENV_VAR_NAME] || secret === DEFAULT_DEV_KEY) {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} must differ from ${ENV_VAR_NAME}`);
+  }
+
+  if (secret === MOONBOARD_DEV_KEY && process.env.NODE_ENV !== 'development') {
+    throw new Error(`${MOONBOARD_ENV_VAR_NAME} is the public development value; set a real key outside development`);
+  }
+
+  return secret;
+}

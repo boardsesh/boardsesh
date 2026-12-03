@@ -69,6 +69,7 @@ import { pruneSyncDeletions } from './services/sync-deletions-prune';
 import { handleAuroraCredentials, handleAuroraCredentialsUnsynced } from './handlers/aurora-credentials';
 import { handleAuroraImport } from './handlers/aurora-import';
 import { handleMoonBoardImport } from './handlers/moonboard-import';
+import { handleMoonBoardMigration } from './handlers/moonboard-migration';
 import {
   handleKilterCredentialsCallback,
   handleKilterCredentialsFinalize,
@@ -654,6 +655,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
       if (pathname === '/api/aurora-import' && (req.method === 'POST' || req.method === 'OPTIONS')) {
         await handleAuroraImport(req, res);
+        return;
+      }
+
+      if (
+        [
+          '/api/moonboard-migration/account',
+          '/api/moonboard-migration/request',
+          '/api/moonboard-migration/status',
+          '/api/moonboard-migration/cancel',
+        ].includes(pathname)
+      ) {
+        await handleMoonBoardMigration(req, res);
         return;
       }
 
