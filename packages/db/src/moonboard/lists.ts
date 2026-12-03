@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { v5 as uuidv5 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { userFavorites } from '../schema/app/favorites.js';
 import { playlistClimbs, playlistOwnership, playlists } from '../schema/app/playlists.js';
 import { moonboardListItemReceipts, moonboardListReceipts } from '../schema/app/moonboard-sync.js';
@@ -106,13 +106,18 @@ export function normalizeMoonBoardLists(value: unknown): MoonListSnapshot {
       !isWholeNumber(setup, 0) ||
       !isWholeNumber(configuration, 0) ||
       !Number.isSafeInteger(order) ||
+      // Type-checked only: the favourites list is known by its reserved name, and
+      // what an empty list's row carries here has not been observed.
       !Number.isSafeInteger(listType) ||
       typeof listname !== 'string' ||
       !listname.trim() ||
       listname.length > SOURCE_NAME_MAX ||
+      listname.includes('\u0000') ||
       !Object.hasOwn(record, 'listDescription') ||
       (listDescription !== null &&
-        (typeof listDescription !== 'string' || listDescription.length > SOURCE_DESCRIPTION_MAX))
+        (typeof listDescription !== 'string' ||
+          listDescription.length > SOURCE_DESCRIPTION_MAX ||
+          listDescription.includes('\u0000')))
     ) {
       throw new MoonBoardLogbookNeedsAttention('Unfamiliar list identity, name or position');
     }
@@ -224,10 +229,10 @@ async function resolveItems(
   return resolved;
 }
 
-/** Deterministic, so a playlist's uuid is the same on every run for the same source list. */
-export function importedPlaylistUuid(userId: string, accountId: string, listId: string): string {
-  return uuidv5(JSON.stringify(['moonboard-list', userId, accountId, listId]), uuidv5.URL);
-}
+// Rows written here carry the statement's clock, not the transaction start: the
+// logbook runs first in the same transaction, and offline sync only waits a
+// fixed window for an old timestamp to become visible.
+const writtenAt = () => sql`clock_timestamp()`;
 
 /**
  * Bring favourites and lists over inside the logbook's transaction, under its
@@ -270,20 +275,25 @@ export async function applyMoonBoardLists(
   const canonicalOf = (uuid: string) => terminalCanonicalUuid(uuid, byAlias) ?? uuid;
 
   // Playlists an earlier run made that the climber still owns, with the climbs they hold now.
+  // KEY SHARE holds them until commit, so a delete waits instead of failing the climb insert.
   type PlaylistState = { id: bigint; climbs: Set<string>; nextPosition: number; isNew: boolean };
-  const playlistByUuid = new Map<string, PlaylistState>();
-  for (const uuids of chunks([...listReceipts.values()], READ_CHUNK)) {
+  const playlistByListId = new Map<string, PlaylistState>();
+  const receiptListIdByUuid = new Map([...listReceipts].map(([listId, uuid]) => [uuid, listId]));
+  for (const uuids of chunks([...receiptListIdByUuid.keys()], READ_CHUNK)) {
     const owned = await db
       .select({ id: playlists.id, uuid: playlists.uuid })
       .from(playlists)
       .innerJoin(playlistOwnership, eq(playlistOwnership.playlistId, playlists.id))
       .where(
         and(inArray(playlists.uuid, uuids), eq(playlistOwnership.userId, userId), eq(playlistOwnership.role, 'owner')),
-      );
-    for (const { id, uuid } of owned)
-      playlistByUuid.set(uuid, { id, climbs: new Set(), nextPosition: 0, isNew: false });
+      )
+      .for('key share', { of: playlists });
+    for (const { id, uuid } of owned) {
+      const listId = receiptListIdByUuid.get(uuid);
+      if (listId) playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: false });
+    }
   }
-  const byId = new Map([...playlistByUuid.values()].map((state) => [state.id, state]));
+  const byId = new Map([...playlistByListId.values()].map((state) => [state.id, state]));
   for (const ids of chunks([...byId.keys()], READ_CHUNK)) {
     const climbs = await db
       .select({
@@ -304,31 +314,31 @@ export async function applyMoonBoardLists(
   // Every list without a receipt becomes a new private playlist, created in bulk.
   const newLists = snapshot.lists.filter((list) => !list.isFavourites && !listReceipts.has(list.listId));
   for (const batch of chunks(newLists, WRITE_CHUNK)) {
-    const values = batch.map((list) => ({
-      uuid: importedPlaylistUuid(userId, accountId, list.listId),
-      boardType: 'moonboard',
-      layoutId: null,
-      name: list.name,
-      description: list.description,
-      isPublic: false,
-    }));
+    // A fresh uuid per playlist; the receipt, not the uuid, is what a re-run finds.
+    const listIdByUuid = new Map<string, string>(batch.map((list) => [randomUUID(), list.listId]));
     const created = await db
       .insert(playlists)
-      .values(values)
-      .onConflictDoNothing({ target: playlists.uuid })
+      .values(
+        [...listIdByUuid.keys()].map((uuid, index) => ({
+          uuid,
+          boardType: 'moonboard',
+          layoutId: null,
+          name: batch[index].name,
+          description: batch[index].description,
+          isPublic: false,
+          createdAt: writtenAt(),
+          updatedAt: writtenAt(),
+        })),
+      )
       .returning({ id: playlists.id, uuid: playlists.uuid });
-    if (created.length !== batch.length) {
-      throw new MoonBoardLogbookNeedsAttention('An imported playlist identity is already in use');
-    }
     await db.insert(playlistOwnership).values(created.map(({ id }) => ({ playlistId: id, userId, role: 'owner' })));
-    // Every row was created, so each list's receipt names the uuid it was given.
     await db
       .insert(moonboardListReceipts)
-      .values(
-        values.map(({ uuid }, index) => ({ userId, accountId, listId: batch[index].listId, playlistUuid: uuid })),
-      );
-    for (const { id, uuid } of created)
-      playlistByUuid.set(uuid, { id, climbs: new Set(), nextPosition: 0, isNew: true });
+      .values([...listIdByUuid].map(([uuid, listId]) => ({ userId, accountId, listId, playlistUuid: uuid })));
+    for (const { id, uuid } of created) {
+      const listId = listIdByUuid.get(uuid);
+      if (listId) playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: true });
+    }
     result.playlistsCreated += created.length;
   }
 
@@ -347,9 +357,7 @@ export async function applyMoonBoardLists(
   const grownPlaylists = new Set<bigint>();
 
   for (const list of snapshot.lists) {
-    const playlist = list.isFavourites
-      ? undefined
-      : playlistByUuid.get(listReceipts.get(list.listId) ?? importedPlaylistUuid(userId, accountId, list.listId));
+    const playlist = list.isFavourites ? undefined : playlistByListId.get(list.listId);
     // The climber deleted the playlist an earlier run made: leave it deleted.
     if (!list.isFavourites && !playlist) continue;
     for (const item of list.items) {
@@ -370,7 +378,12 @@ export async function applyMoonBoardLists(
       if (!playlist) {
         if (favourited.has(match.canonical)) continue;
         favourited.add(match.canonical);
-        newFavourites.push({ userId, boardName: 'moonboard', climbUuid: match.canonical, angle: match.angle });
+        newFavourites.push({
+          userId,
+          boardName: 'moonboard',
+          climbUuid: match.canonical,
+          angle: match.angle,
+        });
       } else if (!playlist.climbs.has(match.canonical)) {
         playlist.climbs.add(match.canonical);
         newPlaylistClimbs.push({
@@ -391,7 +404,7 @@ export async function applyMoonBoardLists(
     // land a second angle row for the same climb; one tap removes both.
     const inserted = await db
       .insert(userFavorites)
-      .values(batch)
+      .values(batch.map((favourite) => ({ ...favourite, createdAt: writtenAt(), updatedAt: writtenAt() })))
       .onConflictDoNothing()
       .returning({ id: userFavorites.id });
     result.favouritesAdded += inserted.length;
@@ -399,17 +412,14 @@ export async function applyMoonBoardLists(
   for (const batch of chunks(newPlaylistClimbs, WRITE_CHUNK)) {
     const inserted = await db
       .insert(playlistClimbs)
-      .values(batch)
+      .values(batch.map((climb) => ({ ...climb, addedAt: writtenAt(), updatedAt: writtenAt() })))
       .onConflictDoNothing({ target: [playlistClimbs.playlistId, playlistClimbs.climbUuid] })
       .returning({ id: playlistClimbs.id });
     result.playlistItemsAdded += inserted.length;
   }
   // An earlier run's playlist that gained climbs re-syncs like any other edit.
   for (const ids of chunks([...grownPlaylists], WRITE_CHUNK)) {
-    await db
-      .update(playlists)
-      .set({ updatedAt: sql`now()` })
-      .where(inArray(playlists.id, ids));
+    await db.update(playlists).set({ updatedAt: writtenAt() }).where(inArray(playlists.id, ids));
   }
   for (const batch of chunks(itemReceipts, WRITE_CHUNK)) {
     await db.insert(moonboardListItemReceipts).values(batch);

@@ -7,7 +7,7 @@ import { userFavorites } from '../../schema/app/favorites.js';
 import { playlistClimbs, playlistOwnership, playlists } from '../../schema/app/playlists.js';
 import { boardClimbs, boardClimbStats } from '../../schema/boards/unified.js';
 import { applyMoonBoardLogbook, MoonBoardLogbookNeedsAttention } from '../logbook.js';
-import { importedPlaylistUuid, MOONBOARD_FAVOURITES_LIST_NAME, normalizeMoonBoardLists } from '../lists.js';
+import { MOONBOARD_FAVOURITES_LIST_NAME, normalizeMoonBoardLists } from '../lists.js';
 import { catalogClimbUuid } from '../identity.js';
 import type { MoonBoardLogbookImportOptions } from '../types.js';
 import { localMoonBoardTestDatabaseUrl } from './database-target.js';
@@ -153,6 +153,8 @@ void test('malformed or unfamiliar list snapshots need attention', () => {
     listsOf(withRow(1, { listname: 7 })),
     listsOf(withRow(1, { listname: 'x'.repeat(1001) })),
     listsOf(withRow(1, { listDescription: 7 })),
+    listsOf(withRow(1, { listname: 'Pro\u0000jects' })),
+    listsOf(withRow(1, { listDescription: 'Winter\u0000goals' })),
     listsOf(without('listDescription')),
     listsOf(without('order')),
     // One list's rows disagree about the list itself.
@@ -249,6 +251,9 @@ const favourites = async () =>
 const playlistRows = () =>
   sql!`SELECT p.uuid,p.name,p.description,p.is_public,p.board_type,p.layout_id,o.user_id,o.role
     FROM playlists p JOIN playlist_ownership o ON o.playlist_id=p.id ORDER BY p.id`;
+/** Imported playlists get a fresh uuid; the list receipt is how anything finds them again. */
+const playlistUuidOf = async (listId: string): Promise<string> =>
+  (await sql!`SELECT playlist_uuid FROM moonboard_list_receipts WHERE list_id=${listId}`)[0].playlist_uuid as string;
 const playlistClimbRows = (uuid: string) =>
   sql!`SELECT pc.climb_uuid,pc.angle,pc.position FROM playlist_climbs pc JOIN playlists p ON p.id=pc.playlist_id
     WHERE p.uuid=${uuid} ORDER BY pc.position`;
@@ -323,7 +328,7 @@ dbTest('a list becomes a private playlist with its climbs in list order', async 
     claimed: 0,
     lists: { count: 3, favouritesAdded: 0, playlistsCreated: 1, playlistItemsAdded: 3, unmatched: 0 },
   });
-  const uuid = importedPlaylistUuid('user', 'account', '11');
+  const uuid = await playlistUuidOf('11');
   assert.deepEqual(
     (await playlistRows()).map((row) => ({ ...row })),
     [
@@ -379,7 +384,7 @@ dbTest('an empty list becomes an empty playlist; the same climb at two angles is
     ['Projects', 'Someday'],
   );
   assert.deepEqual(
-    (await playlistClimbRows(importedPlaylistUuid('user', 'account', '11'))).map((row) => ({ ...row })),
+    (await playlistClimbRows(await playlistUuidOf('11'))).map((row) => ({ ...row })),
     [{ climb_uuid: uuidOf(42), angle: 25, position: 0 }],
   );
   assert.equal((await counts()).item_receipts, 2);
@@ -422,7 +427,7 @@ dbTest(
       playlistItemsAdded: 1,
       unmatched: 4,
     });
-    const uuid = importedPlaylistUuid('user', 'account', '11');
+    const uuid = await playlistUuidOf('11');
     assert.deepEqual(
       (await playlistClimbRows(uuid)).map((row) => ({ ...row })),
       [
@@ -461,11 +466,11 @@ dbTest('re-runs never duplicate, and what the climber removed stays removed', as
   assert.deepEqual(await counts(), settled);
 
   // The climber edits in Boardsesh: un-hearts one, removes a climb, renames and deletes playlists.
-  const projects = importedPlaylistUuid('user', 'account', '11');
+  const projects = await playlistUuidOf('11');
   await sql!`DELETE FROM user_favorites WHERE climb_uuid=${uuidOf(42)}`;
   await sql!`DELETE FROM playlist_climbs WHERE climb_uuid=${uuidOf(43)}`;
   await sql!`UPDATE playlists SET name='My projects' WHERE uuid=${projects}`;
-  await sql!`DELETE FROM playlists WHERE uuid=${importedPlaylistUuid('user', 'account', '12')}`;
+  await sql!`DELETE FROM playlists WHERE uuid=${await playlistUuidOf('12')}`;
 
   // A later snapshot adds one favourite and one climb to each list.
   const later = [
