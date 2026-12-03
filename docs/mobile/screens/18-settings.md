@@ -131,6 +131,13 @@ credential to `pending` so the daemon picks it up again).
   Project/Fail rows into attempts, and streams progress from
   `/api/moonboard-import`. Column order doesn't matter; see
   `docs/integrations/integrations.md` for how rows are matched to climbs.
+  While the `moonboard-logbook-import` flag is on and the backend reports
+  `importOpen: true`, "Request your data" is replaced by a status pill and one
+  button into `/moonboard-import`, where the climber connects a MoonBoard
+  account and asks for the once-off copy of their logbook, favorites and lists;
+  the card copy drops the email. Until the backend is open the email stays (a
+  climber who already linked also gets the button, to see or remove the link).
+  "Import data" stays. See "The app" in `docs/backend/moonboard-migration.md`.
 - Uses backend REST endpoints instead of Next internal routes.
 - Kilter links via the username/password (ROPC) "Sign in to Kilter" card when the
   `kilter-oauth-linking` PostHog flag is on; otherwise only the "Kilter (Aurora)"

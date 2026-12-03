@@ -69,7 +69,7 @@ import { pruneSyncDeletions } from './services/sync-deletions-prune';
 import { handleAuroraCredentials, handleAuroraCredentialsUnsynced } from './handlers/aurora-credentials';
 import { handleAuroraImport } from './handlers/aurora-import';
 import { handleMoonBoardImport } from './handlers/moonboard-import';
-import { handleMoonBoardMigration } from './handlers/moonboard-migration';
+import { handleGatedMoonBoardMigration } from './handlers/moonboard-migration-gate';
 import {
   handleKilterCredentialsCallback,
   handleKilterCredentialsFinalize,
@@ -666,7 +666,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           '/api/moonboard-migration/cancel',
         ].includes(pathname)
       ) {
-        await handleMoonBoardMigration(req, res);
+        await handleGatedMoonBoardMigration(req, res);
         return;
       }
 

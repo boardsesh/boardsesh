@@ -7,13 +7,15 @@ import { DEEP_LINK_SEGMENTS } from '../deep-link-segments';
  * side by side on a launch, and whichever finishes its reads first shows while
  * the other stands down on its route. Neither outranks the other. When this
  * notice is the one that yields, that costs nothing: the note is durable in the
- * database and the climber is told on the next launch instead.
+ * database and the climber is told on the next launch instead. The same goes
+ * for `moonboard-import`, the MoonBoard logbook invite.
  */
 export const SEND_RECOVERY_BLOCKED_TOP_SEGMENTS: ReadonlySet<string> = new Set([
   ...DEEP_LINK_SEGMENTS,
   'onboarding',
   'send-recovery',
   'qa',
+  'moonboard-import',
 ]);
 
 export type SendRecoveryInput = {

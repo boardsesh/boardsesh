@@ -398,6 +398,13 @@ export type AppSettings = {
    * only through `lib/location-ask.ts`. Per device; survives sign-out.
    */
   locationAskSnoozedUntil: number | null;
+  /**
+   * The accounts already shown the MoonBoard logbook import invite on
+   * this install, newest last and capped (`lib/moonboard-import/moonboard-import-invite.ts`).
+   * Written before the invite opens, so a dismissal, a link or a force-quit all
+   * count as seen. Kept through sign-out, so signing back in does not ask again.
+   */
+  moonboardImportInviteSeenBy: string[];
 };
 
 export type SettingsKey = keyof AppSettings;

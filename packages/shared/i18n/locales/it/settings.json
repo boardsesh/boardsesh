@@ -367,6 +367,84 @@
         "attemptsSummary": "{{imported}} importati, {{skipped}} saltati (già presenti), {{failed}} senza corrispondenza",
         "unresolvedTitle": "{{count}} blocchi MoonBoard non sono stati abbinati",
         "partialBody": "Alcuni dati MoonBoard potrebbero non essere stati importati. Reimportare lo stesso file è sicuro e colma i vuoti."
+      },
+      "logbookImport": {
+        "title": "Porta qui diario, preferiti e liste di MoonBoard",
+        "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti restano preferiti e le liste diventano playlist.",
+        "points": {
+          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare diario, preferiti e liste. Le conserviamo cifrate e non le usiamo per nient'altro.",
+          "once": "Copiamo tutto una volta sola. Può volerci un po', e tutto compare in Boardsesh quando abbiamo finito.",
+          "unlink": "Scollega quando vuoi in Impostazioni › App collegate. Quello che è già copiato resta."
+        },
+        "fields": {
+          "username": "Email o nome utente MoonBoard",
+          "password": "Password MoonBoard",
+          "showPassword": "Mostra password",
+          "hidePassword": "Nascondi password"
+        },
+        "connect": "Collega MoonBoard",
+        "notNow": "Non ora",
+        "close": "Chiudi",
+        "disclaimer": "Compatibile con MoonBoard. Boardsesh non è realizzato né approvato da Moon Climbing.",
+        "loading": "Controllo del collegamento MoonBoard",
+        "loadFailed": "Non siamo riusciti a controllare il collegamento MoonBoard.",
+        "retry": "Riprova",
+        "ready": {
+          "title": "MoonBoard collegato",
+          "body": "Copia diario, preferiti e liste quando vuoi. Lo facciamo una volta sola, quindi registra prima su MoonBoard le ultime sessioni.",
+          "stopped": "L'ultima copia si è fermata prima di finire. Riprova.",
+          "request": "Copia tutto"
+        },
+        "relink": {
+          "title": "Accedi di nuovo a MoonBoard",
+          "body": "MoonBoard non ha accettato la password salvata. Inseriscila di nuovo per copiare i tuoi blocchi.",
+          "submit": "Collega e copia"
+        },
+        "inProgress": {
+          "title": "I tuoi blocchi MoonBoard stanno arrivando",
+          "queued": "In attesa del suo turno",
+          "copying": "Copia in corso",
+          "retrying": "C'è stato un intoppo, nuovo tentativo in corso",
+          "body": "Può volerci un po'. Diario, preferiti e playlist si riempiono quando abbiamo finito, e puoi chiudere questa schermata."
+        },
+        "done": {
+          "title": "I tuoi blocchi MoonBoard sono arrivati",
+          "body": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
+          "close": "Fine"
+        },
+        "unlink": "Scollega MoonBoard",
+        "unlinkConfirm": {
+          "title": "Scollegare MoonBoard?",
+          "message": "Cancelliamo le tue credenziali MoonBoard e fermiamo una copia non ancora finita. Quello che è già copiato resta in Boardsesh.",
+          "confirm": "Scollega",
+          "cancel": "Annulla"
+        },
+        "unlinked": "MoonBoard scollegato",
+        "errors": {
+          "wrongLogin": "MoonBoard non ha accettato questa email o nome utente e questa password. Controllali e riprova tra un minuto.",
+          "rateLimited_one": "Troppi tentativi. Riprova tra {{count}} minuto.",
+          "rateLimited_other": "Troppi tentativi. Riprova tra {{count}} minuti.",
+          "moonboardUnavailable_one": "Al momento non riusciamo a raggiungere MoonBoard. Riprova tra {{count}} minuto.",
+          "moonboardUnavailable_other": "Al momento non riusciamo a raggiungere MoonBoard. Riprova tra {{count}} minuti.",
+          "notOpen": "Portare qui i tuoi blocchi MoonBoard non è ancora attivo. Torna a trovarci presto.",
+          "notLinked": "Collega prima il tuo account MoonBoard.",
+          "signedOut": "Accedi di nuovo a Boardsesh, poi riprova.",
+          "network": "Nessuna connessione. Controlla il segnale e riprova.",
+          "failed": "Non ha funzionato. Riprova."
+        },
+        "card": {
+          "copy": "Porta qui diario, preferiti e liste di MoonBoard con le tue credenziali MoonBoard. Hai già un'esportazione CSV di MoonBoard? Importa il file qui.",
+          "start": "Porta qui tutto",
+          "request": "Copia tutto",
+          "progress": "Vedi l'avanzamento",
+          "manage": "Gestisci collegamento",
+          "status": {
+            "connected": "Collegato",
+            "copying": "Copia in corso",
+            "copied": "Copiato",
+            "stopped": "Fermato"
+          }
+        }
       }
     },
     "mobile": {

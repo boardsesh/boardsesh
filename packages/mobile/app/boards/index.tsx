@@ -133,6 +133,7 @@ import { useToast } from '../../src/providers/toast-provider';
 import { forgetOfflineBoard, offlineBoardKeyForBoard, useOfflineBoards } from '../../src/settings';
 import { spacing } from '../../src/theme/tokens';
 import { openSignIn } from '../../src/lib/routing/open-sign-in';
+import { noteFirstBoardPickerShown } from '../../src/lib/onboarding/first-board-picker-session';
 
 // Module-level so an absent board list keeps a stable identity: offline
 // `boardConnection` is always undefined, and a fresh `[]` per render would
@@ -412,6 +413,11 @@ export default function BoardSelection() {
       ? 'no_board'
       : null;
   const showFirstBoardChoice = firstBoardChoiceEntry !== null;
+  // Prompts that would stack on a first board pick (the MoonBoard import
+  // invite) stand down for the rest of this launch.
+  useEffect(() => {
+    if (showFirstBoardChoice) noteFirstBoardPickerShown();
+  }, [showFirstBoardChoice]);
 
   // Keep the offline snapshots in step with the live list: renames, a backfill for
   // boards downloaded before this existed, and a prune of boards the server no longer

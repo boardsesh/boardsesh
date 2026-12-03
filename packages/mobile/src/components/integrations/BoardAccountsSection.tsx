@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { LinkBoardAccountModal, errorMessageFor } from './LinkBoardAccountModal';
+import { MoonBoardLogbookImportEntry } from './MoonBoardLogbookImportEntry';
 import {
   AURORA_CREDENTIALS_QUERY_KEY,
   AURORA_UNSYNCED_QUERY_KEY,
@@ -34,7 +35,10 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
+import { useFeatureFlag, useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
+import { useAuth } from '../../providers/auth-provider';
+import { useMoonBoardImportStatus } from '../../lib/moonboard-import/use-moonboard-import-status';
+import { moonBoardCardMode } from '../../lib/moonboard-import/moonboard-import-flow';
 import { getHttpClient } from '../../lib/graphql/client';
 import {
   REQUEST_PROVIDER_SYNC,
@@ -697,6 +701,19 @@ export function BoardAccountsSection() {
 const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
+  // On, and once the backend says the import is open, the card offers "Bring it
+  // all over" in place of "Request your data" (the email to Moon Climbing).
+  // Until then it stays as it was, so climbers keep a working way to get their
+  // data. A climber who already linked can always reach their link.
+  const logbookImportFlagOn = useMoonBoardLogbookImportEnabled();
+  const { isAuthenticated } = useAuth();
+  const { data: logbookImportStatus } = useMoonBoardImportStatus({
+    enabled: logbookImportFlagOn && isAuthenticated,
+  });
+  const { showEntry: showLogbookImportEntry, replaceEmail: logbookImportReplacesEmail } = moonBoardCardMode(
+    logbookImportFlagOn,
+    logbookImportStatus,
+  );
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -846,8 +863,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
         </View>
       </View>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-        {t('aurora.moonboard.copy')}
+        {logbookImportReplacesEmail ? t('aurora.moonboard.logbookImport.card.copy') : t('aurora.moonboard.copy')}
       </Text>
+      {showLogbookImportEntry ? <MoonBoardLogbookImportEntry /> : null}
       <View style={styles.actionRow}>
         <Button
           title={t('aurora.moonboard.import')}
@@ -858,13 +876,15 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           disabled={importPhase === 'importing'}
           onPress={handleImportPress}
         />
-        <Button
-          title={t('aurora.moonboard.requestData')}
-          icon="open.external"
-          variant="text"
-          size="small"
-          onPress={handleRequestData}
-        />
+        {logbookImportReplacesEmail ? null : (
+          <Button
+            title={t('aurora.moonboard.requestData')}
+            icon="open.external"
+            variant="text"
+            size="small"
+            onPress={handleRequestData}
+          />
+        )}
       </View>
 
       <MoonBoardImportDialog
