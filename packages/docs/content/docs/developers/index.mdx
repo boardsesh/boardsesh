@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in to Boardsesh, send the confirmation email from the developer console, open the link and confirm, accept the developer terms, then register your app. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
+<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in to Boardsesh. In the developer console, ask for a confirmation email and open its link within 30 minutes. Accept the developer terms, then register your app. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
 
 ## What an app can do [#capabilities]
 
@@ -17,6 +17,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Download the whole logbook once, then fetch only what changed. A change usually shows up within a second.
 - Read their display name and avatar, if you ask for that scope.
 - The climber can disconnect your app at any time in Settings, Connected apps. Your next call then fails, and you delete what you stored.
+- Create workouts for the climber and read the results of the ones your app made. Optional webhooks tell you when to sync or when a climber disconnects. The [partner API reference](/en/developers/reference) lists the routes.
 - Full session and workout sync needs sessions:read. Beta videos and board control are not included.
 
 ## How it works [#steps]
@@ -34,6 +35,8 @@ Ask for the smallest set you need. The consent screen lists each one in plain wo
 - `logbook:read`: Every tick on every board, including ones the climber keeps private.
 - `sessions:read`: Completed sessions, private recap notes, recorded duration and full workouts, including workouts from other apps. Requires logbook:read.
 - `profile:read`: Display name and avatar.
+- `workouts:write`: Create and cancel workouts for the climber.
+- `workouts:read`: Read workouts your app created, including results.
 - `offline_access`: A refresh token, so you can keep reading while the climber is away. It opens no data by itself.
 
 ## Rules that catch developers out [#rules]

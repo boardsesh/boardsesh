@@ -95,7 +95,11 @@ export async function checkAgentExport(output: string): Promise<void> {
     assert.ok(object(schemas.WorkoutBlock).oneOf, 'Nested workout block schema is missing');
   }
   if (DEVELOPER_DOCS_PUBLICATION === 'invitation') assert.match(index, /Registration is invite-only/);
-  if (DEVELOPER_DOCS_PUBLICATION === 'open') assert.match(index, /Registration is open/);
+  if (DEVELOPER_DOCS_PUBLICATION === 'open') {
+    assert.match(index, /Registration is open/);
+    assert.match(index, /confirm your email in the developer console/);
+    assert.match(index, /accept the developer terms/);
+  }
   assert.doesNotMatch(
     full,
     /<(CodeSample|DeveloperAccess|PublishedDeveloperLink|ApiChangelog|HelpClip|Screenshot|UiLabel|WallButtonStates|InstallLinks|HomeSearch|GuideCards|LinkCards)\b/,
