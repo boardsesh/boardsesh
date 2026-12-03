@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-03T09:33:23.121Z",
+  "generatedAt": "2026-12-03T22:45:16.814Z",
   "entries": [
+    {
+      "prNumber": 8370,
+      "category": "new",
+      "title": "Bring your MoonBoard logbook, favorites and lists over: sign in with your MoonBoard login and we copy them into Boardsesh once. Your lists arrive as playlists. You'll be asked once if a MoonBoard is your active board; you can also start any time from Settings › Connected apps.",
+      "mergedAt": "2026-12-03T22:23:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8370",
+      "body": "The MoonBoard card in Connected apps no longer asks you to email Moon Climbing for your data. Connect your MoonBoard account there instead."
+    },
+    {
+      "prNumber": 8371,
+      "category": "new",
+      "title": "Your MoonBoard favourites and lists come over with your logbook: favourites stay favourites, lists become private playlists.",
+      "mergedAt": "2026-12-03T22:21:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8371"
+    },
     {
       "prNumber": 8361,
       "category": "fixed",

@@ -6,6 +6,12 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-03
 
+### New
+
+- Bring your MoonBoard logbook, favorites and lists over: sign in with your MoonBoard login and we copy them into Boardsesh once. Your lists arrive as playlists. You'll be asked once if a MoonBoard is your active board; you can also start any time from Settings › Connected apps. ([#8370](https://github.com/boardsesh/boardsesh/pull/8370))
+  The MoonBoard card in Connected apps no longer asks you to email Moon Climbing for your data. Connect your MoonBoard account there instead.
+- Your MoonBoard favourites and lists come over with your logbook: favourites stay favourites, lists become private playlists. ([#8371](https://github.com/boardsesh/boardsesh/pull/8371))
+
 ### Fixed
 
 - Quantum Board shows up once in your profile board filter ([#8361](https://github.com/boardsesh/boardsesh/pull/8361))
