@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"Die Registrierung läuft per Einladung"} invitation={`Während der Tests ist die Registrierung nur auf Einladung möglich. Jede App startet mit Platz für ${EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Personen und ${EARLY_ACCESS_NEW_PER_DAY} neue pro Tag. Für Zugang schreib an: support@boardsesh.com`} openTitle={"Registriere deine App"} open={"Melde dich an, bestätige deine Entwickler-E-Mail und akzeptiere die Bedingungen, um eine App in der Konsole anzulegen. Du erhältst eine Client-ID und, wenn dein Server den Code eintauscht, ein Client-Secret. Eine Einladung ist nicht nötig."} action={"Entwickler-Konsole öffnen"} />
+<DeveloperAccess invitationTitle={"Die Registrierung läuft per Einladung"} invitation={`Während der Tests ist die Registrierung nur auf Einladung möglich. Jede App startet mit Platz für ${EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Personen und ${EARLY_ACCESS_NEW_PER_DAY} neue pro Tag. Für Zugang schreib an: support@boardsesh.com`} openTitle={"Registriere deine App"} open={"Melde dich bei Boardsesh an, schicke in der Entwickler-Konsole die Bestätigungs-E-Mail, öffne den Link und bestätige, akzeptiere die Entwicklerbedingungen und registriere dann deine App. Du erhältst eine Client-ID und, wenn dein Server den Code eintauscht, ein Client-Secret. Eine Einladung ist nicht nötig."} action={"Entwickler-Konsole öffnen"} />
 
 ## Was eine App kann [#capabilities]
 
@@ -77,7 +77,7 @@ Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst de
 - limit reicht von 1 bis 200 und ist standardmäßig 100. Eine Seite kann leer sein und trotzdem hasMore: true haben.
 - Änderungen werden 90 Tage aufbewahrt. Ein älterer Cursor antwortet mit 410 cursor_expired; starte einen kompletten Download ohne Cursor.
 - Ein Anfrage-Body über 64 KB antwortet mit 413.
-- Früher Zugang: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden.
+- Limits: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden. Für höhere Limits schreib an support@boardsesh.com und nenne die Client-ID deiner App.
 - Neue Apps: {APP_REGISTRATIONS_PER_WINDOW} pro Entwickler-Konto in {APP_REGISTRATION_WINDOW_DAYS} Tagen, gelöschte Apps mitgezählt.
 - Jede Antwort trägt Boardsesh-Request-Id und RateLimit-Header. Ein 429 trägt Retry-After in Sekunden.
 

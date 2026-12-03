@@ -24,8 +24,6 @@ describe('agent index publication', () => {
     expect(index).toContain(pages);
     expect(index).toContain('https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth');
     expect(index).toContain('PKCE');
-    expect(index).toContain(
-      publication === 'invitation' ? 'Registration is invite-only' : 'Register a public/native app',
-    );
+    expect(index).toContain(publication === 'invitation' ? 'Registration is invite-only' : 'Registration is open');
   });
 });

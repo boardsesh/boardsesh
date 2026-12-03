@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"注册需受邀"} invitation={`测试期间注册需受邀。每个应用初始可同时连接 ${EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，每天新增 ${EARLY_ACCESS_NEW_PER_DAY} 位。申请访问请发邮件至： support@boardsesh.com`} openTitle={"注册你的应用"} open={"登录、验证开发者邮箱并接受开发者条款，即可在管理台创建应用。你会获得客户端 ID；若由服务器交换授权码，还会获得客户端密钥。无需邀请。"} action={"打开开发者管理台"} />
+<DeveloperAccess invitationTitle={"注册需受邀"} invitation={`测试期间注册需受邀。每个应用初始可同时连接 ${EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，每天新增 ${EARLY_ACCESS_NEW_PER_DAY} 位。申请访问请发邮件至： support@boardsesh.com`} openTitle={"注册你的应用"} open={"登录 Boardsesh，在开发者管理台发送确认邮件，打开邮件中的链接并确认，接受开发者条款，然后注册你的应用。你会获得客户端 ID；若由服务器交换授权码，还会获得客户端密钥。无需邀请。"} action={"打开开发者管理台"} />
 
 ## 应用可以做什么 [#capabilities]
 
@@ -77,7 +77,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - limit 范围为 1 到 200，默认 100。页面可能为空且仍有 hasMore: true。
 - 变化保留 90 天。更旧的游标返回 410 cursor_expired，请不带游标重新完整下载。
 - 请求正文超过 64 KB 时返回 413。
-- 早期访问：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。
+- 限额：每个开发者账号 {APPS_PER_DEVELOPER} 个应用；每个应用同时连接 {EARLY_ACCESS_LIVE_CLIMBERS} 位攀岩者，24 小时内新增 {EARLY_ACCESS_NEW_PER_DAY} 位。如需更高限额，请发邮件至 support@boardsesh.com，并附上应用的客户端 ID。
 - 新应用：每个开发者账号在任意 {APP_REGISTRATION_WINDOW_DAYS} 天内最多注册 {APP_REGISTRATIONS_PER_WINDOW} 个应用，已删除的应用也计入。
 - 每个响应都包含 Boardsesh-Request-Id 和 RateLimit 请求头。429 响应包含以秒计的 Retry-After。
 
