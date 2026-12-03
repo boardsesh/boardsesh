@@ -58,6 +58,10 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 import { getSetting, resetAllSettings } from '../../../settings';
 import { grantAnalyticsForTest } from '../../../../test/consent-fixture';
 import { MoonBoardImportInviteGate, resetMoonBoardImportInviteSessionForTests } from '../MoonBoardImportInviteGate';
+import {
+  noteFirstBoardPickerShown,
+  resetFirstBoardPickerSessionForTests,
+} from '../../../lib/onboarding/first-board-picker-session';
 
 function renderGate() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -79,12 +83,13 @@ const INVITE = { pathname: '/moonboard-import', params: { source: 'invite' } };
 beforeEach(() => {
   grantAnalyticsForTest();
   resetMoonBoardImportInviteSessionForTests();
+  resetFirstBoardPickerSessionForTests();
   mockStorage.clear();
   resetAllSettings();
   pushMock.mockClear();
   hasSeenOnboardingMock.mockReset().mockResolvedValue(true);
   getInitialURLMock.mockReset().mockResolvedValue(null);
-  fetchStatusMock.mockReset().mockResolvedValue({ linked: false, import: null });
+  fetchStatusMock.mockReset().mockResolvedValue({ linked: false, importOpen: true, import: null });
   segmentsCtrl.segments = ['(tabs)', 'climbs'];
   Object.assign(ctrl, {
     enabled: true,
@@ -149,10 +154,34 @@ describe('MoonBoardImportInviteGate', () => {
   });
 
   it('records an account that already linked as seen, without opening anything', async () => {
-    fetchStatusMock.mockResolvedValue({ linked: true, import: null });
+    fetchStatusMock.mockResolvedValue({ linked: true, importOpen: true, import: null });
     renderGate();
     await waitFor(() => expect(getSetting('moonboardImportInviteSeenBy')).toEqual(['user-1']));
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('says nothing and records nothing while the backend is closed, though the app flag is on', async () => {
+    fetchStatusMock.mockResolvedValue({ linked: false, importOpen: false, import: null });
+    renderGate();
+    await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
+    await settle();
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(getSetting('moonboardImportInviteSeenBy')).toEqual([]);
+
+    // Once the backend opens, a later launch asks.
+    resetMoonBoardImportInviteSessionForTests();
+    fetchStatusMock.mockResolvedValue({ linked: false, importOpen: true, import: null });
+    renderGate();
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(INVITE));
+  });
+
+  it('stands down for a launch that showed the first-board picker, and records nothing', async () => {
+    // The newcomer picked a MoonBoard in "Where do you climb?" and is back on the tabs.
+    noteFirstBoardPickerShown();
+    renderGate();
+    await settle();
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(getSetting('moonboardImportInviteSeenBy')).toEqual([]);
   });
 
   it('skips the launch when the status cannot be read, and keeps the invite owed', async () => {

@@ -28,6 +28,11 @@ export type MoonBoardImportInviteInput = {
   onTabs: boolean;
   /** The app opened through a link, so the climber came for something else. */
   launchedByDeepLink: boolean;
+  /**
+   * This launch showed the first-board picker ("Where do you climb?"): a new
+   * account that just picked a MoonBoard there is still finding its feet.
+   */
+  firstBoardPickerShown: boolean;
   /** The first-run walkthrough is done; `undefined` while it is read. */
   onboardingSeen: boolean | undefined;
   /** `undefined` while it is read; `null` when it could not be read. */
@@ -54,13 +59,19 @@ export function decideMoonBoardImportInvite(input: MoonBoardImportInviteInput): 
   // the climber is back on the tabs.
   if (!input.onTabs) return 'wait';
   if (input.launchedByDeepLink) return 'none';
+  // The walkthrough and the first-board picker win a first launch; the invite
+  // waits for the next one.
+  if (input.firstBoardPickerShown) return 'none';
   if (input.onboardingSeen === undefined) return 'wait';
-  // The walkthrough wins a first launch; the invite waits for the next one.
   if (!input.onboardingSeen) return 'none';
   if (input.status === undefined) return 'wait';
   // Fails closed: a status we cannot read (an older server, no signal) is not
   // proof the climber has nothing linked. Try again next launch.
   if (input.status === null) return 'none';
+  // The app's flag can be on ahead of the backend's (a tester override, a
+  // cohort, a partial rollout). Nothing is recorded, so the invite is still
+  // owed once the backend opens.
+  if (input.status.importOpen !== true) return 'none';
   if (input.status.linked || input.status.import !== null) return 'already-acted';
   return 'show';
 }

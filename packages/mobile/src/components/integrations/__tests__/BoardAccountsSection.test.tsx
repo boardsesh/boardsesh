@@ -48,6 +48,9 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(() => Promise.resolve()),
   refetch: vi.fn(() => Promise.resolve()),
   flags: {} as Record<string, boolean | undefined>,
+  moonboardImportStatus: undefined as
+    | { linked: boolean; importOpen: boolean; import: { status: string } | null }
+    | undefined,
   credentials: [] as AuroraCredentialStatus[],
   auroraBoards: ['kilter', 'tension'],
   linkStarted: vi.fn(),
@@ -215,6 +218,18 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => mocks.confirm }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: string) => mocks.flags[key],
+  useMoonBoardLogbookImportEnabled: () => mocks.flags['moonboard-logbook-import'] === true,
+}));
+
+vi.mock('../../../providers/auth-provider', () => ({
+  useAuth: () => ({ isAuthenticated: true }),
+}));
+
+// The card reads the backend's `importOpen` from the same status query the entry uses.
+vi.mock('../../../lib/moonboard-import/use-moonboard-import-status', () => ({
+  useMoonBoardImportStatus: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? mocks.moonboardImportStatus : undefined,
+  }),
 }));
 
 vi.mock('../../../theme/tokens', () => ({
@@ -462,6 +477,7 @@ describe('BoardAccountsSection — MoonBoard card', () => {
       .mockResolvedValue('ProblemId,Grade,Tries,Attempts,Rating,Date\n123,6B+,Send,1,3,2026-01-01');
     mocks.confirm.mockReset().mockResolvedValue(true);
     mocks.flags = {};
+    mocks.moonboardImportStatus = undefined;
     mocks.credentials = [];
   });
 
@@ -473,8 +489,9 @@ describe('BoardAccountsSection — MoonBoard card', () => {
     expect(container.textContent).toContain('aurora.moonboard.copy');
   });
 
-  it('swaps the Moon Climbing email for the logbook import while moonboard-logbook-import is on', () => {
+  it('swaps the Moon Climbing email for the logbook import once the flag is on and the backend is open', () => {
     mocks.flags = { 'moonboard-logbook-import': true };
+    mocks.moonboardImportStatus = { linked: false, importOpen: true, import: null };
     const { container } = render(<BoardAccountsSection />);
     expect(container.querySelector('[data-moonboard-logbook-import-entry]')).not.toBeNull();
     expect(button(container, 'aurora.moonboard.requestData')).toBeNull();
@@ -484,7 +501,28 @@ describe('BoardAccountsSection — MoonBoard card', () => {
     expect(container.textContent).not.toContain('aurora.moonboard.copy');
   });
 
+  it('keeps the email while the backend is closed or its status is not in, even with the flag on', () => {
+    mocks.flags = { 'moonboard-logbook-import': true };
+    for (const status of [undefined, { linked: false, importOpen: false, import: null }]) {
+      mocks.moonboardImportStatus = status;
+      const { container, unmount } = render(<BoardAccountsSection />);
+      expect(button(container, 'aurora.moonboard.requestData')).not.toBeNull();
+      expect(container.querySelector('[data-moonboard-logbook-import-entry]')).toBeNull();
+      expect(container.textContent).toContain('aurora.moonboard.copy');
+      unmount();
+    }
+  });
+
+  it('lets a linked climber reach their link while the backend is closed, and keeps the email', () => {
+    mocks.flags = { 'moonboard-logbook-import': true };
+    mocks.moonboardImportStatus = { linked: true, importOpen: false, import: null };
+    const { container } = render(<BoardAccountsSection />);
+    expect(container.querySelector('[data-moonboard-logbook-import-entry]')).not.toBeNull();
+    expect(button(container, 'aurora.moonboard.requestData')).not.toBeNull();
+  });
+
   it('keeps the email while the flag is unresolved or off', () => {
+    mocks.moonboardImportStatus = { linked: false, importOpen: true, import: null };
     for (const value of [undefined, false]) {
       mocks.flags = { 'moonboard-logbook-import': value };
       const { container, unmount } = render(<BoardAccountsSection />);

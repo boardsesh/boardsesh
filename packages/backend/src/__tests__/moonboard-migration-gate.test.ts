@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 // The real handler (and the database and crypto it loads) is never reached: each
 // case injects its own.
 vi.mock('../handlers/moonboard-migration', () => ({ handleMoonBoardMigration: vi.fn() }));
-import { handleGatedMoonBoardMigration, MOONBOARD_IMPORT_CLOSED_CODE } from '../handlers/moonboard-migration-gate';
+const keyState = vi.hoisted(() => ({ configured: true }));
+vi.mock('../services/moonboard-credential-key', () => ({
+  assertMoonBoardCredentialKey: () => {
+    if (!keyState.configured) throw new Error('no key');
+  },
+}));
+import {
+  handleGatedMoonBoardMigration,
+  isMoonBoardImportOpen,
+  MOONBOARD_IMPORT_CLOSED_CODE,
+} from '../handlers/moonboard-migration-gate';
 import {
   __resetMoonBoardLogbookImportFlagForTests,
   isMoonBoardLogbookImportOpen,
@@ -36,18 +46,33 @@ function response() {
   };
 }
 
-async function run(path: string, method: string, open: boolean) {
-  const handle = vi.fn(async () => undefined);
+type Handle = (req: unknown, res: ReturnType<typeof response>) => Promise<void>;
+
+async function run(path: string, method: string, open: boolean, answer: Handle = async () => undefined) {
+  const handle = vi.fn(answer);
   const isOpen = vi.fn(async () => open);
   const res = response();
-  await handleGatedMoonBoardMigration(request(path, method) as never, res as never, { isOpen, handle });
+  await handleGatedMoonBoardMigration(request(path, method) as never, res as never, {
+    isOpen,
+    handle: (req, gatedRes) => handle(req, gatedRes as unknown as ReturnType<typeof response>),
+  });
   return { res, handle, isOpen };
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  keyState.configured = true;
   __resetMoonBoardLogbookImportFlagForTests();
 });
+
+/** What the real handler does for a 200: `sendJson` writes the head, then the JSON body. */
+function answerWith(status: number, body: string): Handle {
+  return async (_req, res) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(body);
+  };
+}
 
 describe('moonboard-logbook-import gate', () => {
   it.each([
@@ -69,11 +94,46 @@ describe('moonboard-logbook-import gate', () => {
     ['/api/moonboard-migration/status', 'GET'],
     ['/api/moonboard-migration/cancel', 'POST'],
     ['/api/moonboard-migration/account', 'DELETE'],
-    ['/api/moonboard-migration/account', 'OPTIONS'],
   ])('always lets %s %s through, so a climber can see and remove a link', async (path, method) => {
-    const { handle, isOpen } = await run(path, method, false);
+    const { handle } = await run(path, method, false);
+    expect(handle).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands a preflight straight to the handler without reading the flag', async () => {
+    const { handle, isOpen } = await run('/api/moonboard-migration/account', 'OPTIONS', false);
     expect(handle).toHaveBeenCalledTimes(1);
     expect(isOpen).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('adds importOpen: %s to a 200 status answer', async (open) => {
+    const { res } = await run(
+      '/api/moonboard-migration/status',
+      'GET',
+      open,
+      answerWith(200, JSON.stringify({ linked: false, import: null })),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ linked: false, import: null, importOpen: open });
+  });
+
+  it('adds importOpen to the answers of link, request, cancel and unlink too', async () => {
+    const body = JSON.stringify({ linked: true, import: null });
+    for (const [path, method] of [
+      ['/api/moonboard-migration/account', 'POST'],
+      ['/api/moonboard-migration/request', 'POST'],
+      ['/api/moonboard-migration/cancel', 'POST'],
+      ['/api/moonboard-migration/account', 'DELETE'],
+    ]) {
+      const { res } = await run(path, method, true, answerWith(200, body));
+      expect(JSON.parse(res.body)).toEqual({ linked: true, import: null, importOpen: true });
+    }
+  });
+
+  it('leaves an error answer untouched', async () => {
+    const body = JSON.stringify({ error: 'Authentication required' });
+    const { res } = await run('/api/moonboard-migration/status', 'GET', true, answerWith(401, body));
+    expect(res.statusCode).toBe(401);
+    expect(res.body).toBe(body);
   });
 
   it('passes link and request calls through while open', async () => {
@@ -87,6 +147,22 @@ describe('moonboard-logbook-import gate', () => {
     const { res, handle } = await run('/api/moonboard-migration/request?x=1', 'POST', false);
     expect(res.statusCode).toBe(503);
     expect(handle).not.toHaveBeenCalled();
+  });
+});
+
+describe('isMoonBoardImportOpen', () => {
+  it('is closed without the MoonBoard credential key, even with the flag on', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'moonboard-logbook-import');
+    keyState.configured = false;
+    expect(await isMoonBoardImportOpen()).toBe(false);
+  });
+
+  it('follows the flag once the key is configured', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'moonboard-logbook-import');
+    expect(await isMoonBoardImportOpen()).toBe(true);
+    __resetMoonBoardLogbookImportFlagForTests();
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'moonboard-logbook-import=false');
+    expect(await isMoonBoardImportOpen()).toBe(false);
   });
 });
 

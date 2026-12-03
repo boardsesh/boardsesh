@@ -23,10 +23,17 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 }
 
-const unlinked = { linked: false, import: null };
+const unlinked = { linked: false, importOpen: true, import: null };
 const queued = {
   linked: true,
-  import: { requestId: 'request-1', status: 'pending', requestedAt: '2026-12-01T10:00:00.000Z', completedAt: null },
+  importOpen: true,
+  import: {
+    requestId: 'request-1',
+    status: 'pending',
+    requestedAt: '2026-12-01T10:00:00.000Z',
+    completedAt: null,
+    reason: null,
+  },
 };
 
 beforeEach(() => {
@@ -42,6 +49,10 @@ describe('failureForResponse', () => {
       failureForResponse(503, { error: 'MoonBoard account verification is temporarily unavailable' }, '60'),
     ).toEqual({ kind: 'moonboard-unavailable', retryAfterSeconds: 60 });
     expect(failureForResponse(503, { code: 'moonboard_import_closed' }, null)).toEqual({ kind: 'not-open' });
+    // No credential key on the server: nothing to link with, so closed.
+    expect(failureForResponse(503, { error: 'MoonBoard account linking is not available yet' }, '60')).toEqual({
+      kind: 'not-open',
+    });
     expect(failureForResponse(404, {}, null)).toEqual({ kind: 'not-open' });
     expect(failureForResponse(409, {}, null)).toEqual({ kind: 'not-linked' });
     expect(failureForResponse(401, {}, null)).toEqual({ kind: 'signed-out' });
@@ -72,7 +83,23 @@ describe('parseMoonBoardImportStatus', () => {
   it('accepts the documented shapes', () => {
     expect(parseMoonBoardImportStatus(unlinked)).toEqual(unlinked);
     expect(parseMoonBoardImportStatus(queued)).toEqual(queued);
-    expect(parseMoonBoardImportStatus({ linked: true })).toEqual({ linked: true, import: null });
+    expect(parseMoonBoardImportStatus({ linked: true })).toEqual({ linked: true, importOpen: false, import: null });
+  });
+
+  it('reads a missing or non-boolean importOpen as closed', () => {
+    expect(parseMoonBoardImportStatus({ linked: false, import: null }).importOpen).toBe(false);
+    expect(parseMoonBoardImportStatus({ linked: false, importOpen: 'true', import: null }).importOpen).toBe(false);
+    expect(parseMoonBoardImportStatus({ linked: false, importOpen: false, import: null }).importOpen).toBe(false);
+  });
+
+  it('reads the stop reason, and anything unknown or missing as none', () => {
+    const stopped = (reason: unknown) =>
+      parseMoonBoardImportStatus({ ...queued, import: { ...queued.import, status: 'needs-attention', reason } }).import
+        ?.reason;
+    expect(stopped('credentials_rejected')).toBe('credentials_rejected');
+    expect(stopped('credential_unreadable')).toBe('credential_unreadable');
+    expect(stopped('something_new')).toBeNull();
+    expect(stopped(undefined)).toBeNull();
   });
 
   it.each([
@@ -97,9 +124,10 @@ describe('calls', () => {
   });
 
   it('links with a trimmed login and does not ask for an import', async () => {
-    authenticatedFetchMock.mockResolvedValueOnce(json(200, { linked: true, import: null }));
+    authenticatedFetchMock.mockResolvedValueOnce(json(200, { linked: true, importOpen: true, import: null }));
     await expect(linkMoonBoardAccount('  climber@example.test ', FAKE_PASSWORD)).resolves.toEqual({
       linked: true,
+      importOpen: true,
       import: null,
     });
     expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);

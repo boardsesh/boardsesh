@@ -395,6 +395,11 @@
           "stopped": "Your last copy stopped before it finished. Try it again.",
           "request": "Copy everything over"
         },
+        "relink": {
+          "title": "Sign in to MoonBoard again",
+          "body": "MoonBoard didn't accept your saved password. Enter it again to copy your climbs.",
+          "submit": "Connect and copy"
+        },
         "inProgress": {
           "title": "Your MoonBoard climbs are on their way",
           "queued": "Waiting its turn",
@@ -416,7 +421,7 @@
         },
         "unlinked": "MoonBoard unlinked",
         "errors": {
-          "wrongLogin": "MoonBoard didn't accept that email or username and password.",
+          "wrongLogin": "MoonBoard didn't accept that email or username and password. Check them and try again in a minute.",
           "rateLimited_one": "Too many tries. Try again in {{count}} minute.",
           "rateLimited_other": "Too many tries. Try again in {{count}} minutes.",
           "moonboardUnavailable_one": "We can't reach MoonBoard right now. Try again in {{count}} minute.",

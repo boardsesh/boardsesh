@@ -395,6 +395,11 @@
           "stopped": "上次复制没有完成就停止了，请再试一次。",
           "request": "全部复制"
         },
+        "relink": {
+          "title": "重新登录 MoonBoard",
+          "body": "MoonBoard 未接受你保存的密码。请重新输入，以复制你的线路。",
+          "submit": "关联并复制"
+        },
         "inProgress": {
           "title": "你的 MoonBoard 线路正在路上",
           "queued": "正在排队",
@@ -416,7 +421,7 @@
         },
         "unlinked": "已取消关联 MoonBoard",
         "errors": {
-          "wrongLogin": "MoonBoard 未接受该邮箱或用户名和密码。",
+          "wrongLogin": "MoonBoard 未接受该邮箱或用户名和密码。请检查后一分钟再试。",
           "rateLimited_one": "尝试次数过多，请在 {{count}} 分钟后重试。",
           "rateLimited_other": "尝试次数过多，请在 {{count}} 分钟后重试。",
           "moonboardUnavailable_one": "暂时无法连接 MoonBoard，请在 {{count}} 分钟后重试。",

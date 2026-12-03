@@ -62,7 +62,7 @@ export function MoonBoardImportScreen() {
   const busyRef = useRef<MoonBoardImportAction | null>(null);
   busyRef.current = state.busy;
 
-  // Lift Connect again once the wait a rate limit asked for is over.
+  // Lift Connect again once the wait is over (a rate limit, MoonBoard unreachable, or a wrong login's minute).
   useEffect(() => {
     if (state.retryAt === null) return;
     const timer = setTimeout(() => dispatch({ type: 'retry-elapsed' }), Math.max(0, state.retryAt - Date.now()));
@@ -96,8 +96,9 @@ export function MoonBoardImportScreen() {
       } catch (error) {
         const failure: MoonBoardImportFailure = moonBoardImportFailureOf(error);
         dispatch({ type: 'failed', action, failure, now: Date.now() });
-        // The server knows better than this screen what is linked.
-        if (failure.kind === 'not-linked') void statusQuery.refetch();
+        // The server knows better than this screen what is linked, and whether
+        // the import is open (a closed one turns the screen to "not switched on yet").
+        if (failure.kind === 'not-linked' || failure.kind === 'not-open') void statusQuery.refetch();
         return false;
       } finally {
         busyRef.current = null;
@@ -106,13 +107,29 @@ export function MoonBoardImportScreen() {
     [queryClient, statusQuery],
   );
 
+  // Switched off, or signed out: say so instead of asking for a login the
+  // server would refuse.
+  const blockedFailure: MoonBoardImportFailure | null = !enabled
+    ? { kind: 'not-open' }
+    : !isAuthenticated
+      ? { kind: 'signed-out' }
+      : null;
+  const loadFailure = statusQuery.isError ? moonBoardImportFailureOf(statusQuery.error) : null;
+  const step = blockedFailure ? 'load-failed' : moonBoardImportStepFor(status, statusQuery.isError);
+
   const handleConnect = useCallback(() => {
     if (!canConnectMoonBoard(state, { username, password }, Date.now())) return;
     const submittedPassword = password;
     // Cleared now, whatever the answer: a wrong password is typed again.
     setPassword('');
-    void run('link', () => linkMoonBoardAccount(username, submittedPassword));
-  }, [password, run, state, username]);
+    // The climber asked for this copy already and it stopped on the saved
+    // login; entering it again is the go-ahead to try once more.
+    const requestAfterLink = step === 'relink';
+    void (async () => {
+      const linked = await run('link', () => linkMoonBoardAccount(username, submittedPassword));
+      if (linked && requestAfterLink) await run('request', requestMoonBoardImport);
+    })();
+  }, [password, run, state, step, username]);
 
   const handleRequest = useCallback(() => {
     void run('request', requestMoonBoardImport);
@@ -147,22 +164,13 @@ export function MoonBoardImportScreen() {
     void statusQuery.refetch();
   }, [statusQuery]);
 
-  // Switched off, or signed out: say so instead of asking for a login the
-  // server would refuse.
-  const blockedFailure: MoonBoardImportFailure | null = !enabled
-    ? { kind: 'not-open' }
-    : !isAuthenticated
-      ? { kind: 'signed-out' }
-      : null;
-  const loadFailure = statusQuery.isError ? moonBoardImportFailureOf(statusQuery.error) : null;
-  const step = blockedFailure ? 'load-failed' : moonBoardImportStepFor(status, statusQuery.isError);
-
   return (
     <MoonBoardImportView
       source={source}
       step={step}
       progress={moonBoardImportProgressFor(status)}
       lastTryStopped={moonBoardImportLastTryStopped(status)}
+      linked={status?.linked === true}
       username={username}
       password={password}
       onChangeUsername={handleChangeUsername}

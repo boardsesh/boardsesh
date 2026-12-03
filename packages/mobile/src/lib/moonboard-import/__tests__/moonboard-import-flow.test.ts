@@ -5,20 +5,31 @@ import {
   INITIAL_MOONBOARD_IMPORT_STATE,
   moonBoardImportLastTryStopped,
   moonBoardImportProgressFor,
+  moonBoardCardMode,
+  moonBoardImportNeedsRelink,
   moonBoardImportReducer,
   moonBoardImportStepFor,
   retryMinutesFor,
+  WRONG_LOGIN_WAIT_SECONDS,
   type MoonBoardImportLocalState,
 } from '../moonboard-import-flow';
 
-function linkedWith(status: MoonBoardImportState | null): MoonBoardImportStatus {
+function linkedWith(
+  status: MoonBoardImportState | null,
+  reason: 'credentials_rejected' | 'credential_unreadable' | null = null,
+): MoonBoardImportStatus {
   return {
     linked: true,
+    importOpen: true,
     import:
       status === null
         ? null
-        : { requestId: 'request-1', status, requestedAt: '2026-12-01T10:00:00.000Z', completedAt: null },
+        : { requestId: 'request-1', status, requestedAt: '2026-12-01T10:00:00.000Z', completedAt: null, reason },
   };
+}
+
+function closed(status: MoonBoardImportStatus): MoonBoardImportStatus {
+  return { ...status, importOpen: false };
 }
 
 const NOW = 1_800_000_000_000;
@@ -31,7 +42,7 @@ describe('moonBoardImportStepFor', () => {
   });
 
   it('asks for the login while nothing is linked, even when an earlier import exists', () => {
-    expect(moonBoardImportStepFor({ linked: false, import: null }, false)).toBe('connect');
+    expect(moonBoardImportStepFor({ linked: false, importOpen: true, import: null }, false)).toBe('connect');
     expect(moonBoardImportStepFor({ ...linkedWith('cancelled'), linked: false }, false)).toBe('connect');
   });
 
@@ -46,6 +57,28 @@ describe('moonBoardImportStepFor', () => {
     expect(moonBoardImportStepFor(linkedWith('running'), false)).toBe('in-progress');
     expect(moonBoardImportStepFor(linkedWith('retryable'), false)).toBe('in-progress');
     expect(moonBoardImportStepFor(linkedWith('complete'), false)).toBe('done');
+  });
+
+  it('says "not switched on yet" instead of a login or a request while the backend is closed', () => {
+    expect(moonBoardImportStepFor({ linked: false, importOpen: false, import: null }, false)).toBe('closed');
+    expect(moonBoardImportStepFor(closed(linkedWith(null)), false)).toBe('closed');
+    expect(moonBoardImportStepFor(closed(linkedWith('needs-attention')), false)).toBe('closed');
+    expect(moonBoardImportStepFor(closed(linkedWith('needs-attention', 'credentials_rejected')), false)).toBe('closed');
+  });
+
+  it('still shows an import under way, or done, while the backend is closed', () => {
+    expect(moonBoardImportStepFor(closed(linkedWith('running')), false)).toBe('in-progress');
+    expect(moonBoardImportStepFor(closed(linkedWith('complete')), false)).toBe('done');
+  });
+
+  it('asks for the login again when the last import stopped on the saved login', () => {
+    for (const reason of ['credentials_rejected', 'credential_unreadable'] as const) {
+      expect(moonBoardImportStepFor(linkedWith('needs-attention', reason), false)).toBe('relink');
+      expect(moonBoardImportStepFor({ ...linkedWith('needs-attention', reason), linked: false }, false)).toBe('relink');
+      expect(moonBoardImportNeedsRelink(linkedWith('needs-attention', reason))).toBe(true);
+    }
+    // A stop with no reason is the ordinary "try again".
+    expect(moonBoardImportNeedsRelink(linkedWith('needs-attention'))).toBe(false);
   });
 
   it('keeps showing the last good status through a failed refetch', () => {
@@ -87,7 +120,7 @@ describe('moonBoardImportReducer', () => {
     ).toBe(requesting);
   });
 
-  it('keeps a wrong login until the climber edits the form', () => {
+  it('holds Connect for a minute after a wrong login, keeping the message until the climber edits after it', () => {
     let state = moonBoardImportReducer(INITIAL_MOONBOARD_IMPORT_STATE, { type: 'started', action: 'link' });
     state = moonBoardImportReducer(state, {
       type: 'failed',
@@ -95,9 +128,22 @@ describe('moonBoardImportReducer', () => {
       failure: { kind: 'wrong-login' },
       now: NOW,
     });
-    expect(state).toEqual({ busy: null, failure: { action: 'link', failure: { kind: 'wrong-login' } }, retryAt: null });
-    expect(canConnectMoonBoard(state, form, NOW)).toBe(true);
-    expect(moonBoardImportReducer(state, { type: 'edited' }).failure).toBeNull();
+    expect(WRONG_LOGIN_WAIT_SECONDS).toBe(60);
+    expect(state).toEqual({
+      busy: null,
+      failure: { action: 'link', failure: { kind: 'wrong-login' } },
+      retryAt: NOW + 60_000,
+    });
+    // The backend checks one login a minute: a quick retype would get "Too many tries".
+    expect(canConnectMoonBoard(state, form, NOW + 59_999)).toBe(false);
+    // Typing during the minute keeps the message, which says to wait.
+    expect(moonBoardImportReducer(state, { type: 'edited' })).toBe(state);
+
+    const elapsed = moonBoardImportReducer(state, { type: 'retry-elapsed' });
+    expect(elapsed.retryAt).toBeNull();
+    expect(elapsed.failure).toEqual(state.failure);
+    expect(canConnectMoonBoard(elapsed, form, NOW + 60_000)).toBe(true);
+    expect(moonBoardImportReducer(elapsed, { type: 'edited' }).failure).toBeNull();
   });
 
   it('holds Connect for the wait a rate limit asks for, and editing does not lift it', () => {
@@ -153,6 +199,32 @@ describe('canConnectMoonBoard', () => {
     expect(canConnectMoonBoard(INITIAL_MOONBOARD_IMPORT_STATE, { ...form, username: '   ' }, NOW)).toBe(false);
     expect(canConnectMoonBoard(INITIAL_MOONBOARD_IMPORT_STATE, { ...form, password: '' }, NOW)).toBe(false);
     expect(canConnectMoonBoard({ ...INITIAL_MOONBOARD_IMPORT_STATE, busy: 'link' }, form, NOW)).toBe(false);
+  });
+});
+
+describe('moonBoardCardMode', () => {
+  it('keeps the email until the backend says the import is open', () => {
+    expect(moonBoardCardMode(true, undefined)).toEqual({ showEntry: false, replaceEmail: false });
+    expect(moonBoardCardMode(true, { linked: false, importOpen: false, import: null })).toEqual({
+      showEntry: false,
+      replaceEmail: false,
+    });
+    expect(moonBoardCardMode(true, { linked: false, importOpen: true, import: null })).toEqual({
+      showEntry: true,
+      replaceEmail: true,
+    });
+  });
+
+  it('lets a climber who linked or asked reach their link while the backend is closed', () => {
+    expect(moonBoardCardMode(true, closed(linkedWith(null)))).toEqual({ showEntry: true, replaceEmail: false });
+    expect(moonBoardCardMode(true, { ...closed(linkedWith('complete')), linked: false })).toEqual({
+      showEntry: true,
+      replaceEmail: false,
+    });
+  });
+
+  it('changes nothing while the flag is off', () => {
+    expect(moonBoardCardMode(false, linkedWith(null))).toEqual({ showEntry: false, replaceEmail: false });
   });
 });
 

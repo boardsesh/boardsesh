@@ -6,6 +6,7 @@ import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { hasSeenOnboarding } from '../../lib/onboarding/onboarding-storage';
+import { wasFirstBoardPickerShownThisLaunch } from '../../lib/onboarding/first-board-picker-session';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useActiveBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
 import { moonBoardImportStatusQueryOptions } from '../../lib/moonboard-import/use-moonboard-import-status';
@@ -75,15 +76,19 @@ function MoonBoardImportInviteDecider() {
       activeBoardIsMoonboard,
       seen,
       onTabs,
-    } satisfies Omit<MoonBoardImportInviteInput, 'launchedByDeepLink' | 'onboardingSeen' | 'status'>;
+    } satisfies Omit<
+      MoonBoardImportInviteInput,
+      'launchedByDeepLink' | 'onboardingSeen' | 'status' | 'firstBoardPickerShown'
+    >;
 
     // Optimistic stand-ins for what only the reads can tell. `wait` leaves the
     // session open so a later change (back on the tabs, a MoonBoard picked) asks again.
     const preflight = decideMoonBoardImportInvite({
       ...sharedInput,
       launchedByDeepLink: false,
+      firstBoardPickerShown: wasFirstBoardPickerShownThisLaunch(),
       onboardingSeen: true,
-      status: { linked: false, import: null },
+      status: { linked: false, importOpen: true, import: null },
     });
     if (preflight === 'wait') return;
     if (preflight === 'none') {
@@ -109,7 +114,8 @@ function MoonBoardImportInviteDecider() {
         try {
           status = await queryClient.fetchQuery(moonBoardImportStatusQueryOptions());
         } catch {
-          // An older server, the flag closed server-side, or no signal: try next launch.
+          // An older server (404) or no signal: try next launch. A closed import
+          // answers 200 with `importOpen: false`, which the decision reads.
           status = null;
         }
         if (cancelled || !getConsentSnapshot().settled) return;
@@ -118,6 +124,8 @@ function MoonBoardImportInviteDecider() {
           ...sharedInput,
           onTabs: onTabsRef.current,
           launchedByDeepLink: launchUrl !== null,
+          // Read again: the picker may have opened while the reads ran.
+          firstBoardPickerShown: wasFirstBoardPickerShownThisLaunch(),
           onboardingSeen,
           status,
         });

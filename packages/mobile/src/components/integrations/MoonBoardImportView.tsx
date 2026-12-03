@@ -30,6 +30,8 @@ export type MoonBoardImportViewProps = {
   progress: MoonBoardImportProgress | null;
   /** The last copy stopped before it finished, so the ready step asks to try again. */
   lastTryStopped: boolean;
+  /** A MoonBoard account is linked, so the closed and relink steps can offer Unlink. */
+  linked: boolean;
   username: string;
   password: string;
   onChangeUsername: (value: string) => void;
@@ -79,6 +81,62 @@ function moonBoardImportProgressLine(t: TFunction<'settings'>, progress: MoonBoa
   }
 }
 
+type LoginFormProps = Pick<
+  MoonBoardImportViewProps,
+  'username' | 'password' | 'onChangeUsername' | 'onChangePassword' | 'busy' | 'canConnect' | 'onConnect'
+>;
+
+function LoginForm({
+  username,
+  password,
+  onChangeUsername,
+  onChangePassword,
+  busy,
+  canConnect,
+  onConnect,
+}: LoginFormProps) {
+  const { t } = useTranslation('settings');
+  return (
+    <View style={styles.form}>
+      <AuthFieldset
+        onSubmit={() => {
+          if (canConnect) onConnect();
+        }}
+        fields={[
+          // No textContentType or autofill hints: these are MoonBoard fields,
+          // not the Boardsesh login.
+          {
+            key: 'username',
+            testID: 'moonboard-import-username',
+            label: t('aurora.moonboard.logbookImport.fields.username'),
+            value: username,
+            onChangeText: onChangeUsername,
+            keyboardType: 'email-address',
+            autoCapitalize: 'none',
+            autoCorrect: false,
+            autoComplete: 'off',
+            editable: busy === null,
+          },
+          {
+            key: 'password',
+            testID: 'moonboard-import-password',
+            label: t('aurora.moonboard.logbookImport.fields.password'),
+            value: password,
+            onChangeText: onChangePassword,
+            secureTextEntry: true,
+            autoCapitalize: 'none',
+            autoCorrect: false,
+            autoComplete: 'off',
+            editable: busy === null,
+            showLabel: t('aurora.moonboard.logbookImport.fields.showPassword'),
+            hideLabel: t('aurora.moonboard.logbookImport.fields.hidePassword'),
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 const Point = memo(function Point({ icon, text }: { icon: IconName; text: string }) {
   const { systemColors } = useTheme();
   return (
@@ -106,6 +164,7 @@ export function MoonBoardImportView({
   step,
   progress,
   lastTryStopped,
+  linked,
   username,
   password,
   onChangeUsername,
@@ -123,8 +182,22 @@ export function MoonBoardImportView({
   const { systemColors, brandColors } = useTheme();
   const insets = useSafeAreaInsets();
   const errorMessage = failure ? moonBoardImportFailureMessage(t, failure) : null;
+  const loginForm = (
+    <LoginForm
+      username={username}
+      password={password}
+      onChangeUsername={onChangeUsername}
+      onChangePassword={onChangePassword}
+      busy={busy}
+      canConnect={canConnect}
+      onConnect={onConnect}
+    />
+  );
   const unlinkButton =
-    step === 'ready' || step === 'in-progress' || step === 'done' ? (
+    step === 'ready' ||
+    step === 'in-progress' ||
+    step === 'done' ||
+    (linked && (step === 'closed' || step === 'relink')) ? (
       <Button
         testID="moonboard-import-unlink"
         title={t('aurora.moonboard.logbookImport.unlink')}
@@ -181,6 +254,51 @@ export function MoonBoardImportView({
           </>
         ) : null}
 
+        {step === 'closed' ? (
+          <>
+            <Text variant="title1" accessibilityRole="header">
+              {t('aurora.moonboard.logbookImport.title')}
+            </Text>
+            <Text variant="body" color={systemColors.secondaryLabel}>
+              {t('aurora.moonboard.logbookImport.intro')}
+            </Text>
+            <Text testID="moonboard-import-closed" variant="headline" color={systemColors.label}>
+              {t('aurora.moonboard.logbookImport.errors.notOpen')}
+            </Text>
+            <Button
+              testID="moonboard-import-close"
+              title={t('aurora.moonboard.logbookImport.close')}
+              variant="filled"
+              size="large"
+              onPress={onClose}
+            />
+            {unlinkButton}
+          </>
+        ) : null}
+
+        {step === 'relink' ? (
+          <>
+            <Text variant="title1" accessibilityRole="header">
+              {t('aurora.moonboard.logbookImport.relink.title')}
+            </Text>
+            <Text variant="body" color={systemColors.secondaryLabel}>
+              {t('aurora.moonboard.logbookImport.relink.body')}
+            </Text>
+            {loginForm}
+            <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
+            <Button
+              testID="moonboard-import-relink"
+              title={t('aurora.moonboard.logbookImport.relink.submit')}
+              variant="filled"
+              size="large"
+              disabled={!canConnect}
+              loading={busy === 'link' || busy === 'request'}
+              onPress={onConnect}
+            />
+            {unlinkButton}
+          </>
+        ) : null}
+
         {step === 'connect' ? (
           <>
             <Text variant="title1" accessibilityRole="header">
@@ -194,44 +312,7 @@ export function MoonBoardImportView({
               <Point icon="clock" text={t('aurora.moonboard.logbookImport.points.once')} />
               <Point icon="link" text={t('aurora.moonboard.logbookImport.points.unlink')} />
             </View>
-            <View style={styles.form}>
-              <AuthFieldset
-                onSubmit={() => {
-                  if (canConnect) onConnect();
-                }}
-                fields={[
-                  // No textContentType or autofill hints: iOS would pair these
-                  // fields with the Boardsesh login it knows for this app, offer
-                  // that password, and offer to save a MoonBoard password as one.
-                  {
-                    key: 'username',
-                    testID: 'moonboard-import-username',
-                    label: t('aurora.moonboard.logbookImport.fields.username'),
-                    value: username,
-                    onChangeText: onChangeUsername,
-                    keyboardType: 'email-address',
-                    autoCapitalize: 'none',
-                    autoCorrect: false,
-                    autoComplete: 'off',
-                    editable: busy === null,
-                  },
-                  {
-                    key: 'password',
-                    testID: 'moonboard-import-password',
-                    label: t('aurora.moonboard.logbookImport.fields.password'),
-                    value: password,
-                    onChangeText: onChangePassword,
-                    secureTextEntry: true,
-                    autoCapitalize: 'none',
-                    autoCorrect: false,
-                    autoComplete: 'off',
-                    editable: busy === null,
-                    showLabel: t('aurora.moonboard.logbookImport.fields.showPassword'),
-                    hideLabel: t('aurora.moonboard.logbookImport.fields.hidePassword'),
-                  },
-                ]}
-              />
-            </View>
+            {loginForm}
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
             <Button
               testID="moonboard-import-connect"

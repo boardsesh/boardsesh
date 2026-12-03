@@ -23,14 +23,33 @@ const IMPORT_STATES: ReadonlySet<string> = new Set<MoonBoardImportState>([
   'complete',
 ]);
 
+/**
+ * Why a stopped import needs the climber: MoonBoard turned the saved login down,
+ * or the saved login can no longer be read. Both are fixed by entering it again.
+ */
+export type MoonBoardImportStopReason = 'credentials_rejected' | 'credential_unreadable';
+
+const STOP_REASONS: ReadonlySet<string> = new Set<MoonBoardImportStopReason>([
+  'credentials_rejected',
+  'credential_unreadable',
+]);
+
 /** What `GET /status` says: whether a MoonBoard account is linked, and the latest import for it. */
 export type MoonBoardImportStatus = {
   linked: boolean;
+  /**
+   * Whether the backend would accept a link and an import request right now.
+   * `GET /status` answers 200 either way, so this is the only way to tell.
+   * Missing (an older server) reads as `false`.
+   */
+  importOpen: boolean;
   import: {
     requestId: string;
     status: MoonBoardImportState;
     requestedAt: string;
     completedAt: string | null;
+    /** Set on a `needs-attention` import the climber can fix by entering the login again. */
+    reason: MoonBoardImportStopReason | null;
   } | null;
 };
 
@@ -42,7 +61,7 @@ export type MoonBoardImportFailure =
   | { kind: 'rate-limited'; retryAfterSeconds: number }
   /** MoonBoard could not be reached to check the login. */
   | { kind: 'moonboard-unavailable'; retryAfterSeconds: number }
-  /** The import is not switched on (the `moonboard-logbook-import` flag), or this server predates it. */
+  /** The import is not switched on (the `moonboard-logbook-import` flag or no credential key), or this server predates it. */
   | { kind: 'not-open' }
   /** Asked for the import with no MoonBoard account linked. */
   | { kind: 'not-linked' }
@@ -68,6 +87,8 @@ export class MoonBoardImportError extends Error {
 export const MOONBOARD_IMPORT_CLOSED_CODE = 'moonboard_import_closed';
 /** The backend's 503 body when MoonBoard itself could not be reached. */
 export const MOONBOARD_VERIFICATION_UNAVAILABLE_ERROR = 'MoonBoard account verification is temporarily unavailable';
+/** The backend's 503 body when it has no key to store a MoonBoard login with: closed, as far as the climber can tell. */
+export const MOONBOARD_LINKING_NOT_AVAILABLE_ERROR = 'MoonBoard account linking is not available yet';
 
 /** The backend gives MoonBoard 15 s to answer a login check; this leaves room for the rest. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -97,6 +118,7 @@ export function failureForResponse(
   if (status === 429) return { kind: 'rate-limited', retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader) };
   if (status === 503) {
     if (payload.code === MOONBOARD_IMPORT_CLOSED_CODE) return { kind: 'not-open' };
+    if (payload.error === MOONBOARD_LINKING_NOT_AVAILABLE_ERROR) return { kind: 'not-open' };
     if (payload.error === MOONBOARD_VERIFICATION_UNAVAILABLE_ERROR) {
       return { kind: 'moonboard-unavailable', retryAfterSeconds: parseRetryAfterSeconds(retryAfterHeader) };
     }
@@ -109,8 +131,10 @@ export function parseMoonBoardImportStatus(value: unknown): MoonBoardImportStatu
   if (typeof value !== 'object' || value === null) throw new MoonBoardImportError({ kind: 'failed' });
   const record = value as Record<string, unknown>;
   if (typeof record.linked !== 'boolean') throw new MoonBoardImportError({ kind: 'failed' });
+  // Fails closed: only a boolean true opens the import.
+  const importOpen = record.importOpen === true;
   const importRecord = record.import;
-  if (importRecord === null || importRecord === undefined) return { linked: record.linked, import: null };
+  if (importRecord === null || importRecord === undefined) return { linked: record.linked, importOpen, import: null };
   if (typeof importRecord !== 'object') throw new MoonBoardImportError({ kind: 'failed' });
   const job = importRecord as Record<string, unknown>;
   if (
@@ -124,11 +148,17 @@ export function parseMoonBoardImportStatus(value: unknown): MoonBoardImportStatu
   }
   return {
     linked: record.linked,
+    importOpen,
     import: {
       requestId: job.requestId,
       status: job.status as MoonBoardImportState,
       requestedAt: job.requestedAt,
       completedAt: job.completedAt as string | null,
+      // An unknown or missing reason is no reason: the ready step's "try again" covers it.
+      reason:
+        typeof job.reason === 'string' && STOP_REASONS.has(job.reason)
+          ? (job.reason as MoonBoardImportStopReason)
+          : null,
     },
   };
 }

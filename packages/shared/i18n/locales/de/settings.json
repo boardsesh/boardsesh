@@ -395,6 +395,11 @@
           "stopped": "Die letzte Kopie hat vor dem Ende aufgehört. Versuch es nochmal.",
           "request": "Alles kopieren"
         },
+        "relink": {
+          "title": "Melde dich nochmal bei MoonBoard an",
+          "body": "MoonBoard hat dein gespeichertes Passwort nicht akzeptiert. Gib es nochmal ein, um deine Boulder zu kopieren.",
+          "submit": "Verbinden und kopieren"
+        },
         "inProgress": {
           "title": "Deine MoonBoard-Boulder sind unterwegs",
           "queued": "Wartet, bis es dran ist",
@@ -416,7 +421,7 @@
         },
         "unlinked": "MoonBoard getrennt",
         "errors": {
-          "wrongLogin": "MoonBoard hat diese E-Mail bzw. diesen Benutzernamen und dieses Passwort nicht akzeptiert.",
+          "wrongLogin": "MoonBoard hat diese E-Mail bzw. diesen Benutzernamen und dieses Passwort nicht akzeptiert. Prüf sie und versuch es in einer Minute nochmal.",
           "rateLimited_one": "Zu viele Versuche. Probier es in {{count}} Minute nochmal.",
           "rateLimited_other": "Zu viele Versuche. Probier es in {{count}} Minuten nochmal.",
           "moonboardUnavailable_one": "Wir erreichen MoonBoard gerade nicht. Probier es in {{count}} Minute nochmal.",

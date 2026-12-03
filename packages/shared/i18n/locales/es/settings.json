@@ -427,6 +427,11 @@
           "stopped": "La última copia se detuvo antes de terminar. Vuelve a intentarlo.",
           "request": "Copiarlo todo"
         },
+        "relink": {
+          "title": "Vuelve a iniciar sesión en MoonBoard",
+          "body": "MoonBoard no aceptó tu contraseña guardada. Escríbela de nuevo para copiar tus bloques.",
+          "submit": "Conectar y copiar"
+        },
         "inProgress": {
           "title": "Tus bloques de MoonBoard están en camino",
           "queued": "Esperando su turno",
@@ -448,7 +453,7 @@
         },
         "unlinked": "MoonBoard desvinculado",
         "errors": {
-          "wrongLogin": "MoonBoard no aceptó ese correo o usuario y contraseña.",
+          "wrongLogin": "MoonBoard no aceptó ese correo o usuario y contraseña. Revísalos y vuelve a intentarlo en un minuto.",
           "rateLimited_one": "Demasiados intentos. Vuelve a probar en {{count}} minuto.",
           "rateLimited_other": "Demasiados intentos. Vuelve a probar en {{count}} minutos.",
           "moonboardUnavailable_one": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minuto.",

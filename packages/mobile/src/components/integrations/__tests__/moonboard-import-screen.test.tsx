@@ -48,11 +48,23 @@ const { MoonBoardImportError } = await import('../../../lib/moonboard-import/moo
 const { MoonBoardImportScreen } = await import('../MoonBoardImportScreen');
 
 const FAKE_PASSWORD = 'fake-password-for-tests';
-const unlinked = { linked: false, import: null };
-const linked = { linked: true, import: null };
+const unlinked = { linked: false, importOpen: true, import: null };
+const linked = { linked: true, importOpen: true, import: null };
 const queued = {
   linked: true,
-  import: { requestId: 'request-1', status: 'pending', requestedAt: '2026-12-01T10:00:00.000Z', completedAt: null },
+  importOpen: true,
+  import: {
+    requestId: 'request-1',
+    status: 'pending',
+    requestedAt: '2026-12-01T10:00:00.000Z',
+    completedAt: null,
+    reason: null,
+  },
+};
+const rejectedLogin = {
+  linked: true,
+  importOpen: true,
+  import: { ...queued.import, status: 'needs-attention', reason: 'credentials_rejected' },
 };
 
 function props(): MoonBoardImportViewProps {
@@ -117,7 +129,7 @@ describe('MoonBoardImportScreen', () => {
     expect(props().progress).toBe('queued');
   });
 
-  it('keeps the form and says the login was wrong', async () => {
+  it('keeps the form, says the login was wrong, and holds Connect for the minute', async () => {
     api.link.mockRejectedValue(new MoonBoardImportError({ kind: 'wrong-login' }));
     renderScreen();
     await waitFor(() => expect(props().step).toBe('connect'));
@@ -126,6 +138,53 @@ describe('MoonBoardImportScreen', () => {
     await waitFor(() => expect(props().failure).toEqual({ kind: 'wrong-login' }));
     expect(props().step).toBe('connect');
     expect(props().password).toBe('');
+    // A quick retype would hit the backend's one-a-minute limit.
+    await act(async () => props().onChangePassword(FAKE_PASSWORD));
+    expect(props().canConnect).toBe(false);
+    expect(props().failure).toEqual({ kind: 'wrong-login' });
+  });
+
+  it('says "not switched on yet" before any login form while the backend is closed', async () => {
+    api.fetchStatus.mockResolvedValue({ ...unlinked, importOpen: false });
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('closed'));
+    expect(props().linked).toBe(false);
+    expect(api.link).not.toHaveBeenCalled();
+  });
+
+  it('turns to "not switched on yet" when a link is refused as closed', async () => {
+    api.link.mockRejectedValue(new MoonBoardImportError({ kind: 'not-open' }));
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('connect'));
+    api.fetchStatus.mockResolvedValue({ ...unlinked, importOpen: false });
+    await typeLogin();
+    await act(async () => props().onConnect());
+    await waitFor(() => expect(props().step).toBe('closed'));
+  });
+
+  it('asks for the login again after a rejected saved login, then copies once it links', async () => {
+    api.fetchStatus.mockResolvedValue(rejectedLogin);
+    api.link.mockResolvedValue({ ...linked, import: { ...rejectedLogin.import, status: 'cancelled', reason: null } });
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('relink'));
+    await typeLogin();
+    await act(async () => props().onConnect());
+    await waitFor(() => expect(props().step).toBe('in-progress'));
+    expect(api.link).toHaveBeenCalledWith('climber@example.test', FAKE_PASSWORD);
+    expect(api.request).toHaveBeenCalledTimes(1);
+    expect(props().password).toBe('');
+  });
+
+  it('does not ask for a copy when the login is wrong again', async () => {
+    api.fetchStatus.mockResolvedValue(rejectedLogin);
+    api.link.mockRejectedValue(new MoonBoardImportError({ kind: 'wrong-login' }));
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('relink'));
+    await typeLogin();
+    await act(async () => props().onConnect());
+    await waitFor(() => expect(props().failure).toEqual({ kind: 'wrong-login' }));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(props().step).toBe('relink');
   });
 
   it('holds Connect through a rate limit', async () => {

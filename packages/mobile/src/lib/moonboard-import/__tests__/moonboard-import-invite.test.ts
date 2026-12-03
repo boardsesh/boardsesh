@@ -31,8 +31,9 @@ const eligible: Input = {
   seen: false,
   onTabs: true,
   launchedByDeepLink: false,
+  firstBoardPickerShown: false,
   onboardingSeen: true,
-  status: { linked: false, import: null },
+  status: { linked: false, importOpen: true, import: null },
 };
 
 beforeEach(() => {
@@ -77,22 +78,41 @@ describe('decideMoonBoardImportInvite', () => {
     expect(decideMoonBoardImportInvite({ ...eligible, onboardingSeen: false })).toBe('none');
   });
 
+  it('skips a launch that showed the first-board picker, without recording it as seen', () => {
+    // A new account that just picked a MoonBoard there is asked next launch.
+    expect(decideMoonBoardImportInvite({ ...eligible, firstBoardPickerShown: true })).toBe('none');
+  });
+
   it('skips the launch when the status cannot be read, without recording it as seen', () => {
     expect(decideMoonBoardImportInvite({ ...eligible, status: null })).toBe('none');
   });
 
+  it('skips while the backend is closed, even for an account that linked, and records nothing', () => {
+    // The app flag can be on ahead of the backend (a tester override, a cohort).
+    expect(
+      decideMoonBoardImportInvite({ ...eligible, status: { linked: false, importOpen: false, import: null } }),
+    ).toBe('none');
+    expect(
+      decideMoonBoardImportInvite({ ...eligible, status: { linked: true, importOpen: false, import: null } }),
+    ).toBe('none');
+  });
+
   it('records an account that already linked or asked elsewhere as seen without showing it', () => {
-    expect(decideMoonBoardImportInvite({ ...eligible, status: { linked: true, import: null } })).toBe('already-acted');
+    expect(decideMoonBoardImportInvite({ ...eligible, status: { linked: true, importOpen: true, import: null } })).toBe(
+      'already-acted',
+    );
     expect(
       decideMoonBoardImportInvite({
         ...eligible,
         status: {
           linked: false,
+          importOpen: true,
           import: {
             requestId: 'request-1',
             status: 'cancelled',
             requestedAt: '2026-12-01T10:00:00.000Z',
             completedAt: null,
+            reason: null,
           },
         },
       }),

@@ -427,6 +427,11 @@
           "stopped": "La dernière copie s'est arrêtée avant la fin. Relancez-la.",
           "request": "Tout copier"
         },
+        "relink": {
+          "title": "Reconnectez-vous à MoonBoard",
+          "body": "MoonBoard n'a pas accepté votre mot de passe enregistré. Saisissez-le à nouveau pour copier vos blocs.",
+          "submit": "Connecter et copier"
+        },
         "inProgress": {
           "title": "Vos blocs MoonBoard arrivent",
           "queued": "En attente de son tour",
@@ -448,7 +453,7 @@
         },
         "unlinked": "MoonBoard délié",
         "errors": {
-          "wrongLogin": "MoonBoard n'a pas accepté cet e-mail ou identifiant et ce mot de passe.",
+          "wrongLogin": "MoonBoard n'a pas accepté cet e-mail ou identifiant et ce mot de passe. Vérifiez-les et réessayez dans une minute.",
           "rateLimited_one": "Trop de tentatives. Réessayez dans {{count}} minute.",
           "rateLimited_other": "Trop de tentatives. Réessayez dans {{count}} minutes.",
           "moonboardUnavailable_one": "Impossible de joindre MoonBoard pour le moment. Réessayez dans {{count}} minute.",

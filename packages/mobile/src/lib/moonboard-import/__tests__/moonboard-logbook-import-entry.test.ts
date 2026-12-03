@@ -6,10 +6,17 @@ import { moonBoardLogbookImportEntryCopy } from '../moonboard-import-flow';
 function status(linked: boolean, state: MoonBoardImportState | null) {
   return {
     linked,
+    importOpen: true,
     import:
       state === null
         ? null
-        : { requestId: 'request-1', status: state, requestedAt: '2026-12-01T10:00:00.000Z', completedAt: null },
+        : {
+            requestId: 'request-1',
+            status: state,
+            requestedAt: '2026-12-01T10:00:00.000Z',
+            completedAt: null,
+            reason: null,
+          },
   };
 }
 
