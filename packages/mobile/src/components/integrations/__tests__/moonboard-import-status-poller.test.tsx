@@ -5,7 +5,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import type { MoonBoardImportState, MoonBoardImportStatus } from '../../../lib/moonboard-import/moonboard-import-api';
 
 const api = vi.hoisted(() => ({ fetchStatus: vi.fn() }));
-const ctrl = vi.hoisted(() => ({ enabled: true, authenticated: true }));
+const ctrl = vi.hoisted(() => ({ enabled: true, authenticated: true, userId: 'user-1' as string | undefined }));
 
 vi.mock('../../../lib/auth-interceptor', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('../../../lib/env', () => ({ BACKEND_URL: 'https://backend.test' }));
@@ -17,12 +17,17 @@ vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthent
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useMoonBoardLogbookImportEnabled: () => ctrl.enabled,
 }));
+vi.mock('../../../hooks/use-current-user-id', () => ({
+  useStoredUserId: () => ({ userId: ctrl.userId, isLoading: false }),
+}));
 
 const { MoonBoardImportStatusPoller } = await import('../MoonBoardImportStatusPoller');
 const { watchMoonBoardImportCompletion } = await import('../../../lib/moonboard-import/moonboard-import-completion');
 const { MOONBOARD_IMPORT_POLL_MS } = await import('../../../lib/moonboard-import/use-moonboard-import-status');
 const { MOONBOARD_IMPORT_STATUS_QUERY_KEY } = await import('../../../lib/moonboard-import/moonboard-import-query-keys');
-const { resetAllSettings } = await import('../../../settings/hooks');
+const { getSetting, resetAllSettings, setSetting, subscribeSettings } = await import('../../../settings/hooks');
+const { MOONBOARD_IMPORT_UNDER_WAY_LIMIT, recordMoonBoardImportUnderWay, withMoonBoardImportUnderWay } =
+  await import('../../../lib/moonboard-import/moonboard-import-under-way');
 
 function statusOf(state: MoonBoardImportState): MoonBoardImportStatus {
   return {
@@ -64,6 +69,7 @@ beforeEach(() => {
   resetAllSettings();
   ctrl.enabled = true;
   ctrl.authenticated = true;
+  ctrl.userId = 'user-1';
   api.fetchStatus.mockReset().mockResolvedValue(statusOf('complete'));
 });
 
@@ -80,10 +86,12 @@ describe('MoonBoardImportStatusPoller', () => {
       queryClient.setQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY, statusOf('pending'));
     });
     expect(api.fetchStatus).not.toHaveBeenCalled();
+    expect(getSetting('moonboardImportUnderWayFor')).toEqual(['user-1']);
 
     await advance(MOONBOARD_IMPORT_POLL_MS);
     expect(api.fetchStatus).toHaveBeenCalledTimes(1);
     expect(refreshes()).toBe(1);
+    expect(getSetting('moonboardImportUnderWayFor')).toEqual([]);
 
     // Settled: no more polls, no second refresh.
     await advance(MOONBOARD_IMPORT_POLL_MS * 4);
@@ -145,5 +153,87 @@ describe('MoonBoardImportStatusPoller', () => {
     });
     await advance(MOONBOARD_IMPORT_POLL_MS * 4);
     expect(api.fetchStatus).not.toHaveBeenCalled();
+  });
+
+  describe('after a relaunch', () => {
+    it('reads once for an import left under way, then refreshes once when it finished', async () => {
+      // First launch: the copy starts, then the app is closed while it runs.
+      const first = renderRoot();
+      act(() => {
+        first.queryClient.setQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY, statusOf('running'));
+      });
+      first.unmount();
+      first.queryClient.clear();
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual(['user-1']);
+
+      // Relaunch: an empty cache, and the copy has finished meanwhile.
+      const next = renderRoot();
+      await advance(0);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(1);
+      expect(next.refreshes()).toBe(1);
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual([]);
+
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(1);
+      expect(next.refreshes()).toBe(1);
+    });
+
+    it('hands a copy still running over to the poll', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-1']);
+      api.fetchStatus.mockResolvedValueOnce(statusOf('running'));
+      const { refreshes } = renderRoot();
+      await advance(0);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(1);
+      expect(refreshes()).toBe(0);
+      await advance(MOONBOARD_IMPORT_POLL_MS);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(2);
+      expect(refreshes()).toBe(1);
+    });
+
+    it('sends no request for an account with nothing under way', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-2']);
+      renderRoot();
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+      expect(api.fetchStatus).not.toHaveBeenCalled();
+    });
+
+    it('waits for the account id before deciding', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-1']);
+      ctrl.userId = undefined;
+      const { rerender, queryClient } = renderRoot();
+      await advance(MOONBOARD_IMPORT_POLL_MS);
+      expect(api.fetchStatus).not.toHaveBeenCalled();
+      ctrl.userId = 'user-1';
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <MoonBoardImportStatusPoller />
+        </QueryClientProvider>,
+      );
+      await advance(0);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the under-way record', () => {
+    it('lists an account last, once, and keeps the newest few', () => {
+      expect(withMoonBoardImportUnderWay(['a', 'b'], 'a', true)).toEqual(['b', 'a']);
+      expect(withMoonBoardImportUnderWay(['a', 'b'], 'a', false)).toEqual(['b']);
+      const full = Array.from({ length: MOONBOARD_IMPORT_UNDER_WAY_LIMIT }, (_, index) => `user-${index}`);
+      const next = withMoonBoardImportUnderWay(full, 'user-new', true);
+      expect(next).toHaveLength(MOONBOARD_IMPORT_UNDER_WAY_LIMIT);
+      expect(next[0]).toBe('user-1');
+      expect(next.at(-1)).toBe('user-new');
+    });
+
+    it('writes only when the answer changes', () => {
+      const writes = vi.fn();
+      const unsubscribe = subscribeSettings(writes);
+      recordMoonBoardImportUnderWay('user-1', true);
+      recordMoonBoardImportUnderWay('user-1', true);
+      recordMoonBoardImportUnderWay('user-1', false);
+      recordMoonBoardImportUnderWay('user-1', false);
+      unsubscribe();
+      expect(writes).toHaveBeenCalledTimes(2);
+    });
   });
 });

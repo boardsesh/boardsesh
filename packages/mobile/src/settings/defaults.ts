@@ -66,4 +66,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   locationAskSnoozedUntil: null,
   moonboardImportInviteSeenBy: [],
   moonboardImportRefreshedRequestIds: [],
+  moonboardImportUnderWayFor: [],
 };
