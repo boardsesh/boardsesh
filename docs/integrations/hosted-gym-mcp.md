@@ -371,11 +371,11 @@ redirect URI) is refused with 400. For a stored client this also writes
 passes clears it, so a later request whose fetch merely fails cannot bring the
 old record back. That is logged at error level (see "Partner alerts" in
 [integration-platform.md](integration-platform.md#partner-alerts)).
-The name rule refuses any name that contains a brand, so in `on` mode an
-assistant called "... Extension" is refused for containing "tension". The rule
-is shared with developer apps and is being reworked separately. The consent
-screen shows the verified `client_id` host at the same weight as a developer
-app's "Made by", because the name is the client's own claim.
+The rule is the one developer apps follow, so it changes with theirs. The
+published names "ChatGPT" and "Claude" pass it; a test holds both providers'
+documents as they are served. The consent screen shows the verified
+`client_id` host at the same weight as a developer app's "Made by", because
+the name is the client's own claim.
 
 The per-address authentication cap is shared by users behind a provider's
 egress address. The fixed `pending_auth_address_refusals` field in per-minute

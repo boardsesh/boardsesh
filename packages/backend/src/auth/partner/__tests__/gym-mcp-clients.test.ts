@@ -476,6 +476,38 @@ describe('gym MCP metadata fetch bounds', () => {
     expect(await clients.prepareMetadata(token())).toEqual(invalid('consent_screen'));
   });
 
+  /** Verbatim, as https://chatgpt.com/oauth/client.json and https://claude.ai/oauth/mcp-oauth-client-metadata served them. */
+  it.each([
+    {
+      client_id: 'https://chatgpt.com/oauth/client.json',
+      client_uri: 'https://chatgpt.com/',
+      redirect_uris: ['https://chatgpt.com/connector_platform_oauth_redirect'],
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      client_name: 'ChatGPT',
+      logo_uri: 'https://persistent.oaistatic.com/sonic/misc/openai-logo.png',
+      token_endpoint_auth_signing_alg: 'RS256',
+      jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
+    },
+    {
+      client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+      client_name: 'Claude',
+      client_uri: 'https://claude.ai',
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    },
+  ])('prepares the live $client_name document under the pilot origins and the app-name rules', async (live) => {
+    const clients = createGymMcpClientDiscovery({} as unknown as PartnerDatabase, {
+      fetchMetadata: async () => Response.json(live, { headers: { 'cache-control': 'public, max-age=300' } }),
+      configuration: { mode: 'pilot', pilotUserIds: [] },
+    });
+    expect(await clients.prepareMetadata(token(live.client_id))).toEqual(prepared);
+  });
+
   it.each(['ChatGPT', 'Claude', 'Gym assistant'])('accepts an ordinary assistant name: %s', async (clientName) => {
     const clients = createDiscovery(async () =>
       Response.json({ ...document, client_name: clientName, client_uri: 'https://assistant.example/' }),
