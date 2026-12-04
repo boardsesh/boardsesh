@@ -4,6 +4,16 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-04
+
+### New
+
+- Boardsesh forgets your MoonBoard password as soon as your climbs are in ([#8375](https://github.com/boardsesh/boardsesh/pull/8375))
+
+### Fixed
+
+- Your MoonBoard climbs and playlists show up as soon as the copy finishes, even if you closed the screen ([#8377](https://github.com/boardsesh/boardsesh/pull/8377))
+
 ## 2026-12-03
 
 ### New

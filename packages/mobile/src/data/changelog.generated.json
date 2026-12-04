@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-03T22:45:16.814Z",
+  "generatedAt": "2026-12-04T03:07:00.592Z",
   "entries": [
+    {
+      "prNumber": 8377,
+      "category": "fixed",
+      "title": "Your MoonBoard climbs and playlists show up as soon as the copy finishes, even if you closed the screen",
+      "mergedAt": "2026-12-04T03:02:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8377"
+    },
+    {
+      "prNumber": 8375,
+      "category": "new",
+      "title": "Boardsesh forgets your MoonBoard password as soon as your climbs are in",
+      "mergedAt": "2026-12-04T01:32:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8375"
+    },
     {
       "prNumber": 8370,
       "category": "new",
