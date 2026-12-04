@@ -157,6 +157,9 @@
     "emailNotVerified": "Verify your email address before you register an app.",
     "registrationPaused": "New app registration is paused for now. Your apps keep working, and you can still edit them. Try again later.",
     "registrationLimitReached": "This account registered {{apps}} apps in the last {{days}} days, which is the limit. Deleted apps count too, so try again later.",
+    "appNameReserved": "This app name is too close to a name Boardsesh protects. If you have the right to use it, write to {{email}}.",
+    "publisherNameReserved": "This publisher name is too close to a name Boardsesh protects. If you have the right to use it, write to {{email}}.",
+    "appNotManaged": "Boardsesh manages this app's settings, so they can't be changed here. Write to {{email}}.",
     "generic": "Something went wrong. Try again."
   },
   "signInAgain": {
@@ -223,6 +226,11 @@
     "send": "Send confirmation email",
     "sending": "Sending…",
     "sent": "Check your inbox. The link expires in 30 minutes.",
+    "sentHelp": "No email after a few minutes? Check your spam folder, then write to {{email}}.",
+    "paused": "Confirmation emails are paused for now. Try again in an hour.",
+    "inboxLimit": "This inbox has had today's confirmation emails. Write to {{email}} and we'll confirm your address.",
+    "unavailable": "Confirmation emails aren't available right now. Try again later, or write to {{email}}.",
+    "alreadyVerified": "Your developer email is confirmed. Loading your apps…",
     "failed": "The email could not be sent. Wait one minute, then try again.",
     "registrationPaused": "New developer sign-up is paused for now, so the confirmation email can't be sent. Try again later.",
     "confirmDescription": "Confirm only if you requested a developer email for this signed-in account.",

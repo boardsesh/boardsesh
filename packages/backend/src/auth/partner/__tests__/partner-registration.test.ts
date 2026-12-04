@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { communityRoles } from '@boardsesh/db/schema';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -16,6 +16,7 @@ import {
   oauthVerification,
   partnerAppRegistrations,
   partnerDeveloperBans,
+  partnerDeveloperEmails,
   userCredentials,
   users,
 } from '@boardsesh/db/schema/auth';
@@ -30,6 +31,7 @@ import { PARTNER_SCOPES } from '../configuration';
 import { logger } from '../../../utils/logger';
 import { banPartnerDeveloper, type PartnerModerationDatabase } from '../moderation';
 import { managedClientProblem, type PartnerAppChangeNotice, type PartnerAppChangeNotifier } from '../registration';
+import { createPartnerOriginDirectory } from '../registered-origins';
 import {
   PARTNER_APP_REGISTRATION_WINDOW_DAYS,
   PARTNER_APP_REGISTRATIONS_PER_WINDOW,
@@ -240,7 +242,7 @@ describe('partner app registration', () => {
             ),
           )
         ).reason,
-      ).toBe('invalid_input');
+      ).toBe('name_reserved');
     });
 
     it('ignores forged privilege fields and board-scoped admin or community-leader roles', async () => {
@@ -265,9 +267,11 @@ describe('partner app registration', () => {
           { redirectUris: ['com.boardsesh.app:/oauth/boardsesh'] },
           { redirectUris: ['boardsesh://oauth/callback'] },
         ]) {
+          // A name too close to Boardsesh is `name_reserved`; a Boardsesh URL or scheme, `invalid_input`.
+          const named = 'name' in patch || 'publisherName' in patch;
           expect(
             (await refusal(register(developerId, { ...NATIVE_PUBLIC_INPUT, ...privilege, ...patch }))).reason,
-          ).toBe('invalid_input');
+          ).toBe(named ? 'name_reserved' : 'invalid_input');
         }
         const created = await register(developerId, NATIVE_PUBLIC_INPUT);
         expect(
@@ -285,7 +289,7 @@ describe('partner app registration', () => {
               ),
             )
           ).reason,
-        ).toBe('invalid_input');
+        ).toBe('name_reserved');
       }
     });
 
@@ -300,7 +304,10 @@ describe('partner app registration', () => {
         { redirectUris: ['boardsesh://oauth/callback'] },
         { homepageUrl: 'https://user:password@boardsesh.com/' },
       ]) {
-        expect((await refusal(register(developerId, { ...brandedInput, ...patch }))).reason).toBe('invalid_input');
+        const named = 'name' in patch || 'publisherName' in patch;
+        expect((await refusal(register(developerId, { ...brandedInput, ...patch }))).reason).toBe(
+          named ? 'name_reserved' : 'invalid_input',
+        );
       }
       expect((await refusal(register(await createAdmin(false), brandedInput))).reason).toBe('email_not_verified');
       const created = await register(developerId, brandedInput);
@@ -397,8 +404,8 @@ describe('partner app registration', () => {
       );
       for (const publisherName of ['Boardsesh Team', 'Aurora Climbing', 'Moon Climbing', 'K1lter Grips']) {
         const refused = await refusal(register(developerId, { ...APP_INPUT, publisherName }));
-        expect(refused.reason).toBe('invalid_input');
-        expect(refused.message).toMatch(/publisher name cannot use or imitate/);
+        expect(refused).toMatchObject({ reason: 'name_reserved', field: 'publisherName' });
+        expect(refused.message).toMatch(/publisher name is too close to a name Boardsesh protects/);
       }
       expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
     });
@@ -513,6 +520,11 @@ describe('partner app registration', () => {
       );
       expect(managedClientProblem({ ...base, tokenEndpointAuthMethod: 'none' }, 'developer')).toBe('client_secret');
       expect(managedClientProblem({ ...base, clientSecret: null }, 'developer')).toBe('client_secret');
+      // No list means every scope the provider serves; the gym assistants' are never an app's.
+      expect(managedClientProblem({ ...base, scopes: null }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: [] }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: [...PARTNER_SCOPES, 'gyms:read'] }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: ['profile:read', 'offline_access'] }, 'developer')).toBeNull();
     });
   });
 
@@ -628,6 +640,112 @@ describe('partner app registration', () => {
       expect(await runtime.registeredOrigins.isRegisteredOrigin(origin)).toBe(false);
       await register(developerId, { ...APP_INPUT, redirectUris: [`${origin}/callback`] });
       expect(await runtime.registeredOrigins.isRegisteredOrigin(origin)).toBe(true);
+    });
+
+    it('gives CORS to the origins of live developer apps only, never an assistant metadata identity', async () => {
+      const developerId = await createDeveloper();
+      const origin = `https://${randomUUID()}.example.test:8443`;
+      const created = await register(developerId, {
+        ...APP_INPUT,
+        redirectUris: [`${origin}/callback?tab=connect`, `${origin}/other`],
+      });
+      const otherDeveloperOrigin = `https://${randomUUID()}.example.test`;
+      await register(await createDeveloper(), { ...APP_INPUT, redirectUris: [`${otherDeveloperOrigin}/callback`] });
+      // Anyone can publish a client metadata document; it never earns CORS.
+      const assistantOrigin = `https://${randomUUID()}.example.test`;
+      await db.insert(oauthClient).values({
+        id: randomUUID(),
+        clientId: `${assistantOrigin}/oauth/client.json`,
+        clientDiscoveryId: 'cimd',
+        redirectUris: [`${assistantOrigin}/callback`],
+      });
+      runtime.registeredOrigins.invalidate();
+      expect(await runtime.registeredOrigins.clientOwnsOrigin(created.app.clientId, origin)).toBe(true);
+      expect(await runtime.registeredOrigins.clientOwnsOrigin(created.app.clientId, otherDeveloperOrigin)).toBe(false);
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(assistantOrigin)).toBe(false);
+
+      // Suspended on the policy row alone is suspended.
+      await db
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: new Date(), suspensionReason: 'Policy row only' })
+        .where(eq(oauthAppPolicy.clientId, created.app.clientId));
+      runtime.registeredOrigins.invalidate();
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(origin)).toBe(false);
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(otherDeveloperOrigin)).toBe(true);
+    });
+
+    it('keeps the apps climbers use in a full origin snapshot, and looks the rest up one at a time', async () => {
+      const connectedOrigin = `https://${randomUUID()}.example.test`;
+      const connectedApp = await register(await createDeveloper(), {
+        ...APP_INPUT,
+        redirectUris: [`${connectedOrigin}/callback`],
+      });
+      expect((await connect(testClient(connectedApp, await environment.createClimber()))).response.status).toBe(200);
+      const newOrigin = `https://${randomUUID()}.example.test`;
+      const newApp = await register(await createDeveloper(), { ...APP_INPUT, redirectUris: [`${newOrigin}/callback`] });
+
+      // Room for exactly the origins of apps with a climber connected: the snapshot is full, and the new app is left out.
+      const [{ pairs }] = await db.execute<{ pairs: number }>(sql`
+        select count(*)::int as pairs
+        from oauth_client as client
+        cross join lateral unnest(public.partner_https_redirect_origins(client.redirect_uris))
+        where client.disabled is not true
+          and client.client_discovery_id is null
+          and not exists (select 1 from oauth_app_policy as policy where policy.client_id = client.client_id and policy.suspended_at is not null)
+          and exists (
+            select 1 from oauth_connections as connection
+            where connection.client_id = client.client_id and connection.connected_at is not null and connection.revoked_at is null
+          )`);
+      const directory = createPartnerOriginDirectory(consoleDatabase, { snapshotLimit: pairs });
+      const execute = vi.spyOn(consoleDatabase, 'execute');
+      const error = vi.spyOn(logger, 'error');
+      try {
+        expect(await directory.isRegisteredOrigin(connectedOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(1);
+        expect(loggedFields(error.mock.calls, 'exceed the cache limit')).toEqual([{ limit: pairs }]);
+        // Left out of the snapshot, so looked up, and the answer kept for a minute.
+        expect(await directory.isRegisteredOrigin(newOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(await directory.isRegisteredOrigin(newOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(await directory.clientOwnsOrigin(newApp.app.clientId, newOrigin)).toBe(true);
+        expect(await directory.clientOwnsOrigin(connectedApp.app.clientId, newOrigin)).toBe(false);
+        const unknown = `https://${randomUUID()}.example.test`;
+        expect(await directory.isRegisteredOrigin(unknown)).toBe(false);
+        const lookups = execute.mock.calls.length;
+        expect(await directory.isRegisteredOrigin(unknown)).toBe(false);
+        expect(execute).toHaveBeenCalledTimes(lookups);
+      } finally {
+        execute.mockRestore();
+        error.mockRestore();
+      }
+    });
+
+    it('reads an origin stored before the URL rule as a browser sends it, in the snapshot and in a lookup', async () => {
+      const host = `${randomUUID()}.example.test`;
+      const created = await register(await createDeveloper(), {
+        ...APP_INPUT,
+        redirectUris: [`https://${host}/callback`],
+      });
+      // A row from before registration stored URIs as a URL parser prints them.
+      await db
+        .update(oauthClient)
+        .set({ redirectUris: [`HTTPS://${host.toUpperCase()}:443/callback`] })
+        .where(eq(oauthClient.clientId, created.app.clientId));
+      const origin = `https://${host}`;
+      expect(await createPartnerOriginDirectory(consoleDatabase).clientOwnsOrigin(created.app.clientId, origin)).toBe(
+        true,
+      );
+      // A snapshot with no room: every answer is an indexed lookup.
+      const error = vi.spyOn(logger, 'error');
+      try {
+        const lookups = createPartnerOriginDirectory(consoleDatabase, { snapshotLimit: 0 });
+        expect(await lookups.clientOwnsOrigin(created.app.clientId, origin)).toBe(true);
+        expect(await lookups.isRegisteredOrigin(`${origin}:443`)).toBe(true);
+        expect(await lookups.isRegisteredOrigin(`http://${host}`)).toBe(false);
+      } finally {
+        error.mockRestore();
+      }
     });
   });
 
@@ -833,11 +951,15 @@ describe('partner app registration', () => {
       const [policy] = await db.select().from(oauthAppPolicy).where(eq(oauthAppPolicy.clientId, clientId));
       expect(policy.publisherName).toBe('Planner Labs Ltd');
 
-      for (const publisherName of ['Boardsesh', '', 'x']) {
+      for (const [publisherName, reason] of [
+        ['Boardsesh', 'name_reserved'],
+        ['', 'invalid_input'],
+        ['x', 'invalid_input'],
+      ]) {
         const refused = await refusal(
           runtime.registration.updateApp(consoleDatabase, developerId, clientId, { publisherName }, undefined),
         );
-        expect(refused.reason).toBe('invalid_input');
+        expect(refused.reason).toBe(reason);
       }
       // A null publisher means "keep it": with nothing else, there is nothing to change.
       expect(
@@ -1423,9 +1545,10 @@ describe('partner app registration', () => {
       expect(rotated.clientSecret).toMatch(/^[A-Za-z]{32}$/);
     });
 
-    it('lets edits that send nothing anywhere new through on an old session, and sends no email', async () => {
+    it('lets edits that send nothing anywhere new through on an old session, and tells the developer', async () => {
       const { developerId, created, client } = await connectedApp();
       const { clientId } = created.app;
+      const [developer] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
       const edited = await runtime.registration.updateApp(
         consoleDatabase,
         developerId,
@@ -1449,9 +1572,103 @@ describe('partner app registration', () => {
         await runtime.registration.updateApp(consoleDatabase, developerId, clientId, { name: 'No sign-in' }, undefined),
       ).toMatchObject({ name: 'No sign-in' });
       expect(await db.$count(oauthConsent, eq(oauthConsent.clientId, clientId))).toBe(1);
-      // Only the registration's own email: no edit here sends one.
-      expect(noticesFor(clientId).map((notice) => notice.change)).toEqual(['app_registered']);
+      // Each edit to what climbers read is told, by field and never by value.
+      // Sending a value back unchanged is not a change.
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'No sign-in', publisherName: 'Planner Labs Ltd' },
+        undefined,
+      );
+      const common = { developerEmail: developer.email, clientId, changedAt: expect.any(Date) };
+      expect(noticesFor(clientId)).toEqual([
+        { ...common, appName: APP_INPUT.name, change: 'app_registered' },
+        {
+          ...common,
+          appName: 'Hangboard Planner Pro',
+          change: 'details_changed',
+          details: ['name', 'publisher', 'homepage', 'privacy_policy'],
+        },
+        { ...common, appName: 'No sign-in', change: 'details_changed', details: ['name'] },
+      ]);
+      expect(JSON.stringify(noticesFor(clientId))).not.toContain('planner.example.test');
       expect(await clientAuthenticates(client)).toBe(true);
+    });
+
+    it('tells a redirect change and a details change made together in one email', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId);
+      const { clientId } = created.app;
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'Planner Two', redirectUris: ['https://planner.example.test/two'] },
+        freshSignIn(),
+      );
+      expect(noticesFor(clientId).slice(1)).toEqual([
+        expect.objectContaining({
+          change: 'redirect_uris_changed',
+          added: 1,
+          removed: 1,
+          details: ['name'],
+          appName: 'Planner Two',
+        }),
+      ]);
+    });
+
+    it('keeps a name or redirect URI an older rule accepted when an edit sends it back unchanged', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId, {
+        ...NATIVE_PUBLIC_INPUT,
+        redirectUris: ['com.example.cli:/oauth/boardsesh'],
+      });
+      const { clientId } = created.app;
+      // As an app registered under older rules would have them.
+      const legacyName = 'Fingerboard ᏟLI';
+      const legacyRedirect = 'com.example.cli://legacy.example.test/cb';
+      await db
+        .update(oauthClient)
+        .set({ name: legacyName, redirectUris: [legacyRedirect] })
+        .where(eq(oauthClient.clientId, clientId));
+      const edited = await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        {
+          name: legacyName,
+          redirectUris: [legacyRedirect, 'com.example.cli:/oauth/new'],
+          privacyPolicyUrl: 'https://cli.example.test/privacy-2',
+        },
+        freshSignIn(),
+      );
+      expect(edited).toMatchObject({
+        name: legacyName,
+        redirectUris: [legacyRedirect, 'com.example.cli:/oauth/new'],
+        privacyPolicyUrl: 'https://cli.example.test/privacy-2',
+      });
+      // A new URI still meets today's rules, and so does a new name.
+      const refusedUri = await refusal(
+        runtime.registration.updateApp(
+          consoleDatabase,
+          developerId,
+          clientId,
+          { redirectUris: [legacyRedirect, 'com.example.cli://another.example.test/cb'] },
+          freshSignIn(),
+        ),
+      );
+      expect(refusedUri.message).toMatch(/has no host/);
+      const refusedName = await refusal(
+        runtime.registration.updateApp(
+          consoleDatabase,
+          developerId,
+          clientId,
+          { name: 'Fingerboard ᏟLI 2' },
+          undefined,
+        ),
+      );
+      expect(refusedName.message).toMatch(/cannot use "Ꮯ"/);
     });
 
     it('lets a developer who has just signed in make each change, and tells them by email after commit', async () => {
@@ -1565,6 +1782,72 @@ describe('partner app registration', () => {
       } finally {
         warn.mockRestore();
       }
+    });
+
+    it('refuses an edit to an app the managed policy does not describe before writing anything', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId);
+      const { clientId } = created.app;
+      // As a row set up outside registration could be: no scope list, so every provider scope.
+      await db.update(oauthClient).set({ scopes: null }).where(eq(oauthClient.clientId, clientId));
+      const refused = await refusal(
+        runtime.registration.updateApp(consoleDatabase, developerId, clientId, { name: 'Renamed' }, freshSignIn()),
+      );
+      expect(refused.reason).toBe('app_not_managed');
+      expect(refused.message).toContain('support@boardsesh.com');
+      const [row] = await db
+        .select({ name: oauthClient.name })
+        .from(oauthClient)
+        .where(eq(oauthClient.clientId, clientId));
+      expect(row.name).toBe(APP_INPUT.name);
+    });
+
+    it('never lists or edits an assistant known by a client metadata document, whoever it names', async () => {
+      const developerId = await createDeveloper();
+      const assistantId = `https://${randomUUID()}.example.test/oauth/client.json`;
+      await db.insert(oauthClient).values({
+        id: randomUUID(),
+        clientId: assistantId,
+        clientDiscoveryId: 'cimd',
+        userId: developerId,
+        redirectUris: ['http://127.0.0.1/callback'],
+      });
+      expect(await runtime.registration.listApps(consoleDatabase, developerId)).toEqual([]);
+      expect(
+        (
+          await refusal(
+            runtime.registration.updateApp(consoleDatabase, developerId, assistantId, { name: 'Mine' }, freshSignIn()),
+          )
+        ).reason,
+      ).toBe('not_found');
+    });
+
+    it('tells a developer whose only proof is the developer email open registration asks for', async () => {
+      const developerId = await createDeveloper({ verified: false });
+      const [developer] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
+      await db.insert(partnerDeveloperEmails).values({
+        userId: developerId,
+        email: developer.email,
+        requestedAt: new Date(),
+        verifiedAt: new Date(),
+      });
+      const created = await runtime.registration.createApp(consoleDatabase, developerId, APP_INPUT, {
+        requireEmailProof: true,
+      });
+      const { clientId } = created.app;
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'Proven Planner' },
+        undefined,
+      );
+      await runtime.registration.rotateSecret(consoleDatabase, developerId, clientId, freshSignIn());
+      expect(noticesFor(clientId).map((notice) => notice.change)).toEqual([
+        'app_registered',
+        'details_changed',
+        'secret_rotated',
+      ]);
     });
   });
 

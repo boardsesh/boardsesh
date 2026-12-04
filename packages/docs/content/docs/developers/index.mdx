@@ -39,7 +39,7 @@ Ask for the smallest set you need. The consent screen lists each one in plain wo
 ## Rules that catch developers out [#rules]
 
 - An app without a client secret, and every native app, shows the consent screen on every authorization. prompt=none never returns a code; it returns error=consent_required. Keep the refresh token instead of authorizing again. Only a confidential web app with an https redirect is remembered.
-- Redirect URIs match as exact strings, up to {REDIRECT_URIS_PER_APP} per app. Use https, a loopback address (http://127.0.0.1 or http://[::1], port ignored) or a private-use scheme with a dot in it. http://localhost and wildcards are refused.
+- Redirect URIs match as exact strings, up to {REDIRECT_URIS_PER_APP} per app. Use https, a loopback address (http://127.0.0.1 or http://[::1], port ignored) or a private-use scheme with a dot in it and no host, written with one slash: com.example.app:/oauth/boardsesh. http://localhost and wildcards are refused.
 - Adding or replacing a redirect URI asks every climber who approved your app to approve it again. Removing one, or editing the name or links, does not. Tokens you already hold keep working until the climber is asked again.
 - Adding, replacing or removing a redirect URI, rotating the client secret and deleting an app each need a sign-in within the last {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minutes. If yours is older, the console asks you to sign in again.
 - You get an email when redirect URIs change, the secret rotates, an app is deleted or a new app is registered on your account.

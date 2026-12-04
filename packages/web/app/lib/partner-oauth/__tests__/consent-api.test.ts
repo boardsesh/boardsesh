@@ -15,7 +15,8 @@ const DETAILS = {
     homepageUrl: 'https://sequence.example',
     privacyPolicyUrl: 'https://sequence.example/privacy',
     termsUrl: null,
-    redirectHost: 'com.example.app',
+    redirectHost: null,
+    redirectScheme: 'com.example.app',
   },
   scopes: [{ scope: 'profile:read', includesOnlyMeTicks: false }],
   reconnect: false,
@@ -50,7 +51,17 @@ describe('fetchConsentDetails', () => {
     const outcome = await fetchConsentDetails('q', async () => jsonResponse(200, DETAILS));
     if (outcome.kind !== 'ready') throw new Error('expected details');
     expect(outcome.details.client.name).toBe('Sequence');
-    expect(outcome.details.client.redirectHost).toBe('com.example.app');
+    expect(outcome.details.client.redirectHost).toBeNull();
+    expect(outcome.details.client.redirectScheme).toBe('com.example.app');
+  });
+
+  it('reads a backend older than redirectScheme as having none', async () => {
+    const olderClient: Record<string, unknown> = { ...DETAILS.client, redirectHost: 'sequence.example' };
+    delete olderClient.redirectScheme;
+    const outcome = await fetchConsentDetails('q', async () => jsonResponse(200, { ...DETAILS, client: olderClient }));
+    if (outcome.kind !== 'ready') throw new Error('expected details');
+    expect(outcome.details.client.redirectScheme).toBeNull();
+    expect(outcome.details.client.redirectHost).toBe('sequence.example');
   });
 
   it('treats a body it cannot read as a failure', async () => {

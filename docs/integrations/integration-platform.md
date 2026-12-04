@@ -834,7 +834,8 @@ checks as the post, without spending it:
     "privacyPolicyUrl": "https://…",
     "termsUrl": null,
     "publisherName": "Sequence Climbing Ltd",
-    "redirectHost": "com.example.app"
+    "redirectHost": null,
+    "redirectScheme": "com.example.app"
   },
   "scopes": [{ "scope": "profile:read", "includesOnlyMeTicks": false }],
   "reconnect": false,
@@ -852,6 +853,20 @@ developer's own, not something a climber should see. `publisherName` is the
 publisher the developer typed at registration (`oauth_app_policy.publisher_name`),
 and `null` for an app registered before that column existed; the screen then shows
 no "Made by" line, with nothing in its place.
+
+`redirectHost` and `redirectScheme` say where the browser goes after the answer,
+and at most one is set (`redirectTarget` in `auth/partner/consent.ts`). An
+`https:` or loopback `http:` redirect gives its host ("you go back to
+app.example.com"). Any other redirect gives only the native app's scheme ("you go
+back to the app (com.example.app)"), never a host: a private-use scheme can carry
+any host at all, so `com.example.app://www.boardsesh.com/cb` would otherwise read as
+going back to Boardsesh. Registration refuses a host on a private-use scheme now
+(below), but an app registered earlier keeps the URI it has.
+
+Consent refuses an app as suspended (`app_suspended`) when `oauth_client.disabled`
+is set or its policy row says suspended (`oauth_app_policy.suspended_at`, or
+`oauth_mcp_client_policy.suspended_at` for an assistant). A suspension writes both;
+either alone is enough.
 
 **Refusals on both consent routes.** Each is `{ "error": "<code>",
 "error_description": "<English text>" }` with `cache-control: no-store`. Switch on
@@ -940,6 +955,32 @@ before launch rather than assuming a configuration switch exists.
 - The registered-origin cache is invalidated on app edits/deletion; generic
   error responses cannot become a token-existence oracle. Credentialed
   login/consent requests use only the exact first-party origin allowlist.
+- The cache (`auth/partner/registered-origins.ts`) refreshes at most once a
+  minute per instance, one refresh at a time, and an anonymous preflight is what
+  triggers it. Postgres works out the origins with
+  `partner_https_redirect_origins(redirect_uris)` (the
+  `partner_redirect_origin_index` migration), so a refresh moves (app, origin)
+  pairs, never whole URIs. The function writes each origin
+  as a browser's `Origin` header does (lower case, no `:443`, with its
+  search_path pinned to `pg_catalog`), and the cache reads both the snapshot and
+  the asked origin through the same URL parser, so a snapshot hit and an indexed
+  lookup always agree, even for a URI stored before registration wrote URIs in
+  parser form. Only live developer-registered
+  apps count: an assistant known by a client metadata document
+  (`client_discovery_id = 'cimd'`) calls the token endpoint from its own servers
+  and can be created by anyone who publishes a document, so it never earns CORS;
+  a suspended app (disabled, or suspended on its policy row) is out too.
+  Redirect URIs are capped at 512 characters at registration.
+- A snapshot holds at most 20,000 pairs, 2,000 apps with every URI on its own
+  origin. Apps with a climber connected come first, then the oldest, so a flood
+  of new apps cannot push out the ones people use. Past the limit the refresh
+  logs an error, and an origin the snapshot lacks is looked up on its own: one
+  query on the GIN index over `partner_https_redirect_origins`, by origin (or by
+  origin and client for a success response), its yes or no kept for a minute, at
+  most 10,000 answers kept and eight lookups at once (past that it reads as
+  unregistered, so CORS fails closed). While the snapshot is complete, a miss is a
+  no without a query. At 8 apps and 10 URIs (December 2026) a refresh moves a few
+  hundred bytes; at 2,000 apps of 10 origins of 260 characters, about 5 MB.
 
 ### Storage and ownership
 
@@ -1491,16 +1532,19 @@ Rules enforced without a human:
 | New apps per developer | 20 in any rolling 30 days, deleted apps included (`partner_app_registrations` keeps a row for every app ever registered) | The 10-app cap counts only apps that still exist, so without this a developer could delete and recreate apps without end. 20 is twice the cap: room to set up, throw away and redo a full set of apps in one month |
 | Developer ban | An admin can ban one account: every console operation is refused and every app it owns is suspended ([below](#pausing-registration-and-banning-a-developer)) | Stops one bad actor from registering more apps after a suspension |
 | New registration | Can be paused for everyone with the `developer-registration` server flag; existing apps keep working ([below](#pausing-registration-and-banning-a-developer)) | Stops a wave of new developers without stopping partner traffic |
-| Redirect URIs per app | 10 | |
-| Redirect URI forms | `https://…` (any host); `http://127.0.0.1:{any port}/…` and `http://[::1]…` (loopback, RFC 8252 §7.3, port ignored when matching); private-use schemes with a dot, `com.example.app:/…` (RFC 8252 §7.1). Rejected: `http://` elsewhere, `javascript:`, `data:`, `file:`, fragments, wildcards, any URI on a `boardsesh.com` host, and the schemes `boardsesh` and `com.boardsesh*` (our own app's) | Loopback lets scripts and local AI-built tools integrate with no hosting |
+| Redirect URIs per app | 10, each at most 512 characters | The partner CORS cache reads them for every app ([Browser access](#browser-access)) |
+| Redirect URI forms | `https://…` (any host); `http://127.0.0.1:{any port}/…` and `http://[::1]…` (loopback, RFC 8252 §7.3, port ignored when matching); private-use schemes with a dot and no host, `com.example.app:/…` (RFC 8252 §7.1: one slash), whose labels are at most 63 characters, imitate no protected name (each label is read by the name rule: `com.tensionboard.app` and `com.auroraclimbing.app` are refused) and whose first label is not `http` or `https`. Rejected: `http://` elsewhere, `javascript:`, `data:`, `file:`, fragments, wildcards, any URI on a `boardsesh.com` host, a host after a private-use scheme (`com.example.app://host/…`), and the schemes `boardsesh` and `com.boardsesh*` (our own app's) | Loopback lets scripts and local AI-built tools integrate with no hosting. A host on a private scheme names a place the URI has no claim to |
 | Matching | Exact string, except the loopback port | |
-| Names | App and publisher names alike. Case-insensitive denylist: Boardsesh, Aurora, Moon Climbing, every board brand in `BOARD_TYPE_LABELS` (Kilter, Tension, MoonBoard, Decoy, Touchstone, Grasshopper, So iLL, Woods), and lookalikes | Consent phishing |
+| Names | App and publisher names alike. Protected: Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board anywhere in a name (Boardsesh and MoonBoard also one letter off); So iLL as whole words; Aurora and the board brands that are also words (Tension, Decoy, Touchstone, Grasshopper, Woods) on their own, with filler words, or beside Board, Boards or Climbing. Lookalikes from any Unicode block, symbols and swapped letters count (the name rule below). Nothing invisible; letters Latin that folds to a-z, the scripts in `PARTNER_NAME_SCRIPTS_BESIDE_LATIN`, or Greek, Cyrillic, Armenian, Georgian, never two of those and Latin in one word | Consent phishing, without refusing ordinary words |
+| Rules made stricter later | A name, publisher or redirect URI an app already has passes an edit unchanged; only new values meet today's rules | No developer is locked out of an unrelated edit |
+| Developer proof email | One request a minute per account; per 24 hours 3 to one address and 3 to other spellings of the same inbox (`+tags` and Gmail dots folded), whichever accounts ask, the inbox's plain spelling keeping its own 3; per hour 10 from one network, 10 to one domain outside the big providers, and 500 in all. An address at its cap gets nothing and the request answers as if sent; another spelling over its inbox's cap is refused with `EMAIL_INBOX_LIMIT`; an hourly cap refuses with `EMAIL_PROOF_PAUSED`; a missing keyring refuses with `EMAIL_PROOF_UNAVAILABLE` | An account can carry any address, so without caps across accounts Boardsesh would mail a stranger as often as someone makes accounts |
 | Connections per app | 25 live and 20 new in any rolling 24 hours, including stage D (`oauth_app_policy` defaults). Global admins can edit either app cap with an audit record. There is no developer request form | Bounds the damage of a phishing app |
 | Scopes | Any app may request any published scope. The consent page lists them | No approval tier |
 
 The consent screen shows: the app name, "Made by {publisher name}" when the app
 has one (never the developer's account name),
-the redirect host, the app's homepage and privacy links, one line per scope,
+where the climber goes back (a web redirect's host, or a native app's scheme and
+never a host it carries), the app's homepage and privacy links, one line per scope,
 and "Boardsesh hasn't reviewed this app. Only connect apps you trust." That
 line is on every app; a verified-domain badge (the developer proves control of
 the homepage domain with a `/.well-known/` file) is a later, automated
@@ -1589,9 +1633,55 @@ override is false. A proof is bound to the user id and exact current account
 email. Its single-use challenge lasts 30 minutes, with a one-minute resend
 interval. App operations require the completed proof, not the legacy
 `emailVerified` stamp. Requesting email again after verification leaves that
-same-address proof intact and sends no new challenge. Changing the account
-email requires new proof. Selecting `open` is therefore a public-registration
-decision, after the stage D gates; it is not an alternate allowlist spelling.
+same-address proof intact, sends no new challenge and answers `false` (the
+console then loads the apps). Changing the account email requires new proof.
+
+The proof email has caps that count across accounts, because an account can
+carry any address and the legacy stamp proves nothing about it
+(`requestPartnerDeveloperEmail` and `PARTNER_EMAIL_PROOF_LIMITS` in
+`auth/partner/developer-email.ts`):
+
+- 3 emails to one address, spelled as the account stores it, in any 24 hours;
+- 3 emails in any 24 hours to the other spellings of the same inbox together
+  (`proofRecipientKey`: the account rule, then a `+tag` dropped and Gmail's dots
+  and `googlemail.com` folded). The inbox's plain spelling is not held to this
+  one: it keeps its own 3, so nobody can use up `dev@gmail.com`'s emails with
+  `dev+1@gmail.com` spellings and lock its owner out. One inbox gets at most 6 a
+  day. A Gmail user whose stored address has dots is a spelling like any other,
+  so `+tag` spellings can still use up their 3 for a day; the sent message says
+  to write to support if nothing arrives;
+- 10 an hour from one client network (`trustedClientIp`, an IPv6 /64);
+- 10 an hour to one email domain, outside a list of big providers (Gmail,
+  Outlook, Hotmail, Live, Yahoo, iCloud, Proton, GMX, Web.de and others, with
+  the country domains of Yahoo, Hotmail, Outlook, Live, MSN, AOL and GMX such as
+  `yahoo.co.uk` and `outlook.de`), so a catch-all domain cannot mint addresses
+  without end;
+- 500 an hour in all: a circuit breaker far above any launch day, which the
+  network and domain caps reach first.
+
+An address at its cap gets nothing, keeps its earlier link, and the request
+answers `true` as a real send does, so nobody learns what other accounts asked
+for that address; a warning is logged with no address. A spelling held back by
+its inbox's cap is told so: `BAD_USER_INPUT` with reason `EMAIL_INBOX_LIMIT`,
+and the console says the inbox had today's confirmation emails and to write to
+support, who can confirm the address by hand. An hourly cap answers
+`SERVICE_UNAVAILABLE` with reason `EMAIL_PROOF_PAUSED`, and the console says to
+try again in an hour; the one for everyone also logs an error. Without the
+partner keyring nothing can be counted, so nothing is sent: a configuration
+fault, logged as an error and answered `SERVICE_UNAVAILABLE` with reason
+`EMAIL_PROOF_UNAVAILABLE`, which the console words as "try again later, or
+write to support", never as a wait of an hour. The counts
+live in the `partner_developer_email_sends` table: HMAC-SHA-256 digests of
+the inbox, the address, the domain and the network under a key derived from the
+newest `PARTNER_OAUTH_SECRETS` secret, and a time, never the values and never an
+account, so deleting or making accounts resets nothing. A keyring rotation starts
+the counts afresh. Rows older than two days go
+when the next proof is requested. Every request counts under one advisory lock
+(namespace 719285), after the per-account lock, so the caps hold across instances
+and under a race; a few requests a minute at most ever wait on it, and the email
+goes after commit. Requiring a verified account email first was considered and
+not done: most accounts carry an unproven legacy stamp, and this proof is the
+verification.
 In `open`, new registration also needs the `developer-registration` server flag
 on, and turning that flag off is how to stop new developers without stopping
 anything else ([Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer)).
@@ -1615,9 +1705,20 @@ and refresh, `response_types: code`, the published scopes, and exactly the API
 resource. `token_endpoint_auth_method` is `none`, `client_secret_basic` or
 `client_secret_post`; `private_key_jwt` is refused, because its `jwks_uri` would
 be fetched inside the token transaction. After the provider writes the row, the
-same transaction reads it back and rolls back if any of those differ. Edits
+same transaction reads it back and rolls back if any of those differ
+(`managedClientProblem`), the scope list included: it must be present and hold
+only `PARTNER_SCOPES`, because a client with no list may ask for every scope the
+provider serves, the gym assistants' among them. An edit asks the same question
+of the stored app before it writes anything, and an app it does not describe is
+refused with `APP_NOT_MANAGED` (the console points to support) rather than
+rolled back as a server error; on 2026-12-03 every registered app had exactly the
+six partner scopes. The console never lists or edits an assistant known by a
+client metadata document, whatever `user_id` it carries. Edits
 write only name, homepage, privacy policy and redirect URIs, never through the
-provider's update, which can also reach consent and PKCE. An edit that adds a
+provider's update, which can also reach consent and PKCE. A name, publisher or
+redirect URI the app already has is taken unchanged when an edit sends it back,
+so a rule made stricter after the app registered never refuses an unrelated
+edit; a new value meets today's rules. An edit that adds a
 redirect URI the app did not have (a replacement counts) deletes every
 remembered consent for the app in the same transaction, so each climber sees the
 consent screen again before the next code goes anywhere. Tokens already issued
@@ -1647,7 +1748,9 @@ linking or unlinking Google and Apple. Without it, anyone holding a developer's
 session (a shared laptop, a copied cookie) could point the app at their own
 redirect and take its new secret. Editing the name, publisher, homepage or
 privacy policy is not gated: none of them changes where a code or token goes,
-and the name rules apply to them whoever edits. Registering a new app is not
+the name rules apply to them whoever edits, and asking an honest developer to
+sign in again to fix a typo costs more than it protects. Such an edit is emailed
+instead (below), so a developer whose session someone else holds hears of it. Registering a new app is not
 gated either: it touches no existing app, consent or connection, and starts with
 no climbers. Someone holding the session could still register apps in the
 developer's name, so a registration is emailed instead (below). The app type and client authentication method cannot change at all
@@ -1690,15 +1793,20 @@ Known limits, all in first-party web auth and tracked with #7596's work:
   (`PASSWORD_CHANGE_CLOCK_TOLERANCE_MS`), so the console can ask again for up to
   a minute after a reset.
 
-**The change email** (#7598). Once a new app, a redirect URI change, a rotation or
-a deletion commits, the developer's `users.email` gets one email
+**The change email** (#7598). Once a new app, a redirect URI change, a change to
+the name, publisher, homepage or privacy policy link, a rotation or a deletion
+commits, the developer's `users.email` gets one email
 (`email/partner-app-emails.ts`, the SMTP transport in
 [backend-email.md](../backend/backend-email.md)): the app's name and client ID, what
-happened and when, and what to do if it was not them. Only a verified address
-(`users.emailVerified` set) is sent to; an unverified one is skipped with a
-warning that names the change and the client ID, never the address. A redirect
-change is told as counts ("1 redirect URI added and 1 removed"), so the email
-carries no link someone else chose; no secret, old or new, is ever in it. It is
+happened and when, and what to do if it was not them. Only a verified address is
+sent to: `users.emailVerified` set, or the developer email proof that `open`
+requires (`readDeveloperAddress` in `auth/partner/developer-change.ts`). An
+unverified one is skipped with a warning that names the change and the client
+ID, never the address. A redirect change is told as counts ("1 redirect URI added
+and 1 removed"), so the email carries no link someone else chose; a details
+change is told by field only ("Its name and privacy policy link changed"), never
+the new value; an edit that changes both sends one email. No secret, old or new,
+is ever in it. It is
 sent after commit and never awaited: a notifier that throws at once or rejects
 later is logged (change, client ID and error name only) and reaches nothing, so a
 slow or failing mailer neither holds nor fails the change, and a rotation always
@@ -1798,23 +1906,141 @@ cascades into that table.
 | --- | --- | --- |
 | `https://` on any host but `boardsesh.com` and its subdomains, never a loopback host | Yes | Yes |
 | `http://127.0.0.1` or `http://[::1]`, any port or none; the port is ignored when matching | No | Yes |
-| A private-use scheme with a dot and no `boardsesh` in it, as `scheme:/path` or `scheme://host/path` | No | Yes |
+| A private-use scheme with a dot and no `boardsesh` in it, as `scheme:/path`: one slash, no host (RFC 8252 section 7.1) | No | Yes |
 
-Everything else is refused: `http://localhost`, other `http://` hosts, any
-fragment (even an empty `#`), any `*`, a user name or password, whitespace or
-control characters, more than 2048 characters, more than 10 URIs or the same URI
-twice. A URI must be written exactly as a URL parser writes it back
-(`https://app.example.com/`, not `https://App.Example.com`), so the stored string
-is what the exact comparison sees. Homepage and privacy policy URLs must be
-`https://` and not on `boardsesh.com`. Names are refused if, after folding case,
-accents, spacing, punctuation and lookalike characters (`0` for `o`, `1` or `i` for
-`l`, Cyrillic letters, `ı`, `ʙ` and other Latin small capitals), they contain
-Boardsesh, Aurora, Moon Climbing or a board brand. A name that mixes Latin letters
-with Greek, Cyrillic, Armenian or Cherokee ones is refused outright, because the
-fold only knows the lookalikes it lists and drops every other letter outside a-z
-(`Κilter` with a Greek Κ would otherwise reach the denylist as `lter`). A name
-written entirely in one of those scripts is allowed. Publisher names follow the
-same rules.
+Everything else is refused: `http://localhost`, other `http://` hosts, a host or
+an empty authority after a private-use scheme (`com.example.app://host/cb`,
+`com.example.app:///cb`), any fragment (even an empty `#`), any `*`, a user name
+or password, whitespace or control characters, more than 512 characters
+(`PARTNER_REDIRECT_URI_MAX_LENGTH`; the longest registered by 2026-12-03 was 83),
+more than 10 URIs or the same URI twice. A URI must be written exactly as a URL
+parser writes it back (`https://app.example.com/`, not `https://App.Example.com`),
+so the stored string is what the exact comparison sees. Homepage and privacy
+policy URLs must be `https://`, at most 2048 characters, and not on
+`boardsesh.com`. Every app registered by 2026-12-03 wrote its private-use URIs
+with one slash, so refusing a host broke none; one that has a host keeps it
+through edits.
+
+**Name rule** (`auth/partner/name-lookalikes.ts`, applied by
+`validatePartnerAppName` and `validatePartnerPublisherName`; the protected names,
+their match modes and the product and filler words are `PARTNER_NAME_RULES`,
+`PARTNER_NAME_PRODUCT_WORDS` and `PARTNER_NAME_FILLER_WORDS` in
+`registration-rules.ts`). App and publisher names follow the same rule.
+
+In short: every visible character of a name either reads as Latin letters or is
+a glyph that may stand in for one letter (or be passed over). A protected name
+may be read with at most two stand-ins and at least three real letters, or with
+a third of its letters stood in for when it has nine or more (`B○○○dsesh`,
+`M○○nB○ard`). Then, by kind of name:
+
+- Made-up words are refused anywhere in a name, spaces and punctuation ignored:
+  Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board ("MyKilterLog",
+  "Board-sesh", "Quantumboard"). Boardsesh and MoonBoard are also refused one
+  letter off as a whole word: one letter added, dropped or changed, or two next
+  to each other swapped ("Bordsesh", "Boardzesh", "Moonbord"). Kilter is not:
+  "Kiltr" is too close to ordinary spellings. A real word that contains one is
+  refused too, and that is accepted: "Off Kilter Climbing", "Honeymoon Climbing
+  Trips", "Full Moon Boarding".
+- So iLL is also an ordinary phrase, so it is refused as whole words ("So iLL
+  Holds", "SoILL", "So i L L") and run together with a product word
+  ("Soillboard"). An apostrophe before a contraction's ending splits a word, so
+  "So I'll Send It" is fine.
+- Aurora, Tension, Decoy, Touchstone, Grasshopper and Woods are brands that are
+  also words. Each is refused only when the name says nothing else: the brand
+  on its own or with filler words ("Tension", "Tension App", "Official
+  Tension", "Aurora LLC", "Tension 2", "Mytension"), or the brand beside or run
+  together with Board, Boards or Climbing in either order ("Tension Board",
+  "TensionBoard 2", "Tensionboard", "Aurora Climbing", "Decoy Climbing Co",
+  "Woods Board"). That covers the brands' own product names (Tension Board,
+  Tension Climbing, Decoy Board, Grasshopper Board, Aurora Climbing, Touchstone
+  Climbing) and their run-together forms. A name that says something of its own
+  keeps the word: "Time Under Tension", "High Tension Bouldering",
+  "Tension-Free Training", "Tension Tracker", "The Woods Gym", "Into the Woods
+  Bouldering", "Aurora Rock Gym", and the publishers "Alex Woods", "Aurora
+  Chen" and "Grace Aurora Lee". "Extension Tracker" and "Redwoods" never
+  contain the word at all. The filler words are one short list: the, my,
+  official, app, apps, log, logs, logbook, pro, plus, online, mobile, team, hq,
+  inc, llc, ltd, by, for, tm, s, ii, iii. "Gym", "Co", "Training" and "Tracker"
+  are deliberately not on it.
+
+A name is cut into words two ways, and refused if either reading matches: at
+spaces, punctuation, a capital after a small letter, and wherever letters meet
+digits or symbols (`Tension2`, `Tension•Board`, `Tension🧗Board`); and at
+spaces alone, punctuation dropped (`Ten-sion`, `T.e.n.s.i.o.n`). A symbol on
+its own is no word, so `Tension ★ Board` reads as "Tension Board". In both, a
+run of three or more one-letter words is joined back into one ("T e n s i o n",
+"A U R O R A").
+
+How a character reads:
+
+- NFKC first (fullwidth, mathematical and circled letters become plain ones),
+  then per character NFKD with marks removed (`Café` reads `cafe`).
+- The UTS #39 confusables table (`name-lookalike-table.ts`, 1,088 characters from
+  Unicode 16.0.0, made by `src/scripts/generate-partner-name-lookalikes.ts`; the
+  script checks the SHA-256 of `confusables.txt`, and a test checks the table
+  against the digest the script wrote with it) folds lookalikes from any block:
+  Lisu `ꓐ`, Coptic `Ⲕ`, Cyrillic `а`, the Bengali zero `০`, Hebrew `ו`.
+- `LETTER_FOLDS` adds what UTS #39 leaves as another non-ASCII letter (the small
+  capitals Cyrillic `к`, `т`, `н` map to, `ƅ`, `ĸ`, Cyrillic `я` and `ц`, Armenian
+  `լ`), the everyday Latin letters that do not decompose (`ß` as ss, `ð`, `þ`, `ŋ`,
+  `ə`, `ɛ`, `ɔ`, `ʃ`, `ʒ`), and Hangul `ㅇ` `ㅣ` and the stroke `丨`. `FAUX_LATIN`
+  reads the Han, Kana, Bopomofo and Hangul characters used as a faux Latin
+  alphabet (`卂乃匚刀乇`) as the letters they imitate. `ASCII_FOLDS` reads every
+  digit and `$ @ ! |` as a letter (`0` o, `1` l, `2` z, `6` b, `9` g, and so on)
+  and `i` as `l`.
+- `m` reads as `rn`, `w` as `vv` and `d` as `cl`, on both sides, so `rn` in a
+  name matches a protected `m` without eating a letter that belongs to the name:
+  "Kilter Notes" keeps its `r` and is refused, and "Boarclsesh" and "Woocls" are
+  refused. A match may not begin on a name's own `rn`, `vv` or `cl` in the middle
+  of a word, so "Afternoon Climbing" and "Afternoon Board Sessions" hold no
+  "Moon"; a real `m` may, and a capital starts a word ("MyRnoonBoard" is refused).
+- A character that reads as no letter is a glyph: a symbol (`○`, `†`, `∩`), an
+  emoji, a letter or digit of an allowed script that does not fold (Han, a
+  precomposed Hangul syllable, the Khmer zero), a combining mark drawn on a space.
+  A glyph may stand in for one letter of a protected name or be passed over; it
+  is never deleted, so one swapped letter no longer hides a name.
+- A folded letter of a non-Latin script is soft: it reads as its letter and may
+  also stand in, like a glyph (Greek `Ρ` for R, Hebrew `ט` for u).
+- Second reading: `ß` as B, `þ` as p, `6` as G, `ʋ` as v, and every Latin letter
+  outside ASCII that is not just an accented one as a glyph (`Boardʒesh`). A name
+  whose first strong letter is right to left is also read in display order, runs
+  of left-to-right text reversed, since `ـseshـBoard` shows as `Boardـseshـ`.
+
+The refusal is `name_reserved` (`NAME_RESERVED`, with `field`), and its message
+never names the protected name: "The app name is too close to a name Boardsesh
+protects. If you have the right to use it, write to support@boardsesh.com."
+
+Then every character must be one a name may show:
+
+- nothing invisible: a name with a `Default_Ignorable_Code_Point` (Hangul fillers,
+  joiners, variation selectors, tags) is refused, and at least one visible letter
+  or digit other than the Arabic tatweel is required;
+- a Latin letter that folds to a-z (one that does not, such as the click `ʘ`, is
+  refused, so a Latin lookalike nobody listed cannot be dropped silently);
+- a script-neutral letter (the okina `ʻ`, the Japanese `ー`);
+- a letter of a script that may sit beside Latin
+  (`PARTNER_NAME_SCRIPTS_BESIDE_LATIN`): Arabic, Bengali, Bopomofo, Devanagari,
+  Ethiopic, Gujarati, Gurmukhi, Han, Hangul, Hebrew, Hiragana, Kannada, Katakana,
+  Khmer, Lao, Malayalam, Myanmar, Oriya, Sinhala, Syriac, Tamil, Telugu, Thaana,
+  Thai, Tibetan. A letter of these that looks Latin folds when the tables know it,
+  and reads as a glyph that can stand in for a letter when they do not, so it
+  cannot hide a protected name either way;
+- a letter of Greek, Cyrillic, Armenian or Georgian
+  (`PARTNER_NAME_SCRIPTS_ON_THEIR_OWN`). One word may not mix two of Latin and
+  these four ("Crimp Lаbs" with a Cyrillic а is refused); words in different
+  scripts side by side are fine ("Скала Climb").
+
+Any other script (Lisu, Coptic, Cherokee, Canadian syllabics and the rest) is
+refused, even when its letters fold: their letters are mostly Latin lookalikes,
+and few honest app names use them. Allowing another script is a one-line change
+to the list, with a test. `partner-name-rules.test.ts` runs the candidate lists
+from both reviews of #8365: about 330 lookalike, symbol, digit, spacing,
+run-together, invisible and right-to-left names that must be refused, and honest
+names in every allowed script, and ordinary-word names, that must pass. An
+all-Armenian name whose letters do not look Latin passes on purpose. The rule is
+frozen for #8365; edge cases left open are tracked in a follow-up issue rather
+than more matching. Every name registered by 2026-12-03 still passes, and an
+existing name passes an edit unchanged whatever the rules say.
 
 A global Boardsesh admin may create or edit their own app using Boardsesh in
 its app/publisher name, `boardsesh.com` homepage/privacy/HTTPS redirect URLs, and

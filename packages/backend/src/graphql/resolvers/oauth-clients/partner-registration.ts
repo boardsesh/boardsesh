@@ -204,6 +204,16 @@ const REFUSAL_CODES: Record<PartnerRegistrationRefusal, string> = {
   // Not UNAUTHENTICATED: the session is valid, and a 401 would sign the app out.
   recent_sign_in_required: 'FORBIDDEN',
   not_found: 'NOT_FOUND',
+  // NAME_RESERVED, with `field`: the console says the name is too close to a protected one.
+  name_reserved: 'BAD_USER_INPUT',
+  // EMAIL_PROOF_PAUSED: the console says to try again in an hour.
+  email_proof_paused: 'SERVICE_UNAVAILABLE',
+  // EMAIL_INBOX_LIMIT: the console says the inbox had today's emails, and to write to support.
+  email_inbox_limit: 'BAD_USER_INPUT',
+  // EMAIL_PROOF_UNAVAILABLE: the console says to try again later, or write to support.
+  email_proof_unavailable: 'SERVICE_UNAVAILABLE',
+  // APP_NOT_MANAGED: the console points to support.
+  app_not_managed: 'FORBIDDEN',
   busy: 'SERVICE_UNAVAILABLE',
 };
 
@@ -218,7 +228,11 @@ function refusalError(error: PartnerRegistrationError): GraphQLError {
     });
   }
   return new GraphQLError(error.message, {
-    extensions: { code: REFUSAL_CODES[error.reason], reason: error.reason.toUpperCase() },
+    extensions: {
+      code: REFUSAL_CODES[error.reason],
+      reason: error.reason.toUpperCase(),
+      ...(error.field ? { field: error.field } : {}),
+    },
   });
 }
 
@@ -386,14 +400,18 @@ export const oauthClientQueries = {
 };
 
 export const oauthClientMutations = {
+  // False only for an address this account already proved: the console then
+  // moves on. A mailbox at its daily limit answers true like a real send, so
+  // nobody learns what other accounts asked for that address.
   requestPartnerDeveloperEmail: (_: unknown, _args: unknown, ctx: ConnectionContext) =>
     withDeveloperEmail(
       ctx,
       'write',
-      async (database, userId) => {
-        await requestPartnerDeveloperEmail(database, userId, sendPartnerDeveloperVerificationEmail);
-        return true;
-      },
+      async (database, userId) =>
+        (await requestPartnerDeveloperEmail(database, userId, sendPartnerDeveloperVerificationEmail, {
+          keyring: partnerBanKeyringFromEnvironment(),
+          clientIp: ctx.trustedClientIp ?? null,
+        })) !== 'already_verified',
       { newProof: true },
     ),
   confirmPartnerDeveloperEmail: (_: unknown, { token }: { token: string }, ctx: ConnectionContext) =>

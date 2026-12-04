@@ -98,6 +98,9 @@ export default function DeveloperAppsContent() {
     retry: (failureCount, error) => classifyConsoleError(error).kind === 'failed' && failureCount < 2,
   });
 
+  /** The developer email reads as proven: list the apps instead of the proof panel. */
+  const reloadApps = useCallback(() => void queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
+
   const replaceApp = useCallback(
     (app: OAuthClient) =>
       queryClient.setQueryData<OAuthClient[]>(queryKey, (current) =>
@@ -140,6 +143,18 @@ export default function DeveloperAppsContent() {
           });
         case 'banned':
           return t('states.banned.body', { email: SUPPORT_EMAIL });
+        case 'name-reserved':
+          return problem.field === 'publisherName'
+            ? t('errors.publisherNameReserved', { email: SUPPORT_EMAIL })
+            : t('errors.appNameReserved', { email: SUPPORT_EMAIL });
+        case 'app-not-managed':
+          return t('errors.appNotManaged', { email: SUPPORT_EMAIL });
+        case 'email-proof-paused':
+          return t('emailVerification.paused');
+        case 'email-inbox-limit':
+          return t('emailVerification.inboxLimit', { email: SUPPORT_EMAIL });
+        case 'email-proof-unavailable':
+          return t('emailVerification.unavailable', { email: SUPPORT_EMAIL });
         default:
           return t('errors.generic');
       }
@@ -256,7 +271,7 @@ export default function DeveloperAppsContent() {
         </Box>
       );
     }
-    if (listProblem?.kind === 'email-not-verified') return <DeveloperEmailPanel />;
+    if (listProblem?.kind === 'email-not-verified') return <DeveloperEmailPanel onVerified={reloadApps} />;
     if (listProblem?.kind === 'banned') {
       return (
         <StatePanel

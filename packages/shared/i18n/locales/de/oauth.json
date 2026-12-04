@@ -79,6 +79,7 @@
     "cannot": "Die App kann nichts in deinem Konto ändern und sieht nie dein Passwort.",
     "notReviewed": "Boardsesh hat diese App nicht geprüft. Verbinde nur Apps, denen du vertraust.",
     "redirect": "Nach deiner Wahl geht es zurück zu {{host}}.",
+    "redirectApp": "Nach deiner Wahl geht es zurück zur App ({{scheme}}).",
     "links": {
       "label": "Über {{app}}",
       "homepage": "Website",

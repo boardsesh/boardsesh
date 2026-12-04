@@ -1,4 +1,13 @@
 import { BOARD_TYPE_LABELS } from '@boardsesh/board-constants';
+import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  compileNameRules,
+  partnerNameImitation,
+  partnerNameLetterProblem,
+  type CompiledNameRules,
+  type CompiledProtectedName,
+  type ProtectedNameMatch,
+} from './name-lookalikes';
 
 /**
  * The rules a developer's app must meet before Boardsesh registers it. Pure:
@@ -27,6 +36,13 @@ export const PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY = 20;
 const NAME_MIN_LENGTH = 3;
 const NAME_MAX_LENGTH = 50;
 const URL_MAX_LENGTH = 2048;
+/**
+ * A redirect URI is read for every app whenever the partner CORS cache refreshes
+ * (`registered-origins.ts`), so it is held shorter than a link. The longest one
+ * registered by 2026-12-03 was 83 characters. New and changed URIs only: one an
+ * app already has stays, so no app loses a working redirect.
+ */
+export const PARTNER_REDIRECT_URI_MAX_LENGTH = 512;
 
 /** Server-derived registration policy, never read from submitted app fields. */
 export interface PartnerRegistrationPolicy {
@@ -109,17 +125,37 @@ export type PartnerRegistrationRefusal =
    * the app's codes and tokens go needs, or its age is unknown (#7598).
    */
   | 'recent_sign_in_required'
+  /** The app or publisher name is too close to a protected name; `field` says which. */
+  | 'name_reserved'
+  /**
+   * Developer proof emails are paused for now: the hourly ceiling, or this
+   * network's or this domain's hourly limit, was reached. Try again in an hour.
+   */
+  | 'email_proof_paused'
+  /** This spelling's inbox had its proof emails for the day; support can confirm the address. */
+  | 'email_inbox_limit'
+  /** Proof emails cannot be sent at all (the keyring is missing): a configuration fault, not a limit. */
+  | 'email_proof_unavailable'
+  /** The stored app breaks the managed policy, so the console cannot change it; support can. */
+  | 'app_not_managed'
   | 'busy';
+
+/** Which consent-screen name a `name_reserved` refusal is about. */
+export type PartnerNameField = 'name' | 'publisherName';
 
 /** A refusal the developer can act on. The message is safe to show them. */
 export class PartnerRegistrationError extends Error {
+  /** For `name_reserved`: which name. */
+  readonly field?: PartnerNameField;
+
   constructor(
     readonly reason: PartnerRegistrationRefusal,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { field?: PartnerNameField },
   ) {
     super(message, options);
     this.name = 'PartnerRegistrationError';
+    if (options?.field) this.field = options.field;
   }
 }
 
@@ -146,6 +182,12 @@ const LOOPBACK_HTTP_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]'])
 /** RFC 8252 section 7.1: a reverse-domain scheme, so it has at least one dot. Lower case, as URL writes it. */
 const PRIVATE_USE_SCHEME = /^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/;
 
+/** A DNS label's limit, which a reverse-domain scheme's labels keep to as well. */
+const SCHEME_LABEL_MAX_LENGTH = 63;
+
+/** A scheme label that would make a custom scheme read as a web address: `https.app:/cb`. */
+const WEB_SCHEME_LABELS: ReadonlySet<string> = new Set(['http', 'https']);
+
 /**
  * Why a redirect URI cannot be registered for this kind of app, or null when it can.
  *
@@ -155,22 +197,29 @@ const PRIVATE_USE_SCHEME = /^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/;
  * - `https://` on any host but `boardsesh.com` and its subdomains, and never a
  *   loopback host. Web and native apps.
  * - `http://127.0.0.1` or `http://[::1]`, any port or none. Native apps only.
- * - A private-use scheme with a dot, such as `com.example.app:/oauth/boardsesh`
- *   or `com.example.app://host/path`, whose scheme does not contain `boardsesh`.
- *   Native apps only.
+ * - A private-use scheme with a dot and no host, such as
+ *   `com.example.app:/oauth/boardsesh`, whose scheme does not contain
+ *   `boardsesh`, does not start with `http` or `https`, and has no label longer
+ *   than 63 characters or that imitates a protected name (`com.kilterboard.app`,
+ *   `com.tensionboard.app`). Native apps only. The
+ *   consent screen names the app by its scheme, so the scheme follows the name
+ *   rules. RFC 8252 section 7.1 puts a single slash after the scheme, since
+ *   nobody is the naming authority for it; a host such as
+ *   `com.example.app://www.boardsesh.com/cb` would only give the URI a name it
+ *   has no claim to.
  *
  * Every URI must be written exactly as a URL parser writes it back, so what is
  * stored is what an exact comparison will see. No fragment (not even an empty
  * `#`), no wildcard `*`, no user name or password, no whitespace or control
- * characters, at most 2048 characters.
+ * characters, at most 512 characters.
  */
 export function partnerRedirectUriProblem(
   uri: string,
   applicationType: PartnerAppApplicationType,
   policy: PartnerRegistrationPolicy = {},
 ): string | null {
-  if (uri.length === 0 || uri.length > URL_MAX_LENGTH)
-    return `A redirect URI must be 1 to ${URL_MAX_LENGTH} characters.`;
+  if (uri.length === 0 || uri.length > PARTNER_REDIRECT_URI_MAX_LENGTH)
+    return `A redirect URI must be 1 to ${PARTNER_REDIRECT_URI_MAX_LENGTH} characters.`;
   if (/\s/.test(uri) || CONTROL_OR_FORMAT_CHARACTER.test(uri))
     return 'A redirect URI cannot contain spaces or control characters.';
   if (uri.includes('#')) return 'A redirect URI cannot have a fragment (#).';
@@ -200,18 +249,30 @@ export function partnerRedirectUriProblem(
     return 'A custom scheme must be a reverse domain name with a dot, such as com.example.app.';
   if (!policy.allowBoardseshBranding && scheme.includes('boardsesh'))
     return 'A redirect URI cannot use a Boardsesh scheme.';
+  const labels = scheme.split('.');
+  if (labels.some((label) => label.length > SCHEME_LABEL_MAX_LENGTH))
+    return `Each part of a custom scheme between dots can be at most ${SCHEME_LABEL_MAX_LENGTH} characters.`;
+  if (WEB_SCHEME_LABELS.has(labels[0])) return 'A custom scheme cannot start with http or https.';
+  if (labels.some((label) => imitatedProtectedName(label, policy) !== null)) {
+    return `A custom scheme cannot use a name Boardsesh protects. If you have the right to use it, write to ${PARTNER_SUPPORT_EMAIL}.`;
+  }
   const afterScheme = uri.slice(parsed.protocol.length);
-  const authorityFree = afterScheme.startsWith('/') && !afterScheme.startsWith('//');
-  const withHostAndPath = parsed.host.length > 0 && parsed.pathname.startsWith('/');
-  if (!authorityFree && !withHostAndPath)
+  if (afterScheme.startsWith('//'))
+    return 'A custom-scheme redirect URI has no host: write one slash after the scheme, such as com.example.app:/oauth/boardsesh.';
+  if (!afterScheme.startsWith('/'))
     return 'A custom-scheme redirect URI needs a path, such as com.example.app:/oauth/boardsesh.';
   return null;
 }
 
+/**
+ * `kept` are the URIs the app has now. They are taken as they are, so an edit
+ * never refuses a URI an older rule accepted; every other URI meets today's rules.
+ */
 export function validatePartnerRedirectUris(
   redirectUris: unknown,
   applicationType: PartnerAppApplicationType,
   policy: PartnerRegistrationPolicy = {},
+  kept: readonly string[] = [],
 ): string[] {
   if (!Array.isArray(redirectUris) || !redirectUris.every((uri): uri is string => typeof uri === 'string')) {
     invalid('Redirect URIs must be a list of strings.');
@@ -222,69 +283,10 @@ export function validatePartnerRedirectUris(
   }
   if (new Set(redirectUris).size !== redirectUris.length) invalid('A redirect URI is listed twice.');
   for (const uri of redirectUris) {
-    const problem = partnerRedirectUriProblem(uri, applicationType, policy);
+    const problem = kept.includes(uri) ? null : partnerRedirectUriProblem(uri, applicationType, policy);
     if (problem) invalid(problem);
   }
   return [...redirectUris];
-}
-
-/** Lookalike letters folded together, so `B0ardsesh` and `K1lter` read as the names they imitate. */
-const CONFUSABLE_LETTERS: Readonly<Record<string, string>> = {
-  '0': 'o',
-  '1': 'l',
-  '3': 'e',
-  '4': 'a',
-  '5': 's',
-  '7': 't',
-  '8': 'b',
-  $: 's',
-  '@': 'a',
-  '!': 'l',
-  '|': 'l',
-  i: 'l',
-  // Cyrillic and Greek letters that render like Latin ones.
-  а: 'a',
-  в: 'b',
-  е: 'e',
-  к: 'k',
-  м: 'm',
-  н: 'h',
-  о: 'o',
-  р: 'p',
-  с: 'c',
-  т: 't',
-  у: 'y',
-  х: 'x',
-  і: 'l',
-  ѕ: 's',
-  ԁ: 'd',
-  α: 'a',
-  ο: 'o',
-  ρ: 'p',
-  ν: 'v',
-  τ: 't',
-  // Latin-script letters outside a-z that read as a-z: dotless and small-capital
-  // i, Latin alpha, small-capital B and K. A mixed-script check cannot see these.
-  ı: 'l',
-  ɪ: 'l',
-  ɑ: 'a',
-  ʙ: 'b',
-  ᴋ: 'k',
-};
-
-const LATIN_LETTER = /\p{Script=Latin}/u;
-/** Scripts with letters that render like Latin ones. A name may use them, but not alongside Latin. */
-const LATIN_LOOKALIKE_SCRIPT = /[\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Armenian}\p{Script=Cherokee}]/u;
-
-/** Case, accents, spacing, punctuation and lookalike letters removed. */
-function nameSkeleton(name: string): string {
-  const folded = name
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/./gsu, (character) => CONFUSABLE_LETTERS[character] ?? character)
-    .replace(/[^a-z]/g, '');
-  return folded.replace(/rn/g, 'm').replace(/vv/g, 'w');
 }
 
 /**
@@ -302,44 +304,139 @@ export const PARTNER_APP_NAME_DENYLIST: readonly string[] = [
     .map(([, label]) => label),
 ];
 
-const DENIED_NAME_SKELETONS = PARTNER_APP_NAME_DENYLIST.map((term) => ({ term, skeleton: nameSkeleton(term) }));
+/**
+ * How each protected name is matched (`name-lookalikes.ts`, `ProtectedNameMatch`).
+ * Made-up words are refused wherever they appear, spaces and punctuation
+ * ignored ("MyKilterLog", "Board-sesh"); Boardsesh and MoonBoard also one letter
+ * off ("Bordsesh"). So iLL is also an ordinary phrase, so it is refused as whole
+ * words ("So iLL Holds"), never inside a contraction ("So I'll Send It"). Every
+ * other one is a brand that is also an ordinary word (tension, woods, decoy,
+ * aurora, touchstone, grasshopper): refused on its own or with filler words
+ * ("Tension App"), or beside a product word ("Tension Board"), and fine in a
+ * name that says something of its own ("Time Under Tension", "Alex Woods"). A
+ * board brand added later is a brand-word name until it is listed here.
+ */
+const PROTECTED_ANYWHERE: ReadonlySet<string> = new Set([
+  'Boardsesh',
+  'Kilter',
+  'MoonBoard',
+  'Moon Climbing',
+  'Quantum Board',
+]);
+const PROTECTED_NEAR_MISSES: ReadonlySet<string> = new Set(['Boardsesh', 'MoonBoard']);
+const PROTECTED_WHOLE_WORDS: ReadonlySet<string> = new Set(['So iLL']);
+
+/**
+ * Words that make a brand a product's name: "Tension Board", "Decoy Board",
+ * "Aurora Climbing", "Touchstone Climbing", "TensionBoard", "Auroraclimbing".
+ */
+export const PARTNER_NAME_PRODUCT_WORDS: readonly string[] = ['Board', 'Boards', 'Climbing'];
+
+/**
+ * Words that add nothing to a brand: a name made of a brand and only these
+ * (and numbers) is the brand's own name ("Tension App", "Official Tension",
+ * "Aurora LLC", "Mytension"). "Gym", "Co", "Training" and "Tracker" are not
+ * here: "The Woods Gym", "Woods & Co" and "Tension Tracker" say something of
+ * their own.
+ */
+export const PARTNER_NAME_FILLER_WORDS: readonly string[] = [
+  'the',
+  'my',
+  'official',
+  'app',
+  'apps',
+  'log',
+  'logs',
+  'logbook',
+  'pro',
+  'plus',
+  'online',
+  'mobile',
+  'team',
+  'hq',
+  'inc',
+  'llc',
+  'ltd',
+  'by',
+  'for',
+  'tm',
+  's',
+  'ii',
+  'iii',
+];
+
+function protectedNameMatch(term: string): ProtectedNameMatch {
+  if (PROTECTED_ANYWHERE.has(term)) return 'anywhere';
+  return PROTECTED_WHOLE_WORDS.has(term) || term.includes(' ') ? 'whole-word' : 'brand-word';
+}
+
+export const PARTNER_NAME_RULES: CompiledNameRules = compileNameRules(
+  PARTNER_APP_NAME_DENYLIST.map((term) => ({
+    term,
+    match: protectedNameMatch(term),
+    nearMisses: PROTECTED_NEAR_MISSES.has(term),
+  })),
+  { products: PARTNER_NAME_PRODUCT_WORDS, fillers: PARTNER_NAME_FILLER_WORDS },
+);
+
+/** The same rules without Boardsesh itself, for global admins. */
+const PARTNER_NAME_RULES_FOR_ADMINS: CompiledNameRules = {
+  ...PARTNER_NAME_RULES,
+  names: PARTNER_NAME_RULES.names.filter((entry) => entry.term !== 'Boardsesh'),
+};
+
+/** The protected name `name` imitates, or null. Global admins may use Boardsesh itself. */
+function imitatedProtectedName(name: string, policy: PartnerRegistrationPolicy): CompiledProtectedName | null {
+  return partnerNameImitation(name, policy.allowBoardseshBranding ? PARTNER_NAME_RULES_FOR_ADMINS : PARTNER_NAME_RULES);
+}
 
 /**
  * A name climbers read on the consent screen, cleaned, or a refusal: 3 to 50
- * characters after trimming and collapsing spaces, at least one letter or
- * number, no control characters, nothing that contains a denied term, however
- * disguised, and no Latin letters mixed with Greek, Cyrillic, Armenian or
- * Cherokee ones. The skeleton only folds the lookalikes it lists and drops
- * every other letter outside a-z, so "Κilter" (Greek Κ) would reach the
- * denylist as "lter"; refusing the mix closes that whole class. A name written
- * entirely in one of those scripts is fine.
+ * characters after trimming and collapsing spaces, nothing invisible, at least
+ * one visible letter or number, no control characters, and nothing that reads
+ * as a protected name, however disguised (`name-lookalikes.ts`: lookalike
+ * letters fold to the letter they imitate, and any other visible character can
+ * stand in for a letter). The refusal never names the protected name, so it
+ * tells nobody what a lookalike was taken for. Every letter must also be one a
+ * name may use: a Latin letter that folds to a-z, or one from an allowed
+ * script, and no word mixes Latin, Greek, Cyrillic, Armenian or Georgian letters.
  */
 function validateConsentScreenName(
   rawName: unknown,
-  field: string,
+  field: PartnerNameField,
   missing: string,
   policy: PartnerRegistrationPolicy,
 ): string {
+  const label = field === 'name' ? 'app name' : 'publisher name';
   if (typeof rawName !== 'string') invalid(missing);
-  if (CONTROL_OR_FORMAT_CHARACTER.test(rawName)) invalid(`The ${field} cannot contain control characters.`);
+  if (CONTROL_OR_FORMAT_CHARACTER.test(rawName)) invalid(`The ${label} cannot contain control characters.`);
   const name = rawName.normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (name.length < NAME_MIN_LENGTH || name.length > NAME_MAX_LENGTH) {
-    invalid(`The ${field} must be ${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters.`);
+    invalid(`The ${label} must be ${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters.`);
   }
-  if (!/[\p{L}\p{N}]/u.test(name)) invalid(`The ${field} needs at least one letter or number.`);
-  const skeleton = nameSkeleton(name);
-  const denied = DENIED_NAME_SKELETONS.find(
-    (entry) => !(policy.allowBoardseshBranding && entry.term === 'Boardsesh') && skeleton.includes(entry.skeleton),
-  );
-  if (denied) invalid(`The ${field} cannot use or imitate "${denied.term}".`);
-  if (LATIN_LETTER.test(name) && LATIN_LOOKALIKE_SCRIPT.test(name)) {
-    invalid(`The ${field} cannot mix Latin letters with Greek, Cyrillic, Armenian or Cherokee ones.`);
+  const letters = partnerNameLetterProblem(name);
+  if (letters?.kind === 'invisible') invalid(`The ${label} cannot contain invisible characters.`);
+  if (letters?.kind === 'blank') invalid(`The ${label} needs at least one letter or number.`);
+  if (imitatedProtectedName(name, policy) !== null) {
+    throw new PartnerRegistrationError(
+      'name_reserved',
+      `The ${label} is too close to a name Boardsesh protects. If you have the right to use it, write to ${PARTNER_SUPPORT_EMAIL}.`,
+      { field },
+    );
+  }
+  if (letters?.kind === 'unsupported') {
+    invalid(
+      `The ${label} cannot use "${letters.character}". Write it in Latin letters, or in one script such as Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese or Korean.`,
+    );
+  }
+  if (letters?.kind === 'mixed') {
+    invalid(`The ${label} cannot mix Latin, Greek, Cyrillic, Armenian or Georgian letters in one word.`);
   }
   return name;
 }
 
 export function validatePartnerAppName(rawName: unknown, policy: PartnerRegistrationPolicy = {}): string {
-  return validateConsentScreenName(rawName, 'app name', 'Give the app a name.', policy);
+  return validateConsentScreenName(rawName, 'name', 'Give the app a name.', policy);
 }
 
 /**
@@ -347,7 +444,7 @@ export function validatePartnerAppName(rawName: unknown, policy: PartnerRegistra
  * follows the app-name rules, including the server-authorized Boardsesh exception.
  */
 export function validatePartnerPublisherName(rawName: unknown, policy: PartnerRegistrationPolicy = {}): string {
-  return validateConsentScreenName(rawName, 'publisher name', 'Say who makes the app: a person or a company.', policy);
+  return validateConsentScreenName(rawName, 'publisherName', 'Say who makes the app: a person or a company.', policy);
 }
 
 /** A consent-screen HTTPS link without credentials. Boardsesh hosts require the server-authorized exception. */
@@ -426,17 +523,38 @@ export function normalizePartnerAppInput(
   };
 }
 
-/** Validates an edit against the app's stored type, which never changes. */
+/** What an app has now, as stored. An edit that sends a value back unchanged is not checked again. */
+export interface PartnerAppCurrentValues {
+  name: string | null;
+  publisherName: string | null;
+  redirectUris: readonly string[];
+}
+
+const NO_CURRENT_VALUES: PartnerAppCurrentValues = { name: null, publisherName: null, redirectUris: [] };
+
+/**
+ * Validates an edit against the app's stored type, which never changes. A name,
+ * publisher or redirect URI the app already has is kept as it is, so rules made
+ * stricter after an app registered never lock its developer out of an
+ * unrelated edit; anything new meets today's rules.
+ */
 export function normalizePartnerAppPatch(
   raw: Record<string, unknown>,
   applicationType: PartnerAppApplicationType,
   policy: PartnerRegistrationPolicy = {},
+  current: PartnerAppCurrentValues = NO_CURRENT_VALUES,
 ): PartnerAppPatch {
   const patch: PartnerAppPatch = {};
-  if (raw.name !== undefined && raw.name !== null) patch.name = validatePartnerAppName(raw.name, policy);
+  if (raw.name !== undefined && raw.name !== null) {
+    patch.name =
+      current.name !== null && raw.name === current.name ? current.name : validatePartnerAppName(raw.name, policy);
+  }
   // Required at registration, so an edit can change it but never clear it.
   if (raw.publisherName !== undefined && raw.publisherName !== null) {
-    patch.publisherName = validatePartnerPublisherName(raw.publisherName, policy);
+    patch.publisherName =
+      current.publisherName !== null && raw.publisherName === current.publisherName
+        ? current.publisherName
+        : validatePartnerPublisherName(raw.publisherName, policy);
   }
   if (raw.homepageUrl !== undefined) {
     patch.homepageUrl =
@@ -448,7 +566,7 @@ export function normalizePartnerAppPatch(
     patch.privacyPolicyUrl = validatePartnerAppLink(raw.privacyPolicyUrl, 'privacy policy URL', policy);
   }
   if (raw.redirectUris !== undefined && raw.redirectUris !== null) {
-    patch.redirectUris = validatePartnerRedirectUris(raw.redirectUris, applicationType, policy);
+    patch.redirectUris = validatePartnerRedirectUris(raw.redirectUris, applicationType, policy, current.redirectUris);
   }
   if (Object.keys(patch).length === 0) invalid('Change at least one field.');
   return patch;

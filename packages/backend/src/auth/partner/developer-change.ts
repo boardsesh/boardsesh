@@ -5,6 +5,7 @@ import {
   isSignInGoodForPartnerAppChange,
   PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS,
 } from '@boardsesh/auth-protocol/auth-time';
+import { hasVerifiedPartnerDeveloperEmail } from './developer-email';
 import { PartnerRegistrationError } from './registration-rules';
 import type { PartnerDatabase } from './tables';
 
@@ -22,8 +23,33 @@ export async function lockDeveloper(transaction: Pick<PartnerDatabase, 'execute'
   );
 }
 
-/** The developer's address, read with their `users` row. */
+/**
+ * The developer's address, read with their `users` row. `emailVerified` is
+ * true for an address the account's legacy stamp marks verified, or one the
+ * developer proved for the console (`partner_developer_emails`, what open
+ * registration asks for); only then does a change notice go out.
+ */
 type DeveloperAddress = { readonly email: string; readonly emailVerified: boolean };
+
+/**
+ * The address a change notice goes to, read with the developer's `users` row
+ * FOR SHARE (the partner lock order). An account deleted while the change
+ * waited took its apps with it, so that reads as the app being gone.
+ */
+export async function readDeveloperAddress(
+  transaction: PartnerDatabase,
+  developerId: string,
+): Promise<DeveloperAddress> {
+  const [developer] = await transaction
+    .select({ email: users.email, emailVerified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, developerId))
+    .for('share');
+  if (!developer) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  const emailVerified =
+    developer.emailVerified !== null || (await hasVerifiedPartnerDeveloperEmail(transaction, developerId));
+  return { email: developer.email, emailVerified };
+}
 
 function recentSignInRefusal(): PartnerRegistrationError {
   return new PartnerRegistrationError(
@@ -59,12 +85,7 @@ export async function requireRecentSignIn(
   signIn: WebSignInProof | null | undefined,
 ): Promise<DeveloperAddress> {
   if (!signIn?.linkGuarded || signIn.authenticatedAtMs === null) throw recentSignInRefusal();
-  const [developer] = await transaction
-    .select({ email: users.email, emailVerified: users.emailVerified })
-    .from(users)
-    .where(eq(users.id, developerId))
-    .for('share');
-  if (!developer) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  const developer = await readDeveloperAddress(transaction, developerId);
   const [password] = await transaction
     .select({ updatedAt: userCredentials.updatedAt })
     .from(userCredentials)
@@ -78,5 +99,5 @@ export async function requireRecentSignIn(
     Date.now(),
   );
   if (!recent) throw recentSignInRefusal();
-  return { email: developer.email, emailVerified: developer.emailVerified !== null };
+  return developer;
 }

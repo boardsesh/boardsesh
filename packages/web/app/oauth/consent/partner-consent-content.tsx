@@ -251,7 +251,11 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
           </Typography>
         )}
         <AppLinks details={details} appName={appName} />
-        {details.client.redirectHost ? (
+        {details.client.redirectScheme ? (
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+            {t('consent.redirectApp', { scheme: details.client.redirectScheme })}
+          </Typography>
+        ) : details.client.redirectHost ? (
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
             {t('consent.redirect', { host: details.client.redirectHost })}
           </Typography>

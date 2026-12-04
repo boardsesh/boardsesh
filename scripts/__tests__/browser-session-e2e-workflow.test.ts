@@ -12,7 +12,14 @@ import { parse } from 'yaml';
  * engines, and keep its traces off and its cap at 30 minutes.
  */
 
-type Step = { name?: string; if?: string; run?: string; with?: Record<string, string>; env?: Record<string, string> };
+type Step = {
+  name?: string;
+  if?: string;
+  run?: string;
+  with?: Record<string, string>;
+  env?: Record<string, string>;
+  'timeout-minutes'?: number;
+};
 type Job = { if?: string; needs?: string[]; environment?: string; 'timeout-minutes'?: number; steps?: Step[] };
 type Workflow = {
   permissions?: Record<string, string>;
@@ -79,10 +86,22 @@ describe('browser-session-e2e.yml', () => {
     const job = workflow.jobs['browser-session'];
     expect(job['timeout-minutes']).toBe(60);
     const runs = (job.steps ?? []).map((step) => step.run ?? '');
-    const install = runs.find((run) => run.includes('playwright install'));
-    expect(install).toContain('timeout 600 vp exec playwright install --with-deps chromium webkit');
+    const install = runs.find((run) => run.includes('playwright install chromium'));
+    expect(install).toContain('timeout 300 vp exec playwright install chromium webkit');
     expect(install).toContain('for attempt in 1 2 3');
     expect(runs).toContain('vp run test:e2e:browser-session');
+  });
+
+  it('installs the system libraries outside the retry loop, so a stopped attempt cannot strand the apt lock', () => {
+    // Run 46973616781: `timeout` stopped Playwright but not the apt-get it ran under
+    // sudo, and the two retries failed on the dpkg lock that apt-get still held.
+    const steps = workflow.jobs['browser-session'].steps ?? [];
+    const libraries = steps.find((step) => step.run?.includes('playwright install-deps'));
+    expect(libraries?.run).toContain('vp exec playwright install-deps chromium webkit');
+    expect(libraries?.run).not.toContain('timeout ');
+    expect(libraries?.run).toContain('DPkg::Lock::Timeout');
+    expect(libraries?.['timeout-minutes']).toBe(25);
+    for (const step of steps) expect(step.run ?? '').not.toContain('--with-deps');
   });
 
   it('runs every CI run against a production www build, and lets a dispatch choose next dev', () => {

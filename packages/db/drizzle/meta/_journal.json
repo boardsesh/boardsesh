@@ -2514,6 +2514,20 @@
       "when": 1796340710441,
       "tag": "0358_moonboard_forget_login_after_import",
       "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1796348401682,
+      "tag": "0359_partner_developer_email_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1796348409054,
+      "tag": "0360_partner_redirect_origin_index",
+      "breakpoints": true
     }
   ]
 }

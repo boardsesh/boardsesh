@@ -39,7 +39,8 @@ function details(overrides: Record<string, unknown> = {}) {
       homepageUrl: 'https://sequence.example',
       privacyPolicyUrl: 'https://sequence.example/privacy',
       termsUrl: 'javascript:alert(1)',
-      redirectHost: 'com.example.app',
+      redirectHost: null,
+      redirectScheme: 'com.example.app',
     },
     scopes: [
       { scope: 'profile:read', includesOnlyMeTicks: false },
@@ -137,8 +138,27 @@ describe('PartnerConsentContent', () => {
     ]);
     expect(screen.getByText("It can't change anything in your account, and it never sees your password.")).toBeTruthy();
     expect(screen.getByText("Boardsesh hasn't reviewed this app. Only connect apps you trust.")).toBeTruthy();
-    expect(screen.getByText('After you choose, you go back to com.example.app.')).toBeTruthy();
+    expect(screen.getByText('After you choose, you go back to the app (com.example.app).')).toBeTruthy();
     expect(screen.getByText(/Settings › Connected apps/)).toBeTruthy();
+  });
+
+  it('names a web redirect by its host', async () => {
+    await renderReady(
+      details({ client: { ...details().client, redirectHost: 'sequence.example', redirectScheme: null } }),
+    );
+    expect(screen.getByText('After you choose, you go back to sequence.example.')).toBeTruthy();
+    expect(screen.queryByText(/go back to the app/)).toBeNull();
+  });
+
+  it('names a native app by its scheme alone, whatever host its redirect carries', async () => {
+    // A backend that sends both would only do so by mistake: the scheme wins.
+    await renderReady(
+      details({
+        client: { ...details().client, redirectHost: 'www.boardsesh.com', redirectScheme: 'com.example.app' },
+      }),
+    );
+    expect(screen.getByText('After you choose, you go back to the app (com.example.app).')).toBeTruthy();
+    expect(screen.queryByText(/www\.boardsesh\.com/)).toBeNull();
   });
 
   it('says who makes the app when the developer registered a publisher', async () => {

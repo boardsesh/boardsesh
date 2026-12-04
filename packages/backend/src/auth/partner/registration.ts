@@ -1,7 +1,7 @@
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { communityRoles } from '@boardsesh/db/schema';
 import { isPartnerDeveloperBanned } from './developer-ban';
-import { lockDeveloper, requireRecentSignIn } from './developer-change';
+import { lockDeveloper, readDeveloperAddress, requireRecentSignIn } from './developer-change';
 import { hasVerifiedPartnerDeveloperEmail } from './developer-email';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BetterAuthPlugin } from 'better-auth';
@@ -19,8 +19,9 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import type { WebSignInProof } from '@boardsesh/shared-schema';
+import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
 // Type only: the email owns the notice's shape, and never reaches into this folder.
-import type { PartnerAppChangeNotice } from '../../email/partner-app-emails';
+import type { PartnerAppChangeNotice, PartnerAppDetail } from '../../email/partner-app-emails';
 import { logger } from '../../utils/logger';
 import type { PartnerAuthority } from './authority';
 import { lockAppForDeletion } from './locks';
@@ -41,6 +42,7 @@ import {
   type PartnerAppAuthMethod,
   type PartnerAppCredentials,
   type PartnerAppInput,
+  type PartnerAppPatch,
   type PartnerAppRecord,
 } from './registration-rules';
 import type { PartnerDatabase } from './tables';
@@ -135,10 +137,16 @@ const MANAGED_GRANT_TYPES = ['authorization_code', 'refresh_token'];
  * A row registration may leave behind. The body above already fixes these
  * values; this refuses, rolling the registration back, if the provider stored
  * anything else, so a library change cannot quietly turn one of them on.
+ * Scopes included: a client with no scope list may ask for every scope the
+ * provider serves, the gym assistants' scopes among them, so an app's list must
+ * be present and hold only `PARTNER_SCOPES`.
  */
 export function managedClientProblem(row: OAuthClientRow, developerId: string): string | null {
   const authMethod = row.tokenEndpointAuthMethod;
   if (row.userId !== developerId) return 'owner';
+  if (!row.scopes || row.scopes.length === 0 || !row.scopes.every((scope) => PARTNER_SCOPES.includes(scope))) {
+    return 'scopes';
+  }
   if (row.skipConsent !== false) return 'skip_consent';
   if (row.requirePKCE !== true) return 'require_pkce';
   if (!PARTNER_APP_AUTH_METHODS.some((method) => method === authMethod)) return 'token_endpoint_auth_method';
@@ -209,6 +217,13 @@ function isSuspended(row: OAuthClientRow, policy: OAuthAppPolicyRow | null | und
   return row.disabled === true || Boolean(policy?.suspendedAt);
 }
 
+/**
+ * A row the console manages: one registered directly, never an assistant known
+ * by a client metadata document (`client_discovery_id = 'cimd'`), which belongs
+ * to the gym MCP server whatever its `user_id` says.
+ */
+const isRegisteredApp = isNull(oauthClient.clientDiscoveryId);
+
 /** The developer's own app. Another developer's app reads as missing, so ids reveal nothing. */
 async function findOwnedApp(
   transaction: PartnerDatabase,
@@ -219,7 +234,7 @@ async function findOwnedApp(
     .select({ row: oauthClient, policy: oauthAppPolicy })
     .from(oauthClient)
     .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
-    .where(and(eq(oauthClient.clientId, clientId), eq(oauthClient.userId, developerId)));
+    .where(and(eq(oauthClient.clientId, clientId), eq(oauthClient.userId, developerId), isRegisteredApp));
   return found ?? null;
 }
 
@@ -274,6 +289,22 @@ export type PartnerAppChangeNotifier = (notice: PartnerAppChangeNotice) => Promi
 /** A notice a transaction prepared, sent or skipped once it commits. */
 type PendingNotice = { readonly notice: PartnerAppChangeNotice; readonly emailVerified: boolean };
 
+/** What climbers read about the app that an edit changes, in the order the console shows it. */
+function changedDetails(
+  row: OAuthClientRow,
+  policy: OAuthAppPolicyRow | null,
+  patch: PartnerAppPatch,
+): PartnerAppDetail[] {
+  const details: PartnerAppDetail[] = [];
+  if (patch.name !== undefined && patch.name !== row.name) details.push('name');
+  if (patch.publisherName !== undefined && patch.publisherName !== (policy?.publisherName ?? null)) {
+    details.push('publisher');
+  }
+  if (patch.homepageUrl !== undefined && patch.homepageUrl !== row.uri) details.push('homepage');
+  if (patch.privacyPolicyUrl !== undefined && patch.privacyPolicyUrl !== row.policy) details.push('privacy_policy');
+  return details;
+}
+
 /** The redirect URIs an edit adds and removes, or null when it leaves the set as it was. */
 function redirectUriChange(
   before: readonly string[],
@@ -314,7 +345,9 @@ export interface PartnerRegistration {
   ): Promise<PartnerAppCredentials>;
   /**
    * `signIn` is the request's verified sign-in (`ConnectionContext.webSignIn`).
-   * An edit that adds or removes a redirect URI needs it recent; any other edit does not.
+   * An edit that adds or removes a redirect URI needs it recent; any other edit
+   * does not. A change to the name, publisher, homepage or privacy policy link
+   * is told to the developer like a redirect change.
    */
   updateApp(
     database: PartnerDatabase,
@@ -345,8 +378,9 @@ export interface PartnerRegistration {
  * join it through the partner handle. The developer id is the authenticated
  * Boardsesh account; eligibility (mode, allowlist) is the caller's to check.
  * A redirect URI change, a new secret and a deletion each need a recent
- * sign-in (`requireRecentSignIn`). Those and a new app, once committed, tell
- * `notifyDeveloper` when the developer's address is verified.
+ * sign-in (`requireRecentSignIn`). Those, a change to what climbers read about
+ * the app, and a new app, once committed, tell `notifyDeveloper` when the
+ * developer's address is verified.
  */
 export function createPartnerRegistration({
   authority,
@@ -399,7 +433,7 @@ export function createPartnerRegistration({
         .select({ row: oauthClient, policy: oauthAppPolicy })
         .from(oauthClient)
         .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
-        .where(eq(oauthClient.userId, developerId))
+        .where(and(eq(oauthClient.userId, developerId), isRegisteredApp))
         .orderBy(asc(oauthClient.createdAt), asc(oauthClient.clientId));
       const active = await countActiveConnections(
         database,
@@ -507,13 +541,32 @@ export function createPartnerRegistration({
     async updateApp(database, developerId, clientId, rawPatch, signIn) {
       const { updated, notice } = await inRegistrationTransaction(database, async (transaction) => {
         await lockDeveloper(transaction, developerId);
-        const { row } = await requireOwnedApp(transaction, developerId, clientId);
-        const patch = normalizePartnerAppPatch(rawPatch, row.applicationType === 'native' ? 'native' : 'web', {
-          allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
-        });
+        const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
+        // Before any write: an app the managed policy does not describe (set up by
+        // Boardsesh, or by an older release) gets a clear refusal, not a rollback
+        // that reads as a server error after the edit was tried.
+        if (managedClientProblem(row, developerId) !== null) {
+          throw new PartnerRegistrationError(
+            'app_not_managed',
+            `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
+          );
+        }
+        const patch = normalizePartnerAppPatch(
+          rawPatch,
+          row.applicationType === 'native' ? 'native' : 'web',
+          { allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId) },
+          { name: row.name, publisherName: policy?.publisherName ?? null, redirectUris: row.redirectUris },
+        );
         // Checked after the input, so a developer fixes the form before signing in again.
         const redirectChange = redirectUriChange(row.redirectUris, patch.redirectUris);
-        const developer = redirectChange ? await requireRecentSignIn(transaction, developerId, signIn) : null;
+        const details = changedDetails(row, policy, patch);
+        // A redirect change needs a recent sign-in. A change to what climbers read
+        // does not (a typo fix should not cost a sign-in), but is told all the same.
+        const developer = redirectChange
+          ? await requireRecentSignIn(transaction, developerId, signIn)
+          : details.length > 0
+            ? await readDeveloperAddress(transaction, developerId)
+            : null;
         const now = new Date();
         // Written directly: the provider's update could also reach consent,
         // PKCE and the auth method, and none of those may ever change here.
@@ -545,20 +598,21 @@ export function createPartnerRegistration({
             .where(eq(oauthAppPolicy.clientId, clientId));
         }
         const current = await assertManagedClient(transaction, developerId, clientId, configuration.resource);
-        const changed: PendingNotice | null =
-          redirectChange && developer
-            ? {
-                notice: {
-                  developerEmail: developer.email,
-                  appName: current.row.name ?? '',
-                  clientId,
-                  changedAt: now,
+        let changed: PendingNotice | null = null;
+        if (developer) {
+          const app = { developerEmail: developer.email, appName: current.row.name ?? '', clientId, changedAt: now };
+          changed = {
+            notice: redirectChange
+              ? {
+                  ...app,
                   change: 'redirect_uris_changed',
                   ...redirectChange,
-                },
-                emailVerified: developer.emailVerified,
-              }
-            : null;
+                  ...(details.length > 0 ? { details } : {}),
+                }
+              : { ...app, change: 'details_changed', details },
+            emailVerified: developer.emailVerified,
+          };
+        }
         return {
           updated: toRecord(current.row, current.policy, await activeConnectionsOf(transaction, clientId)),
           notice: changed,

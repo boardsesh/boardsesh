@@ -19,6 +19,11 @@ describe('classifyConsoleError', () => {
     [{ code: 'SERVICE_UNAVAILABLE', reason: 'REGISTRATION_PAUSED' }, 'registration-paused'],
     [{ code: 'FORBIDDEN', reason: 'DEVELOPER_BANNED' }, 'banned'],
     [{ code: 'BAD_USER_INPUT', reason: 'REGISTRATION_LIMIT_REACHED' }, 'registration-limit'],
+    [{ code: 'BAD_USER_INPUT', reason: 'NAME_RESERVED', field: 'name' }, 'name-reserved'],
+    [{ code: 'SERVICE_UNAVAILABLE', reason: 'EMAIL_PROOF_PAUSED' }, 'email-proof-paused'],
+    [{ code: 'SERVICE_UNAVAILABLE', reason: 'EMAIL_PROOF_UNAVAILABLE' }, 'email-proof-unavailable'],
+    [{ code: 'BAD_USER_INPUT', reason: 'EMAIL_INBOX_LIMIT' }, 'email-inbox-limit'],
+    [{ code: 'FORBIDDEN', reason: 'APP_NOT_MANAGED' }, 'app-not-managed'],
     [{ code: 'RATE_LIMITED', retryAfterSeconds: 12 }, 'rate-limited'],
     [{ code: 'INTERNAL_SERVER_ERROR' }, 'failed'],
   ])('reads %j as %s, by code and reason', (extensions, kind) => {
@@ -31,6 +36,14 @@ describe('classifyConsoleError', () => {
         graphQLError({ code: 'BAD_USER_INPUT', reason: 'INVALID_INPUT' }, 'A redirect URI cannot have a fragment (#).'),
       ),
     ).toEqual({ kind: 'invalid-input', message: 'A redirect URI cannot have a fragment (#).' });
+  });
+
+  it('says which name is too close to a protected one, and never takes the server text', () => {
+    expect(
+      classifyConsoleError(
+        graphQLError({ code: 'BAD_USER_INPUT', reason: 'NAME_RESERVED', field: 'publisherName' }, 'English text'),
+      ),
+    ).toEqual({ kind: 'name-reserved', field: 'publisherName' });
   });
 
   it('calls a network failure or anything without a GraphQL error a plain failure', () => {

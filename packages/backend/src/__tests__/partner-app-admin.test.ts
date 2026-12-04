@@ -107,9 +107,18 @@ describe('partner-app-admin arguments', () => {
     [['revoke-user', '--client-id', 'abc'], /does not take --client-id/],
     [['unsuspend', '--client-id', 'abc', '--publisher', 'x'], /does not take --publisher/],
     [['set-publisher', '--client-id', 'abc'], /needs --publisher/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'Boardsesh Team'], /--publisher: .*imitate "Boardsesh"/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'K1lter Labs'], /--publisher: .*imitate "Kilter"/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'Moon Climbing'], /imitate "Moon Climbing"/],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'Boardsesh Team'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'K1lter Labs'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'Moon Climbing'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
     [['set-publisher', '--client-id', 'abc', '--publisher', 'ab'], /--publisher: .*3 to 50/],
   ])('refuses %j', (argv, message) => {
     expect(() => parsePartnerAdminArguments(argv)).toThrow(PartnerAdminUsageError);

@@ -157,6 +157,9 @@
     "emailNotVerified": "Verifica il tuo indirizzo email prima di registrare un'app.",
     "registrationPaused": "La registrazione di nuove app è in pausa per ora. Le tue app continuano a funzionare e puoi ancora modificarle. Riprova più tardi.",
     "registrationLimitReached": "Questo account ha registrato {{apps}} app negli ultimi {{days}} giorni, cioè il limite. Anche le app eliminate contano, quindi riprova più tardi.",
+    "appNameReserved": "Questo nome dell'app è troppo simile a un nome che Boardsesh protegge. Se hai il diritto di usarlo, scrivi a {{email}}.",
+    "publisherNameReserved": "Questo nome dell'autore è troppo simile a un nome che Boardsesh protegge. Se hai il diritto di usarlo, scrivi a {{email}}.",
+    "appNotManaged": "Boardsesh gestisce le impostazioni di questa app, quindi non si possono modificare qui. Scrivi a {{email}}.",
     "generic": "Qualcosa è andato storto. Riprova."
   },
   "signInAgain": {
@@ -223,6 +226,11 @@
     "send": "Invia email di conferma",
     "sending": "Invio…",
     "sent": "Controlla la posta. Il link scade tra 30 minuti.",
+    "sentHelp": "Nessuna email dopo qualche minuto? Controlla lo spam, poi scrivi a {{email}}.",
+    "paused": "Le email di conferma sono in pausa per ora. Riprova tra un'ora.",
+    "inboxLimit": "Questa casella ha già ricevuto le email di conferma di oggi. Scrivi a {{email}} e confermeremo il tuo indirizzo.",
+    "unavailable": "Le email di conferma non sono disponibili al momento. Riprova più tardi o scrivi a {{email}}.",
+    "alreadyVerified": "La tua email sviluppatore è confermata. Caricamento delle tue app…",
     "failed": "Impossibile inviare l’email. Aspetta un minuto e riprova.",
     "registrationPaused": "La registrazione di nuovi sviluppatori è in pausa per ora, quindi non è possibile inviare l'email di conferma. Riprova più tardi.",
     "confirmDescription": "Conferma solo se hai richiesto questa email per l’account con cui hai effettuato l’accesso.",

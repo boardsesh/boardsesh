@@ -175,6 +175,51 @@ describe('DeveloperAppsContent', () => {
     expect(screen.queryByText('The email could not be sent. Wait one minute, then try again.')).toBeNull();
   });
 
+  it('shows only the latest answer when Send is pressed twice inside a minute', async () => {
+    let requests = 0;
+    serve({
+      MyOAuthClients: () => {
+        throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+      },
+      PartnerDeveloperEmailStatus: () => ({
+        partnerDeveloperEmailStatus: { email: 'dev@planner.example', verified: false },
+      }),
+      RequestPartnerDeveloperEmail: () => {
+        requests += 1;
+        if (requests === 1) return { requestPartnerDeveloperEmail: true };
+        throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'BUSY' });
+      },
+    });
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation email' }));
+    expect(await screen.findByText('Check your inbox. The link expires in 30 minutes.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }));
+    expect(await screen.findByText('The email could not be sent. Wait one minute, then try again.')).toBeTruthy();
+    expect(screen.queryByText('Check your inbox. The link expires in 30 minutes.')).toBeNull();
+  });
+
+  it('moves on to the apps when another tab already confirmed the email', async () => {
+    let confirmedElsewhere = false;
+    serve({
+      MyOAuthClients: () => {
+        if (!confirmedElsewhere) throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+        return { myOAuthClients: [app()] };
+      },
+      PartnerDeveloperEmailStatus: () => ({
+        partnerDeveloperEmailStatus: { email: 'dev@planner.example', verified: confirmedElsewhere },
+      }),
+      // Nothing is sent for a proven address, and the answer says so.
+      RequestPartnerDeveloperEmail: () => ({ requestPartnerDeveloperEmail: false }),
+    });
+    renderConsole();
+    const send = await screen.findByRole('button', { name: 'Send confirmation email' });
+    confirmedElsewhere = true;
+    fireEvent.click(send);
+    expect(await screen.findByRole('listitem', { name: 'Hangboard Planner' })).toBeTruthy();
+    expect(screen.queryByText('Check your inbox. The link expires in 30 minutes.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send confirmation email' })).toBeNull();
+  });
+
   it('words the rolling registration limit with its numbers', async () => {
     serve({
       MyOAuthClients: () => ({ myOAuthClients: [] }),
@@ -300,7 +345,7 @@ describe('DeveloperAppsContent', () => {
       UpdateOAuthClient: () => {
         throw graphQLRefusal(
           { code: 'BAD_USER_INPUT', reason: 'INVALID_INPUT' },
-          'The publisher name cannot use or imitate "Boardsesh".',
+          'The publisher name must be 3 to 50 characters.',
         );
       },
     });
@@ -308,10 +353,82 @@ describe('DeveloperAppsContent', () => {
     const card = await screen.findByRole('listitem', { name: 'Hangboard Planner' });
     fireEvent.click(within(card).getByRole('button', { name: 'Edit' }));
     const form = await screen.findByRole('dialog', { name: 'Edit Hangboard Planner' });
-    fireEvent.change(within(form).getByLabelText(/Publisher/), { target: { value: 'Boardsesh Team' } });
+    fireEvent.change(within(form).getByLabelText(/Publisher/), { target: { value: 'Lo' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
-    expect(await within(form).findByText('The publisher name cannot use or imitate "Boardsesh".')).toBeTruthy();
-    expect((within(form).getByLabelText(/Publisher/) as HTMLInputElement).value).toBe('Boardsesh Team');
+    expect(await within(form).findByText('The publisher name must be 3 to 50 characters.')).toBeTruthy();
+    expect((within(form).getByLabelText(/Publisher/) as HTMLInputElement).value).toBe('Lo');
+  });
+
+  it("says a name is too close to a protected one, in the reader's language, without naming it", async () => {
+    serve({
+      MyOAuthClients: () => ({ myOAuthClients: [app()] }),
+      UpdateOAuthClient: () => {
+        throw graphQLRefusal({ code: 'BAD_USER_INPUT', reason: 'NAME_RESERVED', field: 'publisherName' }, 'English');
+      },
+    });
+    renderConsole();
+    const card = await screen.findByRole('listitem', { name: 'Hangboard Planner' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }));
+    const form = await screen.findByRole('dialog', { name: 'Edit Hangboard Planner' });
+    fireEvent.change(within(form).getByLabelText(/Publisher/), { target: { value: 'K1lter Grips' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(
+      await within(form).findByText(
+        'This publisher name is too close to a name Boardsesh protects. If you have the right to use it, write to support@boardsesh.com.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says confirmation emails are paused for the hour, and how to reach support after a send', async () => {
+    let requests = 0;
+    serve({
+      MyOAuthClients: () => {
+        throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+      },
+      PartnerDeveloperEmailStatus: () => ({
+        partnerDeveloperEmailStatus: { email: 'dev@planner.example', verified: false },
+      }),
+      RequestPartnerDeveloperEmail: () => {
+        requests += 1;
+        if (requests === 1) return { requestPartnerDeveloperEmail: true };
+        throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'EMAIL_PROOF_PAUSED' });
+      },
+    });
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation email' }));
+    expect(
+      await screen.findByText(
+        'No email after a few minutes? Check your spam folder, then write to support@boardsesh.com.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }));
+    expect(await screen.findByText('Confirmation emails are paused for now. Try again in an hour.')).toBeTruthy();
+  });
+
+  it.each([
+    [
+      { code: 'BAD_USER_INPUT', reason: 'EMAIL_INBOX_LIMIT' },
+      "This inbox has had today's confirmation emails. Write to support@boardsesh.com and we'll confirm your address.",
+    ],
+    [
+      { code: 'SERVICE_UNAVAILABLE', reason: 'EMAIL_PROOF_UNAVAILABLE' },
+      "Confirmation emails aren't available right now. Try again later, or write to support@boardsesh.com.",
+    ],
+  ])('says plainly when no confirmation email can go out: %j', async (refusal, message) => {
+    serve({
+      MyOAuthClients: () => {
+        throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+      },
+      PartnerDeveloperEmailStatus: () => ({
+        partnerDeveloperEmailStatus: { email: 'dev+console@planner.example', verified: false },
+      }),
+      RequestPartnerDeveloperEmail: () => {
+        throw graphQLRefusal(refusal);
+      },
+    });
+    renderConsole();
+    fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation email' }));
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 
   it('asks before deleting, says how many climbers it disconnects, then removes the app', async () => {

@@ -79,6 +79,7 @@
     "cannot": "它不能更改你的账号内容，也永远无法看到你的密码。",
     "notReviewed": "Boardsesh 尚未审核此应用。请只连接你信任的应用。",
     "redirect": "选择后，你将返回 {{host}}。",
+    "redirectApp": "选择后，你将返回该应用（{{scheme}}）。",
     "links": {
       "label": "关于 {{app}}",
       "homepage": "网站",
