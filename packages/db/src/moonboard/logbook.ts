@@ -1,8 +1,11 @@
 import type postgres from 'postgres';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { v5 as uuidv5 } from 'uuid';
 import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-import';
 import { boardseshTicks } from '../schema/app/ascents.js';
+import { boardClimbStats } from '../schema/boards/unified.js';
 import { acquireUserTickMutationLock } from '../queries/ticks/user-tick-mutation-lock.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
 import { catalogClimbUuid, terminalCanonicalUuid, HOLDSETUP_TO_LAYOUT } from './identity.js';
@@ -160,6 +163,74 @@ type Candidate = {
   attempt_count: number;
 };
 
+type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
+
+// The transaction's start as the zoneless updated_at columns store it: what a
+// column default, and the updated_at triggers, wrote in this transaction.
+const TRANSACTION_START = sql`now()::timestamp`;
+const STAMP_CHUNK = 5_000;
+
+/**
+ * Re-date the ticks and climb statistics this import wrote to the moment it
+ * finishes, so offline sync cannot pass them before they commit.
+ *
+ * A device pulls ticks and statistics by `(updated_at, id)` and waits only the
+ * pull's 30-second stability window for an older stamp to commit. An inserted
+ * tick, a claimed tick and a recomputed statistics row all carry `now()`, the
+ * transaction's start. That start comes before a wait on the per-climber locks
+ * and up to 10,000 tick writes. A tick saved on a phone meanwhile can be
+ * pulled, and the device's cursor moved past every imported row, before the
+ * import commits.
+ *
+ * Run as the import's last write: only the caller's completion hook and COMMIT
+ * follow. Only rows that still carry the transaction's start move, so a claim
+ * or recompute that changed nothing keeps its stamp and is not sent again.
+ * Neither BEFORE UPDATE trigger puts `now()` back: both ignore an update that
+ * changes `updated_at` alone (migrations 0146 and 0195). The statistics
+ * trigger's `sync_seq` stays as it is; it only orders rows with the same
+ * `updated_at`. Each re-dated tick writes one more `logbook_changes` row,
+ * because the partner feed treats `updated_at` as a field.
+ *
+ * Favourites, playlists and playlist climbs need no pass here. lists.ts writes
+ * them with `clock_timestamp()` in the import's last phase, after every wait.
+ */
+async function stampForOfflineSync(
+  db: DrizzleDb,
+  userId: string,
+  tickUuids: readonly string[],
+  statsKeys: readonly { climbUuid: string }[],
+): Promise<void> {
+  for (let start = 0; start < tickUuids.length; start += STAMP_CHUNK) {
+    await db
+      .update(boardseshTicks)
+      .set({ updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(
+          eq(boardseshTicks.userId, userId),
+          inArray(boardseshTicks.uuid, tickUuids.slice(start, start + STAMP_CHUNK)),
+          eq(boardseshTicks.updatedAt, TRANSACTION_START),
+        ),
+      );
+  }
+  // Whole climbs rather than (climb, angle) keys: the recompute touched only
+  // this import's keys, so the start-time filter selects exactly those rows. A
+  // row it did not change fails the filter in this snapshot and is skipped
+  // without waiting on another writer's lock.
+  const climbUuids = [...new Set(statsKeys.map((key) => key.climbUuid))];
+  for (let start = 0; start < climbUuids.length; start += STAMP_CHUNK) {
+    await db
+      .update(boardClimbStats)
+      .set({ updatedAt: sql`clock_timestamp()` })
+      .where(
+        and(
+          eq(boardClimbStats.boardType, 'moonboard'),
+          inArray(boardClimbStats.climbUuid, climbUuids.slice(start, start + STAMP_CHUNK)),
+          eq(boardClimbStats.updatedAt, TRANSACTION_START),
+        ),
+      );
+  }
+}
+
 /**
  * Atomically import a complete snapshot, recording durable source identities.
  * A snapshot that also carries `lists` brings favourites and lists over in the
@@ -294,6 +365,12 @@ export async function applyMoonBoardLogbook(
       }
       if (changes.length) await recomputeClimbStatsBulk(db, changes);
       if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
+      await stampForOfflineSync(
+        db,
+        userId,
+        plan.map(({ tickUuid }) => tickUuid),
+        changes,
+      );
       await options.beforeCommit?.(connection);
       if (options.dryRun) throw rollback;
     });
