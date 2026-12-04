@@ -83,12 +83,27 @@ jobs:
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
-      # One attempt hung for 30 minutes on a runner (#7810, run 44384191160); give each
-      # attempt 10 minutes and try three times, so a stuck download costs minutes, not the job.
+      # The system libraries come from the runner's apt mirror, which has crawled at
+      # about 60 KB/s (run 46973616781). A shell `timeout` around `install --with-deps`
+      # stopped Playwright but not the apt-get it started under sudo, so every retry
+      # then failed on the dpkg lock. apt now retries a stalled download and waits for
+      # the lock itself, and the step's own limit bounds the whole install.
+      - name: Install Playwright system libraries
+        timeout-minutes: 25
+        run: |
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "60";' 'DPkg::Lock::Timeout "600";' \
+            | sudo tee /etc/apt/apt.conf.d/80-playwright-retries > /dev/null
+          vp exec playwright install-deps chromium webkit
+        working-directory: packages/web
+
+      # One browser download hung for 30 minutes on a runner (#7810, run 44384191160);
+      # give each attempt 5 minutes and try three times, so a stuck download costs
+      # minutes, not the job. No apt runs here, so a stopped attempt leaves no lock.
       - name: Install Playwright chromium and webkit
+        timeout-minutes: 20
         run: |
           for attempt in 1 2 3; do
-            timeout 600 vp exec playwright install --with-deps chromium webkit && exit 0
+            timeout 300 vp exec playwright install chromium webkit && exit 0
             echo "Playwright install attempt $attempt failed or timed out."
             sleep 10
           done

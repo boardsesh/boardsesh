@@ -109,6 +109,14 @@ const partnerAppRegistrationsBackfill = readFileSync(
   new URL('../../../db/drizzle/0355_backfill_partner_app_registrations.sql', import.meta.url),
   'utf8',
 );
+const partnerDeveloperEmailSendsSchema = readFileSync(
+  new URL('../../../db/drizzle/0359_partner_developer_email_sends.sql', import.meta.url),
+  'utf8',
+);
+const partnerRedirectOriginIndexSchema = readFileSync(
+  new URL('../../../db/drizzle/0360_partner_redirect_origin_index.sql', import.meta.url),
+  'utf8',
+);
 const partnerWorkoutWebhookSchema = readFileSync(
   new URL('../../../db/drizzle/0319_partner_workouts_webhooks.sql', import.meta.url),
   'utf8',
@@ -2739,6 +2747,10 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   DROP TABLE IF EXISTS partner_developer_bans, partner_app_registrations, partner_app_suspension_audit;
   ${partnerDeveloperModerationSchema}
   ${partnerAppRegistrationsBackfill}
+  DROP TABLE IF EXISTS partner_developer_email_sends;
+  ${partnerDeveloperEmailSendsSchema}
+  DROP INDEX IF EXISTS oauth_client_https_redirect_origins_idx;
+  ${partnerRedirectOriginIndexSchema}
   DROP TABLE IF EXISTS app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, oauth_client_webhooks;
   ${partnerWorkoutWebhookSchema}
   DROP TRIGGER IF EXISTS trg_partner_account_deletion_events ON users;

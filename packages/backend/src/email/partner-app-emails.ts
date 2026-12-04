@@ -14,9 +14,10 @@ import {
 /**
  * The email a developer gets when someone changes where one of their partner
  * apps sends codes and tokens (its redirect URIs, its client secret, or the app
- * itself), or registers a new app on their account (#7598). It is how a
- * developer whose session someone else holds finds out. The registration sends
- * it only to a verified address.
+ * itself), changes what climbers read about it (its name, publisher, homepage
+ * or privacy policy link), or registers a new app on their account (#7598). It
+ * is how a developer whose session someone else holds finds out. The
+ * registration sends it only to a verified address.
  *
  * Best-effort, like every transactional email here: the change is committed
  * before this runs, and a dead SMTP server must not undo it or fail the
@@ -39,10 +40,38 @@ export type PartnerAppChangeNotice = {
   readonly changedAt: Date;
 } & (
   | { readonly change: 'app_registered' }
-  | { readonly change: 'redirect_uris_changed'; readonly added: number; readonly removed: number }
+  | {
+      readonly change: 'redirect_uris_changed';
+      readonly added: number;
+      readonly removed: number;
+      /** What the same edit changed on the consent screen, if anything. */
+      readonly details?: readonly PartnerAppDetail[];
+    }
+  | { readonly change: 'details_changed'; readonly details: readonly PartnerAppDetail[] }
   | { readonly change: 'secret_rotated' }
   | { readonly change: 'app_deleted' }
 );
+
+/**
+ * What climbers read about the app on the consent screen. A change is told by
+ * name only: the email never repeats a value, so it carries no text or link
+ * someone else chose.
+ */
+export type PartnerAppDetail = 'name' | 'publisher' | 'homepage' | 'privacy_policy';
+
+const DETAIL_WORDS: Readonly<Record<PartnerAppDetail, string>> = {
+  name: 'name',
+  publisher: 'publisher',
+  homepage: 'homepage link',
+  privacy_policy: 'privacy policy link',
+};
+
+/** "name", "name and publisher", "name, publisher and homepage link". */
+function detailList(details: readonly PartnerAppDetail[]): string {
+  const words = details.map((detail) => DETAIL_WORDS[detail]);
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
 
 function addedAndRemoved(added: number, removed: number): string {
   const addedText = `${added} redirect URI${added === 1 ? '' : 's'} added`;
@@ -61,14 +90,23 @@ function describe(notice: PartnerAppChangeNotice): { subject: string; heading: s
         heading: 'A new app was registered',
         what: 'It can ask climbers to connect it to their Boardsesh logbook. Nothing is shared until a climber approves it.',
       };
-    case 'redirect_uris_changed':
+    case 'redirect_uris_changed': {
+      const alsoChanged =
+        notice.details && notice.details.length > 0 ? ` Its ${detailList(notice.details)} changed too.` : '';
       return {
         subject: `Redirect URIs changed for ${notice.appName} on Boardsesh`,
         heading: 'Your app’s redirect URIs changed',
         what:
-          notice.added > 0
+          (notice.added > 0
             ? `${addedAndRemoved(notice.added, notice.removed)}. Climbers who approved the app see the consent screen again the next time it asks for their logbook.`
-            : `${addedAndRemoved(notice.added, notice.removed)}.`,
+            : `${addedAndRemoved(notice.added, notice.removed)}.`) + alsoChanged,
+      };
+    }
+    case 'details_changed':
+      return {
+        subject: `Details changed for ${notice.appName} on Boardsesh`,
+        heading: 'Your app’s details changed',
+        what: `Its ${detailList(notice.details)} changed. Climbers see the new details on the consent screen.`,
       };
     case 'secret_rotated':
       return {

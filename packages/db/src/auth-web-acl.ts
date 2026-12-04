@@ -12,6 +12,7 @@ export const quoteIdentifier = (identifier: string) => `"${identifier.replaceAll
 /** Partner state is served through backend APIs, never directly by the web database role. */
 export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_developer_emails',
+  'partner_developer_email_sends',
   'partner_connection_notices',
   'gym_mcp_write_receipts',
   'partner_app_cap_audit',

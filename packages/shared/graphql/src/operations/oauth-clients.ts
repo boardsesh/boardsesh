@@ -111,3 +111,5 @@ export const CONFIRM_PARTNER_DEVELOPER_EMAIL = gql`
   }
 `;
 export type PartnerDeveloperEmailStatusResponse = { partnerDeveloperEmailStatus: { email: string; verified: boolean } };
+/** False when the address was already proven, so nothing was sent. */
+export type RequestPartnerDeveloperEmailResponse = { requestPartnerDeveloperEmail: boolean };

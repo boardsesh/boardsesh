@@ -47,6 +47,21 @@ describe('the partner app change email (#7598)', () => {
       /^New app registered on your Boardsesh account: Crimp <Planner>$/,
       /was registered in the Boardsesh developer console on .*\n\nIt can ask climbers to connect it/,
     ],
+    [
+      { ...BASE, change: 'redirect_uris_changed', added: 1, removed: 0, details: ['name'] },
+      /^Redirect URIs changed for/,
+      /1 redirect URI added\. Climbers who approved the app see the consent screen again .* Its name changed too\./,
+    ],
+    [
+      { ...BASE, change: 'details_changed', details: ['name', 'publisher', 'privacy_policy'] },
+      /^Details changed for Crimp <Planner> on Boardsesh$/,
+      /Its name, publisher and privacy policy link changed\. Climbers see the new details on the consent screen\./,
+    ],
+    [
+      { ...BASE, change: 'details_changed', details: ['homepage'] },
+      /^Details changed for/,
+      /Its homepage link changed\./,
+    ],
     [{ ...BASE, change: 'secret_rotated' }, /^New client secret for/, /The old secret stopped working at once/],
     [
       { ...BASE, change: 'app_deleted' },

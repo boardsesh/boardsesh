@@ -7,6 +7,7 @@ import { SignJWT } from 'jose';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import {
   PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE,
+  PARTNER_CONSOLE_NAME_RESERVED,
   PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED,
   PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED,
   PARTNER_CONSOLE_REGISTRATION_PAUSED,
@@ -559,8 +560,14 @@ describe('with PARTNER_OAUTH_MODE allowlist, in the real server', () => {
         { query: CREATE_MUTATION, variables: { input: { ...APP_INPUT, publisherName: 'B0ardsesh Team' } } },
         { bearer },
       );
-      expect(errorOf(imitating)?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'INVALID_INPUT' });
-      expect(errorOf(imitating)?.message).toBe('The publisher name cannot use or imitate "Boardsesh".');
+      expect(errorOf(imitating)?.extensions).toMatchObject({
+        code: 'BAD_USER_INPUT',
+        reason: PARTNER_CONSOLE_NAME_RESERVED,
+        field: 'publisherName',
+      });
+      expect(errorOf(imitating)?.message).toBe(
+        'The publisher name is too close to a name Boardsesh protects. If you have the right to use it, write to support@boardsesh.com.',
+      );
 
       const created = await server.graphql({ query: CREATE_MUTATION, variables: { input: APP_INPUT } }, { bearer });
       expect(created.body.errors).toBeUndefined();
@@ -953,7 +960,8 @@ describe('pausing new registration (`developer-registration`)', () => {
         verified: false,
       });
       // A developer who owns an app may still prove an address. A deliverable one,
-      // already proven, so the request goes through the pause and sends nothing.
+      // already proven, so the request goes through the pause, sends nothing and
+      // says so: false, the console's cue to move on.
       const setAddress = async (email: string) => {
         await db.update(users).set({ email }).where(eq(users.id, developerId));
         await db.update(partnerDeveloperEmails).set({ email }).where(eq(partnerDeveloperEmails.userId, developerId));
@@ -961,7 +969,7 @@ describe('pausing new registration (`developer-registration`)', () => {
       await setAddress(`${developerId}@example.test`);
       await expect(
         oauthClientMutations.requestPartnerDeveloperEmail(undefined, {}, context(developerId)),
-      ).resolves.toBe(true);
+      ).resolves.toBe(false);
       // Back to an address the change emails below skip.
       await setAddress(`${developerId}@example.invalid`);
 

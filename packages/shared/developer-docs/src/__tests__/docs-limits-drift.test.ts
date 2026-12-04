@@ -46,6 +46,15 @@ describe('developer docs numbers match the backend', () => {
     expect(/PARTNER_SUPPORT_EMAIL\s*=\s*'([^']+)'/.exec(emails)?.[1]).toBe(page.SUPPORT_EMAIL);
   });
 
+  it('support address', () => {
+    // The backend's refusals name the address from auth-protocol; the page names this one.
+    const protocol = readFileSync(
+      join(import.meta.dirname, '..', '..', '..', 'auth-protocol', 'src', 'partner-oauth.ts'),
+      'utf8',
+    );
+    expect(/PARTNER_SUPPORT_EMAIL = '([^']+)'/.exec(protocol)?.[1]).toBe(page.SUPPORT_EMAIL);
+  });
+
   it('request limits', () => {
     expect(page.API_PER_CLIMBER).toBe(constant(router, 'API_PER_CONNECTION'));
     expect(page.API_PER_APP).toBe(constant(router, 'API_PER_APP'));

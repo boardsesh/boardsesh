@@ -52,8 +52,15 @@ export interface PartnerConsentDetails {
      * their full name from Google, and anyone signed in can open this screen.
      */
     publisherName: string | null;
-    /** Where the browser goes after Allow: a host, or a native app's scheme. */
+    /** Where the browser goes after Allow, for an `https:` or loopback `http:` redirect: its host. Null otherwise. */
     redirectHost: string | null;
+    /**
+     * For any other redirect, the native app's own scheme (`com.example.app`),
+     * and never the URI's host: a private-use scheme can carry any host at all,
+     * including www.boardsesh.com, so a host there would name a place the
+     * climber is not going. Null for a web redirect.
+     */
+    redirectScheme: string | null;
     /** Metadata origin is verified independently of the assistant's self-asserted name. */
     identifierHost?: string;
     serverManaged?: boolean;
@@ -75,10 +82,17 @@ export function consentInteractionDigest(signature: string): string {
   return createHash('sha256').update(`partner-consent-interaction-v1:${signature}`).digest('hex');
 }
 
-function redirectHost(redirectUri: string | null): string | null {
-  if (!redirectUri || !URL.canParse(redirectUri)) return null;
+/** Where the consent screen says the browser goes: a web host, or a native app's scheme. Never both. */
+export function redirectTarget(redirectUri: string | null): {
+  redirectHost: string | null;
+  redirectScheme: string | null;
+} {
+  if (!redirectUri || !URL.canParse(redirectUri)) return { redirectHost: null, redirectScheme: null };
   const url = new URL(redirectUri);
-  return url.host || url.protocol.replace(/:$/, '') || null;
+  if (url.protocol === 'https:' || url.protocol === 'http:') {
+    return { redirectHost: url.host || null, redirectScheme: null };
+  }
+  return { redirectHost: null, redirectScheme: url.protocol.replace(/:$/, '') || null };
 }
 
 function promptTokens(prompt: string): string[] {
@@ -102,14 +116,24 @@ function signedClientId(oauthQuery: unknown): string | null {
   return typeof oauthQuery === 'string' ? new URLSearchParams(oauthQuery).get('client_id') : null;
 }
 
-/** Whether nobody may connect this app now: suspended (`disabled`), or gone. */
+/**
+ * Whether nobody may connect this app now: gone, `disabled`, or suspended on
+ * its policy row (`oauth_app_policy` for a developer's app,
+ * `oauth_mcp_client_policy` for an assistant). A suspension writes both
+ * `disabled` and the policy row; either one alone is enough to refuse.
+ */
 async function appSuspended(transaction: PartnerDatabase, clientId: string): Promise<boolean> {
   const [client] = await transaction
-    .select({ disabled: oauthClient.disabled, mcpSuspendedAt: oauthMcpClientPolicy.suspendedAt })
+    .select({
+      disabled: oauthClient.disabled,
+      appSuspendedAt: oauthAppPolicy.suspendedAt,
+      mcpSuspendedAt: oauthMcpClientPolicy.suspendedAt,
+    })
     .from(oauthClient)
+    .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
     .leftJoin(oauthMcpClientPolicy, eq(oauthMcpClientPolicy.clientId, oauthClient.clientId))
     .where(eq(oauthClient.clientId, clientId));
-  return !client || client.disabled === true || Boolean(client.mcpSuspendedAt);
+  return !client || client.disabled === true || Boolean(client.appSuspendedAt) || Boolean(client.mcpSuspendedAt);
 }
 
 type InteractionCheck =
@@ -317,7 +341,7 @@ export function partnerConsentGuard(
               privacyPolicyUrl: client.policy,
               termsUrl: client.tos,
               publisherName: client.publisherName,
-              redirectHost: redirectHost(interaction.query.get('redirect_uri')),
+              ...redirectTarget(interaction.query.get('redirect_uri')),
               ...(client.clientDiscoveryId === 'cimd' && URL.canParse(client.clientId)
                 ? {
                     identifierHost: new URL(client.clientId).hostname,

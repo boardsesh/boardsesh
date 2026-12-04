@@ -31,7 +31,16 @@ const consentDetailsSchema = z.object({
       .string()
       .nullish()
       .transform((publisherName) => publisherName ?? null),
+    /** A web redirect's host. Null for a native app's custom scheme. */
     redirectHost: z.string().nullable(),
+    /**
+     * A native app's custom scheme (`com.example.app`), shown instead of any
+     * host its redirect carries. Missing from a backend older than the field.
+     */
+    redirectScheme: z
+      .string()
+      .nullish()
+      .transform((redirectScheme) => redirectScheme ?? null),
     /** Server-validated CIMD identifier origin, distinct from the self-asserted name. */
     identifierHost: z.string().optional(),
     serverManaged: z.boolean().optional(),

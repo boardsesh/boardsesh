@@ -157,6 +157,9 @@
     "emailNotVerified": "Bestätige deine E-Mail-Adresse, bevor du eine App registrierst.",
     "registrationPaused": "Die Registrierung neuer Apps ist vorerst pausiert. Deine Apps laufen weiter, und du kannst sie weiterhin bearbeiten. Versuch es später noch mal.",
     "registrationLimitReached": "Dieses Konto hat in den letzten {{days}} Tagen {{apps}} Apps registriert, das ist die Grenze. Gelöschte Apps zählen mit, versuch es also später noch mal.",
+    "appNameReserved": "Dieser App-Name ist zu nah an einem Namen, den Boardsesh schützt. Wenn du ihn verwenden darfst, schreib an {{email}}.",
+    "publisherNameReserved": "Dieser Herausgebername ist zu nah an einem Namen, den Boardsesh schützt. Wenn du ihn verwenden darfst, schreib an {{email}}.",
+    "appNotManaged": "Boardsesh verwaltet die Einstellungen dieser App, deshalb lassen sie sich hier nicht ändern. Schreib an {{email}}.",
     "generic": "Etwas ist schiefgelaufen. Versuch es noch mal."
   },
   "signInAgain": {
@@ -223,6 +226,11 @@
     "send": "Bestätigungs-E-Mail senden",
     "sending": "Wird gesendet…",
     "sent": "Schau in dein Postfach. Der Link läuft in 30 Minuten ab.",
+    "sentHelp": "Nach ein paar Minuten noch keine E-Mail? Schau im Spam-Ordner nach und schreib dann an {{email}}.",
+    "paused": "Bestätigungs-E-Mails sind vorerst pausiert. Versuch es in einer Stunde noch mal.",
+    "inboxLimit": "Dieses Postfach hat die Bestätigungs-E-Mails für heute schon bekommen. Schreib an {{email}}, dann bestätigen wir deine Adresse.",
+    "unavailable": "Bestätigungs-E-Mails sind gerade nicht verfügbar. Versuch es später noch mal oder schreib an {{email}}.",
+    "alreadyVerified": "Deine Entwickler-E-Mail ist bestätigt. Deine Apps werden geladen…",
     "failed": "Die E-Mail konnte nicht gesendet werden. Warte eine Minute und versuche es erneut.",
     "registrationPaused": "Neue Entwickler-Anmeldungen sind vorerst pausiert, deshalb kann die Bestätigungs-E-Mail nicht gesendet werden. Versuch es später noch mal.",
     "confirmDescription": "Bestätige nur, wenn du diese E-Mail für das angemeldete Konto angefordert hast.",

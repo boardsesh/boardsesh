@@ -67,14 +67,24 @@ team has invited; anyone else sees "App registration is invite-only for now".
 "We couldn't check your invite" means Boardsesh could not look you up just
 then; try again in a minute.
 
+Once registration is open to everyone, the console first asks you to confirm
+the email address on your account: it sends a link that works for 30 minutes,
+and you confirm it while signed in. You can ask for a new link once a minute,
+and one address gets at most 3 of these emails in any 24 hours, whichever
+accounts ask for them, so if none arrives, check your spam folder before asking
+again, then write to support@boardsesh.com. Sending also pauses for an hour after
+10 emails from one network or to one company domain; the console says so. An
+address you already confirmed gets no new email; the console moves on to your
+apps.
+
 | Field | Notes |
 | --- | --- |
-| Name | Shown on the consent screen. Names of Boardsesh and of board brands are refused |
+| Name | 3 to 50 characters, shown on the consent screen. A name too close to one Boardsesh protects is refused, however it is spelled: lookalike letters, symbols or digits in place of letters count. Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board may not appear anywhere in a name ("Off Kilter Climbing" is refused too), and Boardsesh and MoonBoard not one letter off either ("Bordsesh"). So iLL may not appear as whole words ("So I'll Send It" is fine). Aurora and the board brands that are also ordinary words (Tension, Decoy, Touchstone, Grasshopper, Woods) are refused on their own or with only filler words such as App, Official, The, Log, Pro, Team, Inc or LLC ("Tension", "Tension App", "Official Tension"), and beside or run together with Board, Boards or Climbing ("Tension Board", "TensionBoard 2", "Aurora Climbing", "Woods Board"). A name that says something of its own is fine: "Time Under Tension", "High Tension Bouldering", "The Woods Gym", "Aurora Rock Gym", "Extension Tracker". Publisher names follow the same rule, so "Alex Woods" and "Aurora Chen" are fine. Write it in Latin letters (accents are fine), in a script such as Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari or Thai (alone or beside Latin), or in Greek, Cyrillic, Armenian or Georgian, without mixing two of those and Latin inside one word. Invisible characters and letters from other scripts are refused. If you have the right to use a protected name, write to support@boardsesh.com |
 | Publisher name | Required. The person or company that makes the app, shown on the consent screen as "Made by". Same rules as the name |
 | Homepage URL | Linked from the consent screen |
 | Privacy policy URL | Linked from the consent screen. Required |
 | Type | **Confidential** if the token exchange happens on your server (you get a client secret). **Public** if it happens in a mobile app, a desktop or CLI tool, or a browser (no secret; PKCE protects the code). Registration also records web versus native redirect behavior separately |
-| Redirect URIs | Up to 10, matched as exact strings. Allowed: any `https://` URL; and for a native app, loopback `http://127.0.0.1:{port}/…` or `http://[::1]:{port}/…` for tools running on the user's machine (the port is ignored when matching, so register it without one and pick any free port at runtime) and private-use schemes containing a dot, such as `com.example.app:/oauth/boardsesh`. Not allowed: other `http://` URLs including `http://localhost`, wildcards, fragments, user names or passwords, `boardsesh.com` hosts, and schemes containing `boardsesh`. Write each URI the way a URL parser prints it back (lower-case scheme and host, `https://example.com/` rather than `https://example.com`) |
+| Redirect URIs | Up to 10, each at most 512 characters, matched as exact strings. Allowed: any `https://` URL; and for a native app, loopback `http://127.0.0.1:{port}/…` or `http://[::1]:{port}/…` for tools running on the user's machine (the port is ignored when matching, so register it without one and pick any free port at runtime) and private-use schemes containing a dot, written with one slash and no host as RFC 8252 section 7.1 says, such as `com.example.app:/oauth/boardsesh`. The consent screen names your app by its scheme, so no part of the scheme between dots may be longer than 63 characters or read as a protected name under the name rule (`com.kilterboard.app` and `com.tensionboard.app` are refused), and it may not start with `http` or `https`. Not allowed: other `http://` URLs including `http://localhost`, a host after a private-use scheme (`com.example.app://callback/…`), wildcards, fragments, user names or passwords, `boardsesh.com` hosts, and schemes containing `boardsesh`. Write each URI the way a URL parser prints it back (lower-case scheme and host, `https://example.com/` rather than `https://example.com`). For a private-use scheme, the consent screen tells the climber they go back to your app and names the scheme |
 
 Boardsesh global admins can use Boardsesh app/publisher names, Boardsesh URLs,
 and Boardsesh reverse-domain native schemes when creating or editing their own registrations.
@@ -86,7 +96,10 @@ apply to admin registrations too.
 Adding a redirect URI, or replacing one, makes every climber who approved your
 app see the consent screen again at their next authorization. The tokens you
 already hold keep working. Removing a redirect URI, or editing the name,
-publisher, homepage or privacy policy, keeps every climber's approval.
+publisher, homepage or privacy policy, keeps every climber's approval. If the
+naming rules change after you register, your app keeps its name and redirect
+URIs: an edit that leaves them as they are is accepted, and only a new value
+meets the current rules.
 
 You get an opaque `client_id`, and for a confidential app a client secret,
 shown once. Never ship a client secret inside a mobile or desktop binary:
@@ -105,9 +118,11 @@ If the console asks you to sign in again while you are editing an app, what you
 typed stays in the form until you leave the page. Signing in again leaves it, so
 copy any redirect URIs you want to keep first.
 
-After each of those changes, and whenever an app is registered on your account,
-Boardsesh emails the address on your account once it is verified: which app,
-what happened and when. The email never contains a secret or a redirect URI. If
+After each of those changes, after an edit to the name, publisher, homepage or
+privacy policy, and whenever an app is registered on your account, Boardsesh
+emails the address on your account once it is verified (or confirmed for the
+developer console): which app, what happened and when. The email never contains
+a secret, a redirect URI or the new value of a field. If
 you did not make the change, change your Boardsesh password, check your apps in
 the console, and reply to the email.
 

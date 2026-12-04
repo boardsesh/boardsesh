@@ -161,13 +161,16 @@ const PARTNER_ENTRY_TARGETS: Readonly<Record<string, readonly string[]>> = {
   'developer-access.ts': [],
   // Ban lookups and the address digest: plain Drizzle, and the keyring parser for the digest key.
   'developer-ban.ts': ['./configuration'],
-  'developer-change.ts': ['./registration-rules'],
+  'developer-change.ts': ['./developer-email', './registration-rules'],
   'developer-email.ts': ['./registration-rules'],
   'locks.ts': [],
   'mode.ts': [],
   // Suspend, unsuspend, ban and unban: plain SQL under the developer's registration lock.
   'moderation.ts': ['./developer-ban', './developer-change'],
-  'registration-rules.ts': [],
+  // The name rules: pure tables, no Better Auth and no database.
+  'name-lookalike-table.ts': [],
+  'name-lookalikes.ts': ['./name-lookalike-table'],
+  'registration-rules.ts': ['./name-lookalikes'],
   'routes.ts': [],
   'transaction.ts': [],
   [PARTNER_SAFE_TRANSPORT_MODULE]: [],

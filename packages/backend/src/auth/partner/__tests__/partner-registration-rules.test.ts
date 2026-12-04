@@ -6,6 +6,7 @@ import {
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
   PARTNER_APP_NAME_DENYLIST,
+  PARTNER_REDIRECT_URI_MAX_LENGTH,
   partnerRedirectUriProblem,
   PartnerRegistrationError,
   validatePartnerAppLink,
@@ -24,6 +25,24 @@ function refusalMessage(work: () => unknown): string {
   throw new Error('Expected an invalid_input refusal');
 }
 
+/** Which name a `name_reserved` refusal names: the name was too close to a protected one. */
+function reservedField(work: () => unknown): string {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof PartnerRegistrationError && error.reason === 'name_reserved') {
+      // Never the protected name itself (Boardsesh signs the message): a lookalike may not be what its author meant.
+      for (const term of PARTNER_APP_NAME_DENYLIST.filter((denied) => denied !== 'Boardsesh')) {
+        expect(error.message).not.toContain(term);
+      }
+      expect(error.message).toContain('support@boardsesh.com');
+      return error.field ?? '';
+    }
+    throw error;
+  }
+  throw new Error('Expected a name_reserved refusal');
+}
+
 describe('redirect URIs', () => {
   it.each([
     ['https://app.example.com/oauth/boardsesh', 'web'],
@@ -37,8 +56,13 @@ describe('redirect URIs', () => {
     ['http://[::1]:8080/callback', 'native'],
     ['com.example.app:/oauth/boardsesh', 'native'],
     ['com.example.app:/', 'native'],
-    ['com.example.app://oauth.example.com/callback', 'native'],
     ['io.github.climber-tools:/cb', 'native'],
+    // The schemes registered by 2026-12-03 keep passing the scheme name rule.
+    ['com.sequenceapp.sequence:/oauth/boardsesh', 'native'],
+    ['com.artbegolli.goodstick:/oauth/boardsesh', 'native'],
+    ['com.extensiontracker.app:/cb', 'native'],
+    ['com.timeundertension.app:/cb', 'native'],
+    [`com.${'a'.repeat(63)}.app:/cb`, 'native'],
   ] as const)('allows %s for a %s app', (uri, applicationType) => {
     expect(partnerRedirectUriProblem(uri, applicationType)).toBeNull();
   });
@@ -66,12 +90,29 @@ describe('redirect URIs', () => {
     ['com.boardsesh:/oauth', 'native', /Boardsesh scheme/],
     ['app.boardsesh.fake:/oauth', 'native', /Boardsesh scheme/],
     ['boardsesh:/oauth', 'native', /reverse domain name/],
+    // The consent screen names a native app by its scheme, so a scheme follows the name rules.
+    ['com.kilterboard.app:/x', 'native', /name Boardsesh protects/],
+    ['com.auroraclimbing.kilter:/x', 'native', /name Boardsesh protects/],
+    ['com.b0ardsesh:/x', 'native', /name Boardsesh protects/],
+    ['com.tension.app:/x', 'native', /name Boardsesh protects/],
+    ['com.moon-board.app:/x', 'native', /name Boardsesh protects/],
+    ['com.tensionboard.app:/cb', 'native', /name Boardsesh protects/],
+    ['com.auroraclimbing.tensionboard2:/cb', 'native', /name Boardsesh protects/],
+    ['com.example.quantumboard:/cb', 'native', /name Boardsesh protects/],
+    [`com.${'a'.repeat(64)}.app:/cb`, 'native', /at most 63 characters/],
+    ['https.app:/x', 'native', /cannot start with http or https/],
+    ['http.example:/x', 'native', /cannot start with http or https/],
     // Private-use schemes: native only, reverse-domain, with a path.
     ['com.example.app:/oauth/boardsesh', 'web', /web app can only use https/],
     ['myapp://callback/path', 'native', /reverse domain name/],
     ['myapp:/callback', 'native', /reverse domain name/],
-    ['com.example.app://callback', 'native', /needs a path/],
     ['com.example.app:callback', 'native', /needs a path/],
+    // RFC 8252 section 7.1: one slash, no host. A host would only lend the URI a name.
+    ['com.example.app://callback', 'native', /has no host/],
+    ['com.example.app://oauth.example.com/callback', 'native', /has no host/],
+    ['com.example.app://www.boardsesh.com/cb', 'native', /has no host/],
+    ['com.example.app://kilterboard.com/cb', 'native', /has no host/],
+    ['com.example.app:///cb', 'native', /has no host/],
     // Reserved and dangerous schemes.
     ['javascript:alert(1)', 'native', /reverse domain name/],
     ['data:text/html,hi', 'native', /reverse domain name/],
@@ -95,10 +136,34 @@ describe('redirect URIs', () => {
     ['https://app.example.com/cb\u0000', 'web', /spaces or control/],
     ['https://app.example.com/cb​', 'web', /spaces or control/],
     ['/relative/callback', 'web', /not an absolute URI/],
-    ['', 'web', /1 to 2048 characters/],
-    [`https://app.example.com/${'a'.repeat(2048)}`, 'web', /1 to 2048 characters/],
+    ['', 'web', /1 to 512 characters/],
+    [
+      `https://app.example.com/${'a'.repeat(512 - 'https://app.example.com/'.length + 1)}`,
+      'web',
+      /1 to 512 characters/,
+    ],
   ] as const)('refuses %s for a %s app', (uri, applicationType, reason) => {
     expect(partnerRedirectUriProblem(uri, applicationType)).toMatch(reason);
+  });
+
+  it('takes a redirect URI of exactly 512 characters', () => {
+    const uri = `https://app.example.com/${'a'.repeat(PARTNER_REDIRECT_URI_MAX_LENGTH - 'https://app.example.com/'.length)}`;
+    expect(uri).toHaveLength(PARTNER_REDIRECT_URI_MAX_LENGTH);
+    expect(partnerRedirectUriProblem(uri, 'web')).toBeNull();
+  });
+
+  it('keeps a URI the app already has as it is, and checks only the new ones', () => {
+    const legacy = ['com.example.app://legacy.example.com/cb', `https://app.example.com/${'a'.repeat(600)}`];
+    expect(validatePartnerRedirectUris([...legacy, 'com.example.app:/new'], 'native', {}, legacy)).toEqual([
+      ...legacy,
+      'com.example.app:/new',
+    ]);
+    expect(
+      refusalMessage(() =>
+        validatePartnerRedirectUris([...legacy, 'com.example.app://other.example.com/cb'], 'native', {}, legacy),
+      ),
+    ).toMatch(/has no host/);
+    expect(refusalMessage(() => validatePartnerRedirectUris(legacy, 'native'))).toMatch(/has no host/);
   });
 
   it('caps the list at ten, and refuses an empty list, a repeat or a non-string', () => {
@@ -149,18 +214,29 @@ describe('app names', () => {
     'KiIter Coach',
     'MoonBoard Pro',
     'Moon Board Pro',
-    'Tension Tracker',
+    'Quantum Board Sync',
+    'Tension Board',
     'So iLL Training',
-    'Aurora Sync',
-    'VVoods Trainer',
+    'Aurora App',
+    'VVoods Board',
     'Touchstone Climbing',
     'Grasshopper Logs',
-    'Decoy Tools',
+    'Official Decoy',
+    'Tensionboard',
   ])('refuses %j', (name) => {
-    expect(refusalMessage(() => validatePartnerAppName(name))).toMatch(/cannot use or imitate/);
+    expect(reservedField(() => validatePartnerAppName(name))).toBe('name');
   });
 
-  it.each(['Sequence', 'DivePeaks', 'Hangboard Planner', 'Crimp Lab', 'Spray Wall Coach'])('allows %j', (name) => {
+  it.each([
+    'Sequence',
+    'DivePeaks',
+    'Hangboard Planner',
+    'Crimp Lab',
+    'Spray Wall Coach',
+    'Tension Tracker',
+    'Time Under Tension',
+    'Into the Woods Bouldering',
+  ])('allows %j', (name) => {
     expect(validatePartnerAppName(name)).toBe(name);
   });
 
@@ -190,18 +266,23 @@ describe('lookalike letters', () => {
   ];
 
   it.each(lookalikes)('refuses %j as an app name and as a publisher', (name) => {
-    expect(refusalMessage(() => validatePartnerAppName(name))).toMatch(/cannot use or imitate|cannot mix Latin/);
-    expect(refusalMessage(() => validatePartnerPublisherName(name))).toMatch(
-      /publisher name (cannot use or imitate|cannot mix Latin)/,
-    );
+    expect(reservedField(() => validatePartnerAppName(name))).toBe('name');
+    expect(reservedField(() => validatePartnerPublisherName(name))).toBe('publisherName');
   });
 
-  it.each(['Crimp Lаbs', 'Sеquence', 'Hangboard Ρlanner', 'Fingerboard ᏟLI', 'Planner Լabs'])(
-    'refuses Latin mixed with Greek, Cyrillic, Armenian or Cherokee letters, brand or not: %j',
+  it.each(['Crimp Lаbs', 'Sеquence', 'Hangboard Ρlanner', 'Planner Լabs', 'Climb ႠLab'])(
+    'refuses Latin mixed with Greek, Cyrillic, Armenian or Georgian letters in one word, brand or not: %j',
     (name) => {
       expect(refusalMessage(() => validatePartnerAppName(name))).toBe(
-        'The app name cannot mix Latin letters with Greek, Cyrillic, Armenian or Cherokee ones.',
+        'The app name cannot mix Latin, Greek, Cyrillic, Armenian or Georgian letters in one word.',
       );
+    },
+  );
+
+  it.each(['Скала Climb', 'Climb Κρίμπ', 'Crimp Լաբ Lab'])(
+    'allows words in different scripts side by side: %j',
+    (name) => {
+      expect(validatePartnerAppName(name)).toBe(name);
     },
   );
 
@@ -212,6 +293,91 @@ describe('lookalike letters', () => {
       expect(validatePartnerPublisherName(name)).toBe(name);
     },
   );
+});
+
+/**
+ * Lookalike letters from scripts and blocks the first fold did not list: each
+ * of these once reached the denylist with the imitated letter dropped.
+ */
+describe('lookalike letters from any block', () => {
+  it.each([
+    ['ꓐꓳꓮꓣꓓꓢꓰꓢꓧ', 'Boardsesh'], // all Lisu
+    ['ꓗilter Sync', 'Kilter'], // Lisu
+    ['Ⲕilter Sync', 'Kilter'], // Coptic
+    ['ƅoardsesh', 'Boardsesh'], // Latin tone six
+    ['ĸilter', 'Kilter'], // Latin kra
+    ['ꓟoonBoard', 'MoonBoard'], // Lisu
+    ['B০ardsesh', 'Boardsesh'], // Bengali zero
+    ['Kוlter', 'Kilter'], // Hebrew vav
+    ['Kㅣlter', 'Kilter'], // Hangul i
+    ['🅑oardsesh', 'Boardsesh'], // negative circled B
+    ['Graßhopper', 'Grasshopper'], // ß read as ss
+    ['ßoardsesh', 'Boardsesh'], // ß read as B
+    ['Кіӏтег', 'Kilter'], // all Cyrillic
+  ])('refuses %j as an app name and as a publisher', (name, term) => {
+    expect(term).toBeTruthy();
+    expect(reservedField(() => validatePartnerAppName(name))).toBe('name');
+    expect(reservedField(() => validatePartnerPublisherName(name))).toBe('publisherName');
+  });
+
+  it.each([
+    ['Fingerboard ᏟLI', 'Ꮯ'], // Cherokee: not a script a name may use
+    ['Crimp ꓡab', 'ꓡ'], // Lisu, folded but still refused
+    ['ⲔⲢⲒⲘⲠ', 'Ⲕ'], // Coptic
+    ['Crimp ʘ Lab', 'ʘ'], // Latin bilabial click: reads as no a-z letter
+  ])('refuses a letter from outside the allowed scripts in %j', (name, character) => {
+    expect(refusalMessage(() => validatePartnerAppName(name))).toBe(
+      `The app name cannot use "${character}". Write it in Latin letters, or in one script such as Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese or Korean.`,
+    );
+  });
+
+  // Honest names: accented Latin through NFKD, everyday letters that do not
+  // decompose, and the scripts a name may mix with Latin or use alone.
+  it.each([
+    'Café Grimpe',
+    'Straße Boulder',
+    'Bjørn Climbing',
+    'Łódź Boulders',
+    'Þór Training',
+    'Hawaiʻi Crag',
+    'Kılıç Tırmanış',
+    'Đà Lạt Climbing',
+    'Ærøskøbing Klatring',
+    'Ŋgoni Climbing',
+    'Ɛwe Crag',
+    'クライミング日誌',
+    '클라이밍 로그',
+    'تسلق الجدار',
+    'טיפוס קיר',
+    'चढ़ाई लॉग',
+    'ปีนผา',
+    '攀岩日志',
+    'Crimp 部 Log',
+    // Every app and publisher name registered by 2026-12-03.
+    'Sequence',
+    'Sequence (dev)',
+    'Sequence (Staging)',
+    'Sequence Training',
+    'DivePeaks',
+    'Local Dev DivePeaks',
+    'Good Stick',
+    'MCP',
+    'MCP server',
+    'art',
+  ])('allows %j', (name) => {
+    expect(validatePartnerAppName(name)).toBe(name);
+    expect(validatePartnerPublisherName(name)).toBe(name);
+  });
+
+  it('keeps an existing name or publisher an edit sends back unchanged, and checks a new one', () => {
+    const current = { name: 'Fingerboard ᏟLI', publisherName: 'ꓡab Ltd', redirectUris: [] };
+    expect(normalizePartnerAppPatch({ name: 'Fingerboard ᏟLI', publisherName: 'ꓡab Ltd' }, 'web', {}, current)).toEqual(
+      { name: 'Fingerboard ᏟLI', publisherName: 'ꓡab Ltd' },
+    );
+    expect(refusalMessage(() => normalizePartnerAppPatch({ name: 'Fingerboard ᏟLI 2' }, 'web', {}, current))).toMatch(
+      /cannot use "Ꮯ"/,
+    );
+  });
 });
 
 describe('publisher names', () => {
@@ -230,18 +396,25 @@ describe('publisher names', () => {
     'K1lter',
     'Tension Climbing',
     'So iLL Holds',
-    'Decoy Holds',
-    'Woods Holds',
+    'Decoy Inc',
+    'Woods Boards',
+    'Aurora',
   ])('refuses %j', (name) => {
-    expect(refusalMessage(() => validatePartnerPublisherName(name))).toMatch(/publisher name cannot use or imitate/);
+    expect(reservedField(() => validatePartnerPublisherName(name))).toBe('publisherName');
   });
 
-  it.each(['Crimp Labs', 'Sequence Climbing Ltd', 'Ana Ruiz', 'DivePeaks', 'Moonlight Software'])(
-    'allows %j',
-    (name) => {
-      expect(validatePartnerPublisherName(name)).toBe(name);
-    },
-  );
+  it.each([
+    'Crimp Labs',
+    'Sequence Climbing Ltd',
+    'Ana Ruiz',
+    'DivePeaks',
+    'Moonlight Software',
+    'Alex Woods',
+    'Aurora Chen',
+    'Grace Aurora Lee',
+  ])('allows %j', (name) => {
+    expect(validatePartnerPublisherName(name)).toBe(name);
+  });
 
   it('applies the app-name length and character rules, worded for the publisher', () => {
     expect(validatePartnerPublisherName('  Crimp   Labs ')).toBe('Crimp Labs');
@@ -361,16 +534,14 @@ describe('a registration request', () => {
   it('requires a publisher, under the same rules as the app name', () => {
     expect(refusalMessage(() => normalize({ ...valid, publisherName: undefined }))).toMatch(/who makes the app/);
     expect(refusalMessage(() => normalize({ ...valid, publisherName: '' }))).toMatch(/3 to 50/);
-    expect(refusalMessage(() => normalize({ ...valid, publisherName: 'Aurora Labs' }))).toMatch(/imitate "Aurora"/);
+    expect(reservedField(() => normalize({ ...valid, publisherName: 'Aurora LLC' }))).toBe('publisherName');
   });
 
   it('lets an edit change the publisher but never clear it', () => {
     expect(normalizePartnerAppPatch({ publisherName: ' Crimp  Labs ' }, 'web')).toEqual({
       publisherName: 'Crimp Labs',
     });
-    expect(refusalMessage(() => normalizePartnerAppPatch({ publisherName: 'Boardsesh' }, 'web'))).toMatch(
-      /imitate "Boardsesh"/,
-    );
+    expect(reservedField(() => normalizePartnerAppPatch({ publisherName: 'Boardsesh' }, 'web'))).toBe('publisherName');
     expect(refusalMessage(() => normalizePartnerAppPatch({ publisherName: '' }, 'web'))).toMatch(/3 to 50/);
     // Null and a missing field both mean "keep it", like the app name.
     expect(refusalMessage(() => normalizePartnerAppPatch({ publisherName: null }, 'web'))).toMatch(

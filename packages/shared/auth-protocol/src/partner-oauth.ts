@@ -108,3 +108,47 @@ export const PARTNER_CONSOLE_DEVELOPER_BANNED = 'DEVELOPER_BANNED';
  * `BAD_USER_INPUT`.
  */
 export const PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED = 'REGISTRATION_LIMIT_REACHED';
+
+/**
+ * The `extensions.reason` of an app or publisher name refused for being too
+ * close to a name Boardsesh protects. The code is `BAD_USER_INPUT`, and
+ * `extensions.field` is `name` or `publisherName`. The console never names the
+ * protected name: a lookalike may not be what its author meant.
+ */
+export const PARTNER_CONSOLE_NAME_RESERVED = 'NAME_RESERVED';
+
+/**
+ * The `extensions.reason` of a developer proof email refused because sending is
+ * paused for the hour: the hourly ceiling for everyone, or the limit for the
+ * caller's network or email domain. The code is `SERVICE_UNAVAILABLE`; the
+ * console says to try again in an hour.
+ */
+export const PARTNER_CONSOLE_EMAIL_PROOF_PAUSED = 'EMAIL_PROOF_PAUSED';
+
+/**
+ * The `extensions.reason` of a developer proof email refused because the
+ * inbox it goes to had its confirmation emails for the day, through other
+ * spellings of the address (`+tags`, Gmail dots). The code is
+ * `BAD_USER_INPUT`; the console says so and points to support.
+ */
+export const PARTNER_CONSOLE_EMAIL_INBOX_LIMIT = 'EMAIL_INBOX_LIMIT';
+
+/**
+ * The `extensions.reason` of a developer proof email that cannot be sent at
+ * all right now (a server configuration fault). The code is
+ * `SERVICE_UNAVAILABLE`; the console says to try again later or write to support.
+ */
+export const PARTNER_CONSOLE_EMAIL_PROOF_UNAVAILABLE = 'EMAIL_PROOF_UNAVAILABLE';
+
+/**
+ * The `extensions.reason` of an edit refused because the stored app breaks the
+ * managed policy (set up by Boardsesh, or by an older release). The code is
+ * `FORBIDDEN`; the console points the developer to support.
+ */
+export const PARTNER_CONSOLE_APP_NOT_MANAGED = 'APP_NOT_MANAGED';
+
+/**
+ * Where developers write about their apps. The developer docs state the same
+ * address (`SUPPORT_EMAIL` in `@boardsesh/developer-docs`, checked against this).
+ */
+export const PARTNER_SUPPORT_EMAIL = 'support@boardsesh.com';

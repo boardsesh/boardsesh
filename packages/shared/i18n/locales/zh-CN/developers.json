@@ -157,6 +157,9 @@
     "emailNotVerified": "注册应用前请先验证邮箱。",
     "registrationPaused": "新应用注册暂时暂停。你的现有应用照常运行，也仍可编辑。请稍后再试。",
     "registrationLimitReached": "此账号在过去 {{days}} 天内已注册 {{apps}} 个应用，已达上限。已删除的应用也计入，请稍后再试。",
+    "appNameReserved": "此应用名称与 Boardsesh 保护的名称过于相似。如果你有权使用它，请发邮件至 {{email}}。",
+    "publisherNameReserved": "此发布者名称与 Boardsesh 保护的名称过于相似。如果你有权使用它，请发邮件至 {{email}}。",
+    "appNotManaged": "此应用的设置由 Boardsesh 管理，无法在这里修改。请发邮件至 {{email}}。",
     "generic": "出了点问题，请重试。"
   },
   "signInAgain": {
@@ -223,6 +226,11 @@
     "send": "发送确认邮件",
     "sending": "正在发送…",
     "sent": "请查看邮箱。链接将在 30 分钟后过期。",
+    "sentHelp": "几分钟后仍未收到邮件？请检查垃圾邮件文件夹，然后发邮件至 {{email}}。",
+    "paused": "确认邮件暂时暂停发送。请一小时后再试。",
+    "inboxLimit": "该收件箱今天的确认邮件已达上限。请写信至 {{email}}，我们会为你确认地址。",
+    "unavailable": "确认邮件暂时无法发送。请稍后再试，或写信至 {{email}}。",
+    "alreadyVerified": "你的开发者邮箱已确认。正在加载你的应用…",
     "failed": "邮件未能发送，请等一分钟后重试。",
     "registrationPaused": "新开发者注册暂时暂停，因此无法发送确认邮件。请稍后再试。",
     "confirmDescription": "仅当你为当前登录账号申请过开发者邮件时，才确认。",

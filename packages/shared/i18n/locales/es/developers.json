@@ -157,6 +157,9 @@
     "emailNotVerified": "Verifica tu correo electrónico antes de registrar una app.",
     "registrationPaused": "El registro de apps nuevas está en pausa por ahora. Tus apps siguen funcionando y puedes seguir editándolas. Vuelve a intentarlo más tarde.",
     "registrationLimitReached": "Esta cuenta ha registrado {{apps}} apps en los últimos {{days}} días, que es el límite. Las apps eliminadas también cuentan, así que vuelve a intentarlo más tarde.",
+    "appNameReserved": "Este nombre de app se parece demasiado a un nombre que Boardsesh protege. Si tienes derecho a usarlo, escribe a {{email}}.",
+    "publisherNameReserved": "Este nombre de autor se parece demasiado a un nombre que Boardsesh protege. Si tienes derecho a usarlo, escribe a {{email}}.",
+    "appNotManaged": "Boardsesh gestiona la configuración de esta app, así que no se puede cambiar aquí. Escribe a {{email}}.",
     "generic": "Algo salió mal. Inténtalo de nuevo."
   },
   "signInAgain": {
@@ -223,6 +226,11 @@
     "send": "Enviar correo de confirmación",
     "sending": "Enviando…",
     "sent": "Revisa tu bandeja de entrada. El enlace caduca en 30 minutos.",
+    "sentHelp": "¿No llega el correo en unos minutos? Revisa la carpeta de spam y, si no está, escribe a {{email}}.",
+    "paused": "Los correos de confirmación están en pausa por ahora. Vuelve a intentarlo dentro de una hora.",
+    "inboxLimit": "Esta bandeja de entrada ya recibió los correos de confirmación de hoy. Escribe a {{email}} y confirmaremos tu dirección.",
+    "unavailable": "Los correos de confirmación no están disponibles ahora mismo. Vuelve a intentarlo más tarde o escribe a {{email}}.",
+    "alreadyVerified": "Tu correo de desarrollador está confirmado. Cargando tus aplicaciones…",
     "failed": "No se pudo enviar el correo. Espera un minuto y vuelve a intentarlo.",
     "registrationPaused": "El registro de nuevos desarrolladores está en pausa por ahora, así que no se puede enviar el correo de confirmación. Vuelve a intentarlo más tarde.",
     "confirmDescription": "Confirma solo si solicitaste este correo para la cuenta con la que has iniciado sesión.",

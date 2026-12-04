@@ -39,7 +39,7 @@ Pide el conjunto más pequeño que necesites. La pantalla de consentimiento mues
 ## Reglas que sorprenden a los desarrolladores [#rules]
 
 - Una app sin client secret, y toda app nativa, muestra la pantalla de consentimiento en cada autorización. prompt=none nunca devuelve un código; devuelve error=consent_required. Guarda el refresh token en lugar de autorizar de nuevo. Solo se recuerda una app web confidencial con redirección https.
-- Los redirect URI se comparan como cadenas exactas, hasta {REDIRECT_URIS_PER_APP} por app. Usa https, una dirección loopback (http://127.0.0.1 o http://[::1], se ignora el puerto) o un esquema privado que contenga un punto. http://localhost y los comodines se rechazan.
+- Los redirect URI se comparan como cadenas exactas, hasta {REDIRECT_URIS_PER_APP} por app. Usa https, una dirección loopback (http://127.0.0.1 o http://[::1], se ignora el puerto) o un esquema privado que contenga un punto y no tenga host, con una sola barra: com.example.app:/oauth/boardsesh. http://localhost y los comodines se rechazan.
 - Añadir o reemplazar un redirect URI hace que todos los escaladores que aprobaron tu app tengan que aprobarla otra vez. Quitar uno, o editar el nombre o los enlaces, no. Los tokens que ya tienes siguen funcionando hasta que se le vuelva a preguntar al escalador.
 - Añadir, reemplazar o quitar un redirect URI, rotar el client secret y borrar una app exigen cada uno haber iniciado sesión en los últimos {PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS / 60} minutos. Si tu inicio de sesión es más antiguo, la consola te pide iniciar sesión de nuevo.
 - Recibes un correo cuando cambian los redirect URI, se rota el secret, se borra una app o se registra una app nueva en tu cuenta.
