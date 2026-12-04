@@ -136,6 +136,14 @@ describe('moonBoardImportReducer', () => {
     ).toBe(requesting);
   });
 
+  it('starts over when the call in flight answers for an account that left', () => {
+    const unlinking = moonBoardImportReducer(INITIAL_MOONBOARD_IMPORT_STATE, { type: 'started', action: 'unlink' });
+    expect(moonBoardImportReducer(unlinking, { type: 'abandoned', action: 'link' })).toBe(unlinking);
+    expect(moonBoardImportReducer(unlinking, { type: 'abandoned', action: 'unlink' })).toEqual(
+      INITIAL_MOONBOARD_IMPORT_STATE,
+    );
+  });
+
   it('holds Connect for a minute after a wrong login, keeping the message until the climber edits after it', () => {
     let state = moonBoardImportReducer(INITIAL_MOONBOARD_IMPORT_STATE, { type: 'started', action: 'link' });
     state = moonBoardImportReducer(state, {

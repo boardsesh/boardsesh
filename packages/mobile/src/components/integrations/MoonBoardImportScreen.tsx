@@ -6,7 +6,7 @@ import { useAuth } from '../../providers/auth-provider';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
 import { useToast } from '../../providers/toast-provider';
-import { invalidateOwnDataAfterImport } from '../../lib/integrations/board-import-completion';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import {
   linkMoonBoardAccount,
   moonBoardImportFailureOf,
@@ -43,6 +43,17 @@ function closeScreen(): void {
  * and the password is cleared as soon as that request answers, right or wrong.
  * The calls are plain async functions rather than React Query mutations, so no
  * mutation cache keeps the variables.
+ *
+ * Those calls outlive the screen: a climber can close it mid-call, sign out and
+ * sign in as someone else before the answer lands, and `authenticatedFetch`
+ * hands back the old answer when the credentials it started with are gone.
+ * Each tap therefore captures the auth credential generation, and an answer that
+ * lands under another one is dropped: no cache write, no toast, no status
+ * refetch, and no follow-up request.
+ *
+ * Refreshing the logbook once the copy finishes is not this screen's job: the
+ * QueryClient watches the status cache for that (`moonboard-import-completion.ts`),
+ * so it happens with the screen closed too.
  */
 export function MoonBoardImportScreen() {
   const { t } = useTranslation('settings');
@@ -55,6 +66,7 @@ export function MoonBoardImportScreen() {
   const { showToast } = useToast();
   const statusQuery = useMoonBoardImportStatus({ enabled: enabled && isAuthenticated });
   const status = statusQuery.data;
+  const refetchStatus = statusQuery.refetch;
 
   const [state, dispatch] = useReducer(moonBoardImportReducer, INITIAL_MOONBOARD_IMPORT_STATE);
   const [username, setUsername] = useState('');
@@ -69,42 +81,48 @@ export function MoonBoardImportScreen() {
     return () => clearTimeout(timer);
   }, [state.retryAt]);
 
-  // The copy finishing while the climber watches: refresh what it fed.
-  const previousImportState = useRef(status?.import?.status);
-  useEffect(() => {
-    const next = status?.import?.status;
-    if (
-      next === 'complete' &&
-      previousImportState.current !== undefined &&
-      previousImportState.current !== 'complete'
-    ) {
-      invalidateOwnDataAfterImport(queryClient);
-    }
-    previousImportState.current = next;
-  }, [queryClient, status?.import?.status]);
-
+  /**
+   * One call, for the account that was signed in when the climber tapped
+   * (`generation`). True only when it succeeded for that account. A call that
+   * starts or answers under another account does nothing and returns false.
+   */
   const run = useCallback(
-    async (action: MoonBoardImportAction, call: () => Promise<MoonBoardImportStatus>): Promise<boolean> => {
+    async (
+      action: MoonBoardImportAction,
+      call: () => Promise<MoonBoardImportStatus>,
+      generation: number,
+    ): Promise<boolean> => {
       if (busyRef.current !== null) return false;
+      // Checked in the same tick as the call starts, so `authenticatedFetch`
+      // sends it with this generation's credentials or not at all.
+      if (!isAuthCredentialGenerationCurrent(generation)) return false;
       busyRef.current = action;
       dispatch({ type: 'started', action });
       try {
         const next = await call();
+        if (!isAuthCredentialGenerationCurrent(generation)) {
+          dispatch({ type: 'abandoned', action });
+          return false;
+        }
         queryClient.setQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY, next);
         dispatch({ type: 'succeeded', action });
         return true;
       } catch (error) {
+        if (!isAuthCredentialGenerationCurrent(generation)) {
+          dispatch({ type: 'abandoned', action });
+          return false;
+        }
         const failure: MoonBoardImportFailure = moonBoardImportFailureOf(error);
         dispatch({ type: 'failed', action, failure, now: Date.now() });
         // The server knows better than this screen what is linked, and whether
         // the import is open (a closed one turns the screen to "not switched on yet").
-        if (failure.kind === 'not-linked' || failure.kind === 'not-open') void statusQuery.refetch();
+        if (failure.kind === 'not-linked' || failure.kind === 'not-open') void refetchStatus();
         return false;
       } finally {
         busyRef.current = null;
       }
     },
-    [queryClient, statusQuery],
+    [queryClient, refetchStatus],
   );
 
   // Switched off, or signed out: say so instead of asking for a login the
@@ -125,17 +143,22 @@ export function MoonBoardImportScreen() {
     // The climber asked for this copy already and it stopped on the saved
     // login; entering it again is the go-ahead to try once more.
     const requestAfterLink = step === 'relink';
+    // One account for the link and the request that follows it: a request
+    // after a sign-in as someone else would ask for a copy they never asked for.
+    const generation = captureAuthCredentialGeneration();
     void (async () => {
-      const linked = await run('link', () => linkMoonBoardAccount(username, submittedPassword));
-      if (linked && requestAfterLink) await run('request', requestMoonBoardImport);
+      const linked = await run('link', () => linkMoonBoardAccount(username, submittedPassword), generation);
+      if (linked && requestAfterLink) await run('request', requestMoonBoardImport, generation);
     })();
   }, [password, run, state, step, username]);
 
   const handleRequest = useCallback(() => {
-    void run('request', requestMoonBoardImport);
+    void run('request', requestMoonBoardImport, captureAuthCredentialGeneration());
   }, [run]);
 
   const handleUnlink = useCallback(() => {
+    // Captured before the confirm: a yes given after an account switch unlinks nothing.
+    const generation = captureAuthCredentialGeneration();
     void (async () => {
       const confirmed = await confirm({
         title: t('aurora.moonboard.logbookImport.unlinkConfirm.title'),
@@ -145,7 +168,7 @@ export function MoonBoardImportScreen() {
         destructive: true,
       });
       if (!confirmed) return;
-      if (await run('unlink', unlinkMoonBoardAccount)) {
+      if (await run('unlink', unlinkMoonBoardAccount, generation)) {
         showToast(t('aurora.moonboard.logbookImport.unlinked'), 'success');
       }
     })();
@@ -161,8 +184,8 @@ export function MoonBoardImportScreen() {
   }, []);
 
   const handleRetryLoad = useCallback(() => {
-    void statusQuery.refetch();
-  }, [statusQuery]);
+    void refetchStatus();
+  }, [refetchStatus]);
 
   return (
     <MoonBoardImportView

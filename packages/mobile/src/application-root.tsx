@@ -113,6 +113,7 @@ import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
 import { MoonBoardImportInviteGate } from './components/integrations/MoonBoardImportInviteGate';
+import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
 import { WindowInsetPublisher } from './hooks/use-window-bottom-inset';
@@ -840,6 +841,10 @@ function RootLayout() {
                                                                           moonboard-logbook-import flag. Stands down on the QA
                                                                           and recovery prompts' routes, and they on its. */}
                                                                           <MoonBoardImportInviteGate />
+                                                                          {/* Polls a MoonBoard import that is under way with its
+                                                                          screen closed, so the logbook refreshes when it finishes.
+                                                                          Idle (nothing under way in the cache), it asks nothing. */}
+                                                                          <MoonBoardImportStatusPoller />
                                                                           {/* Tester-only diagnostic for the Android-16 edge-to-edge
                                                             touch-dead bug; a root sibling (stays tappable while the
                                                             <Stack> hit-region is frozen). No-op unless built with

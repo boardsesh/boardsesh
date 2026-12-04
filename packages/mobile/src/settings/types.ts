@@ -405,6 +405,22 @@ export type AppSettings = {
    * count as seen. Kept through sign-out, so signing back in does not ask again.
    */
   moonboardImportInviteSeenBy: string[];
+  /**
+   * The MoonBoard logbook import requests whose finished copy this install has
+   * already refreshed the logbook, playlists and favorites for, newest last and
+   * capped (`lib/moonboard-import/moonboard-import-completion.ts`). A request id
+   * is random per request and belongs to one account, so the record needs no
+   * account id and is kept through sign-out.
+   */
+  moonboardImportRefreshedRequestIds: string[];
+  /**
+   * The accounts whose MoonBoard logbook import was last seen under way on this
+   * install, newest last and capped (`lib/moonboard-import/moonboard-import-under-way.ts`).
+   * At launch or sign-in, only an account listed here reads the import status,
+   * so a copy still running after a relaunch is followed to the end. Account ids
+   * only; kept through sign-out.
+   */
+  moonboardImportUnderWayFor: string[];
 };
 
 export type SettingsKey = keyof AppSettings;
