@@ -260,9 +260,12 @@ export async function applyMoonBoardLogbook(
       for (const { row, canonical, candidate, tickUuid } of plan) {
         if (candidate) {
           // Preserve all user-authored fields while recording upstream provenance.
-          await connection`UPDATE boardsesh_ticks SET climb_uuid = ${canonical},
+          // The user filter repeats the candidate read's, so a claim can only ever
+          // touch this climber's own tick, whatever the uuid turns out to be.
+          const claim = await connection`UPDATE boardsesh_ticks SET climb_uuid = ${canonical},
             origin = CASE WHEN origin = 'native' THEN 'moonboard_import'::tick_origin ELSE origin END
-            WHERE uuid = ${tickUuid}`;
+            WHERE uuid = ${tickUuid} AND user_id = ${userId}`;
+          if (claim.count !== 1) throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
           claimed++;
           if (candidate.climb_uuid !== canonical) {
             changes.push({ boardType: 'moonboard', climbUuid: candidate.climb_uuid, angle: row.angle });
