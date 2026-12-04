@@ -603,3 +603,158 @@ dbTest('dry run and a failed completion roll lists back with the logbook', async
   });
   assert.deepEqual(await counts(), nothingWritten);
 });
+
+/** Everything an import can write for one climber, in a stable order. */
+const rowsOwnedBy = async (userId: string) => {
+  const plain = (rows: readonly Record<string, unknown>[]) => Array.from(rows, (row) => ({ ...row }));
+  return {
+    ticks: plain(
+      await sql!`SELECT uuid,climb_uuid,angle,status,attempt_count,comment,origin::text,climbed_at::text
+      FROM boardsesh_ticks WHERE user_id=${userId} ORDER BY uuid`,
+    ),
+    entries: plain(
+      await sql!`SELECT account_id,entry_id,tick_uuid FROM moonboard_logbook_entries
+      WHERE user_id=${userId} ORDER BY account_id,entry_id`,
+    ),
+    favourites: plain(
+      await sql!`SELECT climb_uuid,angle,board_name,updated_at::text FROM user_favorites
+      WHERE user_id=${userId} ORDER BY climb_uuid,angle`,
+    ),
+    playlists: plain(
+      await sql!`SELECT p.uuid,p.name,p.is_public,p.updated_at::text,o.role FROM playlists p
+      JOIN playlist_ownership o ON o.playlist_id=p.id WHERE o.user_id=${userId} ORDER BY p.uuid`,
+    ),
+    playlistClimbs: plain(
+      await sql!`SELECT p.uuid,pc.climb_uuid,pc.angle,pc.position FROM playlist_climbs pc
+      JOIN playlists p ON p.id=pc.playlist_id JOIN playlist_ownership o ON o.playlist_id=p.id
+      WHERE o.user_id=${userId} ORDER BY p.uuid,pc.position`,
+    ),
+    listReceipts: plain(
+      await sql!`SELECT account_id,list_id,playlist_uuid FROM moonboard_list_receipts
+      WHERE user_id=${userId} ORDER BY account_id,list_id`,
+    ),
+    itemReceipts: plain(
+      await sql!`SELECT account_id,list_item_id,list_id,climb_uuid,angle FROM moonboard_list_item_receipts
+      WHERE user_id=${userId} ORDER BY account_id,list_item_id`,
+    ),
+  };
+};
+/** One logbook, favourites and lists, identical source ids whoever's account it came from. */
+const sameSourceIds = {
+  logbook: [logbookRow(1), { ...logbookRow(2), itemId: 43 }],
+  lists: listsOf([
+    listRow(10, FAVOURITES, 42),
+    listRow(10, FAVOURITES, 44, { order: 1, setup: 23 }),
+    listRow(11, 'Projects', 43),
+    listRow(11, 'Projects', 45, { order: 1 }),
+    listRow(12, 'Someday', 0),
+  ]),
+};
+const importFor = (userId: string, accountId: string) =>
+  applyMoonBoardLogbook(sql!, userId, accountId, {
+    ...snapshot(sameSourceIds.logbook, sameSourceIds.lists),
+    accountId,
+  });
+/** A tick logged in Boardsesh that matches logbookRow(1): climb 42 at 40°, flashed on 2 January. */
+const nativeFlash = (userId: string, uuid: string) =>
+  sql!`INSERT INTO boardsesh_ticks(uuid,user_id,board_type,climb_uuid,angle,origin,status,attempt_count,comment,climbed_at)
+    VALUES (${uuid},${userId},'moonboard',${uuidOf(42)},40,'native','flash',1,'logged at the wall','2026-01-02 18:00:00')`;
+const listsCopied = { count: 5, favouritesAdded: 2, playlistsCreated: 2, playlistItemsAdded: 2, unmatched: 0 };
+const listsUnchanged = { count: 5, favouritesAdded: 0, playlistsCreated: 0, playlistItemsAdded: 0, unmatched: 0 };
+const shapeOf = (rows: Awaited<ReturnType<typeof rowsOwnedBy>>) =>
+  Object.fromEntries(Object.entries(rows).map(([name, list]) => [name, list.length]));
+const copiedShape = {
+  ticks: 2,
+  entries: 2,
+  favourites: 2,
+  playlists: 2,
+  playlistClimbs: 2,
+  listReceipts: 2,
+  itemReceipts: 4,
+};
+
+dbTest('two climbers with their own accounts and the same source ids each get only their own rows', async () => {
+  await sql!`INSERT INTO users VALUES ('second','Second Climber')`;
+  // The second climber already logged, at the wall, the very send the first climber's entry 1 describes.
+  await nativeFlash('second', 'second-native');
+  const secondBefore = await rowsOwnedBy('second');
+
+  assert.deepEqual(await importFor('user', 'account-a'), { count: 2, inserted: 2, claimed: 0, lists: listsCopied });
+  assert.deepEqual(await rowsOwnedBy('second'), secondBefore);
+  const first = await rowsOwnedBy('user');
+  assert.deepEqual(shapeOf(first), copiedShape);
+  assert.ok(first.ticks.every((tick) => tick.origin === 'moonboard_import'));
+
+  assert.deepEqual(await importFor('second', 'account-b'), {
+    count: 2,
+    inserted: 1,
+    claimed: 1,
+    lists: listsCopied,
+  });
+  assert.deepEqual(await rowsOwnedBy('user'), first);
+  const second = await rowsOwnedBy('second');
+  assert.deepEqual(shapeOf(second), copiedShape);
+  // Its own wall tick was the one claimed, edits kept; no tick of the first climber moved over.
+  assert.deepEqual(
+    second.ticks.find((tick) => tick.uuid === 'second-native'),
+    { ...secondBefore.ticks[0], origin: 'moonboard_import' },
+  );
+  const firstTicks = new Set(first.ticks.map((tick) => tick.uuid));
+  assert.ok(second.ticks.every((tick) => !firstTicks.has(tick.uuid)));
+  const firstPlaylists = new Set(first.playlists.map((playlist) => playlist.uuid));
+  assert.ok(second.playlists.every((playlist) => !firstPlaylists.has(playlist.uuid)));
+  assert.ok(second.entries.every((entry) => entry.account_id === 'account-b'));
+
+  // Running either import again changes nothing for anyone.
+  assert.deepEqual(await importFor('user', 'account-a'), { count: 2, inserted: 0, claimed: 0, lists: listsUnchanged });
+  assert.deepEqual(await importFor('second', 'account-b'), {
+    count: 2,
+    inserted: 0,
+    claimed: 0,
+    lists: listsUnchanged,
+  });
+  assert.deepEqual(await rowsOwnedBy('user'), first);
+  assert.deepEqual(await rowsOwnedBy('second'), second);
+});
+
+dbTest('one MoonBoard account linked by two climbers gives each an independent copy', async () => {
+  await sql!`INSERT INTO users VALUES ('second','Second Climber')`;
+  await nativeFlash('user', 'first-native');
+
+  assert.deepEqual(await importFor('user', 'shared'), { count: 2, inserted: 1, claimed: 1, lists: listsCopied });
+  const first = await rowsOwnedBy('user');
+  assert.deepEqual(shapeOf(first), copiedShape);
+
+  // The second climber's copy of the same account: its own ticks, hearts, playlists and receipts.
+  assert.deepEqual(await importFor('second', 'shared'), { count: 2, inserted: 2, claimed: 0, lists: listsCopied });
+  assert.deepEqual(await rowsOwnedBy('user'), first);
+  const second = await rowsOwnedBy('second');
+  assert.deepEqual(shapeOf(second), copiedShape);
+  const firstTicks = new Set(first.ticks.map((tick) => tick.uuid));
+  assert.ok(second.ticks.every((tick) => !firstTicks.has(tick.uuid)));
+  const firstPlaylists = new Set(first.playlists.map((playlist) => playlist.uuid));
+  assert.ok(second.playlists.every((playlist) => !firstPlaylists.has(playlist.uuid)));
+
+  // The first climber prunes their copy; the second climber's next run neither restores nor touches it.
+  await sql!`DELETE FROM boardsesh_ticks WHERE uuid=${first.ticks.find((tick) => tick.uuid !== 'first-native')!.uuid as string}`;
+  await sql!`DELETE FROM playlists WHERE uuid=${first.playlists[0].uuid as string}`;
+  const pruned = await rowsOwnedBy('user');
+  assert.deepEqual(await importFor('second', 'shared'), { count: 2, inserted: 0, claimed: 0, lists: listsUnchanged });
+  assert.deepEqual(await rowsOwnedBy('user'), pruned);
+  assert.deepEqual(await rowsOwnedBy('second'), second);
+});
+
+dbTest('a claim that changes no row of this climber needs attention and writes nothing', async () => {
+  await nativeFlash('user', 'first-native');
+  const before = await counts();
+  // Stand in for a tick that is no longer this climber's by the time it is claimed.
+  await sql!.unsafe(`CREATE FUNCTION skip_tick_update() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END';
+    CREATE TRIGGER skip_tick_update BEFORE UPDATE ON boardsesh_ticks FOR EACH ROW EXECUTE FUNCTION skip_tick_update()`);
+  try {
+    await assert.rejects(apply(undefined, [logbookRow(1)]), MoonBoardLogbookNeedsAttention);
+  } finally {
+    await sql!.unsafe('DROP TRIGGER skip_tick_update ON boardsesh_ticks; DROP FUNCTION skip_tick_update()');
+  }
+  assert.deepEqual(await counts(), before);
+  assert.equal((await rowsOwnedBy('user')).ticks[0].origin, 'native');
+});
