@@ -4,9 +4,9 @@ Bearer-authenticated routes under `/api/moonboard-migration` use the authenticat
 
 | Route | Body | Result |
 | --- | --- | --- |
-| `POST /account` | `{ "username": "…", "password": "…" }` | Verify the provider identity and encrypt/store credentials; no import is requested. |
+| `POST /account` | `{ "username": "…", "password": "…" }` | Verify the provider identity and encrypt/store credentials; no import is requested. An account whose import is already complete is linked without storing them. |
 | `DELETE /account` | `{}` or empty | Cancel unfinished requests and remove credentials and mapping. |
-| `POST /request` | `{}` or empty | Explicitly authorize one import of the currently linked account's logbook, favourites and lists. |
+| `POST /request` | `{}` or empty | Explicitly authorize one import of the currently linked account's logbook, favourites and lists. A complete import is returned as it is. |
 | `GET /status` | empty | Link state and request ID, state, requested/completed timestamps and an attention `reason` only. |
 | `POST /cancel` | `{}` or empty | Cancel unfinished requests and revoke worker leases. |
 
@@ -29,6 +29,20 @@ MoonBoard credentials have their own encryption key, `MOONBOARD_CREDENTIALS_SECR
 Linking or replacing credentials rotates `linked_at` and cancels unfinished consent. Only `/request` creates a job. Concurrent/repeated pending, running, or retryable requests return the same request ID; requesting after cancellation or attention creates a new ID. A completed `(member, verified MoonBoard account)` cannot be restarted, including after unlinking, account switching, or relinking. Completion and source receipts are retained when credentials are removed.
 
 Admission serializes per member, then locks mapping, credential, and job rows in that order. The worker uses the same mapping/credential order at commit. Both use `md5(encrypted_username || ':' || encrypted_password || ':' || linked_at::text)` for the credential generation. Cancellation clears owner/lease and changes state, so a stale worker's request/owner/generation/state fence fails. Status never returns stored credentials, raw worker errors, source records, account identifiers, or logbook, favourite or list contents.
+
+## After the import: the login is deleted
+
+The stored MoonBoard login exists for one import. As soon as that import is complete, Boardsesh deletes it. The link and the import record stay.
+
+- The import worker marks the job `complete`. A trigger on `moonboard_import_jobs` (migration `moonboard_forget_login_after_import`) then deletes the climber's `moonboard` row in `aurora_credentials`, in the same transaction, whoever wrote the update. The function is `SECURITY DEFINER` with `search_path` and `DateStyle` pinned, so a login with no DELETE on `aurora_credentials` still sets it off.
+- It deletes only while the climber's mapping still names the job's account, and only the login the job was requested with (its `credential_version` generation). A login saved after the request, for another account or the same one, stays.
+- Kept: the mapping in `user_board_mappings`, the job, and every logbook and list receipt. `GET /status` then answers `{ "linked": false, "import": { "status": "complete", … } }`.
+- Only a change to `complete` deletes anything. `retryable`, `needs-attention`, `cancelled` and the other states leave the login in place, so the climber can still retry or relink.
+- A complete import is never requested again, so a stored login for it has no use. `POST /account` for that account links it without storing the login, and `POST /request` returns the finished import with or without one.
+- The migration also deleted the logins already stored for accounts whose import was complete when it ran. That backfill checks the account only: a complete job is final, so a login saved for it later is unused too.
+- Locks: the trigger takes the mapping row `FOR SHARE`, then the credential row, the order admission uses. The import worker already holds both rows `FOR SHARE` in that order before it updates the job, so a completion cannot deadlock with a link, cancel or request. Only a writer that completes a job without taking those locks first (manual SQL) can; Postgres then aborts one side and either outcome is consistent.
+- One window while the migration runs: an admission call for a climber whose import is already complete can deadlock with the backfill, which deletes that climber's credential while the new trigger's creation holds writes to `moonboard_import_jobs`. If Postgres aborts the migration, rerun it.
+- The web database role may read `moonboard_import_jobs` but never write it (`NAMED_IDENTITY_TABLES` in `packages/db/src/auth-web-acl.ts`), because the trigger deletes from `aurora_credentials` as its owner.
 
 ## Favourites and lists
 
@@ -71,6 +85,7 @@ The app reads the same key per climber (`useMoonBoardLogbookImportEnabled`). Wit
 - **Closed.** While `importOpen` is not `true`, the screen says "not switched on yet" in place of the login form or the Copy button. An import already under way, or done, still shows, and a linked climber can still unlink.
 - **Sign in again.** When the latest import is `needs-attention` with `import.reason` `credentials_rejected` or `credential_unreadable`, the screen says "MoonBoard didn't accept your saved password. Enter it again to copy your climbs." over the login form. Both reasons get the same words. A successful link is followed by `POST /request`, since the climber asked for this copy already; a wrong login asks for nothing. A `needs-attention` import without a reason keeps the plain "try again".
 - **Errors.** 422 → "MoonBoard didn't accept that… try again in a minute", with Connect off for 60 s, the backend's one login check per member per minute, so a quick retype is not answered "Too many tries"; 429 and the MoonBoard-unreachable 503 → wait the `Retry-After` minutes, with Connect off until then; `moonboard_import_closed`, the missing-key 503 ("MoonBoard account linking is not available yet") or 404 → "not switched on yet", and the screen reads the status again; 409 → "connect first"; 401 → "sign in again"; anything else → "try again". A server message is never shown.
-- **Connected apps.** Once `importOpen` is `true`, the MoonBoard card shows a status pill and one button into the same screen ("Bring it all over", "Copy everything over", "See progress", "Manage link") in place of "Request your data". Until then "Request your data" stays; a climber who already linked or asked also gets the button, so they can see or remove their link. The CSV import stays.
+- **Done.** A complete import shows as done ("Your MoonBoard climbs are in") whatever `linked` says, because the server deletes the login when the import finishes. The screen never asks for the password again for that import; Unlink still removes the link. It says the password was deleted only when `linked` is false. While `linked` is still true (a backend without the cleanup yet, or a login saved after the request) it keeps the line saying the login is no longer needed and can be unlinked.
+- **Connected apps.** Once `importOpen` is `true`, the MoonBoard card shows a status pill and one button into the same screen ("Bring it all over", "Copy everything over", "See progress", "Manage link") in place of "Request your data". A complete import reads "Copied" with "Manage link", linked or not. Until then "Request your data" stays; a climber who already linked or asked also gets the button, so they can see or remove their link. The CSV import stays.
 
 Synthetic database tests accept only local `*_test` PostgreSQL databases with no URL overrides and isolate their tables in a unique temporary schema. No production migration or deployment is required to review this code.

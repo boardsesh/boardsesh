@@ -51,6 +51,9 @@ export function moonBoardImportStepFor(
   loadFailed: boolean,
 ): MoonBoardImportStep {
   if (status === undefined) return loadFailed ? 'load-failed' : 'loading';
+  // A finished copy is done for good. The server deletes the saved login when
+  // it finishes, so `linked` reads false from then on: never ask for it again.
+  if (status.import?.status === 'complete') return 'done';
   // The steps that end in a link or a request need the backend open.
   if (moonBoardImportNeedsRelink(status)) return status.importOpen ? 'relink' : 'closed';
   if (!status.linked) return status.importOpen ? 'connect' : 'closed';
@@ -63,8 +66,6 @@ export function moonBoardImportStepFor(
     case 'running':
     case 'retryable':
       return 'in-progress';
-    case 'complete':
-      return 'done';
   }
 }
 
@@ -79,6 +80,16 @@ export function moonBoardImportProgressFor(status: MoonBoardImportStatus | undef
     default:
       return null;
   }
+}
+
+/**
+ * What the done step says about the MoonBoard login. The server deletes it when
+ * the copy finishes and then reports `linked: false`. While `linked` is still
+ * true (a backend without the cleanup yet, or a login saved after the request)
+ * the login is stored, so the screen says it can be unlinked instead.
+ */
+export function moonBoardImportDoneLogin(linked: boolean): 'deleted' | 'unlink' {
+  return linked ? 'unlink' : 'deleted';
 }
 
 /** The last try stopped before it finished, so the ready step says to try again. */
@@ -207,15 +218,14 @@ export function moonBoardLogbookImportEntryCopy(
   status: MoonBoardImportStatus | undefined,
 ): MoonBoardLogbookImportEntryCopy {
   const state = status?.import?.status;
-  const copied = state === 'complete' ? ({ key: 'copied', tone: 'positive' } as const) : null;
-  if (!status?.linked) return { pill: copied, button: 'start' };
+  // Done, with or without a saved login: the server deletes it once the copy finishes.
+  if (state === 'complete') return { pill: { key: 'copied', tone: 'positive' }, button: 'manage' };
+  if (!status?.linked) return { pill: null, button: 'start' };
   switch (state) {
     case 'pending':
     case 'running':
     case 'retryable':
       return { pill: { key: 'copying', tone: 'neutral' }, button: 'progress' };
-    case 'complete':
-      return { pill: copied, button: 'manage' };
     case 'needs-attention':
       return { pill: { key: 'stopped', tone: 'warning' }, button: 'request' };
     default:

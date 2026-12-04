@@ -404,7 +404,7 @@
         "title": "Récupérez votre carnet, vos favoris et vos listes MoonBoard",
         "intro": "Vos croix, cotations et notes arrivent dans votre carnet Boardsesh. Vos favoris restent des favoris, et vos listes deviennent des playlists.",
         "points": {
-          "login": "Connectez-vous avec vos identifiants MoonBoard pour que nous copiions votre carnet, vos favoris et vos listes. Nous les gardons chiffrés et ne nous en servons pour rien d'autre.",
+          "login": "Connectez-vous avec vos identifiants MoonBoard pour que nous copiions votre carnet, vos favoris et vos listes. Nous les gardons chiffrés, ne nous en servons pour rien d'autre et supprimons votre mot de passe dès que tout est copié.",
           "once": "Nous copions tout une seule fois. Cela peut prendre un moment, et tout apparaît dans Boardsesh une fois la copie terminée.",
           "unlink": "Déliez à tout moment dans Paramètres › Applications connectées. Ce qui est déjà copié reste."
         },
@@ -442,6 +442,7 @@
         "done": {
           "title": "Vos blocs MoonBoard sont arrivés",
           "body": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous n'avons plus besoin de vos identifiants MoonBoard : vous pouvez les délier.",
+          "loginDeleted": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous avons supprimé votre mot de passe MoonBoard.",
           "close": "Terminé"
         },
         "unlink": "Délier MoonBoard",

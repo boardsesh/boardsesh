@@ -46,14 +46,13 @@ describe('moonBoardLogbookImportEntryCopy', () => {
     }
   });
 
-  it('marks a finished copy, linked or not', () => {
-    expect(moonBoardLogbookImportEntryCopy(status(true, 'complete'))).toEqual({
-      pill: { key: 'copied', tone: 'positive' },
-      button: 'manage',
-    });
-    expect(moonBoardLogbookImportEntryCopy(status(false, 'complete'))).toEqual({
-      pill: { key: 'copied', tone: 'positive' },
-      button: 'start',
-    });
+  it('marks a finished copy and opens the link, whether or not the login is still saved', () => {
+    // The server deletes the saved login once the copy finishes, so `linked` reads false then.
+    for (const linked of [true, false]) {
+      expect(moonBoardLogbookImportEntryCopy(status(linked, 'complete'))).toEqual({
+        pill: { key: 'copied', tone: 'positive' },
+        button: 'manage',
+      });
+    }
   });
 });

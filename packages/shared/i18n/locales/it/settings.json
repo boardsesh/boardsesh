@@ -372,7 +372,7 @@
         "title": "Porta qui diario, preferiti e liste di MoonBoard",
         "intro": "Le tue ripetizioni, i gradi e le note arrivano nel tuo diario Boardsesh. I preferiti restano preferiti e le liste diventano playlist.",
         "points": {
-          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare diario, preferiti e liste. Le conserviamo cifrate e non le usiamo per nient'altro.",
+          "login": "Accedi con le tue credenziali MoonBoard così possiamo copiare diario, preferiti e liste. Le conserviamo cifrate, non le usiamo per nient'altro e cancelliamo la tua password appena è tutto copiato.",
           "once": "Copiamo tutto una volta sola. Può volerci un po', e tutto compare in Boardsesh quando abbiamo finito.",
           "unlink": "Scollega quando vuoi in Impostazioni › App collegate. Quello che è già copiato resta."
         },
@@ -410,6 +410,7 @@
         "done": {
           "title": "I tuoi blocchi MoonBoard sono arrivati",
           "body": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Non ci servono più le tue credenziali MoonBoard, quindi puoi scollegarle.",
+          "loginDeleted": "Il tuo diario e i preferiti sono in Boardsesh, e le liste ora sono playlist. Abbiamo cancellato la tua password MoonBoard.",
           "close": "Fine"
         },
         "unlink": "Scollega MoonBoard",

@@ -503,6 +503,55 @@ dbTest('re-runs never duplicate, and what the climber removed stays removed', as
   );
 });
 
+dbTest(
+  'importing the same logbook, favourites and lists twice adds nothing; one more entry adds one tick',
+  async () => {
+    const logbook = [logbookRow(1), { ...logbookRow(2), itemId: 43 }];
+    const lists = listsOf([
+      listRow(10, FAVOURITES, 42),
+      listRow(10, FAVOURITES, 44, { order: 1, setup: 23 }),
+      listRow(11, 'Projects', 43),
+      listRow(11, 'Projects', 45, { order: 1 }),
+      listRow(12, 'Someday', 0),
+    ]);
+    assert.deepEqual(await apply(lists, logbook), {
+      count: 2,
+      inserted: 2,
+      claimed: 0,
+      lists: { count: 5, favouritesAdded: 2, playlistsCreated: 2, playlistItemsAdded: 2, unmatched: 0 },
+    });
+    const settled = await counts();
+    assert.deepEqual(settled, {
+      ...nothingWritten,
+      ticks: 2,
+      entries: 2,
+      favourites: 2,
+      playlists: 2,
+      owners: 2,
+      playlist_climbs: 2,
+      list_receipts: 2,
+      item_receipts: 4,
+    });
+
+    assert.deepEqual(await apply(lists, logbook), {
+      count: 2,
+      inserted: 0,
+      claimed: 0,
+      lists: { count: 5, favouritesAdded: 0, playlistsCreated: 0, playlistItemsAdded: 0, unmatched: 0 },
+    });
+    assert.deepEqual(await counts(), settled);
+
+    // A later snapshot with one more logbook entry, on the same climb and day as an imported one.
+    assert.deepEqual(await apply(lists, [...logbook, logbookRow(3)]), {
+      count: 3,
+      inserted: 1,
+      claimed: 0,
+      lists: { count: 5, favouritesAdded: 0, playlistsCreated: 0, playlistItemsAdded: 0, unmatched: 0 },
+    });
+    assert.deepEqual(await counts(), { ...settled, ticks: 3, entries: 3 });
+  },
+);
+
 dbTest('a favourite already saved under an alias uuid is not added again', async () => {
   await sql!`INSERT INTO board_climb_aliases VALUES ('moonboard','legacy-uuid',${uuidOf(42)})`;
   await sql!`INSERT INTO user_favorites(user_id,board_name,climb_uuid,angle) VALUES ('user','moonboard','legacy-uuid',40)`;

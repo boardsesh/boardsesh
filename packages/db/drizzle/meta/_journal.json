@@ -2507,6 +2507,13 @@
       "when": 1796283375519,
       "tag": "0357_moonboard_list_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1796340710441,
+      "tag": "0358_moonboard_forget_login_after_import",
+      "breakpoints": true
     }
   ]
 }

@@ -175,6 +175,17 @@ describe('identity table coverage of packages/db/src/schema/auth', () => {
     for (const name of ['aurora_credentials', 'user_board_mappings'])
       expect(protectedIdentityTable(name), name).toBe(true);
   });
+  it('keeps the web off the MoonBoard import jobs, whose completion trigger deletes credentials', () => {
+    expect(protectedIdentityTable('moonboard_import_jobs')).toBe(true);
+    const plan = fencePlan({
+      schemas: ['public'],
+      owners: ['boardsesh_owner'],
+      routines: [],
+      relations: [{ schema: 'public', name: 'moonboard_import_jobs', kind: 'r', columns: ['user_id', 'status'] }],
+    });
+    expect(plan.sql).toContain('GRANT SELECT ON TABLE "public"."moonboard_import_jobs" TO "boardsesh_web";');
+    expect(plan.sql).not.toContain('GRANT INSERT, UPDATE, DELETE ON TABLE "public"."moonboard_import_jobs"');
+  });
 });
 
 describe('authority operator safety', () => {

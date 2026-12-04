@@ -209,6 +209,19 @@ describe('MoonBoardImportScreen', () => {
     expect(api.fetchStatus).not.toHaveBeenCalled();
   });
 
+  it('shows a finished copy as done, without the login form, once the server has deleted the login', async () => {
+    api.fetchStatus.mockResolvedValue({
+      linked: false,
+      importOpen: true,
+      import: { ...queued.import, status: 'complete', completedAt: '2026-12-01T11:00:00.000Z' },
+    });
+    renderScreen();
+    await waitFor(() => expect(props().step).toBe('done'));
+    expect(props().linked).toBe(false);
+    expect(api.link).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalled();
+  });
+
   it('unlinks only after the climber confirms', async () => {
     api.fetchStatus.mockResolvedValue(linked);
     confirmMock.mockResolvedValueOnce(false);

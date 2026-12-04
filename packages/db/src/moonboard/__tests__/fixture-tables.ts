@@ -79,7 +79,11 @@ export async function createStrictTable(sql: postgres.Sql, table: PgTable): Prom
   }
 }
 
-/** Run a generated migration in the synthetic schema, its user FK pointed at that schema's users. */
+/**
+ * Run a generated migration in the synthetic schema: its user FK, and every
+ * `public.`-qualified name a hand-written migration uses, point at that schema.
+ * Found by tag suffix, so a renumber never breaks a test.
+ */
 export async function applyGeneratedMigration(sql: postgres.Sql, schema: string, tagSuffix: string): Promise<void> {
   const journal = JSON.parse(
     await readFile(new URL('../../../drizzle/meta/_journal.json', import.meta.url), 'utf8'),
@@ -89,5 +93,7 @@ export async function applyGeneratedMigration(sql: postgres.Sql, schema: string,
   const tag = journal.entries.find((entry) => entry.tag.endsWith(tagSuffix))?.tag;
   if (!tag) throw new Error(`No generated migration ends with ${tagSuffix}`);
   const migration = await readFile(new URL(`../../../drizzle/${tag}.sql`, import.meta.url), 'utf8');
-  await sql.unsafe(migration.replaceAll('"public"."users"', `"${schema}"."users"`));
+  await sql.unsafe(
+    migration.replaceAll('"public"."users"', `"${schema}"."users"`).replace(/\bpublic\./g, `"${schema}".`),
+  );
 }

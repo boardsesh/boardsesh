@@ -52,7 +52,8 @@ const stories: StoryModule = {
     ready: story('Connected, ready to copy', { step: 'ready', source: 'settings' }),
     queued: story('Copy requested', { step: 'in-progress', progress: 'queued' }),
     copying: story('Copying', { step: 'in-progress', progress: 'copying', source: 'settings' }),
-    done: story('Copied', { step: 'done', source: 'settings' }),
+    done: story('Copied, password deleted', { step: 'done', source: 'settings' }),
+    doneLinked: story('Copied, login still saved', { step: 'done', source: 'settings', linked: true }),
     loadFailed: story('Status not readable', { step: 'load-failed', failure: { kind: 'network' } }),
   },
 };
