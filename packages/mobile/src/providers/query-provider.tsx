@@ -5,6 +5,7 @@ import { reportHandledError } from '../lib/error-reporting';
 import { startConnectivityStore } from '../lib/connectivity/start-connectivity';
 import { shouldRetryQuery } from '../lib/graphql/query-retry';
 import { watchBoardImportCompletion } from '../lib/integrations/board-import-completion';
+import { watchMoonBoardImportCompletion } from '../lib/moonboard-import/moonboard-import-completion';
 import { climbProgressCacheScopeFor } from '../lib/climb-progress-cache-owner';
 import { bindOfflineUserReadRecovery } from '../lib/graphql/offline-user-read-recovery';
 // React Query keys `refetchOnReconnect` / `refetchOnWindowFocus` off a browser's
@@ -114,8 +115,10 @@ export function createQueryClient(): QueryClient {
     },
   });
   climbProgressCacheScopeFor(queryClient);
-  // The client lives as long as the app, so the unsubscribe is never needed here.
+  // The client lives as long as the app, so the unsubscribes are never needed here.
   watchBoardImportCompletion(queryClient);
+  // The MoonBoard import can finish with no screen open; see the module for the once-per-request rule.
+  watchMoonBoardImportCompletion(queryClient);
   return queryClient;
 }
 

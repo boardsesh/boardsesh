@@ -112,6 +112,11 @@ export type MoonBoardImportEvent =
   | { type: 'started'; action: MoonBoardImportAction }
   | { type: 'succeeded'; action: MoonBoardImportAction }
   | { type: 'failed'; action: MoonBoardImportAction; failure: MoonBoardImportFailure; now: number }
+  /**
+   * The call answered after the signed-in account changed. Its answer belongs
+   * to the account that left, so it is dropped and the screen starts over.
+   */
+  | { type: 'abandoned'; action: MoonBoardImportAction }
   /** The climber typed in the login form. */
   | { type: 'edited' }
   /** The wait a rate limit asked for has passed. */
@@ -142,6 +147,7 @@ export function moonBoardImportReducer(
       if (state.busy !== null) return state;
       return { ...state, busy: event.action, failure: null };
     case 'succeeded':
+    case 'abandoned':
       if (state.busy !== event.action) return state;
       return INITIAL_MOONBOARD_IMPORT_STATE;
     case 'failed': {

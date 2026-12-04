@@ -15,6 +15,8 @@ const ctrl = vi.hoisted(() => ({ enabled: true, authenticated: true }));
 const confirmMock = vi.hoisted(() => vi.fn());
 const showToastMock = vi.hoisted(() => vi.fn());
 const routerMock = vi.hoisted(() => ({ back: vi.fn(), replace: vi.fn(), canGoBack: vi.fn(() => true) }));
+// The auth credential generation: a sign-out and a sign-in each move it on.
+const auth = vi.hoisted(() => ({ generation: 1 }));
 
 vi.mock('../MoonBoardImportView', () => ({
   MoonBoardImportView: (props: MoonBoardImportViewProps) => {
@@ -42,10 +44,14 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => confirmMock }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: showToastMock }) }));
-vi.mock('../../../lib/integrations/board-import-completion', () => ({ invalidateOwnDataAfterImport: vi.fn() }));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => auth.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === auth.generation,
+}));
 
 const { MoonBoardImportError } = await import('../../../lib/moonboard-import/moonboard-import-api');
 const { MoonBoardImportScreen } = await import('../MoonBoardImportScreen');
+const { MOONBOARD_IMPORT_STATUS_QUERY_KEY } = await import('../../../lib/moonboard-import/moonboard-import-query-keys');
 
 const FAKE_PASSWORD = 'fake-password-for-tests';
 const unlinked = { linked: false, importOpen: true, import: null };
@@ -74,11 +80,38 @@ function props(): MoonBoardImportViewProps {
 
 function renderScreen() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <MoonBoardImportScreen />
     </QueryClientProvider>,
   );
+  return { ...rendered, queryClient };
+}
+
+/** A call that answers only when the test says so. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (error: unknown) => void = () => undefined;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Close the screen, sign out (the cache is cleared) and sign in as someone else, whose status is `next`. */
+function closeAndSwitchAccount(rendered: ReturnType<typeof renderScreen>, next: unknown): void {
+  rendered.unmount();
+  auth.generation += 1;
+  rendered.queryClient.clear();
+  auth.generation += 1;
+  rendered.queryClient.setQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY, next);
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 async function typeLogin() {
@@ -88,6 +121,7 @@ async function typeLogin() {
 
 beforeEach(() => {
   view.props = null;
+  auth.generation = 1;
   ctrl.enabled = true;
   ctrl.authenticated = true;
   api.fetchStatus.mockReset().mockResolvedValue(unlinked);
@@ -247,5 +281,111 @@ describe('MoonBoardImportScreen', () => {
     expect(props().failure).toEqual({ kind: 'network' });
     await act(async () => props().onRetryLoad());
     await waitFor(() => expect(props().step).toBe('connect'));
+  });
+
+  describe('when the signed-in account changes before a call answers', () => {
+    const nextAccount = { linked: false, importOpen: true, import: null };
+    const relinked = { ...linked, import: { ...rejectedLogin.import, status: 'cancelled', reason: null } };
+
+    it('drops an old relink answer: the new cache stays as it is and no copy is asked for', async () => {
+      api.fetchStatus.mockResolvedValue(rejectedLogin);
+      const pendingLink = deferred<typeof relinked>();
+      api.link.mockReturnValue(pendingLink.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('relink'));
+      await typeLogin();
+      await act(async () => props().onConnect());
+      expect(api.link).toHaveBeenCalledTimes(1);
+
+      closeAndSwitchAccount(rendered, nextAccount);
+      pendingLink.resolve(relinked);
+      await settle();
+
+      expect(rendered.queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toEqual(nextAccount);
+      expect(api.request).not.toHaveBeenCalled();
+    });
+
+    it('still asks for the copy when the same climber closed the screen mid-relink', async () => {
+      api.fetchStatus.mockResolvedValue(rejectedLogin);
+      const pendingLink = deferred<typeof relinked>();
+      api.link.mockReturnValue(pendingLink.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('relink'));
+      await typeLogin();
+      await act(async () => props().onConnect());
+
+      rendered.unmount();
+      pendingLink.resolve(relinked);
+      await settle();
+
+      expect(api.request).toHaveBeenCalledTimes(1);
+      expect(rendered.queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toEqual(queued);
+    });
+
+    it('drops an old failure without reading the status for the new account', async () => {
+      const pendingLink = deferred<typeof linked>();
+      api.link.mockReturnValue(pendingLink.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('connect'));
+      await typeLogin();
+      await act(async () => props().onConnect());
+      const statusReads = api.fetchStatus.mock.calls.length;
+
+      closeAndSwitchAccount(rendered, nextAccount);
+      pendingLink.reject(new MoonBoardImportError({ kind: 'not-open' }));
+      await settle();
+
+      expect(api.fetchStatus).toHaveBeenCalledTimes(statusReads);
+      expect(rendered.queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toEqual(nextAccount);
+    });
+
+    it('drops an old copy request answer', async () => {
+      api.fetchStatus.mockResolvedValue(linked);
+      const pendingRequest = deferred<typeof queued>();
+      api.request.mockReturnValue(pendingRequest.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('ready'));
+      await act(async () => props().onRequest());
+      expect(api.request).toHaveBeenCalledTimes(1);
+
+      closeAndSwitchAccount(rendered, nextAccount);
+      pendingRequest.resolve(queued);
+      await settle();
+
+      expect(rendered.queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toEqual(nextAccount);
+    });
+
+    it('drops an old unlink answer without saying it unlinked', async () => {
+      api.fetchStatus.mockResolvedValue(linked);
+      const pendingUnlink = deferred<typeof unlinked>();
+      api.unlink.mockReturnValue(pendingUnlink.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('ready'));
+      await act(async () => props().onUnlink());
+      expect(api.unlink).toHaveBeenCalledTimes(1);
+
+      const nextLinked = { ...linked, import: queued.import };
+      closeAndSwitchAccount(rendered, nextLinked);
+      pendingUnlink.resolve(unlinked);
+      await settle();
+
+      expect(rendered.queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toEqual(nextLinked);
+      expect(showToastMock).not.toHaveBeenCalled();
+    });
+
+    it('unlinks nothing when the confirm is answered after the account changed', async () => {
+      api.fetchStatus.mockResolvedValue(linked);
+      const pendingConfirm = deferred<boolean>();
+      confirmMock.mockReturnValue(pendingConfirm.promise);
+      const rendered = renderScreen();
+      await waitFor(() => expect(props().step).toBe('ready'));
+      await act(async () => props().onUnlink());
+
+      closeAndSwitchAccount(rendered, linked);
+      pendingConfirm.resolve(true);
+      await settle();
+
+      expect(api.unlink).not.toHaveBeenCalled();
+    });
   });
 });

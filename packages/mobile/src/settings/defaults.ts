@@ -65,4 +65,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   supportCardV1: null,
   locationAskSnoozedUntil: null,
   moonboardImportInviteSeenBy: [],
+  moonboardImportRefreshedRequestIds: [],
 };

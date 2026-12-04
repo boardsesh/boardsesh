@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchMoonBoardImportStatus, type MoonBoardImportStatus } from './moonboard-import-api';
+import { MOONBOARD_IMPORT_STATUS_QUERY_KEY } from './moonboard-import-query-keys';
 
-/** One cache entry for the invite, the screen and the MoonBoard card, so each sees the others' answers. */
-export const MOONBOARD_IMPORT_STATUS_QUERY_KEY = ['moonboardImportStatus'] as const;
+export { MOONBOARD_IMPORT_STATUS_QUERY_KEY };
 
 const STATUS_STALE_MS = 30_000;
 /** While an import runs and someone is looking, ask again this often. */
