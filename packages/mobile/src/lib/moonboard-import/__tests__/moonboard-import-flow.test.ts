@@ -6,6 +6,7 @@ import {
   moonBoardImportLastTryStopped,
   moonBoardImportProgressFor,
   moonBoardCardMode,
+  moonBoardImportDoneLogin,
   moonBoardImportNeedsRelink,
   moonBoardImportReducer,
   moonBoardImportStepFor,
@@ -90,6 +91,14 @@ describe('moonBoardImportStepFor', () => {
 
   it('keeps showing the last good status through a failed refetch', () => {
     expect(moonBoardImportStepFor(linkedWith('running'), true)).toBe('in-progress');
+  });
+});
+
+describe('moonBoardImportDoneLogin', () => {
+  it('says the password was deleted only once the server reports the login gone', () => {
+    expect(moonBoardImportDoneLogin(false)).toBe('deleted');
+    // A backend without the cleanup yet, or a login saved after the request: still stored.
+    expect(moonBoardImportDoneLogin(true)).toBe('unlink');
   });
 });
 

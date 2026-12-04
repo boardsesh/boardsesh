@@ -409,7 +409,8 @@
         },
         "done": {
           "title": "Your MoonBoard climbs are in",
-          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
+          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
+          "loginDeleted": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
           "close": "Done"
         },
         "unlink": "Unlink MoonBoard",

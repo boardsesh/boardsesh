@@ -15,6 +15,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import type { MoonBoardImportFailure } from '../../lib/moonboard-import/moonboard-import-api';
 import {
+  moonBoardImportDoneLogin,
   retryMinutesFor,
   type MoonBoardImportAction,
   type MoonBoardImportProgress,
@@ -393,7 +394,9 @@ export function MoonBoardImportView({
               {t('aurora.moonboard.logbookImport.done.title')}
             </Text>
             <Text variant="body" color={systemColors.secondaryLabel}>
-              {t('aurora.moonboard.logbookImport.done.body')}
+              {moonBoardImportDoneLogin(linked) === 'deleted'
+                ? t('aurora.moonboard.logbookImport.done.loginDeleted')
+                : t('aurora.moonboard.logbookImport.done.body')}
             </Text>
             <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="moonboard-import" />
             <Button

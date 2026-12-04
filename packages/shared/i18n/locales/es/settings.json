@@ -441,7 +441,8 @@
         },
         "done": {
           "title": "Tus bloques de MoonBoard ya están aquí",
-          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
+          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
           "close": "Listo"
         },
         "unlink": "Desvincular MoonBoard",

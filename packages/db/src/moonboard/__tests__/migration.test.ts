@@ -131,3 +131,58 @@ void test(
     }
   },
 );
+
+void test(
+  'owned by a non-superuser table owner, the trigger still forgets the login for a role with no DELETE',
+  { skip: !url },
+  async () => {
+    const sql = postgres(url!, { max: 1, onnotice: () => {} });
+    const suffix = randomUUID().replaceAll('-', '');
+    const schema = `moonboard_owner_${suffix}`;
+    const owner = `moonboard_owner_${suffix}`;
+    const worker = `moonboard_worker_${suffix}`;
+    try {
+      await sql.unsafe(`CREATE ROLE "${owner}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+        CREATE ROLE "${worker}" NOLOGIN NOSUPERUSER NOBYPASSRLS;
+        CREATE SCHEMA "${schema}" AUTHORIZATION "${owner}"`);
+      // Everything below is created, and so owned, by the table owner.
+      await sql.unsafe(`SET ROLE "${owner}"; SET search_path TO "${schema}"`);
+      await sql.unsafe('CREATE TABLE users(id text PRIMARY KEY)');
+      for (const table of [userBoardMappings, auroraCredentials]) await createStrictTable(sql, table);
+      await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
+      await applyGeneratedMigration(sql, schema, '_moonboard_forget_login_after_import');
+      await sql.unsafe(`GRANT USAGE ON SCHEMA "${schema}" TO "${worker}";
+        GRANT SELECT, UPDATE ON moonboard_import_jobs TO "${worker}"`);
+      await sql`INSERT INTO users VALUES ('climber')`;
+      await sql`INSERT INTO user_board_mappings(user_id,board_type,board_user_id_text,board_username)
+        VALUES ('climber','moonboard','account','climber')`;
+      await sql`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password)
+        VALUES ('climber','moonboard','cipher-user','cipher-password')`;
+      await sql`INSERT INTO moonboard_import_jobs(user_id,account_id,credential_version,request_id,requested_at,status)
+        SELECT m.user_id,m.board_user_id_text,
+          md5(c.encrypted_username||':'||c.encrypted_password||':'||m.linked_at::text),'request',now(),'running'
+        FROM user_board_mappings m JOIN aurora_credentials c ON c.user_id=m.user_id AND c.board_type=m.board_type`;
+      const [definer] = await sql`SELECT pg_get_userbyid(p.proowner) AS owner, r.rolsuper, p.prosecdef
+        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner
+        WHERE n.nspname=${schema} AND p.proname='moonboard_forget_login_after_import'`;
+      assert.deepEqual({ ...definer }, { owner, rolsuper: false, prosecdef: true });
+
+      await sql.unsafe(`RESET ROLE; SET ROLE "${worker}"`);
+      await assert.rejects(
+        sql`DELETE FROM aurora_credentials`,
+        (error: unknown) => (error as { code?: string }).code === '42501',
+      );
+      const completed = await sql`UPDATE moonboard_import_jobs SET status='complete',completed_at=now()
+        WHERE status='running' RETURNING user_id`;
+      assert.equal(completed.length, 1);
+      await sql.unsafe('RESET ROLE');
+      assert.equal((await sql`SELECT * FROM aurora_credentials`).length, 0);
+      assert.equal((await sql`SELECT * FROM user_board_mappings`).length, 1);
+    } finally {
+      await sql.unsafe('RESET ROLE');
+      await sql.unsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await sql.unsafe(`DROP OWNED BY "${owner}", "${worker}"; DROP ROLE "${worker}"; DROP ROLE "${owner}"`);
+      await sql.end();
+    }
+  },
+);

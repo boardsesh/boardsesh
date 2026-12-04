@@ -409,7 +409,8 @@
         },
         "done": {
           "title": "Deine MoonBoard-Boulder sind da",
-          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
+          "body": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Deinen MoonBoard-Login brauchen wir nicht mehr, du kannst die Verbindung also trennen.",
+          "loginDeleted": "Dein Routenbuch und deine Favoriten sind in Boardsesh, und deine Listen sind jetzt Playlists. Dein MoonBoard-Passwort haben wir gelöscht.",
           "close": "Fertig"
         },
         "unlink": "MoonBoard trennen",

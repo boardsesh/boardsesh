@@ -82,6 +82,16 @@ export function moonBoardImportProgressFor(status: MoonBoardImportStatus | undef
   }
 }
 
+/**
+ * What the done step says about the MoonBoard login. The server deletes it when
+ * the copy finishes and then reports `linked: false`. While `linked` is still
+ * true (a backend without the cleanup yet, or a login saved after the request)
+ * the login is stored, so the screen says it can be unlinked instead.
+ */
+export function moonBoardImportDoneLogin(linked: boolean): 'deleted' | 'unlink' {
+  return linked ? 'unlink' : 'deleted';
+}
+
 /** The last try stopped before it finished, so the ready step says to try again. */
 export function moonBoardImportLastTryStopped(status: MoonBoardImportStatus | undefined): boolean {
   return status?.linked === true && status.import?.status === 'needs-attention';

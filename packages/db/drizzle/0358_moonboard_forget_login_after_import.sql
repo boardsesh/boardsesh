@@ -23,11 +23,16 @@
 -- computes the generation under, so a caller's DateStyle cannot hide a match.
 --
 -- Locks: the mapping row FOR SHARE, then the credential row, the order
--- admission takes them in. The job row is already locked by the UPDATE that
--- fired the trigger, so a link, cancel or request racing the completion can
--- deadlock. Postgres then aborts one of the two and either outcome is
--- consistent: the job completes and the login is gone, or the job stays
--- unfinished and the climber's change wins.
+-- admission takes them in. The import worker already holds both rows FOR SHARE,
+-- in that order, before it updates the job, so its completion cannot deadlock
+-- with a link, cancel or request. Only a writer that completes a job without
+-- taking those locks first, such as manual SQL, can; Postgres then aborts one
+-- side and either outcome is consistent.
+--
+-- One window while this migration runs: an admission call for a climber whose
+-- import is already complete can deadlock with the backfill below, which
+-- deletes that climber's credential while creating the trigger holds writes to
+-- moonboard_import_jobs. If Postgres aborts the migration, rerun it.
 
 CREATE FUNCTION public.moonboard_forget_login_after_import() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_catalog SET datestyle = 'ISO, MDY'

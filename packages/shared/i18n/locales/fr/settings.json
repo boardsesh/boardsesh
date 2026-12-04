@@ -441,7 +441,8 @@
         },
         "done": {
           "title": "Vos blocs MoonBoard sont arrivés",
-          "body": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous avons supprimé votre mot de passe MoonBoard.",
+          "body": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous n'avons plus besoin de vos identifiants MoonBoard : vous pouvez les délier.",
+          "loginDeleted": "Votre carnet et vos favoris sont dans Boardsesh, et vos listes sont devenues des playlists. Nous avons supprimé votre mot de passe MoonBoard.",
           "close": "Terminé"
         },
         "unlink": "Délier MoonBoard",
