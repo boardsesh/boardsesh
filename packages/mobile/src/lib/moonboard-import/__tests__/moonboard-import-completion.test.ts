@@ -156,6 +156,35 @@ describe('watchMoonBoardImportCompletion', () => {
     expect(counts).toEqual([0, 0, 1, 1]);
   });
 
+  // Pins TanStack behaviour the account boundary relies on: sign-out's
+  // `queryClient.clear()` destroys the query, which cancels its fetch silently,
+  // so the previous account's answer never lands in the cache or reaches the watcher.
+  it('never sees a status read that was in flight when the cache was cleared', async () => {
+    const { queryClient, spy } = launch();
+    let answer: (status: MoonBoardImportStatus) => void = () => undefined;
+    const observer = new QueryObserver(queryClient, {
+      queryKey: MOONBOARD_IMPORT_STATUS_QUERY_KEY,
+      queryFn: () =>
+        new Promise<MoonBoardImportStatus>((resolve) => {
+          answer = resolve;
+        }),
+      retry: false,
+    });
+    const unsubscribeObserver = observer.subscribe(() => undefined);
+    expect(queryClient.getQueryCache().find({ queryKey: MOONBOARD_IMPORT_STATUS_QUERY_KEY })?.state.fetchStatus).toBe(
+      'fetching',
+    );
+
+    queryClient.clear();
+    answer(statusOf('complete'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toBeUndefined();
+    expect(spy).not.toHaveBeenCalled();
+    expect(getSetting('moonboardImportRefreshedRequestIds')).toEqual([]);
+    unsubscribeObserver();
+  });
+
   it('stops watching after unsubscribe', () => {
     const { queryClient, unsubscribe, spy } = launch();
     unsubscribe();
