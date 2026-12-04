@@ -34,6 +34,7 @@ before(async () => {
       encrypted_username text,encrypted_password text,encrypted_refresh_token text,aurora_user_id integer,aurora_token text,
       sync_status text, sync_error text,last_sync_error text,credential_failure_count integer DEFAULT 0,
       last_credential_failure_at timestamp,consecutive_failures integer DEFAULT 0,provider_retry_after_until timestamptz,
+      last_sync_at timestamp,last_sync_attempt_at timestamp,created_at timestamp NOT NULL DEFAULT now(),
       updated_at timestamp DEFAULT now(),UNIQUE(user_id,board_type));`);
   await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
   await applyGeneratedMigration(sql, schema, '_moonboard_list_receipts');
@@ -464,3 +465,71 @@ void test(
     assert.equal((await sql!`SELECT * FROM user_board_mappings`).length, 6);
   },
 );
+
+/** Link fails as `refuse` makes it; the error must carry none of the values the link sent. */
+async function failedLink(refuse: string, undo: string): Promise<postgres.PostgresError> {
+  await sql!.unsafe(refuse);
+  try {
+    const failure: unknown = await linkMoonBoardMigrationAccount(sql!, 'user', account).then(
+      () => assert.fail('the credential write should fail'),
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof postgres.PostgresError);
+    for (const sent of [account.accountId, account.username, account.encryptedUsername, account.encryptedPassword]) {
+      for (const [field, text] of Object.entries({
+        message: failure.message,
+        stack: String(failure.stack),
+        json: JSON.stringify(failure),
+        detail: String(failure.detail),
+        where: String(failure.where),
+        query: String(failure.query),
+        parameters: String(failure.parameters),
+      })) {
+        assert.equal(text.includes(sent), false, `${field} carries ${sent}`);
+      }
+    }
+    for (const field of ['detail', 'where', 'internal_query', 'hint', 'query', 'parameters'] as const) {
+      assert.equal(failure[field], undefined, field);
+    }
+    // The whole admission rolled back, the mapping write with it.
+    assert.equal((await sql!`SELECT 1 FROM user_board_mappings`).length, 0);
+    return failure;
+  } finally {
+    await sql!.unsafe(undo);
+  }
+}
+
+void test('a failed query throws a database error without the values it was sent', options, async () => {
+  // A trigger's own message may hold anything, so only its code leaves.
+  const raised = await failedLink(
+    `CREATE FUNCTION reject_credential() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'refused %', NEW.encrypted_password; END $$;
+    CREATE TRIGGER reject_credential BEFORE INSERT ON aurora_credentials
+      FOR EACH ROW EXECUTE FUNCTION reject_credential();`,
+    `DROP TRIGGER reject_credential ON aurora_credentials; DROP FUNCTION reject_credential()`,
+  );
+  assert.deepEqual(
+    { code: raised.code, message: raised.message, severity: raised.severity },
+    { code: 'P0001', message: 'database error P0001', severity: 'ERROR' },
+  );
+  // A check violation's detail prints the whole failing row; it stays behind.
+  const checked = await failedLink(
+    `ALTER TABLE aurora_credentials ADD CONSTRAINT refuse_credential
+      CHECK (encrypted_password <> '${account.encryptedPassword}')`,
+    `ALTER TABLE aurora_credentials DROP CONSTRAINT refuse_credential`,
+  );
+  assert.deepEqual(
+    {
+      code: checked.code,
+      message: checked.message,
+      constraint: checked.constraint_name,
+      table: checked.table_name,
+    },
+    {
+      code: '23514',
+      message: 'new row for relation "aurora_credentials" violates check constraint "refuse_credential"',
+      constraint: 'refuse_credential',
+      table: 'aurora_credentials',
+    },
+  );
+});
