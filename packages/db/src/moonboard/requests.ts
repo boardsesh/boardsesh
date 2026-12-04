@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type postgres from 'postgres';
+import postgres from 'postgres';
 import { DrizzleQueryError, and, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -48,17 +48,49 @@ export class MoonBoardMigrationNotLinked extends Error {
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
+// SQLSTATE classes whose server messages name objects, never values:
+// connection, integrity constraints, rollbacks, syntax and access rules,
+// resources, object state, operator intervention.
+const MESSAGES_WITHOUT_VALUES = new Set(['08', '23', '40', '42', '53', '55', '57']);
+
+type SafePostgresErrorFields = Pick<
+  postgres.PostgresError,
+  'message' | 'code' | 'severity' | 'constraint_name' | 'table_name' | 'column_name'
+>;
+// postgres.js builds a PostgresError from the server's fields; its types only declare Error's constructor.
+const SafePostgresError = postgres.PostgresError as unknown as new (
+  fields: SafePostgresErrorFields,
+) => postgres.PostgresError;
+
 /**
- * A failed query leaves this module as the driver's own error, as it did when
- * these queries were raw: code, constraint and detail intact. Drizzle's
- * DrizzleQueryError puts the SQL and every parameter in its message, here the
- * encrypted credentials and the MoonBoard username, and so in any log of it.
+ * What a failed query may say outside this module. The values sent here are
+ * the encrypted credentials and the MoonBoard username. Drizzle's
+ * DrizzleQueryError prints every parameter in its message; the database error
+ * under it can print the whole failing row in `detail` (a check or not-null
+ * violation), and the row or query in `where`, `internal_query`, `query` and
+ * `parameters`. So a database error leaves as a new PostgresError with only
+ * its code, severity, constraint, table and column, and its message only when
+ * the code's class never puts values in one.
  */
-async function withoutQueryParameters<Result>(work: () => Promise<Result>): Promise<Result> {
+function withoutValues(error: unknown): unknown {
+  const failure = error instanceof DrizzleQueryError && error.cause ? error.cause : error;
+  if (!(failure instanceof postgres.PostgresError)) return failure;
+  const { code, severity, constraint_name, table_name, column_name } = failure;
+  return new SafePostgresError({
+    message: MESSAGES_WITHOUT_VALUES.has(code.slice(0, 2)) ? failure.message : `database error ${code}`,
+    code,
+    severity,
+    constraint_name,
+    table_name,
+    column_name,
+  });
+}
+
+async function failingWithoutValues<Result>(work: () => Promise<Result>): Promise<Result> {
   try {
     return await work();
   } catch (error) {
-    throw error instanceof DrizzleQueryError && error.cause ? error.cause : error;
+    throw withoutValues(error);
   }
 }
 
@@ -68,7 +100,7 @@ async function withoutQueryParameters<Result>(work: () => Promise<Result>): Prom
  * on the client passed in with pass-through ones, for every later query on it.
  */
 function admit<Result>(client: postgres.Sql, work: (db: DrizzleDb) => Promise<Result>): Promise<Result> {
-  return withoutQueryParameters(() => drizzle(client).transaction((transaction) => work(transaction)));
+  return failingWithoutValues(() => drizzle(client).transaction((transaction) => work(transaction)));
 }
 
 const moonboardMapping = (userId: string) =>
@@ -292,7 +324,7 @@ export async function getMoonBoardMigrationStatus(
   client: postgres.Sql,
   userId: string,
 ): Promise<MoonBoardMigrationStatus> {
-  return withoutQueryParameters(() => statusOn(drizzle(client), userId));
+  return failingWithoutValues(() => statusOn(drizzle(client), userId));
 }
 export async function cancelMoonBoardMigration(
   client: postgres.Sql,

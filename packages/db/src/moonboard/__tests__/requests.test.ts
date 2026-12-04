@@ -466,29 +466,70 @@ void test(
   },
 );
 
-void test('a failed query throws the driver error, without the values it was sent', options, async () => {
-  // The credential write fails after the mapping write, with a message of the
-  // test's own. Drizzle's own error would carry every parameter in its message.
-  await sql!.unsafe(`CREATE FUNCTION reject_credential() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN RAISE EXCEPTION 'credential write refused by the test'; END $$;
-    CREATE TRIGGER reject_credential BEFORE INSERT ON aurora_credentials
-      FOR EACH ROW EXECUTE FUNCTION reject_credential();`);
+/** Link fails as `refuse` makes it; the error must carry none of the values the link sent. */
+async function failedLink(refuse: string, undo: string): Promise<postgres.PostgresError> {
+  await sql!.unsafe(refuse);
   try {
     const failure: unknown = await linkMoonBoardMigrationAccount(sql!, 'user', account).then(
       () => assert.fail('the credential write should fail'),
       (error: unknown) => error,
     );
     assert.ok(failure instanceof postgres.PostgresError);
-    assert.equal(failure.code, 'P0001');
-    assert.equal(failure.message, 'credential write refused by the test');
     for (const sent of [account.accountId, account.username, account.encryptedUsername, account.encryptedPassword]) {
-      assert.equal(failure.message.includes(sent), false);
-      assert.equal(String(failure.stack).includes(sent), false);
-      assert.equal(JSON.stringify(failure).includes(sent), false);
+      for (const [field, text] of Object.entries({
+        message: failure.message,
+        stack: String(failure.stack),
+        json: JSON.stringify(failure),
+        detail: String(failure.detail),
+        where: String(failure.where),
+        query: String(failure.query),
+        parameters: String(failure.parameters),
+      })) {
+        assert.equal(text.includes(sent), false, `${field} carries ${sent}`);
+      }
+    }
+    for (const field of ['detail', 'where', 'internal_query', 'hint', 'query', 'parameters'] as const) {
+      assert.equal(failure[field], undefined, field);
     }
     // The whole admission rolled back, the mapping write with it.
     assert.equal((await sql!`SELECT 1 FROM user_board_mappings`).length, 0);
+    return failure;
   } finally {
-    await sql!.unsafe(`DROP TRIGGER reject_credential ON aurora_credentials; DROP FUNCTION reject_credential()`);
+    await sql!.unsafe(undo);
   }
+}
+
+void test('a failed query throws a database error without the values it was sent', options, async () => {
+  // A trigger's own message may hold anything, so only its code leaves.
+  const raised = await failedLink(
+    `CREATE FUNCTION reject_credential() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'refused %', NEW.encrypted_password; END $$;
+    CREATE TRIGGER reject_credential BEFORE INSERT ON aurora_credentials
+      FOR EACH ROW EXECUTE FUNCTION reject_credential();`,
+    `DROP TRIGGER reject_credential ON aurora_credentials; DROP FUNCTION reject_credential()`,
+  );
+  assert.deepEqual(
+    { code: raised.code, message: raised.message, severity: raised.severity },
+    { code: 'P0001', message: 'database error P0001', severity: 'ERROR' },
+  );
+  // A check violation's detail prints the whole failing row; it stays behind.
+  const checked = await failedLink(
+    `ALTER TABLE aurora_credentials ADD CONSTRAINT refuse_credential
+      CHECK (encrypted_password <> '${account.encryptedPassword}')`,
+    `ALTER TABLE aurora_credentials DROP CONSTRAINT refuse_credential`,
+  );
+  assert.deepEqual(
+    {
+      code: checked.code,
+      message: checked.message,
+      constraint: checked.constraint_name,
+      table: checked.table_name,
+    },
+    {
+      code: '23514',
+      message: 'new row for relation "aurora_credentials" violates check constraint "refuse_credential"',
+      constraint: 'refuse_credential',
+      table: 'aurora_credentials',
+    },
+  );
 });
