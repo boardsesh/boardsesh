@@ -16,7 +16,8 @@ self-service registration, workouts and webhooks. This describes the
 implemented contract. Availability and registration are controlled by the staged
 rollout in [integration-platform.md](integration-platform.md). In `allowlist`
 mode, only invited developer accounts can register; in `open` mode any
-developer who proves their email can. Each app starts with the connection caps in section 1.
+developer who proves their email can (section 1). Each app starts with the
+connection caps in section 1.
 
 The developer overview, guides, reference and changelog are implemented at
 `https://docs.boardsesh.com/en/developers`, with Markdown guides and `/llms.txt` for
@@ -62,10 +63,15 @@ Open registration, when it is on:
 1. Sign in at `https://www.boardsesh.com/developers/apps` with a Boardsesh
    account.
 2. Prove your developer email. The console emails a single-use link to your
-   account's address; it opens a page where you confirm (the link alone does not
-   verify anything). It works for 30 minutes, and you can ask for another one
-   after one minute. A verified email from sign-up does not count: the proof is
-   for the address your account has now.
+   account's address; it opens a page where you confirm while signed in (the
+   link alone does not verify anything). It works for 30 minutes, and you can ask
+   for another one after one minute. One address gets at most 3 of these emails
+   in any 24 hours, whichever accounts ask for them, so if none arrives, check
+   your spam folder, then write to support@boardsesh.com. Sending also pauses
+   for an hour after 10 emails from one network or to one company domain; the
+   console says so. A verified email from sign-up does not count: the proof is
+   for the address your account has now. An address you already confirmed gets
+   no new email; the console moves on to your apps.
 3. Accept the developer terms (`https://www.boardsesh.com/developers/terms`).
 4. Create an app. It is usable immediately.
 
@@ -74,16 +80,6 @@ developer accounts the Boardsesh team has invited, and the email proof is not
 asked for. Anyone else sees "App registration is invite-only for now".
 "We couldn't check your invite" means Boardsesh could not look you up just
 then; try again in a minute.
-
-Once registration is open to everyone, the console first asks you to confirm
-the email address on your account: it sends a link that works for 30 minutes,
-and you confirm it while signed in. You can ask for a new link once a minute,
-and one address gets at most 3 of these emails in any 24 hours, whichever
-accounts ask for them, so if none arrives, check your spam folder before asking
-again, then write to support@boardsesh.com. Sending also pauses for an hour after
-10 emails from one network or to one company domain; the console says so. An
-address you already confirmed gets no new email; the console moves on to your
-apps.
 
 | Field | Notes |
 | --- | --- |
