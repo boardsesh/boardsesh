@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
 import { readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { diffR2Bucket, r2CorsHasUnmanagedRules } from '../infra/cloudflare/plan';
@@ -75,6 +76,23 @@ import {
   UPDATES_HOSTNAME,
   buildWwwHtmlCachePathPrefixes,
   desiredCloudflareState,
+  CLOUDFLARE_WORKER_EGRESS_ADDRESS,
+  CLOUDFLARE_ZONE_PLAN,
+  MINIMUM_PLAN_BY_RULE,
+  PARTNER_API_FLOOD_EXEMPT_ADDRESSES,
+  PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES,
+  buildPartnerApiFloodExemptExpression,
+  partnerApiFloodExemptRules,
+  zonePlanAllows,
+  PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+  PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+  PARTNER_API_FLOOD_REQUESTS_PER_MINUTE,
+  WAF_RULE_PHASE,
+  ZONE_PLANS,
+  ZONE_PLAN_RULE_QUOTAS,
+  declaredCloudflareState,
+  resolveCloudflareStateForPlan,
+  withheldCloudflareRules,
 } from '../infra/cloudflare/config';
 import { isBlockedCrawler } from '../packages/web/app/lib/crawler-policy';
 import type {
@@ -83,11 +101,17 @@ import type {
   R2BucketDesired,
   R2Cors,
   R2LifecycleRule,
+  CloudflareDesiredState,
+  PlanGatedRuleDescription,
+  WithheldCloudflareRule,
+  ZonePlan,
 } from '../infra/cloudflare/config';
 import {
   MANAGED_RULE_PHASES,
   buildPlan,
   cacheRuleMatches,
+  checkZonePlan,
+  ruleQuotaProblems,
   diffCacheRule,
   diffManagedRules,
   diffDnsRecord,
@@ -836,10 +860,15 @@ describe('api.boardsesh.com (#6981)', () => {
     ).toContain('content railway-verify=stale');
   });
 
-  it('is not named by any managed rule', () => {
+  it('is named by no managed rule but the partner API flood rules, on any plan', () => {
     const phases: readonly ManagedRulePhase[] = MANAGED_RULE_PHASES;
-    const managedRules = phases.flatMap((phase) => phase.selectDesired(desired));
-    expect(managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME))).toEqual([]);
+    const managedRules = phases.flatMap((phase) => phase.selectDesired(declaredCloudflareState));
+    expect(
+      managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME)).map((rule) => rule.description),
+    ).toEqual([
+      ...(exemptionDeclared ? [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION] : []),
+      PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+    ]);
   });
 
   it('is not a bucket domain', () => {
@@ -2249,6 +2278,8 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     readLifecycleRules: (bucketName: string) => unknown = () => [],
     readCustomDomains: (bucketName: string) => { domain: string; enabled: boolean }[] = () => [],
     phaseResponses: Readonly<Record<string, Response>> = {},
+    /** The plan Cloudflare reports for the zone; the declared one unless a test says otherwise. */
+    zonePlanId: string = CLOUDFLARE_ZONE_PLAN,
   ): RecordedRequest[] {
     const requests: RecordedRequest[] = [];
     const envelope = (result: unknown) =>
@@ -2264,6 +2295,12 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       });
 
       if (url.pathname === '/client/v4/zones') return envelope([{ id: 'zone-1', name: desired.zoneName }]);
+      if (url.pathname === '/client/v4/zones/zone-1') {
+        return (
+          phaseResponses[`${method} ${url.pathname}`] ??
+          envelope({ id: 'zone-1', name: desired.zoneName, plan: { legacy_id: zonePlanId } })
+        );
+      }
       if (url.pathname === '/client/v4/zones/zone-1/dns_records') {
         return envelope(dnsByName[url.searchParams.get('name') ?? ''] ?? []);
       }
@@ -2665,6 +2702,123 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
 
     expect(await runCloudflareApply([])).toBe(1);
 
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+
+  /** Every rule description sent in the PUT to one phase. */
+  function writtenDescriptions(requests: RecordedRequest[], phase: string): string[] {
+    const write = requests.find((request) => request.method === 'PUT' && request.pathname === phaseEntrypoint(phase));
+    const rules = (write?.body?.rules ?? []) as RulesetRule[];
+    return rules.map((rule) => rule.description ?? '');
+  }
+
+  // Every expectation below is derived from CLOUDFLARE_ZONE_PLAN, so moving the
+  // zone to another plan is a one-line change to that constant.
+  const descriptionsOf = (rules: readonly { description: string }[]) => rules.map((rule) => rule.description);
+
+  it('reads the plan first, lists every withheld rule, and writes only what the plan holds', async () => {
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()));
+    const logged = vi.mocked(console.log);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    // The plan read comes before any phase read, so a plan mismatch stops the
+    // run before it has looked at, let alone written, anything else.
+    const planRead = requests.findIndex((request) => request.pathname === '/client/v4/zones/zone-1');
+    const firstPhaseRead = requests.findIndex((request) => request.pathname.includes('/rulesets/phases/'));
+    expect(planRead).toBeGreaterThan(-1);
+    expect(planRead).toBeLessThan(firstPhaseRead);
+
+    const printed = logged.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(printed).toContain(`[cf-apply] Plan: ${CLOUDFLARE_ZONE_PLAN}`);
+    for (const rule of withheldCloudflareRules) {
+      expect(printed).toContain(`"${rule.description}" needs the ${rule.minimumPlan} plan`);
+    }
+
+    // A rule over the plan's quota is a 400 for the whole phase.
+    const writtenRateLimits = writtenDescriptions(requests, RATE_LIMIT_RULE_PHASE);
+    const writtenWafRules = writtenDescriptions(requests, WAF_RULE_PHASE);
+    expect(writtenRateLimits).toEqual(descriptionsOf(desiredCloudflareState.rateLimitRules));
+    expect(writtenWafRules).toEqual(descriptionsOf(desiredCloudflareState.wafRules));
+    expect(writtenRateLimits.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].rateLimitRules);
+    expect(writtenWafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].customRules);
+    for (const rule of withheldCloudflareRules) {
+      expect([...writtenRateLimits, ...writtenWafRules]).not.toContain(rule.description);
+    }
+  });
+
+  it('writes only what the declared plan holds when the zone was upgraded but the config was not', async () => {
+    const livePlan = 'enterprise';
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {}, livePlan);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+
+    const allowedByLivePlan = withheldCloudflareRules.filter((rule) => zonePlanAllows(livePlan, rule.minimumPlan));
+    if (allowedByLivePlan.length > 0) {
+      const warned = vi
+        .mocked(console.warn)
+        .mock.calls.map((call) => String(call[0]))
+        .join('\n');
+      expect(warned).toContain(
+        `The zone is on the ${livePlan} plan, which has room for ${allowedByLivePlan.length} withheld rule(s)`,
+      );
+      expect(warned).toContain(`to '${livePlan}' to apply them`);
+    }
+    expect(writtenDescriptions(requests, RATE_LIMIT_RULE_PHASE)).toEqual(
+      descriptionsOf(desiredCloudflareState.rateLimitRules),
+    );
+    expect(writtenDescriptions(requests, WAF_RULE_PHASE)).toEqual(descriptionsOf(desiredCloudflareState.wafRules));
+  });
+
+  it('carries on with the declared plan when Cloudflare will not say which plan the zone is on', async () => {
+    stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      'GET /client/v4/zones/zone-1': refusedPhaseResponse(403),
+    });
+    const warned = vi.mocked(console.warn);
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    expect(warned.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
+      `Could not read the zone's plan (got nothing); using CLOUDFLARE_ZONE_PLAN = '${CLOUDFLARE_ZONE_PLAN}'.`,
+    );
+  });
+
+  it('makes no write, and reads no phase, when the declared plan is dearer than the zone', async () => {
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {}, 'free');
+
+    await expect(runCloudflareApply(['--apply'], 'enterprise')).rejects.toThrowError(
+      /The zone is on the free plan, but CLOUDFLARE_ZONE_PLAN .* says 'enterprise'/,
+    );
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+    expect(requests.some((request) => request.pathname.includes('/rulesets/phases/'))).toBe(false);
+  });
+
+  it('makes no write when dashboard rules would push a phase past the plan quota', async () => {
+    // The live custom-rule phase already holds every declared rule plus enough
+    // hand-made ones that the PUT would exceed the quota by one.
+    const quota = ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].customRules;
+    const handMade = Array.from({ length: quota - desiredCloudflareState.wafRules.length + 1 }, (_, index) => ({
+      ...foreignRule(`dashboard-${index}`),
+      action: 'block',
+      action_parameters: undefined,
+    }));
+    const liveWafPhase = Response.json({
+      success: true,
+      errors: [],
+      messages: [],
+      result: { id: 'waf-ruleset', rules: [...matchingLiveRules(desiredCloudflareState.wafRules), ...handMade] },
+    });
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+      [`GET ${phaseEntrypoint(WAF_RULE_PHASE)}`]: liveWafPhase,
+    });
+
+    await expect(runCloudflareApply(['--apply'])).rejects.toThrowError(
+      new RegExp(
+        `${WAF_RULE_PHASE} would hold ${quota + 1} WAF custom rules \\(${handMade.length} not managed here, ` +
+          `${desiredCloudflareState.wafRules.length} declared\\), but the ${CLOUDFLARE_ZONE_PLAN} plan allows ${quota}`,
+      ),
+    );
+    // The apex record drifts in this fixture, so a run that got past the
+    // check would have written it.
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
 });
@@ -3423,5 +3577,379 @@ describe('Claude search path scope at the edge (#8122)', () => {
   it('preserves the five-rule quota and Free-plan expression limits', () => {
     expect(desired.wafRules).toHaveLength(5);
     for (const rule of desired.wafRules) expect(rule.expression.length).toBeLessThan(4096);
+  });
+});
+
+/** A numeric `const NAME = 123;` from a backend source file, read as text so no backend module loads here. */
+function backendConstant(path: string, name: string): number {
+  const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(readFileSync(path, 'utf8'));
+  if (!match) throw new Error(`${name} is no longer a numeric constant in ${path}`);
+  return Number(match[1].replaceAll('_', ''));
+}
+
+const PARTNER_AUTH_HANDLER = 'packages/backend/src/handlers/partner-auth.ts';
+const PUBLIC_API_ROUTER = 'packages/backend/src/handlers/public-api/router.ts';
+
+/** True when the declared config holds an exemption rule today (it does once either exempt list has an entry). */
+const exemptionDeclared = declaredCloudflareState.wafRules.some(
+  (rule) => rule.description === PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+);
+
+/** The declared state with an example exemption in its real place, for tests that need one to exist. */
+function declaredWithExampleExemption(): CloudflareDesiredState {
+  const exemption = partnerApiFloodExemptRules(['203.0.113.7'], ['partner.example']);
+  return {
+    ...declaredCloudflareState,
+    wafRules: [
+      ...exemption,
+      ...declaredCloudflareState.wafRules.filter(
+        (rule) => rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      ),
+    ],
+  };
+}
+
+describe('partner API flood rule (api.boardsesh.com)', () => {
+  const floodRule = declaredCloudflareState.rateLimitRules.find(
+    (rule) => rule.description === PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+  );
+
+  it('counts the whole API host, and reads no field a rate limit below Business may not', () => {
+    // The host is the backend service that also serves ws.boardsesh.com, so a
+    // flood of made-up paths costs it as much as a flood of real routes.
+    expect(API_HOSTNAME).toBe(BACKEND_API_HOSTNAME);
+    expect(floodRule?.expression).toBe(`http.host eq "${API_HOSTNAME}"`);
+    for (const field of ['http.request.headers', 'ip.src', 'http.request.method', 'http.user_agent']) {
+      expect(floodRule?.expression).not.toContain(field);
+    }
+  });
+
+  it('blocks with a 429 rather than challenging, because an API client cannot run a challenge', () => {
+    expect(floodRule?.action).toBe('block');
+    expect(floodRule?.enabled).toBe(true);
+  });
+
+  it('counts per address and data centre over the same one-minute window as the backend', () => {
+    expect(floodRule?.ratelimit.characteristics).toEqual(['ip.src', 'cf.colo.id']);
+    const backendWindowMs = backendConstant(
+      'packages/backend/src/handlers/partner-rate-limits.ts',
+      'PARTNER_LIMIT_WINDOW_MS',
+    );
+    expect((floodRule?.ratelimit.period ?? 0) * 1000).toBe(backendWindowMs);
+    // Pro accepts a 10 or 60 second period and a mitigation of up to an hour.
+    expect(floodRule?.ratelimit.period).toBe(60);
+    expect(floodRule?.ratelimit.mitigation_timeout).toBe(60);
+  });
+
+  it('refuses only an address carrying more than two apps at full budget', () => {
+    // Read from the backend source, so raising a backend limit past the edge
+    // threshold fails here instead of in production.
+    const fullApp =
+      backendConstant(PUBLIC_API_ROUTER, 'API_PER_APP') +
+      backendConstant(PARTNER_AUTH_HANDLER, 'REFRESH_PER_APP_AND_IP') +
+      backendConstant(PARTNER_AUTH_HANDLER, 'TOKEN_PER_APP_AND_IP');
+    expect(fullApp).toBe(6660);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeGreaterThan(2 * fullApp);
+    // Not a ceiling the backend shares: three full apps behind one address
+    // are within every backend limit and over this one.
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeLessThan(3 * fullApp);
+
+    const perAddressLimits = [
+      backendConstant(PARTNER_AUTH_HANDLER, 'AUTHORIZE_PER_IP'),
+      backendConstant(PARTNER_AUTH_HANDLER, 'CONSENT_PER_IP'),
+      backendConstant(PARTNER_AUTH_HANDLER, 'BODY_READS_PER_IP'),
+      backendConstant(PUBLIC_API_ROUTER, 'INVALID_TOKENS_PER_IP'),
+    ];
+    expect(Math.max(...perAddressLimits)).toBe(1200);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBeGreaterThanOrEqual(10 * Math.max(...perAddressLimits));
+    expect(floodRule?.ratelimit.requests_per_period).toBe(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE);
+    expect(PARTNER_API_FLOOD_REQUESTS_PER_MINUTE).toBe(15_000);
+  });
+
+  it('stays inside the 4096-character expression limit', () => {
+    expect(floodRule?.expression.length).toBeLessThan(4096);
+    const example = buildPartnerApiFloodExemptExpression(['203.0.113.7'], ['partner.example']);
+    expect(example?.length).toBeLessThan(4096);
+  });
+});
+
+describe('partner API flood exemption', () => {
+  it('declares no rule while both exempt lists are empty, so it takes no custom-rule slot', () => {
+    expect(partnerApiFloodExemptRules([], [])).toEqual([]);
+    expect(buildPartnerApiFloodExemptExpression([], [])).toBeNull();
+    expect(exemptionDeclared).toBe(
+      PARTNER_API_FLOOD_EXEMPT_ADDRESSES.length + PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES.length > 0,
+    );
+  });
+
+  it('never exempts the Worker address alone: a Worker must also belong to a listed zone', () => {
+    // Every Worker on every Cloudflare account arrives from this address, so
+    // exempting it would let any Worker skip the rule.
+    const workerEgress = /CLOUDFLARE_WORKER_EGRESS_ADDRESS = '([^']+)'/.exec(
+      readFileSync('packages/backend/src/utils/client-ip.ts', 'utf8'),
+    )?.[1];
+    expect(CLOUDFLARE_WORKER_EGRESS_ADDRESS).toBe(workerEgress);
+    expect(PARTNER_API_FLOOD_EXEMPT_ADDRESSES).not.toContain(CLOUDFLARE_WORKER_EGRESS_ADDRESS);
+    expect(buildPartnerApiFloodExemptExpression([], ['partner.example'])).toBe(
+      `(http.host eq "${API_HOSTNAME}" and ((ip.src eq ${CLOUDFLARE_WORKER_EGRESS_ADDRESS}` +
+        ' and cf.worker.upstream_zone in {"partner.example"})))',
+    );
+  });
+
+  it('matches the Worker zone through the field Cloudflare sets, not the CF-Worker header', () => {
+    // Cloudflare adds CF-Worker after custom rules have run, so a rule on the
+    // header never matches (developers.cloudflare.com/fundamentals/reference/http-headers/).
+    const expression = buildPartnerApiFloodExemptExpression([], ['partner.example']) ?? '';
+    expect(expression).toContain('cf.worker.upstream_zone');
+    expect(expression).not.toContain('http.request.headers');
+    expect(expression.toLowerCase()).not.toContain('cf-worker');
+  });
+
+  it('exempts a listed partner server by address or prefix', () => {
+    expect(buildPartnerApiFloodExemptExpression(['203.0.113.7', '2001:db8:1234::/48'], [])).toBe(
+      `(http.host eq "${API_HOSTNAME}" and (ip.src in {203.0.113.7 2001:db8:1234::/48}))`,
+    );
+  });
+
+  it('keeps every listed address and zone well formed', () => {
+    for (const entry of PARTNER_API_FLOOD_EXEMPT_ADDRESSES) {
+      const [address, prefix] = entry.split('/');
+      expect(isIP(address ?? ''), entry).not.toBe(0);
+      if (prefix !== undefined) expect(prefix, entry).toMatch(/^\d{1,3}$/);
+    }
+    for (const zone of PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES) {
+      expect(zone).toMatch(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/);
+    }
+  });
+
+  it('skips the rate-limit phase and nothing else, on the API host only', () => {
+    const [exemption] = partnerApiFloodExemptRules(['203.0.113.7'], ['partner.example']);
+    expect(exemption?.action).toBe('skip');
+    expect(exemption?.action_parameters).toEqual({ phases: ['http_ratelimit'] });
+    expect(exemption?.expression.startsWith(`(http.host eq "${API_HOSTNAME}" and `)).toBe(true);
+    for (const host of [WWW_HOSTNAME, WS_HOSTNAME]) expect(exemption?.expression).not.toContain(host);
+  });
+
+  it('lists every API-host rate-limit rule the exemption would also skip', () => {
+    // A skip of http_ratelimit skips EVERY rate-limit rule for the requests it
+    // matches, including one added to the API host later. Adding one means
+    // deciding that exempt partners skip it too, then updating this list.
+    const apiHostRateLimits = declaredCloudflareState.rateLimitRules
+      .filter((rule) => rule.expression.includes(`"${API_HOSTNAME}"`))
+      .map((rule) => rule.description);
+    expect(apiHostRateLimits).toEqual([PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]);
+  });
+
+  it('runs before the allow rule, whose skip of the remaining custom rules would jump over it', () => {
+    const order = declaredWithExampleExemption().wafRules.map((rule) => rule.description);
+    expect(order[0]).toBe(PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION);
+    // The example puts it first; this pins that the real config does too.
+    const config = readFileSync('infra/cloudflare/config.ts', 'utf8');
+    const wafRules = config.indexOf('  wafRules: [');
+    const spread = config.indexOf('...declaredPartnerApiFloodExemptRules,', wafRules);
+    expect(spread).toBeGreaterThan(wafRules);
+    expect(spread).toBeLessThan(config.indexOf('description: PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION', wafRules));
+  });
+
+  it('is gated on the same plan as the flood rule whenever it is declared', () => {
+    expect(MINIMUM_PLAN_BY_RULE[PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]).toBe(
+      exemptionDeclared ? MINIMUM_PLAN_BY_RULE[PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION] : undefined,
+    );
+  });
+});
+
+describe('zone plan gate', () => {
+  /** What the gate must withhold on `plan`, worked out from the declarations rather than pinned. */
+  function expectedWithheld(plan: ZonePlan): WithheldCloudflareRule[] {
+    const gated = (phase: WithheldCloudflareRule['phase'], rules: readonly { description: string }[]) =>
+      rules.flatMap(({ description }) => {
+        const minimumPlan = MINIMUM_PLAN_BY_RULE[description as PlanGatedRuleDescription];
+        return minimumPlan && !zonePlanAllows(plan, minimumPlan) ? [{ phase, description, minimumPlan }] : [];
+      });
+    return [
+      ...gated(WAF_RULE_PHASE, declaredCloudflareState.wafRules),
+      ...gated(RATE_LIMIT_RULE_PHASE, declaredCloudflareState.rateLimitRules),
+    ];
+  }
+
+  it('withholds exactly the gated rules the declared plan has no room for', () => {
+    expect(withheldCloudflareRules).toEqual(expectedWithheld(CLOUDFLARE_ZONE_PLAN));
+    const converged = MANAGED_RULE_PHASES.flatMap((phase) =>
+      phase.selectDesired(desiredCloudflareState).map((rule) => rule.description),
+    );
+    for (const rule of withheldCloudflareRules) expect(converged).not.toContain(rule.description);
+    const withheldDescriptions = new Set(withheldCloudflareRules.map((rule) => rule.description));
+    expect(desiredCloudflareState.wafRules).toEqual(
+      declaredCloudflareState.wafRules.filter((rule) => !withheldDescriptions.has(rule.description)),
+    );
+    expect(desiredCloudflareState.rateLimitRules).toEqual(
+      declaredCloudflareState.rateLimitRules.filter((rule) => !withheldDescriptions.has(rule.description)),
+    );
+    // The flood rule is live exactly when the plan is Pro or dearer.
+    expect(withheldDescriptions.has(PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION)).toBe(
+      !zonePlanAllows(CLOUDFLARE_ZONE_PLAN, 'pro'),
+    );
+  });
+
+  it('turns the flood rule on from Pro up, and an exemption with it', () => {
+    for (const plan of ZONE_PLANS) {
+      const { desired: planState } = resolveCloudflareStateForPlan(declaredWithExampleExemption(), plan, {
+        ...MINIMUM_PLAN_BY_RULE,
+        [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro',
+      });
+      const hasExemption = planState.wafRules.some(
+        (rule) => rule.description === PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      );
+      const hasFloodRule = planState.rateLimitRules.some(
+        (rule) => rule.description === PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+      );
+      expect(hasExemption, plan).toBe(hasFloodRule);
+      expect(hasFloodRule, plan).toBe(zonePlanAllows(plan, 'pro'));
+    }
+  });
+
+  it('fits every plan’s rule quotas', () => {
+    for (const plan of ZONE_PLANS) {
+      const { desired: planState } = resolveCloudflareStateForPlan(declaredCloudflareState, plan, MINIMUM_PLAN_BY_RULE);
+      expect(planState.wafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].customRules);
+      expect(planState.rateLimitRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].rateLimitRules);
+    }
+  });
+
+  it('refuses a declared state the plan has no room for, before any API call', () => {
+    // The mistake this catches: a sixth custom rule or a second rate limit
+    // added without a gate. Cloudflare would refuse the whole phase write.
+    const withoutExemption: CloudflareDesiredState = {
+      ...declaredCloudflareState,
+      wafRules: declaredCloudflareState.wafRules.filter(
+        (rule) => rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      ),
+    };
+    expect(() => resolveCloudflareStateForPlan(withoutExemption, 'free', {})).toThrowError(
+      /2 rate-limit rules declared for the free plan, which allows 1/,
+    );
+    expect(() =>
+      resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'free', {
+        [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
+      }),
+    ).toThrowError(/6 WAF custom rules declared for the free plan, which allows 5/);
+    expect(() => resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'pro', {})).not.toThrow();
+  });
+
+  it('refuses a gate that names no declared rule, which would otherwise apply on every plan', () => {
+    expect(() =>
+      resolveCloudflareStateForPlan(declaredCloudflareState, CLOUDFLARE_ZONE_PLAN, {
+        ...MINIMUM_PLAN_BY_RULE,
+        'boardsesh:partner-api-flod (managed by scripts/cloudflare-apply.ts)': 'pro',
+      }),
+    ).toThrowError(/not a declared WAF or rate-limit rule/);
+    if (!exemptionDeclared) {
+      expect(() =>
+        resolveCloudflareStateForPlan(declaredCloudflareState, CLOUDFLARE_ZONE_PLAN, {
+          [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro',
+        }),
+      ).toThrowError(/not a declared WAF or rate-limit rule/);
+    }
+  });
+
+  it('sends Cloudflare nothing but rule fields: the gate is not a property of the rule', () => {
+    const { desired: proState } = resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'pro', {});
+    const ruleFields = new Set(['description', 'expression', 'action', 'action_parameters', 'ratelimit', 'enabled']);
+    for (const rule of [...proState.wafRules, ...proState.rateLimitRules]) {
+      for (const key of Object.keys(rule)) expect(ruleFields, `${rule.description}: ${key}`).toContain(key);
+    }
+  });
+
+  it('adds only the gated rules to a zone moving up from Free, and leaves the Free rules in place', () => {
+    const freeState = resolveCloudflareStateForPlan(declaredCloudflareState, 'free', MINIMUM_PLAN_BY_RULE).desired;
+    const proState = resolveCloudflareStateForPlan(declaredCloudflareState, 'pro', MINIMUM_PLAN_BY_RULE).desired;
+    const liveOnFree: LiveState = {
+      ...inSyncLiveState(),
+      rules: rulesForEveryPhase((phase) => matchingLiveRules([...phase.selectDesired(freeState)])),
+    };
+
+    const changes = buildPlan(proState, liveOnFree, { allowZoneSsl: false });
+    expect(changes.map((change) => change.resource)).toEqual(
+      exemptionDeclared ? ['waf-rule', 'rate-limit-rule'] : ['rate-limit-rule'],
+    );
+    expect(changes.at(-1)?.summary).toContain(PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION);
+    const rateLimit = upsertCacheRule(liveOnFree.rules['rate-limit-rule'], [...proState.rateLimitRules]);
+    expect(rateLimit.rules.map((rule) => rule.description)).toEqual([
+      CLIMB_VIEW_RATE_LIMIT_RULE_DESCRIPTION,
+      PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+    ]);
+  });
+});
+
+describe('checkZonePlan', () => {
+  const withheld: WithheldCloudflareRule[] = [
+    { phase: RATE_LIMIT_RULE_PHASE, description: 'boardsesh:example', minimumPlan: 'pro' },
+  ];
+
+  it('lists the withheld rules when the zone is on the declared plan', () => {
+    expect(checkZonePlan('free', 'free', withheld)).toEqual({
+      level: 'info',
+      lines: ['[cf-apply] Plan: free', '  withheld: Rate-limit rule "boardsesh:example" needs the pro plan'],
+      effectivePlan: 'free',
+    });
+  });
+
+  it('stops the run when the zone is on a cheaper plan than declared', () => {
+    const check = checkZonePlan('pro', 'free', []);
+    expect(check.level).toBe('error');
+    expect(check.lines.join('\n')).toContain('The zone is on the free plan, but CLOUDFLARE_ZONE_PLAN');
+    expect(check.lines.join('\n')).toContain("Set it to 'free'");
+  });
+
+  it('warns when the zone was upgraded and has room for withheld rules, and holds rules to the live quota', () => {
+    const check = checkZonePlan('free', 'pro', withheld);
+    expect(check.level).toBe('warn');
+    expect(check.lines[0]).toContain('has room for 1 withheld rule(s)');
+    expect(check.effectivePlan).toBe('pro');
+  });
+
+  it('stays quiet about an upgrade that changes nothing withheld', () => {
+    expect(checkZonePlan('free', 'business', []).level).toBe('info');
+  });
+
+  it('warns and uses the declared plan when the live one is unreadable or unknown', () => {
+    for (const livePlanId of [null, 'partners']) {
+      const check = checkZonePlan('free', livePlanId, withheld);
+      expect(check.level).toBe('warn');
+      expect(check.lines[0]).toContain("using CLOUDFLARE_ZONE_PLAN = 'free'");
+      expect(check.effectivePlan).toBe('free');
+    }
+  });
+});
+
+describe('ruleQuotaProblems (live phases against the plan)', () => {
+  const quota = ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN];
+
+  it('passes a zone holding exactly the desired rules', () => {
+    expect(ruleQuotaProblems(desiredCloudflareState, inSyncLiveState(), CLOUDFLARE_ZONE_PLAN)).toEqual([]);
+  });
+
+  it('counts rules this tool does not own, which the declared-state check cannot see', () => {
+    const live = inSyncLiveState();
+    const spare = quota.rateLimitRules - desiredCloudflareState.rateLimitRules.length;
+    const handMade = Array.from({ length: spare + 1 }, (_, index) => foreignRule(`dashboard-rate-limit-${index}`));
+    const crowded: LiveState = {
+      ...live,
+      rules: { ...live.rules, 'rate-limit-rule': [...live.rules['rate-limit-rule'], ...handMade] },
+    };
+    expect(ruleQuotaProblems(desiredCloudflareState, crowded, CLOUDFLARE_ZONE_PLAN)).toEqual([
+      `${RATE_LIMIT_RULE_PHASE} would hold ${quota.rateLimitRules + 1} rate-limit rules (${handMade.length} not ` +
+        `managed here, ${desiredCloudflareState.rateLimitRules.length} declared), but the ${CLOUDFLARE_ZONE_PLAN} ` +
+        `plan allows ${quota.rateLimitRules}. Nothing was written. Remove a rule in the dashboard, fold one into ` +
+        'another, or gate one in MINIMUM_PLAN_BY_RULE.',
+    ]);
+    // A phase this token cannot read is skipped, as everywhere else.
+    expect(
+      ruleQuotaProblems(
+        desiredCloudflareState,
+        { ...crowded, unavailableRulePhases: new Set(['rate-limit-rule' as const]) },
+        CLOUDFLARE_ZONE_PLAN,
+      ),
+    ).toEqual([]);
   });
 });

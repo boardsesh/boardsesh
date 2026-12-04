@@ -26,6 +26,8 @@
  *   - SSL: asserts the zone SSL/TLS mode is `strict` (Full (strict)). If the zone-wide
  *     mode is weaker it is REPORTED, never silently changed — the setting affects every
  *     hostname on the zone. Pass --allow-zone-ssl to opt into setting it.
+ *   - Plan: reads the zone's plan and compares it with CLOUDFLARE_ZONE_PLAN. Rules the
+ *     declared plan has no room for (MINIMUM_PLAN_BY_RULE) are listed, never written.
  *
  * Modes:
  *   (default)          Dry-run. Fetch live state, print the diff, exit non-zero if any
@@ -47,7 +49,13 @@
  */
 
 import { pathToFileURL } from 'node:url';
-import { ZONE_NAME, desiredCloudflareState, desiredR2Buckets } from '../infra/cloudflare/config';
+import {
+  CLOUDFLARE_ZONE_PLAN,
+  ZONE_NAME,
+  desiredCloudflareState,
+  desiredR2Buckets,
+  withheldCloudflareRules,
+} from '../infra/cloudflare/config';
 import type {
   DnsRecordDesired,
   FullyManagedDnsRecordDesired,
@@ -55,11 +63,14 @@ import type {
   R2Cors,
   R2LifecycleRule,
   SslMode,
+  ZonePlan,
 } from '../infra/cloudflare/config';
 import {
   MANAGED_RULE_PHASES,
   R2LifecyclePolicyBlockedError,
   buildPlan,
+  checkZonePlan,
+  ruleQuotaProblems,
   diffR2Bucket,
   r2CorsHasUnmanagedRules,
   r2CorsMatches,
@@ -75,10 +86,10 @@ const CF_API_BASE = 'https://api.cloudflare.com/client/v4';
 // The exact Cloudflare API token scopes this tool needs, printed when the token is
 // missing so a maintainer can create one with the right (minimal) permissions.
 const TOKEN_SCOPES = [
-  'Zone.Zone Read             — resolve the zone id by name + read zone list',
+  'Zone.Zone Read             — resolve the zone id by name + read zone list and the zone plan',
   'Zone.DNS Edit              — manage DNS records + read zone CNAME-flattening settings',
   'Zone.Cache Rules Edit      — create/update the /og/ cache rule',
-  'Zone.Zone WAF Edit         — create/update crawler rules and the climb-view rate-limit rule\n                               (http_request_firewall_custom and http_ratelimit phases)',
+  'Zone.Zone WAF Edit         — create/update crawler rules and the climb-view and partner API rate-limit rules\n                               (http_request_firewall_custom and http_ratelimit phases)',
   'Zone.Single Redirect Edit  — create/update the apex → www redirect (http_request_dynamic_redirect phase)',
   'Zone.Transform Rules Edit  — create/update the Observe country request-header rule and assets CORS\n                               response-header rule (request/response transform phases)',
   'Zone.Config Rules Edit     — create/update scoped marketing email settings (http_config_settings);\n                               optional during permission bootstrap, required to apply those settings',
@@ -604,6 +615,22 @@ async function fetchPhaseRules(
   }
 }
 
+/**
+ * The zone's plan as Cloudflare names it (`free`, `pro`, `business`,
+ * `enterprise`), or null when the token may not read the zone itself.
+ * Zone.Zone Read covers it; CLOUDFLARE_ZONE_ID skips the by-name lookup that
+ * would otherwise prove the scope, so a 403 here is a warning, not a stop.
+ */
+async function fetchZonePlanId(token: string, zoneId: string): Promise<string | null> {
+  try {
+    const zone = await cfRequest<{ plan?: { legacy_id?: unknown } }>(token, 'GET', `/zones/${zoneId}`);
+    return typeof zone.plan?.legacy_id === 'string' ? zone.plan.legacy_id : null;
+  } catch (error) {
+    if (isAuthorizationError(error)) return null;
+    throw error;
+  }
+}
+
 async function fetchSslMode(token: string, zoneId: string): Promise<string> {
   const setting = await cfRequest<{ id: string; value: string }>(token, 'GET', `/zones/${zoneId}/settings/ssl`);
   return setting.value;
@@ -749,8 +776,15 @@ function printTokenScopes(): void {
  * assert which requests it actually makes — the apply loop routes every rule
  * phase through one branch, and "the loop quietly skipped a phase" is a bug no
  * amount of pure-function testing can see.
+ *
+ * `declaredZonePlan` exists for that test too: the only way to see the
+ * "declared plan dearer than the zone's" stop end to end while the real
+ * constant is the cheapest plan.
  */
-export async function runCloudflareApply(argv: string[] = process.argv.slice(2)): Promise<number> {
+export async function runCloudflareApply(
+  argv: string[] = process.argv.slice(2),
+  declaredZonePlan: ZonePlan = CLOUDFLARE_ZONE_PLAN,
+): Promise<number> {
   const options = parseArgs(argv);
 
   if (options.help) {
@@ -781,7 +815,21 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   console.log('');
 
   const zoneId = await resolveZoneId(token, desired.zoneName);
+  // Before any other read or write: a zone on a cheaper plan than the config
+  // declares would refuse a phase write halfway through the apply.
+  const zonePlan = checkZonePlan(declaredZonePlan, await fetchZonePlanId(token, zoneId), withheldCloudflareRules);
+  if (zonePlan.level === 'error') throw new Error(zonePlan.lines.join('\n'));
+  for (const line of zonePlan.lines) {
+    if (zonePlan.level === 'warn') console.warn(line);
+    else console.log(line);
+  }
+
   const live = await fetchLiveState(token, zoneId, desired.dnsRecords);
+  // Rules added in the dashboard count against the same quota as ours. A phase
+  // write over the quota is refused, and phases are written one at a time, so
+  // check every capped phase before the first write rather than fail halfway.
+  const quotaProblems = ruleQuotaProblems(desired, live, zonePlan.effectivePlan);
+  if (quotaProblems.length > 0) throw new Error(quotaProblems.join('\n'));
   const pendingOptionalPhases = new Set(
     [...(live.unavailableRulePhases ?? [])].map((resource) => resolveRulePhase(resource).phase),
   );

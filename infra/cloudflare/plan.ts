@@ -17,8 +17,14 @@ import {
   SSL_MODE_STRENGTH,
   WAF_RULE_PHASE,
   ZONE_NAME,
+  ZONE_PLANS,
+  ZONE_PLAN_RULE_QUOTAS,
+  zonePlanAllows,
 } from './config';
 import type {
+  CloudflareDesiredState,
+  WithheldCloudflareRule,
+  ZonePlan,
   CacheRuleDesired,
   CompressionRuleDesired,
   ConfigurationRuleDesired,
@@ -280,6 +286,111 @@ export function resolveRulePhase(resource: ManagedRuleResource): ManagedRulePhas
     );
   }
   return entry;
+}
+
+export interface ZonePlanCheck {
+  /** `error` stops the run before any write. */
+  level: 'info' | 'warn' | 'error';
+  lines: string[];
+  /** The plan whose quotas the live rule counts are held to: the live plan when readable, else the declared one. */
+  effectivePlan: ZonePlan;
+}
+
+function describeWithheldRule(rule: WithheldCloudflareRule): string {
+  const kind = rule.phase === RATE_LIMIT_RULE_PHASE ? 'Rate-limit rule' : 'WAF rule';
+  return `${kind} "${rule.description}" needs the ${rule.minimumPlan} plan`;
+}
+
+/**
+ * Compare the plan the config declares with the one Cloudflare reports.
+ *
+ * - Live plan cheaper than declared: an error. Rules gated on the declared plan
+ *   would be refused, and a refused phase write fails the deploy halfway.
+ * - Live plan dearer: a warning naming the withheld rules it would allow, so
+ *   an upgrade that nobody followed with a config change shows up in the log.
+ * - Unreadable or unknown: a warning; the declared plan is used.
+ *
+ * Withheld rules are listed in every case, so the deploy log always says
+ * which declared rules are not live.
+ */
+export function checkZonePlan(
+  declaredPlan: ZonePlan,
+  livePlanId: string | null,
+  withheld: readonly WithheldCloudflareRule[],
+): ZonePlanCheck {
+  const withheldLines = withheld.map((rule) => `  withheld: ${describeWithheldRule(rule)}`);
+  const livePlan = ZONE_PLANS.find((plan) => plan === livePlanId);
+  if (!livePlan) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] Could not read the zone's plan (got ${livePlanId ?? 'nothing'}); ` +
+          `using CLOUDFLARE_ZONE_PLAN = '${declaredPlan}'.`,
+        ...withheldLines,
+      ],
+      effectivePlan: declaredPlan,
+    };
+  }
+  if (!zonePlanAllows(livePlan, declaredPlan)) {
+    return {
+      level: 'error',
+      // No `[cf-apply]` prefix: the run throws this, and the CLI adds one.
+      lines: [
+        `The zone is on the ${livePlan} plan, but CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts ` +
+          `says '${declaredPlan}'. Cloudflare would refuse the rules that plan allows. Set it to '${livePlan}'.`,
+      ],
+      effectivePlan: livePlan,
+    };
+  }
+  const allowedNow = withheld.filter((rule) => zonePlanAllows(livePlan, rule.minimumPlan));
+  if (allowedNow.length > 0) {
+    return {
+      level: 'warn',
+      lines: [
+        `[cf-apply] The zone is on the ${livePlan} plan, which has room for ${allowedNow.length} withheld ` +
+          `rule(s). Set CLOUDFLARE_ZONE_PLAN in infra/cloudflare/config.ts to '${livePlan}' to apply them.`,
+        ...withheldLines,
+      ],
+      effectivePlan: livePlan,
+    };
+  }
+  return { level: 'info', lines: [`[cf-apply] Plan: ${livePlan}`, ...withheldLines], effectivePlan: livePlan };
+}
+
+/**
+ * The phases where a plan caps the rule count, checked against the LIVE
+ * phase: the rules the apply would PUT are every rule already there that this
+ * tool does not own (dashboard rules, or a withheld rule someone created by
+ * hand) plus every desired one. The config-time check in
+ * `resolveCloudflareStateForPlan` sees only the declared rules.
+ *
+ * Returns one line per phase that would not fit, empty when all fit. A phase
+ * this token could not read is skipped, as everywhere else.
+ */
+export function ruleQuotaProblems(desired: CloudflareDesiredState, live: LiveState, plan: ZonePlan): string[] {
+  const quota = ZONE_PLAN_RULE_QUOTAS[plan];
+  const cappedPhases = [
+    { resource: 'waf-rule', rules: desired.wafRules, limit: quota.customRules, label: 'WAF custom rules' },
+    {
+      resource: 'rate-limit-rule',
+      rules: desired.rateLimitRules,
+      limit: quota.rateLimitRules,
+      label: 'rate-limit rules',
+    },
+  ] as const;
+  const problems: string[] = [];
+  for (const { resource, rules, limit, label } of cappedPhases) {
+    if (live.unavailableRulePhases?.has(resource)) continue;
+    const merged = upsertCacheRule(live.rules[resource], [...rules]).rules;
+    if (merged.length <= limit) continue;
+    const { phase } = resolveRulePhase(resource);
+    problems.push(
+      `${phase} would hold ${merged.length} ${label} (${merged.length - rules.length} not managed here, ` +
+        `${rules.length} declared), but the ${plan} plan allows ${limit}. Nothing was written. Remove a rule ` +
+        'in the dashboard, fold one into another, or gate one in MINIMUM_PLAN_BY_RULE.',
+    );
+  }
+  return problems;
 }
 
 export interface PlanOptions {

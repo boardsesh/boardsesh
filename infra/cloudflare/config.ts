@@ -229,6 +229,14 @@ export const BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION =
 export const CLIMB_VIEW_RATE_LIMIT_RULE_DESCRIPTION =
   'boardsesh:climb-view-rate-limit (managed by scripts/cloudflare-apply.ts)';
 
+/** Marker for the partner API flood rate limit on api.boardsesh.com. Same never-rename contract as above. */
+export const PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION =
+  'boardsesh:partner-api-flood (managed by scripts/cloudflare-apply.ts)';
+
+/** Marker for the WAF rule that exempts named addresses from that rate limit. Same never-rename contract. */
+export const PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION =
+  'boardsesh:partner-api-flood-exempt (managed by scripts/cloudflare-apply.ts)';
+
 /** Marker for the apex → www redirect rule. Same never-rename contract as above. */
 export const APEX_REDIRECT_RULE_DESCRIPTION = 'boardsesh:apex-to-www (managed by scripts/cloudflare-apply.ts)';
 
@@ -410,7 +418,8 @@ export interface SslDesired {
 
 /**
  * A WAF custom rule. The crawler allow rule skips the remaining custom rules;
- * the public-guide exception skips only the bot phase. `block` needs no action parameters.
+ * the public-guide exception skips only the bot phase, and the partner API
+ * exemption skips only the rate-limit phase. `block` needs no action parameters.
  */
 export interface WafRuleDesired {
   description: string;
@@ -423,7 +432,7 @@ export interface WafRuleDesired {
    * RateLimitRuleDesired) — custom rules accept it on every plan.
    */
   action: 'block' | 'skip' | 'managed_challenge';
-  action_parameters?: { ruleset: 'current' } | { phases: ['http_request_sbfm'] };
+  action_parameters?: { ruleset: 'current' } | { phases: ['http_request_sbfm'] } | { phases: ['http_ratelimit'] };
   enabled: boolean;
 }
 
@@ -545,9 +554,10 @@ export interface CloudflareDesiredState {
   /** Place more specific overrides after rules that can match the same request. */
   cacheRules: CacheRuleDesired[];
   /**
-   * Order IS significant and is preserved on apply: the bot-phase exception
-   * must precede the allow rule, whose current-ruleset skip would bypass it.
-   * The allow rule must precede the block rule. See upsertManagedRules in ./plan.
+   * Order IS significant and is preserved on apply: the partner API rate-limit
+   * exemption and the bot-phase exception must precede the allow rule, whose
+   * current-ruleset skip would bypass them. The allow rule must precede the
+   * block rule. See upsertManagedRules in ./plan.
    */
   wafRules: WafRuleDesired[];
   /**
@@ -566,6 +576,125 @@ export interface CloudflareDesiredState {
   /** Keep overrides scoped to the public pages that need them. */
   configurationRules: ConfigurationRuleDesired[];
   ssl: SslDesired;
+}
+
+/** Cloudflare zone plans, cheapest first. The values are the API's `plan.legacy_id`. */
+export const ZONE_PLANS = ['free', 'pro', 'business', 'enterprise'] as const;
+export type ZonePlan = (typeof ZONE_PLANS)[number];
+
+/**
+ * How many rules each plan lets a zone hold in the two phases where we can run
+ * out. Our rules and any added in the dashboard count together: the declared
+ * rules are checked at load time, and `cf:apply` checks the live phases
+ * (`ruleQuotaProblems` in ./plan) before its first write. From
+ * Cloudflare's availability tables, read 2026-12-02:
+ * https://developers.cloudflare.com/waf/custom-rules/ ("Number of rules") and
+ * https://developers.cloudflare.com/waf/rate-limiting-rules/ ("Availability").
+ */
+export const ZONE_PLAN_RULE_QUOTAS: Readonly<Record<ZonePlan, { customRules: number; rateLimitRules: number }>> = {
+  free: { customRules: 5, rateLimitRules: 1 },
+  pro: { customRules: 20, rateLimitRules: 2 },
+  business: { customRules: 100, rateLimitRules: 5 },
+  enterprise: { customRules: 1000, rateLimitRules: 100 },
+};
+
+/**
+ * The plan boardsesh.com is on. `cf:apply` reads the live plan on every run and
+ * stops before writing anything if the zone is on a cheaper plan than this, and
+ * warns if it is on a dearer one.
+ *
+ * Evidence for Free: production refused `period: 60` on the climb-view rate
+ * limit with `not entitled to use the period 60, can only use a period among
+ * [10]`. Pro accepts 60, so only Free gives that answer. All 5 custom rule
+ * slots and the 1 rate-limit slot are in use.
+ *
+ * Moving the zone to Pro: buy it in the dashboard, then change this line to
+ * 'pro' in a PR; nothing else has to change, and the tests derive their
+ * expectations from it. The merge applies every rule in MINIMUM_PLAN_BY_RULE
+ * that Pro allows. See "Partner API flood rule" in docs/operations/cloudflare.md.
+ */
+export const CLOUDFLARE_ZONE_PLAN: ZonePlan = 'free';
+
+/** True when `plan` is `minimumPlan` or dearer. */
+export function zonePlanAllows(plan: ZonePlan, minimumPlan: ZonePlan): boolean {
+  return ZONE_PLANS.indexOf(plan) >= ZONE_PLANS.indexOf(minimumPlan);
+}
+
+/** A declared rule held back because the zone's plan has no room for it. */
+export interface WithheldCloudflareRule {
+  phase: typeof WAF_RULE_PHASE | typeof RATE_LIMIT_RULE_PHASE;
+  description: string;
+  minimumPlan: ZonePlan;
+}
+
+export interface ResolvedCloudflareState {
+  /** What `cf:apply` converges: every declared rule this plan has room for. */
+  desired: CloudflareDesiredState;
+  /** Declared rules left out, in declared order. Printed on every run. */
+  withheld: WithheldCloudflareRule[];
+}
+
+/**
+ * The declared state with every rule the plan cannot hold left out, checked
+ * against the plan's quotas.
+ *
+ * The gate is a lookup by description rather than a field on the rule, so a
+ * rule object is still exactly the body Cloudflare receives: nothing has to be
+ * stripped before the PUT, and nothing can leak into it.
+ *
+ * Throws, so the tests and every `cf:apply` run fail before any API call, when
+ * a gate names a rule that is not declared (a typo would otherwise apply the
+ * rule on every plan), or when what is left still exceeds the plan's quota
+ * (Cloudflare would refuse the whole phase write).
+ */
+export function resolveCloudflareStateForPlan(
+  declared: CloudflareDesiredState,
+  plan: ZonePlan,
+  minimumPlanByRule: Readonly<Partial<Record<string, ZonePlan>>>,
+): ResolvedCloudflareState {
+  const gatedPhases = [
+    { phase: WAF_RULE_PHASE, rules: declared.wafRules },
+    { phase: RATE_LIMIT_RULE_PHASE, rules: declared.rateLimitRules },
+  ] as const;
+  const declaredDescriptions = new Set(gatedPhases.flatMap(({ rules }) => rules.map((rule) => rule.description)));
+  for (const description of Object.keys(minimumPlanByRule)) {
+    if (!declaredDescriptions.has(description)) {
+      throw new Error(`MINIMUM_PLAN_BY_RULE names "${description}", which is not a declared WAF or rate-limit rule.`);
+    }
+  }
+
+  const withheld: WithheldCloudflareRule[] = [];
+  const allowed = <TRule extends { description: string }>(
+    phase: WithheldCloudflareRule['phase'],
+    rules: readonly TRule[],
+  ): TRule[] =>
+    rules.filter((rule) => {
+      const minimumPlan = minimumPlanByRule[rule.description];
+      if (minimumPlan === undefined || zonePlanAllows(plan, minimumPlan)) return true;
+      withheld.push({ phase, description: rule.description, minimumPlan });
+      return false;
+    });
+
+  const desired: CloudflareDesiredState = {
+    ...declared,
+    wafRules: allowed(WAF_RULE_PHASE, declared.wafRules),
+    rateLimitRules: allowed(RATE_LIMIT_RULE_PHASE, declared.rateLimitRules),
+  };
+
+  const quota = ZONE_PLAN_RULE_QUOTAS[plan];
+  if (desired.wafRules.length > quota.customRules) {
+    throw new Error(
+      `${desired.wafRules.length} WAF custom rules declared for the ${plan} plan, which allows ${quota.customRules}. ` +
+        'Gate the new one in MINIMUM_PLAN_BY_RULE or fold it into an existing rule.',
+    );
+  }
+  if (desired.rateLimitRules.length > quota.rateLimitRules) {
+    throw new Error(
+      `${desired.rateLimitRules.length} rate-limit rules declared for the ${plan} plan, which allows ` +
+        `${quota.rateLimitRules}. Gate the new one in MINIMUM_PLAN_BY_RULE.`,
+    );
+  }
+  return { desired, withheld };
 }
 
 /** The Cloudflare Rules-language expression matching og share-card requests on the ws host. */
@@ -1014,6 +1143,135 @@ export const CLIMB_VIEW_SURFACE_EXPRESSION = `(http.host eq "${WWW_HOSTNAME}" an
 export const CLIMB_VIEW_RATE_LIMIT_EXPRESSION = CLIMB_VIEW_SURFACE_EXPRESSION;
 
 /**
+ * The partner API flood rule. Declared now and held back until the zone is on
+ * Pro (MINIMUM_PLAN_BY_RULE); not a stage D gate. See "Partner API flood rule"
+ * in docs/operations/cloudflare.md.
+ *
+ * The whole API host, not just `/v1/` and `/api/auth/oauth2/`: the host is the
+ * `boardsesh-backend` service that also serves `ws.boardsesh.com`, so a flood
+ * of 404s for made-up paths costs the same Node process as a flood of real
+ * routes. Host only, because a rate-limit expression below Business may not
+ * read the client address, the method or any header.
+ */
+export const PARTNER_API_FLOOD_EXPRESSION = `http.host eq "${API_HOSTNAME}"`;
+
+/**
+ * Requests per minute one address may send to the API host, per Cloudflare
+ * data centre. Sized against the backend's own limits (all per minute):
+ *
+ * - The heaviest legitimate address is a server running an app at its whole
+ *   `/v1` budget (6,000, `API_PER_APP`) while refreshing every connection (600,
+ *   `REFRESH_PER_APP_AND_IP`) and exchanging codes (60, `TOKEN_PER_APP_AND_IP`):
+ *   6,660. 15,000 leaves room for two such apps behind one NAT address.
+ * - It is 12.5 times the largest per-address limit, 1,200 body reads
+ *   (`BODY_READS_PER_IP`), and 25 times the 600 failed token lookups.
+ * - A bulk logbook bootstrap is bounded by 120 requests per connection per
+ *   minute and by the `/v1` lanes (16 places per address), so it cannot
+ *   reach this without first hitting the backend's own `503`s.
+ *
+ * So the rule refuses only an address carrying more than two apps' full
+ * budgets, and its job is to refuse that before it reaches Node. It is not a
+ * ceiling the backend shares: three apps at full budget behind one address
+ * (19,980 a minute) are within every backend limit and would be blocked here.
+ * One machine sending 5,000 requests a second (300,000 a minute) crosses 15,000
+ * in 3 seconds and is then blocked for the 60-second mitigation, so roughly
+ * 15,000 a minute (roughly 5%) reaches the backend.
+ *
+ * What it cannot do: stop many addresses that each send a little. 18 separate
+ * /48s each keeping one request waiting fill the shared `/v1` lane at a few
+ * requests a second each, far below any per-address threshold. Counting by
+ * network (ASN) needs Enterprise Advanced Rate Limiting.
+ */
+export const PARTNER_API_FLOOD_REQUESTS_PER_MINUTE = 15_000;
+
+/**
+ * The one address every Cloudflare Worker on another zone reaches us from
+ * (`CLOUDFLARE_WORKER_EGRESS_ADDRESS` in packages/backend/src/utils/client-ip.ts;
+ * a test keeps the two equal).
+ */
+export const CLOUDFLARE_WORKER_EGRESS_ADDRESS = '2a06:98c0:3600::103';
+
+/**
+ * Partner servers the flood rule never counts, by egress address or prefix
+ * (`203.0.113.7`, `2001:db8:1234::/48`). Each entry names the app and the date
+ * in a comment. Empty: no partner has needed it. The backend's per-app limits
+ * still apply to an exempt address.
+ */
+export const PARTNER_API_FLOOD_EXEMPT_ADDRESSES: readonly string[] = [];
+
+/**
+ * Partner apps hosted on Cloudflare Workers that the flood rule never counts,
+ * by the zone that owns the Worker. Each entry names the app and the date.
+ * Empty: no Worker-hosted partner yet.
+ *
+ * Why a zone list and not the Worker address. Every Worker on every Cloudflare
+ * account reaches us from CLOUDFLARE_WORKER_EGRESS_ADDRESS, so exempting the
+ * address would let any Worker anywhere skip the rule. Until a zone is listed,
+ * all Workers in one data centre share one 15,000-a-minute counter, and one
+ * junk Worker can get every Worker-hosted partner there blocked for a minute.
+ * The backend still limits each Worker zone separately (#7403, #7404).
+ *
+ * Why `cf.worker.upstream_zone` and not the `CF-Worker` header the backend
+ * reads. Cloudflare documents that custom rules run before it adds `CF-Worker`
+ * to a Worker's request, so a rule on the header never matches, and points to
+ * this field instead (developers.cloudflare.com/fundamentals/reference/http-headers/,
+ * read 2026-12-03). The field is set by Cloudflare, not sent by the client.
+ * The rule also requires the Worker address, so a non-Worker client cannot
+ * match it. Not verified: whether someone else's Worker can run under a zone
+ * name a partner uses.
+ */
+export const PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES: readonly string[] = [];
+
+/**
+ * The exemption's expression, or null when both lists are empty. Null means
+ * no exemption rule is declared at all, so it takes no custom-rule slot.
+ */
+export function buildPartnerApiFloodExemptExpression(
+  addresses: readonly string[],
+  workerZones: readonly string[],
+): string | null {
+  const clauses: string[] = [];
+  if (addresses.length > 0) clauses.push(`ip.src in {${addresses.join(' ')}}`);
+  if (workerZones.length > 0) {
+    clauses.push(
+      `(ip.src eq ${CLOUDFLARE_WORKER_EGRESS_ADDRESS} and cf.worker.upstream_zone in {${workerZones
+        .map((zone) => `"${zone}"`)
+        .join(' ')}})`,
+    );
+  }
+  if (clauses.length === 0) return null;
+  return `(http.host eq "${API_HOSTNAME}" and (${clauses.join(' or ')}))`;
+}
+
+/**
+ * The exemption rule, or none. It skips the whole rate-limit phase for the
+ * requests it matches: the flood rule today, and any rate-limit rule added to
+ * the API host later. A test lists the API-host rate-limit rules it skips, so
+ * adding one means updating that list on purpose.
+ */
+export function partnerApiFloodExemptRules(
+  addresses: readonly string[],
+  workerZones: readonly string[],
+): WafRuleDesired[] {
+  const expression = buildPartnerApiFloodExemptExpression(addresses, workerZones);
+  if (expression === null) return [];
+  return [
+    {
+      description: PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      expression,
+      action: 'skip',
+      action_parameters: { phases: ['http_ratelimit'] },
+      enabled: true,
+    },
+  ];
+}
+
+const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
+  PARTNER_API_FLOOD_EXEMPT_ADDRESSES,
+  PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES,
+);
+
+/**
  * Managed-challenge the climb-view surface for anything the allow rule did not
  * already wave through.
  *
@@ -1401,7 +1659,34 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
   },
 ];
 
-export const desiredCloudflareState: CloudflareDesiredState = {
+/**
+ * The rules a plan gate may name. A gate on any other description is a type
+ * error, and `resolveCloudflareStateForPlan` refuses a gate on a rule that is
+ * not declared.
+ */
+export type PlanGatedRuleDescription =
+  | typeof PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION
+  | typeof PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION;
+
+/**
+ * Rules that need a dearer plan than Free, by description.
+ *
+ * - The flood rate limit is a second rate-limit rule. Free allows 1, which the
+ *   climb-view rule holds; Pro allows 2.
+ * - The exemption, declared only once an exempt list has an entry, is a sixth
+ *   WAF custom rule. Free allows 5, all in use; Pro allows 20.
+ */
+export const MINIMUM_PLAN_BY_RULE: Readonly<Partial<Record<PlanGatedRuleDescription, ZonePlan>>> = {
+  [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
+  ...(declaredPartnerApiFloodExemptRules.length > 0 ? { [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro' } : {}),
+};
+
+/**
+ * Every rule this repo wants, whatever the plan. `desiredCloudflareState`
+ * below is what `cf:apply` converges: this, minus the rules the zone's plan
+ * has no room for.
+ */
+export const declaredCloudflareState: CloudflareDesiredState = {
   zoneName: ZONE_NAME,
   dnsRecords: [
     ...otaDnsRecords(OTA_HOSTING_PROVIDER),
@@ -1635,6 +1920,11 @@ export const desiredCloudflareState: CloudflareDesiredState = {
     },
   ],
   wafRules: [
+    // Absent while both exempt lists are empty. Pro and above once declared
+    // (MINIMUM_PLAN_BY_RULE). First, so the allow rule's skip of the remaining
+    // custom rules can never jump over it. It skips only the rate-limit phase:
+    // every other custom rule still runs for the requests it matches.
+    ...declaredPartnerApiFloodExemptRules,
     // MUST precede the general allow rule, which skips the remaining custom rules.
     {
       description: PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
@@ -1702,6 +1992,27 @@ export const desiredCloudflareState: CloudflareDesiredState = {
         // 10s is the Free-plan ceiling (Pro allows up to 60s). Raise to 60
         // once the zone's plan is confirmed Pro or above.
         mitigation_timeout: 10,
+      },
+      enabled: true,
+    },
+    // Pro and above (MINIMUM_PLAN_BY_RULE). Numbers and their reasons are on
+    // PARTNER_API_FLOOD_REQUESTS_PER_MINUTE. `block` answers 429, which every
+    // partner already retries; a challenge would be useless here, because an
+    // API client cannot run one.
+    {
+      description: PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+      expression: PARTNER_API_FLOOD_EXPRESSION,
+      action: 'block',
+      ratelimit: {
+        characteristics: ['ip.src', 'cf.colo.id'],
+        // One minute, the same window as every backend partner limit. Pro
+        // accepts 10 or 60; Free accepts only 10.
+        period: 60,
+        requests_per_period: PARTNER_API_FLOOD_REQUESTS_PER_MINUTE,
+        // An address that crosses the threshold loses the API host for one
+        // minute, then is counted afresh. Long enough to cut a flood to
+        // roughly 5%; short enough that a false positive costs one minute.
+        mitigation_timeout: 60,
       },
       enabled: true,
     },
@@ -1822,3 +2133,15 @@ export const desiredCloudflareState: CloudflareDesiredState = {
     mode: REQUIRED_SSL_MODE,
   },
 };
+
+const resolvedForZonePlan = resolveCloudflareStateForPlan(
+  declaredCloudflareState,
+  CLOUDFLARE_ZONE_PLAN,
+  MINIMUM_PLAN_BY_RULE,
+);
+
+/** What `cf:apply` converges on today's plan. */
+export const desiredCloudflareState: CloudflareDesiredState = resolvedForZonePlan.desired;
+
+/** Declared rules today's plan has no room for. `cf:apply` prints them on every run. */
+export const withheldCloudflareRules: readonly WithheldCloudflareRule[] = resolvedForZonePlan.withheld;

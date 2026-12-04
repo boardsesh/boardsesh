@@ -1211,6 +1211,12 @@ Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
 `429` with `Retry-After` in seconds. If your app genuinely needs more, ask the
 Boardsesh team.
 
+Cloudflare, in front of the API, may also answer `429` to one server address
+sending far more than these limits add up to: over 15,000 requests a minute
+to `api.boardsesh.com`. That `429` has Cloudflare's own body, not the JSON
+error below, and no `Boardsesh-Request-Id` or `RateLimit-*` headers, and it may
+not carry `Retry-After`. Treat it like any other `429`: back off and retry.
+
 A `503` with `Retry-After` from any OAuth or API route means Boardsesh is busy
 or has paused app access for a moment. Wait and retry. It never means the
 climber disconnected, so do not drop their tokens on it. A body larger than
