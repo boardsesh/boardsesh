@@ -39,6 +39,7 @@ const settingsFile = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),

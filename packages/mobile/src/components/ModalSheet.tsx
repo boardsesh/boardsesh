@@ -44,6 +44,7 @@ import { androidSafeSnapPoints } from './sheet-snap-points';
 import { useSheetBodyContentStyle } from './sheet-content-inset';
 import { useSheetKeyboardInset } from './sheet-keyboard-inset';
 import { useSheetColumnStyle } from './use-sheet-column-style';
+import { LIST_BODY_SHEET_MODIFIERS } from './sheet-bottom-edge-modifiers';
 import { useSheetDetentProbe } from './sheet-detent-probe';
 import {
   SheetScrollIntoViewProvider,
@@ -89,6 +90,11 @@ type ModalSheetProps = SheetPresentationOptions & {
   presenterGroup?: PresenterGroup;
   enablePanDownToClose?: boolean;
   scrollable?: boolean;
+  /** The body is its own scroll list (`scrollable={false}` with a
+   * `BottomSheetFlatList` child) that pads its content for the bottom safe
+   * area. The sheet then leaves the body unpadded, so rows scroll under the
+   * sheet's bottom edge instead of being cut off above it (#8382). */
+  bodyClearsBottomInset?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** Composers and LogAscentSheet only: form actions go in a SheetTopBar through
    * `header` (no-bottom-footers.test.ts holds the list of files allowed a footer). */
@@ -138,6 +144,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
     presenterGroup,
     enablePanDownToClose = true,
     scrollable = false,
+    bodyClearsBottomInset = false,
     contentContainerStyle,
     footer,
     footerSurface = 'plate',
@@ -182,7 +189,15 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // keyboard (see the keyboard block below).
   const [isOpen, setIsOpen] = useState(false);
   const observeContentLayout = useSheetPresented(isOpen, managed.waitForPresentation, onPresented);
-  const columnStyle = useSheetColumnStyle(snapPoints, { enableDynamicSizing, activeIndex, contentSizedOnAndroid });
+  // A header-only sheet has no footer to keep on screen, so its column fills
+  // the sheet and follows a drag (#8382).
+  const fillsDetent = Boolean(header) && !footer;
+  const columnStyle = useSheetColumnStyle(snapPoints, {
+    enableDynamicSizing,
+    activeIndex,
+    contentSizedOnAndroid,
+    fillsDetent,
+  });
   // Dev-only observers for #3922 — they feed a log line, never layout.
   const { probeProps, sentinelProps, onColumnLayout } = useSheetDetentProbe(columnStyle, 'ModalSheet');
   // QA-only keyboard calibration readout (#5964), off unless its flag is on.
@@ -275,7 +290,11 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
   // Keyed on the FOOTER alone, not `hasChrome`: a header sits above the body and
   // leaves it against the bottom edge, so a header-only sheet still owes the
   // window inset.
-  const bodyContentContainerStyle = useSheetBodyContentStyle(Boolean(footer), contentContainerStyle, bottomInset);
+  const bodyContentContainerStyle = useSheetBodyContentStyle(
+    Boolean(footer) || bodyClearsBottomInset,
+    contentContainerStyle,
+    bottomInset,
+  );
   // #3922: measure whichever view actually carries columnStyle — the body when
   // there is no header or footer, the chrome column below when there is.
   const handleBodyLayout = useCallback(
@@ -380,6 +399,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
       snapPoints={useContentFitting ? undefined : effectiveSnapPoints}
       enableDynamicSizing={useContentFitting}
       enablePanDownToClose={enablePanDownToClose}
+      modifiers={bodyClearsBottomInset ? LIST_BODY_SHEET_MODIFIERS : undefined}
       handleIndicatorStyle={sheet.handleStyle}
       backgroundStyle={backgroundStyle}
       onChange={handleChange}

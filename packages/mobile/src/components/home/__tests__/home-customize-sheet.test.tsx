@@ -9,6 +9,7 @@ const settings = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
 }));
 const analytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
+vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('../../../settings/hooks', () => ({
   subscribeSettings: (listener: (change: SettingsChange) => void) => {
     settings.listeners.add(listener);

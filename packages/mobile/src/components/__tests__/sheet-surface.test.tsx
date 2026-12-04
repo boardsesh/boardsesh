@@ -305,12 +305,11 @@ describe.each(sheetWrappers)('%s surface props', (_name, SheetLike) => {
       expect(header.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('takes the chrome-column branch, so the #3330 column bound lands on one in-flow child', () => {
+    it('wraps a header-only body in the chrome column, which fills the sheet (#8382)', () => {
       // A header alone (no footer) must still wrap the body: the native sheet
-      // takes exactly ONE in-flow child, and that child is what carries the iOS
-      // detent bound. Default snap points ['50%','90%'] at index 0 on an 844pt
-      // window with a 0 top inset: round((844 − 24pt card gap) * 0.5) − 20pt top
-      // chrome = 390. The body inside it just fills the column.
+      // takes exactly ONE in-flow child. With no footer to keep on screen that
+      // column fills the sheet instead of taking the short #3330 detent bound,
+      // so a list reaches the sheet's edge and follows a drag (#8382).
       render(
         <SheetLike scrollable header={<div data-testid="header">title</div>}>
           <div>body</div>
@@ -318,7 +317,7 @@ describe.each(sheetWrappers)('%s surface props', (_name, SheetLike) => {
       );
 
       expect(captures.columnRendered).toBe(true);
-      expect(flattenStyle(captures.columnStyle)).toEqual({ height: 390 });
+      expect(flattenStyle(captures.columnStyle)).toEqual({ flex: 1 });
       expect(flattenStyle(captures.scrollStyle)).toEqual({ flex: 1 });
     });
 
@@ -333,6 +332,18 @@ describe.each(sheetWrappers)('%s surface props', (_name, SheetLike) => {
 
       expect(captures.columnRendered).toBe(false);
       expect(flattenStyle(captures.scrollStyle)).toEqual({ height: 390 });
+    });
+
+    it('keeps the #3330 detent bound on the column when a footer is pinned', () => {
+      // A pinned footer has to stay on screen, so the column keeps the short
+      // bound: round((844 − 24pt card gap) * 0.5) − 20pt top chrome = 390.
+      render(
+        <SheetLike scrollable header={<div data-testid="header">title</div>} footer={<div>save</div>}>
+          <div>body</div>
+        </SheetLike>,
+      );
+
+      expect(flattenStyle(captures.columnStyle)).toEqual({ height: 390 });
     });
 
     it('renders header, body and footer together in that order', () => {
