@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { and, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
+import { DrizzleQueryError, and, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { moonboardImportJobs } from '../schema/app/moonboard-sync.js';
@@ -48,9 +48,27 @@ export class MoonBoardMigrationNotLinked extends Error {
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
-/** One admission transaction on the caller's postgres-js client, through Drizzle. */
+/**
+ * A failed query leaves this module as the driver's own error, as it did when
+ * these queries were raw: code, constraint and detail intact. Drizzle's
+ * DrizzleQueryError puts the SQL and every parameter in its message, here the
+ * encrypted credentials and the MoonBoard username, and so in any log of it.
+ */
+async function withoutQueryParameters<Result>(work: () => Promise<Result>): Promise<Result> {
+  try {
+    return await work();
+  } catch (error) {
+    throw error instanceof DrizzleQueryError && error.cause ? error.cause : error;
+  }
+}
+
+/**
+ * One admission transaction on the caller's postgres-js client, through Drizzle.
+ * `drizzle(client)` replaces the date and time parsers (and the JSON serializers)
+ * on the client passed in with pass-through ones, for every later query on it.
+ */
 function admit<Result>(client: postgres.Sql, work: (db: DrizzleDb) => Promise<Result>): Promise<Result> {
-  return drizzle(client).transaction((transaction) => work(transaction));
+  return withoutQueryParameters(() => drizzle(client).transaction((transaction) => work(transaction)));
 }
 
 const moonboardMapping = (userId: string) =>
@@ -177,14 +195,33 @@ export async function linkMoonBoardMigrationAccount(
       await db.delete(auroraCredentials).where(moonboardCredential(userId));
       return statusOn(db, userId);
     }
-    // Raw: a Drizzle insert names all 19 schema columns, and the admission
-    // tests' aurora_credentials fixture lacks three of them.
-    await db.execute(sql`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password,sync_status)
-      VALUES(${userId},'moonboard',${account.encryptedUsername},${account.encryptedPassword},'active')
-      ON CONFLICT(user_id,board_type) DO UPDATE SET encrypted_username=excluded.encrypted_username,
-      encrypted_password=excluded.encrypted_password,encrypted_refresh_token=NULL,aurora_user_id=NULL,aurora_token=NULL,
-      sync_status='active',sync_error=NULL,last_sync_error=NULL,credential_failure_count=0,
-      last_credential_failure_at=NULL,consecutive_failures=0,provider_retry_after_until=NULL,updated_at=now()`);
+    await db
+      .insert(auroraCredentials)
+      .values({
+        userId,
+        boardType: 'moonboard',
+        encryptedUsername: account.encryptedUsername,
+        encryptedPassword: account.encryptedPassword,
+        syncStatus: 'active',
+      })
+      .onConflictDoUpdate({
+        target: [auroraCredentials.userId, auroraCredentials.boardType],
+        set: {
+          encryptedUsername: sql`excluded.encrypted_username`,
+          encryptedPassword: sql`excluded.encrypted_password`,
+          encryptedRefreshToken: null,
+          auroraUserId: null,
+          auroraToken: null,
+          syncStatus: 'active',
+          syncError: null,
+          lastSyncError: null,
+          credentialFailureCount: 0,
+          lastCredentialFailureAt: null,
+          consecutiveFailures: 0,
+          providerRetryAfterUntil: null,
+          updatedAt: sql`now()`,
+        },
+      });
     return statusOn(db, userId);
   });
 }
@@ -255,7 +292,7 @@ export async function getMoonBoardMigrationStatus(
   client: postgres.Sql,
   userId: string,
 ): Promise<MoonBoardMigrationStatus> {
-  return statusOn(drizzle(client), userId);
+  return withoutQueryParameters(() => statusOn(drizzle(client), userId));
 }
 export async function cancelMoonBoardMigration(
   client: postgres.Sql,

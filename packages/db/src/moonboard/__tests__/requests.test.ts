@@ -34,6 +34,7 @@ before(async () => {
       encrypted_username text,encrypted_password text,encrypted_refresh_token text,aurora_user_id integer,aurora_token text,
       sync_status text, sync_error text,last_sync_error text,credential_failure_count integer DEFAULT 0,
       last_credential_failure_at timestamp,consecutive_failures integer DEFAULT 0,provider_retry_after_until timestamptz,
+      last_sync_at timestamp,last_sync_attempt_at timestamp,created_at timestamp NOT NULL DEFAULT now(),
       updated_at timestamp DEFAULT now(),UNIQUE(user_id,board_type));`);
   await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
   await applyGeneratedMigration(sql, schema, '_moonboard_list_receipts');
@@ -464,3 +465,30 @@ void test(
     assert.equal((await sql!`SELECT * FROM user_board_mappings`).length, 6);
   },
 );
+
+void test('a failed query throws the driver error, without the values it was sent', options, async () => {
+  // The credential write fails after the mapping write, with a message of the
+  // test's own. Drizzle's own error would carry every parameter in its message.
+  await sql!.unsafe(`CREATE FUNCTION reject_credential() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'credential write refused by the test'; END $$;
+    CREATE TRIGGER reject_credential BEFORE INSERT ON aurora_credentials
+      FOR EACH ROW EXECUTE FUNCTION reject_credential();`);
+  try {
+    const failure: unknown = await linkMoonBoardMigrationAccount(sql!, 'user', account).then(
+      () => assert.fail('the credential write should fail'),
+      (error: unknown) => error,
+    );
+    assert.ok(failure instanceof postgres.PostgresError);
+    assert.equal(failure.code, 'P0001');
+    assert.equal(failure.message, 'credential write refused by the test');
+    for (const sent of [account.accountId, account.username, account.encryptedUsername, account.encryptedPassword]) {
+      assert.equal(failure.message.includes(sent), false);
+      assert.equal(String(failure.stack).includes(sent), false);
+      assert.equal(JSON.stringify(failure).includes(sent), false);
+    }
+    // The whole admission rolled back, the mapping write with it.
+    assert.equal((await sql!`SELECT 1 FROM user_board_mappings`).length, 0);
+  } finally {
+    await sql!.unsafe(`DROP TRIGGER reject_credential ON aurora_credentials; DROP FUNCTION reject_credential()`);
+  }
+});
