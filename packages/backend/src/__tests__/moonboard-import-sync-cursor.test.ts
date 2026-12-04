@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { v5 as uuidv5 } from 'uuid';
 import { applyMoonBoardLogbook } from '@boardsesh/db/moonboard';
+import { findStaleClimbStatsKeys } from '@boardsesh/db/queries';
 import {
   boardClimbAliases,
   boardClimbs,
@@ -36,9 +37,10 @@ import { getWorkerDatabaseUrl } from './worker-db';
  * The migrations behind the triggers are real (schema-sql.ts). The two MoonBoard
  * receipt tables come straight from their generated migrations below.
  *
- * Revert to prove this fails without its fix: remove the stampForOfflineSync call
- * in packages/db/src/moonboard/logbook.ts. The tick and statistics pulls then miss
- * the imported rows.
+ * Revert to prove this fails without its fix: remove the stampTicksForOfflineSync
+ * or stampStatsForOfflineSync call in packages/db/src/moonboard/logbook.ts. The
+ * tick or statistics pull then misses the imported rows, and the climb-stats
+ * self-heal takes the imported sends for a lost recompute.
  */
 
 const CLIMBER = 'moonboard-sync-cursor-climber';
@@ -370,6 +372,15 @@ describe('MoonBoard import against concurrent offline sync and the partner feed'
     expect(after.documents.playlistClimbs).toEqual([`${importedPlaylist}:${CLAIMED}`]);
     // The claim moved the climber's flash out of the Boardsesh count.
     expect(after.documents.stats).toContain(`${CLAIMED}:40`);
+    // The statistics row the import changed ends newer than the imported sends
+    // on it, so the hourly self-heal does not take them for a lost recompute.
+    // LOGGED's row did not change (imported ticks are already in MoonBoard's own
+    // count), so it keeps its old stamp and the self-heal re-derives it once,
+    // changing nothing, as it did before the import re-dated anything.
+    const stale = await findStaleClimbStatsKeys(db);
+    expect(stale.filter(({ boardType }) => boardType === 'moonboard')).toEqual([
+      { boardType: 'moonboard', climbUuid: LOGGED, angle: 40 },
+    ]);
 
     // The partner resumes from the cursor it took while the import was open.
     for (const uuid of importedTicks.filter((imported) => imported !== claimedTick)) {
