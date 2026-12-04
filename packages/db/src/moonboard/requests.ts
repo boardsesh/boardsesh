@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
+import { and, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { moonboardImportJobs } from '../schema/app/moonboard-sync.js';
+import { auroraCredentials, userBoardMappings } from '../schema/auth/mappings.js';
 
 export type MoonBoardMigrationState =
   | 'pending'
@@ -41,40 +46,83 @@ export class MoonBoardMigrationNotLinked extends Error {
   }
 }
 
-async function lockAccount(tx: postgres.TransactionSql, userId: string): Promise<void> {
+type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
+
+/** One admission transaction on the caller's postgres-js client, through Drizzle. */
+function admit<Result>(client: postgres.Sql, work: (db: DrizzleDb) => Promise<Result>): Promise<Result> {
+  return drizzle(client).transaction((transaction) => work(transaction));
+}
+
+const moonboardMapping = (userId: string) =>
+  and(eq(userBoardMappings.userId, userId), eq(userBoardMappings.boardType, 'moonboard'));
+const moonboardCredential = (userId: string) =>
+  and(eq(auroraCredentials.userId, userId), eq(auroraCredentials.boardType, 'moonboard'));
+
+async function lockAccount(db: DrizzleDb, userId: string): Promise<void> {
   // Serializes admission even when the mapping does not exist yet. Workers do
   // not use this lock. Row locks match their commit order: mapping, credential, job.
-  await tx`SELECT pg_advisory_xact_lock(hashtext('moonboard-migration-admission'), hashtext(${userId}))`;
-  await tx`SELECT id FROM user_board_mappings WHERE user_id=${userId} AND board_type='moonboard' FOR UPDATE`;
-  await tx`SELECT id FROM aurora_credentials WHERE user_id=${userId} AND board_type='moonboard' FOR UPDATE`;
+  // Raw: Drizzle has no builder for advisory locks.
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('moonboard-migration-admission'), hashtext(${userId}))`);
+  await db.select({ id: userBoardMappings.id }).from(userBoardMappings).where(moonboardMapping(userId)).for('update');
+  await db
+    .select({ id: auroraCredentials.id })
+    .from(auroraCredentials)
+    .where(moonboardCredential(userId))
+    .for('update');
 }
-async function cancelOn(tx: postgres.TransactionSql, userId: string): Promise<void> {
-  await tx`UPDATE moonboard_import_jobs SET status='cancelled',owner=NULL,lease_until=NULL,retry_at=NULL,
-    last_error=NULL,updated_at=now() WHERE user_id=${userId} AND status NOT IN ('complete','cancelled')`;
+async function cancelOn(db: DrizzleDb, userId: string): Promise<void> {
+  await db
+    .update(moonboardImportJobs)
+    .set({
+      status: 'cancelled',
+      owner: null,
+      leaseUntil: null,
+      retryAt: null,
+      lastError: null,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(eq(moonboardImportJobs.userId, userId), notInArray(moonboardImportJobs.status, ['complete', 'cancelled'])),
+    );
 }
-async function statusOn(
-  sql: postgres.Sql | postgres.TransactionSql,
-  userId: string,
-): Promise<MoonBoardMigrationStatus> {
-  const rows = await sql`SELECT m.board_user_id_text,
-    (c.encrypted_username IS NOT NULL AND c.encrypted_password IS NOT NULL) AS has_credentials,
-    j.request_id,j.status,j.requested_at::text,j.completed_at::text,
-    CASE WHEN j.status='needs-attention' AND j.last_error IN ${sql([...MOONBOARD_MIGRATION_ATTENTION_REASONS])}
-      THEN j.last_error END AS reason
-    FROM user_board_mappings m
-    LEFT JOIN aurora_credentials c ON c.user_id=m.user_id AND c.board_type='moonboard'
-    LEFT JOIN moonboard_import_jobs j ON j.user_id=m.user_id AND j.account_id=m.board_user_id_text
-    WHERE m.user_id=${userId} AND m.board_type='moonboard'`;
-  const row = rows[0];
+async function statusOn(db: DrizzleDb, userId: string): Promise<MoonBoardMigrationStatus> {
+  const [row] = await db
+    .select({
+      accountId: userBoardMappings.boardUserIdText,
+      hasCredentials: sql<boolean>`(${isNotNull(auroraCredentials.encryptedUsername)} AND ${isNotNull(auroraCredentials.encryptedPassword)})`,
+      requestId: moonboardImportJobs.requestId,
+      status: moonboardImportJobs.status,
+      // Text, as Postgres prints it: callers compare these strings as they are.
+      requestedAt: sql<string>`${moonboardImportJobs.requestedAt}::text`,
+      completedAt: sql<string | null>`${moonboardImportJobs.completedAt}::text`,
+      // Decided in the database, so raw error text never leaves it.
+      reason: sql<MoonBoardMigrationAttentionReason | null>`CASE WHEN ${and(
+        eq(moonboardImportJobs.status, 'needs-attention'),
+        inArray(moonboardImportJobs.lastError, [...MOONBOARD_MIGRATION_ATTENTION_REASONS]),
+      )} THEN ${moonboardImportJobs.lastError} END`,
+    })
+    .from(userBoardMappings)
+    .leftJoin(
+      auroraCredentials,
+      and(eq(auroraCredentials.userId, userBoardMappings.userId), eq(auroraCredentials.boardType, 'moonboard')),
+    )
+    .leftJoin(
+      moonboardImportJobs,
+      and(
+        eq(moonboardImportJobs.userId, userBoardMappings.userId),
+        eq(moonboardImportJobs.accountId, userBoardMappings.boardUserIdText),
+      ),
+    )
+    .where(moonboardMapping(userId));
   return {
-    linked: !!(row?.board_user_id_text && row.has_credentials),
-    import: row?.request_id
+    linked: !!(row?.accountId && row.hasCredentials),
+    import: row?.requestId
       ? {
-          requestId: row.request_id as string,
+          requestId: row.requestId,
           status: row.status as MoonBoardMigrationState,
-          requestedAt: row.requested_at as string,
-          completedAt: row.completed_at as string | null,
-          reason: (row.reason ?? null) as MoonBoardMigrationAttentionReason | null,
+          requestedAt: row.requestedAt,
+          completedAt: row.completedAt,
+          reason: row.reason ?? null,
         }
       : null,
   };
@@ -85,35 +133,60 @@ async function statusOn(
  * An account whose import is already complete is linked without them: that import never runs again.
  */
 export async function linkMoonBoardMigrationAccount(
-  sql: postgres.Sql,
+  client: postgres.Sql,
   userId: string,
   account: MoonBoardMigrationAccount,
 ): Promise<MoonBoardMigrationStatus> {
   if (!account.accountId.trim() || !account.username.trim() || !account.encryptedUsername || !account.encryptedPassword)
     throw new Error('Invalid verified MoonBoard account');
-  return sql.begin(async (tx) => {
-    await lockAccount(tx, userId);
+  return admit(client, async (db) => {
+    await lockAccount(db, userId);
     // Any credential replacement invalidates uncompleted consent and worker leases.
-    await cancelOn(tx, userId);
-    await tx`INSERT INTO user_board_mappings(user_id,board_type,board_user_id,board_user_id_text,board_username,linked_at)
-      VALUES(${userId},'moonboard',NULL,${account.accountId},${account.username},clock_timestamp())
-      ON CONFLICT(user_id,board_type) DO UPDATE SET board_user_id=NULL,
-      board_user_id_text=excluded.board_user_id_text,board_username=excluded.board_username,linked_at=excluded.linked_at`;
-    const finished = await tx`SELECT 1 FROM moonboard_import_jobs
-      WHERE user_id=${userId} AND account_id=${account.accountId} AND status='complete'`;
+    await cancelOn(db, userId);
+    await db
+      .insert(userBoardMappings)
+      .values({
+        userId,
+        boardType: 'moonboard',
+        boardUserId: null,
+        boardUserIdText: account.accountId,
+        boardUsername: account.username,
+        linkedAt: sql`clock_timestamp()`,
+      })
+      .onConflictDoUpdate({
+        target: [userBoardMappings.userId, userBoardMappings.boardType],
+        set: {
+          boardUserId: null,
+          boardUserIdText: sql`excluded.board_user_id_text`,
+          boardUsername: sql`excluded.board_username`,
+          linkedAt: sql`excluded.linked_at`,
+        },
+      });
+    const finished = await db
+      .select({ requestId: moonboardImportJobs.requestId })
+      .from(moonboardImportJobs)
+      .where(
+        and(
+          eq(moonboardImportJobs.userId, userId),
+          eq(moonboardImportJobs.accountId, account.accountId),
+          eq(moonboardImportJobs.status, 'complete'),
+        ),
+      );
     if (finished.length) {
       // The completion trigger's rule (moonboard_forget_login_after_import): a finished account keeps no login.
-      await tx`DELETE FROM aurora_credentials WHERE user_id=${userId} AND board_type='moonboard'`;
-      return statusOn(tx, userId);
+      await db.delete(auroraCredentials).where(moonboardCredential(userId));
+      return statusOn(db, userId);
     }
-    await tx`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password,sync_status)
+    // Raw: a Drizzle insert names all 19 schema columns, and the admission
+    // tests' aurora_credentials fixture lacks three of them.
+    await db.execute(sql`INSERT INTO aurora_credentials(user_id,board_type,encrypted_username,encrypted_password,sync_status)
       VALUES(${userId},'moonboard',${account.encryptedUsername},${account.encryptedPassword},'active')
       ON CONFLICT(user_id,board_type) DO UPDATE SET encrypted_username=excluded.encrypted_username,
       encrypted_password=excluded.encrypted_password,encrypted_refresh_token=NULL,aurora_user_id=NULL,aurora_token=NULL,
       sync_status='active',sync_error=NULL,last_sync_error=NULL,credential_failure_count=0,
-      last_credential_failure_at=NULL,consecutive_failures=0,provider_retry_after_until=NULL,updated_at=now()`;
-    return statusOn(tx, userId);
-  }) as Promise<MoonBoardMigrationStatus>;
+      last_credential_failure_at=NULL,consecutive_failures=0,provider_retry_after_until=NULL,updated_at=now()`);
+    return statusOn(db, userId);
+  });
 }
 
 /**
@@ -121,50 +194,89 @@ export async function linkMoonBoardMigrationAccount(
  * account's logbook, favourites and lists. Repeated active requests reuse the same identity.
  * A finished import is returned as it is, with or without a stored login.
  */
-export async function requestMoonBoardMigration(sql: postgres.Sql, userId: string): Promise<MoonBoardMigrationStatus> {
-  return sql.begin(async (tx) => {
-    await lockAccount(tx, userId);
-    const current = await statusOn(tx, userId);
+export async function requestMoonBoardMigration(
+  client: postgres.Sql,
+  userId: string,
+): Promise<MoonBoardMigrationStatus> {
+  return admit(client, async (db) => {
+    await lockAccount(db, userId);
+    const current = await statusOn(db, userId);
     if (current.import?.status === 'complete') return current;
-    const rows = await tx`SELECT m.board_user_id_text AS account_id,
-      md5(c.encrypted_username || ':' || c.encrypted_password || ':' || m.linked_at::text) AS credential_version
-      FROM user_board_mappings m JOIN aurora_credentials c ON c.user_id=m.user_id AND c.board_type='moonboard'
-      WHERE m.user_id=${userId} AND m.board_type='moonboard' AND m.board_user_id_text IS NOT NULL
-      AND c.encrypted_username IS NOT NULL AND c.encrypted_password IS NOT NULL`;
-    const account = rows[0];
+    const [account] = await db
+      .select({
+        accountId: sql<string>`${userBoardMappings.boardUserIdText}`,
+        // The generation migration 0358's trigger recomputes to match a job to its login: keep both in step.
+        credentialVersion: sql<string>`md5(${auroraCredentials.encryptedUsername} || ':' || ${auroraCredentials.encryptedPassword} || ':' || ${userBoardMappings.linkedAt}::text)`,
+      })
+      .from(userBoardMappings)
+      .innerJoin(
+        auroraCredentials,
+        and(eq(auroraCredentials.userId, userBoardMappings.userId), eq(auroraCredentials.boardType, 'moonboard')),
+      )
+      .where(
+        and(
+          moonboardMapping(userId),
+          isNotNull(userBoardMappings.boardUserIdText),
+          isNotNull(auroraCredentials.encryptedUsername),
+          isNotNull(auroraCredentials.encryptedPassword),
+        ),
+      );
     if (!account) throw new MoonBoardMigrationNotLinked();
-    await tx`INSERT INTO moonboard_import_jobs(user_id,account_id,credential_version,request_id,requested_at)
-      VALUES(${userId},${account.account_id},${account.credential_version},${randomUUID()},now())
-      ON CONFLICT(user_id,account_id) DO UPDATE SET credential_version=excluded.credential_version,
-      request_id=excluded.request_id,requested_at=excluded.requested_at,status='pending',owner=NULL,lease_until=NULL,
-      attempts=0,retry_at=NULL,last_error=NULL,completed_at=NULL,updated_at=now()
-      WHERE moonboard_import_jobs.status IN ('cancelled','needs-attention')`;
-    return statusOn(tx, userId);
-  }) as Promise<MoonBoardMigrationStatus>;
+    await db
+      .insert(moonboardImportJobs)
+      .values({
+        userId,
+        accountId: account.accountId,
+        credentialVersion: account.credentialVersion,
+        requestId: randomUUID(),
+        requestedAt: sql`now()`,
+      })
+      .onConflictDoUpdate({
+        target: [moonboardImportJobs.userId, moonboardImportJobs.accountId],
+        set: {
+          credentialVersion: sql`excluded.credential_version`,
+          requestId: sql`excluded.request_id`,
+          requestedAt: sql`excluded.requested_at`,
+          status: 'pending',
+          owner: null,
+          leaseUntil: null,
+          attempts: 0,
+          retryAt: null,
+          lastError: null,
+          completedAt: null,
+          updatedAt: sql`now()`,
+        },
+        setWhere: inArray(moonboardImportJobs.status, ['cancelled', 'needs-attention']),
+      });
+    return statusOn(db, userId);
+  });
 }
 export async function getMoonBoardMigrationStatus(
-  sql: postgres.Sql,
+  client: postgres.Sql,
   userId: string,
 ): Promise<MoonBoardMigrationStatus> {
-  return statusOn(sql, userId);
+  return statusOn(drizzle(client), userId);
 }
-export async function cancelMoonBoardMigration(sql: postgres.Sql, userId: string): Promise<MoonBoardMigrationStatus> {
-  return sql.begin(async (tx) => {
-    await lockAccount(tx, userId);
-    await cancelOn(tx, userId);
-    return statusOn(tx, userId);
-  }) as Promise<MoonBoardMigrationStatus>;
+export async function cancelMoonBoardMigration(
+  client: postgres.Sql,
+  userId: string,
+): Promise<MoonBoardMigrationStatus> {
+  return admit(client, async (db) => {
+    await lockAccount(db, userId);
+    await cancelOn(db, userId);
+    return statusOn(db, userId);
+  });
 }
 export async function disconnectMoonBoardMigrationAccount(
-  sql: postgres.Sql,
+  client: postgres.Sql,
   userId: string,
 ): Promise<MoonBoardMigrationStatus> {
-  return sql.begin(async (tx) => {
-    await lockAccount(tx, userId);
-    await cancelOn(tx, userId);
-    await tx`DELETE FROM aurora_credentials WHERE user_id=${userId} AND board_type='moonboard'`;
-    await tx`DELETE FROM user_board_mappings WHERE user_id=${userId} AND board_type='moonboard'`;
+  return admit(client, async (db) => {
+    await lockAccount(db, userId);
+    await cancelOn(db, userId);
+    await db.delete(auroraCredentials).where(moonboardCredential(userId));
+    await db.delete(userBoardMappings).where(moonboardMapping(userId));
     // Keep durable completion and source receipts across disconnects.
     return { linked: false, import: null };
-  }) as Promise<MoonBoardMigrationStatus>;
+  });
 }
