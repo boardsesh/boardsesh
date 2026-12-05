@@ -13,7 +13,11 @@ import { PlaylistDetailPresentation } from './PlaylistDetailPresentation';
 import { PlaylistCreatorRow } from './PlaylistCreatorRow';
 import { PlaylistSaveButton } from './PlaylistSaveButton';
 import { PublicPlaylistsShelf } from './PublicPlaylistsShelf';
-import { PlaylistShareButton } from './PlaylistShareButton';
+import { GlassIconButton } from '../GlassIconButton';
+import { useConfirm } from '../../providers/dialog-provider';
+import { useTheme } from '../../providers/theme-provider';
+import { shareLink } from '../../lib/share-link';
+import { playlistShareMessage } from '../../lib/playlists/playlist-share-message';
 import { PlaylistOwnerToolbar } from './PlaylistOwnerToolbar';
 import { PlaylistPublishNudgeCardView } from './PlaylistPublishNudgeCard';
 import { useNativeGlass } from '../../hooks/use-native-glass';
@@ -124,6 +128,42 @@ function ownPlaylist(isPublic: boolean): Playlist {
 }
 
 /**
+ * The header Share as `PlaylistShareButton` draws and words it, without its
+ * server write: the story root has no query client or toast. Private, it asks
+ * the same one-line question first; yes opens the real share sheet.
+ */
+function StoryShareButton({ playlist, iconColor }: { playlist: Playlist; iconColor?: string }) {
+  const { t } = useTranslation('playlists');
+  const { t: tBoards } = useTranslation('boards');
+  const { systemColors } = useTheme();
+  const confirm = useConfirm();
+  const onPress = useCallback(async () => {
+    if (!playlist.isPublic) {
+      const yes = await confirm({
+        title: t('share.makePublic.title'),
+        confirmLabel: t('share.makePublic.confirm'),
+        cancelLabel: t('share.makePublic.cancel'),
+      });
+      if (!yes) return;
+    }
+    const message = playlistShareMessage(t, playlist, {
+      gradeFormat: 'v-grade',
+      sprayKindLabel: tBoards('mobile.boardDetail.spray.kind'),
+    });
+    await shareLink({ url: `https://www.boardsesh.com/playlists/${playlist.uuid}`, message });
+  }, [playlist, confirm, t, tBoards]);
+  return (
+    <GlassIconButton
+      iconName="share"
+      iconColor={iconColor ?? systemColors.label}
+      onPress={() => void onPress()}
+      accessibilityLabel={t('detail.share')}
+      fallbackColor={systemColors.fill}
+    />
+  );
+}
+
+/**
  * Your own playlist (#8387 slice 4): Share beside the owner toolbar. Private,
  * the "Share it?" card sits at the top and Share asks to make it public first;
  * public, Share opens the share sheet with "Tuesday power: 14 climbs, V3–V5,
@@ -135,9 +175,8 @@ function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isP
   const actions = useCallback(
     (collapsed: boolean) => (
       <>
-        <PlaylistShareButton
+        <StoryShareButton
           playlist={playlist}
-          isOwner
           iconColor={!collapsed && nativeGlass ? iosSystemColors.white : undefined}
         />
         <PlaylistOwnerToolbar isPinned onTogglePin={noop} onEdit={noop} onDelete={noop} />
