@@ -720,7 +720,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
     boardTypeCount: Int!
     "On every board"
     allBoardsCount: Int!
-    "Each other layout of this board type with at least one, most first"
+    "Each other layout of this board type with at least one, most first. Always empty for spray walls."
     otherLayouts: [PlaylistLayoutCount!]!
   }
 

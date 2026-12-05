@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
 import { playlistCreatorVisibilityCondition } from './discover';
 
@@ -39,7 +38,8 @@ export async function findPlaylistCreators({
     eq(dbSchema.playlists.isPublic, true),
     eq(dbSchema.playlistOwnership.role, 'owner'),
     sql`EXISTS (SELECT 1 FROM ${dbSchema.playlistClimbs} creator_climb WHERE creator_climb.playlist_id = ${dbSchema.playlists.id})`,
-    playlistVisibilityCondition(viewerId ?? null),
+    // Implies `playlistVisibilityCondition`: a public playlist whose owner the
+    // viewer may see is visible. Repeating it tripled the buffers read.
     playlistCreatorVisibilityCondition(viewerId ?? null),
   ];
   if (boardType) conditions.push(eq(dbSchema.playlists.boardType, boardType));

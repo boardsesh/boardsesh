@@ -8641,7 +8641,7 @@ export type PlaylistScopeCounts = {
   /** On this layout (by the same layout rule as discoverPlaylists) */
   layoutCount: Scalars['Int']['output'];
   layoutId?: Maybe<Scalars['Int']['output']>;
-  /** Each other layout of this board type with at least one, most first */
+  /** Each other layout of this board type with at least one, most first. Always empty for spray walls. */
   otherLayouts: Array<PlaylistLayoutCount>;
 };
 

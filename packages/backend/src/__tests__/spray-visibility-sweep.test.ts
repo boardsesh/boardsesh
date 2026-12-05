@@ -641,6 +641,9 @@ const NOT_APPLICABLE: Record<string, string> = {
   'Query.myPinnedPlaylists': 'playlist rows, no climbs, and the seed pins none',
   'Query.discoverPlaylists': 'playlist rows, no climbs',
   'Query.playlistCreators': 'the users who made playlists on a board config',
+  'Query.searchPlaylists': 'playlist rows and their creators, no climbs: the same rows as discoverPlaylists',
+  'Query.playlistScopeCounts':
+    'counts of public playlists per board type and layout, never a climb; otherLayouts leaves spray out so it cannot list walls',
   'Query.playlistsForClimb': 'playlist ids for the climb uuid the caller sent',
   'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
   'Query.smartPlaylist':

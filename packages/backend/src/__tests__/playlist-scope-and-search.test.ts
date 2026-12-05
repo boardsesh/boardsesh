@@ -188,6 +188,44 @@ describe('playlistScopeCounts', () => {
       [8, 1],
     ]);
   });
+
+  it('agrees with the Discover list each width opens', async () => {
+    await seedScope();
+    // A co-owned list counts once, as Discover shows it once.
+    const shared = await seedPlaylist({ uuid: 'scope-co-owned', owner: SAM });
+    await db.insert(dbSchema.playlistOwnership).values({ playlistId: shared, userId: ALEX, role: 'owner' });
+
+    const counts = (await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType: 'kilter', layoutId: 1 } }, VIEWER))
+      .playlistScopeCounts;
+    const discoverTotal = async (scope: { boardType?: string; layoutId?: number }) =>
+      (
+        await run<{ discoverPlaylists: { totalCount: number } }>(
+          /* GraphQL */ `
+            query Discover($input: DiscoverPlaylistsInput!) {
+              discoverPlaylists(input: $input) {
+                totalCount
+              }
+            }
+          `,
+          { input: { ...scope, generatedRecommendation: false, excludeCreatorIds: [VIEWER] } },
+          VIEWER,
+        )
+      ).discoverPlaylists.totalCount;
+
+    expect(counts.layoutCount).toBe(await discoverTotal({ boardType: 'kilter', layoutId: 1 }));
+    expect(counts.boardTypeCount).toBe(await discoverTotal({ boardType: 'kilter' }));
+    expect(counts.allBoardsCount).toBe(await discoverTotal({}));
+    for (const other of counts.otherLayouts) {
+      expect(other.count).toBe(await discoverTotal({ boardType: 'kilter', layoutId: other.layoutId }));
+    }
+  });
+
+  it('never lists spray walls, which would name private ones', async () => {
+    await seedPlaylist({ uuid: 'scope-spray-mine', owner: SAM, boardType: 'spray', layoutId: 900001 });
+    await seedPlaylist({ uuid: 'scope-spray-other', owner: ALEX, boardType: 'spray', layoutId: 900002 });
+    const reply = await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType: 'spray', layoutId: 900001 } }, VIEWER);
+    expect(reply.playlistScopeCounts).toMatchObject({ layoutCount: 1, boardTypeCount: 2, otherLayouts: [] });
+  });
 });
 
 const SEARCH = /* GraphQL */ `

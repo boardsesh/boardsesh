@@ -4,7 +4,6 @@ import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { validateInput } from '../../shared/helpers';
 import { PlaylistScopeCountsInputSchema } from '../../../../validation/schemas';
-import { playlistVisibilityCondition } from '../helpers/enrichment';
 import { playlistLayoutName } from '../helpers/layout-name';
 import { playlistCreatorVisibilityCondition } from './discover';
 
@@ -25,9 +24,11 @@ export type PlaylistScopeCounts = {
  * type ("Other MoonBoard sets · 3"). No authentication required.
  *
  * Counted exactly like Discover's community shelves: public, at least one climb,
- * not a generated recommendation, owner and playlist visible to the viewer
- * (`playlistVisibilityCondition` + `playlistCreatorVisibilityCondition`), and
- * NOT the viewer's own. The capsule promises playlists from other climbers; the
+ * not a generated recommendation, owner visible to the viewer
+ * (`playlistCreatorVisibilityCondition`), and NOT the viewer's own. Discover
+ * also applies `playlistVisibilityCondition`; here it is left out because the
+ * row's own public owner already satisfies it, and repeating it tripled the
+ * buffers read and pushed the plan's cost estimate past `jit_above_cost`. The capsule promises playlists from other climbers; the
  * app hides your own from those shelves, and the empty-state ladder counts
  * yours separately ("You have 3 private playlists on this board").
  *
@@ -57,7 +58,8 @@ export const playlistScopeCounts = async (
     isNull(dbSchema.playlists.generatedRecommendation),
     sql`EXISTS (SELECT 1 FROM ${dbSchema.playlistClimbs} scope_climb WHERE scope_climb.playlist_id = ${dbSchema.playlists.id})`,
     eq(dbSchema.playlistOwnership.role, 'owner'),
-    playlistVisibilityCondition(viewerId),
+    // Implies `playlistVisibilityCondition(viewerId)`: a public playlist with an
+    // owner the viewer may see is a visible playlist. Not repeated, see above.
     playlistCreatorVisibilityCondition(viewerId),
   ];
   if (viewerId) conditions.push(ne(dbSchema.playlistOwnership.userId, viewerId));
@@ -87,7 +89,9 @@ export const playlistScopeCounts = async (
     if (group.layoutId == null) continue;
     if (group.layoutId === layoutId) {
       layoutCount += group.count;
-    } else {
+    } else if (group.boardType !== 'spray') {
+      // Each spray layout is one climber's wall. Listing them would enumerate
+      // walls, private ones included, so spray only gets its own layout's count.
       otherLayouts.push({
         layoutId: group.layoutId,
         layoutName: playlistLayoutName(group.boardType, group.layoutId),
