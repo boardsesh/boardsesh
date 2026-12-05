@@ -1386,8 +1386,8 @@ jobs:
   # A non-zero exit = unapplied drift (e.g. a blocked zone-SSL change) and should
   # be investigated, not retried blindly.
   # www is a Railway container deployed by `deploy-web-railway`; Cloudflare only
-  # fronts DNS/cache for it (docs/operations/production-deploy.md). This job converges the
-  # zone and nothing else — it does not build or serve the app.
+  # fronts DNS/cache for it (docs/operations/production-deploy.md). This job
+  # provisions docs Pages ownership and converges the zone; it does not build apps.
   deploy-cloudflare:
     needs: [detect-changes]
     if: >-
@@ -1410,6 +1410,12 @@ jobs:
       - name: Install dependencies
         run: vp install --frozen-lockfile
 
+      - name: Ensure docs Pages project and custom domain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ensure-docs-pages.mjs
+
       - name: Apply Cloudflare config
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1423,11 +1429,18 @@ jobs:
           ALLOW_ZONE_SSL: ${{ inputs.cloudflare_allow_zone_ssl && '--allow-zone-ssl' || '' }}
         run: vp run cf:apply -- --apply $ALLOW_ZONE_SSL
 
+  # Provision Pages ownership before DNS, and recheck it before publishing.
   # Independent docs export. The hold is a repository variable, read before
   # attaching the Production environment. Set it before a dashboard rollback.
   deploy-docs:
-    needs: [detect-changes, sync-static-assets]
-    if: always() && needs.detect-changes.outputs.docs_changed == 'true' && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped') && vars.DOCS_DEPLOY_HOLD == ''
+    needs: [detect-changes, sync-static-assets, deploy-cloudflare]
+    if: >-
+      always() && !cancelled()
+      && needs.detect-changes.result == 'success'
+      && needs.detect-changes.outputs.docs_changed == 'true'
+      && (needs.sync-static-assets.result == 'success' || needs.sync-static-assets.result == 'skipped')
+      && (needs.deploy-cloudflare.result == 'success' || needs.deploy-cloudflare.result == 'skipped')
+      && vars.DOCS_DEPLOY_HOLD == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: Production
@@ -1452,6 +1465,12 @@ jobs:
           cp deploy/docs-subdomain/_headers packages/docs/out/_headers
           cp deploy/docs-subdomain/_redirects packages/docs/out/_redirects
           cp deploy/docs-subdomain/_routes.json packages/docs/out/_routes.json
+      - name: Ensure docs Pages project and custom domain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ensure-docs-pages.mjs
+
       - name: Publish docs to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
