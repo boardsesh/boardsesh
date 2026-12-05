@@ -1,4 +1,4 @@
-import { eq, and, or, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte } from 'drizzle-orm';
+import { eq, and, or, isNull, inArray, notInArray, desc, sql, isNotNull, gte, lte, type SQL } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -7,6 +7,7 @@ import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '..
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
 import { playlistSaveCountSql } from '../helpers/saves-and-creators';
+import { findPlaylistCreators } from './playlist-creator-search';
 import { contentVisibilityCondition } from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
@@ -95,6 +96,31 @@ const DISCOVER_PLAYLIST_GROUP_BY = [
   dbSchema.playlistGradeSummaries.maxDifficulty,
 ] as const;
 
+/**
+ * The layout most of a playlist's climbs are on, LEFT JOINed on the summary's
+ * primary key so it never multiplies rows. Only read by
+ * `playlistOnLayoutCondition`, for playlists with no `layout_id`.
+ */
+const PLAYLIST_LAYOUT_SUMMARY_JOIN = eq(dbSchema.playlistLayoutSummaries.playlistId, dbSchema.playlists.id);
+
+/**
+ * A public playlist belongs on a layout when it was made for that layout, or,
+ * with no layout of its own (an Aurora or Kilter circuit sync writes none),
+ * when more than half of its climbs are on it. A circuit with no climbs, or
+ * split with no majority, is on no single layout; it still shows when the
+ * caller leaves `layoutId` out. Needs the `PLAYLIST_LAYOUT_SUMMARY_JOIN` LEFT
+ * JOIN. Issue #8387, docs/data/playlist-grade-summaries.md.
+ *
+ * Discovery surfaces only. The owner's own lists keep treating a null layout
+ * as every layout: a circuit stays an add target on all of its owner's walls.
+ */
+export function playlistOnLayoutCondition(layoutId: number): SQL {
+  return or(
+    eq(dbSchema.playlists.layoutId, layoutId),
+    and(isNull(dbSchema.playlists.layoutId), eq(dbSchema.playlistLayoutSummaries.layoutId, layoutId)),
+  )!;
+}
+
 function discoverPlaylistBaseQuery() {
   return db
     .select(DISCOVER_PLAYLIST_SELECT)
@@ -102,11 +128,14 @@ function discoverPlaylistBaseQuery() {
     .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
-    .leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN);
+    .leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN)
+    .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN);
 }
 
 function discoverPlaylistCountQuery() {
-  return publicPlaylistCountQuery().leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN);
+  return publicPlaylistCountQuery()
+    .leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN)
+    .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN);
 }
 
 // Re-export for search.ts to reuse
@@ -161,7 +190,7 @@ export const discoverPlaylists = async (
     conditions.push(eq(dbSchema.playlists.boardType, input.boardType));
   }
   if (input.layoutId != null) {
-    conditions.push(or(eq(dbSchema.playlists.layoutId, input.layoutId), isNull(dbSchema.playlists.layoutId))!);
+    conditions.push(playlistOnLayoutCondition(input.layoutId));
   }
   if (input.name) {
     conditions.push(sql`LOWER(${dbSchema.playlists.name}) LIKE LOWER(${'%' + escapeLikePattern(input.name) + '%'})`);
@@ -254,6 +283,7 @@ export const discoverPlaylists = async (
               .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
               .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
               .leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN)
+              .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN)
               .where(whereClause)
               .groupBy(dbSchema.playlists.id)
               .having(havingClause)
@@ -301,20 +331,29 @@ export const playlistCreators = async (
     input,
   }: {
     input: {
-      boardType: string;
-      layoutId: number;
+      boardType?: string | null;
+      layoutId?: number | null;
       searchQuery?: string;
     };
   },
   _ctx: ConnectionContext,
 ): Promise<unknown[]> => {
   validateInput(GetPlaylistCreatorsInputSchema, input, 'input');
+  // Without a layout, creators come from every layout of the board (or every board).
+  if (!input.boardType || input.layoutId == null) {
+    return findPlaylistCreators({
+      viewerId: _ctx.isAuthenticated ? _ctx.userId : null,
+      searchQuery: input.searchQuery,
+      boardType: input.boardType,
+      limit: 20,
+    });
+  }
 
   const conditions = [
     playlistVisibilityCondition(_ctx.isAuthenticated ? _ctx.userId : null),
     eq(dbSchema.playlists.isPublic, true),
     eq(dbSchema.playlists.boardType, input.boardType),
-    or(eq(dbSchema.playlists.layoutId, input.layoutId), isNull(dbSchema.playlists.layoutId)),
+    playlistOnLayoutCondition(input.layoutId),
     eq(dbSchema.playlistOwnership.role, 'owner'),
     playlistCreatorVisibilityCondition(_ctx.isAuthenticated ? _ctx.userId : null),
   ];
@@ -333,6 +372,7 @@ export const playlistCreators = async (
     .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
+    .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN)
     .where(and(...conditions))
     .groupBy(dbSchema.playlistOwnership.userId, dbSchema.users.name)
     .orderBy(desc(sql`count(DISTINCT ${dbSchema.playlists.id})`))

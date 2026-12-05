@@ -387,7 +387,14 @@ export const queriesTypeDefs = /* GraphQL */ `
     userPublicPlaylists(input: UserPublicPlaylistsInput!): DiscoverPlaylistsResult!
 
     """
-    Search public playlists globally by name.
+    How many community playlists Discover has for this layout, this board type,
+    every board, and each other layout of the board type. No auth required.
+    """
+    playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
+
+    """
+    Search public playlists globally by name. Filter with boardType/layoutId,
+    or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
     """
     searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 

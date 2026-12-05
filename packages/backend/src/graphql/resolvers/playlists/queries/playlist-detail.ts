@@ -6,6 +6,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, validateInput } from '../../shared/helpers';
 import { GetPlaylistsForClimbInputSchema, GetPlaylistsForClimbsInputSchema } from '../../../../validation/schemas';
 import { getPlaylistFollowStats } from '../helpers/follow-stats';
+import { loadPlaylistPrimaryLayoutId, playlistLayoutName } from '../helpers/layout-name';
 import {
   loadCreatorSummary,
   loadPlaylistOwnerSummary,
@@ -219,6 +220,10 @@ export const playlistFieldResolvers = {
   /** Save is a pin; an older app's follow counts as saved too, so Unsave can undo either. */
   isSavedByMe: (parent: { isPinnedByMe?: boolean | null; isFollowedByMe?: boolean | null }): boolean =>
     Boolean(parent.isPinnedByMe || parent.isFollowedByMe),
+  primaryLayoutId: (parent: { id: string; layoutId: number | null }): Promise<number | null> =>
+    loadPlaylistPrimaryLayoutId(parent),
+  layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
+    playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
 };
 
 /**
@@ -235,4 +240,8 @@ export const discoverablePlaylistFieldResolvers = {
       avatarUrl: null,
     },
   saveCount: (parent: { id: string }): Promise<number> => loadPlaylistSaveCount(parent.id),
+  primaryLayoutId: (parent: { id: string; layoutId: number | null }): Promise<number | null> =>
+    loadPlaylistPrimaryLayoutId(parent),
+  layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
+    playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
 };
