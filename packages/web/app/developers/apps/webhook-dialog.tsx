@@ -17,10 +17,11 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
-import type {
-  PartnerWebhookCredentials,
-  PartnerWebhookDelivery,
-  PartnerWebhookSettings,
+import {
+  PARTNER_WEBHOOK_VERIFICATION_PENDING,
+  type PartnerWebhookCredentials,
+  type PartnerWebhookDelivery,
+  type PartnerWebhookSettings,
 } from '@boardsesh/shared-schema';
 import {
   GET_PARTNER_WEBHOOK_DELIVERIES,
@@ -37,6 +38,10 @@ import SignInAgainDialog from './sign-in-again-dialog';
 
 const EVENTS = ['logbook.changed', 'workout.completed', 'connection.revoked'] as const;
 type WebhookAction = 'save' | 'toggle' | 'rotate' | 'test';
+/** On, or saved and waiting for its verification: either way the owner asked for deliveries. */
+function deliveriesRequested(settings: PartnerWebhookSettings | null | undefined): boolean {
+  return Boolean(settings?.enabled || settings?.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING);
+}
 type LoadedWebhook = {
   identity: string;
   settings: PartnerWebhookSettings | null;
@@ -69,12 +74,14 @@ export default function WebhookDialog({
   const [enabled, setEnabled] = useState(true);
   const [secret, setSecret] = useState<{ identity: string; text: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<'saved' | 'test' | null>(null);
+  const [notice, setNotice] = useState<'saved' | 'test' | 'verify' | null>(null);
   const [signInAgain, setSignInAgain] = useState(false);
   const visibleSecret = secret?.identity === identity ? secret.text : null;
   const current = loaded?.identity === identity ? loaded : null;
   const overlapExpiresAt = current?.settings?.previousSecretExpiresAt;
   const rotationBlocked = Boolean(overlapExpiresAt && new Date(overlapExpiresAt).getTime() > Date.now());
+  const verifying = current?.settings?.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING;
+  const switchedOn = deliveriesRequested(current?.settings);
   let validUrl = false;
   try {
     const candidate = new URL(url);
@@ -116,7 +123,7 @@ export default function WebhookDialog({
       setLoaded({ identity, settings: configured, deliveries: deliveries.partnerWebhookDeliveries });
       setUrl(configured?.url ?? '');
       setEvents(configured?.events ?? [...EVENTS]);
-      setEnabled(configured?.enabled ?? true);
+      setEnabled(configured ? deliveriesRequested(configured) : true);
     } catch {
       if (generation.current === requestGeneration && currentIdentity.current === identity)
         setProblem(t('webhooks.failed'));
@@ -151,6 +158,7 @@ export default function WebhookDialog({
         credentials = response.rotatePartnerWebhookSecret;
       } else {
         const toggling = action === 'toggle' && current.settings;
+        const currentlySwitchedOn = deliveriesRequested(current.settings);
         const response = await client.request<{ updatePartnerWebhook: PartnerWebhookCredentials }>(
           UPDATE_PARTNER_WEBHOOK,
           {
@@ -158,7 +166,7 @@ export default function WebhookDialog({
               clientId,
               url: toggling ? toggling.url : url,
               events: toggling ? toggling.events : events,
-              enabled: action === 'toggle' ? !current.settings?.enabled : enabled,
+              enabled: action === 'toggle' ? !currentlySwitchedOn : enabled,
             },
           },
         );
@@ -169,10 +177,10 @@ export default function WebhookDialog({
         setLoaded({ ...current, settings: credentials.settings });
         setUrl(credentials.settings.url);
         setEvents(credentials.settings.events);
-        setEnabled(credentials.settings.enabled);
+        setEnabled(deliveriesRequested(credentials.settings));
         if (credentials.secret) setSecret({ identity, text: credentials.secret });
       }
-      setNotice(action === 'test' ? 'test' : 'saved');
+      setNotice(action === 'test' ? (verifying ? 'verify' : 'test') : 'saved');
     } catch (error) {
       if (generation.current !== operationGeneration || currentIdentity.current !== identity) return;
       const classified = classifyConsoleError(error);
@@ -218,7 +226,9 @@ export default function WebhookDialog({
             {!current && problem ? <Button onClick={() => void load()}>{t('webhooks.retry')}</Button> : null}
             {current ? (
               <>
-                {current.settings?.disabledReason ? (
+                {verifying ? (
+                  <Alert severity="info">{t('webhooks.verificationPending')}</Alert>
+                ) : current.settings?.disabledReason ? (
                   <Alert severity="warning">
                     {current.settings.disabledReason === 'endpoint_gone'
                       ? t('webhooks.endpointGone')
@@ -270,7 +280,13 @@ export default function WebhookDialog({
                   {working ? t('webhooks.saving') : t('webhooks.save')}
                 </Button>
                 {notice ? (
-                  <Alert severity="success">{notice === 'test' ? t('webhooks.testQueued') : t('webhooks.saved')}</Alert>
+                  <Alert severity="success">
+                    {notice === 'test'
+                      ? t('webhooks.testQueued')
+                      : notice === 'verify'
+                        ? t('webhooks.verificationQueued')
+                        : t('webhooks.saved')}
+                  </Alert>
                 ) : null}
                 {visibleSecret ? (
                   <>
@@ -295,14 +311,14 @@ export default function WebhookDialog({
                       <Button disabled={locked || rotationBlocked} onClick={() => void run('rotate')}>
                         {t('webhooks.rotate')}
                       </Button>
-                      <Button disabled={locked || !current.settings.enabled} onClick={() => void run('test')}>
-                        {t('webhooks.test')}
+                      <Button disabled={locked || !switchedOn} onClick={() => void run('test')}>
+                        {verifying ? t('webhooks.verify') : t('webhooks.test')}
                       </Button>
                       <Button
-                        disabled={locked || (!current.settings.enabled && (!validUrl || events.length === 0))}
+                        disabled={locked || (!switchedOn && (!validUrl || events.length === 0))}
                         onClick={() => void run('toggle')}
                       >
-                        {current.settings.enabled ? t('webhooks.disable') : t('webhooks.enable')}
+                        {switchedOn ? t('webhooks.disable') : t('webhooks.enable')}
                       </Button>
                     </Stack>
                   </>
