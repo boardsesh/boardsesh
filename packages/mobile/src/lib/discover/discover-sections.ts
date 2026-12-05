@@ -5,11 +5,21 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 // shelf can be hidden, For you and the community shelves included, and a hidden
 // shelf does no fetch work: the hub never starts its query.
 //
-// Saved leads, then your own playlists, For you, climbers you follow, then the
-// community shelves named after the board ("Popular on Kilter Original").
-// Nothing is locked last: the hub has no endless feed.
+// Saved leads, then your own playlists, For you, the playlists Boardsesh builds
+// for the board, climbers you follow, then the community shelves named after the
+// board ("Popular on Kilter Original"). Made by Boardsesh sits beside For you:
+// both are lists the app builds, so the climber-made shelves stay together
+// below them. Nothing is locked last: the hub has no endless feed.
 
-export const DISCOVER_SECTION_IDS = ['saved', 'mine', 'forYou', 'following', 'popular', 'new'] as const;
+export const DISCOVER_SECTION_IDS = [
+  'saved',
+  'mine',
+  'forYou',
+  'madeByBoardsesh',
+  'following',
+  'popular',
+  'new',
+] as const;
 export type DiscoverSectionId = (typeof DISCOVER_SECTION_IDS)[number];
 
 export const DISCOVER_SECTIONS: SectionLayoutSpec<DiscoverSectionId> = {
@@ -20,6 +30,7 @@ export const DISCOVER_SECTIONS: SectionLayoutSpec<DiscoverSectionId> = {
       saved: true,
       mine: true,
       forYou: true,
+      madeByBoardsesh: true,
       following: true,
       popular: true,
       new: true,

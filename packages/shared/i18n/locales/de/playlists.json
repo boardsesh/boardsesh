@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "Für dich",
+      "madeByBoardsesh": "Von Boardsesh",
+      "madeByBoardseshFor": "Von Boardsesh für {{board}}",
+      "madeByBoardseshEverywhere": "Von Boardsesh für alle Boards",
       "community": "Community-Playlists",
       "saved": "Gespeichert",
       "following": "Von Leuten, denen du folgst",
@@ -59,6 +62,8 @@
       "otherLayouts": "Auf {{layouts}}",
       "otherLayoutsMore_one": "Auf {{layouts}} und {{count, number}} weiterem",
       "otherLayoutsMore_other": "Auf {{layouts}} und {{count, number}} weiteren",
+      "layoutPair": "{{first}} und {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists auf allen {{brand}}-Boards",
       "allBoardsTitle": "Alle Boards",
       "allBoardsSubtitle": "Öffentliche Playlists von allen Boards",

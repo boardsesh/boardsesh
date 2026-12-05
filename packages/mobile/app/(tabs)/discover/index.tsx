@@ -3,6 +3,7 @@ import type { DiscoverablePlaylist, Playlist, SmartPlaylistType } from '@boardse
 import {
   buildCommunityPlaylistsInput,
   DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+  type CommunityPlaylistsInput,
   useCommunityPlaylists,
   usePlaylistMutations,
   usePlaylistScopeCounts,
@@ -84,6 +85,12 @@ const SAVED_GRID_LIMIT = 8;
 /** How many setters the ladder's "Setters on {layout}" shelf shows. */
 const LADDER_SETTER_LIMIT = 12;
 const SHELF_PAGE_SIZE = 10;
+/**
+ * The ladder's "You have N private playlists here" reads the climber's owned
+ * playlists on this scope in one request: the server's page cap. The My
+ * playlists shelf pages 20 at a time, so its rows would undercount.
+ */
+const OWNED_COUNT_PAGE_SIZE = 500;
 
 const POPULAR_FILTERS: CommunityPlaylistFilters = { ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS, sort: 'popular' };
 const NEW_FILTERS: CommunityPlaylistFilters = { ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS, sort: 'recent' };
@@ -139,6 +146,21 @@ function pinnedSmartPlaylistsStorageKey(userId: string): string {
 
 function playlistKey(playlist: { uuid: string }): string {
   return playlist.uuid;
+}
+
+/**
+ * The playlists Boardsesh builds for a board (the nightly cohort lists), on the
+ * same width as the community shelves. Most saved first, like the web
+ * directory's "Rebuilt every night" row. No size band: these are never scratch
+ * lists or exports.
+ */
+function madeByBoardseshInput(boardType: string | undefined, layoutId: number | undefined): CommunityPlaylistsInput {
+  return {
+    generatedRecommendation: true,
+    sortBy: 'popular',
+    ...(boardType !== undefined && { boardType }),
+    ...(layoutId !== undefined && { layoutId }),
+  };
 }
 
 /** The viewer's own playlists never belong on a community shelf. */
@@ -197,6 +219,7 @@ export default function DiscoverLibrary() {
   const showSaved = shows('saved');
   const showMine = shows('mine');
   const showForYou = shows('forYou');
+  const showMadeByBoardsesh = shows('madeByBoardsesh');
   const showFollowing = shows('following');
   const showPopular = shows('popular');
   const showNew = shows('new');
@@ -304,6 +327,15 @@ export default function DiscoverLibrary() {
   const newItems = useMemo(() => withoutOwn(fresh.playlists, userId), [fresh.playlists, userId]);
   const followingItems = following.playlists;
 
+  // Made by Boardsesh: the lists Boardsesh rebuilds every night, on this width.
+  const madeInput = useMemo(() => madeByBoardseshInput(scopeBoardType, scopeLayoutId), [scopeBoardType, scopeLayoutId]);
+  const madeByBoardsesh = useCommunityPlaylists({
+    input: madeInput,
+    pageSize: SHELF_PAGE_SIZE,
+    enabled: showMadeByBoardsesh && communityReady,
+  });
+  const madeItems = madeByBoardsesh.playlists;
+
   // The empty-state ladder reads the first visible community shelf's total. A
   // shelf still loading (or failed) says nothing yet.
   const ladderShelf = showPopular ? popular : showNew ? fresh : null;
@@ -316,9 +348,8 @@ export default function DiscoverLibrary() {
     enabled: ladderNeeded,
   });
 
-  // Owned playlists. Feeds My playlists and, when the community shelves run
-  // short, the "You have N private playlists here" card.
-  const ownedWanted = showMine || ladderNeeded;
+  // Owned playlists for My playlists.
+  const ownedWanted = showMine;
   const {
     playlists: userPlaylists,
     isLoading: userPlaylistsLoading,
@@ -338,7 +369,19 @@ export default function DiscoverLibrary() {
   // The hook reports "not loading" while it has no token, so the wait for the
   // active board has to count as loading here or the shelf would flash empty.
   const userLoading = userPlaylistsLoading || (isAuthenticated && activeBoardLoading);
-  const privatePlaylists = useMemo(() => userPlaylists.filter((playlist) => !playlist.isPublic), [userPlaylists]);
+
+  // The climber's own playlists on this scope, read whole only while the ladder
+  // shows, for "You have N private playlists here".
+  const { playlists: ownedOnScope, refetch: refetchOwnedOnScope } = useUserPlaylists({
+    token: ladderNeeded && boardSettled ? effectiveToken : null,
+    boardType: scopeBoardType,
+    layoutId: scopeLayoutId,
+    pageSize: OWNED_COUNT_PAGE_SIZE,
+  });
+  const privatePlaylists = useMemo(
+    () => (ladderNeeded ? ownedOnScope.filter((playlist) => !playlist.isPublic) : []),
+    [ladderNeeded, ownedOnScope],
+  );
 
   const ladder = useMemo(
     () =>
@@ -712,6 +755,35 @@ export default function DiscoverLibrary() {
     () => ({ activeBoard, canPinCommunity, formatPlaylistGradeBand, savedPlaylistUuids, t, widened }),
     [activeBoard, canPinCommunity, formatPlaylistGradeBand, savedPlaylistUuids, t, widened],
   );
+  // Boardsesh's lists: the shelf title names the maker, so the card keeps the
+  // plain climb count instead of a "by Boardsesh" byline.
+  const renderMadeByBoardsesh = useCallback(
+    ({ item: playlist, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
+      <DiscoverPlaylistCard
+        uuid={playlist.uuid}
+        name={playlist.name}
+        climbCount={playlist.climbCount}
+        color={playlist.color}
+        icon={playlist.icon}
+        variant="scroll"
+        index={index}
+        boardLabel={widened ? offScopeBoardLabel(playlist, activeBoard) : null}
+        gradeLabel={formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType)}
+        onOpen={goToPlaylist}
+        isPinned={canPinCommunity && savedPlaylistUuids.has(playlist.uuid)}
+        onPin={canPinCommunity ? togglePlaylistPin : undefined}
+      />
+    ),
+    [
+      activeBoard,
+      canPinCommunity,
+      formatPlaylistGradeBand,
+      goToPlaylist,
+      savedPlaylistUuids,
+      togglePlaylistPin,
+      widened,
+    ],
+  );
 
   const openAllPlaylists = useCallback(() => router.push('/(tabs)/discover/all'), []);
   // The library's Saved view. The parameter name is shared with the library
@@ -754,7 +826,8 @@ export default function DiscoverLibrary() {
     previousUserReadRefresh.current = userReadRefresh;
     refetchUser();
     refetchSaved();
-  }, [userReadRefresh, refetchUser, refetchSaved]);
+    if (ladderNeeded) refetchOwnedOnScope();
+  }, [userReadRefresh, refetchUser, refetchSaved, ladderNeeded, refetchOwnedOnScope]);
 
   // Refresh owned + saved when returning to the tab (e.g. after editing,
   // deleting, or saving from a detail screen). Skip the first focus so we don't
@@ -771,20 +844,26 @@ export default function DiscoverLibrary() {
       }
       refetchUser();
       refetchSaved();
+      // A playlist made public on its own screen leaves the private count.
+      if (ladderNeeded) refetchOwnedOnScope();
       if (followedSettersEnabled) void refetchFollowedSetters();
-    }, [refetchUser, refetchSaved, followedSettersEnabled, refetchFollowedSetters]),
+    }, [refetchUser, refetchSaved, ladderNeeded, refetchOwnedOnScope, followedSettersEnabled, refetchFollowedSetters]),
   );
 
   const showSignInPrompt = !isAuthenticated && !authLoading;
 
   const communityError =
-    (showPopular && popular.hasError) || (showNew && fresh.hasError) || (showFollowing && following.hasError);
+    (showPopular && popular.hasError) ||
+    (showNew && fresh.hasError) ||
+    (showFollowing && following.hasError) ||
+    (showMadeByBoardsesh && madeByBoardsesh.hasError);
   const hasAnyDiscoverContent =
     hasVisibleSavedItems ||
     savedOtherBoards > 0 ||
     unsavedUserPlaylists.length > 0 ||
     forYouCards.length > 0 ||
     followingItems.length > 0 ||
+    madeItems.length > 0 ||
     popularItems.length > 0 ||
     newItems.length > 0 ||
     ladder !== null;
@@ -796,6 +875,7 @@ export default function DiscoverLibrary() {
     (showPopular && (popular.isLoading || !communityReady)) ||
     (showNew && (fresh.isLoading || !communityReady)) ||
     (showFollowing && isAuthenticated && following.isLoading) ||
+    (showMadeByBoardsesh && (madeByBoardsesh.isLoading || !communityReady)) ||
     profileLoading;
 
   // The first-page fetch of a shelf failed and the hub is empty — show a retry
@@ -820,6 +900,7 @@ export default function DiscoverLibrary() {
   const refetchPopular = popular.refetch;
   const refetchNew = fresh.refetch;
   const refetchFollowing = following.refetch;
+  const refetchMadeByBoardsesh = madeByBoardsesh.refetch;
   const handleRetryLoad = useCallback(() => {
     if (userError) refetchUser();
     if (savedError) refetchSaved();
@@ -827,6 +908,7 @@ export default function DiscoverLibrary() {
     if (popular.hasError) refetchPopular();
     if (fresh.hasError) refetchNew();
     if (following.hasError) refetchFollowing();
+    if (madeByBoardsesh.hasError) refetchMadeByBoardsesh();
     if (followedSettersError) void refetchFollowedSetters();
   }, [
     userError,
@@ -835,6 +917,7 @@ export default function DiscoverLibrary() {
     popular.hasError,
     fresh.hasError,
     following.hasError,
+    madeByBoardsesh.hasError,
     followedSettersError,
     refetchUser,
     refetchSaved,
@@ -842,6 +925,7 @@ export default function DiscoverLibrary() {
     refetchPopular,
     refetchNew,
     refetchFollowing,
+    refetchMadeByBoardsesh,
     refetchFollowedSetters,
   ]);
 
@@ -854,6 +938,8 @@ export default function DiscoverLibrary() {
     if (showPopular) refetchPopular();
     if (showNew) refetchNew();
     if (showFollowing && isAuthenticated) refetchFollowing();
+    if (showMadeByBoardsesh) refetchMadeByBoardsesh();
+    if (ladderNeeded) refetchOwnedOnScope();
     return Promise.all([
       smartCountsWanted ? refetchSmartCounts() : undefined,
       followedSettersEnabled ? refetchFollowedSetters() : undefined,
@@ -864,6 +950,8 @@ export default function DiscoverLibrary() {
     showPopular,
     showNew,
     showFollowing,
+    showMadeByBoardsesh,
+    ladderNeeded,
     isAuthenticated,
     smartCountsWanted,
     followedSettersEnabled,
@@ -872,12 +960,19 @@ export default function DiscoverLibrary() {
     refetchPopular,
     refetchNew,
     refetchFollowing,
+    refetchMadeByBoardsesh,
+    refetchOwnedOnScope,
     refetchSmartCounts,
     refetchFollowedSetters,
   ]);
   const pullRefresh = usePullRefresh(
     handlePullRefresh,
-    userPlaylistsLoading || savedLoading || popular.isLoading || fresh.isLoading || following.isLoading,
+    userPlaylistsLoading ||
+      savedLoading ||
+      popular.isLoading ||
+      fresh.isLoading ||
+      following.isLoading ||
+      madeByBoardsesh.isLoading,
   );
 
   const emptyState = showLoadError
@@ -896,11 +991,39 @@ export default function DiscoverLibrary() {
   const newTitle = shelfScopeName
     ? t('library.sections.newOn', { board: shelfScopeName })
     : t('library.sections.newEverywhere');
+  // The capsule already names the layout, so the default width keeps the plain
+  // title; a widened scope says how wide, like the community shelves.
+  const madeTitle =
+    scopeWidth === 'layout'
+      ? t('library.sections.madeByBoardsesh')
+      : shelfScopeName
+        ? t('library.sections.madeByBoardseshFor', { board: shelfScopeName })
+        : t('library.sections.madeByBoardseshEverywhere');
 
   // The ladder takes the place of the first visible community shelf's tail: the
   // shelf keeps the few playlists it has, and the second community shelf (the
   // same few, newest first) stays out of the way.
   const ladderSlot: DiscoverSectionId | null = ladder ? (showPopular ? 'popular' : showNew ? 'new' : null) : null;
+  // While the ladder shows, Boardsesh's lists are its first rung instead of a
+  // shelf of their own. Until the community total lands, neither draws them, so
+  // the shelf does not jump from its slot into the ladder.
+  const ladderPending =
+    !!activeBoard && scopeWidth !== 'all' && ladderShelf !== null && (!communityReady || ladderShelf.isLoading);
+  const madeShelf = (title: string): ReactNode =>
+    madeByBoardsesh.isLoading || madeItems.length > 0 ? (
+      <PlaylistShelf
+        title={title}
+        loading={madeByBoardsesh.isLoading && madeItems.length === 0}
+        isLoadingMore={madeByBoardsesh.isLoadingMore}
+        hasMore={madeByBoardsesh.hasMore}
+        onEndReached={madeByBoardsesh.loadMore}
+        items={madeItems}
+        renderItem={renderMadeByBoardsesh}
+        keyExtractor={playlistKey}
+        extraData={communityInvalidation}
+        bylineLines={bylineLines}
+      />
+    ) : null;
   const ladderNode =
     ladder && activeBoard ? (
       <DiscoverScopeLadder
@@ -910,6 +1033,11 @@ export default function DiscoverLibrary() {
         layoutName={ladderLayoutName}
         onWiden={setWidth}
         onMakePublic={handleMakePublic}
+        madeByBoardseshShelf={
+          showMadeByBoardsesh && shelfScopeName
+            ? madeShelf(t('library.sections.madeByBoardseshFor', { board: shelfScopeName }))
+            : null
+        }
         settersShelf={
           ladderSetterCards.length > 0 || (laddersSettersEnabled && ladderSetters.isLoading) ? (
             <PlaylistShelf
@@ -1022,6 +1150,7 @@ export default function DiscoverLibrary() {
           extraData={forYouInvalidation}
         />
       ) : null,
+    madeByBoardsesh: () => (ladderSlot !== null || ladderPending ? null : madeShelf(madeTitle)),
     following: () =>
       isAuthenticated
         ? communityShelf(t('library.sections.following'), following, followingItems, openFollowing)

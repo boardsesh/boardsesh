@@ -536,6 +536,7 @@
           "saved": "Gespeichert",
           "mine": "Meine Playlists",
           "forYou": "Für dich",
+          "madeByBoardsesh": "Von Boardsesh",
           "following": "Von Leuten, denen du folgst",
           "popular": "Beliebt",
           "new": "Neu"
@@ -544,6 +545,7 @@
           "saved": "Playlists, die du auf diesem Board gespeichert hast",
           "mine": "Playlists, die du erstellt hast",
           "forYou": "Deine smarten Listen und Routenbauer*innen, denen du folgst",
+          "madeByBoardsesh": "Listen, die Boardsesh jede Nacht aus den Begehungen der Community neu baut",
           "following": "Neue öffentliche Playlists deiner Crew",
           "popular": "Die am häufigsten gespeicherten öffentlichen Playlists",
           "new": "Die neuesten öffentlichen Playlists"

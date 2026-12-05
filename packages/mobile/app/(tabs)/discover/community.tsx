@@ -266,6 +266,12 @@ export default function CommunityPlaylistsScreen() {
     ),
     [activeBoard, formatPlaylistGradeBand, goToPlaylist, t, widened],
   );
+  // Everything a row reads beyond its item, so FlashList redraws the rows when
+  // any of it changes (the active board names other boards under the title).
+  const rowInvalidation = useMemo(
+    () => ({ activeBoard, formatPlaylistGradeBand, t, widened }),
+    [activeBoard, formatPlaylistGradeBand, t, widened],
+  );
 
   // One page per end-reach. The hook ignores a call while a page is in flight
   // or once the list is exhausted.
@@ -460,7 +466,7 @@ export default function CommunityPlaylistsScreen() {
 
         <FlashList
           data={playlists}
-          extraData={widened}
+          extraData={rowInvalidation}
           keyExtractor={playlistKey}
           renderItem={renderItem}
           ItemSeparatorComponent={PlaylistListRowSeparator}

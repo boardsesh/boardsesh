@@ -536,6 +536,7 @@
           "saved": "已保存",
           "mine": "我的线路集",
           "forYou": "为你推荐",
+          "madeByBoardsesh": "Boardsesh 出品",
           "following": "来自你关注的岩友",
           "popular": "热门",
           "new": "最新"
@@ -544,6 +545,7 @@
           "saved": "你在这块训练板上保存的线路集",
           "mine": "你创建的线路集",
           "forYou": "你的智能列表和你关注的定线员",
+          "madeByBoardsesh": "Boardsesh 每晚根据大家的完攀重新生成的线路集",
           "following": "伙伴们新的公开线路集",
           "popular": "保存最多的公开线路集",
           "new": "最新的公开线路集"

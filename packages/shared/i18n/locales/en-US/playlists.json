@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "For You",
+      "madeByBoardsesh": "Made by Boardsesh",
+      "madeByBoardseshFor": "Made by Boardsesh for {{board}}",
+      "madeByBoardseshEverywhere": "Made by Boardsesh for every board",
       "community": "Community Playlists",
       "saved": "Saved",
       "following": "From climbers you follow",
@@ -59,6 +62,8 @@
       "otherLayouts": "On {{layouts}}",
       "otherLayoutsMore_one": "On {{layouts}} and {{count, number}} more",
       "otherLayoutsMore_other": "On {{layouts}} and {{count, number}} more",
+      "layoutPair": "{{first}} and {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists across {{brand}}",
       "allBoardsTitle": "All boards",
       "allBoardsSubtitle": "Public playlists from every board",
