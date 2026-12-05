@@ -6,7 +6,7 @@ import { validateInput } from '../../shared/helpers';
 import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '../../../../validation/schemas';
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
-import { playlistSaveCountSql } from '../helpers/saves-and-creators';
+import { creatorDisplayNameSql, playlistSaveCountSql } from '../helpers/saves-and-creators';
 import { findPlaylistCreators } from './playlist-creator-search';
 import { contentVisibilityCondition } from '@boardsesh/db/queries';
 
@@ -27,7 +27,9 @@ const PUBLIC_PLAYLIST_SELECT = {
   createdAt: dbSchema.playlists.createdAt,
   updatedAt: dbSchema.playlists.updatedAt,
   creatorId: dbSchema.playlistOwnership.userId,
-  creatorName: sql<string>`COALESCE(${dbSchema.users.name}, 'Anonymous')`,
+  // The creator's public name, the same one their profile shows. Needs the
+  // user_profiles LEFT JOIN below (one row per user, so it never multiplies).
+  creatorName: creatorDisplayNameSql,
   climbCount: sql<number>`count(DISTINCT ${dbSchema.playlistClimbs.id})::int`,
   generatedRecommendation: dbSchema.playlists.generatedRecommendation,
 } as const;
@@ -46,6 +48,7 @@ const PUBLIC_PLAYLIST_GROUP_BY = [
   dbSchema.playlists.updatedAt,
   dbSchema.playlistOwnership.userId,
   dbSchema.users.name,
+  dbSchema.userProfiles.displayName,
   dbSchema.playlists.generatedRecommendation,
 ] as const;
 
@@ -56,7 +59,8 @@ function publicPlaylistBaseQuery() {
     .from(dbSchema.playlists)
     .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
-    .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId));
+    .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id));
 }
 
 /** Build the count query for public playlists. */
@@ -128,6 +132,7 @@ function discoverPlaylistBaseQuery() {
     .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id))
     .leftJoin(dbSchema.playlistGradeSummaries, PLAYLIST_GRADE_SUMMARY_JOIN)
     .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN);
 }
@@ -359,22 +364,31 @@ export const playlistCreators = async (
   ];
 
   if (input.searchQuery) {
-    conditions.push(sql`LOWER(${dbSchema.users.name}) LIKE LOWER(${'%' + escapeLikePattern(input.searchQuery) + '%'})`);
+    // Either name finds them, the way people search does (`searchUsers`); the
+    // row always shows the public one.
+    const pattern = '%' + escapeLikePattern(input.searchQuery) + '%';
+    conditions.push(
+      or(
+        sql`LOWER(${dbSchema.userProfiles.displayName}) LIKE LOWER(${pattern})`,
+        sql`LOWER(${dbSchema.users.name}) LIKE LOWER(${pattern})`,
+      )!,
+    );
   }
 
   const results = await db
     .select({
       userId: dbSchema.playlistOwnership.userId,
-      displayName: sql<string>`COALESCE(${dbSchema.users.name}, 'Anonymous')`,
+      displayName: creatorDisplayNameSql,
       playlistCount: sql<number>`count(DISTINCT ${dbSchema.playlists.id})::int`,
     })
     .from(dbSchema.playlists)
     .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
     .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id))
     .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN)
     .where(and(...conditions))
-    .groupBy(dbSchema.playlistOwnership.userId, dbSchema.users.name)
+    .groupBy(dbSchema.playlistOwnership.userId, dbSchema.users.name, dbSchema.userProfiles.displayName)
     .orderBy(desc(sql`count(DISTINCT ${dbSchema.playlists.id})`))
     .limit(20);
 
