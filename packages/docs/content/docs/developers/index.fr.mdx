@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"L'inscription se fait sur invitation"} invitation={`L’inscription est sur invitation pendant les tests. Chaque application commence avec ${EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés à la fois et ${EARLY_ACCESS_NEW_PER_DAY} nouveaux par jour. Pour demander l’accès, écris à : support@boardsesh.com`} openTitle={"Enregistre ton app"} open={"Connecte-toi, vérifie ton adresse de développement et accepte les conditions pour créer une application dans la console. Tu reçois un client ID et, si ton serveur échange le code, un client secret. Aucune invitation n’est nécessaire."} action={"Ouvre la console développeur"} />
+<DeveloperAccess invitationTitle={"L'inscription se fait sur invitation"} invitation={`L’inscription est sur invitation pendant les tests. Chaque application commence avec ${EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés à la fois et ${EARLY_ACCESS_NEW_PER_DAY} nouveaux par jour. Pour demander l’accès, écris à : support@boardsesh.com`} openTitle={"Enregistre ton app"} open={"Connecte-toi à Boardsesh. Dans la console développeur, demande l’e-mail de confirmation et ouvre son lien dans les 30 minutes. Accepte les conditions développeur, puis enregistre ton app. Tu reçois un client ID et, si ton serveur échange le code, un client secret. Aucune invitation n’est nécessaire."} action={"Ouvre la console développeur"} />
 
 ## Ce que peut faire une app [#capabilities]
 
@@ -17,6 +17,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Télécharger tout le carnet une fois, puis ne récupérer que ce qui a changé. Un changement apparaît en général en moins d'une seconde.
 - Lire son nom affiché et son avatar, si tu demandes ce scope.
 - Le grimpeur peut déconnecter ton app à tout moment dans Réglages, Apps connectées. Ton prochain appel échoue alors, et tu supprimes ce que tu avais stocké.
+- Créer des entraînements pour le grimpeur et lire les résultats de ceux créés par ton app. Des webhooks facultatifs te disent quand synchroniser ou quand un grimpeur se déconnecte. La [référence de l’API partenaire](/fr/developers/reference) liste les routes.
 - La synchronisation complète des séances et entraînements nécessite sessions:read. Les vidéos de beta et le contrôle de la board sont exclus.
 
 ## Comment ça marche [#steps]
@@ -34,6 +35,8 @@ Demande le plus petit ensemble dont tu as besoin. L'écran de consentement liste
 - `logbook:read`: Chaque entrée sur toutes les boards, y compris celles que le grimpeur garde privées.
 - `sessions:read`: Séances terminées, notes de bilan privées, durée enregistrée et entraînements complets, y compris ceux d’autres applications. Nécessite logbook:read.
 - `profile:read`: Nom affiché et avatar.
+- `workouts:write`: Créer et annuler des entraînements pour le grimpeur.
+- `workouts:read`: Lire les entraînements créés par ton app, résultats inclus.
 - `offline_access`: Un refresh token, pour continuer à lire pendant que le grimpeur est absent. Il n'ouvre aucune donnée à lui seul.
 
 ## Les règles qui piègent les développeurs [#rules]
@@ -77,7 +80,7 @@ Lis ensuite le carnet. La première fois, omets cursor et suis le curseur de cha
 - limit va de 1 à 200 et vaut 100 par défaut. Une page peut être vide et avoir quand même hasMore: true.
 - Les changements sont gardés 90 jours. Un curseur plus ancien répond 410 cursor_expired ; relance un téléchargement complet sans curseur.
 - Un corps de requête de plus de 64 Ko répond 413.
-- Accès anticipé : {APPS_PER_DEVELOPER} apps par compte développeur et, par app, {EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés en même temps et {EARLY_ACCESS_NEW_PER_DAY} nouveaux en 24 heures.
+- Limites : {APPS_PER_DEVELOPER} apps par compte développeur et, par app, {EARLY_ACCESS_LIVE_CLIMBERS} grimpeurs connectés en même temps et {EARLY_ACCESS_NEW_PER_DAY} nouveaux en 24 heures. Pour des limites plus élevées, écris à support@boardsesh.com avec le client ID de ton app.
 - Nouvelles apps : {APP_REGISTRATIONS_PER_WINDOW} par compte développeur sur {APP_REGISTRATION_WINDOW_DAYS} jours glissants, apps supprimées comprises.
 - Chaque réponse porte Boardsesh-Request-Id et les en-têtes RateLimit. Un 429 porte Retry-After en secondes.
 

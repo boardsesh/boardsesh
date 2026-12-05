@@ -3246,6 +3246,9 @@ above, set publication in a separate reviewed PR using this mapping:
 - Neither service `off`, with either `allowlist` or `hold`: `invitation`.
 - Both services `open`: `open`.
 
+The open flip is a separate PR that merges only after both services run `open`;
+a rollback to `allowlist` needs the matching `invitation` change.
+
 `invitation` builds the guides with `noindex, follow` and excludes them from the
 sitemap. `unavailable` leaves the guides out of the static export. The same gate
 also omits their agent files after slice 6 (#8306) adds them. After a shutdown,

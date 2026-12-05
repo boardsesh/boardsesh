@@ -14,7 +14,7 @@ export function buildAgentIndex(pageIndex: string, publication: DeveloperDocsPub
     publication === 'invitation'
       ? 'Registration is invite-only. Email support@boardsesh.com for access.'
       : publication === 'open'
-        ? 'Register a public/native app for a CLI. Developer email proof is required.'
+        ? 'Registration is open. Sign in, confirm your email in the developer console, accept the developer terms, then register an app. Use a public native app for a CLI. For higher limits, email support@boardsesh.com with the app client ID.'
         : 'Partner developer documentation is currently unavailable.';
   return [
     '# Boardsesh Docs',
