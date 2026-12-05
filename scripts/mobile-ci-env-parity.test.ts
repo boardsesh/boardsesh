@@ -10,6 +10,7 @@ import buildExpoConfig, {
   ANDROID_BOARD_LINK_PREFIXES,
   ANDROID_LINK_LOCALE_SEGMENTS,
   ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
+  ANDROID_PLAYLIST_LINK_PREFIXES,
 } from '../packages/mobile/app.config';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../packages/shared/i18n/src/config';
 import { SUPPORTED_BOARDS } from '../packages/shared-schema/src/types/board-config';
@@ -964,7 +965,17 @@ describe('Android App Links (verified intent filters)', () => {
     }
   });
 
-  it('claims nothing under a locale except board links', () => {
+  it('opens shared playlist links, plain and locale-prefixed, but not the directory', () => {
+    const prefixes = verifiedLinkData().map((entry) => entry.pathPrefix);
+    expect(ANDROID_PLAYLIST_LINK_PREFIXES).toHaveLength(SUPPORTED_LOCALES.length);
+    for (const prefix of ANDROID_PLAYLIST_LINK_PREFIXES) {
+      expect(prefixes).toContain(prefix);
+      expect(prefix.endsWith('/playlists/')).toBe(true);
+    }
+    expect(prefixes).not.toContain('/playlists');
+  });
+
+  it('claims nothing under a locale except board and playlist links', () => {
     // /es/auth/..., /es/b/... and the bare /es/ landing stay in the browser: the
     // app's locale retry drops the query string an unlisted wall link needs, and
     // a locale-wide prefix would be a catch-all for a quarter of the site.
@@ -973,6 +984,7 @@ describe('Android App Links (verified intent filters)', () => {
     for (const { pathPrefix } of verifiedLinkData()) {
       const [, firstSegment, secondSegment] = (pathPrefix ?? '').split('/');
       if (!localeSegments.has(firstSegment ?? '')) continue;
+      if (secondSegment === 'playlists') continue;
       expect(boardSegments.has(secondSegment ?? ''), `${pathPrefix} is not a board link`).toBe(true);
       expect(pathPrefix?.endsWith('/')).toBe(true);
     }
