@@ -391,6 +391,13 @@ export type AppSettings = {
    */
   discoverScopesV1: { entries: StoredDiscoverScope[] } | null;
   /**
+   * What the climber last searched for on Discover's playlist search (#8387),
+   * newest first, capped at a handful. Per device; it survives sign-out like the
+   * rest of this store. Values are validated on read. Read and written ONLY by
+   * `lib/discover/playlist-search.ts`.
+   */
+  playlistSearchRecentsV1: string[] | null;
+  /**
    * The sort a climber last picked inside each playlist (#6651), newest first
    * and capped at 100 lists. A playlist on its own order has no entry, and
    * Random is kept without its seed so every visit is a new shuffle. Filters

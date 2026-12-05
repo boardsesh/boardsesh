@@ -733,6 +733,7 @@ export default function DiscoverLibrary() {
     [],
   );
   const openDiscoverSettings = useCallback(() => router.push('/(tabs)/discover/settings/discover'), []);
+  const openSearch = useCallback(() => router.push('/(tabs)/discover/search'), []);
   // Never flips anything: one private playlist opens it, where the climber picks
   // who sees it; several open their library to choose from.
   const handleMakePublic = useCallback(() => {
@@ -1076,6 +1077,7 @@ export default function DiscoverLibrary() {
           onOpenBoardSwitcher={() => router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/discover' } })}
           onHeightChange={setChromeHeight}
           scrollEdge={scrollEdge.backdrop}
+          onSearch={openSearch}
         >
           <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
         </DiscoverTopChrome>

@@ -27,6 +27,7 @@ import {
 import { AngleToolbarAction } from './AngleToolbarAction';
 import { LightbulbToolbarAction } from './LightbulbToolbarAction';
 import { MaterialAngleAction, MaterialLightbulbAction } from './MaterialBoardActions';
+import { MaterialSearchAction, SearchToolbarAction, type ChromeSearchAction } from './SearchToolbarAction';
 
 import { NativeHeaderActionContext } from './native-header-action-context';
 
@@ -89,6 +90,13 @@ type CollapsingTopChromeProps = {
    *  1 when `trailingAction` is a single element, 0 otherwise — a fragment of N
    *  actions must pass its real count so the island doesn't clip to one slot. */
   trailingActionCount?: number;
+  /**
+   * A search glyph that opens the screen's own search (Discover's playlist
+   * search). First in the trailing group, so the board and the bulb keep their
+   * places: a glass slot in an island, a native item on an iPad and the Duo
+   * rail, an app-bar action on Material.
+   */
+  searchAction?: ChromeSearchAction;
   /** Glass action docked at the LEFT of the islands row, inside the left island
    *  before the create/angle controls (e.g. the Record tab's in-session invite). */
   leadingAction?: ReactNode;
@@ -137,6 +145,7 @@ export function CollapsingTopChrome({
   titleHidden = false,
   trailingAction,
   trailingActionCount,
+  searchAction,
   leadingAction,
   leadingActionCount,
   hideLight = false,
@@ -177,6 +186,7 @@ export function CollapsingTopChrome({
               badge={boardBadge}
               showcaseAnchor={anchorBoardButton}
             />
+            {searchAction ? <MaterialSearchAction {...searchAction} /> : null}
             <MaterialAngleAction />
             <MaterialLightbulbAction />
           </>
@@ -201,6 +211,7 @@ export function CollapsingTopChrome({
         anchorBoardButton={anchorBoardButton}
         leadingAction={leadingAction}
         trailingAction={trailingAction}
+        searchAction={searchAction}
         centerContent={centerContent}
         titleHidden={titleHidden}
         scrollEdge={scrollEdge}
@@ -230,7 +241,8 @@ export function CollapsingTopChrome({
   // caller must not widen the toolbar by a phantom 48px. Callers passing a fragment
   // of several actions supply `trailingActionCount` explicitly.
   const trailingActions = trailingActionCount ?? (isValidElement(trailingAction) ? 1 : 0);
-  const rightActionCount = boardActionCount + lightActions + trailingActions;
+  const searchActions = searchAction ? 1 : 0;
+  const rightActionCount = searchActions + boardActionCount + lightActions + trailingActions;
   const rightToolbarWidth = rightActionCount * TOP_ACTION_SIZE;
 
   const leftActions = (
@@ -283,6 +295,7 @@ export function CollapsingTopChrome({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
+        {searchAction ? <SearchToolbarAction {...searchAction} /> : null}
         {boardControlContent}
         {bluetooth && !hideLight ? <LightbulbToolbarAction /> : null}
         {trailingAction}
@@ -304,6 +317,7 @@ export function CollapsingTopChrome({
         rightActions={
           rightActionCount > 0 ? (
             <GlassActionToolbar actionCount={rightActionCount}>
+              {searchAction ? <SearchToolbarAction {...searchAction} /> : null}
               {boardControlContent}
               {bluetooth && !hideLight ? <LightbulbToolbarAction /> : null}
               {trailingAction}
@@ -384,6 +398,7 @@ type CollapsingNativeBarHeaderProps = Pick<
   | 'climbListBarActions'
   | 'leadingAction'
   | 'trailingAction'
+  | 'searchAction'
   | 'centerContent'
   | 'titleHidden'
   | 'scrollEdge'
@@ -429,6 +444,7 @@ function CollapsingNativeBarHeader({
   anchorBoardButton,
   leadingAction,
   trailingAction,
+  searchAction,
   centerContent,
   titleHidden,
   scrollEdge,
@@ -511,7 +527,7 @@ function CollapsingNativeBarHeader({
   // The iPhone's trailing island: the same glass slots as the leading one.
   const trailingIslandSlots = climbListBarActions
     ? climbListBoardActionCount(activeBoard, { showAngle: false })
-    : (activeBoard ? 1 : 0) + (showsLight ? 1 : 0) + (isValidElement(trailingAction) ? 1 : 0);
+    : (searchAction ? 1 : 0) + (activeBoard ? 1 : 0) + (showsLight ? 1 : 0) + (isValidElement(trailingAction) ? 1 : 0);
   const rightActions =
     trailingIsland && trailingIslandSlots > 0 ? (
       <GlassActionToolbar actionCount={trailingIslandSlots}>
@@ -525,6 +541,7 @@ function CollapsingNativeBarHeader({
           />
         ) : (
           <>
+            {searchAction ? <SearchToolbarAction {...searchAction} /> : null}
             {activeBoard ? (
               <BoardToolbarAction
                 onPress={onOpenBoardSwitcher}
@@ -539,11 +556,27 @@ function CollapsingNativeBarHeader({
       </GlassActionToolbar>
     ) : undefined;
 
+  const searchOnPress = searchAction?.onPress;
+  const searchLabel = searchAction?.accessibilityLabel;
+  const searchItem = useMemo(
+    () =>
+      searchOnPress && searchLabel
+        ? symbolBarItem({
+            label: searchLabel,
+            symbol: iconMap.search.ios,
+            onPress: searchOnPress,
+            identifier: 'root.search',
+          })
+        : null,
+    [searchOnPress, searchLabel],
+  );
+
   // Native trailing items: the rail, and an iPad's horizontal bar.
   const rightItemList = useMemo(() => {
     if (trailingIsland) return [];
     const items: RootBarItem[] = [];
     if (barAngle) items.push(barAngle);
+    if (searchItem) items.push(searchItem);
     if (climbListBarActions) items.push(...climbListItems);
     else if (boardSwitcherItem) items.push(boardSwitcherItem);
     if (lightbulbItem && showsLight && onRail) items.push(lightbulbItem);
@@ -551,6 +584,7 @@ function CollapsingNativeBarHeader({
   }, [
     trailingIsland,
     barAngle,
+    searchItem,
     climbListBarActions,
     climbListItems,
     boardSwitcherItem,

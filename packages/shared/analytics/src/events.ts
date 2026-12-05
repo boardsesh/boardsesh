@@ -284,6 +284,13 @@ export const SHARED_EVENTS = {
   // 'all' (every board). boardType is the active board's, null without one.
   // The capsule never changes the active board.
   DiscoverScopeChanged: 'Discover Scope Changed',
+  // A climber searched Discover's playlists: pressed Search on the keyboard,
+  // tapped a recent search, or opened a result. Once per query and width.
+  // Props: { queryLength, scope, resultCount, creatorCount } where scope is
+  // 'layout' | 'brand' | 'all' (the search capsule's width), resultCount the
+  // playlists found and creatorCount the climbers listed. The query text is
+  // never sent: it can be someone's name.
+  PlaylistSearchSubmitted: 'Playlist Search Submitted',
   // Props: { kind: 'field' | 'preset', field?, value?, preset? }. Controller interactions only.
   ClimbRowDisplayChanged: 'Climb Row Display Changed',
   // A climber changed a toggle, select or segmented control on a Settings page.
