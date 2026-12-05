@@ -13,6 +13,6 @@ Pod::Spec.new do |s|
   s.platforms = { ios: '16.4' }
   s.swift_version = '5.9'
   s.source_files = '*.swift'
-  s.frameworks = 'NetworkExtension'
+  s.frameworks = 'NetworkExtension', 'Network'
   s.dependency 'ExpoModulesCore'
 end

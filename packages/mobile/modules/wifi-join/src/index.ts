@@ -22,6 +22,30 @@ export type WifiJoinOptions = {
 
 export type WifiJoinResult = { joined: true } | { joined: false; error: WifiJoinErrorCode };
 
+/** What a pinned hotspot request ends with: an HTTP answer, or why there was none. */
+export type HotspotResponse = { status: number; body: string } | { error: 'unavailable' | 'timeout' | 'cancelled' };
+export type HotspotRequestOptions = {
+  url: string;
+  method?: 'GET' | 'POST';
+  body?: string;
+  contentType?: string;
+  accept?: string;
+  timeoutMs: number;
+  signal?: AbortSignal;
+};
+export type HotspotUploadOptions = {
+  url: string;
+  fileUri: string;
+  /** The multipart form field, `update` for WLED. */
+  field: string;
+  timeoutMs: number;
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
+};
+type NativeRequest = Omit<HotspotRequestOptions, 'signal'> & { id: string };
+type NativeUpload = Omit<HotspotUploadOptions, 'signal' | 'onProgress'> & { id: string };
+type NativeResponse = { status?: number; body?: string; error?: string };
+
 type WifiJoinNativeModule = {
   join(
     ssid: string,
@@ -31,6 +55,14 @@ type WifiJoinNativeModule = {
   ): Promise<{ joined: boolean; error?: string }>;
   release(): Promise<void>;
   isJoined(): boolean;
+  /** iOS only: requests pinned to the phone's own address on the joined hotspot. */
+  request?(options: NativeRequest): Promise<NativeResponse>;
+  upload?(options: NativeUpload): Promise<NativeResponse>;
+  cancelRequest?(id: string): void;
+  addListener?(
+    event: 'onUploadProgress',
+    listener: (payload: { id: string; fraction: number }) => void,
+  ): { remove(): void };
 };
 
 const ERROR_CODES: readonly WifiJoinErrorCode[] = [
@@ -93,5 +125,65 @@ export function isJoined(): boolean {
     return nativeModule.isJoined();
   } catch {
     return false;
+  }
+}
+
+/** True when this binary pins hotspot requests natively (iOS builds with the transport). */
+export function hasPinnedTransport(): boolean {
+  return typeof nativeModule?.request === 'function' && typeof nativeModule.upload === 'function';
+}
+
+let nextRequestId = 0;
+function settle(response: NativeResponse): HotspotResponse {
+  if (typeof response.status === 'number' && typeof response.body === 'string')
+    return { status: response.status, body: response.body };
+  return { error: response.error === 'timeout' || response.error === 'cancelled' ? response.error : 'unavailable' };
+}
+async function pinned(
+  signal: AbortSignal | undefined,
+  run: (id: string) => Promise<NativeResponse> | undefined,
+): Promise<HotspotResponse> {
+  if (signal?.aborted) return { error: 'cancelled' };
+  const id = `hotspot-${++nextRequestId}`;
+  const cancel = () => nativeModule?.cancelRequest?.(id);
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    const pending = run(id);
+    return pending ? settle(await pending) : { error: 'unavailable' };
+  } catch {
+    return { error: 'unavailable' };
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
+/**
+ * iOS: one HTTP request to the hotspot's device over a connection bound to the
+ * phone's own address on that hotspot, Wi-Fi only. When the hotspot is gone it
+ * fails instead of leaving over mobile data or another network. Never rejects.
+ */
+export function hotspotRequest({ signal, ...options }: HotspotRequestOptions): Promise<HotspotResponse> {
+  return pinned(signal, (id) => nativeModule?.request?.({ method: 'GET', accept: 'application/json', ...options, id }));
+}
+
+/** iOS: WLED's /update form upload over the same pinned connection, with progress. Never rejects. */
+export async function hotspotUpload({
+  signal,
+  onProgress,
+  ...options
+}: HotspotUploadOptions): Promise<HotspotResponse> {
+  let ownId: string | null = null;
+  const subscription = onProgress
+    ? nativeModule?.addListener?.('onUploadProgress', ({ id, fraction }) => {
+        if (id === ownId) onProgress(fraction);
+      })
+    : undefined;
+  try {
+    return await pinned(signal, (id) => {
+      ownId = id;
+      return nativeModule?.upload?.({ ...options, id });
+    });
+  } finally {
+    subscription?.remove();
   }
 }

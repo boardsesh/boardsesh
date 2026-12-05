@@ -17,6 +17,8 @@ public class WifiJoinModule: Module {
     private var generation = 0
     private var configuredSsid: String?
     private var subnet: UInt32?
+    /// In-flight hotspot requests by the id JS gave them, so JS can cancel one.
+    private var exchanges: [String: HotspotHttpExchange] = [:]
 
     public func definition() -> ModuleDefinition {
         Name("WifiJoin")
@@ -57,6 +59,43 @@ public class WifiJoinModule: Module {
             self.forget(generation: nil, removeConfiguration: true)
         }.runOnQueue(.main)
 
+        Events("onUploadProgress")
+
+        // Requests to the hotspot device, pinned to the phone's address on the hotspot.
+        // Resolves { status, body } or { error }; never rejects.
+        AsyncFunction("request") { (options: HotspotRequestOptions, promise: Promise) in
+            var headers: [(String, String)] = [("Accept", options.accept)]
+            if let contentType = options.contentType { headers.append(("Content-Type", contentType)) }
+            self.exchange(
+                id: options.id, url: options.url, method: options.method, headers: headers,
+                body: Data((options.body ?? "").utf8), timeoutMs: options.timeoutMs, progress: nil, promise: promise
+            )
+        }
+
+        // WLED's /update form upload of a local file, with progress events.
+        AsyncFunction("upload") { (options: HotspotUploadOptions, promise: Promise) in
+            let id = options.id
+            guard let fileUrl = URL(string: options.fileUri), fileUrl.isFileURL,
+                  let file = try? Data(contentsOf: fileUrl) else {
+                promise.resolve(["error": "unavailable"])
+                return
+            }
+            let boundary = "boardsesh-\(UUID().uuidString)"
+            let payload = HotspotHttp.multipart(field: options.field, file: file, boundary: boundary)
+            self.exchange(
+                id: id, url: options.url, method: "POST",
+                headers: [("Accept", "text/html"), ("Content-Type", "multipart/form-data; boundary=\(boundary)")],
+                body: payload, timeoutMs: options.timeoutMs,
+                progress: { fraction in self.sendEvent("onUploadProgress", ["id": id, "fraction": fraction]) },
+                promise: promise
+            )
+        }
+
+        Function("cancelRequest") { (id: String) in
+            let exchange: HotspotHttpExchange? = self.locked { self.exchanges[id] }
+            exchange?.cancel()
+        }
+
         Function("isJoined") { () -> Bool in
             let target: UInt32? = self.locked { self.configuredSsid == nil ? nil : self.subnet }
             guard let target = target else { return false }
@@ -66,6 +105,43 @@ public class WifiJoinModule: Module {
         OnDestroy {
             self.forget(generation: nil, removeConfiguration: true)
         }
+    }
+
+    private func exchange(
+        id: String, url: String, method: String, headers: [(String, String)], body: Data, timeoutMs: Int,
+        progress: ((Double) -> Void)?, promise: Promise
+    ) {
+        let target: UInt32? = locked { self.configuredSsid == nil ? nil : self.subnet }
+        guard let target = target,
+              let parsed = URL(string: url), parsed.scheme == "http", let host = parsed.host,
+              let hostSubnet = Self.subnet24(of: host), hostSubnet == target,
+              let localAddress = Self.wifiAddress(in: target)
+        else {
+            // Not on the hotspot, or not a request to its device: nothing is sent.
+            promise.resolve(["error": "unavailable"])
+            return
+        }
+        var path = parsed.path.isEmpty ? "/" : parsed.path
+        if let query = parsed.query { path += "?\(query)" }
+        let head = HotspotHttp.head(method: method, host: host, path: path, headers: headers, contentLength: body.count)
+        let exchange = HotspotHttpExchange(
+            host: host,
+            port: UInt16(parsed.port ?? 80),
+            localAddress: localAddress,
+            head: head,
+            body: body,
+            progress: progress
+        ) { result in
+            self.locked { self.exchanges[id] = nil }
+            switch result {
+            case .success(let response):
+                promise.resolve(["status": response.status, "body": String(decoding: response.body, as: UTF8.self)])
+            case .failure(let error):
+                promise.resolve(["error": error.failure.rawValue])
+            }
+        }
+        locked { self.exchanges[id] = exchange }
+        exchange.start(timeoutMs: max(1_000, min(timeoutMs, 180_000)))
     }
 
     private func poll(generation current: Int, subnet target: UInt32, deadline: Date, promise: Promise) {
@@ -90,14 +166,16 @@ public class WifiJoinModule: Module {
 
     /// Clears state for `generation` (or unconditionally when nil) and drops the configuration.
     private func forget(generation expected: Int?, removeConfiguration: Bool) {
-        let ssid: String? = locked {
-            if let expected = expected, expected != self.generation { return nil }
+        let (ssid, inFlight): (String?, [HotspotHttpExchange]) = locked {
+            if let expected = expected, expected != self.generation { return (nil, []) }
             self.generation += 1
             let previous = self.configuredSsid
             self.configuredSsid = nil
             self.subnet = nil
-            return previous
+            // Leaving the hotspot ends every request pinned to it.
+            return (previous, Array(self.exchanges.values))
         }
+        inFlight.forEach { $0.cancel() }
         if removeConfiguration, let ssid = ssid {
             NEHotspotConfigurationManager.shared.removeConfiguration(forSSID: ssid)
         }
@@ -129,8 +207,13 @@ public class WifiJoinModule: Module {
     }
 
     private static func hasWifiAddress(in target: UInt32) -> Bool {
+        wifiAddress(in: target) != nil
+    }
+
+    /// The phone's own IPv4 address on a Wi-Fi interface in the target /24, dotted.
+    private static func wifiAddress(in target: UInt32) -> String? {
         var interfaces: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return false }
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return nil }
         defer { freeifaddrs(interfaces) }
         var cursor: UnsafeMutablePointer<ifaddrs>? = first
         while let entry = cursor {
@@ -143,8 +226,28 @@ public class WifiJoinModule: Module {
             let address = socketAddress.withMemoryRebound(to: sockaddr_in.self, capacity: 1) {
                 UInt32(bigEndian: $0.pointee.sin_addr.s_addr)
             }
-            if address & 0xFFFF_FF00 == target { return true }
+            if address & 0xFFFF_FF00 == target {
+                return [24, 16, 8, 0].map { String((address >> UInt32($0)) & 0xFF) }.joined(separator: ".")
+            }
         }
-        return false
+        return nil
     }
+}
+
+struct HotspotRequestOptions: Record {
+    @Field var id: String = ""
+    @Field var url: String = ""
+    @Field var method: String = "GET"
+    @Field var body: String?
+    @Field var contentType: String?
+    @Field var accept: String = "application/json"
+    @Field var timeoutMs: Int = 8_000
+}
+
+struct HotspotUploadOptions: Record {
+    @Field var id: String = ""
+    @Field var url: String = ""
+    @Field var fileUri: String = ""
+    @Field var field: String = "update"
+    @Field var timeoutMs: Int = 120_000
 }
