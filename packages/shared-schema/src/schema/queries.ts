@@ -327,6 +327,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     """
     Get all current user's playlists across boards/layouts, paginated.
     Optional boardType/layoutId filter. Requires authentication.
+    source picks owned (default), saved, or both; saved ones come from every
+    board unless a filter is given, and otherBoardsCount says how many the
+    filter left out.
     """
     allUserPlaylists(input: GetAllUserPlaylistsInput!): AllUserPlaylistsResult!
 
@@ -374,6 +377,14 @@ export const queriesTypeDefs = /* GraphQL */ `
     Discover public playlists with at least 1 climb.
     """
     discoverPlaylists(input: DiscoverPlaylistsInput!): DiscoverPlaylistsResult!
+
+    """
+    A climber's public playlists from every board, for their profile and
+    "More by". The same playlists Discover would show under creatorIds: only
+    public ones with at least one climb, and none from a private account the
+    viewer may not see.
+    """
+    userPublicPlaylists(input: UserPublicPlaylistsInput!): DiscoverPlaylistsResult!
 
     """
     Search public playlists globally by name.

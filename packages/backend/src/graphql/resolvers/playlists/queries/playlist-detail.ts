@@ -6,6 +6,12 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, validateInput } from '../../shared/helpers';
 import { GetPlaylistsForClimbInputSchema, GetPlaylistsForClimbsInputSchema } from '../../../../validation/schemas';
 import { getPlaylistFollowStats } from '../helpers/follow-stats';
+import {
+  loadCreatorSummary,
+  loadPlaylistOwnerSummary,
+  loadPlaylistSaveCount,
+  type PlaylistCreatorSummary,
+} from '../helpers/saves-and-creators';
 
 /**
  * Get a specific playlist by ID.
@@ -206,4 +212,27 @@ export const playlistFieldResolvers = {
       .limit(1);
     return summary ? formatGradeSummary(summary) : null;
   },
+  /** Who made it. Batched across the list; the parent's query already let the viewer read it. */
+  creator: (parent: { id: string }): Promise<PlaylistCreatorSummary | null> => loadPlaylistOwnerSummary(parent.id),
+  /** Climbers other than the owner who saved it (pin or legacy follow). Batched across the list. */
+  saveCount: (parent: { id: string }): Promise<number> => loadPlaylistSaveCount(parent.id),
+  /** Save is a pin; an older app's follow counts as saved too, so Unsave can undo either. */
+  isSavedByMe: (parent: { isPinnedByMe?: boolean | null; isFollowedByMe?: boolean | null }): boolean =>
+    Boolean(parent.isPinnedByMe || parent.isFollowedByMe),
+};
+
+/**
+ * `DiscoverablePlaylist` fields that are not on the discover/search row: read
+ * only when a selection names them, one batched query per field for the whole
+ * page. Every producer already filtered to playlists and creators the viewer may
+ * see (`playlistCreatorVisibilityCondition`).
+ */
+export const discoverablePlaylistFieldResolvers = {
+  creator: async (parent: { creatorId: string; creatorName: string }): Promise<PlaylistCreatorSummary> =>
+    (await loadCreatorSummary(parent.creatorId)) ?? {
+      userId: parent.creatorId,
+      displayName: parent.creatorName,
+      avatarUrl: null,
+    },
+  saveCount: (parent: { id: string }): Promise<number> => loadPlaylistSaveCount(parent.id),
 };
