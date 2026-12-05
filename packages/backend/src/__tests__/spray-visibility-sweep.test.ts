@@ -640,6 +640,7 @@ const NOT_APPLICABLE: Record<string, string> = {
   'Query.allUserPlaylists': 'playlist rows, no climbs',
   'Query.myPinnedPlaylists': 'playlist rows, no climbs, and the seed pins none',
   'Query.discoverPlaylists': 'playlist rows, no climbs',
+  'Query.userPublicPlaylists': 'playlist rows, no climbs: the same rows as discoverPlaylists, narrowed to one creator',
   'Query.playlistCreators': 'the users who made playlists on a board config',
   'Query.searchPlaylists': 'playlist rows and their creators, no climbs: the same rows as discoverPlaylists',
   'Query.playlistScopeCounts':

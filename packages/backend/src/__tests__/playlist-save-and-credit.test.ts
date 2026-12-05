@@ -92,6 +92,7 @@ async function follow(userId: string, playlistUuid: string) {
 beforeEach(async () => {
   await db.delete(dbSchema.playlistFollows).where(like(dbSchema.playlistFollows.playlistUuid, `${PREFIX}%`));
   await db.delete(dbSchema.playlists).where(like(dbSchema.playlists.uuid, `${PREFIX}%`));
+  await db.delete(dbSchema.contentPrivacy).where(like(dbSchema.contentPrivacy.entityId, `${PREFIX}%`));
   await db.delete(dbSchema.userProfiles).where(inArray(dbSchema.userProfiles.userId, USERS));
   await db.delete(dbSchema.userFollows).where(inArray(dbSchema.userFollows.followerId, USERS));
   for (const userId of USERS) {
@@ -375,6 +376,38 @@ describe('allUserPlaylists source', () => {
     await seedLibrary();
     const reply = await run<LibraryReply>(LIBRARY, { input: { source: 'SAVED' } }, STRANGER);
     expect(reply.allUserPlaylists.totalCount).toBe(0);
+  });
+
+  it('drops a followers-only playlist for a non-follower, and one whose owner went private since the save', async () => {
+    const followersOnly = `${PREFIX}lib-followers-only`;
+    const followersOnlyId = await seedPlaylist({ uuid: followersOnly, owner: OWNER, isPublic: false });
+    await db
+      .insert(dbSchema.contentPrivacy)
+      .values({ entityType: 'playlist', entityId: followersOnly, ownerId: OWNER, audience: 'followers' });
+    // Saved while the account was public; the account has gone private since.
+    const patPublicId = await seedPlaylist({ uuid: `${PREFIX}lib-pat-public`, owner: PRIVATE_OWNER });
+    await db.insert(dbSchema.userPlaylistPins).values([
+      { userId: STRANGER, playlistId: followersOnlyId },
+      { userId: STRANGER, playlistId: patPublicId },
+      { userId: FOLLOWER, playlistId: followersOnlyId },
+      { userId: FOLLOWER, playlistId: patPublicId },
+    ]);
+    await db.insert(dbSchema.userFollows).values([
+      { followerId: FOLLOWER, followingId: OWNER },
+      { followerId: FOLLOWER, followingId: PRIVATE_OWNER },
+    ]);
+
+    const asStranger = await run<LibraryReply>(LIBRARY, { input: { source: 'SAVED' } }, STRANGER);
+    expect(asStranger.allUserPlaylists).toMatchObject({ totalCount: 0, playlists: [] });
+    expect(await runForErrors(SAVE, { uuid: followersOnly }, STRANGER)).toEqual([
+      'Playlist not found or access denied',
+    ]);
+
+    const asFollower = await run<LibraryReply>(LIBRARY, { input: { source: 'SAVED' } }, FOLLOWER);
+    expect(asFollower.allUserPlaylists.playlists.map((playlist) => playlist.uuid).sort()).toEqual([
+      followersOnly,
+      `${PREFIX}lib-pat-public`,
+    ]);
   });
 });
 
