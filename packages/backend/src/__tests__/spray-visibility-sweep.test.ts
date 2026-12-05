@@ -124,6 +124,7 @@ const { climbMutations } = await import('../graphql/resolvers/climbs/mutations')
 const { sprayWallPhotoKey } = await import('../handlers/spray-wall-photos');
 const { fanoutCommentFeedItems } = await import('../events/feed-fanout');
 const { generateSessionSummary } = await import('../graphql/resolvers/sessions/session-summary');
+const { loadPersonalSessionExport } = await import('../integrations/personal-session-export');
 
 // ---------------------------------------------------------------------------
 // Sentinels
@@ -156,6 +157,8 @@ const REPORT_NOTE = 'Zqx Sentinel Report Note Zqx';
 // outbound fetch that has nothing to answer it in CI, and the row is dropped.
 const BETA_LINK = 'https://beta.example/ZqxSentinelBetaZqx';
 const LED_CONTROLLER_URL = 'http://zqx-sentinel-led.local';
+/** A private activity link is stored export data, never supplied as a query argument. */
+const EXTERNAL_ACTIVITY_ID = '987654321012345678';
 
 /**
  * The spray catalogue sequences are restarted to these before seeding, so the
@@ -1248,6 +1251,16 @@ async function seedWorld(): Promise<SeededWorld> {
 // ---------------------------------------------------------------------------
 
 const outcomes = new Map<string, Record<ViewerName, Outcome>>();
+const INTEGRATION_QUERY_KEYS = new Set(['Query.sessionIntegrationExport', 'Query.integrationSessionPreview']);
+let unsavedIntegrationPreview: Record<ViewerName, Outcome>;
+
+async function captureViewers(row: SweepRow): Promise<Record<ViewerName, Outcome>> {
+  const perViewer = {} as Record<ViewerName, Outcome>;
+  for (const viewer of VIEWERS) {
+    perViewer[viewer.name] = await runRow(row, viewer.ctx);
+  }
+  return perViewer;
+}
 
 /**
  * Whether this field actually reached the private wall for its OWNER — the half
@@ -1333,6 +1346,7 @@ beforeAll(async () => {
     { name: 'report note', value: REPORT_NOTE, kind: 'secret' },
     { name: 'beta link', value: BETA_LINK, kind: 'secret' },
     { name: 'LED controller address', value: LED_CONTROLLER_URL, kind: 'secret' },
+    { name: 'private Strava activity id', value: EXTERNAL_ACTIVITY_ID, kind: 'secret' },
     { name: 'photo id', value: world.photoId, kind: 'secret' },
     { name: 'climb frames', value: world.frames, kind: 'secret' },
     ...world.holdIds.map((holdId) => ({ name: `hold id ${holdId}`, value: holdId, kind: 'secret' as const })),
@@ -1344,11 +1358,33 @@ beforeAll(async () => {
   rows = enumerateRows();
 
   for (const row of rows) {
-    const perViewer = {} as Record<ViewerName, Outcome>;
-    for (const viewer of VIEWERS) {
-      perViewer[viewer.name] = await runRow(row, viewer.ctx);
-    }
-    outcomes.set(row.key, perViewer);
+    if (!INTEGRATION_QUERY_KEYS.has(row.key)) outcomes.set(row.key, await captureViewers(row));
+  }
+
+  // Preserve the live-session fixture for the other readers. Exports require
+  // an ended recording and status reads require an actual persisted export;
+  // otherwise returning nothing to everyone would satisfy the negative check.
+  await db
+    .update(dbSchema.boardSessions)
+    .set({ status: 'ended', endedAt: new Date(), timezone: 'UTC' })
+    .where(eq(dbSchema.boardSessions.id, world.sessionId));
+  const previewRow = rows.find(({ key }) => key === 'Query.integrationSessionPreview');
+  if (!previewRow) throw new Error('integrationSessionPreview must participate in the visibility sweep');
+  // Exercise the live personal-facts read before a saved snapshot can hide it.
+  unsavedIntegrationPreview = await captureViewers(previewRow);
+  const snapshot = await loadPersonalSessionExport(world.sessionId, OWNER);
+  await db.insert(dbSchema.integrationExports).values({
+    provider: 'strava',
+    userId: OWNER,
+    sessionType: 'party',
+    sessionId: world.sessionId,
+    status: 'success',
+    externalActivityId: EXTERNAL_ACTIVITY_ID,
+    snapshot,
+  });
+  // Then sweep the saved-card path and the owner-scoped activity-link read.
+  for (const row of rows.filter(({ key }) => INTEGRATION_QUERY_KEYS.has(key))) {
+    outcomes.set(row.key, await captureViewers(row));
   }
 }, 600_000);
 
@@ -1376,8 +1412,47 @@ describe('the spray-wall visibility sweep', () => {
       'Query.boardDiscovery',
       'Query.publicClimbRelatedContent',
       'Query.sessionRestoreBoardPath',
+      ...INTEGRATION_QUERY_KEYS,
     ]) {
       expect(swept).toContain(key);
+    }
+  });
+
+  it('keeps private session export links and both live and saved recap cards owner-only', () => {
+    const status = outcomes.get('Query.sessionIntegrationExport');
+    const savedPreview = outcomes.get('Query.integrationSessionPreview');
+    if (!status || !savedPreview) throw new Error('Both Strava session readers must participate in the sweep');
+    expect(status.owner).toMatchObject({
+      errorMessages: [],
+      data: {
+        sessionIntegrationExport: {
+          state: 'SUCCEEDED',
+          externalActivityId: EXTERNAL_ACTIVITY_ID,
+          externalActivityUrl: `https://www.strava.com/activities/${EXTERNAL_ACTIVITY_ID}`,
+        },
+      },
+    });
+    expect(status.stranger).toMatchObject({ errorMessages: [], data: { sessionIntegrationExport: null } });
+    expect(status.anonymous.data).toEqual({ sessionIntegrationExport: null });
+    expect(status.anonymous.errorMessages).toContain('Authentication required to perform this operation');
+
+    for (const preview of [unsavedIntegrationPreview, savedPreview]) {
+      expect(preview.owner).toMatchObject({
+        errorMessages: [],
+        data: {
+          integrationSessionPreview: {
+            description: expect.stringContaining(CLIMB_NAME),
+            imageDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          },
+        },
+      });
+      expect(preview.stranger.data).toBeNull();
+      expect(preview.stranger.errorMessages).toContain('Session not found or access denied');
+      expect(preview.anonymous.data).toBeNull();
+      expect(preview.anonymous.errorMessages).toContain('Authentication required to perform this operation');
+      for (const denied of [preview.stranger, preview.anonymous]) {
+        expect(findSentinels(denied.data, sentinels)).toEqual([]);
+      }
     }
   });
 

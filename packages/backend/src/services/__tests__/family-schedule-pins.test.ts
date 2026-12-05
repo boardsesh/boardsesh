@@ -34,6 +34,8 @@ const EXPECTED_SCHEDULES: Record<string, Array<{ key: string; cron: string; tz: 
   ],
   'prune-logbook-changes': [{ key: 'daily', cron: '53 3 * * *', tz: 'UTC', roles: ['maintenance-delivery'] }],
   'user-data-export': [],
+  'integration-export': [],
+  'strava-revocation': [],
   'spray-wall-art': [],
   'spray-wall-health': [{ key: 'weekly', cron: '45 8 * * 1', tz: 'UTC', roles: ['batch'] }],
   'community-monthly-stats': [
