@@ -17,6 +17,10 @@ const gymMcpReceiptRetentionSchema = readFileSync(
   new URL('../../../db/drizzle/0347_gym_mcp_receipt_retention.sql', import.meta.url),
   'utf8',
 );
+const gymMcpMetadataFreshnessSchema = readFileSync(
+  new URL('../../../db/drizzle/0361_gym_mcp_metadata_freshness.sql', import.meta.url),
+  'utf8',
+);
 const sitemapSummarySchema = readFileSync(
   new URL('../../../db/drizzle/0203_bouncy_ken_ellis.sql', import.meta.url),
   'utf8',
@@ -2728,6 +2732,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerOAuthSchema}
   ${gymMcpSchema}
   ${gymMcpReceiptRetentionSchema}
+  ${gymMcpMetadataFreshnessSchema}
   DROP TABLE IF EXISTS logbook_changes;
   DROP TABLE IF EXISTS logbook_change_watermark;
   ${logbookChangesSchema};

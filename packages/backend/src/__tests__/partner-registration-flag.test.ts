@@ -101,9 +101,11 @@ describe('in open mode', () => {
       expect(pauseErrors()).toHaveLength(1);
       const [message, fields] = pauseErrors()[0];
       expect(message).toMatch(cause);
-      expect(fields).toEqual({ source });
+      // The Error is what the Sentry transport forwards.
+      expect(fields).toEqual({ source, error: expect.any(Error) });
       // Never a key or a host in the line.
       expect(JSON.stringify(pauseErrors())).not.toContain(PROJECT_KEY);
+      expect(String((fields as { error: Error }).error.message)).not.toContain(PROJECT_KEY);
     },
   );
 

@@ -3106,12 +3106,39 @@ before milestone 2 opens registration, against the read replica numbers in
   p95. These operational summaries stay out of PostHog; use logs for routine
   diagnostics and Sentry for the threshold alerts below
   ([backend logging](../backend/logging.md#partner-api-diagnostics)).
-- Alert on an app whose error or 429 ratio is far above the others, and on
-  the new-connection cap being hit (possible phishing).
+- Alert on an app whose error or 429 ratio is high over the last hour, and on
+  the new-connection cap being hit (possible phishing). Every alert line is in
+  [Partner alerts](#partner-alerts).
 - Alert when the oldest running write transaction is more than 5 minutes old
   (`pg_stat_activity` where `backend_xid` is set): it holds the change-log
   horizon back for every app ([Incremental sync](#incremental-sync)). Track the
   horizon's lag behind the newest change row as a metric.
+
+### Partner alerts
+
+Each line below is logged at error level with an `Error` attached, so the
+Sentry transport forwards it ([backend logging](../backend/logging.md)). None
+carries a token, code, email address, IP address or secret: counts, app client
+ids, metadata hosts and ages only. Routing these Sentry issues to a person (an
+alert rule, a channel, someone on call) is an owner step in Sentry. Nothing in
+this repository can show that it is done.
+
+Every window and cooldown below is kept in memory by each backend process. With
+several replicas, each judges the traffic it served and may send its own line,
+and a deploy starts every window again.
+
+| Message | Fires when | At most | What to do |
+| --- | --- | --- | --- |
+| `[public-api-usage] app needs attention` with `window_minutes: 60` | One authenticated app, on one surface (`api`, `oauth`, `mcp`), made at least 20 requests in the last 60 minutes, and either over 5% were 5xx, over 20% were 429 with at least 10 of them, or at least half were 4xx | Once an hour per app | Read that app's per-minute summaries. Many 5xx: look for our own failures on its routes. Many 429: the app is polling too fast or retrying without backoff. Many 4xx: its requests are malformed or outside its scopes. Write to its developer about the last two |
+| `[public-api-usage] app needs attention` with `connection_cap_refusals` | The app hit its active or new-connection cap | Once per 15 minutes per app | A sudden burst of new connections can be phishing. Check the app before raising its cap |
+| `[public-api-usage] partner requests refused while busy` | A route family (`oauth`, `api`, `mcp`) refused at least 5 requests in one minute, or refused any in 3 of the last 10 minutes, for a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`), no admission permit in time, or no usable client metadata document (`metadata_unavailable`). Below that, and for one address over its own metadata fetch limit (`metadata_rate_limited`, which anyone can cause and so never pages), the same line is logged at warn | Once a minute per route family | A few now and then are expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)). Mostly `metadata_unavailable`: read the next two rows |
+| `[GymMcpMetadata] Client metadata site refused after repeated timeouts` | Three fetches in a row from one site (a registrable domain; in `pilot`, one exact client id) timed out or could not connect, so it is not fetched for 5 minutes | Once a minute, counting the sites it left out | Stored clients there keep refreshing tokens from their records for up to 24 hours after their last good fetch; new connections there get 503. If it is a real assistant's site, check our outbound network and DNS |
+| `[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks` | A gym MCP client that has a stored record published a document we refuse (`failedCheck` names the check; `status` includes a 404 after deletion). Every refresh for it now answers 400, its stored record is marked so a failed fetch cannot bring it back, and its connections will drop | Once an hour per client, once a minute in all | Read the document. If our rule is wrong, fix the rule; otherwise tell the assistant's developer. The next document that passes clears the mark |
+| `[PartnerWebhooks] Endpoint failing for over 48 hours` | An enabled webhook endpoint has failed since more than 48 hours ago and failed again in the last day. It is disabled at three days | Once an hour | Tell the developer before the endpoint is disabled. If an endpoint is over three days and still enabled, the maintenance `disable` step is failing |
+| `[PartnerConnectionNotice] Notices undelivered for over an hour` | A "new app connected" email to a climber, still being retried, is undelivered an hour after its connection | Once an hour | Check the email provider and the `PARTNER_CONNECTION_NOTICES_QUEUE` job |
+| `[PartnerConnectionNotice] Notices given up after the last attempt` | A notice failed its tenth attempt and will not be sent. Reported once per notice; the line counts the ones since the last | Once an hour | The climber was never told about the connection. Check the email provider |
+| `[PartnerRegistration] New app registration reads as paused in open mode because …` | In `open` mode the `developer-registration` flag reads as paused when nobody chose it: PostHog did not answer for over a minute, the flag is missing, or the backend has no project key or a bad host (`source` names which) | Once an hour per replica | Fix the cause the line names. Registration stays closed until then |
+| `[PartnerFeed] Write transaction holds the feed horizon` | The oldest write transaction is over 5 minutes old | Once per 15 minutes | See [Incremental sync](#incremental-sync) |
 
 ### The edge
 
@@ -3377,8 +3404,8 @@ is superseded by this proof.
    native sign-in keep working in both (gate 8).
 5. Take a log sample from the backend, Sentry and PostHog: no codes, tokens or
    secrets (gate 7). Record the bearer check's p95 and the database load (gate 6).
-6. Set up alerts on per-app error and `429` ratios, cap hits and lock timeouts
-   (gate 7).
+6. Route the [Partner alerts](#partner-alerts) Sentry issues to a person
+   (gate 7). The code emits them; the routing lives in Sentry.
 
 **Stage B.** It relies on the Cloudflare Worker egress limits (#7403) and the
 `/v1` concurrency routing (#7404), both in the fast-path stack: every
@@ -3547,7 +3574,7 @@ trigger calls, in READ COMMITTED. Details are in
 | 4 | AASA live for 7 days; `api.boardsesh.com/health` through Cloudflare | `app/lib/__tests__/apple-app-site-association.test.ts` for the file; the 7 days and the `curl` are manual |
 | 5 | Consent in iOS Safari and Android Chrome, signed in and out, Apple, Google and password accounts | Manual, stage A step 3 |
 | 6 | Idle timeout set; bearer p95 and database load recorded | The owner, before the first switch-on; measured in stage A |
-| 7 | Alerts exist; no codes, tokens or secrets in logs | The launch suite's "the logs" for backend logs; alerts and the Sentry and PostHog sample are manual |
+| 7 | Alerts exist; no codes, tokens or secrets in logs | The launch suite's "the logs" for backend logs. The alert lines exist and fire at real traffic: `__tests__/public-api-usage.test.ts`, `partner-webhooks.test.ts`, `partner-connection-notices.test.ts` ([Partner alerts](#partner-alerts)). Routing them to a person and the Sentry and PostHog sample are manual owner steps |
 | 8 | `hold` and `off` rehearsed; `/graphql` and native sign-in unaffected | The launch suite's "mode off", "mode hold" and "switching modes"; the rehearsal is stage A step 4 |
 | 9 | `LEGAL.md` sentence, developer terms and privacy paragraph approved | The owner |
 | 10 | Published scopes match shipped routes | The launch suite's "discovery" and "codes"; `check:public-api-openapi` in CI |
@@ -3969,8 +3996,10 @@ the unconfirmed finding if that receipt cannot be recovered; do not recreate
 the index just to obtain a receipt.
 
 API error/cap and five-minute write-horizon alerts use sanitized
-error-level events through the existing Sentry transport with a 15-minute
-cooldown; PostHog summaries are measurement, not an alert subscription.
+error-level events through the existing Sentry transport. The cap and horizon
+alerts have a 15-minute cooldown; the error and 429 ratio alert is judged over
+the last hour and repeats at most hourly ([Partner alerts](#partner-alerts)).
+PostHog summaries are measurement, not an alert subscription.
 
 Astra's lost-Start decision: a newly generated session persists the initial
 bounded queue, current climb and partner plan in its creation transaction,

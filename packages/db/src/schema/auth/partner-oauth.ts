@@ -282,6 +282,19 @@ export const oauthMcpClientPolicy = pgTable('oauth_mcp_client_policy', {
   maxNewConnectionsPerDay: integer('max_new_connections_per_day').default(1000).notNull(),
   suspendedAt: timestamptz('suspended_at'),
   createdAt: timestamptz('created_at').defaultNow().notNull(),
+  /**
+   * When a freshly fetched metadata document last passed every check. While its
+   * document cannot be fetched, a stored client may refresh and revoke tokens
+   * from its record for 24 hours after this; null means never. Only that path
+   * reads it, so admin writes to `oauth_client` cannot restart the window.
+   */
+  metadataVerifiedAt: timestamptz('metadata_verified_at'),
+  /**
+   * When a fetched document last failed a check (a 404 after deletion, a
+   * removed redirect URI, a refused name). Ends the stored-record window until
+   * the next document that passes clears it.
+   */
+  metadataInvalidAt: timestamptz('metadata_invalid_at'),
 });
 
 /** Retries share a result only within the exact account, OAuth client and connection generation. */

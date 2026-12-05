@@ -296,7 +296,8 @@ origins; include the defaults when adding another trusted assistant. An empty
 list refuses every metadata identity. Malformed origins also refuse gym metadata
 and emit `INVALID_PILOT_CLIENT_ORIGINS` at most once per minute; training
 integrations keep loading normally.
-Subdomains and non-default ports require their own explicit entries. This
+Subdomains require their own explicit entries; a non-default port is never
+fetched in any mode. This
 restriction applies in `pilot`; `on` admits other validated public HTTPS
 metadata identities. The providers' current published identities are
 [ChatGPT](https://chatgpt.com/oauth/client.json) and
@@ -312,13 +313,69 @@ connects does not delete anyone else's assistant. Suspending the policy through
 blocks existing MCP access tokens as well as new connections.
 
 Client metadata has a 5 KB streaming cap and a five-second total deadline,
-including DNS lookup and body reading. The transport validates public DNS
-addresses, pins the selected address, verifies TLS against the original host,
-and never follows redirects. A bounded validated cache retains metadata for at
-most 60 seconds and respects restrictive cache directives such as `no-store`,
-`private`, and `no-cache`. Metadata fetching finishes before OAuth database
-locks are taken. Public clients use S256 PKCE; client secrets and remote key
-fetches are not required.
+including DNS lookup and body reading. It goes through the same transport as
+webhook delivery: public HTTPS on port 443 only (a `client_id` naming another
+port is refused before any fetch), every DNS answer public and looked up on a
+cancellable resolver, the connection pinned to the checked address, TLS
+verified against the original host, and redirects never followed. A bounded
+validated cache retains metadata for at most five minutes and respects
+restrictive cache directives such as `no-store`, `private`, and `no-cache`.
+
+The fetch finishes before the request takes an admission permit or a database
+lock, so a slow metadata server never holds one of the partner pool's
+connections. Its own limits, per process:
+
+- Four fetches at once, with up to eight more waiting at most one second.
+- One fetch at a time per address group (an IPv4 address, an IPv6 /48, or every
+  Cloudflare Worker together), and 30 a minute; past that, 429. A second request
+  for a `client_id` already being fetched waits for that fetch instead.
+- Per registrable domain (`example.com` for `a.b.example.com`): two at once and
+  300 a minute.
+- Three timeouts or failed connections in a row from one site stop fetches
+  there for five minutes. In `pilot` the count is per exact `client_id`, so
+  junk paths on `chatgpt.com` cannot stop the real client's fetches. Any HTTP
+  answer resets the count, and a 5xx or 429 never counts.
+- A `client_id` whose document validated in this process in the last day skips
+  the stop and the ordinary global and per-domain budgets, so junk on its site
+  cannot crowd out its refresh. It has caps of its own instead (8 such fetches at
+  once, 2 per domain) and loses the exemption as soon as one of its own fetches
+  times out or comes back invalid.
+- DNS asks for A and AAAA separately, each with its own 2-second deadline, so a
+  family that fails or hangs does not fail a host the other family answers for.
+
+When no fresh document comes back (a timeout, a 5xx, a full budget, a stopped
+site):
+
+- Authorize and consent answer 503. A stored record never runs the consent
+  screen or redirect URI checks again, so it must not issue codes or name a
+  client on the consent screen.
+- Token requests (refresh, code exchange) and revoke go on to the provider,
+  inside their permit. A client with a stored record keeps working from that
+  record for up to 24 hours after its last good fetch
+  (`oauth_mcp_client_policy.metadata_verified_at`), so a restart or a short
+  outage at the assistant does not cut off its climbers. Serving the record does
+  not restart that window; only a fetched document that passes every check
+  does. `@better-auth/cimd` on its own fails closed once its 60-minute default
+  freshness passes; 24 hours is our chosen tolerance for an outage at the
+  assistant's host.
+- A client with no stored record, a record older than 24 hours, or a record
+  marked invalid (below) gets 503. A disabled client gets 400 and a suspended
+  one 403, as with a fresh document.
+
+A document's `client_name` must pass the developer app-name rules (no
+Boardsesh or board brand, however disguised), and its `client_uri`,
+`policy_uri` and `tos_uri` may not point at boardsesh.com. A document that
+fails any check (including a 404 after the owner deletes it, or a dropped
+redirect URI) is refused with 400. For a stored client this also writes
+`metadata_invalid_at`, which ends the stored-record window until a document that
+passes clears it, so a later request whose fetch merely fails cannot bring the
+old record back. That is logged at error level (see "Partner alerts" in
+[integration-platform.md](integration-platform.md#partner-alerts)).
+The rule is the one developer apps follow, so it changes with theirs. The
+published names "ChatGPT" and "Claude" pass it; a test holds both providers'
+documents as they are served. The consent screen shows the verified
+`client_id` host at the same weight as a developer app's "Made by", because
+the name is the client's own claim.
 
 The per-address authentication cap is shared by users behind a provider's
 egress address. The fixed `pending_auth_address_refusals` field in per-minute
@@ -351,8 +408,17 @@ Before opening access, verify a real ChatGPT and Claude browser sign-in, a
 read-only connection, an approved write, a denied role boundary, token refresh,
 and disconnect from Connected apps. A code change alone does not establish that
 the public endpoint is activated or that either provider's live client passed.
-Before enabling `on`, decide the open-registration policy and retention of
-unconnected CIMD clients; the current implementation does not expire those
-client records. The pilot origin restriction remains a pilot-only policy.
+Before enabling `on`, decide the open-registration policy and whether to delete
+unconnected CIMD clients. A CIMD client row is written when anyone starts an
+authorization with its `client_id`, signed in or not. With
+`GYM_MCP_UNCONNECTED_CLIENT_SWEEP=on` the hourly partner OAuth sweep deletes
+such a row after seven days without a touch when it has no connection, consent,
+token, consent screen, subject or retry receipt, is not developer-owned, is
+neither disabled nor suspended and keeps the default connection caps
+(`services/gym-mcp-client-retention.ts`). The next authorization registers it
+again from its document. The switch is off by default and waits for the owner's
+decision ([better-auth-rollout.md](../auth/better-auth-rollout.md), section 1).
+Until it is on, these rows are kept. The pilot origin restriction remains a
+pilot-only policy.
 
 Preview inheritance from a Redis-only session requires a recent direct public-board merge audit on the current survivor. Older CLI merges and later flattened merge chains fail closed; report a fresh climb on the survivor to establish its current binding. No Redis binding is rewritten by the merge.

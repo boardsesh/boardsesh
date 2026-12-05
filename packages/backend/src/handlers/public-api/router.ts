@@ -6,6 +6,7 @@ import { readPartnerOAuthMode, type PartnerOAuthMode } from '../../auth/partner/
 import { getMediaPublicBaseUrl } from '../../storage/s3';
 import { apiLaneGroup, getPartnerLimitIdentity, type PartnerLimitIdentity } from '../../utils/client-ip';
 import { logger } from '../../utils/logger';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
 import { recordPublicApiRequest } from '../../services/public-api-usage';
 import { getPostgresErrorCode } from '../../utils/postgres-errors';
 import { isApiHost } from '../api-host';
@@ -34,6 +35,12 @@ import {
 export type PartnerRuntime = NonNullable<Awaited<ReturnType<typeof loadPartnerAuthority>>>;
 type PartnerRuntimeLoader = (mode: PartnerOAuthMode) => Promise<PartnerRuntime | null>;
 type PartnerApiPrincipal = Parameters<PartnerRuntime['api']['readClimber']>[0];
+
+/** No `/v1` permit came free in time: counted for the busy-refusal alert, then answered 503. */
+function admissionRefused(requestId: string): ApiOutcome {
+  recordPartnerBusyRefusal('api', 'admission_queue');
+  return unavailable(requestId);
+}
 
 /** `docs/integrations/integration-platform.md`, "Operations" → "Limits". */
 const API_PER_CONNECTION = 120;
@@ -172,7 +179,7 @@ export function createPublicApiHandler({
     }
 
     let permit = await runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
-    if (!permit) return unavailable(requestId);
+    if (!permit) return admissionRefused(requestId);
     try {
       const result = await runtime.api.authenticate(bearer.token);
       if (!result.principal) {
@@ -195,14 +202,17 @@ export function createPublicApiHandler({
         permit.release();
         requestBody = await readWorkoutBody(req, identity.key);
         permit = await runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
-        if (!permit) return unavailable(requestId);
+        if (!permit) return admissionRefused(requestId);
       }
       // Connected apps' "last used": a write at most once an hour per connection.
       await runtime.api.recordUse(principal);
       return await serveForPrincipal(req, route, runtime, principal, requestId, () => permit?.release(), requestBody);
     } catch (error) {
       if (error instanceof PartnerRateLimited || error instanceof WorkoutBodyError) throw error;
-      if (runtime.api.isDatabaseBusy(error)) return unavailable(requestId);
+      if (runtime.api.isDatabaseBusy(error)) {
+        recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
+        return unavailable(requestId);
+      }
       // Name and database code only: a Drizzle error's text carries the token hash.
       logger.error('Partner API request failed', {
         requestId,

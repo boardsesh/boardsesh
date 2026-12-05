@@ -212,13 +212,18 @@ connection-cap refusals, pending-auth address refusals and bounded p95 latency.
 with the oldest running write's age and the change-log horizon distance.
 Neither routine diagnostic stream sends PostHog events.
 
-The existing alerts remain: high API error or rate-limit ratios,
-connection-cap refusals, and write transactions older than five minutes use
-`logger.error` with an `Error`, so the Sentry transport captures them in
-production. Their 15-minute cooldowns keep repeated failures from flooding
-Sentry. Use structured logs for routine diagnostics and Sentry for these
-actionable failures; business events and aggregate growth snapshots remain in
-PostHog.
+The partner alerts use `logger.error` with an `Error`, so the Sentry transport
+captures them in production: an app's error or 429 ratio over the last hour,
+connection-cap refusals, requests refused while the database, an admission
+queue or a gym MCP metadata fetch was busy (warn below its floor), gym MCP
+metadata sites refused after repeated timeouts, stored assistants whose metadata
+document turned invalid, webhook endpoints failing for over 48 hours, connection
+notices undelivered for over an hour or given up, and write transactions older
+than five minutes. Each has a cooldown so repeated failures do not flood Sentry. The table of
+messages, thresholds and what to do is
+[Partner alerts](../integrations/integration-platform.md#partner-alerts). Use
+structured logs for routine diagnostics and Sentry for these actionable
+failures; business events and aggregate growth snapshots remain in PostHog.
 
 ## Out of scope
 

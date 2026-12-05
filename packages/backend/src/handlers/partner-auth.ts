@@ -11,8 +11,9 @@ import {
   type PartnerRoute,
   type PartnerRouteKind,
 } from '../auth/partner/routes';
-import { getPartnerLimitIdentity, type PartnerLimitIdentity } from '../utils/client-ip';
+import { apiLaneGroup, getPartnerLimitIdentity, type PartnerLimitIdentity } from '../utils/client-ip';
 import { logger } from '../utils/logger';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../services/partner-busy-refusals';
 import { recordPublicApiRequest } from '../services/public-api-usage';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import { isApiHost } from './api-host';
@@ -254,6 +255,15 @@ function errorPageResponse(requestTarget: string | undefined): Response {
   });
 }
 
+/**
+ * Whose share of gym MCP metadata fetching a request spends: its address group,
+ * or for a Cloudflare Worker the egress address every zone shares, since the
+ * zone header is the Worker's to write.
+ */
+function metadataRequester({ key, sharedEgress }: PartnerLimitIdentity): string {
+  return apiLaneGroup(sharedEgress ?? key);
+}
+
 function corsPolicyFor(kind: PartnerRouteKind): PartnerCorsPolicy | null {
   if (CONSENT_ROUTES.has(kind)) return 'first-party';
   return kind === 'token' || kind === 'revoke' ? 'credential-free' : null;
@@ -456,8 +466,17 @@ export function createPartnerAuthHandler({
     const clientId = isConsent ? undefined : claimedClientId(req, fields);
     if (!isConsent) await applyTokenLimits(route.kind, fields, clientId, identity, ledger);
 
+    // Outbound fetches (a gym MCP client's metadata document) finish before a
+    // permit is taken: a slow remote server must never hold one of the three.
+    const partnerRequest = buildPartnerRequest(req, route, runtime.configuration.issuer, body);
+    const preparation = await runtime.prepareRequest(partnerRequest, metadataRequester(identity));
+    if (preparation.kind === 'refused') return { response: preparation.response, clientId };
+
     const permit = await runtime.admission.acquire('token');
-    if (!permit) return { response: unavailableResponse(), clientId };
+    if (!permit) {
+      recordPartnerBusyRefusal('oauth', 'admission_queue');
+      return { response: unavailableResponse(), clientId };
+    }
     let response: Response;
     try {
       // Keyed by the connection of a current token, and only checked here,
@@ -475,9 +494,7 @@ export function createPartnerAuthHandler({
           await ledger.check(connectionBucket, 'oauth-refresh', REFRESH_PER_CONNECTION);
         }
       }
-      response = await runtime.handleRequest(buildPartnerRequest(req, route, runtime.configuration.issuer, body), {
-        logContext: { requestId, clientId },
-      });
+      response = await runtime.handleRequest(partnerRequest, { logContext: { requestId, clientId }, preparation });
       // Charged only when the token's own app authenticated and the provider got
       // past that, so someone holding a confidential app's token without its
       // secret cannot spend the connection's budget: not with a malformed
@@ -507,10 +524,13 @@ export function createPartnerAuthHandler({
     try {
       return await runtime.findRefreshConnection(refreshToken);
     } catch (error) {
+      const postgresCode = getPostgresErrorCode(error);
+      const busyReason = partnerBusyReason(postgresCode);
+      if (busyReason) recordPartnerBusyRefusal('oauth', busyReason);
       logger.error('Partner OAuth refresh lookup failed', {
         requestId,
         errorName: error instanceof Error ? error.name : 'unknown',
-        postgresCode: getPostgresErrorCode(error),
+        postgresCode,
       });
       return 'unavailable' as const;
     }
@@ -525,8 +545,14 @@ export function createPartnerAuthHandler({
     requestId: string,
   ): Promise<Response> {
     await consumePerAddress(ledger, identity, 'oauth-authorize', AUTHORIZE_PER_IP);
+    const partnerRequest = buildPartnerRequest(req, route, runtime.configuration.issuer, null);
+    const preparation = await runtime.prepareRequest(partnerRequest, metadataRequester(identity));
+    if (preparation.kind === 'refused') return preparation.response;
     const permit = await runtime.admission.acquire('authorize');
-    if (!permit) return unavailableResponse();
+    if (!permit) {
+      recordPartnerBusyRefusal('oauth', 'admission_queue');
+      return unavailableResponse();
+    }
     try {
       // The session is known only inside the provider's hooks, but one can only
       // come from a NextAuth cookie. Without the cookie this is signed out, and
@@ -534,9 +560,10 @@ export function createPartnerAuthHandler({
       const mayHaveSession =
         NEXTAUTH_SESSION_COOKIE.test(req.headers.cookie ?? '') ||
         (webSessionModeOn() && FIRST_PARTY_SESSION_COOKIE.test(req.headers.cookie ?? ''));
-      return await runtime.handleRequest(buildPartnerRequest(req, route, runtime.configuration.issuer, null), {
+      return await runtime.handleRequest(partnerRequest, {
         transaction: mayHaveSession,
         logContext: { requestId },
+        preparation,
       });
     } finally {
       permit.release();

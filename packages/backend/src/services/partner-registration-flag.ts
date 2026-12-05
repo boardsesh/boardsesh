@@ -76,9 +76,11 @@ function noteAccidentalPause(source: SystemServerFlagSource, now = Date.now()): 
     return;
   }
   lastAccidentalPauseLogAt = now;
-  // The cause and the source only: never a key, a host or an account.
+  // The cause and the source only: never a key, a host or an account. The
+  // `Error` is what lets the Sentry transport forward it (docs/backend/logging.md).
   logger.error(`[PartnerRegistration] New app registration reads as paused in open mode because ${cause}`, {
     source,
+    error: new Error(`Partner registration paused without a decision (${source})`),
   });
 }
 

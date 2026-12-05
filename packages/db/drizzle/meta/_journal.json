@@ -2528,6 +2528,13 @@
       "when": 1796348409054,
       "tag": "0360_partner_redirect_origin_index",
       "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1796371601247,
+      "tag": "0361_gym_mcp_metadata_freshness",
+      "breakpoints": true
     }
   ]
 }
