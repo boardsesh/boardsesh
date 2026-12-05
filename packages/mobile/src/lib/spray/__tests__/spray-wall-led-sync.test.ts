@@ -846,7 +846,7 @@ describe('replaying layouts saved before modern LED assignments', () => {
       expect(saves()).toEqual([]);
       expect(storage.records.has(UNSENT_LAYOUT)).toBe(false);
       expect(serverLayout).toEqual(phoneBLayout);
-      expect(storage.records.get(LAYOUT_KEY)).toEqual(readTnutLayout(phoneBLayout));
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(phoneBLayout);
     },
   );
 
@@ -866,20 +866,31 @@ describe('replaying layouts saved before modern LED assignments', () => {
     expect(saves()).toEqual([{ boardUuid: WALL, layout: uploaded(layout('authorized-edit')) }]);
   });
 
-  it('allows a complete modern cache to be edited and saved offline', async () => {
-    const modern = uploaded(layout());
-    storage.records.set(LAYOUT_KEY, modern);
-    connectivity.effectiveOffline = true;
-    backend.request.mockRejectedValue(new Error('offline'));
-    const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
-    expect(snapshot).toEqual(readTnutLayout(modern));
-    if (!snapshot) throw new Error('Missing modern layout');
-    await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'offline-modern-edit' });
-    await settle();
-    expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-modern-edit')));
-    expect(storage.records.get(UNSENT_LAYOUT)).toBe(true);
-    expect(operations()).not.toContain('GetSprayWallLedSetup');
-  });
+  it.each(['empty', 'legacy'] as const)(
+    'caches a modern server layout over a %s copy for offline edits',
+    async (initial) => {
+      const modern = uploaded(layout());
+      if (initial === 'legacy') {
+        // Same geometry, missing only the two explicit null capability markers.
+        storage.records.set(LAYOUT_KEY, readTnutLayout(modern));
+      }
+      backend.request.mockResolvedValue(answering(true, rowFor({ layout: modern })));
+      await prepareSprayWallLedEdit(WALL);
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(modern);
+      resetSprayWallLedSyncForTests();
+      backend.request.mockClear();
+      connectivity.effectiveOffline = true;
+      backend.request.mockRejectedValue(new Error('offline'));
+      const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
+      expect(snapshot).toEqual(readTnutLayout(modern));
+      if (!snapshot) throw new Error('Missing modern layout');
+      await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'offline-modern-edit' });
+      await settle();
+      expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-modern-edit')));
+      expect(storage.records.get(UNSENT_LAYOUT)).toBe(true);
+      expect(operations()).not.toContain('GetSprayWallLedSetup');
+    },
+  );
 
   it('allows a brand-new null cache to create its first layout offline', async () => {
     connectivity.effectiveOffline = true;

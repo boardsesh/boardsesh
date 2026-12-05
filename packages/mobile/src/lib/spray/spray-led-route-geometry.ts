@@ -4,7 +4,7 @@ import { isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import type { CanonicalSprayHold } from '@boardsesh/spray-wall-geometry';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
 import { readLocalUserId } from '../local-user-id';
-import { getPreference, removePreference, setPreference } from '../preference-store';
+import { removePreference, setPreference } from '../preference-store';
 import { lookPreviewSourceFromRenderData, type SprayLookPreviewSource } from './spray-look-preview';
 import { sprayPrivacyGeneration } from './spray-privacy-generation';
 import {
@@ -14,12 +14,20 @@ import {
 } from './spray-wall-loader';
 import {
   getSprayWall,
+  isEditableSprayWallDraft,
   settleSprayWallRenderMiss,
   sprayWallRemovalGeneration,
   sprayWallViewerGeneration,
 } from './spray-wall-registry';
 import { serializeSprayWallLedCacheWrite } from './spray-wall-led-cache';
 import { recheckSprayWallLedAccess } from './spray-wall-led-sync';
+import {
+  forgetSprayLedRouteDenial,
+  persistSprayLedRouteDenial,
+  readSprayLedRouteDenial,
+  sprayLedRouteDenialGeneration,
+  sprayLedRouteDenialKey,
+} from './spray-led-route-denial';
 
 export type SprayLedRouteGeometry = Pick<SprayLookPreviewSource, 'frame' | 'homography'> & {
   holds: readonly CanonicalSprayHold[];
@@ -56,13 +64,6 @@ function payloadGeometry(
 
 const positiveSize = (size: number | null): size is number => size !== null && Number.isFinite(size) && size > 0;
 
-// A published miss is authority, even after QueryClient/registry state is lost.
-// Keep only the denial here, scoped to its account; SQLite still owns geometry.
-const denialGenerations = new Map<string, number>();
-const knownDenials = new Set<string>();
-const denialKey = (userId: string, wallUuid: string) =>
-  `sprayWallLedRouteDenied:${encodeURIComponent(userId)}:${encodeURIComponent(wallUuid)}`;
-
 /** Canonical geometry for LAN lighting. A transport failure may use this viewer's published copy. */
 export async function loadSprayLedRouteGeometry(
   queryClient: QueryClient,
@@ -81,35 +82,17 @@ export async function loadSprayLedRouteGeometry(
     getSprayWall(layoutId)?.versionId === registered?.versionId;
   const userId = await readLocalUserId();
   if (!baseIsCurrent()) return null;
-  const accessKey = userId ? denialKey(userId, wallUuid) : null;
-  const denialGeneration = accessKey ? (denialGenerations.get(accessKey) ?? 0) : 0;
+  const accessKey = userId ? sprayLedRouteDenialKey(userId, wallUuid) : null;
+  const denialGeneration = accessKey ? sprayLedRouteDenialGeneration(accessKey) : 0;
   const isCurrent = () =>
-    baseIsCurrent() && (!accessKey || (denialGenerations.get(accessKey) ?? 0) === denialGeneration);
-  let denied = accessKey !== null && knownDenials.has(accessKey);
-  if (accessKey) {
-    try {
-      denied = await serializeSprayWallLedCacheWrite(wallUuid, async () => {
-        const stored = await getPreference<unknown>(accessKey, { strictParsing: true });
-        if (stored !== null) knownDenials.add(accessKey);
-        // A previous disk failure must not restore eligibility in this process.
-        // Retry the denial write before a future restart can lose that evidence.
-        if (stored === null && knownDenials.has(accessKey)) await setPreference(accessKey, true);
-        return knownDenials.has(accessKey);
-      });
-    } catch {
-      // An unreadable access record cannot authorize offline fallback.
-      denied = true;
-    }
-  }
+    baseIsCurrent() && (!accessKey || sprayLedRouteDenialGeneration(accessKey) === denialGeneration);
+  const denied = accessKey !== null && (await readSprayLedRouteDenial(wallUuid, accessKey));
   if (!isCurrent()) return null;
   const recordMiss = async () => {
     if ((await readLocalUserId()) !== userId || !isCurrent()) return;
-    if (accessKey) {
-      denialGenerations.set(accessKey, denialGeneration + 1);
-      knownDenials.add(accessKey);
-    }
     try {
-      if (accessKey) await serializeSprayWallLedCacheWrite(wallUuid, () => setPreference(accessKey, true));
+      if (accessKey && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid))
+        await persistSprayLedRouteDenial(wallUuid, accessKey);
     } finally {
       if (baseIsCurrent()) {
         // Preserve the loader's draft exception and withdraw published geometry.
@@ -155,7 +138,7 @@ export async function loadSprayLedRouteGeometry(
             await setPreference(accessKey, true);
             return;
           }
-          knownDenials.delete(accessKey);
+          forgetSprayLedRouteDenial(accessKey);
         });
       }
       return isCurrent() ? geometry : null;

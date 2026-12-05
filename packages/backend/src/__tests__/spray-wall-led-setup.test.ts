@@ -204,8 +204,17 @@ describe('saving a wall’s LED setup', () => {
     await save(uuid, OWNER, { layout: configured });
     await save(uuid, OWNER, { layout: { ...layout(), ledPlacement: 'center', ledStripes: null } });
     expect((await read(uuid, OWNER))?.setup?.layout).toHaveProperty('ledPlacement', 'center');
-    expect((await read(uuid, OWNER))?.setup?.layout).not.toHaveProperty('ledStripes');
+    expect((await read(uuid, OWNER))?.setup?.layout).toHaveProperty('ledStripes', null);
     await expect(save(uuid, OWNER, { layout: layout() })).resolves.toBeDefined();
+    expect((await read(uuid, OWNER))?.setup?.layout).not.toHaveProperty('ledStripes');
+  });
+
+  it('returns all four capability markers for a modern layout with default pairs and no strips', async () => {
+    const uuid = await createWall();
+    const modern = { ...layout(), ledGroups: null, ledStripes: null, tnutLeds: [], holdAboveLeds: [] };
+    expect((await save(uuid, OWNER, { layout: modern })).layout).toEqual(modern);
+    await save(uuid, OWNER, { brightness: 51 });
+    expect((await read(uuid, OWNER))?.setup?.layout).toEqual(modern);
   });
 
   it('keeps each field through saves that touch only another', async () => {
@@ -323,7 +332,7 @@ describe('saving a wall’s LED setup', () => {
       const uuid = await createWall();
       await save(uuid, OWNER, { layout: sides({ ledGroups: [] }) });
       await save(uuid, OWNER, { layout: { ...sides(), ledGroups: null } });
-      expect(await storedLayout(uuid)).not.toHaveProperty('ledGroups');
+      expect(await storedLayout(uuid)).toHaveProperty('ledGroups', null);
       await save(uuid, OWNER, { layout: sides({ ledGroups: [['a1', 'b2']] }) });
       expect((await storedLayout(uuid)).ledGroups).toEqual([['a1', 'b2']]);
     });

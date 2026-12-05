@@ -35,6 +35,7 @@ export function useSprayLedPreviewForSettings(
   // it would switch the wall off on every slider step.
   const lighting = useRef({ brightness, autoOffMinutes });
   lighting.current = { brightness, autoOffMinutes };
+  const lightingRevision = useRef(0);
   const [state, setState] = useState<SprayLedPreviewState>('idle');
   const [error, setError] = useState<LedControllerErrorCode | null>(null);
   const [available, setAvailable] = useState(false);
@@ -207,15 +208,21 @@ export function useSprayLedPreviewForSettings(
       return run(
         'sending',
         async (current, generation) => {
-          const completed = await (requestedIndices
-            ? current.session.show(requestedIndices)
-            : current.session.lightAll());
-          if (completed && current.active && current.generation === generation) {
-            allLitIndices.current = requestedIndices;
-            allLitNow.current = true;
-            setAllLit(true);
-          }
-          return completed;
+          let appliedRevision: number;
+          do {
+            appliedRevision = lightingRevision.current;
+            const completed = await (requestedIndices
+              ? current.session.show(requestedIndices)
+              : current.session.lightAll());
+            if (!completed || !current.active || current.generation !== generation || !current.session.isOwner())
+              return false;
+            // A slider or timer change can land while the controller is replying.
+            // Repeat the same selection with the session's latest options.
+          } while (appliedRevision !== lightingRevision.current);
+          allLitIndices.current = requestedIndices;
+          allLitNow.current = true;
+          setAllLit(true);
+          return true;
         },
         'lit',
       );
@@ -228,6 +235,7 @@ export function useSprayLedPreviewForSettings(
     const current = runtime.current;
     if (!current?.active) return;
     current.session.setLighting({ brightness, autoOffMinutes });
+    lightingRevision.current++;
     if (allLitNow.current && current.session.isOwner()) void lightAll(allLitIndices.current);
   }, [brightness, autoOffMinutes, lightAll]);
   const clear = useCallback(() => run('stopping', (current) => current.session.clear(), 'idle'), [run]);

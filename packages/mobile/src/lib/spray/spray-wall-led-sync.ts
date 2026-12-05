@@ -95,11 +95,17 @@ function modernLayout(capabilities: LayoutCapabilities): boolean {
   return LAYOUT_CAPABILITIES.every((field) => capabilities[field]);
 }
 
-function legacyLayoutCopy(layout: TnutLayout, capabilities: LayoutCapabilities) {
+function layoutCopy(layout: TnutLayout, capabilities: LayoutCapabilities) {
   return {
     ...layout,
     ...(capabilities.ledGroups ? { ledGroups: layout.ledGroups ?? null } : {}),
     ...(capabilities.ledStripes ? { ledStripes: layout.ledStripes ?? null } : {}),
+  };
+}
+
+function legacyLayoutCopy(layout: TnutLayout, capabilities: LayoutCapabilities) {
+  return {
+    ...layoutCopy(layout, capabilities),
     [LEGACY_CAPABILITIES_KEY]: LAYOUT_CAPABILITIES.filter((field) => capabilities[field]),
   };
 }
@@ -248,14 +254,20 @@ async function applyServerSettings(
   return true;
 }
 
-async function applyServerLayout(wallUuid: string, server: TnutLayout | null): Promise<boolean> {
+async function applyServerLayout(
+  wallUuid: string,
+  server: TnutLayout | null,
+  capabilities: LayoutCapabilities,
+): Promise<boolean> {
   const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
-  const cached = await readCachedLayout(wallUuid);
+  const cached = readTnutLayout(stored);
   const changed = !sameLayout(cached, server);
   const legacy = typeof stored === 'object' && stored !== null && Object.hasOwn(stored, LEGACY_CAPABILITIES_KEY);
-  if (!changed && !legacy) return false;
+  const cachedCapabilities = layoutCapabilities(stored);
+  if (!changed && !legacy && LAYOUT_CAPABILITIES.every((key) => capabilities[key] === cachedCapabilities[key]))
+    return false;
   if (server === null) await removePreference(sprayWallLedLayoutKey(wallUuid));
-  else await setPreference(sprayWallLedLayoutKey(wallUuid), server);
+  else await setPreference(sprayWallLedLayoutKey(wallUuid), layoutCopy(server, capabilities));
   return changed;
 }
 
@@ -311,6 +323,7 @@ async function mergeServerAnswer(
 
   const serverSettings = setup === null ? null : settingsFromServer(setup);
   const serverLayout = setup?.layout == null ? null : readTnutLayout(setup.layout);
+  const serverCapabilities = layoutCapabilities(setup?.layout);
   if (!isCurrent()) return;
   const settingsChanged =
     unsent.settings && unsent.brightness && unsent.autoOff
@@ -319,7 +332,7 @@ async function mergeServerAnswer(
   if (!isCurrent()) return;
   let layoutChanged = false;
   if (!unsent.layout) {
-    layoutChanged = await applyServerLayout(wallUuid, serverLayout);
+    layoutChanged = await applyServerLayout(wallUuid, serverLayout, serverCapabilities);
     if (!isCurrent()) return;
     reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
   } else {
@@ -331,7 +344,7 @@ async function mergeServerAnswer(
       if (!capabilities.ledStripes && serverLayout?.ledPlacement === 'stripe') {
         // Write the replacement before clearing only this rejected layout. A
         // failed refresh or restart must never make the legacy copy editable.
-        layoutChanged = await applyServerLayout(wallUuid, serverLayout);
+        layoutChanged = await applyServerLayout(wallUuid, serverLayout, serverCapabilities);
         if (!isCurrent()) return;
         await removePreference(sprayWallLedUnsentKey('layout', wallUuid));
         uploads.get(wallUuid)?.dirty.delete('layout');

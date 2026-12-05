@@ -9,9 +9,16 @@ const fixture = vi.hoisted(() => ({
   privacyGeneration: 'current',
   userId: 'viewer' as string | undefined,
   database: {} as object | null,
-  registered: null as { wallUuid: string; version: number; versionId: number | string } | null,
+  registered: null as {
+    wallUuid: string;
+    version: number;
+    versionId: number | string;
+    draft?: boolean;
+    viewerCanEdit?: boolean;
+  } | null,
   fetch: vi.fn(),
   request: vi.fn(),
+  graphql: vi.fn(),
   read: vi.fn(),
   readOwner: vi.fn(),
   preferences: new Map<string, unknown>(),
@@ -25,15 +32,20 @@ const fixture = vi.hoisted(() => ({
 vi.mock('../../connectivity/connectivity-store', () => ({
   getConnectivitySnapshot: () => ({ effectiveOffline: fixture.offline }),
 }));
+vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: fixture.graphql }) }));
+vi.mock('../../error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../spray-wall-loader', () => ({
   fetchSprayWallRenderData: fixture.fetch,
   requestSprayWallRenderData: fixture.request,
   sprayWallPublishedRenderDataQueryKey: (wallUuid: string, viewerGeneration: number) =>
     ['sprayWallRenderData', wallUuid, fixture.privacyGeneration, { viewerGeneration }] as const,
 }));
-vi.mock('../spray-wall-registry', () => ({
+vi.mock('../spray-wall-registry', async (original) => ({
+  ...(await original<typeof import('../spray-wall-registry')>()),
   getSprayWall: () => fixture.registered,
   sprayWallViewerGeneration: () => fixture.viewerGeneration,
+  sprayWallLoaderGeneration: () => 1,
+  REGISTERED_WALL_REVALIDATE_MS: 600_000,
   sprayWallRemovalGeneration: () => fixture.removalGeneration,
   settleSprayWallRenderMiss: fixture.settleMiss,
 }));
@@ -125,12 +137,104 @@ function cachePayload(payload: unknown = renderPayload(), viewerGeneration = fix
 }
 
 describe('spray route geometry without internet', () => {
+  it.each([false, true])(
+    'retains a wall-viewer render miss through an offline restart (shared LED read=%s)',
+    async (shared) => {
+      const wallLoader = await vi.importActual<typeof import('../spray-wall-loader')>('../spray-wall-loader');
+      const operations = await import('@boardsesh/graphql/operations/spray-walls');
+      let returnMiss!: (response: { sprayWallRenderData: null }) => void;
+      const renderRead = new Promise<{ sprayWallRenderData: null }>((resolve) => {
+        returnMiss = resolve;
+      });
+      fixture.offline = false;
+      fixture.registered = { wallUuid: WALL_UUID, version: 2, versionId: '21' };
+      fixture.graphql.mockImplementation(async (operation) => {
+        if (operation === operations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
+        if (operation === operations.GET_SPRAY_WALL_RENDER_DATA) return renderRead;
+        return { sprayWall: null };
+      });
+      fixture.settleMiss.mockImplementation(() => {
+        fixture.registered = null;
+        fixture.removalGeneration++;
+      });
+      const viewing = wallLoader.loadSprayWall(queryClient, LAYOUT_ID);
+      await vi.waitFor(() =>
+        expect(fixture.graphql).toHaveBeenCalledWith(operations.GET_SPRAY_WALL_RENDER_DATA, { uuid: WALL_UUID }),
+      );
+      let lighting: Promise<unknown> | undefined;
+      if (shared) {
+        // The viewer consumes the shared null first and withdraws the registry.
+        fixture.fetch.mockImplementation(async () => {
+          const payload = await wallLoader.fetchSprayWallRenderData(queryClient, WALL_UUID, fixture.viewerGeneration);
+          await viewing;
+          return payload;
+        });
+        lighting = loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID);
+        await vi.waitFor(() => expect(fixture.fetch).toHaveBeenCalledOnce());
+      }
+      returnMiss({ sprayWallRenderData: null });
+      await viewing;
+      if (lighting) expect(await lighting).toBeNull();
+      expect(fixture.settleMiss).toHaveBeenCalledOnce();
+      expect(
+        fixture.graphql.mock.calls.filter(([operation]) => operation === operations.GET_SPRAY_WALL_RENDER_DATA),
+      ).toHaveLength(1);
+      expect([...fixture.preferences.values()]).toEqual([true]);
+
+      queryClient.clear();
+      fixture.offline = true;
+      vi.resetModules();
+      const restarted = await import('../spray-led-route-geometry');
+      expect(await restarted.loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toBeNull();
+      expect(fixture.read).not.toHaveBeenCalled();
+    },
+  );
+
   it('uses stale cached published geometry offline without a backend or local database read', async () => {
     cachePayload();
     expect(await loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toEqual(expectedGeometry);
     expect(fixture.fetch).not.toHaveBeenCalled();
     expect(fixture.read).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { wallUuid: WALL_UUID, viewerCanEdit: true, denied: false },
+    { wallUuid: 'another-wall', viewerCanEdit: true, denied: true },
+    { wallUuid: WALL_UUID, viewerCanEdit: false, denied: true },
+  ])(
+    'classifies a viewer render miss for a registered draft ($wallUuid, viewerCanEdit=$viewerCanEdit)',
+    async ({ wallUuid, viewerCanEdit, denied }) => {
+      const wallLoader = await vi.importActual<typeof import('../spray-wall-loader')>('../spray-wall-loader');
+      const operations = await import('@boardsesh/graphql/operations/spray-walls');
+      fixture.offline = false;
+      fixture.registered = { wallUuid, version: 1, versionId: '21', draft: true, viewerCanEdit };
+      fixture.graphql.mockImplementation(async (operation) =>
+        operation === operations.GET_SPRAY_WALL_BY_LAYOUT
+          ? { sprayWallByLayout: { uuid: WALL_UUID } }
+          : operation === operations.GET_SPRAY_WALL_RENDER_DATA
+            ? { sprayWallRenderData: null }
+            : { sprayWall: null },
+      );
+      await wallLoader.loadSprayWall(queryClient, LAYOUT_ID);
+      expect(fixture.settleMiss).toHaveBeenCalledOnce();
+      expect([...fixture.preferences.values()]).toEqual(denied ? [true] : []);
+      if (!denied) {
+        // A route read during authoring sees the same unpublished wall.
+        fixture.fetch.mockResolvedValueOnce(null);
+        expect(await loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toBeNull();
+        expect(fixture.preferences.size).toBe(0);
+      }
+      // A publish and download happened before the first offline lighting request.
+      fixture.registered = null;
+      fixture.offline = true;
+      queryClient.clear();
+      vi.resetModules();
+      const restarted = await import('../spray-led-route-geometry');
+      expect(await restarted.loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toEqual(
+        denied ? null : expectedGeometry,
+      );
+    },
+  );
 
   it('loads a cold-start mirror in canonical coordinates without decoding or projecting a photo', async () => {
     expect(await loadSprayLedRouteGeometry(queryClient, WALL_UUID, LAYOUT_ID)).toEqual(expectedGeometry);

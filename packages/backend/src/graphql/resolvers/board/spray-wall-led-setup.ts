@@ -150,7 +150,17 @@ export const sprayWallLedSetupMutations = {
         ...(enabled != null ? { enabled } : {}),
         ...(brightness != null ? { brightness } : {}),
         ...(autoOffMinutes != null ? { autoOffMinutes } : {}),
-        ...(savedLayout != null ? { layout: savedLayout as unknown as Record<string, unknown> } : {}),
+        // Geometry readers normalize null to the default. Keep explicit nulls on
+        // the wire so another phone can recognize the writer's capabilities.
+        ...(savedLayout != null
+          ? {
+              layout: {
+                ...savedLayout,
+                ...(sentPairs ? { ledGroups: savedLayout.ledGroups ?? null } : {}),
+                ...(sentStripes ? { ledStripes: savedLayout.ledStripes ?? null } : {}),
+              },
+            }
+          : {}),
       };
       const [row] = await transaction
         .insert(dbSchema.sprayWallLedSetups)

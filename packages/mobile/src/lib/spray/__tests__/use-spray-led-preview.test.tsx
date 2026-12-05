@@ -212,6 +212,33 @@ describe('spray LED preview lifecycle', () => {
     expect(mocks.close).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    'repaints a pending photo test with the latest settings only while owned (%s)',
+    async (owned) => {
+      mocks.settings = { ...mocks.settings, brightness: 64, autoOffMinutes: 0 } as typeof mocks.settings;
+      const { result, rerender } = renderHook(() => useSprayLedPreview('wall'));
+      await act(() => result.current.lightAll([2, 5]));
+      let acknowledge!: (completed: boolean) => void;
+      mocks.show.mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            acknowledge = resolve;
+          }),
+      );
+      mocks.settings = { ...mocks.settings, brightness: 100 } as typeof mocks.settings;
+      await act(async () => rerender());
+      mocks.settings = { ...mocks.settings, brightness: 200, autoOffMinutes: 30 } as typeof mocks.settings;
+      await act(async () => rerender());
+      expect(mocks.show).toHaveBeenCalledTimes(2);
+      mocks.isOwner.mockReturnValue(owned);
+      await act(async () => acknowledge(true));
+      expect(mocks.show.mock.calls).toEqual(Array.from({ length: owned ? 3 : 2 }, () => [[2, 5]]));
+      expect(mocks.setLighting).toHaveBeenLastCalledWith({ brightness: 200, autoOffMinutes: 30 });
+      expect(result.current.allLit).toBe(owned);
+      expect(mocks.lightAll).not.toHaveBeenCalled();
+    },
+  );
+
   it('waits for interaction and keeps callbacks stable through state changes', async () => {
     const { result, rerender, unmount } = renderHook(() => useSprayLedPreview('wall'));
     expect(result.current.available).toBe(true);

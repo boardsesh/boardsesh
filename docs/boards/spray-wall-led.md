@@ -341,20 +341,14 @@ capability marker cannot overwrite an already stored strip setup. The server
 returns an upgrade-required error rather than silently acknowledging an ignored
 save. Settings-only updates remain independent; a modern confirmed pattern change
 can replace the setup. The same board-row transaction lock covers this check.
+The server and each phone's cache retain the explicit null markers for default
+pairs and absent strips. A second phone can download a modern layout and edit
+it offline even when neither pairs nor strips have been customized.
 
 `saveSprayWallLedSetup` stores `holdLeds` as the app sends it. Every installed
 app knows about these links, and one leaves the key out once its last link is
 cleared (this app sends `[]`), so a layout without `holdLeds` clears the stored
 links.
-
-LED pairs (`ledGroups`) are newer than any installed app, so an app from before
-them saves a layout with no `ledGroups` key, which would erase a newer phone's
-pairs. `saveSprayWallLedSetup` therefore keeps the stored list
-(`keepLedPairsFromOlderApp`), an empty one too, minus pairs whose LEDs are gone.
-If the older app rebuilt the LEDs (the placement, holes, corners, rows or
-columns changed, and so did the LEDs), the stored pairs would name the wrong
-LEDs, so the new layout's default pairs apply. A current app always sends
-`ledGroups`, `null` for the default pairs, which the reader treats like no list.
 
 Enable LEDs, finish setup and take the wall through the usual lightbulb control.
 Routes illuminate their mapped LEDs using the existing start, hand, foot and

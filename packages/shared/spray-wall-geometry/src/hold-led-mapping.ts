@@ -111,7 +111,6 @@ function holeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, num
   const generatedById = new Map(generated.map((led) => [led.id, led]));
   const leds = layout.ledPositions ?? [];
 
-
   let limits: number[] | null = null;
   for (const led of leds) {
     const storedHole = led.hole ?? generatedById.get(led.id)?.hole;
