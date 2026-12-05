@@ -94,7 +94,7 @@ On first deploy, nothing changes until the first 06:00 UTC run after the new `bo
 
 ## Where they show
 
-- Web `/playlists`: the curated section lists the 12 most popular generated playlists across every board (`cachedCommunityPlaylists`, cached 300 s). With no saves yet, a new board's lists compete with the existing 27 for those 12 places.
+- Web `/playlists`: the curated section lists the 12 most popular generated playlists across every board (`cachedCommunityPlaylists`, cached 300 s). "Popular" is pins plus follows, then climb count, then `updated_at`. Almost no cohort list has a pin, most hold 50 climbs, and the job rewrites them in table order, so the last full lists the job wrote (the Grasshopper and Decoy rows) take most of the 12 places; MoonBoard lists rarely reach them. Giving each board its own slot is a display change, not a job change.
 - `discoverPlaylists` with `generatedRecommendation: true` and a layout returns the lists for that layout; with `sizeId` and `angle` it narrows to one cohort.
 - The mobile Discover shelves ask for `generatedRecommendation: false`, so they do not show cohort playlists today. Kilter and Tension climbers get the same three lists computed live for their own board ("For you" smart cards); other boards get nothing there yet (`RECOMMENDABLE_BOARDS`, and issue #8256).
 
