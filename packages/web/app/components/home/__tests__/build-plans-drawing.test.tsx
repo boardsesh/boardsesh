@@ -20,8 +20,12 @@ const AUXILIARY_SET_ID = 27;
 function holesInside(setId: number) {
   const edges = getProductSize('kilter', HOMEWALL_7X10_SIZE_ID);
   if (!edges) throw new Error('Kilter Homewall 7×10 is missing from the catalogue');
+  const { edgeLeft, edgeRight, edgeBottom, edgeTop } = edges;
+  if (edgeLeft === null || edgeRight === null || edgeBottom === null || edgeTop === null) {
+    throw new Error('Kilter Homewall 7×10 has no edges in the catalogue');
+  }
   return getHolePlacements('kilter', HOMEWALL_LAYOUT_ID, setId)
-    .filter(([, , x, y]) => x > edges.edgeLeft && x < edges.edgeRight && y > edges.edgeBottom && y < edges.edgeTop)
+    .filter(([, , x, y]) => x > edgeLeft && x < edgeRight && y > edgeBottom && y < edgeTop)
     .map(([, , x, y]) => `${x}:${y}`)
     .sort();
 }
