@@ -3,6 +3,7 @@ import { AURORA_BOARDS, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import {
   getBoardCapabilities,
   LAYERED_WALL_BOARD_NAMES,
+  QUANTUM_BOARD_FLAG,
   STATIC_BOARD_RENDER_NAMES,
   supportsStaticBoardRender,
   supportsPublicClimbLinks,
@@ -100,6 +101,9 @@ const EXPECTED: Record<string, BoardCapabilities> = {
     staticBoardRender: false,
   },
   quantum: {
+    launchFlag: QUANTUM_BOARD_FLAG,
+    // Pinned by board-visibility-equivalence.test.ts, against the pre-table rule.
+    isConfigReleased: expect.any(Function),
     catalogSource: 'bundled',
     angleOptionsSource: 'catalog',
     publicClimbLinks: false,
