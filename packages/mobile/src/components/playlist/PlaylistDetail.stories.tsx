@@ -2,7 +2,7 @@ import { useStoryBottomInset } from '../../dev/stories/use-story-bottom-inset';
 import { useNavigation } from 'expo-router';
 import type { Climb } from '@boardsesh/queue';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import type { DiscoverablePlaylist } from '@boardsesh/graphql/operations/playlists';
+import type { DiscoverablePlaylist, Playlist } from '@boardsesh/graphql/operations/playlists';
 import { useTranslation } from 'react-i18next';
 import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import { StoryClimbArtObserverProvider, StoryClimbRow } from '../../dev/stories/StoryClimbRow';
@@ -13,6 +13,11 @@ import { PlaylistDetailPresentation } from './PlaylistDetailPresentation';
 import { PlaylistCreatorRow } from './PlaylistCreatorRow';
 import { PlaylistSaveButton } from './PlaylistSaveButton';
 import { PublicPlaylistsShelf } from './PublicPlaylistsShelf';
+import { PlaylistShareButton } from './PlaylistShareButton';
+import { PlaylistOwnerToolbar } from './PlaylistOwnerToolbar';
+import { PlaylistPublishNudgeCardView } from './PlaylistPublishNudgeCard';
+import { useNativeGlass } from '../../hooks/use-native-glass';
+import { iosSystemColors } from '../../theme/ios-colors';
 const noop = () => {};
 const identity = (children: ReactNode) => children;
 const assetId = (climb: Climb) => climb.uuid;
@@ -97,14 +102,76 @@ function OthersPlaylistStory(controls: StoryRenderControls) {
   );
 }
 
+/** The owner's own playlist as the share button and the card read it. */
+function ownPlaylist(isPublic: boolean): Playlist {
+  return {
+    id: 'story-own',
+    uuid: `story-own-${isPublic ? 'public' : 'private'}`,
+    boardType: 'kilter',
+    layoutId: 1,
+    layoutName: 'Kilter Board Original',
+    name: 'Tuesday power',
+    isPublic,
+    climbCount: 14,
+    createdAt: '2026-11-01',
+    updatedAt: '2026-11-20',
+    followerCount: 0,
+    isFollowedByMe: false,
+    isPinnedByMe: true,
+    userRole: 'owner',
+    gradeSummary: { gradedClimbCount: 14, p10Difficulty: 16, p90Difficulty: 20 },
+  };
+}
+
+/**
+ * Your own playlist (#8387 slice 4): Share beside the owner toolbar. Private,
+ * the "Share it?" card sits at the top and Share asks to make it public first;
+ * public, Share opens the share sheet with "Tuesday power: 14 climbs, V3–V5,
+ * Kilter Original".
+ */
+function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isPublic: boolean }) {
+  const playlist = useMemo(() => ownPlaylist(isPublic), [isPublic]);
+  const nativeGlass = useNativeGlass();
+  const actions = useCallback(
+    (collapsed: boolean) => (
+      <>
+        <PlaylistShareButton
+          playlist={playlist}
+          isOwner
+          iconColor={!collapsed && nativeGlass ? iosSystemColors.white : undefined}
+        />
+        <PlaylistOwnerToolbar isPinned onTogglePin={noop} onEdit={noop} onDelete={noop} />
+      </>
+    ),
+    [playlist, nativeGlass],
+  );
+  return (
+    <PlaylistStory
+      {...controls}
+      name={playlist.name}
+      climbCount={playlist.climbCount}
+      color="#C8553D"
+      icon="🔥"
+      description="Short, steep and crimpy. Run it before you project."
+      actions={actions}
+      noticeSlot={
+        isPublic ? null : <PlaylistPublishNudgeCardView name={playlist.name} onMakePublic={noop} onNotNow={noop} />
+      }
+    />
+  );
+}
+
 type PlaylistStoryProps = StoryRenderControls & {
   name?: string;
   color?: string;
   icon?: string;
   description?: string;
   savedLabel?: string;
+  /** The hero's count; the story draws three rows whatever it says. */
+  climbCount?: number;
   actions?: (collapsed: boolean) => ReactNode;
   creatorSlot?: ReactNode;
+  noticeSlot?: ReactNode;
   footerSlot?: ReactNode;
 };
 
@@ -116,8 +183,10 @@ function PlaylistStory({
   icon = 'flag',
   description = 'A few moves worth coming back for.',
   savedLabel,
+  climbCount,
   actions,
   creatorSlot,
+  noticeSlot,
   footerSlot,
 }: PlaylistStoryProps) {
   const fixture = useStoryBoardFixture();
@@ -134,9 +203,10 @@ function PlaylistStory({
   return (
     <StoryClimbArtObserverProvider onDisplayed={onDisplayed} onError={onError}>
       <PlaylistDetailPresentation
-        hero={{ name, climbCount: CLIMBS.length, color, icon, description, savedLabel }}
+        hero={{ name, climbCount: climbCount ?? CLIMBS.length, color, icon, description, savedLabel }}
         actions={actions}
         creatorSlot={creatorSlot}
+        noticeSlot={noticeSlot}
         footerSlot={footerSlot}
         climbs={CLIMBS}
         renderBoard={null}
@@ -177,6 +247,22 @@ const stories: StoryModule = {
       tabRoot: false,
       readiness: 'explicit',
       render: (controls) => <OthersPlaylistStory {...controls} />,
+    },
+    'own-private': {
+      name: 'Your private playlist: Share it? card, Share asks to make it public',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => <OwnPlaylistStory {...controls} isPublic={false} />,
+    },
+    'own-public': {
+      name: 'Your public playlist: Share opens the sheet with what is in it',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => <OwnPlaylistStory {...controls} isPublic />,
     },
   },
 };

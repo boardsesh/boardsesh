@@ -36,8 +36,6 @@ export type PlaylistPublishNudgeCardProps = {
  * now taps stop it for the account (`lib/playlists/playlist-publish-nudge.ts`).
  */
 export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = false }: PlaylistPublishNudgeCardProps) {
-  const { t } = useTranslation('playlists');
-  const { systemColors } = useTheme();
   const makePublic = useMakePlaylistPublic(isOwner ? playlist : null);
 
   const uuid = playlist?.uuid ?? null;
@@ -74,13 +72,36 @@ export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = f
   }, [userId, boardType]);
 
   if (!playlist || !eligible || hidden || answered || shownFor !== playlist.uuid) return null;
+  return (
+    <PlaylistPublishNudgeCardView
+      name={playlist.name}
+      busy={busy}
+      onMakePublic={() => void onMakePublic()}
+      onNotNow={onNotNow}
+    />
+  );
+}
 
+/** The card as drawn, for the container above and the story harness. */
+export function PlaylistPublishNudgeCardView({
+  name,
+  busy = false,
+  onMakePublic,
+  onNotNow,
+}: {
+  name: string;
+  busy?: boolean;
+  onMakePublic: () => void;
+  onNotNow: () => void;
+}) {
+  const { t } = useTranslation('playlists');
+  const { systemColors } = useTheme();
   return (
     <View style={styles.gutter} testID="playlist-publish-nudge">
       <Card>
         <View style={styles.stack}>
           <View style={styles.copy}>
-            <Text variant="headline">{t('share.nudge.title', { name: playlist.name })}</Text>
+            <Text variant="headline">{t('share.nudge.title', { name })}</Text>
             <Text variant="subheadline" color={systemColors.secondaryLabel}>
               {t('share.nudge.body')}
             </Text>
@@ -93,7 +114,7 @@ export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = f
               icon="people"
               loading={busy}
               disabled={busy}
-              onPress={() => void onMakePublic()}
+              onPress={onMakePublic}
             />
             <Button title={t('share.nudge.notNow')} size="small" variant="text" disabled={busy} onPress={onNotNow} />
           </View>
