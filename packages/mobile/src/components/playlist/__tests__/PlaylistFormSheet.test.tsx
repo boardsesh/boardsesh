@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
@@ -23,15 +23,49 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
   useUnsavedSheetGuard: () => ({ requestClose: vi.fn(), enablePanDownToClose: true }),
 }));
-vi.mock('../../privacy/use-publication-audience', () => ({
-  usePublicationAudience: () => ({ enabled: false }),
+const createAudience = vi.hoisted(() => ({
+  enabled: true,
+  loading: false,
+  publication: { audience: 'public', privacyRevision: 5 } as
+    | { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number }
+    | undefined,
 }));
-vi.mock('../../privacy/PublicationAudiencePicker', () => ({ PublicationAudiencePicker: () => null }));
-vi.mock('../../privacy/ContentAudienceControl', () => ({ ContentAudienceControl: () => null }));
+vi.mock('../use-playlist-create-audience', () => ({
+  usePlaylistCreateAudience: () => ({
+    loading: createAudience.loading,
+    canChange: true,
+    audience: createAudience.publication?.audience ?? 'only_me',
+    options: ['public', 'followers', 'only_me'],
+    chooseAudience: vi.fn(),
+    confirmPublic: false,
+    revisionChanged: false,
+    publication: createAudience.publication,
+    enabled: createAudience.enabled,
+  }),
+}));
+vi.mock('../PlaylistAudienceCaption', () => ({
+  PlaylistAudienceCaption: ({ board }: { board?: { boardType: string; layoutId: number } | null }) =>
+    createElement('span', { 'data-testid': 'audience-caption' }, board ? `${board.boardType}-${board.layoutId}` : ''),
+}));
+const audienceSaved = vi.hoisted(() => ({
+  handler: undefined as ((audience: string, previous: string) => void) | undefined,
+}));
+vi.mock('../../privacy/ContentAudienceControl', () => ({
+  ContentAudienceControl: ({ onAudienceSaved }: { onAudienceSaved?: (audience: string, previous: string) => void }) => {
+    audienceSaved.handler = onAudienceSaved;
+    return createElement('span', { 'data-testid': 'saved-audience' });
+  },
+}));
+const { trackMock } = vi.hoisted(() => ({ trackMock: vi.fn() }));
+vi.mock('../../../lib/analytics', () => ({ track: trackMock }));
 vi.mock('../../ModalSheet', () => ({
-  ModalSheet: ({ children }: ContainerProps) => createElement('div', null, children),
+  ModalSheet: ({ children, header }: ContainerProps & { header?: ReactNode }) =>
+    createElement('div', null, header, children),
 }));
-vi.mock('../../SheetTopBar', () => ({ SheetTopBar: () => null }));
+vi.mock('../../SheetTopBar', () => ({
+  SheetTopBar: ({ trailing }: { trailing: { label: string; onPress: () => void } }) =>
+    createElement('button', { onClick: trailing.onPress }, trailing.label),
+}));
 vi.mock('../../SwitchRow', () => ({ SwitchRow: () => null }));
 vi.mock('../PlaylistPreviewSquare', () => ({ PlaylistPreviewSquare: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -88,5 +122,88 @@ describe('PlaylistFormSheet enlarged text', () => {
     expect(removeStyle).not.toHaveProperty('height');
     fireEvent.click(removeLabel);
     expect((emojiField as HTMLInputElement).value).toBe('');
+  });
+});
+
+const playlist = {
+  id: '1',
+  uuid: 'p-1',
+  name: 'Hard Crimps',
+  description: null,
+  color: null,
+  icon: undefined,
+  climbCount: 3,
+  isPublic: false,
+  boardType: 'tension',
+  layoutId: 9,
+  followerCount: 0,
+  isFollowedByMe: false,
+  isPinnedByMe: false,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+} as unknown as NonNullable<Parameters<typeof PlaylistFormSheet>[0]['playlist']>;
+
+describe('PlaylistFormSheet audience', () => {
+  beforeEach(() => {
+    createAudience.enabled = true;
+    createAudience.loading = false;
+    createAudience.publication = { audience: 'public', privacyRevision: 5 };
+    audienceSaved.handler = undefined;
+    trackMock.mockClear();
+  });
+
+  it('creates with the account default audience and shows it under the name', () => {
+    const onSubmit = vi.fn();
+    const { getByLabelText, getByTestId, getByText } = render(
+      <PlaylistFormSheet
+        mode="create"
+        visible
+        createBoard={{ boardType: 'kilter', layoutId: 1 }}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+    expect(getByTestId('audience-caption').textContent).toBe('kilter-1');
+    fireEvent.change(getByLabelText('create.fields.name'), { target: { value: 'Projects' } });
+    fireEvent.click(getByText('create.submit'));
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: 'Projects',
+      description: undefined,
+      color: undefined,
+      icon: undefined,
+      privacy: { audience: 'public', privacyRevision: 5 },
+    });
+  });
+
+  it('creates with the same default when the privacy controls are off', () => {
+    createAudience.enabled = false;
+    const onSubmit = vi.fn();
+    const { getByLabelText, getByText } = render(
+      <PlaylistFormSheet mode="create" visible onClose={vi.fn()} onSubmit={onSubmit} />,
+    );
+    fireEvent.change(getByLabelText('create.fields.name'), { target: { value: 'Projects' } });
+    fireEvent.click(getByText('create.submit'));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ privacy: { audience: 'public', privacyRevision: 5 } });
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('isPublic');
+  });
+
+  it('does not create while the account settings are still loading', () => {
+    createAudience.loading = true;
+    createAudience.publication = undefined;
+    const onSubmit = vi.fn();
+    const { getByLabelText, getByText } = render(
+      <PlaylistFormSheet mode="create" visible onClose={vi.fn()} onSubmit={onSubmit} />,
+    );
+    fireEvent.change(getByLabelText('create.fields.name'), { target: { value: 'Projects' } });
+    fireEvent.click(getByText('create.submit'));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('tracks Playlist Made Public when the saved audience moves to Public in edit', () => {
+    render(<PlaylistFormSheet mode="edit" visible playlist={playlist} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    audienceSaved.handler?.('followers', 'only_me');
+    expect(trackMock).not.toHaveBeenCalled();
+    audienceSaved.handler?.('public', 'followers');
+    expect(trackMock).toHaveBeenCalledWith('Playlist Made Public', { source: 'edit', boardType: 'tension' });
   });
 });
