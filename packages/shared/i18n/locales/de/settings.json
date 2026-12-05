@@ -667,18 +667,22 @@
       "connectedAs": "Verbunden als {{name}}",
       "connected": "Verbunden",
       "autoSync": "Sessions automatisch hochladen",
-      "autoSyncDescription": "Beendete Sessions tauchen als Klettereinheiten in deinem Strava-Feed auf.",
+      "autoSyncDescription": "Wenn aktiviert, werden deine abgeschlossenen, aufgezeichneten Sessions als Kletteraktivitäten hochgeladen. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
       "disconnect": "Trennen",
       "disconnectConfirmTitle": "Strava trennen?",
       "disconnectConfirmBody": "Neue Sessions gehen nicht mehr zu Strava. Was schon hochgeladen ist, bleibt dort.",
       "reconnect": "Neu verbinden",
-      "expired": "Die Verbindung ist abgelaufen. Verbinde neu, damit weiter hochgeladen wird."
+      "expired": "Die Verbindung ist abgelaufen. Verbinde neu, damit weiter hochgeladen wird.",
+      "connectDescription": "Verbinde dein Konto, um deine aufgezeichneten Sessions zu teilen. Automatische Uploads starten erst, wenn du sie aktivierst. Deine Strava-Datenschutzeinstellungen bestimmen, wer sie sehen kann.",
+      "unavailable": "Die Verbindung mit Strava ist noch nicht verfügbar. Du kannst trotzdem eine Session-Karte speichern.",
+      "loadFailed": "Deine Strava-Verbindung konnte nicht geprüft werden. Versuche es erneut."
     },
     "toast": {
       "connected": "Strava verbunden",
       "connectFailed": "Verbindung zu Strava fehlgeschlagen",
-      "disconnected": "Strava getrennt",
-      "disconnectFailed": "Strava ließ sich nicht trennen. Versuch es nochmal."
+      "disconnected": "Verbindung getrennt. Deine gespeicherten Strava-Daten wurden entfernt.",
+      "disconnectFailed": "Strava ließ sich nicht trennen. Versuch es nochmal.",
+      "autoSyncFailed": "Automatische Uploads konnten nicht geändert werden. Versuche es erneut."
     },
     "garmin": {
       "title": "Garmin"

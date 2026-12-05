@@ -16,6 +16,10 @@ import { clearRelayReceipt, takeRelayReceipt } from '../../lib/relay-receipt';
 // the roster logic rather than the rollout switch; one test below flips it off
 // and asserts the switch itself, because a flag wired to nothing would leave the
 // whole feature inert with every other case in this file still green.
+vi.mock('../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: vi.fn(async () => undefined),
+}));
+
 const browseFlag = vi.hoisted(() => ({ enabled: true }));
 const queueCapabilities = vi.hoisted(() => ({ attribution: false }));
 vi.mock('../feature-flags-provider', () => ({

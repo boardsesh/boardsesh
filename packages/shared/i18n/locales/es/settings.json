@@ -667,18 +667,22 @@
       "connectedAs": "Conectado como {{name}}",
       "connected": "Conectado",
       "autoSync": "Subir sesiones automáticamente",
-      "autoSyncDescription": "Las sesiones terminadas aparecen en tu feed de Strava como actividades de escalada.",
+      "autoSyncDescription": "Al activarlo, tus sesiones grabadas terminadas se suben como actividades de escalada. Tu privacidad en Strava decide quién puede verlas.",
       "disconnect": "Desconectar",
       "disconnectConfirmTitle": "¿Desconectar Strava?",
       "disconnectConfirmBody": "Las nuevas sesiones dejarán de subirse a Strava. Las actividades ya subidas se quedan en Strava.",
       "reconnect": "Reconectar",
-      "expired": "La conexión caducó. Reconecta para seguir subiendo."
+      "expired": "La conexión caducó. Reconecta para seguir subiendo.",
+      "connectDescription": "Conecta tu cuenta para compartir tus sesiones grabadas. Las cargas automáticas solo empiezan cuando las activas. Tu privacidad en Strava decide quién puede verlas.",
+      "unavailable": "La conexión con Strava aún no está disponible. Puedes guardar una tarjeta de tu sesión.",
+      "loadFailed": "No se pudo comprobar tu conexión con Strava. Inténtalo de nuevo."
     },
     "toast": {
       "connected": "Strava conectado",
       "connectFailed": "No se pudo conectar con Strava",
-      "disconnected": "Strava desconectado",
-      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo."
+      "disconnected": "Desconectado. Se han eliminado tus datos guardados de Strava.",
+      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo.",
+      "autoSyncFailed": "No se pudieron cambiar las cargas automáticas. Inténtalo de nuevo."
     },
     "garmin": {
       "title": "Garmin"

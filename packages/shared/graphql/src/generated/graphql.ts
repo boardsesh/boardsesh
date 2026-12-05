@@ -5445,9 +5445,12 @@ export type IntegrationExportResult = {
   externalActivityUrl?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
   sessionId: Scalars['ID']['output'];
+  state: IntegrationExportState;
   /** ISO 8601 timestamp of the export */
   syncedAt?: Maybe<Scalars['String']['output']>;
 };
+
+export type IntegrationExportState = 'CANCELLED' | 'FAILED' | 'QUEUED' | 'SUCCEEDED' | 'UNCERTAIN' | 'UPLOADING';
 
 /**
  * Server-side external platform integrations. Device-local integrations
@@ -5456,11 +5459,20 @@ export type IntegrationExportResult = {
  */
 export type IntegrationProvider = 'STRAVA';
 
+export type IntegrationSessionPreview = {
+  __typename?: 'IntegrationSessionPreview';
+  description: Scalars['String']['output'];
+  imageDataUrl: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
 /** Connection state of one external platform integration for the current user. */
 export type IntegrationStatus = {
   __typename?: 'IntegrationStatus';
   /** Whether finished sessions upload automatically */
   autoSyncEnabled: Scalars['Boolean']['output'];
+  /** Whether this user can connect and export under the current beta configuration */
+  available: Scalars['Boolean']['output'];
   /** Whether the user has linked an account for this provider */
   connected: Scalars['Boolean']['output'];
   /** Display name of the linked external account (e.g. Strava athlete name) */
@@ -5472,6 +5484,8 @@ export type IntegrationStatus = {
   provider: IntegrationProvider;
   /** Credential health: 'active' | 'expired' | 'error' | 'revoked'. Null when not connected. */
   status?: Maybe<Scalars['String']['output']>;
+  /** Bounded availability reason; no provider credentials or internal errors */
+  unavailableReason?: Maybe<Scalars['String']['output']>;
 };
 
 /**
@@ -6039,6 +6053,8 @@ export type Mutation = {
    * historical checkout URL field points to the queued order page.
    */
   finaliseCncOrder: CncCheckoutSession;
+  /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
+  finalizeIntegrationSession: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -7015,6 +7031,11 @@ export type MutationExchangeAppleAdsAttributionArgs = {
 /** Root mutation type for all write operations. */
 export type MutationFinaliseCncOrderArgs = {
   input: FinaliseCncOrderInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationFinalizeIntegrationSessionArgs = {
+  sessionId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9433,6 +9454,8 @@ export type Query = {
    * attaches the missing ones via the attachBetaLink mutation.
    */
   instagramBetaScan: InstagramBetaScanResult;
+  /** A personal summary card for a finished recorded session. Requires session participation. */
+  integrationSessionPreview: IntegrationSessionPreview;
   /**
    * Connection state of every supported external platform integration for the
    * current user, including never-connected providers (connected: false).
@@ -9692,6 +9715,8 @@ export type Query = {
    * Requires authentication and returns only the requesting user's ticks.
    */
   sessionHealthExport?: Maybe<SessionHealthExport>;
+  /** The caller's durable export result for a session; null before export. */
+  sessionIntegrationExport?: Maybe<IntegrationExportResult>;
   /**
    * Geometry of an accessible session's current board, including when its live
    * roster is empty. Returns null when the target cannot be disclosed or resolved.
@@ -10488,6 +10513,11 @@ export type QueryInstagramBetaScanArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryIntegrationSessionPreviewArgs = {
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
 };
@@ -10742,6 +10772,12 @@ export type QuerySessionGroupedFeedArgs = {
 
 /** Root query type for all read operations. */
 export type QuerySessionHealthExportArgs = {
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionIntegrationExportArgs = {
+  provider: IntegrationProvider;
   sessionId: Scalars['ID']['input'];
 };
 

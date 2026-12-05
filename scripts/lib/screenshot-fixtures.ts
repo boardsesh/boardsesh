@@ -303,6 +303,7 @@ export function replayCompatibleFixtureResponse(
   if (operationName !== fixture.operationName) return null;
   const controllerRouteAdaptation = replayWithoutControllerRoute(requestQuery, fixture, evidence);
   if (controllerRouteAdaptation) return controllerRouteAdaptation;
+  if (operationName === 'GetIntegrations') return replayUnreleasedStravaAvailability(requestQuery, fixture);
   if (operationName === 'GetSession') return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
   if (operationName === 'SessionStatus') return replaySessionStatusWithBoard(requestQuery, fixture, evidence);
   if (operationName === 'JoinSession') {
@@ -523,6 +524,39 @@ function replaySessionStatusWithBoard(
   const [boardPath] = paths;
   if (paths.size !== 1 || !/^\/?[a-z]+\/\d+\/\d+\//.test(boardPath)) return null;
   return { response: { ...fixture.response, data: { ...fixture.response.data, sessionRestoreBoardPath: boardPath } } };
+}
+
+/**
+ * Test-only rollout default for the pinned, disconnected Strava capture. That
+ * unreleased integration was unavailable to the screenshot athlete. Keep the
+ * immutable recording bytes/hash untouched; never adapt an enrolled account,
+ * another provider, or any document change beyond these two new selections.
+ */
+function replayUnreleasedStravaAvailability(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  if (!matchesWithoutSelection(requestQuery, 'available unavailableReason', fixture)) return null;
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  const response = fixture.response;
+  const data = fixture.response.data;
+  if (!Array.isArray(data.integrations) || data.integrations.length !== 1) return null;
+  const strava = data.integrations[0];
+  if (
+    !isRecord(strava) ||
+    strava.provider !== 'STRAVA' ||
+    strava.connected !== false ||
+    strava.status !== null ||
+    strava.externalAccountName !== null ||
+    strava.available !== undefined
+  )
+    return null;
+  return {
+    response: {
+      ...response,
+      data: { ...data, integrations: [{ ...strava, available: false, unavailableReason: 'not_enabled' }] },
+    },
+  };
 }
 
 function replaySessionUpdatesWithoutRestCadence(

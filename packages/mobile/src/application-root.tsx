@@ -101,6 +101,7 @@ import { OnboardingGate } from './components/onboarding/OnboardingGate';
 import { FirstConnectHost } from './components/onboarding/FirstConnectHost';
 import { AccessoryOnboardingTip } from './components/onboarding/AccessoryOnboardingTip';
 import { RestTimerRuntime } from './components/queue-control/RestTimerRuntime';
+import { IntegrationSessionSync } from './components/integrations/IntegrationSessionSync';
 import { WorkoutRunSessionSync } from './components/queue-control/WorkoutRunSessionSync';
 import { CrewHolderSuspicionSync } from './providers/crew-holder-suspicion';
 import { DriveModeWatcher } from './components/play-drawer/DriveModeWatcher';
@@ -769,6 +770,7 @@ function RootLayout() {
                                                                           {/* Workout stages (#5379): renders nothing; follows the session
                                                                             and drops the stage map when that session ends. */}
                                                                           <WorkoutRunSessionSync />
+                                                                          <IntegrationSessionSync />
                                                                           {/* A crewmate's hold presence hasn't confirmed yet (#7017): renders
                                                                             nothing; asks the feed to confirm it, and lets it go in 10 s. */}
                                                                           <CrewHolderSuspicionSync />

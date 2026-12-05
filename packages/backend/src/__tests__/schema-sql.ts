@@ -141,6 +141,10 @@ const partnerReconcileFairnessSchema = readFileSync(
   new URL('../../../db/drizzle/0323_partner_webhook_reconcile_fairness.sql', import.meta.url),
   'utf8',
 );
+const stravaReleaseSchema = readFileSync(
+  new URL('../../../db/drizzle/0363_strava_release_readiness.sql', import.meta.url),
+  'utf8',
+);
 // Reuse the existing generated account table and FK for actual social writes.
 const legacyAccountsSchema = readFileSync(
   new URL('../../../db/drizzle/0016_exotic_valkyrie.sql', import.meta.url),
@@ -1495,6 +1499,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
     "synced_at" timestamp DEFAULT now() NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS "unique_integration_export" ON "integration_exports" ("provider","user_id","session_type","session_id");
+  ${stravaReleaseSchema}
 
   -- Match production: enum/text comparisons and recursive UNIONs have different
   -- PostgreSQL typing rules, so plain text here hides real query failures.

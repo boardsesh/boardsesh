@@ -146,7 +146,6 @@
     "hoursAndMinutes": "{{hours}} h {{mins}} min",
     "shareToStrava": "Partager sur Strava",
     "sharingToStrava": "Partage sur Strava…",
-    "sharedToStrava": "Partagé sur Strava",
     "shareToStravaFailed": "Impossible de partager sur Strava",
     "flashes": "Flashs",
     "heroNiceSession": "Belle séance.",
@@ -171,7 +170,23 @@
     "recapSaveError": "Impossible d'enregistrer ton récap. Réessaie.",
     "commentLabel": "Récap",
     "commentPlaceholder": "Alors, cette session ? Ajoute quelques mots…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "Voir sur Strava",
+    "stravaCheckStatus": "Vérifier le transfert",
+    "stravaUncertain": "Strava a peut-être déjà cette activité. Vérifie dans Strava avant de la transférer à nouveau, puis contacte l’assistance Boardsesh pour résoudre le transfert.",
+    "stravaReconnect": "Reconnecte Strava dans Réglages → Applications connectées pour transférer cette session.",
+    "stravaWaitingForSync": "Termine la synchronisation de ta session avant de la publier ou d’enregistrer une carte. Réessaie les modifications non enregistrées dans Problèmes de synchronisation.",
+    "stravaOpenFailed": "Impossible d’ouvrir Strava. Réessaie.",
+    "stravaCard": {
+      "preview": "Aperçu de la carte de session",
+      "title": "Ta carte de session",
+      "save": "Enregistrer ou partager",
+      "saveFailed": "Impossible de partager ta carte. Réessaie.",
+      "loadFailed": "Impossible de préparer ta carte. Vérifie que ta session a fini de s’enregistrer.",
+      "imageDescription": "Le résumé de ta session d’escalade",
+      "attachHelp": "Enregistre cette image dans tes photos. Dans Strava, ouvre ton activité → Modifier l’activité → Ajouter des photos/vidéos. La carte n’est pas jointe automatiquement."
+    },
+    "stravaAlreadyShared": "Déjà partagé sur Strava"
   },
   "overview": {
     "goal": "Objectif : {{goal}}"
@@ -452,7 +467,8 @@
       "leaveSessionAction": "Quitter",
       "endForEveryone": "La terminer pour tout le monde",
       "leaveInsteadAction": "Juste quitter",
-      "endSessionFailedLeft": "Impossible de terminer la session — tu l'as quittée."
+      "endSessionFailedLeft": "Impossible de terminer la session — tu l'as quittée.",
+      "endSessionSavePending": "Ta session est terminée, mais son statut de partage n’a pas pu être enregistré. Rouvre l’app pour réessayer."
     },
     "restTimer": {
       "armLabel": "Minuteur de repos",

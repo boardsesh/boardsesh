@@ -667,18 +667,22 @@
       "connectedAs": "Connesso come {{name}}",
       "connected": "Connesso",
       "autoSync": "Carica le session automaticamente",
-      "autoSyncDescription": "Le session concluse compaiono nel tuo feed Strava come attività di arrampicata su roccia.",
+      "autoSyncDescription": "Quando è attivo, le session registrate e terminate vengono caricate come attività di arrampicata. Le impostazioni di privacy di Strava decidono chi può vederle.",
       "disconnect": "Disconnetti",
       "disconnectConfirmTitle": "Disconnettere Strava?",
       "disconnectConfirmBody": "Le nuove session non verranno più caricate su Strava. Le attività già caricate restano su Strava.",
       "reconnect": "Riconnetti",
-      "expired": "Connessione scaduta. Riconnettiti per continuare a caricare."
+      "expired": "Connessione scaduta. Riconnettiti per continuare a caricare.",
+      "connectDescription": "Collega il tuo account per condividere le session registrate. I caricamenti automatici iniziano solo quando li attivi. Le impostazioni di privacy di Strava decidono chi può vederle.",
+      "unavailable": "Il collegamento a Strava non è ancora disponibile. Puoi comunque salvare una scheda della session.",
+      "loadFailed": "Impossibile verificare il collegamento a Strava. Riprova."
     },
     "toast": {
       "connected": "Strava connesso",
       "connectFailed": "Impossibile connettersi a Strava",
-      "disconnected": "Strava disconnesso",
-      "disconnectFailed": "Impossibile disconnettere Strava. Riprova."
+      "disconnected": "Disconnesso. I tuoi dati Strava salvati sono stati rimossi.",
+      "disconnectFailed": "Impossibile disconnettere Strava. Riprova.",
+      "autoSyncFailed": "Impossibile modificare i caricamenti automatici. Riprova."
     },
     "garmin": {
       "title": "Garmin"

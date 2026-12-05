@@ -9,6 +9,10 @@ import type { ClimbQueueItem } from '@boardsesh/queue';
 // option: an intentional session switch must emit LEAVE_SESSION so peers see
 // the departure immediately (web parity with sendLeaveOnCleanup).
 
+vi.mock('../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: vi.fn(async () => undefined),
+}));
+
 const ws = vi.hoisted(() => ({
   client: {
     on: vi.fn(() => vi.fn()),

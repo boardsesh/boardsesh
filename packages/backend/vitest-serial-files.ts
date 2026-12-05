@@ -23,6 +23,7 @@ export const SERIAL_TEST_FILES = [
   'src/services/__tests__/job-queue-roles.test.ts',
   'src/services/__tests__/job-queue-roles-routine.test.ts',
   'src/services/__tests__/job-queue-roles-snapshots.test.ts',
+  'src/services/__tests__/job-queue-roles-integrations.test.ts',
   'src/services/__tests__/job-queue-transaction.test.ts',
   'src/graphql/resolvers/feedback/__tests__/conversations.test.ts',
   'src/__tests__/aurora-credentials-enqueue.test.ts',

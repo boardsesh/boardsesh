@@ -667,18 +667,22 @@
       "connectedAs": "Connecté en tant que {{name}}",
       "connected": "Connecté",
       "autoSync": "Téléverser les séances automatiquement",
-      "autoSyncDescription": "Les séances terminées apparaissent sur votre fil Strava comme activités d'escalade.",
+      "autoSyncDescription": "Une fois activé, tes sessions enregistrées et terminées sont transférées comme activités d’escalade. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
       "disconnect": "Déconnecter",
       "disconnectConfirmTitle": "Déconnecter Strava ?",
       "disconnectConfirmBody": "Les nouvelles séances ne seront plus envoyées à Strava. Les activités déjà envoyées restent sur Strava.",
       "reconnect": "Reconnecter",
-      "expired": "Connexion expirée. Reconnectez-vous pour continuer à téléverser."
+      "expired": "Connexion expirée. Reconnectez-vous pour continuer à téléverser.",
+      "connectDescription": "Connecte ton compte pour partager tes sessions enregistrées. Les transferts automatiques commencent seulement quand tu les actives. Tes réglages de confidentialité Strava déterminent qui peut les voir.",
+      "unavailable": "La connexion à Strava n’est pas encore disponible. Tu peux quand même enregistrer une carte de ta session.",
+      "loadFailed": "Impossible de vérifier ta connexion à Strava. Réessaie."
     },
     "toast": {
       "connected": "Strava connecté",
       "connectFailed": "Impossible de se connecter à Strava",
-      "disconnected": "Strava déconnecté",
-      "disconnectFailed": "Impossible de déconnecter Strava. Réessayez."
+      "disconnected": "Déconnecté. Tes informations Strava enregistrées ont été supprimées.",
+      "disconnectFailed": "Impossible de déconnecter Strava. Réessayez.",
+      "autoSyncFailed": "Impossible de modifier les transferts automatiques. Réessaie."
     },
     "garmin": {
       "title": "Garmin"

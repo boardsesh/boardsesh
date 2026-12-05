@@ -31,3 +31,7 @@ a production rollout or a physical-device result.
 | [Hosted gym-management MCP](hosted-gym-mcp.md) | `hosted-gym-mcp.md` |
 | [Boardsesh API for apps](partner-api.md) | `partner-api.md` |
 | [Workouts over the API: implementation and launch gates](partner-workouts-internal.md) | `partner-workouts-internal.md` |
+
+## Strava pilot
+
+[Review packet, session card and launch gates](strava-launch.md).

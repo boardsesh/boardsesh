@@ -23,6 +23,8 @@ import { quantumCatalogSyncFamily } from './quantum-catalog-sync';
 import { moonBoardLocationsSyncFamily } from './moonboard-locations-sync';
 import { climbStatsSelfHealFamily } from './climb-stats-self-heal';
 import { userDataExportFamily } from './user-data-export';
+import { integrationExportFamily } from './integration-export';
+import { stravaRevocationFamily } from './strava-revocation';
 import { sprayWallArtFamily } from './spray-wall-art';
 import { sprayWallHealthFamily } from './spray-wall-health';
 import { communityMonthlyStatsFamily } from './community-monthly-stats';
@@ -53,6 +55,8 @@ const FAMILY_MODULES = {
   'moonboard-locations-sync': moonBoardLocationsSyncFamily,
   'climb-stats-self-heal': climbStatsSelfHealFamily,
   'user-data-export': userDataExportFamily,
+  'integration-export': integrationExportFamily,
+  'strava-revocation': stravaRevocationFamily,
   'spray-wall-art': sprayWallArtFamily,
   'spray-wall-health': sprayWallHealthFamily,
   'community-monthly-stats': communityMonthlyStatsFamily,

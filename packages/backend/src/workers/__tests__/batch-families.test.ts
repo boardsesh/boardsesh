@@ -146,6 +146,8 @@ describe('batch family registration', () => {
       'worker-probe',
       'climb-stats-self-heal',
       'user-data-export',
+      'integration-export',
+      'strava-revocation',
       'spray-wall-art',
       'reclaim-logbook-snapshots',
       'prune-logbook-changes',
