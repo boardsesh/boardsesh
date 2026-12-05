@@ -536,7 +536,15 @@ const INTEGRATION_DELIVERY_GRANTS: readonly WorkerTableGrant[] = [
   {
     table: 'resource_privacy',
     privileges: ['SELECT'],
-    columns: ['kind', 'resource_id', 'audience', 'location_audience', 'inherit_followers', 'revision'],
+    columns: [
+      'kind',
+      'resource_id',
+      'audience',
+      'location_audience',
+      'inherit_followers',
+      'listed_to_followers',
+      'revision',
+    ],
   },
   { table: 'resource_grants', privileges: ['SELECT'], columns: ['kind', 'resource_id', 'user_id', 'status'] },
   { table: 'board_session_participants', privileges: ['SELECT'], columns: ['session_id', 'user_id'] },

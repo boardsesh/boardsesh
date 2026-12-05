@@ -10,6 +10,7 @@ import type { DbInstance } from '@boardsesh/db/client';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../db/client';
 import { assertWorkerPrivileges } from '../job-queue-client';
+import { getResourcePrivacy } from '../privacy';
 import {
   enqueueBackgroundJob,
   executeBackgroundJob,
@@ -170,9 +171,14 @@ describe('integration jobs under the maintenance-delivery login', () => {
         });
         await ownerDatabase.insert(schema.boardSessionParticipants).values({ sessionId, userId: climberId });
         if (options.followers || options.revoked) {
-          await ownerDatabase
-            .insert(schema.resourcePrivacy)
-            .values({ kind: 'session', resourceId: sessionId, ownerId, audience: 'followers', inheritFollowers: true });
+          await ownerDatabase.insert(schema.resourcePrivacy).values({
+            kind: 'session',
+            resourceId: sessionId,
+            ownerId,
+            audience: 'followers',
+            inheritFollowers: true,
+            listedToFollowers: true,
+          });
         }
         if (options.revoked) {
           await ownerDatabase
@@ -228,6 +234,13 @@ describe('integration jobs under the maintenance-delivery login', () => {
       // Current follower authorization, explicit auto consent, token refresh,
       // credential FOR UPDATE, upload settlement and last-sync bookkeeping.
       const success = await enqueueExport({ automatic: true, followers: true });
+      // The narrowed policy projection must preserve main's explicit listing
+      // preference, including when read through the restricted worker handle.
+      expect(
+        await getResourcePrivacy('session', (await exportRow(success.exportId)).sessionId, workerDatabase),
+      ).toMatchObject({
+        listedToFollowers: true,
+      });
       await runNext(success.runId);
       expect(await exportRow(success.exportId)).toMatchObject({
         status: 'success',

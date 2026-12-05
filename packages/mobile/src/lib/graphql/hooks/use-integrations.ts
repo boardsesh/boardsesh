@@ -31,7 +31,10 @@ import { subscribeMutationDelivery } from '../../../offline/mutation-delivery-st
 import { useOutboxSummary } from '../../../offline/outbox-store';
 import { getDatabaseHandle } from '../../../db';
 import { useIsOffline } from '../../../hooks/use-is-offline';
-import { rememberIntegrationSessionEnd } from '../../integrations/session-finalization-events';
+import {
+  rememberIntegrationSessionEnd,
+  subscribeIntegrationFinalizationChanges,
+} from '../../integrations/session-finalization-events';
 import { getHttpClient } from '../client';
 
 const INTEGRATION_STATUSES_KEY = ['integrationStatuses'] as const;
@@ -310,6 +313,13 @@ export function useSessionExportReadiness(sessionId: string) {
         if (event.tableName === 'boardsesh_ticks' || event.tableName === 'session_workouts') {
           void queryClient.invalidateQueries({ queryKey: ['integrationSessionReadiness', generation, sessionId] });
         }
+      }),
+    [generation, queryClient, sessionId],
+  );
+  useEffect(
+    () =>
+      subscribeIntegrationFinalizationChanges(() => {
+        void queryClient.invalidateQueries({ queryKey: ['integrationSessionReadiness', generation, sessionId] });
       }),
     [generation, queryClient, sessionId],
   );
