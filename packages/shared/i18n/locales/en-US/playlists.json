@@ -319,6 +319,15 @@
       "description": "Description",
       "descriptionPlaceholder": "Optional description...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Public · climbers on {{board}} can find it.",
+      "publicThisBoard": "Public · climbers on this board can find it.",
+      "publicSpraywall": "Public · climbers on this Spraywall can find it.",
+      "followers": "Approved followers · only people you approve can see it.",
+      "onlyMe": "Only me · nobody else can see it.",
+      "change": "Change",
+      "changeA11y": "Change who can see this playlist"
     }
   },
   "bottomTabBar": {
@@ -373,6 +382,24 @@
       "seeAll": "See all",
       "empty": "No public playlists yet",
       "loadFailed": "Couldn't load these playlists. Try again."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Make it public to share the link",
+      "confirm": "Make public and share",
+      "cancel": "Cancel",
+      "privateAccount": "Your account is private. This playlist and your name will be public, and it can show in Discover.",
+      "failed": "Couldn't make it public. Try again."
+    },
+    "nudge": {
+      "title": "Share {{name}} with climbers on your board?",
+      "body": "It shows in Discover. Turn it off any time.",
+      "makePublic": "Make public",
+      "notNow": "Not now",
+      "confirmTitle": "Make this playlist public?"
     }
   }
 }

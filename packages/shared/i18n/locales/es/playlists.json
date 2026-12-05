@@ -319,6 +319,15 @@
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Pública · quienes escalan en {{board}} pueden encontrarla.",
+      "publicThisBoard": "Pública · quienes escalan en este plafón pueden encontrarla.",
+      "publicSpraywall": "Pública · quienes escalan en este Spraywall pueden encontrarla.",
+      "followers": "Seguidores aprobados · solo las personas que apruebes pueden verla.",
+      "onlyMe": "Solo yo · nadie más puede verla.",
+      "change": "Cambiar",
+      "changeA11y": "Cambiar quién puede ver esta playlist"
     }
   },
   "bottomTabBar": {
@@ -373,6 +382,24 @@
       "seeAll": "Ver todas",
       "empty": "Aún no hay playlists públicas",
       "loadFailed": "No se pudieron cargar estas playlists. Inténtalo de nuevo."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Hazla pública para compartir el enlace",
+      "confirm": "Hacer pública y compartir",
+      "cancel": "Cancelar",
+      "privateAccount": "Tu cuenta es privada. Esta playlist y tu nombre serán públicos, y puede aparecer en Descubre.",
+      "failed": "No se pudo hacer pública. Inténtalo de nuevo."
+    },
+    "nudge": {
+      "title": "¿Compartir {{name}} con quienes escalan en tu plafón?",
+      "body": "Aparece en Descubre. Puedes desactivarlo cuando quieras.",
+      "makePublic": "Hacer pública",
+      "notNow": "Ahora no",
+      "confirmTitle": "¿Hacer pública esta playlist?"
     }
   }
 }

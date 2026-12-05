@@ -319,6 +319,15 @@
       "description": "描述",
       "descriptionPlaceholder": "描述（选填）…",
       "color": "颜色"
+    },
+    "audience": {
+      "public": "公开 · 在 {{board}} 上攀爬的人都能找到它。",
+      "publicThisBoard": "公开 · 在这块训练板上攀爬的人都能找到它。",
+      "publicSpraywall": "公开 · 在这面喷点墙上攀爬的人都能找到它。",
+      "followers": "已批准的关注者 · 只有你批准的人能看到它。",
+      "onlyMe": "仅自己 · 其他人都看不到它。",
+      "change": "更改",
+      "changeA11y": "更改谁能看到这个线路集"
     }
   },
   "bottomTabBar": {
@@ -373,6 +382,24 @@
       "seeAll": "查看全部",
       "empty": "还没有公开的线路集",
       "loadFailed": "无法加载这些线路集，请重试。"
+    }
+  },
+  "share": {
+    "message": "{{name}}：{{climbs}}，{{grades}}，{{board}}",
+    "messageNoGrades": "{{name}}：{{climbs}}，{{board}}",
+    "makePublic": {
+      "title": "设为公开才能分享链接",
+      "confirm": "设为公开并分享",
+      "cancel": "取消",
+      "privateAccount": "你的账号是私密的。这个线路集和你的名字都会公开，并可能出现在「发现」里。",
+      "failed": "无法设为公开，请重试。"
+    },
+    "nudge": {
+      "title": "把「{{name}}」分享给在你这块训练板上攀爬的人？",
+      "body": "它会出现在「发现」里，你随时可以关闭。",
+      "makePublic": "设为公开",
+      "notNow": "暂时不用",
+      "confirmTitle": "把这个线路集设为公开？"
     }
   }
 }

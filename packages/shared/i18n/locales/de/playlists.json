@@ -319,6 +319,15 @@
       "description": "Beschreibung",
       "descriptionPlaceholder": "Optionale Beschreibung ...",
       "color": "Farbe"
+    },
+    "audience": {
+      "public": "Öffentlich · Wer am {{board}} klettert, kann sie finden.",
+      "publicThisBoard": "Öffentlich · Wer an diesem Board klettert, kann sie finden.",
+      "publicSpraywall": "Öffentlich · Wer an dieser Spraywall klettert, kann sie finden.",
+      "followers": "Bestätigte Follower · Nur Leute, die du bestätigst, sehen sie.",
+      "onlyMe": "Nur ich · Niemand sonst sieht sie.",
+      "change": "Ändern",
+      "changeA11y": "Ändern, wer diese Playlist sehen kann"
     }
   },
   "bottomTabBar": {
@@ -373,6 +382,24 @@
       "seeAll": "Alle ansehen",
       "empty": "Noch keine öffentlichen Playlists",
       "loadFailed": "Die Playlists ließen sich nicht laden. Versuch es noch mal."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Mach sie öffentlich, um den Link zu teilen",
+      "confirm": "Öffentlich machen und teilen",
+      "cancel": "Abbrechen",
+      "privateAccount": "Dein Konto ist privat. Diese Playlist und dein Name werden öffentlich, und sie kann unter Entdecken erscheinen.",
+      "failed": "Die Playlist ließ sich nicht öffentlich machen. Versuch es noch mal."
+    },
+    "nudge": {
+      "title": "{{name}} mit allen teilen, die an deinem Board klettern?",
+      "body": "Sie erscheint unter Entdecken. Du kannst das jederzeit wieder ausschalten.",
+      "makePublic": "Öffentlich machen",
+      "notNow": "Jetzt nicht",
+      "confirmTitle": "Diese Playlist öffentlich machen?"
     }
   }
 }

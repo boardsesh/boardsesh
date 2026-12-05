@@ -170,6 +170,9 @@ export type PlaylistDetailViewProps = {
   /** "by Sam ›" for someone else's playlist: right under the hero, above its
    *  description, in both variants (#8387). */
   creatorSlot?: ReactNode;
+  /** A card for the owner right under the hero, above the filters: the one-time
+   *  "Share it?" ask on a private playlist (#8387). Never over the climbs. */
+  noticeSlot?: ReactNode;
   /** Shown under the last row once every page has loaded (the list's own
    *  spinner wins while a page loads): the "More by" shelf (#8387). */
   footerSlot?: ReactNode;
@@ -267,6 +270,7 @@ export function PlaylistDetailPresentation({
   onEditDetails,
   headerSlot,
   creatorSlot,
+  noticeSlot,
   footerSlot,
   onQueueAll,
   pendingQueueAll = null,
@@ -624,6 +628,7 @@ export function PlaylistDetailPresentation({
                       </View>
                     ) : null}
                   </View>
+                  {noticeSlot}
                   {filterBarNode}
                   {bannerNode}
                   {addToQueueNode}
@@ -804,6 +809,7 @@ export function PlaylistDetailPresentation({
             ListHeaderComponent={
               <>
                 {header}
+                {noticeSlot}
                 {filterBarNode}
                 {bannerNode}
                 {addToQueueNode}
