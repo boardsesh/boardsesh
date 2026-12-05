@@ -742,11 +742,28 @@ describe('PlaylistDetailView', () => {
     expect(getByText('by Setter A').getAttribute('data-color')).toBe('#666666');
   });
 
-  it('renders follower label when provided', () => {
+  it('renders the saved-by label when provided', () => {
     const { getByText } = render(
-      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, followerLabel: '42 followers' } })} />,
+      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, savedLabel: 'Saved by 12 climbers' } })} />,
     );
-    expect(getByText('42 followers')).not.toBeNull();
+    expect(getByText('Saved by 12 climbers')).not.toBeNull();
+  });
+
+  it('renders the creator slot under the hero', () => {
+    const { getByText } = render(
+      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0 }, creatorSlot: <span>by Sam</span> })} />,
+    );
+    expect(getByText('by Sam')).not.toBeNull();
+  });
+
+  it('shows the footer slot only once every page has loaded', () => {
+    const footer = <span>More by Sam</span>;
+    const { queryByText, rerender } = render(
+      <PlaylistDetailView {...makeProps({ hasNextPage: true, footerSlot: footer })} />,
+    );
+    expect(queryByText('More by Sam')).toBeNull();
+    rerender(<PlaylistDetailView {...makeProps({ hasNextPage: false, footerSlot: footer })} />);
+    expect(queryByText('More by Sam')).not.toBeNull();
   });
 
   // ── Loading / empty states ──────────────────────────────────────────────────

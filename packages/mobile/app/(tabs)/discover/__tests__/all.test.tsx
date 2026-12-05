@@ -16,7 +16,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
-type PlaylistItem = { uuid: string; name: string; climbCount: number; color?: string; icon?: string };
+type PlaylistItem = {
+  uuid: string;
+  name: string;
+  climbCount: number;
+  color?: string;
+  icon?: string;
+  boardType?: string;
+  layoutId?: number | null;
+  layoutName?: string | null;
+  userRole?: string;
+  creator?: { userId: string; displayName: string } | null;
+};
 
 // Mutable return value for useUserPlaylists — each test sets the slice it needs.
 const hook = vi.hoisted(() => ({
@@ -36,10 +47,38 @@ const hook = vi.hoisted(() => ({
 // skip-first-focus refetch guard (the real useFocusEffect runs it on focus).
 const focusEffect = vi.hoisted(() => ({ cb: null as null | (() => void) }));
 
-vi.mock('@boardsesh/playlists-react', () => ({ useUserPlaylists: () => hook }));
+// The options the screen last asked the hook for (the library source).
+const hookOptions = vi.hoisted(() => ({ last: null as null | { source?: string; boardType?: string } }));
+vi.mock('@boardsesh/playlists-react', () => ({
+  useUserPlaylists: (options: { source?: string; boardType?: string }) => {
+    hookOptions.last = options;
+    return hook;
+  },
+}));
+const routeParams = vi.hoisted(() => ({ current: {} as { source?: string } }));
+vi.mock('../../../../src/components/filter-capsules/CapsuleRow', () => ({
+  CapsuleRow: ({ capsules }: { capsules: { key: string; label: string; active: boolean; onPress: () => void }[] }) =>
+    createElement(
+      'div',
+      { 'data-capsules': 'true' },
+      capsules.map((capsule) =>
+        createElement(
+          'button',
+          {
+            key: capsule.key,
+            'data-capsule': capsule.key,
+            'data-active': String(capsule.active),
+            onClick: capsule.onPress,
+          },
+          capsule.label,
+        ),
+      ),
+    ),
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('expo-router', () => ({
   router: { push: vi.fn() },
+  useLocalSearchParams: () => routeParams.current,
   useFocusEffect: (cb: () => void) => {
     focusEffect.cb = cb;
   },
@@ -132,9 +171,6 @@ vi.mock('../../../../src/providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
 vi.mock('../../../../src/lib/graphql/use-auth-token', () => ({ useAuthToken: () => ({ data: 'token' }) }));
-vi.mock('../../../../src/lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: { boardType: 'kilter', layoutId: 1 } }),
-}));
 vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),
 }));
@@ -148,7 +184,8 @@ vi.mock('../../../../src/components/ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-spinner': 'true' }),
 }));
 vi.mock('../../../../src/components/playlist', () => ({
-  PlaylistListRow: ({ name }: { name: string }) => createElement('div', { 'data-playlist-row': name }),
+  PlaylistListRow: ({ name, meta }: { name: string; meta?: string }) =>
+    createElement('div', { 'data-playlist-row': name, 'data-meta': meta }),
   PlaylistListRowSeparator: () => createElement('div', { 'data-playlist-separator': 'true' }),
 }));
 
@@ -165,6 +202,8 @@ beforeEach(() => {
   hook.retryLoadMore.mockClear();
   hook.refetch.mockClear();
   focusEffect.cb = null;
+  hookOptions.last = null;
+  routeParams.current = {};
 });
 
 describe('AllPlaylistsScreen', () => {
@@ -198,7 +237,7 @@ describe('AllPlaylistsScreen', () => {
   });
 
   it('flags an incomplete list and retries background pagination from the footer', () => {
-    hook.playlists = [{ uuid: 'a', name: 'Alpha', climbCount: 1 }];
+    hook.playlists = [{ uuid: 'a', name: 'Alpha', climbCount: 1, boardType: 'kilter' }];
     hook.hasLoadMoreError = true;
     const { getByText, getByLabelText } = render(<AllPlaylistsScreen />);
 
@@ -210,7 +249,7 @@ describe('AllPlaylistsScreen', () => {
   });
 
   it('skips the first focus but refetches on a return focus (e.g. after a detail edit)', () => {
-    hook.playlists = [{ uuid: 'a', name: 'Alpha', climbCount: 1 }];
+    hook.playlists = [{ uuid: 'a', name: 'Alpha', climbCount: 1, boardType: 'kilter' }];
     render(<AllPlaylistsScreen />);
 
     // The component registered a focus callback; the mount load already ran, so
@@ -229,7 +268,7 @@ describe('AllPlaylistsScreen', () => {
 // HIG Refresh content controls.
 describe('AllPlaylistsScreen pull to refresh', () => {
   it('refetches on a pull and spins until the reload finishes', async () => {
-    hook.playlists = [{ uuid: 'p-1', name: 'Projects', climbCount: 3 }];
+    hook.playlists = [{ uuid: 'p-1', name: 'Projects', climbCount: 3, boardType: 'kilter' }];
     // Like the real hook: a refetch flips `isLoading` at once.
     hook.refetch.mockImplementationOnce(() => {
       hook.isLoading = true;
@@ -246,5 +285,55 @@ describe('AllPlaylistsScreen pull to refresh', () => {
     hook.isLoading = false;
     rerender(<AllPlaylistsScreen />);
     expect(spinnerOn()).toBe('false');
+  });
+});
+
+describe('AllPlaylistsScreen library source (#8387)', () => {
+  const activeChip = (container: HTMLElement) =>
+    container.querySelector('[data-capsule][data-active="true"]')?.getAttribute('data-capsule');
+
+  it('opens on All, across every board', () => {
+    const { container } = render(<AllPlaylistsScreen />);
+    expect(activeChip(container)).toBe('ALL');
+    expect(hookOptions.last).toMatchObject({ source: 'ALL' });
+    expect(hookOptions.last?.boardType).toBeUndefined();
+  });
+
+  it('honours source=saved from Discover\'s "more saved on other boards" link', () => {
+    routeParams.current = { source: 'saved' };
+    const { container } = render(<AllPlaylistsScreen />);
+    expect(activeChip(container)).toBe('SAVED');
+    expect(hookOptions.last).toMatchObject({ source: 'SAVED' });
+  });
+
+  it('switches source from the chips', () => {
+    const { container } = render(<AllPlaylistsScreen />);
+    fireEvent.click(container.querySelector('[data-capsule="OWNED"]') as HTMLButtonElement);
+    expect(activeChip(container)).toBe('OWNED');
+    expect(hookOptions.last).toMatchObject({ source: 'OWNED' });
+  });
+
+  it('names the board on every row and the creator on a saved one', () => {
+    hook.playlists = [
+      { uuid: 'mine', name: 'Mine', climbCount: 3, boardType: 'kilter', layoutId: 1, userRole: 'owner' },
+      {
+        uuid: 'theirs',
+        name: 'Theirs',
+        climbCount: 18,
+        boardType: 'tension',
+        layoutId: null,
+        userRole: 'viewer',
+        creator: { userId: 'sam', displayName: 'Sam' },
+      },
+    ];
+    const { container } = render(<AllPlaylistsScreen />);
+    expect(container.querySelector('[data-playlist-row="Mine"]')?.getAttribute('data-meta')).toBe('save.rowMeta');
+    expect(container.querySelector('[data-playlist-row="Theirs"]')?.getAttribute('data-meta')).toBe('save.rowMetaBy');
+  });
+
+  it('shows the Saved empty state when nothing is saved', () => {
+    routeParams.current = { source: 'saved' };
+    const { getByText } = render(<AllPlaylistsScreen />);
+    expect(getByText('save.library.savedEmptyTitle')).not.toBeNull();
   });
 });

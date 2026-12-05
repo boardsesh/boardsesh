@@ -106,7 +106,7 @@ type Documents = {
   '\n  \n  query GetMyPinnedPlaylists($input: GetMyPinnedPlaylistsInput!) {\n    myPinnedPlaylists(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.GetMyPinnedPlaylistsDocument;
   '\n  mutation PinPlaylist($input: PinPlaylistInput!) {\n    pinPlaylist(input: $input)\n  }\n': typeof types.PinPlaylistDocument;
   '\n  mutation UnpinPlaylist($input: PinPlaylistInput!) {\n    unpinPlaylist(input: $input)\n  }\n': typeof types.UnpinPlaylistDocument;
-  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.GetPlaylistDocument;
+  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n': typeof types.GetPlaylistDocument;
   '\n  query GetPlaylistsForClimb($input: GetPlaylistsForClimbInput!) {\n    playlistsForClimb(input: $input)\n  }\n': typeof types.GetPlaylistsForClimbDocument;
   '\n  query GetPlaylistsForClimbs($input: GetPlaylistsForClimbsInput!) {\n    playlistsForClimbs(input: $input) {\n      climbUuid\n      playlistUuids\n    }\n  }\n': typeof types.GetPlaylistsForClimbsDocument;
   '\n  \n  mutation CreatePlaylist($input: CreatePlaylistInput!) {\n    createPlaylist(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.CreatePlaylistDocument;
@@ -125,6 +125,10 @@ type Documents = {
   '\n  mutation UnfollowPlaylist($input: FollowPlaylistInput!) {\n    unfollowPlaylist(input: $input)\n  }\n': typeof types.UnfollowPlaylistDocument;
   '\n  query GetSmartPlaylist($input: GetSmartPlaylistInput!) {\n    smartPlaylist(input: $input) {\n      meta {\n        type\n        userId\n        userName\n        userAvatar\n        climbCount\n      }\n      climbs {\n        uuid\n        layoutId\n        boardType\n        setter_username\n        name\n        description\n        frames\n        framesCount\n        framesPace\n        controllerRouteUuid\n        angle\n        ascensionist_count\n        difficulty\n        quality_average\n        stars\n        difficulty_error\n        benchmark_difficulty\n        boardseshDifficulty\n        boardseshConfidence\n        compatibleSizeIds\n        characteristics\n        is_no_match\n      }\n      totalCount\n      unfilteredCount\n      hasMore\n    }\n  }\n': typeof types.GetSmartPlaylistDocument;
   '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n': typeof types.GetMySmartPlaylistCountsDocument;
+  '\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n': typeof types.SavePlaylistDocument;
+  '\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n': typeof types.UnsavePlaylistDocument;
+  '\n  \n  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        primaryLayoutId\n        layoutName\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n': typeof types.GetLibraryPlaylistsDocument;
+  '\n  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {\n    userPublicPlaylists(input: $input) {\n      playlists {\n        id\n        uuid\n        boardType\n        layoutId\n        name\n        description\n        color\n        icon\n        createdAt\n        updatedAt\n        climbCount\n        creatorId\n        creatorName\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        saveCount\n        primaryLayoutId\n        layoutName\n        isGeneratedRecommendation\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetUserPublicPlaylistsDocument;
   '\n  query PrivacySettings {\n    privacySettings {\n      isPrivate\n      privacyRevision\n      defaultSessionAudience\n      anonymousOnForeignBoards\n      enabled\n    }\n  }\n': typeof types.PrivacySettingsDocument;
   '\n  mutation UpdatePrivacySettings($input: UpdatePrivacySettingsInput!) {\n    updatePrivacySettings(input: $input) {\n      isPrivate\n      privacyRevision\n      defaultSessionAudience\n      anonymousOnForeignBoards\n      enabled\n    }\n  }\n': typeof types.UpdatePrivacySettingsDocument;
   '\n  mutation SetAnonymousOnForeignBoards($enabled: Boolean!) {\n    setAnonymousOnForeignBoards(enabled: $enabled) {\n      isPrivate\n      privacyRevision\n      defaultSessionAudience\n      anonymousOnForeignBoards\n      enabled\n    }\n  }\n': typeof types.SetAnonymousOnForeignBoardsDocument;
@@ -407,7 +411,7 @@ const documents: Documents = {
     types.PinPlaylistDocument,
   '\n  mutation UnpinPlaylist($input: PinPlaylistInput!) {\n    unpinPlaylist(input: $input)\n  }\n':
     types.UnpinPlaylistDocument,
-  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n    }\n  }\n':
+  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n':
     types.GetPlaylistDocument,
   '\n  query GetPlaylistsForClimb($input: GetPlaylistsForClimbInput!) {\n    playlistsForClimb(input: $input)\n  }\n':
     types.GetPlaylistsForClimbDocument,
@@ -445,6 +449,14 @@ const documents: Documents = {
     types.GetSmartPlaylistDocument,
   '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n':
     types.GetMySmartPlaylistCountsDocument,
+  '\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n':
+    types.SavePlaylistDocument,
+  '\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n':
+    types.UnsavePlaylistDocument,
+  '\n  \n  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        primaryLayoutId\n        layoutName\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n':
+    types.GetLibraryPlaylistsDocument,
+  '\n  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {\n    userPublicPlaylists(input: $input) {\n      playlists {\n        id\n        uuid\n        boardType\n        layoutId\n        name\n        description\n        color\n        icon\n        createdAt\n        updatedAt\n        climbCount\n        creatorId\n        creatorName\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        saveCount\n        primaryLayoutId\n        layoutName\n        isGeneratedRecommendation\n      }\n      totalCount\n      hasMore\n    }\n  }\n':
+    types.GetUserPublicPlaylistsDocument,
   '\n  query PrivacySettings {\n    privacySettings {\n      isPrivate\n      privacyRevision\n      defaultSessionAudience\n      anonymousOnForeignBoards\n      enabled\n    }\n  }\n':
     types.PrivacySettingsDocument,
   '\n  mutation UpdatePrivacySettings($input: UpdatePrivacySettingsInput!) {\n    updatePrivacySettings(input: $input) {\n      isPrivate\n      privacyRevision\n      defaultSessionAudience\n      anonymousOnForeignBoards\n      enabled\n    }\n  }\n':
@@ -1211,8 +1223,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n    }\n  }\n',
-): (typeof documents)['\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n    }\n  }\n'];
+  source: '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n',
+): (typeof documents)['\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1321,6 +1333,30 @@ export function graphql(
 export function graphql(
   source: '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n',
 ): (typeof documents)['\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n',
+): (typeof documents)['\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  \n  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        primaryLayoutId\n        layoutName\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n',
+): (typeof documents)['\n  \n  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        primaryLayoutId\n        layoutName\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {\n    userPublicPlaylists(input: $input) {\n      playlists {\n        id\n        uuid\n        boardType\n        layoutId\n        name\n        description\n        color\n        icon\n        createdAt\n        updatedAt\n        climbCount\n        creatorId\n        creatorName\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        saveCount\n        primaryLayoutId\n        layoutName\n        isGeneratedRecommendation\n      }\n      totalCount\n      hasMore\n    }\n  }\n',
+): (typeof documents)['\n  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {\n    userPublicPlaylists(input: $input) {\n      playlists {\n        id\n        uuid\n        boardType\n        layoutId\n        name\n        description\n        color\n        icon\n        createdAt\n        updatedAt\n        climbCount\n        creatorId\n        creatorName\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        saveCount\n        primaryLayoutId\n        layoutName\n        isGeneratedRecommendation\n      }\n      totalCount\n      hasMore\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

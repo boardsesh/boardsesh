@@ -4,7 +4,12 @@ import type { ReactNode } from 'react';
 import { PlaylistsAdapterProvider, type ExecutePlaylistsGraphQL, type PlaylistsAdapter } from '../adapter';
 import { noopRecentsAdapter } from '../recents-adapter';
 import { useUserPlaylists } from '../use-user-playlists';
-import type { Playlist } from '@boardsesh/graphql/operations/playlists';
+import {
+  GET_ALL_USER_PLAYLISTS,
+  GET_LIBRARY_PLAYLISTS,
+  type Playlist,
+  type PlaylistLibrarySource,
+} from '@boardsesh/graphql/operations/playlists';
 
 function makePlaylist(uuid: string): Playlist {
   return {
@@ -172,4 +177,42 @@ describe('useUserPlaylists (shared) — refresh during pagination', () => {
       expect(result.current.hasLoadMoreError).toBe(false);
     },
   );
+});
+
+describe('useUserPlaylists (shared) — library source (#8387)', () => {
+  it('sends the owned list exactly as before when no source is given', async () => {
+    const executeGraphQL = vi.fn(async (): Promise<AllUserPlaylistsResponse> => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result } = renderHook(() => useUserPlaylists({ token: 'tok', boardType: 'kilter', layoutId: 1 }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, {
+      input: { boardType: 'kilter', layoutId: 1, page: 0, pageSize: 20 },
+    });
+  });
+
+  it('asks for the chosen source with the library document, and refetches page 0 when it changes', async () => {
+    const executeGraphQL = vi.fn(async (): Promise<AllUserPlaylistsResponse> => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result, rerender } = renderHook(
+      ({ source }: { source: PlaylistLibrarySource }) => useUserPlaylists({ token: 'tok', source }),
+      { wrapper, initialProps: { source: 'SAVED' as PlaylistLibrarySource } },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(GET_LIBRARY_PLAYLISTS, {
+      input: { source: 'SAVED', boardType: undefined, layoutId: undefined, page: 0, pageSize: 20 },
+    });
+
+    rerender({ source: 'OWNED' });
+    await waitFor(() =>
+      expect(executeGraphQL).toHaveBeenLastCalledWith(GET_LIBRARY_PLAYLISTS, {
+        input: { source: 'OWNED', boardType: undefined, layoutId: undefined, page: 0, pageSize: 20 },
+      }),
+    );
+  });
 });

@@ -1767,6 +1767,15 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { partnerAppsEnabled: false } },
     reason: 'partner apps are off in production, where the set is recorded',
   },
+  // query GetUserPublicPlaylists — packages/shared/graphql/src/operations/playlists.ts
+  // (#8387). The captured profile Progress tab mounts the Playlists shelf, which
+  // renders nothing for an empty answer, so the profile shots draw exactly as
+  // they were recorded. The pinned set predates the query; record it in the next
+  // re-record once the backend that answers it is in production.
+  GetUserPublicPlaylists: {
+    response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
+    reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
+  },
 };
 
 /** This operation's replay default, or `null` when it has none. */

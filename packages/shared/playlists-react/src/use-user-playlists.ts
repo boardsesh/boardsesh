@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   GET_ALL_USER_PLAYLISTS,
+  GET_LIBRARY_PLAYLISTS,
+  type GetAllUserPlaylistsInput,
+  type PlaylistLibrarySource,
   type GetAllUserPlaylistsQueryResponse,
   type GetAllUserPlaylistsQueryVariables,
   type Playlist,
@@ -10,6 +13,13 @@ import { usePlaylistsAdapter, type ExecutePlaylistsGraphQL } from './adapter';
 export type UseUserPlaylistsOptions = {
   /** Auth token (when null, the hook is disabled). */
   token: string | null;
+  /**
+   * Which playlists: made by you (OWNED), saved (SAVED) or both (ALL). Omit for
+   * the owned list exactly as before (same document, same variables). Set, the
+   * hook sends GET_LIBRARY_PLAYLISTS, whose rows carry creator and board name.
+   * Changing it resets pagination.
+   */
+  source?: PlaylistLibrarySource;
   /** Optional board filter. Changing it resets pagination. */
   boardType?: string;
   /** Optional layout filter. Changing it resets pagination. */
@@ -61,6 +71,7 @@ export type UseUserPlaylistsResult = {
  */
 export function useUserPlaylists({
   token,
+  source,
   boardType,
   layoutId,
   pageSize = 20,
@@ -104,11 +115,12 @@ export function useUserPlaylists({
       }
 
       try {
-        const variables: GetAllUserPlaylistsQueryVariables = {
-          input: { boardType, layoutId, page, pageSize },
-        };
+        const input: GetAllUserPlaylistsInput = source
+          ? { source, boardType, layoutId, page, pageSize }
+          : { boardType, layoutId, page, pageSize };
+        const variables: GetAllUserPlaylistsQueryVariables = { input };
         const response = await executeGraphQL<GetAllUserPlaylistsQueryResponse, GetAllUserPlaylistsQueryVariables>(
-          GET_ALL_USER_PLAYLISTS,
+          source ? GET_LIBRARY_PLAYLISTS : GET_ALL_USER_PLAYLISTS,
           variables,
         );
         // A refresh supersedes this page. Keep the old library until page 0
@@ -151,7 +163,7 @@ export function useUserPlaylists({
         refresh?.();
       }
     },
-    [token, boardType, layoutId, pageSize, executeGraphQL],
+    [token, source, boardType, layoutId, pageSize, executeGraphQL],
   );
   currentFetchPageRef.current = fetchPage;
 

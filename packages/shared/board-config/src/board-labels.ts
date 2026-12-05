@@ -274,3 +274,27 @@ export function stripGymNamePrefix(boardName: string, gymName: string | null | u
   const stripped = boardName.replace(new RegExp(`^\\s*${escapeForRegExp(gym)}\\s*[-–—]\\s*`, 'i'), '').trim();
   return stripped || boardName;
 }
+
+/**
+ * A playlist's board as climbers say it: brand plus cleaned layout, "Kilter
+ * Original", "Tension Mirror", "MoonBoard 2016" (#8387). Takes the server's
+ * `layoutName` when it sent one, else the bundled catalogue's name for
+ * `layoutId`; with neither (a circuit spread over several layouts, a spray
+ * wall) it is the brand alone.
+ */
+export function playlistBoardLabel(playlist: {
+  boardType: string;
+  layoutId?: number | null;
+  layoutName?: string | null;
+}): string {
+  const brand = formatBoardDisplayName(playlist.boardType);
+  const boardName = toBoardName(playlist.boardType);
+  const rawName =
+    present(playlist.layoutName) ??
+    (boardName !== null && playlist.layoutId != null ? present(getLayoutName(boardName, playlist.layoutId)) : null);
+  if (rawName === null) return brand;
+  const layout = present(cleanLayoutName(rawName, playlist.boardType));
+  if (layout === null) return brand;
+  // A layout whose own name is the brand ("MoonBoard 2016" cleans to "2016").
+  return layout.toLowerCase().startsWith(brand.toLowerCase()) ? layout : `${brand} ${layout}`;
+}

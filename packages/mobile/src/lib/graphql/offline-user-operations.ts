@@ -8,6 +8,7 @@ import {
 } from '@boardsesh/graphql/operations/favorites';
 import {
   GET_ALL_USER_PLAYLISTS,
+  GET_LIBRARY_PLAYLISTS,
   GET_USER_PLAYLISTS,
   GET_PLAYLIST,
   GET_PLAYLIST_CLIMBS,
@@ -90,6 +91,14 @@ export function registerOfflineUserOperations(register: Register): void {
   );
   add<GetAllUserPlaylistsQueryVariables, GetAllUserPlaylistsQueryResponse>(
     GET_ALL_USER_PLAYLISTS,
+    'playlists',
+    ({ input }) => input.boardType ?? 'all',
+    (db, { input }, owner) => getAllUserPlaylistsLocal(db, input, owner),
+  );
+  // The library with its source (#8387): "Made by you" reads offline like the
+  // list above; Saved and All decline, since saved playlists do not sync.
+  add<GetAllUserPlaylistsQueryVariables, GetAllUserPlaylistsQueryResponse>(
+    GET_LIBRARY_PLAYLISTS,
     'playlists',
     ({ input }) => input.boardType ?? 'all',
     (db, { input }, owner) => getAllUserPlaylistsLocal(db, input, owner),

@@ -5,6 +5,7 @@ import {
   boardRowSubtitle,
   disambiguateBoardSubtitles,
   formatSizeDimensions,
+  playlistBoardLabel,
   stripGymNamePrefix,
   type BoardLabelSource,
 } from '../board-labels';
@@ -359,5 +360,22 @@ describe('boardRowSubtitle on a spray wall', () => {
       { ...wall, layoutId: 942, sizeId: 942, angle: 25 },
     ]);
     expect(subtitles).toEqual(['Spray wall · 40°', 'Spray wall · 25°']);
+  });
+});
+
+describe('playlistBoardLabel (#8387)', () => {
+  it('names brand and cleaned layout from the server name', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 1, layoutName: 'Kilter Board Original' })).toBe(
+      'Kilter Original',
+    );
+  });
+
+  it('falls back to the bundled catalogue name for the layout id', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 1 })).toBe('Kilter Original');
+  });
+
+  it('is the brand alone when no layout is known', () => {
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: null, layoutName: null })).toBe('Kilter');
+    expect(playlistBoardLabel({ boardType: 'kilter', layoutId: 999_999 })).toBe('Kilter');
   });
 });

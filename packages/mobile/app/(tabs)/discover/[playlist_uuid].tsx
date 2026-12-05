@@ -37,6 +37,9 @@ import {
   PlaylistStateHeader,
   PlaylistDiscussionRow,
   PlaylistFilterBar,
+  PlaylistSaveButton,
+  PlaylistCreatorRow,
+  PlaylistMoreByShelf,
   type PlaylistFormValues,
   type PlaylistDetailEmptyState,
   type PlaylistFilterStatus,
@@ -65,8 +68,6 @@ import {
 } from '../../../src/lib/playlists/playlist-view';
 import { listAddToQueueCount } from '../../../src/lib/playlists/list-add-to-queue-count';
 import { CommentSheet } from '../../../src/components/you/CommentSheet';
-import { GlassIconButton } from '../../../src/components/GlassIconButton';
-import { FollowIconButton } from '../../../src/components/FollowIconButton';
 import { ShareIconButton } from '../../../src/components/ShareIconButton';
 import { buildPlaylistOgImageUrl } from '../../../src/lib/share-prewarm';
 import { offlineAwareRequest } from '../../../src/lib/graphql/offline-request';
@@ -80,10 +81,11 @@ import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/play
 import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
-import { hapticSelection } from '../../../src/lib/haptics';
 import { track } from '../../../src/lib/analytics';
 import { WEB_BASE_URL } from '../../../src/lib/env';
 import { useNativeGlass } from '../../../src/hooks/use-native-glass';
+import { useStoredUserId } from '../../../src/hooks/use-current-user-id';
+import { sendPlaylistSave } from '../../../src/lib/playlists/send-playlist-save';
 import { iosSystemColors } from '../../../src/theme/ios-colors';
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useIsSharedSession } from '../../../src/providers/queue-provider';
@@ -125,10 +127,10 @@ export default function PlaylistDetail() {
   // boolean flips only across the solo ↔ crew boundary.
   const isSharedSession = useIsSharedSession();
   const { showToast } = useToast();
-  const { systemColors, brandColors } = useTheme();
+  const { systemColors } = useTheme();
   const nativeGlass = useNativeGlass();
-  const { updatePlaylist, deletePlaylist, pinPlaylist, unpinPlaylist, followPlaylist, unfollowPlaylist } =
-    usePlaylistMutations();
+  const { userId: viewerId } = useStoredUserId(isAuthenticated);
+  const { updatePlaylist, deletePlaylist, pinPlaylist, unpinPlaylist } = usePlaylistMutations();
   const { reorderPlaylistClimb, removeClimbFromPlaylist } = usePlaylistItemMutations();
 
   // Playlist metadata for the hero (name, climb count, colour, icon, ownership,
@@ -358,7 +360,6 @@ export default function PlaylistDetail() {
   });
 
   const isOwner = playlist?.userRole === 'owner';
-  const isFollowable = !!playlist?.isPublic && !isOwner;
 
   // General playlist discussion — the same `<uuid>:_all` entity web's
   // CommentSection uses, and only on public playlists (web gates the same way).
@@ -381,9 +382,10 @@ export default function PlaylistDetail() {
 
   // Interactive state seeded from the loaded playlist, updated optimistically.
   const [isPinned, setIsPinned] = useState(false);
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [followerCount, setFollowerCount] = useState(0);
-  const [followLoading, setFollowLoading] = useState(false);
+  // Save (#8387) replaces Follow + Pin for someone else's playlist. Saving
+  // writes a pin; an older app's follow also reads as saved.
+  const [isSaved, setIsSaved] = useState(false);
+  const [saveCount, setSaveCount] = useState(0);
   const [editVisible, setEditVisible] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   // Update failures surface INLINE in the edit sheet, not via a root toast — a
@@ -621,15 +623,15 @@ export default function PlaylistDetail() {
 
   // Re-seed interactive state whenever the cached playlist changes — including
   // after a mutation writes its response back via setQueryData. Safe because the
-  // GraphQL payloads (the updatePlaylist response + our optimistic setQueryData)
-  // all carry accurate isPinnedByMe/isFollowedByMe/followerCount (the update
-  // resolver recomputes pin/follow stats), so reseeding can't clobber an
-  // optimistic flip with a stale value.
+  // optimistic setQueryData calls below write the same values first, so reseeding
+  // can't clobber an optimistic flip with a stale value. An updatePlaylist
+  // response does not select saveCount / isSavedByMe, so those keep their last
+  // value then rather than dropping to zero.
   useEffect(() => {
     if (!playlist) return;
     setIsPinned(playlist.isPinnedByMe);
-    setIsFollowing(playlist.isFollowedByMe);
-    setFollowerCount(playlist.followerCount);
+    if (playlist.isSavedByMe !== undefined) setIsSaved(playlist.isSavedByMe);
+    if (playlist.saveCount !== undefined) setSaveCount(playlist.saveCount);
   }, [playlist]);
 
   // Record the open for the "recently opened" pinned fallback. Smart playlists
@@ -655,7 +657,7 @@ export default function PlaylistDetail() {
     // Update the cache before the await so the reseed effect mirrors the
     // optimistic value (not a stale one) if it fires mid-request.
     queryClient.setQueryData<Playlist | null>(['playlist', playlistUuid], (prev) =>
-      prev ? { ...prev, isPinnedByMe: next } : prev,
+      prev ? { ...prev, isPinnedByMe: next, isSavedByMe: next } : prev,
     );
     try {
       if (next) await pinPlaylist(playlist.uuid);
@@ -665,40 +667,58 @@ export default function PlaylistDetail() {
       reportHandledError(err, { tags: { source: 'playlist', op: 'toggle-pin' } });
       setIsPinned(!next);
       queryClient.setQueryData<Playlist | null>(['playlist', playlistUuid], (prev) =>
-        prev ? { ...prev, isPinnedByMe: !next } : prev,
+        prev ? { ...prev, isPinnedByMe: !next, isSavedByMe: !next } : prev,
       );
       showToast(t(next ? 'library.pin.pinFailed' : 'library.pin.unpinFailed'), 'error');
     }
   }, [playlist, isPinned, pinPlaylist, unpinPlaylist, queryClient, playlistUuid, showToast, t]);
 
-  const handleToggleFollow = useCallback(async () => {
-    if (!playlist) return;
-    const next = !isFollowing;
+  // Save / unsave someone else's playlist (#8387). Optimistic: the button,
+  // "Saved by N" and the cached row flip at once and roll back if the write is
+  // not taken. With the offline engine on, the write is queued in the outbox
+  // (so it lands later without signal) and unsave runs unsavePlaylist, which
+  // also drops a follow an older app left. The owner's own playlist never
+  // counts in saveCount, so the count only moves here, never on the owner's pin.
+  const savingRef = useRef(false);
+  const handleToggleSave = useCallback(async () => {
+    if (!playlist || savingRef.current) return;
+    savingRef.current = true;
+    const next = !isSaved;
     const delta = next ? 1 : -1;
-    setIsFollowing(next);
-    setFollowerCount((count) => count + delta);
-    // Update the cache before the await so a reseed mid-request mirrors the
-    // optimistic count, and the error path can't double-revert from a stale one.
-    queryClient.setQueryData<Playlist | null>(['playlist', playlistUuid], (prev) =>
-      prev ? { ...prev, isFollowedByMe: next, followerCount: prev.followerCount + delta } : prev,
-    );
-    setFollowLoading(true);
-    try {
-      if (next) await followPlaylist(playlist.uuid);
-      else await unfollowPlaylist(playlist.uuid);
-    } catch (err) {
-      console.error('Failed to toggle follow:', err);
-      reportHandledError(err, { tags: { source: 'playlist', op: 'toggle-follow' } });
-      setIsFollowing(!next);
-      setFollowerCount((count) => count - delta);
+    const apply = (saved: boolean, countDelta: number) => {
+      setIsSaved(saved);
+      setIsPinned(saved);
+      setSaveCount((count) => Math.max(0, count + countDelta));
+      // The cache before the await, so a reseed mid-request mirrors the optimistic value.
       queryClient.setQueryData<Playlist | null>(['playlist', playlistUuid], (prev) =>
-        prev ? { ...prev, isFollowedByMe: !next, followerCount: prev.followerCount - delta } : prev,
+        prev
+          ? {
+              ...prev,
+              isSavedByMe: saved,
+              isPinnedByMe: saved,
+              // Unsave also drops an older app's follow.
+              ...(saved ? {} : { isFollowedByMe: false }),
+              saveCount: Math.max(0, (prev.saveCount ?? 0) + countDelta),
+            }
+          : prev,
       );
-      showToast(t('detail.followFailed'), 'error');
+    };
+    apply(next, delta);
+    try {
+      await sendPlaylistSave(queryClient, viewerId, playlist.uuid, next);
+      track(SHARED_EVENTS.PlaylistSaved, { saved: next, boardType: playlist.boardType });
+    } catch (err) {
+      console.error('Failed to toggle save:', err);
+      reportHandledError(err, { tags: { source: 'playlist', op: 'toggle-save' } });
+      apply(!next, -delta);
+      showToast(t(next ? 'save.saveFailed' : 'save.unsaveFailed'), 'error');
     } finally {
-      setFollowLoading(false);
+      savingRef.current = false;
     }
-  }, [playlist, isFollowing, followPlaylist, unfollowPlaylist, queryClient, playlistUuid, showToast, t]);
+  }, [playlist, isSaved, queryClient, playlistUuid, viewerId, showToast, t]);
+
+  // Signed out, Save asks them to sign in rather than hiding the action.
+  const goToSignIn = useCallback(() => router.push('/auth/login'), [router]);
 
   const handleEditSubmit = useCallback(
     async (values: PlaylistFormValues) => {
@@ -875,7 +895,10 @@ export default function PlaylistDetail() {
 
   // Header controls over the hero. Owners get a pin · edit · delete toolbar that
   // collapses to a single overflow ⋯ menu on scroll (and always on Material,
-  // which asks for the collapsed form). Non-owners keep follow + pin. A public
+  // which asks for the collapsed form): an owner does not "save" their own
+  // playlist, it is already theirs; the pin still decides whether it sits in
+  // their Saved grid. Everyone else gets a labelled Save next to Play (#8387;
+  // Follow is gone from this screen, though older apps still send it). A public
   // playlist adds Share for everyone, signed in or not. Edit mode replaces
   // everything with Done.
   const renderActions = useCallback(
@@ -931,24 +954,16 @@ export default function PlaylistDetail() {
           </>
         );
       }
-      // Signed out there is nothing to follow or pin. Null when private too: no
-      // item, not an empty one.
-      if (!isAuthenticated) return shareButton;
+      // Signed out, a private playlist has nothing to offer (null: no item, not
+      // an empty one); a public one still shows Save, which asks them to sign in.
+      if (!isAuthenticated && !playlist.isPublic) return shareButton;
       return (
         <>
           {shareButton}
-          {isFollowable ? (
-            <FollowIconButton isFollowing={isFollowing} onToggle={handleToggleFollow} disabled={followLoading} />
-          ) : null}
-          <GlassIconButton
-            iconName={isPinned ? 'pin.fill' : 'pin'}
-            iconColor={systemColors.label}
-            onPress={() => {
-              hapticSelection();
-              void handleTogglePin();
-            }}
-            accessibilityLabel={isPinned ? t('library.pin.unpinAriaLabel') : t('library.pin.pinAriaLabel')}
-            fallbackColor={systemColors.fill}
+          <PlaylistSaveButton
+            isSaved={isAuthenticated && isSaved}
+            onToggle={isAuthenticated ? handleToggleSave : goToSignIn}
+            collapsed={collapsed}
           />
         </>
       );
@@ -965,15 +980,12 @@ export default function PlaylistDetail() {
       enterEditMode,
       handleDelete,
       isAuthenticated,
-      isFollowable,
-      isFollowing,
-      handleToggleFollow,
-      followLoading,
+      isSaved,
+      handleToggleSave,
+      goToSignIn,
       canAddClimbs,
       goToClimbs,
       openEditDetails,
-      systemColors,
-      brandColors,
       nativeGlass,
       playlistUuid,
       trackPlaylistShared,
@@ -1002,9 +1014,21 @@ export default function PlaylistDetail() {
       boardType: playlist?.boardType,
       layoutId: playlist?.layoutId,
       showBoardBackdrop: !!playlist?.boardType,
-      followerLabel: playlist?.isPublic ? t('detail.followerCount', { count: followerCount }) : undefined,
+      // "Saved by N climbers", hidden at 0. Counts climbers other than the owner.
+      savedLabel: playlist?.isPublic && saveCount > 0 ? t('save.savedCount', { count: saveCount }) : undefined,
     }),
-    [playlist, unfilteredCount, totalCount, allClimbs.length, followerCount, t],
+    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t],
+  );
+
+  // "by Sam ›" and "More by Sam" for someone else's playlist (#8387).
+  const creator = !isOwner ? (playlist?.creator ?? null) : null;
+  const creatorSlot = useMemo(() => (creator ? <PlaylistCreatorRow creator={creator} /> : null), [creator]);
+  const footerSlot = useMemo(
+    () =>
+      creator && !editMode ? (
+        <PlaylistMoreByShelf creatorId={creator.userId} creatorName={creator.displayName} playlistUuid={playlistUuid} />
+      ) : null,
+    [creator, editMode, playlistUuid],
   );
 
   // Metadata fetch threw (network/server error): react-query leaves `playlist`
@@ -1118,6 +1142,8 @@ export default function PlaylistDetail() {
         filterBar={filterBar}
         filterAction={filterAction}
         scrollResetKey={settledView.key}
+        creatorSlot={creatorSlot}
+        footerSlot={footerSlot}
         headerSlot={
           discussionEntityId && !editMode ? (
             <PlaylistDiscussionRow commentCount={commentCount} onPress={openDiscussion} />
