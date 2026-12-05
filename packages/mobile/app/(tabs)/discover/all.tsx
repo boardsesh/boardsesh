@@ -154,9 +154,14 @@ export default function AllPlaylistsScreen() {
   // The first page failed and nothing is on screen — offer a retry rather than
   // falling through to the "no playlists yet" empty state. A retry flips
   // isLoading back on, so the spinner branch below takes over while it's inflight.
+  // The chips stay: offline, All and Saved decline (saves do not sync) while
+  // Made by you still reads the phone, so this must not be a dead end.
   if (hasError && !isLoading && playlists.length === 0) {
     return (
       <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+        <View style={styles.chipRow}>
+          <CapsuleRow capsules={capsules} />
+        </View>
         <ReadableColumn style={[styles.readableViewport, styles.centered]}>
           <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
           <Text variant="headline" style={styles.stateTitle}>
