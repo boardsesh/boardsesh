@@ -28,6 +28,12 @@ export type BoardTarget = {
   angle: number;
   /** Sets the owner has; climbs needing other sets are excluded. Null = skip. */
   setIds: number[] | null;
+  /**
+   * Keep only climbs set at `angle`, or with no set angle recorded. For boards
+   * that grade a problem for one angle (MoonBoard); a climb climbed at another
+   * angle still has a stats row there, which is not enough. Omitted = off.
+   */
+  setAngleOnly?: boolean;
 };
 
 export type RecommendationQueryParams = {
