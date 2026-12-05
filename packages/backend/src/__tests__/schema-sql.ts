@@ -98,7 +98,7 @@ const partnerReviewSchema = readFileSync(
   'utf8',
 );
 const partnerWebhookFairnessSchema = readFileSync(
-  new URL('../../../db/drizzle/0361_partner_webhook_delivery_fairness.sql', import.meta.url),
+  new URL('../../../db/drizzle/0362_partner_webhook_delivery_fairness.sql', import.meta.url),
   'utf8',
 );
 const partnerInitialHistorySchema = readFileSync(
