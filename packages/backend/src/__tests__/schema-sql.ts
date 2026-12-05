@@ -90,7 +90,7 @@ const partnerSessionTriggersSchema = readFileSync(
 );
 
 const partnerWorkoutRetentionSchema = readFileSync(
-  new URL('../../../db/drizzle/0362_partner_workout_retention.sql', import.meta.url),
+  new URL('../../../db/drizzle/0363_partner_workout_retention.sql', import.meta.url),
   'utf8',
 );
 const partnerNoticeRetentionSchema = readFileSync(
