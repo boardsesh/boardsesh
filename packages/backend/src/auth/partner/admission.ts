@@ -106,6 +106,219 @@ function placeKeys(addressGroup: string | undefined, egressGroup: string | undef
 /** What fairness weighs a request by: the Worker egress's count when there is one, else its group's. */
 const fairnessKey = (places: readonly string[]): string | undefined => places[places.length - 1];
 
+export interface PartnerAppAdmissionLimits {
+  /**
+   * Heavy reads one app may run at once in this process: one fewer than the
+   * `/v1` permits, so an app reaching us from many addresses can never hold
+   * every permit with them and another app always finds one. It grows with
+   * the pool.
+   */
+  readsPerApp: number;
+  /** One climber's connection: running and waiting together. Past that, `503`. */
+  readsPerConnection: number;
+  /** How many of an app's reads may wait for their turn, across its connections. Past that, `503`. */
+  queuePerApp: number;
+  /** How long a read waits for its turn before answering `503`. */
+  queueDeadlineMs: number;
+}
+
+/** Off, observe or enforce: see `services/public-api/limits-mode.ts`. */
+export type PartnerAppAdmissionMode = 'off' | 'observe' | 'enforce';
+
+/** A refusal `observe` would have made: which share, and the counts that decided it. */
+export interface PartnerAppAdmissionObservation {
+  limit: 'heavy_reads_per_app' | 'heavy_reads_per_connection';
+  counts: Record<string, number>;
+}
+
+/**
+ * Per-app turns for the reads whose cost a caller can grow: workout lists and
+ * results, session reads and logbook pages. Keyed by the authenticated app and
+ * connection, so it applies after the bearer lookup, which the address lanes
+ * above bound. Waiting turns are handed out round-robin across the app's
+ * connections, oldest first within each, so one climber's burst on a shared
+ * public client cannot keep every other climber of that app waiting. A
+ * request waiting here holds no `/v1` permit: the router hands its permit back
+ * first and asks for one again once it has its turn.
+ */
+export interface PartnerAppAdmission {
+  /** A turn now, or null when the request would have to wait (or be refused). Never null outside `enforce`. */
+  tryEnter(clientId: string, connectionId: string): PartnerAdmissionPermit | null;
+  /** A turn; null when the connection or the app is past its share, or the deadline passed. */
+  enter(clientId: string, connectionId: string): Promise<PartnerAdmissionPermit | null>;
+}
+
+interface TurnWaiter {
+  connectionId: string;
+  grant: (permit: PartnerAdmissionPermit) => void;
+  deadline: ReturnType<typeof setTimeout>;
+}
+
+interface AppTurns {
+  running: number;
+  waiting: number;
+  /** Running and waiting, per connection. */
+  inFlightByConnection: Map<string, number>;
+  /** Each connection's waiters, oldest first. */
+  queues: Map<string, TurnWaiter[]>;
+  /** Connections with waiters, in the order their next turn comes. */
+  rotation: string[];
+}
+
+const NO_TURN: PartnerAdmissionPermit = { release() {} };
+
+export function createPartnerAppAdmission(
+  limits: PartnerAppAdmissionLimits,
+  {
+    mode = () => 'enforce',
+    observe = () => {},
+  }: {
+    mode?: () => PartnerAppAdmissionMode;
+    /** Told what `observe` would have refused; the caller rate-limits its log. */
+    observe?: (clientId: string, observation: PartnerAppAdmissionObservation) => void;
+  } = {},
+): PartnerAppAdmission {
+  const apps = new Map<string, AppTurns>();
+
+  function turnsOf(clientId: string): AppTurns {
+    let turns = apps.get(clientId);
+    if (!turns) {
+      turns = { running: 0, waiting: 0, inFlightByConnection: new Map(), queues: new Map(), rotation: [] };
+      apps.set(clientId, turns);
+    }
+    return turns;
+  }
+
+  const inFlightOf = (turns: AppTurns, connectionId: string) => turns.inFlightByConnection.get(connectionId) ?? 0;
+
+  function addInFlight(turns: AppTurns, connectionId: string, change: number) {
+    const next = inFlightOf(turns, connectionId) + change;
+    if (next > 0) turns.inFlightByConnection.set(connectionId, next);
+    else turns.inFlightByConnection.delete(connectionId);
+  }
+
+  function forgetIfIdle(clientId: string, turns: AppTurns) {
+    if (turns.running === 0 && turns.waiting === 0 && turns.inFlightByConnection.size === 0) apps.delete(clientId);
+  }
+
+  /** Counts as running from here until released, whatever the mode it started in. */
+  function startTurn(
+    clientId: string,
+    turns: AppTurns,
+    connectionId: string,
+    alreadyInFlight: boolean,
+  ): PartnerAdmissionPermit {
+    turns.running += 1;
+    if (!alreadyInFlight) addInFlight(turns, connectionId, 1);
+    let released = false;
+    return {
+      release() {
+        if (released) return;
+        released = true;
+        turns.running -= 1;
+        addInFlight(turns, connectionId, -1);
+        admitNext(clientId, turns);
+        forgetIfIdle(clientId, turns);
+      },
+    };
+  }
+
+  function admitNext(clientId: string, turns: AppTurns) {
+    while (turns.running < limits.readsPerApp && turns.rotation.length > 0) {
+      const connectionId = turns.rotation.shift() as string;
+      const queue = turns.queues.get(connectionId) ?? [];
+      const waiter = queue.shift();
+      if (queue.length > 0) turns.rotation.push(connectionId);
+      else turns.queues.delete(connectionId);
+      if (!waiter) continue;
+      clearTimeout(waiter.deadline);
+      turns.waiting -= 1;
+      waiter.grant(startTurn(clientId, turns, connectionId, true));
+    }
+  }
+
+  function removeWaiter(turns: AppTurns, waiter: TurnWaiter): boolean {
+    const queue = turns.queues.get(waiter.connectionId);
+    const index = queue?.indexOf(waiter) ?? -1;
+    if (!queue || index === -1) return false;
+    queue.splice(index, 1);
+    if (queue.length === 0) {
+      turns.queues.delete(waiter.connectionId);
+      turns.rotation = turns.rotation.filter((connection) => connection !== waiter.connectionId);
+    }
+    turns.waiting -= 1;
+    addInFlight(turns, waiter.connectionId, -1);
+    return true;
+  }
+
+  /** `observe`: run now, and report what `enforce` would have refused. */
+  function observedTurn(clientId: string, connectionId: string): PartnerAdmissionPermit {
+    const turns = turnsOf(clientId);
+    const connectionInFlight = inFlightOf(turns, connectionId);
+    if (connectionInFlight >= limits.readsPerConnection) {
+      observe(clientId, {
+        limit: 'heavy_reads_per_connection',
+        counts: { inFlight: connectionInFlight + 1, allowed: limits.readsPerConnection },
+      });
+    } else if (turns.running - limits.readsPerApp >= limits.queuePerApp) {
+      observe(clientId, {
+        limit: 'heavy_reads_per_app',
+        counts: { inFlight: turns.running + 1, allowed: limits.readsPerApp + limits.queuePerApp },
+      });
+    }
+    return startTurn(clientId, turns, connectionId, false);
+  }
+
+  function tryEnter(clientId: string, connectionId: string): PartnerAdmissionPermit | null {
+    const currentMode = mode();
+    if (currentMode === 'off') return NO_TURN;
+    if (currentMode === 'observe') return observedTurn(clientId, connectionId);
+    const turns = turnsOf(clientId);
+    // Never ahead of the app's earlier requests, and within the connection's share.
+    if (
+      turns.running >= limits.readsPerApp ||
+      turns.waiting > 0 ||
+      inFlightOf(turns, connectionId) >= limits.readsPerConnection
+    ) {
+      forgetIfIdle(clientId, turns);
+      return null;
+    }
+    return startTurn(clientId, turns, connectionId, false);
+  }
+
+  return {
+    tryEnter,
+    enter(clientId, connectionId) {
+      const immediate = tryEnter(clientId, connectionId);
+      if (immediate) return Promise.resolve(immediate);
+      const turns = turnsOf(clientId);
+      if (inFlightOf(turns, connectionId) >= limits.readsPerConnection || turns.waiting >= limits.queuePerApp) {
+        forgetIfIdle(clientId, turns);
+        return Promise.resolve(null);
+      }
+      return new Promise((resolve) => {
+        const waiter: TurnWaiter = {
+          connectionId,
+          grant: resolve,
+          deadline: setTimeout(() => {
+            if (removeWaiter(turns, waiter)) forgetIfIdle(clientId, turns);
+            resolve(null);
+          }, limits.queueDeadlineMs),
+        };
+        waiter.deadline.unref();
+        turns.waiting += 1;
+        addInFlight(turns, connectionId, 1);
+        const queue = turns.queues.get(connectionId);
+        if (queue) queue.push(waiter);
+        else {
+          turns.queues.set(connectionId, [waiter]);
+          turns.rotation.push(connectionId);
+        }
+      });
+    },
+  };
+}
+
 export function createPartnerAdmissionGate(limits: PartnerAdmissionLimits): PartnerAdmissionGate {
   let running = 0;
   const runningByLane: Record<PartnerAdmissionLane, number> = { token: 0, api: 0, 'api-overflow': 0, authorize: 0 };

@@ -89,6 +89,10 @@ const partnerSessionTriggersSchema = readFileSync(
   'utf8',
 );
 
+const partnerWorkoutRetentionSchema = readFileSync(
+  new URL('../../../db/drizzle/0363_partner_workout_retention.sql', import.meta.url),
+  'utf8',
+);
 const partnerNoticeRetentionSchema = readFileSync(
   new URL('../../../db/drizzle/0326_partner_notice_retention_7811.sql', import.meta.url),
   'utf8',
@@ -2772,6 +2776,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerInitialHistorySchema}
   ${partnerReviewSchema}
   ${partnerNoticeRetentionSchema}
+  ${partnerWorkoutRetentionSchema};
   DROP TABLE IF EXISTS logbook_snapshot_session_chunks;
   DROP TABLE IF EXISTS logbook_session_changes;
   ALTER TABLE board_sessions DROP CONSTRAINT IF EXISTS board_sessions_export_id_unique;

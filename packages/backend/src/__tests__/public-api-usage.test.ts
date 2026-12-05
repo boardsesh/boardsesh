@@ -229,6 +229,7 @@ describe('public API operational usage', () => {
       admission_queue: 1,
       metadata_unavailable: 0,
       metadata_rate_limited: 0,
+      app_share: 0,
     });
     flushPublicApiUsage();
     expect(warning).toHaveBeenCalledTimes(2);
@@ -254,6 +255,19 @@ describe('public API operational usage', () => {
     expect(warning).toHaveBeenLastCalledWith(
       '[public-api-usage] partner requests refused while busy',
       expect.objectContaining({ route_family: 'oauth', metadata_rate_limited: 20, busy_minutes_of_last_10: 0 }),
+    );
+  });
+
+  it('never pages on apps over their own share of heavy reads or body slots, however many', () => {
+    for (let minute = 0; minute < 3; minute += 1) {
+      for (let refusal = 0; refusal < 20; refusal += 1) recordPartnerBusyRefusal('api', 'app_share');
+      flushPublicApiUsage();
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenLastCalledWith(
+      '[public-api-usage] partner requests refused while busy',
+      expect.objectContaining({ route_family: 'api', app_share: 20, busy_minutes_of_last_10: 0 }),
     );
   });
 

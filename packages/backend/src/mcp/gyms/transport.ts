@@ -231,7 +231,7 @@ export function createGymMcpHandler({
         reply(res, 405, { error: 'method_not_allowed' }, { Allow: 'POST, OPTIONS' });
         return true;
       }
-      const body = await readWorkoutBody(req, identity.key);
+      const body = await readWorkoutBody(req, { address: identity.key });
       requestAbort.signal.throwIfAborted();
       selectedTool = toolName(body);
       const headers = new Headers();

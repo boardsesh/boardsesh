@@ -10,6 +10,9 @@
  * - `metadata_unavailable`: 503, no fresh client metadata document and no stored record it may use.
  * - `metadata_rate_limited`: 429, the caller's address already had a metadata fetch in flight, or 30 this
  *   minute. Counted and logged at warn only: anyone can cause it, so it never pages.
+ * - `app_share`: 503 under `PARTNER_API_LIMITS_MODE=enforce`, the app or climber already held its share
+ *   of heavy-read turns or workout body slots. The caller's own limit, so warn only, like the one above.
+ *   Never recorded in `observe`, where nothing is refused.
  */
 export type PartnerBusyReason =
   | 'lock_timeout'
@@ -17,7 +20,8 @@ export type PartnerBusyReason =
   | 'deadlock'
   | 'admission_queue'
   | 'metadata_unavailable'
-  | 'metadata_rate_limited';
+  | 'metadata_rate_limited'
+  | 'app_share';
 export type PartnerRouteFamily = 'oauth' | 'api' | 'mcp';
 export type PartnerBusyCounts = Record<PartnerBusyReason, number>;
 
@@ -42,6 +46,7 @@ export function emptyPartnerBusyCounts(): PartnerBusyCounts {
     admission_queue: 0,
     metadata_unavailable: 0,
     metadata_rate_limited: 0,
+    app_share: 0,
   };
 }
 

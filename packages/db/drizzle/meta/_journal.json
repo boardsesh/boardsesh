@@ -2542,6 +2542,13 @@
       "when": 1796449559318,
       "tag": "0362_playlist_layout_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1796510711814,
+      "tag": "0363_partner_workout_retention",
+      "breakpoints": true
     }
   ]
 }

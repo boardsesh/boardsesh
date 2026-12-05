@@ -678,11 +678,14 @@ keep both entities current. `logbook.changed` remains a hint to follow this
 feed. Apply both entity types and the cursor atomically, and replace both
 collections together after a full import. References may cross pages.
 
-Session workout reads support up to 100,000 of the climber's ticks per
-request. If a page returns `503` asking for a smaller limit, retry the same
-cursor with a smaller `limit`; if `limit=1` still fails, contact support.
-Workout results are never silently truncated. A size refusal is an explicit
-error, not a successful empty page that repeats the same cursor forever.
+Session workout reads support up to 2,000 of the climber's ticks in one
+session's workout, and 20,000 across one request. A real session stays far
+below both: a board queue holds 500 visits. If a page returns `503` asking
+for a smaller limit, retry the same cursor with a smaller `limit`; if
+`limit=1` still fails, contact support. `GET /v1/logbook/sessions/{id}` for a
+session past 2,000 answers the same `503`. Workout results are never silently
+truncated. A size refusal is an explicit error, not a successful empty page
+that repeats the same cursor forever.
 
 Existing tick-only tokens do not gain session access. Ask the climber to
 authorize the extra scope and replace your stored token pair with the new
@@ -758,6 +761,39 @@ Idempotency-Key: 0f4d6a2e-...        (uuid, required)
 | `notes`          | no       | Coach's notes, shown above the blocks. 2000 characters                                  |
 | `preferredBoard` | no       | A hint. `type` is a board type from section 3; `angle` in degrees. The climber can still pick any board |
 | `blocks`         | yes      | 1 to 12 blocks, run in order                                                            |
+
+Boardsesh stores the workout as you sent it, minus unknown fields, with two
+changes to the text a climber reads (`title`, `notes`, and each block's
+`label` and `instructions`):
+
+- Control characters and the bidi embedding, override and isolate controls
+  (U+202A–U+202E, U+2066–U+2069) are removed: they reorder or hide what a
+  reader sees. `notes` and `instructions` keep line breaks and tabs; in
+  `title` and `label` they become a space. Every other character stays,
+  including direction marks (U+200E, U+200F, U+061C) in Hebrew and Arabic
+  text, visible Arabic signs, zero-width joiners and non-joiners, variation
+  selectors, and emoji sequences.
+- The text is normalized to Unicode NFC, so `e` plus a combining accent
+  becomes `é`, unless normalizing would make the text longer than its field
+  allows; then it is stored as sent.
+
+`GET` returns the stored text. References (`externalRef` on the workout and
+on blocks) are never changed. A `title` or `label` made only of removed
+characters answers `422 invalid_block` with that `field`.
+
+A stored workout is at most 48 KB of UTF-8 JSON. A plan with every text field
+at its maximum fits in English (about 17 KB), Chinese or Hindi (about 46 KB)
+with ASCII references; only multi-byte references on top of that can pass it
+inside the 64 KB body. A larger one answers `422 invalid_block` with
+`field: "body"`.
+
+Your app may create 50 workouts for one climber in any 24 hours, and across
+all its climbers 2,000 or 8 per climber it may have connected at once,
+whichever is more. Boardsesh counts against these limits now; the changelog
+will say before it starts refusing past them. Then `POST` answers
+`429 workout_daily_limit` with `Retry-After` (seconds until the oldest counted
+workout is a day old) and `RateLimit-Limit` naming the limit it hit. A replayed
+`Idempotency-Key` returns the original workout and never counts.
 
 ### Blocks
 
@@ -890,6 +926,17 @@ Creating a second workout with an `externalRef` that already exists for this
 climber returns `409` with the existing workout in the body. If the plan changes, cancel the old workout and use a new externalRef for
 the replacement. Cancelling does not release the original externalRef.
 
+### Retention
+
+A workout that stopped without ever running (`cancelled`, `expired`, or
+`revoked` before it started) may lose its text 7 days after it stopped: its
+`notes`, and each block's `label`, `instructions` and `externalRef`. Its id,
+status, title, `externalRef`, schedule and blocks stay, `GET` and the list
+answer for it as before, `DELETE` still answers `204`, and its `externalRef`
+stays taken: a create that reuses it still answers `409` with the workout. A
+workout that started in a session (`started`, `completed`, `auto_closed`, or
+`revoked` after it started) is never changed, so its results stay readable.
+
 ### Reading and cancelling
 
 ```
@@ -918,6 +965,11 @@ When `hasMore` is `true`, request another page with the returned non-null
 `hasMore: false` and `cursor: null`. Pages are ordered by workout id, not by
 creation time; treat the cursor as an opaque continuation value. Each page
 reads a consistent snapshot, rather than freezing the whole list across requests.
+
+A page can hold fewer workouts than `limit` while `hasMore` is `true`: it ends
+early once its results hold 10,000 ticks or took 2 seconds to build. Always
+page on `hasMore`, never on the page being shorter than `limit`. Pages of
+workouts with ordinary sessions keep their full `limit`.
 
 ### Workout status
 
@@ -1047,6 +1099,12 @@ includes:
 - Workout `status: completed` means the Boardsesh session ended, even when an
   exercise is partial. Ending after three rounds returns `3/4` and `partial`.
   Results are recalculated on read after late sync, edits, and deletions.
+- Results hold at most 2,000 of the climber's ticks from the workout's
+  session, far above a real session. A finished workout past that comes
+  without `results` and with `"resultsOmitted": "too_large"`, never with a
+  shortened list, in `GET` and in the list alike, so paging continues past
+  it. Treat an unknown `resultsOmitted` value the same way: finished, results
+  unavailable.
 
 Use the block's `externalRef` to update the planned exercise, and keep the
 individual ticks in your logbook. For example:
@@ -1200,10 +1258,17 @@ your endpoint's failure streak.
 | Starting a full sync             | 2 per minute per connected climber  |
 | Connected climbers (early access) | 25 at once, 20 new in any 24 hours, per app |
 | Logbook page size (`limit`)      | 200 maximum, default 100            |
-| Workout page size (`limit`)      | 100 maximum, default 50             |
+| Workout page size (`limit`)      | 100 maximum, default 50; a page ends early once its results hold 10,000 ticks or took 2 seconds |
 | Unfinished workouts per climber  | 20 per app                          |
+| New workouts (announced, not yet refused) | 50 per climber; per app 2,000 or 8 per climber it may connect, whichever is more; in any 24 hours |
+| Stored workout                   | 48 KB of UTF-8 JSON                 |
+| Ticks in one workout's results or one session's workout | 2,000      |
+| Workout ticks in one logbook page or session read | 20,000             |
+| Text kept after a workout stops without running | 7 days (see Retention) |
 | Blocks per workout               | 12                                  |
 | Request body                     | 64 KB, sent within 5 seconds        |
+| Workout bodies read at once (announced) | 8 per connected climber, 64 per app |
+| Heavy reads at once (announced): workout list and read, session read, logbook page | Per app, one running on each API server; per climber, 3 in flight; up to 64 per app wait 5 seconds |
 
 A limit "per client IP" counts an IPv6 client as its /64. An app on Cloudflare
 Workers counts per Worker zone (the `CF-Worker` header Cloudflare adds), because
@@ -1226,12 +1291,29 @@ A `503` with `Retry-After` from any OAuth or API route means Boardsesh is busy
 or has paused app access for a moment. Wait and retry. It never means the
 climber disconnected, so do not drop their tokens on it. A body larger than
 64 KB answers `413`, and one that takes longer than 5 seconds to arrive answers
-`408`.
+`408`. Retry a `408` with the same `Idempotency-Key`.
 
 Keep at most 8 API requests in flight from one server address (one Worker
 zone on Cloudflare Workers). Up to 8 more are still served, but they wait in a
 slower lane; past 16, or when that lane is full too, the answer is `503` with
 `Retry-After: 2`. Retry after that many seconds.
+
+Announced, not yet applied: Boardsesh counts the limits below now and the
+changelog will say before it starts refusing with them. Design for them today.
+
+- Heavy reads take turns per app: workout lists and reads, session reads and
+  logbook pages. On each API server one runs at a time for your app; the
+  others wait, handed out in turn across your climbers so one climber's burst
+  never holds up the rest. Each climber may have 3 in flight (one running, two
+  waiting), and your app 64 waiting, for at most 5 seconds each. Past that the
+  answer is `503` with `Retry-After: 2`. These reads are bounded, so a turn is
+  short. Eight parallel reads for eight different climbers queue and are all
+  served; requests from other apps never wait behind yours.
+- Workout bodies: 8 in flight per connected climber (a week of workouts sent at
+  once) and 64 per app; past that, `503` with `Retry-After`. A body gets 1
+  second plus 1 second per 16 KiB it carries, never more than 5 seconds; a
+  2 KB workout has a little over a second.
+- The daily workout limits above, answered `429 workout_daily_limit`.
 
 Every response carries `Boardsesh-Request-Id`. Quote it when something looks
 wrong.
@@ -1256,9 +1338,10 @@ indices: `blocks.1.rounds` identifies `rounds` on the second block.
 | `409` | `workout_limit`       | This climber already has 20 unfinished workouts from your app |
 | `410` | `cursor_expired`      | Start a full sync (section 3)                          |
 | `413` | `payload_too_large`   | Body over 64 KB                                        |
-| `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields |
+| `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields, a title or label made only of removed characters, and a stored workout over 48 KB (`field: "body"`) |
 | `422` | `idempotency_mismatch` | The same key was used with a different body within 24 hours |
 | `429` | `rate_limited`        | See limits                                             |
+| `429` | `workout_daily_limit` | Announced: your app created its daily share of workouts for this climber or in all (see limits). Wait for `Retry-After` |
 | `5xx` | `server_error`        | Our fault. Retry with backoff                          |
 
 If your app is suspended or deleted, the token endpoint answers

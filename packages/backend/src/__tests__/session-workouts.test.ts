@@ -295,6 +295,7 @@ async function readRoundResults(sessionId: string) {
     startedAt: null,
     completedAt: endedAt,
     expiresAt: endedAt,
+    scrubbedAt: null,
   };
   return buildWorkoutResults(db as unknown as PartnerDatabase, workout);
 }

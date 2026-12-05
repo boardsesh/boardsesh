@@ -737,11 +737,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -878,11 +880,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -998,11 +1002,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1155,11 +1161,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1312,11 +1320,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1432,11 +1442,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1542,11 +1554,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1664,11 +1678,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "climbCount": {
                 "type": "integer",
@@ -1773,11 +1789,13 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls."
               },
               "instructions": {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 1000,
+                "description": "Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
               },
               "type": {
                 "type": "string",
@@ -2273,7 +2291,8 @@
               "idempotency_mismatch",
               "workout_limit",
               "conflict",
-              "payload_too_large"
+              "payload_too_large",
+              "workout_daily_limit"
             ],
             "description": "Machine-readable code. New codes may be added; branch on the HTTP status first.",
             "example": "invalid_cursor"
@@ -2505,7 +2524,8 @@
               "idempotency_mismatch",
               "workout_limit",
               "conflict",
-              "payload_too_large"
+              "payload_too_large",
+              "workout_daily_limit"
             ],
             "description": "Machine-readable code. New codes may be added; branch on the HTTP status first.",
             "example": "invalid_cursor"
@@ -2570,7 +2590,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "description": "Shown on the workout card. Stored without control characters or bidi embedding, override and isolate controls."
           },
           "scheduledFor": {
             "type": "string",
@@ -2578,7 +2599,8 @@
           },
           "notes": {
             "type": "string",
-            "maxLength": 2000
+            "maxLength": 2000,
+            "description": "Coach's notes. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed."
           },
           "preferredBoard": {
             "type": "object",
@@ -2610,6 +2632,7 @@
           "title",
           "blocks"
         ],
+        "description": "A planned session. Stored as at most 48 KB of UTF-8 JSON after unknown fields are dropped; a larger one answers 422 invalid_block with field \"body\". Display text is stored in Unicode NFC when the normalized text still fits its field.",
         "example": {
           "externalRef": "session_88213",
           "title": "Easy volume",
@@ -2641,7 +2664,8 @@
             ]
           },
           "hasMore": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Keep paging while true. A page can hold fewer workouts than limit and still have more."
           }
         },
         "required": [
@@ -2710,6 +2734,14 @@
           },
           "results": {
             "$ref": "#/components/schemas/WorkoutResults"
+          },
+          "resultsOmitted": {
+            "type": "string",
+            "x-extensible-enum": [
+              "too_large"
+            ],
+            "description": "Present instead of results when the workout finished but they cannot be served. too_large: its session holds more than 2,000 of the climber's ticks. New values may be added.",
+            "example": "too_large"
           }
         },
         "required": [
@@ -4205,7 +4237,7 @@
       "get": {
         "operationId": "getLogbookSession",
         "summary": "Read a completed session and the climber’s workout",
-        "description": "Uses the opaque session export id. Requires both logbook:read and sessions:read. Active sessions, permanent gym sessions and sessions the climber neither created nor durably joined are not available.",
+        "description": "Uses the opaque session export id. Requires both logbook:read and sessions:read. Active sessions, permanent gym sessions and sessions the climber neither created nor durably joined are not available. A session whose workout holds more than 2,000 ticks answers 503 with a message naming the limit; contact Boardsesh support.",
         "security": [
           {
             "boardseshOAuth": [
@@ -4513,6 +4545,7 @@
       "post": {
         "operationId": "createWorkout",
         "summary": "Plan a workout",
+        "description": "Your app may create 50 workouts for one climber in any 24 hours, and across all its climbers 2,000 or 8 per climber its connection cap allows, whichever is more. Past either, Boardsesh may answer 429 workout_daily_limit. A replayed Idempotency-Key does not count.",
         "security": [
           {
             "boardseshOAuth": [
@@ -4851,7 +4884,7 @@
             }
           },
           "422": {
-            "description": "Invalid block or idempotency mismatch.",
+            "description": "Invalid block or idempotency mismatch. A spec over 48 KB as stored names field \"body\".",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {
@@ -4895,7 +4928,7 @@
             }
           },
           "429": {
-            "description": "`rate_limited`: over the limit. Wait for `Retry-After`.",
+            "description": "`rate_limited`: over a request limit. `workout_daily_limit`: over a 24-hour workout limit. Wait for `Retry-After`.",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {
@@ -5003,6 +5036,7 @@
       "get": {
         "operationId": "listWorkouts",
         "summary": "Read your workouts",
+        "description": "Results hold at most 2,000 ticks; a finished workout with more is served without results and with resultsOmitted: too_large. A page that includes many results can end before limit with hasMore true.",
         "security": [
           {
             "boardseshOAuth": [
@@ -5026,9 +5060,12 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 50
+              "default": 50,
+              "description": "Most workouts per page, 1 to 100. A page with many finished workouts can hold fewer; keep paging while hasMore is true.",
+              "example": 50
             },
             "required": false,
+            "description": "Most workouts per page, 1 to 100. A page with many finished workouts can hold fewer; keep paging while hasMore is true.",
             "name": "limit",
             "in": "query"
           },
@@ -5352,7 +5389,7 @@
             }
           },
           "422": {
-            "description": "Invalid block or idempotency mismatch.",
+            "description": "Invalid block or idempotency mismatch. A spec over 48 KB as stored names field \"body\".",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {
@@ -5506,6 +5543,7 @@
       "get": {
         "operationId": "getWorkout",
         "summary": "Read a workout and its results",
+        "description": "Results hold at most 2,000 ticks; a finished workout with more is served without results and with resultsOmitted: too_large. A workout that stopped without running (cancelled, expired, or revoked before it started) keeps its id, status, externalRef and blocks, but Boardsesh may remove its notes and each block's label, instructions and externalRef 7 days after it stopped.",
         "security": [
           {
             "boardseshOAuth": [
@@ -5834,7 +5872,7 @@
             }
           },
           "422": {
-            "description": "Invalid block or idempotency mismatch.",
+            "description": "Invalid block or idempotency mismatch. A spec over 48 KB as stored names field \"body\".",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {
@@ -6307,7 +6345,7 @@
             }
           },
           "422": {
-            "description": "Invalid block or idempotency mismatch.",
+            "description": "Invalid block or idempotency mismatch. A spec over 48 KB as stored names field \"body\".",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {

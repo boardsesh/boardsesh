@@ -1,26 +1,34 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, count, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lte, min, sql } from 'drizzle-orm';
 import {
   CreateWorkoutSchema,
   WorkoutCreatedSchema,
   WorkoutResponseSchema,
   WorkoutStatusSchema,
   WorkoutPlanSchema,
+  WORKOUT_SPEC_MAX_BYTES,
+  WORKOUTS_PER_APP_PER_DAY,
+  WORKOUTS_PER_CLIMBER_PER_DAY,
+  WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
+  cleanWorkoutSpecText,
   workoutBlockSupport,
+  workoutSpecBytes,
   type CreateWorkout,
   type WorkoutCreated,
   type WorkoutResponse,
   type WorkoutPlan,
+  type WorkoutResults,
 } from '@boardsesh/public-api';
 import { appWorkouts, appWorkoutRequests, boardSessions, boardSessionParticipants } from '@boardsesh/db/schema';
-import { oauthClient } from '@boardsesh/db/schema/auth';
+import { oauthAppPolicy, oauthClient } from '@boardsesh/db/schema/auth';
+import { observePartnerLimit, readPartnerApiLimitsMode, type PartnerApiLimitName } from './limits-mode';
 import { findPartnerApiPrincipal, type PartnerApiPrincipal } from '../../auth/partner/bearer';
 import { PARTNER_RESOURCE } from '../../auth/partner/configuration';
 import { lockPartnerConnection } from '../../auth/partner/locks';
 import { ensurePartnerSubject } from '../../auth/partner/api-access';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { runInPartnerTransaction } from '../../auth/partner/transaction';
-import { buildWorkoutResults } from './workout-results';
+import { buildWorkoutResults, WorkoutResultsTooLarge } from './workout-results';
 
 export type AppWorkoutRow = typeof appWorkouts.$inferSelect;
 export const UNFINISHED_WORKOUT_STATUSES = ['created', 'opened', 'started'];
@@ -46,13 +54,127 @@ export class AppWorkoutError extends Error {
       | 'workout_limit'
       | 'invalid_block'
       | 'idempotency_mismatch'
-      | 'insufficient_scope',
+      | 'insufficient_scope'
+      | 'workout_daily_limit',
     message: string,
     readonly existing?: WorkoutCreated,
     readonly field?: string,
     readonly reason?: string,
   ) {
     super(message);
+  }
+}
+
+/** `429 workout_daily_limit`: the app created its share of workouts in the last 24 hours. */
+export class AppWorkoutDailyLimit extends AppWorkoutError {
+  constructor(
+    readonly limit: number,
+    readonly retryAfterSeconds: number,
+    message: string,
+  ) {
+    super(429, 'workout_daily_limit', message);
+  }
+}
+
+/** Seconds until the oldest counted creation leaves the 24-hour window, at least one. */
+function secondsUntilWindowFrees(oldestCreatedAt: Date | null, now: Date): number {
+  const freesAt = (oldestCreatedAt?.getTime() ?? now.getTime()) + DAY_MS;
+  return Math.max(1, Math.ceil((freesAt - now.getTime()) / 1000));
+}
+
+/**
+ * The spec as Boardsesh stores it: display text without control or invisible
+ * formatting characters, in NFC, checked again (a title of only those
+ * characters is empty) and within {@link WORKOUT_SPEC_MAX_BYTES}.
+ */
+export function storedWorkoutSpec(spec: CreateWorkout): CreateWorkout {
+  const cleaned = CreateWorkoutSchema.safeParse(cleanWorkoutSpecText(spec));
+  if (!cleaned.success) {
+    const [issue] = cleaned.error.issues;
+    throw new AppWorkoutError(422, 'invalid_block', issue.message, undefined, issue.path.join('.') || 'body');
+  }
+  if (workoutSpecBytes(cleaned.data) > WORKOUT_SPEC_MAX_BYTES)
+    throw new AppWorkoutError(
+      422,
+      'invalid_block',
+      `A workout must be at most ${WORKOUT_SPEC_MAX_BYTES / 1024} KB as stored (UTF-8 JSON). Shorten its notes or instructions.`,
+      undefined,
+      'body',
+    );
+  return cleaned.data;
+}
+
+/**
+ * The app's 24-hour creation limit: the floor, or 8 per climber it may have
+ * connected at once (`oauth_app_policy.max_active_connections`), whichever is
+ * higher, so an app whose connection cap was raised is never held to the floor.
+ */
+export async function appWorkoutsPerDay(transaction: PartnerDatabase, clientId: string): Promise<number> {
+  const [policy] = await transaction
+    .select({ maxActiveConnections: oauthAppPolicy.maxActiveConnections })
+    .from(oauthAppPolicy)
+    .where(eq(oauthAppPolicy.clientId, clientId));
+  return Math.max(WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY * (policy?.maxActiveConnections ?? 0));
+}
+
+/**
+ * Counted under the connection lock, so one climber's creations are exact.
+ * The app-wide count uses the 24-hour idempotency receipts: one per creation,
+ * indexed by app, and pruned once a day old, so the read stays as small as the
+ * limit. Creations racing on different climbers can pass it by a few. Applied
+ * as `PARTNER_API_LIMITS_MODE` says: counted and logged in `observe`.
+ */
+async function enforceDailyWorkoutLimits(
+  transaction: PartnerDatabase,
+  principal: PartnerApiPrincipal,
+  now: Date,
+): Promise<void> {
+  const limitsMode = readPartnerApiLimitsMode();
+  if (limitsMode === 'off') return;
+  const refuse = (refusal: AppWorkoutDailyLimit, name: PartnerApiLimitName, created: number) => {
+    if (limitsMode === 'enforce') throw refusal;
+    observePartnerLimit(principal.clientId, name, { created, allowed: refusal.limit });
+  };
+  const [climberDay] = await transaction
+    .select({ total: count(), oldest: min(appWorkouts.createdAt) })
+    .from(appWorkouts)
+    .where(
+      and(
+        eq(appWorkouts.clientId, principal.clientId),
+        eq(appWorkouts.userId, principal.userId),
+        gt(appWorkouts.createdAt, new Date(now.getTime() - DAY_MS)),
+      ),
+    );
+  const createdForClimber = climberDay?.total ?? 0;
+  if (createdForClimber >= WORKOUTS_PER_CLIMBER_PER_DAY)
+    refuse(
+      new AppWorkoutDailyLimit(
+        WORKOUTS_PER_CLIMBER_PER_DAY,
+        secondsUntilWindowFrees(climberDay?.oldest ?? null, now),
+        `This app already created ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for this climber in the last 24 hours.`,
+      ),
+      'workouts_per_climber_per_day',
+      createdForClimber,
+    );
+  const [appDay] = await transaction
+    .select({ total: count(), firstExpiry: min(appWorkoutRequests.expiresAt) })
+    .from(appWorkoutRequests)
+    .where(and(eq(appWorkoutRequests.clientId, principal.clientId), gt(appWorkoutRequests.expiresAt, now)));
+  const createdForApp = appDay?.total ?? 0;
+  // The floor needs no policy read; only an app at or past it reads its cap.
+  if (createdForApp < WORKOUTS_PER_APP_PER_DAY) return;
+  const appLimit = await appWorkoutsPerDay(transaction, principal.clientId);
+  if (createdForApp >= appLimit) {
+    const firstExpiry = appDay?.firstExpiry ?? null;
+    refuse(
+      new AppWorkoutDailyLimit(
+        appLimit,
+        secondsUntilWindowFrees(firstExpiry ? new Date(firstExpiry.getTime() - DAY_MS) : null, now),
+        `This app already created ${appLimit.toLocaleString('en-US')} workouts in the last 24 hours.`,
+      ),
+      'workouts_per_app_per_day',
+      createdForApp,
+    );
   }
 }
 
@@ -149,6 +271,8 @@ export async function createPartnerWorkout(
         throw new AppWorkoutError(422, 'idempotency_mismatch', 'This Idempotency-Key was used with another body.');
       return WorkoutCreatedSchema.parse(previous.response);
     }
+    // After the replay, so a key answered before a stricter rule still replays.
+    const storedSpec = storedWorkoutSpec(spec);
     const [duplicate] = await transaction
       .select()
       .from(appWorkouts)
@@ -189,6 +313,7 @@ export async function createPartnerWorkout(
       );
     if ((unfinished?.total ?? 0) >= 20)
       throw new AppWorkoutError(409, 'workout_limit', 'This climber already has 20 unfinished workouts from this app.');
+    await enforceDailyWorkoutLimits(transaction, principal, now);
     const [created] = await transaction
       .insert(appWorkouts)
       .values({
@@ -197,10 +322,12 @@ export async function createPartnerWorkout(
         userId: principal.userId,
         connectionId: principal.connectionId,
         connectionGeneration: principal.connectionGeneration,
-        externalRef: spec.externalRef,
-        title: spec.title,
-        spec,
-        expiresAt: workoutExpiresAt(spec, now),
+        externalRef: storedSpec.externalRef,
+        title: storedSpec.title,
+        spec: storedSpec,
+        // The same clock as the 24-hour limits above.
+        createdAt: now,
+        expiresAt: workoutExpiresAt(storedSpec, now),
       })
       .returning();
     const response = presentCreatedWorkout(created);
@@ -228,12 +355,23 @@ export async function createPartnerWorkout(
   });
 }
 
+/** Finished workouts carry results, or say why not: a list page never stalls on one it cannot serve. */
+async function readResults(
+  transaction: PartnerDatabase,
+  workout: AppWorkoutRow,
+): Promise<{ results?: WorkoutResults; resultsOmitted?: 'too_large' }> {
+  if (workout.status !== 'completed' && workout.status !== 'auto_closed') return {};
+  try {
+    const results = await buildWorkoutResults(transaction, workout);
+    return results ? { results } : {};
+  } catch (error) {
+    if (error instanceof WorkoutResultsTooLarge) return { resultsOmitted: 'too_large' };
+    throw error;
+  }
+}
+
 async function presentWorkout(transaction: PartnerDatabase, workout: AppWorkoutRow): Promise<WorkoutResponse> {
   const spec = CreateWorkoutSchema.parse(workout.spec);
-  const results =
-    workout.status === 'completed' || workout.status === 'auto_closed'
-      ? await buildWorkoutResults(transaction, workout)
-      : undefined;
   return WorkoutResponseSchema.parse({
     ...presentCreatedWorkout(workout),
     title: workout.title,
@@ -241,7 +379,7 @@ async function presentWorkout(transaction: PartnerDatabase, workout: AppWorkoutR
     notes: spec.notes ?? null,
     spec,
     openedByMismatch: workout.openedByMismatch,
-    ...(results ? { results } : {}),
+    ...(await readResults(transaction, workout)),
   });
 }
 
@@ -267,6 +405,15 @@ export async function readPartnerWorkout(
     return presentWorkout(transaction, await refreshExpiry(transaction, workout, new Date()));
   });
 }
+
+/**
+ * A list page stops adding workouts once its results hold this many ticks.
+ * A page of 50 finished workouts at a busy session's 100 ticks each stays
+ * under it, so honest pages keep their full `limit`.
+ */
+export const WORKOUT_LIST_PAGE_RESULT_TICKS = 10_000;
+/** A list page stops adding workouts after building results for this long. */
+export const WORKOUT_LIST_PAGE_RESULT_MS = 2_000;
 
 export async function listPartnerWorkouts(
   database: PartnerDatabase,
@@ -308,12 +455,22 @@ export async function listPartnerWorkouts(
         .limit(query.limit + 1);
       const page = rows.slice(0, query.limit);
       const workouts: WorkoutResponse[] = [];
-      for (const row of page) workouts.push(await presentWorkout(transaction, row));
-      return {
-        workouts,
-        cursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
-        hasMore: rows.length > query.limit,
-      };
+      const buildStartedAt = Date.now();
+      let resultTicks = 0;
+      for (const row of page) {
+        // Ends the page early, never empty, once its results are large or slow,
+        // so one request holds a `/v1` permit for a bounded time.
+        if (
+          workouts.length > 0 &&
+          (resultTicks >= WORKOUT_LIST_PAGE_RESULT_TICKS || Date.now() - buildStartedAt >= WORKOUT_LIST_PAGE_RESULT_MS)
+        )
+          break;
+        const presented = await presentWorkout(transaction, row);
+        workouts.push(presented);
+        resultTicks += presented.results?.ticks.length ?? 0;
+      }
+      const hasMore = workouts.length < page.length || rows.length > query.limit;
+      return { workouts, cursor: hasMore ? (workouts.at(-1)?.id ?? null) : null, hasMore };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
@@ -348,7 +505,11 @@ export async function cancelPartnerWorkout(
     const current = await refreshExpiry(transaction, workout, new Date());
     if (current.status !== 'created' && current.status !== 'opened')
       throw new AppWorkoutError(409, 'conflict', 'Only an unstarted workout can be cancelled.');
-    await transaction.update(appWorkouts).set({ status: 'cancelled' }).where(eq(appWorkouts.id, id));
+    // `completed_at` is when an unstarted workout stopped; retention counts from it.
+    await transaction
+      .update(appWorkouts)
+      .set({ status: 'cancelled', completedAt: new Date() })
+      .where(eq(appWorkouts.id, id));
   });
 }
 

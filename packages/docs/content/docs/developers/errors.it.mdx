@@ -5,6 +5,7 @@ description: "Riconosci quando rinnovare, ricostruire il diario, aspettare o ric
 
 
 import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,7 +21,7 @@ Riprova 429 e 5xx rispettando Retry-After con attese esponenziali limitate. Un e
 
 ## Leggi le intestazioni di risposta [#limits]
 
-L’API ammette {new Intl.NumberFormat('it').format(API_PER_CLIMBER)} richieste al minuto per app/account e {new Intl.NumberFormat('it').format(API_PER_APP)} per app. Rinnovo: {new Intl.NumberFormat('it').format(REFRESH_PER_CLIMBER)} al minuto per connessione. Scambio e revoca: {new Intl.NumberFormat('it').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} al minuto per app/IP. Ogni nuova app ammette {new Intl.NumberFormat('it').format(EARLY_ACCESS_LIVE_CLIMBERS)} persone collegate e {new Intl.NumberFormat('it').format(EARLY_ACCESS_NEW_PER_DAY)} nuove connessioni in 24 ore. Un amministratore può modificare questi limiti.
+L’API ammette {new Intl.NumberFormat('it').format(API_PER_CLIMBER)} richieste al minuto per app/account e {new Intl.NumberFormat('it').format(API_PER_APP)} per app. Rinnovo: {new Intl.NumberFormat('it').format(REFRESH_PER_CLIMBER)} al minuto per connessione. Scambio e revoca: {new Intl.NumberFormat('it').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} al minuto per app/IP. Ogni nuova app ammette {new Intl.NumberFormat('it').format(EARLY_ACCESS_LIVE_CLIMBERS)} persone collegate e {new Intl.NumberFormat('it').format(EARLY_ACCESS_NEW_PER_DAY)} nuove connessioni in 24 ore. Un amministratore può modificare questi limiti. Allenamenti: ogni app può crearne {WORKOUTS_PER_CLIMBER_PER_DAY} per persona e {new Intl.NumberFormat('it').format(WORKOUTS_PER_APP_PER_DAY)} o più in totale in 24 ore. Boardsesh li conta già e lo annuncerà nel registro delle modifiche prima di rispondere 429 workout_daily_limit oltre questi limiti. Un allenamento salvato occupa al massimo {WORKOUT_SPEC_MAX_BYTES / 1024} KB e i suoi risultati al massimo {new Intl.NumberFormat('it').format(WORKOUT_RESULT_MAX_TICKS)} tick; oltre, un allenamento concluso arriva con resultsOmitted al posto di results.
 
 RateLimit-Limit, RateLimit-Remaining e RateLimit-Reset descrivono il limite più stretto. Retry-After indica l’attesa in secondi. Boardsesh-Request-Id identifica la richiesta per l’assistenza. Non inviare mai token, codici o segreti all’assistenza.
 
