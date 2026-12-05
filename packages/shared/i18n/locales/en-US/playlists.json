@@ -391,7 +391,7 @@
       "title": "Make it public to share the link",
       "confirm": "Make public and share",
       "cancel": "Cancel",
-      "privateAccount": "Your account is private. This playlist and your name will be public to anyone with the link.",
+      "privateAccount": "Your account is private. This playlist and your name will be public, and it can show in Discover.",
       "failed": "Couldn't make it public. Try again."
     },
     "nudge": {

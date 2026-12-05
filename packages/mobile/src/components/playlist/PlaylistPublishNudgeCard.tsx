@@ -17,6 +17,7 @@ import {
   type PublishNudgePlaylist,
 } from '../../lib/playlists/playlist-publish-nudge';
 import { useMakePlaylistPublic } from '../../lib/playlists/use-make-playlist-public';
+import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
 
 export type PlaylistPublishNudgeCardProps = {
   /** Null while the playlist loads. */
@@ -37,6 +38,9 @@ export type PlaylistPublishNudgeCardProps = {
  */
 export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = false }: PlaylistPublishNudgeCardProps) {
   const makePublic = useMakePlaylistPublic(isOwner ? playlist : null);
+  // Making it public needs the server, so the one-time ask waits for a
+  // connection rather than spending itself on a card that can only fail.
+  const effectiveOffline = useConnectivityField(selectEffectiveOffline);
 
   const uuid = playlist?.uuid ?? null;
   const boardType = playlist?.boardType ?? '';
@@ -50,12 +54,12 @@ export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = f
   const [answered, setAnswered] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!eligible || hidden || shownFor !== null || !uuid || !userId) return;
+    if (!eligible || hidden || effectiveOffline || shownFor !== null || !uuid || !userId) return;
     if (!canOfferPublishNudge(readPublishNudgeAccount(userId), uuid)) return;
     markPublishNudgeShown(userId, uuid);
     trackPublishNudgeShown(boardType, climbCount);
     setShownFor(uuid);
-  }, [eligible, hidden, shownFor, uuid, userId, boardType, climbCount]);
+  }, [eligible, hidden, effectiveOffline, shownFor, uuid, userId, boardType, climbCount]);
 
   const onMakePublic = useCallback(async () => {
     setBusy(true);

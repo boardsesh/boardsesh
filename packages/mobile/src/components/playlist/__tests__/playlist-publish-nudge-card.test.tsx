@@ -13,6 +13,7 @@ type Children = { children?: ReactNode };
 const mockStorage = vi.hoisted(() => new Map<string, string>());
 const trackMock = vi.hoisted(() => vi.fn());
 const makePublic = vi.hoisted(() => ({ fn: vi.fn(), playlist: undefined as unknown }));
+const connectivity = vi.hoisted(() => ({ offline: false }));
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
@@ -53,6 +54,10 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16 } }));
 vi.mock('../../../lib/analytics', () => ({ track: trackMock }));
+vi.mock('../../../lib/connectivity/use-connectivity', () => ({
+  selectEffectiveOffline: () => connectivity.offline,
+  useConnectivityField: () => connectivity.offline,
+}));
 vi.mock('../../../lib/playlists/use-make-playlist-public', () => ({
   useMakePlaylistPublic: (playlist: unknown) => {
     makePublic.playlist = playlist;
@@ -78,6 +83,7 @@ beforeEach(() => {
   resetAllSettings();
   trackMock.mockClear();
   makePublic.fn.mockReset();
+  connectivity.offline = false;
   makePublic.fn.mockResolvedValue(true);
 });
 afterEach(cleanup);
@@ -106,6 +112,21 @@ describe('who is asked', () => {
     expect(container.innerHTML).toBe('');
     expect(trackMock).not.toHaveBeenCalled();
     expect(mockStorage.has('playlistPublishNudgeV1')).toBe(false);
+  });
+});
+
+describe('offline', () => {
+  it('waits for a connection instead of spending the one-time ask on a card that can only fail', async () => {
+    connectivity.offline = true;
+    const view = renderCard();
+    await act(async () => {});
+    expect(view.container.innerHTML).toBe('');
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(mockStorage.has('playlistPublishNudgeV1')).toBe(false);
+
+    connectivity.offline = false;
+    view.rerender(<PlaylistPublishNudgeCard playlist={playlist()} isOwner userId="u-1" />);
+    expect(await screen.findByText(TITLE)).toBeTruthy();
   });
 });
 

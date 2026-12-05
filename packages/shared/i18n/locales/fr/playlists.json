@@ -391,7 +391,7 @@
       "title": "Rends-la publique pour partager le lien",
       "confirm": "Rendre publique et partager",
       "cancel": "Annuler",
-      "privateAccount": "Ton compte est privé. Cette playlist et ton nom seront visibles par toute personne qui a le lien.",
+      "privateAccount": "Ton compte est privé. Cette playlist et ton nom seront publics, et elle peut apparaître dans Découvrir.",
       "failed": "Impossible de la rendre publique. Réessaie."
     },
     "nudge": {

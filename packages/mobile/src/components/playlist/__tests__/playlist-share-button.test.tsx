@@ -18,6 +18,7 @@ const ctrl = vi.hoisted(() => ({
   confirmAnswer: true,
   confirm: vi.fn(),
   setAudience: vi.fn(),
+  refetchSettings: vi.fn(),
   updatePlaylist: vi.fn(),
   shareLink: vi.fn(),
   prewarm: vi.fn(),
@@ -64,7 +65,7 @@ vi.mock('../../../lib/share-prewarm', () => ({
   buildPlaylistOgImageUrl: (uuid: string) => `https://ws.boardsesh.com/og/playlist?uuid=${uuid}`,
 }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
-  usePrivacySettings: () => ({ data: ctrl.settings }),
+  usePrivacySettings: () => ({ data: ctrl.settings, refetch: ctrl.refetchSettings }),
   useSetContentAudience: () => ({ mutateAsync: ctrl.setAudience }),
 }));
 vi.mock('@boardsesh/playlists-react', () => ({
@@ -116,6 +117,7 @@ beforeEach(() => {
   ctrl.shareLink.mockResolvedValue('shared');
   ctrl.prewarm.mockResolvedValue(undefined);
   ctrl.setAudience.mockResolvedValue(true);
+  ctrl.refetchSettings.mockResolvedValue({ data: undefined });
 });
 afterEach(cleanup);
 
@@ -178,7 +180,7 @@ describe("the owner's private playlist", () => {
     expect(ctrl.confirm).toHaveBeenCalledTimes(1);
     expect(ctrl.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Your account is private. This playlist and your name will be public to anyone with the link.',
+        message: 'Your account is private. This playlist and your name will be public, and it can show in Discover.',
       }),
     );
   });
@@ -196,14 +198,43 @@ describe("the owner's private playlist", () => {
     expect(queryClient.getQueryData<Playlist>(['playlist', 'p-1'])?.isPublic).toBe(false);
   });
 
-  it("uses the edit sheet's public switch while the privacy controls are off", async () => {
+  it("uses the edit sheet's public switch while the privacy controls are off, with the explicit public choice", async () => {
     ctrl.settings = { enabled: false, isPrivate: false, privacyRevision: 7 };
     ctrl.updatePlaylist.mockResolvedValue(makePlaylist({ isPublic: true }));
     const { tap } = renderButton(makePlaylist(), true);
     tap();
     await waitFor(() => expect(ctrl.shareLink).toHaveBeenCalled());
-    expect(ctrl.updatePlaylist).toHaveBeenCalledWith({ playlistId: 'p-1', isPublic: true });
+    // A bare isPublic leaves a private account's playlist followers-only, and
+    // the shared link would not open for anyone else.
+    expect(ctrl.updatePlaylist).toHaveBeenCalledWith({
+      playlistId: 'p-1',
+      isPublic: true,
+      privacy: { audience: 'public', privacyRevision: 7 },
+    });
     expect(ctrl.setAudience).not.toHaveBeenCalled();
+  });
+
+  it('reads unreadable settings again on the tap, and warns the private account they name', async () => {
+    ctrl.settings = undefined;
+    ctrl.refetchSettings.mockResolvedValue({ data: { enabled: true, isPrivate: true, privacyRevision: 9 } });
+    const { tap } = renderButton(makePlaylist(), true);
+    tap();
+    await waitFor(() => expect(ctrl.shareLink).toHaveBeenCalled());
+    expect(ctrl.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('Your account is private.') }),
+    );
+    expect(ctrl.setAudience).toHaveBeenCalledWith(expect.objectContaining({ audience: 'public', privacyRevision: 9 }));
+  });
+
+  it('writes nothing and opens nothing while the settings cannot be read', async () => {
+    ctrl.settings = undefined;
+    const { tap } = renderButton(makePlaylist(), true);
+    tap();
+    await waitFor(() => expect(ctrl.showToast).toHaveBeenCalledWith("Couldn't make it public. Try again.", 'error'));
+    expect(ctrl.confirm).not.toHaveBeenCalled();
+    expect(ctrl.setAudience).not.toHaveBeenCalled();
+    expect(ctrl.updatePlaylist).not.toHaveBeenCalled();
+    expect(ctrl.shareLink).not.toHaveBeenCalled();
   });
 
   it('says so and opens nothing when the write fails', async () => {

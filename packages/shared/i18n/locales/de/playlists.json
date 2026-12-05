@@ -391,7 +391,7 @@
       "title": "Mach sie öffentlich, um den Link zu teilen",
       "confirm": "Öffentlich machen und teilen",
       "cancel": "Abbrechen",
-      "privateAccount": "Dein Konto ist privat. Diese Playlist und dein Name sind dann für alle mit dem Link sichtbar.",
+      "privateAccount": "Dein Konto ist privat. Diese Playlist und dein Name werden öffentlich, und sie kann unter Entdecken erscheinen.",
       "failed": "Die Playlist ließ sich nicht öffentlich machen. Versuch es noch mal."
     },
     "nudge": {

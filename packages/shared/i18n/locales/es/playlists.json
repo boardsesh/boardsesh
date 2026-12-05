@@ -391,7 +391,7 @@
       "title": "Hazla pública para compartir el enlace",
       "confirm": "Hacer pública y compartir",
       "cancel": "Cancelar",
-      "privateAccount": "Tu cuenta es privada. Esta playlist y tu nombre serán públicos para cualquiera con el enlace.",
+      "privateAccount": "Tu cuenta es privada. Esta playlist y tu nombre serán públicos, y puede aparecer en Descubre.",
       "failed": "No se pudo hacer pública. Inténtalo de nuevo."
     },
     "nudge": {
