@@ -1,3 +1,5 @@
-Neu in 2.8.1
+Neu in 2.8.2
 
-Die Symbole in den Tabs und bei den Boulder-Aktionen erscheinen sofort, auch wenn du Boardsesh offline öffnest.
+- Finde Boards und Kletterhallen in der Nähe mit deinem ungefähren Standort.
+- Stelle die LED-Anzahl deiner Spraywall am richtigen WLED-Ausgang ein. Die Einrichtung bleibt in der Beta.
+- Ein Absturz beim Start auf dem zugeklappten iPhone Duo wurde behoben.

@@ -1,3 +1,4 @@
-New in 2.8.1
+New in 2.8.2
 
-Tab and climb-action icons appear immediately, even when you open Boardsesh offline.
+- Find nearby boards and gyms using approximate location.
+- Set your Spraywall's LED count on the correct WLED output in the setup beta.

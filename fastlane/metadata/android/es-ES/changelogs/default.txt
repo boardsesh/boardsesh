@@ -1,3 +1,4 @@
-Novedades de la versión 2.8.1
+Novedades de la versión 2.8.2
 
-Los iconos de las pestañas y de las acciones de los bloques aparecen al instante, incluso al abrir Boardsesh sin conexión.
+- Encuentra plafones y rocódromos cercanos con tu ubicación aproximada.
+- Ajusta el número de LED de tu Spraywall en la salida WLED correcta con la configuración beta.

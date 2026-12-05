@@ -1,3 +1,4 @@
-Novità della versione 2.8.1
+Novità della versione 2.8.2
 
-Le icone delle schede e delle azioni sui blocchi appaiono subito, anche quando apri Boardsesh senza connessione.
+- Trova pannelli e palestre vicini con la tua posizione approssimativa.
+- Imposta il numero di LED della tua Spraywall sull'uscita WLED corretta con la configurazione beta.
