@@ -29,6 +29,8 @@ export const OFFLINE_WRITE_OPERATIONS = {
   unfollowPlaylist: ['playlist_follows', 'delete'],
   pinPlaylist: ['user_playlist_pins', 'create'],
   unpinPlaylist: ['user_playlist_pins', 'delete'],
+  savePlaylist: ['user_playlist_pins', 'create'],
+  unsavePlaylist: ['user_playlist_pins', 'delete'],
   recordSessionWorkout: ['session_workouts', 'create'],
 } as const;
 
@@ -69,6 +71,8 @@ export function offlineWriteBindingHash(operation: OfflineWriteOperation, args: 
     unfollowPlaylist: ['playlistUuid'],
     pinPlaylist: ['playlistUuid'],
     unpinPlaylist: ['playlistUuid'],
+    savePlaylist: ['playlistUuid'],
+    unsavePlaylist: ['playlistUuid'],
     recordSessionWorkout: ['sessionId', 'revision'],
   };
   const target = Object.fromEntries(fields[operation].map((field) => [field, args[field] ?? input[field] ?? null]));

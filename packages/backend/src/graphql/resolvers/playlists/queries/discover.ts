@@ -6,6 +6,7 @@ import { validateInput } from '../../shared/helpers';
 import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '../../../../validation/schemas';
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
+import { playlistSaveCountSql } from '../helpers/saves-and-creators';
 import { contentVisibilityCondition } from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
@@ -233,13 +234,9 @@ export const discoverPlaylists = async (
   }
   const havingClause = havingParts.length > 0 ? and(...havingParts) : undefined;
 
-  // How many DISTINCT climbers kept this playlist. Both tables carry a unique
-  // (user, playlist) constraint, so a plain count IS a distinct-user count, and
-  // both are indexed on the playlist column.
-  const engagement = sql`(
-    (SELECT count(*) FROM ${dbSchema.userPlaylistPins} WHERE ${dbSchema.userPlaylistPins.playlistId} = ${dbSchema.playlists.id})
-    + (SELECT count(*) FROM ${dbSchema.playlistFollows} WHERE ${dbSchema.playlistFollows.playlistUuid} = ${dbSchema.playlists.uuid})
-  )`;
+  // How many climbers other than the owner saved it: the same number the card
+  // shows as "Saved by N" (`saveCount`), so the order never disagrees with it.
+  const engagement = playlistSaveCountSql(dbSchema.playlists, dbSchema.playlistOwnership.userId);
 
   // The count has to see the HAVING too, or the page reports a total it will
   // never show. `count(DISTINCT id)` cannot carry a HAVING on its own — it has no

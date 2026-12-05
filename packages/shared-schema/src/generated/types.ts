@@ -368,6 +368,12 @@ export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
   /** Whether more are available */
   hasMore: Scalars['Boolean']['output'];
+  /**
+   * Playlists of the same source that the board filter left out: "4 more saved
+   * on other boards". Null when no boardType or layoutId was given. Only counted
+   * when selected.
+   */
+  otherBoardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of playlists */
   playlists: Array<Playlist>;
   /** Total count across all pages */
@@ -3471,7 +3477,7 @@ export type DiscoverPlaylistsInput = {
   pageSize?: InputMaybe<Scalars['Int']['input']>;
   /** Board size ID for generated recommendation filters */
   sizeId?: InputMaybe<Scalars['Int']['input']>;
-  /** Sort by: 'recent' (default) or 'popular' (climbers who pinned or followed it, then size) */
+  /** Sort by: 'recent' (default) or 'popular' (saveCount, then size) */
   sortBy?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -3497,6 +3503,8 @@ export type DiscoverablePlaylist = {
   color?: Maybe<Scalars['String']['output']>;
   /** When created */
   createdAt: Scalars['String']['output'];
+  /** Who made it, with their profile picture. Open their profile with creator.userId. */
+  creator: PlaylistCreatorSummary;
   /** Creator's user ID */
   creatorId: Scalars['ID']['output'];
   /** Creator's display name */
@@ -3515,6 +3523,11 @@ export type DiscoverablePlaylist = {
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * "Saved by N": climbers other than the owner who saved it (pinned, or followed
+   * from an older app). The 'popular' sort orders by this number.
+   */
+  saveCount: Scalars['Int']['output'];
   /** When last updated */
   updatedAt: Scalars['String']['output'];
   /** Unique identifier */
@@ -4120,6 +4133,11 @@ export type GetAllUserPlaylistsInput = {
   page?: InputMaybe<Scalars['Int']['input']>;
   /** Page size */
   pageSize?: InputMaybe<Scalars['Int']['input']>;
+  /**
+   * Which playlists to list. Omitted means OWNED, the list this query always
+   * returned. SAVED and ALL are ordered by when you last saved or used each one.
+   */
+  source?: InputMaybe<PlaylistLibrarySource>;
 };
 
 export type GetClimbProposalsInput = {
@@ -6446,6 +6464,12 @@ export type Mutation = {
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
+   * Save a playlist to your library. Idempotent. Saving writes a pin, so it
+   * shows wherever pinned playlists do; you can save your own playlists and any
+   * you can read. The owner sees it as one more in saveCount.
+   */
+  savePlaylist: Scalars['Boolean']['output'];
+  /**
    * Save part of a spray wall's LED setup. Owner only: this value reaches every
    * climber's phone at the wall. Refuses an address that is not on a local network
    * and a layout outside the shared caps.
@@ -6629,6 +6653,12 @@ export type Mutation = {
   unregisterActivityPushToken: Scalars['Boolean']['output'];
   /** Stop pushes to this installation for the signed-in account. */
   unregisterNotificationDevice: Scalars['Boolean']['output'];
+  /**
+   * Unsave a playlist. Idempotent. Removes the pin and any follow an older app
+   * left, so the playlist leaves every saved list at once. Works on a playlist
+   * you can no longer read.
+   */
+  unsavePlaylist: Scalars['Boolean']['output'];
   /** Unsubscribe from new climbs for a board type and layout. */
   unsubscribeNewClimbs: Scalars['Boolean']['output'];
   unsuspendPartnerApp: AdminPartnerAppModerationResult;
@@ -7470,6 +7500,11 @@ export type MutationSaveMoonBoardClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSavePlaylistArgs = {
+  input: SavePlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSaveSprayWallLedSetupArgs = {
   input: SaveSprayWallLedSetupInput;
 };
@@ -7689,6 +7724,11 @@ export type MutationUnregisterActivityPushTokenArgs = {
 /** Root mutation type for all write operations. */
 export type MutationUnregisterNotificationDeviceArgs = {
   installationId: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnsavePlaylistArgs = {
+  input: SavePlaylistInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8339,6 +8379,8 @@ export type Playlist = {
   color?: Maybe<Scalars['String']['output']>;
   /** When created (ISO 8601) */
   createdAt: Scalars['String']['output'];
+  /** Who made it: the owner's public name and picture. Null only for a playlist with no owner. */
+  creator?: Maybe<PlaylistCreatorSummary>;
   /** Optional description */
   description?: Maybe<Scalars['String']['output']>;
   /** Number of users following this playlist */
@@ -8355,12 +8397,19 @@ export type Playlist = {
   isPinnedByMe: Scalars['Boolean']['output'];
   /** Whether publicly visible */
   isPublic: Scalars['Boolean']['output'];
+  /** Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated. */
+  isSavedByMe: Scalars['Boolean']['output'];
   /** When last accessed/viewed (ISO 8601) */
   lastAccessedAt?: Maybe<Scalars['String']['output']>;
   /** Layout ID (null for Aurora-synced circuits) */
   layoutId?: Maybe<Scalars['Int']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
+   * a follow from an older app counts too, and a climber who did both counts once.
+   */
+  saveCount: Scalars['Int']['output'];
   /** When last updated (ISO 8601) */
   updatedAt: Scalars['String']['output'];
   /** Current user's role (owner/editor/viewer) */
@@ -8509,6 +8558,20 @@ export type PlaylistCreator = {
 };
 
 /**
+ * A playlist creator's public name and picture, the same two fields their
+ * public profile shows. Open their profile with userId.
+ */
+export type PlaylistCreatorSummary = {
+  __typename?: 'PlaylistCreatorSummary';
+  /** Avatar URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** Display name */
+  displayName: Scalars['String']['output'];
+  /** User ID */
+  userId: Scalars['ID']['output'];
+};
+
+/**
  * The grade spread of a playlist's climbs. Every value is a difficulty id on the
  * playlist board's grade scale (the same ids SearchClimbs' minGrade/maxGrade take),
  * from ROUND(display_difficulty) at each climb's playlist angle. A climb saved
@@ -8530,6 +8593,13 @@ export type PlaylistGradeSummary = {
   /** 90th percentile: the high end of the band cards show and the grade filter checks */
   p90Difficulty: Scalars['Int']['output'];
 };
+
+/**
+ * Which playlists a library list holds. OWNED is the ones you made, SAVED the
+ * ones you saved (pinned, or followed from an older app), your own pinned ones
+ * included, and ALL both.
+ */
+export type PlaylistLibrarySource = 'ALL' | 'OWNED' | 'SAVED';
 
 /**
  * A setter of the climbs in a playlist, with how many of them they set.
@@ -8964,6 +9034,9 @@ export type Query = {
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
+   * source picks owned (default), saved, or both; saved ones come from every
+   * board unless a filter is given, and otherBoardsCount says how many the
+   * filter left out.
    */
   allUserPlaylists: AllUserPlaylistsResult;
   /** Get available angles for a board layout. */
@@ -9960,6 +10033,13 @@ export type Query = {
   userPlaylists: Array<Playlist>;
   /** Get profile statistics with distinct climb counts per grade. */
   userProfileStats: ProfileStats;
+  /**
+   * A climber's public playlists from every board, for their profile and
+   * "More by". The same playlists Discover would show under creatorIds: only
+   * public ones with at least one climb, and none from a private account the
+   * viewer may not see.
+   */
+  userPublicPlaylists: DiscoverPlaylistsResult;
   /**
    * Per-board-type tick counts for a user, as a single grouped aggregate.
    * Lets the home feed infer a default board without fetching every tick per
@@ -11065,6 +11145,11 @@ export type QueryUserProfileStatsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryUserPublicPlaylistsArgs = {
+  input: UserPublicPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
 export type QueryUserTickCountsByBoardArgs = {
   userId: Scalars['ID']['input'];
 };
@@ -11702,6 +11787,12 @@ export type SaveMoonBoardClimbInput = {
   privacy?: InputMaybe<PrivacyPublicationInput>;
   setter?: InputMaybe<Scalars['String']['input']>;
   userGrade?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Input for saving or unsaving a playlist. */
+export type SavePlaylistInput = {
+  /** The playlist UUID */
+  playlistUuid: Scalars['ID']['input'];
 };
 
 /**
@@ -15129,6 +15220,20 @@ export type UserProfile = {
   isTester: Scalars['Boolean']['output'];
 };
 
+/** Input for a climber's public playlists, for their profile and "More by". */
+export type UserPublicPlaylistsInput = {
+  /** Optional filter by board type. Omit for every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Page number (0-indexed) */
+  page?: InputMaybe<Scalars['Int']['input']>;
+  /** Page size (max 100) */
+  pageSize?: InputMaybe<Scalars['Int']['input']>;
+  /** Sort by: 'recent' (default) or 'popular' (most saved, then size) */
+  sortBy?: InputMaybe<Scalars['String']['input']>;
+  /** Whose playlists */
+  userId: Scalars['ID']['input'];
+};
+
 /** Paginated user search results. */
 export type UserSearchConnection = {
   __typename?: 'UserSearchConnection';
@@ -15804,7 +15909,9 @@ export type ResolversTypes = ResolversObject<{
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: ResolverTypeWrapper<PlaylistClimbsResult>;
   PlaylistCreator: ResolverTypeWrapper<PlaylistCreator>;
+  PlaylistCreatorSummary: ResolverTypeWrapper<PlaylistCreatorSummary>;
   PlaylistGradeSummary: ResolverTypeWrapper<PlaylistGradeSummary>;
+  PlaylistLibrarySource: PlaylistLibrarySource;
   PlaylistSetter: ResolverTypeWrapper<PlaylistSetter>;
   PlaylistSettersInput: PlaylistSettersInput;
   PopularBoardConfig: ResolverTypeWrapper<PopularBoardConfig>;
@@ -15897,6 +16004,7 @@ export type ResolversTypes = ResolversObject<{
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: ResolverTypeWrapper<SaveClimbResult>;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
+  SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
   SaveTickInput: SaveTickInput;
   SearchBoardsInput: SearchBoardsInput;
@@ -16092,6 +16200,7 @@ export type ResolversTypes = ResolversObject<{
   UserLoggedSettersInput: UserLoggedSettersInput;
   UserPresenceChanged: ResolverTypeWrapper<UserPresenceChanged>;
   UserProfile: ResolverTypeWrapper<UserProfile>;
+  UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: ResolverTypeWrapper<UserSearchConnection>;
   UserSearchResult: ResolverTypeWrapper<UserSearchResult>;
   VoteInput: VoteInput;
@@ -16478,6 +16587,7 @@ export type ResolversParentTypes = ResolversObject<{
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: PlaylistClimbsResult;
   PlaylistCreator: PlaylistCreator;
+  PlaylistCreatorSummary: PlaylistCreatorSummary;
   PlaylistGradeSummary: PlaylistGradeSummary;
   PlaylistSetter: PlaylistSetter;
   PlaylistSettersInput: PlaylistSettersInput;
@@ -16558,6 +16668,7 @@ export type ResolversParentTypes = ResolversObject<{
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: SaveClimbResult;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
+  SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
   SaveTickInput: SaveTickInput;
   SearchBoardsInput: SearchBoardsInput;
@@ -16725,6 +16836,7 @@ export type ResolversParentTypes = ResolversObject<{
   UserLoggedSettersInput: UserLoggedSettersInput;
   UserPresenceChanged: UserPresenceChanged;
   UserProfile: UserProfile;
+  UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: UserSearchConnection;
   UserSearchResult: UserSearchResult;
   VoteInput: VoteInput;
@@ -16967,6 +17079,7 @@ export type AllUserPlaylistsResultResolvers<
   ParentType extends ResolversParentTypes['AllUserPlaylistsResult'] = ResolversParentTypes['AllUserPlaylistsResult'],
 > = ResolversObject<{
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  otherBoardsCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   playlists?: Resolver<Array<ResolversTypes['Playlist']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -18613,6 +18726,7 @@ export type DiscoverablePlaylistResolvers<
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  creator?: Resolver<ResolversTypes['PlaylistCreatorSummary'], ParentType, ContextType>;
   creatorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   creatorName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -18622,6 +18736,7 @@ export type DiscoverablePlaylistResolvers<
   isGeneratedRecommendation?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -20701,6 +20816,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSaveMoonBoardClimbArgs, 'input'>
   >;
+  savePlaylist?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSavePlaylistArgs, 'input'>
+  >;
   saveSprayWallLedSetup?: Resolver<
     ResolversTypes['SprayWallLedSetup'],
     ParentType,
@@ -20947,6 +21068,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationUnregisterNotificationDeviceArgs, 'installationId'>
+  >;
+  unsavePlaylist?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnsavePlaylistArgs, 'input'>
   >;
   unsubscribeNewClimbs?: Resolver<
     ResolversTypes['Boolean'],
@@ -21382,6 +21509,7 @@ export type PlaylistResolvers<
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  creator?: Resolver<Maybe<ResolversTypes['PlaylistCreatorSummary']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   followerCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   gradeSummary?: Resolver<Maybe<ResolversTypes['PlaylistGradeSummary']>, ParentType, ContextType>;
@@ -21390,9 +21518,11 @@ export type PlaylistResolvers<
   isFollowedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPinnedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPublic?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isSavedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   lastAccessedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userRole?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -21430,6 +21560,16 @@ export type PlaylistCreatorResolvers<
 > = ResolversObject<{
   displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   playlistCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistCreatorSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistCreatorSummary'] = ResolversParentTypes['PlaylistCreatorSummary'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -22862,6 +23002,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryUserProfileStatsArgs, 'userId'>
+  >;
+  userPublicPlaylists?: Resolver<
+    ResolversTypes['DiscoverPlaylistsResult'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryUserPublicPlaylistsArgs, 'input'>
   >;
   userTickCountsByBoard?: Resolver<
     Array<ResolversTypes['BoardTickCount']>,
@@ -25006,6 +25152,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   PlaylistClimb?: PlaylistClimbResolvers<ContextType>;
   PlaylistClimbsResult?: PlaylistClimbsResultResolvers<ContextType>;
   PlaylistCreator?: PlaylistCreatorResolvers<ContextType>;
+  PlaylistCreatorSummary?: PlaylistCreatorSummaryResolvers<ContextType>;
   PlaylistGradeSummary?: PlaylistGradeSummaryResolvers<ContextType>;
   PlaylistSetter?: PlaylistSetterResolvers<ContextType>;
   PopularBoardConfig?: PopularBoardConfigResolvers<ContextType>;

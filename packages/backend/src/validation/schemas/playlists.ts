@@ -64,7 +64,10 @@ export const GetUserPlaylistsInputSchema = z.object({
   layoutId: z.number().int().positive(),
 });
 
+export const PlaylistLibrarySourceSchema = z.enum(['OWNED', 'SAVED', 'ALL']);
+
 export const GetAllUserPlaylistsInputSchema = z.object({
+  source: PlaylistLibrarySourceSchema.nullable().optional(),
   boardType: BoardNameSchema.optional(),
   layoutId: z.number().int().positive().optional(),
   page: z.number().int().min(0).optional(),
@@ -76,6 +79,17 @@ export const GetAllUserPlaylistsInputSchema = z.object({
 
 export const PinPlaylistInputSchema = z.object({
   playlistUuid: z.string().min(1, 'Playlist UUID cannot be empty'),
+});
+
+/** Save and unsave name a playlist the same way pin and unpin do. */
+export const SavePlaylistInputSchema = PinPlaylistInputSchema;
+
+export const UserPublicPlaylistsInputSchema = z.object({
+  userId: z.string().min(1).max(255),
+  boardType: BoardNameSchema.nullable().optional(),
+  sortBy: z.enum(['recent', 'popular']).nullable().optional(),
+  page: z.number().int().min(0).nullable().optional(),
+  pageSize: z.number().int().min(1).max(100).nullable().optional(),
 });
 
 export const GetMyPinnedPlaylistsInputSchema = z.object({
