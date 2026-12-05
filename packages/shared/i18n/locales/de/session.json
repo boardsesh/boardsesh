@@ -146,7 +146,6 @@
     "hoursAndMinutes": "{{hours}} Std. {{mins}} Min.",
     "shareToStrava": "Auf Strava teilen",
     "sharingToStrava": "Wird auf Strava geteilt…",
-    "sharedToStrava": "Auf Strava geteilt",
     "shareToStravaFailed": "Teilen auf Strava fehlgeschlagen",
     "flashes": "Flashes",
     "heroNiceSession": "Starke Session.",
@@ -171,7 +170,23 @@
     "recapSaveError": "Dein Rückblick konnte nicht gespeichert werden. Versuch es nochmal.",
     "commentLabel": "Rückblick",
     "commentPlaceholder": "Wie war die Sesh? Schreib ein paar Worte…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "Auf Strava ansehen",
+    "stravaCheckStatus": "Upload-Status prüfen",
+    "stravaUncertain": "Diese Aktivität ist möglicherweise schon auf Strava. Prüfe Strava vor einem erneuten Upload und kontaktiere den Boardsesh-Support, um den Upload zu klären.",
+    "stravaReconnect": "Verbinde Strava erneut unter Einstellungen → Verbundene Apps, um diese Session hochzuladen.",
+    "stravaWaitingForSync": "Schließe die Synchronisierung deiner Session ab, bevor du sie hochlädst oder eine Karte speicherst. Versuche ungespeicherte Änderungen unter Synchronisierungsprobleme erneut.",
+    "stravaOpenFailed": "Strava konnte nicht geöffnet werden. Versuche es erneut.",
+    "stravaCard": {
+      "preview": "Session-Karte ansehen",
+      "title": "Deine Session-Karte",
+      "save": "Speichern oder teilen",
+      "saveFailed": "Deine Karte konnte nicht geteilt werden. Versuche es erneut.",
+      "loadFailed": "Deine Karte konnte nicht erstellt werden. Prüfe, ob deine Session vollständig gespeichert wurde.",
+      "imageDescription": "Die Zusammenfassung deiner Klettersession",
+      "attachHelp": "Speichere dieses Bild in deinen Fotos. Öffne in Strava deine Aktivität → Aktivität bearbeiten → Fotos/Videos hinzufügen. Die Karte wird nicht automatisch angehängt."
+    },
+    "stravaAlreadyShared": "Bereits auf Strava geteilt"
   },
   "overview": {
     "goal": "Ziel: {{goal}}"
@@ -452,7 +467,8 @@
       "leaveSessionAction": "Verlassen",
       "endForEveryone": "Für alle beenden",
       "leaveInsteadAction": "Nur selbst verlassen",
-      "endSessionFailedLeft": "Die Session konnte nicht beendet werden — du hast sie stattdessen verlassen."
+      "endSessionFailedLeft": "Die Session konnte nicht beendet werden — du hast sie stattdessen verlassen.",
+      "endSessionSavePending": "Deine Session ist beendet, aber ihr Freigabestatus konnte nicht gespeichert werden. Öffne die App erneut, um es noch einmal zu versuchen."
     },
     "restTimer": {
       "armLabel": "Pausen-Timer",

@@ -168,3 +168,48 @@ describe('stravaProvider', () => {
     });
   });
 });
+
+describe('Strava release transport requirements', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  it('uses the current revoke endpoint with application authentication and an empty success body', async () => {
+    const request = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', request);
+    await stravaProvider.revoke('athlete-token');
+    const [url, options] = request.mock.calls[0];
+    expect(url).toBe('https://www.strava.com/oauth/revoke');
+    expect(options.headers.Authorization).toBe(
+      `Basic ${Buffer.from('test-client-id:test-client-secret').toString('base64')}`,
+    );
+    expect(new URLSearchParams(options.body).get('token')).toBe('athlete-token');
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+  });
+  it('reports Retry-After for safely rejected rate-limited creates', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{}', { status: 429, headers: { 'Retry-After': '900' } })),
+    );
+    await expect(
+      stravaProvider.uploadSessionActivity('token', {
+        name: 'Climbing',
+        description: '',
+        startDateLocal: '2026-12-05T10:00:00',
+        elapsedSeconds: 60,
+      }),
+    ).rejects.toMatchObject({ statusCode: 429, retryAfterSeconds: 900 });
+  });
+  it('passes worker cancellation to the network request', async () => {
+    const request = vi.fn().mockResolvedValue(jsonResponse({ id: 123 }));
+    vi.stubGlobal('fetch', request);
+    const controller = new AbortController();
+    await stravaProvider.uploadSessionActivity(
+      'token',
+      { name: 'Climbing', description: '', startDateLocal: '2026-12-05T10:00:00', elapsedSeconds: 60 },
+      controller.signal,
+    );
+    controller.abort();
+    expect(request.mock.calls[0][1].signal.aborted).toBe(true);
+  });
+});

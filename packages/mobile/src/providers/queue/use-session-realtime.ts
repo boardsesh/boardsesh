@@ -1,3 +1,4 @@
+import { rememberIntegrationSessionEnd } from '../../lib/integrations/session-finalization-events';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
 import { useContext, useEffect } from 'react';
 import { AppState } from 'react-native';
@@ -615,7 +616,13 @@ export function useSessionRealtime({
         // superseded A→B switch is already dropped by the guard at the top of
         // this catch block, so it can't clear the new session.
         if (joinError instanceof GraphQLOperationError && joinError.extensions?.code === 'SESSION_ENDED') {
-          void clearSessionRef.current();
+          void rememberIntegrationSessionEnd(sessionId)
+            .then(() => {
+              if (isCurrent() && sessionIdRef.current === sessionId) return clearSessionRef.current();
+            })
+            .catch((error: unknown) => {
+              reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
+            });
           showToastRef.current(tRef.current('mobile.toast.sessionEnded'), 'success');
           return;
         }
@@ -981,7 +988,13 @@ export function useSessionRealtime({
                 suppressedRemoteEndSessionIdRef.current = sessionId;
                 return;
               }
-              void clearSessionRef.current();
+              void rememberIntegrationSessionEnd(sessionId)
+                .then(() => {
+                  if (isCurrent() && sessionIdRef.current === sessionId) return clearSessionRef.current();
+                })
+                .catch((error: unknown) => {
+                  reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
+                });
               showToastRef.current(tRef.current('mobile.toast.sessionEnded'), 'success');
               return;
             }

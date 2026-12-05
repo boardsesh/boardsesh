@@ -32,6 +32,8 @@ describe('family registry', () => {
       'moonboard-locations-sync',
       'climb-stats-self-heal',
       'user-data-export',
+      'integration-export',
+      'strava-revocation',
       'spray-wall-art',
       'spray-wall-health',
       'community-monthly-stats',

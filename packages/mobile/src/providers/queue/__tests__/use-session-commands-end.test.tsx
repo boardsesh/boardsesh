@@ -13,8 +13,13 @@ import type { SessionSummary } from '@boardsesh/shared-schema';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
+  capture: vi.fn(async (): Promise<void> => undefined),
+  clearStoredSessionId: vi.fn(async () => undefined),
 }));
 
+vi.mock('../../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: mocks.capture,
+}));
 vi.mock('../../../lib/active-board-store', () => ({ getStoredActiveBoard: () => Promise.resolve(null) }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ getActiveBoardWriteGeneration: () => 0 }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
@@ -26,7 +31,7 @@ vi.mock('../../../lib/graphql/extract-error-message', () => ({
 }));
 vi.mock('../../../lib/session-store', () => ({
   clearStoredCreatedSessionId: () => Promise.resolve(),
-  clearStoredSessionId: () => Promise.resolve(),
+  clearStoredSessionId: mocks.clearStoredSessionId,
   setStoredCreatedSessionId: () => Promise.resolve(),
   setStoredSessionId: () => Promise.resolve(),
   setStoredSessionVisibility: () => Promise.resolve(),
@@ -39,6 +44,7 @@ vi.mock('@boardsesh/graphql-client', () => ({ execute: vi.fn(() => Promise.resol
 vi.mock('@boardsesh/graphql/operations/queue-session', () => ({ LEAVE_SESSION: 'LeaveSession' }));
 
 import { useSessionCommands } from '../use-session-commands';
+import { invalidateCredentialSnapshots } from '../../../lib/privacy/privacy-cache';
 import { sessionSummaryQueryKey } from '../../../lib/graphql/query-keys';
 
 type SessionCommandsParams = Parameters<typeof useSessionCommands>[0];
@@ -76,6 +82,8 @@ function renderEndSession(queryClient: QueryClient) {
 
 describe('useSessionCommands — endSession summary cache', () => {
   beforeEach(() => {
+    mocks.capture.mockReset().mockResolvedValue(undefined);
+    mocks.clearStoredSessionId.mockClear();
     mocks.request.mockReset();
     mocks.request.mockResolvedValue({ endSession: freshSummary });
   });
@@ -114,6 +122,8 @@ describe('useSessionCommands — endSession summary cache', () => {
 
 describe('useSessionCommands — endSession beforeEnd (#6903 queued-tick wait)', () => {
   beforeEach(() => {
+    mocks.capture.mockReset().mockResolvedValue(undefined);
+    mocks.clearStoredSessionId.mockClear();
     mocks.request.mockReset();
     mocks.request.mockResolvedValue({ endSession: freshSummary });
   });
@@ -192,5 +202,53 @@ describe('useSessionCommands — endSession beforeEnd (#6903 queued-tick wait)',
     });
     expect(mocks.request).toHaveBeenCalledWith('EndSession', expect.objectContaining({ sessionId: 'session-1' }));
     expect(returned).toBe(freshSummary);
+  });
+});
+
+describe('local end retains its recovery pointer until finalization capture is durable', () => {
+  beforeEach(() => {
+    mocks.capture.mockReset().mockResolvedValue(undefined);
+    mocks.clearStoredSessionId.mockClear();
+    mocks.request.mockReset().mockResolvedValue({ endSession: freshSummary });
+  });
+  it('awaits persisted intent after END_SESSION and before clearSession', async () => {
+    const gate = Promise.withResolvers<void>();
+    mocks.capture.mockReturnValue(gate.promise);
+    const { result, params } = renderEndSession(new QueryClient());
+    let end: Promise<SessionSummary | null>;
+    await act(async () => {
+      end = result.current.endSession();
+    });
+    expect(mocks.request).toHaveBeenCalled();
+    expect(mocks.capture).toHaveBeenCalledWith('session-1');
+    expect(mocks.clearStoredSessionId).not.toHaveBeenCalled();
+    expect(params.sessionIdRef.current).toBe('session-1');
+    await act(async () => {
+      gate.resolve();
+      await end;
+    });
+    expect(mocks.clearStoredSessionId).toHaveBeenCalledOnce();
+    expect(params.sessionIdRef.current).toBeNull();
+  });
+  it('does not capture a previous account’s end response under a newer login', async () => {
+    const gate = Promise.withResolvers<{ endSession: SessionSummary }>();
+    mocks.request.mockReturnValue(gate.promise);
+    const { result } = renderEndSession(new QueryClient());
+    let end!: Promise<SessionSummary | null>;
+    await act(async () => { end = result.current.endSession(); });
+    invalidateCredentialSnapshots();
+    await act(async () => { gate.resolve({ endSession: freshSummary }); await end; });
+    expect(mocks.capture).not.toHaveBeenCalled();
+    expect(mocks.clearStoredSessionId).not.toHaveBeenCalled();
+  });
+  it('keeps the stored session and workout recoverable after a storage failure', async () => {
+    mocks.capture.mockRejectedValue(new Error('Storage unavailable'));
+    const { result, params } = renderEndSession(new QueryClient());
+    await act(async () => {
+      await result.current.endSession();
+    });
+    expect(mocks.clearStoredSessionId).not.toHaveBeenCalled();
+    expect(params.sessionIdRef.current).toBe('session-1');
+    expect(params.showToast).toHaveBeenCalledWith('mobile.queue.endSessionSavePending', 'error');
   });
 });

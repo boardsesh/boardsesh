@@ -1240,6 +1240,10 @@ export const queriesTypeDefs = /* GraphQL */ `
     Requires authentication.
     """
     integrations: [IntegrationStatus!]!
+    "The caller's durable export result for a session; null before export."
+    sessionIntegrationExport(provider: IntegrationProvider!, sessionId: ID!): IntegrationExportResult
+    "A personal summary card for a finished recorded session. Requires session participation."
+    integrationSessionPreview(sessionId: ID!): IntegrationSessionPreview!
 
     # ============================================
     # Offline Sync Pull Queries (Phase 2, require auth)

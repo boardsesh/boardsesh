@@ -1,5 +1,6 @@
 import { isReleasedQuantumConfig } from '@boardsesh/board-constants/quantum';
 import { clearActivePartnerWorkout, rememberPartnerWorkout } from '../../lib/pending-workout-store';
+import { rememberIntegrationSessionEnd } from '../../lib/integrations/session-finalization-events';
 import { useCallback, useContext, useRef } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
@@ -451,10 +452,13 @@ export function useSessionCommands({
     async (options?: EndSessionOptions): Promise<SessionSummary | null> => {
       const currentSessionId = sessionIdRef.current;
       if (!currentSessionId) return null;
+      const credentialGeneration = getCredentialGeneration();
+      const isOperationCurrent = () => credentialGeneration === getCredentialGeneration() && sessionIdRef.current === currentSessionId;
 
       // Trim the optional recap and send it only when there's something left — an
       // empty field must behave exactly like ending without a recap.
       const trimmedNotes = options?.notes?.trim() ?? '';
+      let endedOnServer = false;
 
       try {
         locallyEndingSessionIdRef.current = currentSessionId;
@@ -467,6 +471,7 @@ export function useSessionCommands({
             reportHandledError(error, { tags: { source: 'endSession', kind: 'before-end' } });
           }
         }
+        if (!isOperationCurrent()) return null;
         const response = await getHttpClient().request<EndSessionMutationResponse>(END_SESSION, {
           sessionId: currentSessionId,
           // Device IANA zone so the backend can export wall-clock local times
@@ -474,10 +479,17 @@ export function useSessionCommands({
           timezone: getDeviceTimezone(),
           ...(trimmedNotes ? { notes: trimmedNotes } : {}),
         });
+        if (!isOperationCurrent()) return null;
+        endedOnServer = true;
+        // Keep the stored session recoverable until its export intent is durable.
+        await rememberIntegrationSessionEnd(currentSessionId);
+        if (!isOperationCurrent()) return null;
         // The summary screen reads this cache next; without the write it can
         // show the copy cached at the start of the session (#6903).
         if (queryClient && response.endSession) await seedEndedSessionCaches(queryClient, response.endSession);
-        await clearSession();
+        if (!isOperationCurrent()) return null;
+        await clearSession({ isOperationCurrent });
+        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) return null;
         locallyEndingSessionIdRef.current = null;
         suppressedRemoteEndSessionIdRef.current = null;
         track(SHARED_EVENTS.SessionEnded, {
@@ -494,10 +506,25 @@ export function useSessionCommands({
         });
         showToast(t('mobile.toast.sessionEnded'), 'success');
         return response.endSession;
-      } catch {
+      } catch (error) {
+        if (!isOperationCurrent()) return null;
         const remoteEndAlreadyApplied = suppressedRemoteEndSessionIdRef.current === currentSessionId;
         locallyEndingSessionIdRef.current = null;
         suppressedRemoteEndSessionIdRef.current = null;
+        if (endedOnServer) {
+          reportHandledError(error, { tags: { source: 'integration', op: 'capture-local-session-end' } });
+          showToast(t('mobile.queue.endSessionSavePending'), 'error');
+          return null;
+        }
+        if (remoteEndAlreadyApplied) {
+          try {
+            await rememberIntegrationSessionEnd(currentSessionId);
+          } catch (captureError) {
+            reportHandledError(captureError, { tags: { source: 'integration', op: 'capture-remote-session-end' } });
+            showToast(t('mobile.queue.endSessionSavePending'), 'error');
+            return null;
+          }
+        }
         // A failed end still drops us out of the session locally, so tell the
         // server we left rather than leaving peers to discover it after the
         // 60s disconnect grace. This path is reached most often by a
@@ -506,7 +533,8 @@ export function useSessionCommands({
         // silently ejected AND left as a ghost in everyone else's roster.
         // Best-effort with its own timeout; when the remote end already
         // applied, LEAVE_SESSION is a no-op server-side (no ctx.sessionId).
-        await clearSession({ notifyServer: true });
+        await clearSession({ notifyServer: true, isOperationCurrent });
+        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) return null;
         if (remoteEndAlreadyApplied) {
           showToast(t('mobile.toast.sessionEnded'), 'success');
         } else {

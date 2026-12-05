@@ -4,7 +4,14 @@ import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db/client';
 import * as schema from '@boardsesh/db/schema';
 import { generateSessionSummary } from '../graphql/resolvers/sessions/session-summary';
-import { autoSyncSessionToIntegrations } from '../integrations/export-service';
+import { autoSyncSessionForUser } from '../integrations/export-service';
+
+import { installIntegrationExportQueue, executeAllIntegrationExports } from './helpers/integration-export-queue';
+installIntegrationExportQueue();
+vi.mock('../integrations/availability', () => ({
+  assertIntegrationAvailable: vi.fn(),
+  isIntegrationExportEnabled: () => true,
+}));
 
 const { uploadSessionActivity } = vi.hoisted(() => ({ uploadSessionActivity: vi.fn() }));
 vi.mock('../integrations/credentials', () => ({
@@ -34,7 +41,9 @@ async function createClimber(isPrivate: boolean, autoSyncEnabled = true): Promis
   fixtureUsers.push(userId);
   await db.insert(schema.users).values({ id: userId, name: 'Export climber', email: `${userId}@test.com` });
   await db.insert(schema.userProfiles).values({ userId, isPrivate });
-  await db.insert(schema.integrationCredentials).values({ userId, provider: 'strava', autoSyncEnabled });
+  await db
+    .insert(schema.integrationCredentials)
+    .values({ userId, provider: 'strava', autoSyncEnabled, autoSyncEnabledAt: new Date('2026-01-01T00:00:00Z') });
   return userId;
 }
 
@@ -92,11 +101,13 @@ describe('private session automatic integration exports', () => {
     expect(await generateSessionSummary(sessionId, null)).toBeNull();
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'private-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await executeAllIntegrationExports();
 
     expect(uploadSessionActivity).toHaveBeenCalledWith(
       `token:${ownerId}`,
-      expect.objectContaining({ name: 'Kilter Board session — 1 send' }),
+      expect.objectContaining({ name: 'Kilter session — 1 send' }),
+      expect.any(AbortSignal),
     );
     expect(
       await db.select().from(schema.integrationExports).where(eq(schema.integrationExports.userId, ownerId)),
@@ -116,13 +127,17 @@ describe('private session automatic integration exports', () => {
     expect(anonymous?.participants.some((participant) => participant.userId === privateId)).toBe(false);
     uploadSessionActivity.mockResolvedValue({ externalActivityId: 'public-export' });
 
-    await autoSyncSessionToIntegrations(sessionId, 'kilter/1');
+    await autoSyncSessionForUser(sessionId, ownerId);
+    await autoSyncSessionForUser(sessionId, privateId);
+    await autoSyncSessionForUser(sessionId, optedOutId);
+    await executeAllIntegrationExports();
 
     expect(uploadSessionActivity).toHaveBeenCalledTimes(2);
     for (const userId of [ownerId, privateId])
       expect(uploadSessionActivity).toHaveBeenCalledWith(
         `token:${userId}`,
-        expect.objectContaining({ name: 'Kilter Board session — 1 send' }),
+        expect.objectContaining({ name: 'Kilter session — 1 send' }),
+        expect.any(AbortSignal),
       );
   });
 });

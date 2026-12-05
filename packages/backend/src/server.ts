@@ -105,6 +105,7 @@ import { handleCurrentStoreWebOAuth } from './handlers/current-store-web-oauth';
 import { handleCurrentStoreBatchSystemUsers } from './handlers/current-store-batch-system-users';
 import { handleCurrentStoreLocationSync } from './handlers/current-store-location-sync';
 import { handleIntegrationOAuthStart, handleIntegrationOAuthCallback } from './handlers/integrations-oauth';
+import { handleStravaWebhook } from './handlers/strava-webhook';
 import { createYogaInstance } from './graphql/yoga';
 import { setupWebSocketServer } from './websocket/setup';
 import { warmRecentBetaLinksCache } from './graphql/resolvers/beta-videos/queries';
@@ -918,6 +919,11 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       }
       if (pathname === '/api/watch/pair' && (req.method === 'POST' || req.method === 'OPTIONS')) {
         await handleWatchPair(req, res);
+        return;
+      }
+
+      if (pathname === '/integrations/strava/webhook') {
+        await handleStravaWebhook(req, res, url);
         return;
       }
 
