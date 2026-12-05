@@ -972,7 +972,9 @@ describe('Android App Links (verified intent filters)', () => {
       expect(prefixes).toContain(prefix);
       expect(prefix.endsWith('/playlists/')).toBe(true);
     }
-    expect(prefixes).not.toContain('/playlists');
+    for (const localeRoot of ['', ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}`)]) {
+      expect(prefixes).not.toContain(`${localeRoot}/playlists`);
+    }
   });
 
   it('claims nothing under a locale except board and playlist links', () => {
@@ -984,8 +986,10 @@ describe('Android App Links (verified intent filters)', () => {
     for (const { pathPrefix } of verifiedLinkData()) {
       const [, firstSegment, secondSegment] = (pathPrefix ?? '').split('/');
       if (!localeSegments.has(firstSegment ?? '')) continue;
-      if (secondSegment === 'playlists') continue;
-      expect(boardSegments.has(secondSegment ?? ''), `${pathPrefix} is not a board link`).toBe(true);
+      expect(
+        boardSegments.has(secondSegment ?? '') || secondSegment === 'playlists',
+        `${pathPrefix} is not a board or playlist link`,
+      ).toBe(true);
       expect(pathPrefix?.endsWith('/')).toBe(true);
     }
   });

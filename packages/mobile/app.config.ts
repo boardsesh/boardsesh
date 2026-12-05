@@ -60,7 +60,9 @@ export const ANDROID_LOCALISED_BOARD_LINK_PREFIXES: readonly string[] = ANDROID_
 // under each locale. Detail pages only: the app has no screen for the bare
 // /playlists directory, so the trailing slash keeps it in the browser. The
 // locale forms reach app/playlists/[playlist_uuid].tsx through the same
-// +not-found locale strip as board links (a playlist link carries no query).
+// +not-found locale strip as board links. That retry drops the query string, so
+// the laptop QR's ?src=qr&medium=desktop is lost; the app never reads it, and
+// the playlist still opens (iOS already behaves this way).
 export const ANDROID_PLAYLIST_LINK_PREFIXES: readonly string[] = [
   '/playlists/',
   ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}/playlists/`),
