@@ -45,6 +45,21 @@ vi.mock('../../client', () => ({
 vi.mock('../../use-auth-token', () => ({ useAuthToken: () => ({ data: 'token' }) }));
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('../../../analytics', () => ({ track: analytics.track }));
+vi.mock('../../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === 1,
+  subscribeAuthCredentialGenerationChanges: () => () => undefined,
+  getAuthToken: async () => 'token',
+}));
+vi.mock('../../../integrations/session-export-readiness', () => ({
+  assertSessionExportReady: async () => undefined,
+  readSessionExportPendingWrites: async () => ({ ticks: 0, workouts: 0 }),
+}));
+vi.mock('../../../../offline/mutation-delivery-store', () => ({ subscribeMutationDelivery: () => () => undefined }));
+vi.mock('../../../../offline/outbox-store', () => ({ useOutboxSummary: () => ({ pendingCount: 0, deadLetterCount: 0 }) }));
+vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
+vi.mock('../../../../db', () => ({ getDatabaseHandle: () => ({}) }));
+
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'me', isLoading: false }),
 }));
@@ -134,10 +149,10 @@ function notificationPage(groups: GroupedNotification[], unreadCount: number): G
 const EMPTY_FEED = notificationPage([], 0);
 const ACTORS_PAGE = { users: [], hasMore: false };
 const STRAVA_OFF = {
-  integrations: [{ provider: 'STRAVA', connected: true, autoSyncEnabled: false, externalAccountName: 'Ana' }],
+  integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: false, externalAccountName: 'Ana' }],
 };
 const STRAVA_ON = {
-  integrations: [{ provider: 'STRAVA', connected: true, autoSyncEnabled: true, externalAccountName: 'Ana' }],
+  integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: true, externalAccountName: 'Ana' }],
 };
 const FOLLOWING_LOGS = { items: [], totalCount: 0 };
 const SETTER = { setterUsername: 'route-setter', tickCount: 4 };
@@ -193,7 +208,7 @@ const READS: ReadCase[] = [
   {
     name: 'integration statuses',
     operationName: 'GetIntegrations',
-    queryKey: ['integrationStatuses'],
+    queryKey: ['integrationStatuses', 1],
     data: STRAVA_OFF,
     mount: () => useIntegrationStatuses(),
   },
@@ -316,12 +331,12 @@ describe('native notification writes outlive the screen that started them', () =
 describe('native integration writes outlive the screen that started them', () => {
   it('auto-sync: the toggle reaches the server and keeps its answer after the screen unmounts', async () => {
     const { queryClient, wrapper } = createScreenHost();
-    queryClient.setQueryData(['integrationStatuses'], STRAVA_OFF);
+    queryClient.setQueryData(['integrationStatuses', 1], STRAVA_OFF);
 
     const screen = renderHook(() => useSetIntegrationAutoSync(), { wrapper });
     act(() => screen.result.current.mutate({ provider: 'STRAVA', enabled: true }));
     const held = await server.nextHeldRequest('SetIntegrationAutoSync');
-    expect(queryClient.getQueryData(['integrationStatuses'])).toEqual(STRAVA_ON);
+    expect(queryClient.getQueryData(['integrationStatuses', 1])).toEqual(STRAVA_ON);
 
     screen.unmount();
     await settleAfterUnmount();
@@ -329,7 +344,7 @@ describe('native integration writes outlive the screen that started them', () =>
 
     held.answer({ setIntegrationAutoSync: STRAVA_ON.integrations[0] });
     await mutationSettled(queryClient, 'success');
-    expect(queryClient.getQueryData(['integrationStatuses'])).toEqual(STRAVA_ON);
+    expect(queryClient.getQueryData(['integrationStatuses', 1])).toEqual(STRAVA_ON);
     expect(analytics.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationAutoSyncToggled, {
       integration: 'strava',
       enabled: true,
@@ -338,12 +353,12 @@ describe('native integration writes outlive the screen that started them', () =>
 
   it('auto-sync: a refusal after the screen unmounts still rolls the switch back', async () => {
     const { queryClient, wrapper } = createScreenHost();
-    queryClient.setQueryData(['integrationStatuses'], STRAVA_OFF);
+    queryClient.setQueryData(['integrationStatuses', 1], STRAVA_OFF);
 
     const screen = renderHook(() => useSetIntegrationAutoSync(), { wrapper });
     act(() => screen.result.current.mutate({ provider: 'STRAVA', enabled: true }));
     const held = await server.nextHeldRequest('SetIntegrationAutoSync');
-    expect(queryClient.getQueryData(['integrationStatuses'])).toEqual(STRAVA_ON);
+    expect(queryClient.getQueryData(['integrationStatuses', 1])).toEqual(STRAVA_ON);
 
     screen.unmount();
     await settleAfterUnmount();
@@ -351,8 +366,8 @@ describe('native integration writes outlive the screen that started them', () =>
 
     held.fail('Strava is not answering');
     await mutationSettled(queryClient, 'error');
-    expect(queryClient.getQueryData(['integrationStatuses'])).toEqual(STRAVA_OFF);
-    expect(queryClient.getQueryState(['integrationStatuses'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(['integrationStatuses', 1])).toEqual(STRAVA_OFF);
+    expect(queryClient.getQueryState(['integrationStatuses', 1])?.isInvalidated).toBe(true);
     expect(analytics.track).not.toHaveBeenCalled();
   });
 });
@@ -395,6 +410,7 @@ type WriteCase = {
 
 const STRAVA_EXPORT = {
   provider: 'STRAVA',
+  state: 'SUCCEEDED',
   sessionId: 'session-1',
   externalActivityId: 'activity-1',
   externalActivityUrl: null,
@@ -430,13 +446,13 @@ const WRITES: WriteCase[] = [
     name: 'disconnect Strava',
     operationName: 'DisconnectIntegration',
     data: { disconnectIntegration: true },
-    seed: (queryClient) => queryClient.setQueryData(['integrationStatuses'], STRAVA_OFF),
+    seed: (queryClient) => queryClient.setQueryData(['integrationStatuses', 1], STRAVA_OFF),
     mount: () => {
       const { mutate } = useDisconnectIntegration();
       return () => mutate({ provider: 'STRAVA' });
     },
     landed: (queryClient) => {
-      expect(queryClient.getQueryState(['integrationStatuses'])?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(['integrationStatuses', 1])?.isInvalidated).toBe(true);
       expect(analytics.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationDisconnected, { integration: 'strava' });
     },
   },

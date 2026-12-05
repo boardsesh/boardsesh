@@ -71,7 +71,6 @@ import type { PartnerDatabase } from '../../../auth/partner/tables';
 import { readPartnerOAuthMode } from '../../../auth/partner/mode';
 import { eq } from 'drizzle-orm';
 import { generateSessionSummary } from './session-summary';
-import { autoSyncSessionToIntegrations } from '../../../integrations/export-service';
 import { normalizeIanaTimezone } from '../../../utils/timezone';
 import { endLiveActivity } from '../../../services/apns';
 import { buildSessionPayload } from './helpers';
@@ -1038,15 +1037,9 @@ export const sessionMutations = {
     // of a garage session is usually on the garage wall.
     const summary = await generateSessionSummary(sessionId, ctx.userId ?? null);
 
-    // Fire-and-forget: upload the finished session to every participant's
-    // connected external integration (Strava) that has auto-sync on. Never
-    // blocks or fails the endSession response — failures are logged inside the
-    // service and here as a backstop.
-    // Each recipient gets their own authorized summary. Neither the ender's
-    // permissions nor anonymous visibility determine another climber's opt-in.
-    autoSyncSessionToIntegrations(sessionId, sessionData.boardPath, normalizedTimezone).catch((error: unknown) => {
-      logger.error(`[Integrations] auto-sync dispatch failed for session ${sessionId}:`, error);
-    });
+    // Integration exports are finalized per participant by the phone after its
+    // tick/workout outbox settles. Ending the crew's session cannot establish
+    // that another participant has finished uploading their offline records.
 
     return summary;
   },

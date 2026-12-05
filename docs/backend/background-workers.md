@@ -403,6 +403,8 @@ module. The module declares:
 | `quantum-catalog-sync` | `routine-provider` | 600 s (heartbeat 300 s) | 1, after 60 s | 57 060 s (the fan-out budget) | `quantum` |
 | `moonboard-locations-sync` | `routine-provider` | 1800 s (heartbeat 120 s) | 1, after 600 s | 24 h | `moonboard` |
 | `climb-stats-self-heal` | `maintenance-delivery` | 900 s (heartbeat 120 s) | 1, after 300 s | 1 h | `climb-stats` |
+| `integration-export` | `maintenance-delivery` | 120 s (heartbeat 30 s) | 3, 30 s backoff to 300 s; safe 429 follow-ups capped separately | 1 h | export ID |
+| `strava-revocation` | `maintenance-delivery` | 120 s (heartbeat 30 s) | 5, 30 s backoff to 300 s | 30 min | credential ID + connection generation |
 | `user-data-export` | `maintenance-delivery` | 300 s (heartbeat 30 s) | 1, after 15 s | 30 min | `userId:boardType:ISO-week` |
 | `spray-wall-art` | `maintenance-delivery` | 300 s (heartbeat 30 s) | 2, 30 s backoff to 300 s | 1 h | `art:versionId:recipe` |
 | `reclaim-logbook-snapshots` | `maintenance-delivery` | 300 s (heartbeat 60 s) | 1, after 60 s | 15 min | `logbook-snapshots` |

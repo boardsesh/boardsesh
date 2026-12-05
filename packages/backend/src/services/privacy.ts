@@ -281,7 +281,7 @@ export async function getResourcePrivacy(
     };
   } else {
     const [session] = await executor
-      .select()
+      .select({ createdByUserId: schema.boardSessions.createdByUserId, isPublic: schema.boardSessions.isPublic })
       .from(schema.boardSessions)
       .where(eq(schema.boardSessions.id, resourceId))
       .limit(1);
@@ -293,7 +293,12 @@ export async function getResourcePrivacy(
     };
   }
   const [override] = await executor
-    .select()
+    .select({
+      audience: schema.resourcePrivacy.audience,
+      locationAudience: schema.resourcePrivacy.locationAudience,
+      inheritFollowers: schema.resourcePrivacy.inheritFollowers,
+      revision: schema.resourcePrivacy.revision,
+    })
     .from(schema.resourcePrivacy)
     .where(and(eq(schema.resourcePrivacy.kind, kind), eq(schema.resourcePrivacy.resourceId, resourceId)))
     .limit(1);
@@ -316,7 +321,7 @@ async function resourceViewer(
 ) {
   const [grant] = viewerId
     ? await executor
-        .select()
+        .select({ status: schema.resourceGrants.status })
         .from(schema.resourceGrants)
         .where(
           and(

@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   boardClimbAliases,
@@ -17,6 +17,8 @@ export type SessionHealthExportLapRecord = {
   climbUuid: string;
   climbName: string | null;
   grade: string | null;
+  /** Logged difficulty, used to order a personal export's grade distribution. */
+  difficulty?: number | null;
   status: string;
   attemptCount: number;
   boardType: string;
@@ -47,6 +49,8 @@ export type SessionHealthExportRecord = {
 export type GetSessionHealthExportParams = {
   sessionId: string;
   viewerUserId: string;
+  /** External sharing may apply stricter climb visibility than a local Health workout. */
+  tickVisibility?: SQL;
 };
 
 function boardTypeFromPath(boardPath: string | null | undefined): string {
@@ -81,7 +85,7 @@ function gradeForDifficulty(difficulty: number | null, boardType: string): strin
  */
 export async function getSessionHealthExport(
   db: DrizzleDb,
-  { sessionId, viewerUserId }: GetSessionHealthExportParams,
+  { sessionId, viewerUserId, tickVisibility }: GetSessionHealthExportParams,
 ): Promise<SessionHealthExportRecord | null> {
   const [sessionRows, tickRows, healthKitWorkoutRows] = await Promise.all([
     db.select().from(boardSessions).where(eq(boardSessions.id, sessionId)).limit(1),
@@ -120,7 +124,7 @@ export async function getSessionHealthExport(
           eq(boardDifficultyGrades.boardType, boardseshTicks.boardType),
         ),
       )
-      .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, viewerUserId)))
+      .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, viewerUserId), tickVisibility))
       .orderBy(asc(boardseshTicks.climbedAt)),
     db
       .select({ workoutId: sessionHealthKitWorkouts.workoutId })
@@ -137,6 +141,7 @@ export async function getSessionHealthExport(
     climbUuid: tick.climbUuid,
     climbName: tick.climbName ?? null,
     grade: tick.grade ?? gradeForDifficulty(tick.difficulty, tick.boardType),
+    difficulty: tick.difficulty,
     status: tick.status,
     attemptCount: tick.attemptCount,
     boardType: tick.boardType,

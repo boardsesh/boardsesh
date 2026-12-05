@@ -8,6 +8,8 @@ import type { IntegrationProvider, IntegrationStatus, IntegrationExportResult } 
 const INTEGRATION_STATUS_FIELDS = `
   provider
   connected
+  available
+  unavailableReason
   externalAccountName
   autoSyncEnabled
   status
@@ -77,6 +79,7 @@ export const SYNC_SESSION_TO_INTEGRATION = gql`
     syncSessionToIntegration(provider: $provider, sessionId: $sessionId) {
       provider
       sessionId
+      state
       externalActivityId
       externalActivityUrl
       syncedAt
@@ -93,3 +96,49 @@ export type SyncSessionToIntegrationVariables = {
 export type SyncSessionToIntegrationResponse = {
   syncSessionToIntegration: IntegrationExportResult;
 };
+
+export const GET_SESSION_INTEGRATION_EXPORT = gql`
+  query GetSessionIntegrationExport($provider: IntegrationProvider!, $sessionId: ID!) {
+    sessionIntegrationExport(provider: $provider, sessionId: $sessionId) {
+      provider
+      sessionId
+      state
+      externalActivityId
+      externalActivityUrl
+      syncedAt
+      error
+    }
+  }
+`;
+
+export type GetSessionIntegrationExportResponse = {
+  sessionIntegrationExport: IntegrationExportResult | null;
+};
+
+export const GET_INTEGRATION_SESSION_PREVIEW = gql`
+  query GetIntegrationSessionPreview($sessionId: ID!) {
+    integrationSessionPreview(sessionId: $sessionId) {
+      name
+      description
+      imageDataUrl
+    }
+  }
+`;
+
+export type IntegrationSessionPreview = {
+  name: string;
+  description: string;
+  imageDataUrl: string;
+};
+
+export type GetIntegrationSessionPreviewResponse = {
+  integrationSessionPreview: IntegrationSessionPreview;
+};
+
+export const FINALIZE_INTEGRATION_SESSION = gql`
+  mutation FinalizeIntegrationSession($sessionId: ID!) {
+    finalizeIntegrationSession(sessionId: $sessionId)
+  }
+`;
+
+export type FinalizeIntegrationSessionResponse = { finalizeIntegrationSession: boolean };

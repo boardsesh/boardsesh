@@ -14,6 +14,10 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 process.env.NEXTAUTH_SECRET = 'test-secret-for-oauth-handlers';
 process.env.BACKEND_PUBLIC_URL = 'https://backend.test';
 
+vi.mock('../integrations/availability', () => ({
+  getIntegrationAvailability: vi.fn(() => ({ available: true, unavailableReason: null })),
+}));
+
 // --- credentials mock ---------------------------------------------------------
 const upsertCredential = vi.fn();
 vi.mock('../integrations/credentials', () => ({

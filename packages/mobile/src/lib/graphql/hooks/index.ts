@@ -1775,12 +1775,8 @@ export { useSessionDetail, useSessionPreview, useSessionOwnerUserId } from './us
 // any new native reach makes Rolldown's scan hit react-native's Flow source and
 // fail the whole file. Its three consumers import it by path instead.
 export { useDeleteAccountInfo, useDeleteAccount } from './use-delete-account';
-export {
-  useIntegrationStatuses,
-  useDisconnectIntegration,
-  useSetIntegrationAutoSync,
-  useSyncSessionToIntegration,
-} from './use-integrations';
+// Integration hooks bind private results to the credential generation and read
+// the native outbox. Import them directly to keep native I/O out of this barrel.
 
 // ============================================
 // Hold Outline Overrides (admin outline editor)

@@ -1,11 +1,12 @@
 import { Platform } from 'react-native';
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import type { IntegrationDefinition, SessionExportContext } from './types';
+import { rememberIntegrationSessionEnd } from './session-finalization-events';
 import { autoSaveToAppleHealth } from './apple-health';
 
 // The integration catalog. Apple Health first (device-local, auto-saves on
-// session end); Strava second (platform OAuth, uploads run server-side so there
-// is no on-device auto-export hook here).
+// session end); Strava second (platform OAuth). Session-end intent is saved
+// below, and the app-level runtime finalizes it after local writes settle.
 export const INTEGRATIONS: IntegrationDefinition[] = [
   {
     id: 'apple-health',
@@ -18,10 +19,10 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
   {
     id: 'strava',
     kind: 'platform',
-    // Strava is a server-side OAuth upload, available on every platform.
-    isSupported: () => true,
-    // No autoExportOnSessionEnd: the backend performs the upload when auto-sync
-    // is enabled server-side. Nothing to run on-device at session end.
+    // The current OAuth callback returns to the native app's custom scheme.
+    isSupported: () => Platform.OS === 'ios' || Platform.OS === 'android',
+    // The app-level durable finalizer asks the backend to upload after this
+    // phone has saved its ticks/workout and the athlete has opted in.
   },
 ];
 
@@ -37,6 +38,9 @@ export function getSupportedIntegrations(): IntegrationDefinition[] {
  * or be derailed by it). Returns void synchronously.
  */
 export function runSessionEndExports(summary: SessionSummary, ctx: SessionExportContext): void {
+  void rememberIntegrationSessionEnd(summary.sessionId).catch((error: unknown) => {
+    console.warn('[integrations] session finalization could not be saved:', error);
+  });
   for (const integration of getSupportedIntegrations()) {
     const exportHook = integration.autoExportOnSessionEnd;
     if (!exportHook) continue;

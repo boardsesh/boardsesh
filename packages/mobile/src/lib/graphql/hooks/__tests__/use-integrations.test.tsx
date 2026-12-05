@@ -1,85 +1,246 @@
 // @vitest-environment jsdom
-//
-// What the integration hooks do on phones: the status read, disconnect, the
-// optimistic auto-sync toggle and the manual session export. Restored with the
-// plain hooks in #7596 A4 (revert of #7533); the request-lifetime cases live in
-// screen-request-lifetime.test.tsx.
-import type { ReactNode } from 'react';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { GET_INTEGRATIONS, type GetIntegrationsResponse } from '@boardsesh/graphql/operations/integrations';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { IntegrationExportResult } from '@boardsesh/shared-schema';
 
-const host = vi.hoisted(() => ({ authenticated: true, request: vi.fn(), track: vi.fn() }));
-vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: host.authenticated }) }));
-vi.mock('../../../analytics', () => ({ track: host.track }));
-vi.mock('../../client', () => ({
-  getHttpClient: () => ({
-    request: (document: unknown, variables?: unknown) => host.request(document, variables),
-  }),
+const mocks = vi.hoisted(() => ({
+  generation: 1,
+  authenticated: true,
+  listeners: new Set<() => void>(),
+  request: vi.fn(),
+  ready: vi.fn(),
+  track: vi.fn(),
 }));
+vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: mocks.authenticated }) }));
+vi.mock('../../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => mocks.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === mocks.generation,
+  subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
+    mocks.listeners.add(listener);
+    return () => mocks.listeners.delete(listener);
+  },
+}));
+vi.mock('../../client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
+vi.mock('../../../analytics', () => ({ track: mocks.track }));
+vi.mock('../../../integrations/session-export-readiness', () => ({
+  assertSessionExportReady: mocks.ready,
+  readSessionExportPendingWrites: async () => ({ ticks: 0, workouts: 0 }),
+}));
+vi.mock('../../../../offline/mutation-delivery-store', () => ({ subscribeMutationDelivery: () => () => undefined }));
+vi.mock('../../../../offline/outbox-store', () => ({
+  useOutboxSummary: () => ({ pendingCount: 0, deadLetterCount: 0 }),
+}));
+vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
+vi.mock('../../../../db', () => ({ getDatabaseHandle: () => ({}) }));
+
 import {
+  integrationExportQueryKey,
+  useSessionIntegrationExport,
+  useSyncSessionToIntegration,
   useDisconnectIntegration,
   useIntegrationStatuses,
   useSetIntegrationAutoSync,
-  useSyncSessionToIntegration,
 } from '../use-integrations';
 
-const key = ['integrationStatuses'];
-const closeFixtures: (() => void)[] = [];
+function result(state: IntegrationExportResult['state']): IntegrationExportResult {
+  return {
+    provider: 'STRAVA',
+    sessionId: 'session-1',
+    state,
+    externalActivityId: state === 'SUCCEEDED' ? '123' : null,
+  };
+}
+const clients: QueryClient[] = [];
+function harness() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  clients.push(client);
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  return { client, wrapper };
+}
 beforeEach(() => {
-  host.authenticated = true;
-  host.request.mockReset();
-  host.track.mockReset();
+  mocks.generation = 1;
+  mocks.authenticated = true;
+  mocks.request.mockReset();
+  mocks.ready.mockReset().mockResolvedValue(undefined);
+  mocks.track.mockReset();
 });
 afterEach(() => {
   cleanup();
-  closeFixtures.splice(0).forEach((close) => close());
+  clients.splice(0).forEach((client) => client.clear());
+  vi.useRealTimers();
 });
-function fixture() {
-  const cache = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={cache}>{children}</QueryClientProvider>
-  );
-  closeFixtures.push(() => cache.clear());
-  return { cache, wrapper };
-}
-function statuses(enabled = false): GetIntegrationsResponse {
-  return {
-    integrations: [
-      { provider: 'STRAVA', connected: true, autoSyncEnabled: enabled, externalAccountName: 'Owned athlete' },
-    ],
-  };
-}
 
+describe('private durable Strava upload state', () => {
+  it('rehydrates a completed server upload after a fresh query client', async () => {
+    mocks.request.mockResolvedValue({ sessionIntegrationExport: result('SUCCEEDED') });
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useSessionIntegrationExport('session-1'), { wrapper });
+    await waitFor(() => expect(rendered.result.current.data?.state).toBe('SUCCEEDED'));
+    expect(rendered.result.current.data?.externalActivityId).toBe('123');
+  });
+  it('keeps a queued mutation in the status cache without success analytics', async () => {
+    mocks.request.mockResolvedValue({ syncSessionToIntegration: result('QUEUED') });
+    const { client, wrapper } = harness();
+    const rendered = renderHook(() => useSyncSessionToIntegration(), { wrapper });
+    await act(() => rendered.result.current.mutateAsync({ provider: 'STRAVA', sessionId: 'session-1' }));
+    expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toEqual({
+      sessionIntegrationExport: result('QUEUED'),
+    });
+    expect(mocks.track).not.toHaveBeenCalled();
+  });
+  it('rechecks unsaved changes when the athlete taps upload', async () => {
+    mocks.ready.mockRejectedValue(new Error('Still saving'));
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useSyncSessionToIntegration(), { wrapper });
+    await act(async () => {
+      await expect(rendered.result.current.mutateAsync({ provider: 'STRAVA', sessionId: 'session-1' })).rejects.toThrow(
+        'Still saving',
+      );
+    });
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+  it('never caches a late old-account mutation under the new login', async () => {
+    const gate = Promise.withResolvers<{ syncSessionToIntegration: IntegrationExportResult }>();
+    mocks.request.mockReturnValue(gate.promise);
+    const { client, wrapper } = harness();
+    const rendered = renderHook(() => useSyncSessionToIntegration(), { wrapper });
+    const upload = rendered.result.current.mutateAsync({ provider: 'STRAVA', sessionId: 'session-1' });
+    const rejected = expect(upload).rejects.toThrow('Integration account changed');
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledOnce());
+    act(() => {
+      mocks.generation = 2;
+      mocks.listeners.forEach((listener) => listener());
+    });
+    gate.resolve({ syncSessionToIntegration: result('SUCCEEDED') });
+    await act(async () => {
+      await rejected;
+    });
+    expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toBeUndefined();
+    expect(client.getQueryData(integrationExportQueryKey(2, 'STRAVA', 'session-1'))).toBeUndefined();
+    expect(mocks.track).not.toHaveBeenCalled();
+  });
+  it('purges Strava identity and links immediately on disconnect while retaining the success marker', async () => {
+    mocks.request.mockResolvedValue({ disconnectIntegration: true });
+    const { client, wrapper } = harness();
+    client.setQueryData(['integrationStatuses', 1], {
+      integrations: [
+        {
+          provider: 'STRAVA',
+          connected: true,
+          available: true,
+          autoSyncEnabled: true,
+          externalAccountName: 'Old athlete',
+        },
+      ],
+    });
+    client.setQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'), {
+      sessionIntegrationExport: { ...result('SUCCEEDED'), externalActivityUrl: 'https://strava.com/activities/123' },
+    });
+    client.setQueryData(['integrationSessionPreview', 1, 'session-1'], { imageDataUrl: 'private-card' });
+    const rendered = renderHook(() => useDisconnectIntegration(), { wrapper });
+    await act(() => rendered.result.current.mutateAsync({ provider: 'STRAVA' }));
+    expect(client.getQueryData(['integrationStatuses', 1])).toEqual({
+      integrations: [
+        { provider: 'STRAVA', connected: false, available: true, unavailableReason: undefined, autoSyncEnabled: false },
+      ],
+    });
+    expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toMatchObject({
+      sessionIntegrationExport: { state: 'SUCCEEDED', externalActivityId: null, externalActivityUrl: null },
+    });
+    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1'])).toBeUndefined();
+  });
+  it('purges mounted activity links and card previews when a status refresh confirms revocation', async () => {
+    mocks.request.mockResolvedValue({
+      integrations: [
+        { provider: 'STRAVA', connected: false, available: true, autoSyncEnabled: false, status: 'revoked' },
+      ],
+    });
+    const { client, wrapper } = harness();
+    client.setQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'), {
+      sessionIntegrationExport: result('SUCCEEDED'),
+    });
+    client.setQueryData(['integrationSessionPreview', 1, 'session-1'], { imageDataUrl: 'private-card' });
+    const rendered = renderHook(() => useIntegrationStatuses(), { wrapper });
+    await waitFor(() => expect(rendered.result.current.data?.[0].status).toBe('revoked'));
+    expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toMatchObject({
+      sessionIntegrationExport: { state: 'SUCCEEDED', externalActivityId: null },
+    });
+    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1'])).toBeUndefined();
+  });
+  it('does not inherit another account’s automatic upload consent', async () => {
+    mocks.request.mockResolvedValue({
+      integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: true }],
+    });
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useIntegrationStatuses(), { wrapper });
+    await waitFor(() => expect(rendered.result.current.data?.[0].autoSyncEnabled).toBe(true));
+    mocks.request.mockResolvedValue({
+      integrations: [{ provider: 'STRAVA', connected: false, available: true, autoSyncEnabled: false }],
+    });
+    act(() => {
+      mocks.generation = 2;
+      mocks.listeners.forEach((listener) => listener());
+    });
+    expect(rendered.result.current.data).toBeUndefined();
+    await waitFor(() => expect(rendered.result.current.data?.[0].autoSyncEnabled).toBe(false));
+  });
+  it('polls queued uploads for at most two minutes, then waits for an explicit refresh', async () => {
+    vi.useFakeTimers();
+    mocks.request.mockResolvedValue({ sessionIntegrationExport: result('UPLOADING') });
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useSessionIntegrationExport('session-1'), { wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_000);
+    });
+    const callsAfterBudget = mocks.request.mock.calls.length;
+    expect(callsAfterBudget).toBeGreaterThan(1);
+    expect(callsAfterBudget).toBeLessThanOrEqual(25);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_000);
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(callsAfterBudget);
+    await act(async () => {
+      await rendered.result.current.refetch();
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(callsAfterBudget + 1);
+  });
+});
+
+const key = ['integrationStatuses', 1];
+function statuses(enabled = false): GetIntegrationsResponse {
+  return { integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: enabled, externalAccountName: 'Owned athlete' }] };
+}
 describe('native integration hooks preserve their business behavior', () => {
   it('keeps signed-out status reads idle', async () => {
-    host.authenticated = false;
-    const current = fixture();
+    mocks.authenticated = false;
+    const current = harness();
     const { result } = renderHook(useIntegrationStatuses, current);
     await act(async () => {
       await Promise.resolve();
     });
     expect(result.current.fetchStatus).toBe('idle');
-    expect(host.request).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 
-  it('unwraps statuses while retaining the native query key and document', async () => {
-    const current = fixture();
-    host.request.mockResolvedValue(statuses());
+  it('unwraps statuses while retaining an account-scoped query key and the native document', async () => {
+    const current = harness();
+    mocks.request.mockResolvedValue(statuses());
     const { result } = renderHook(useIntegrationStatuses, current);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(statuses().integrations);
-    expect(current.cache.getQueryData(key)).toEqual(statuses());
-    expect(host.request).toHaveBeenCalledWith(GET_INTEGRATIONS, undefined);
+    expect(current.client.getQueryData(key)).toEqual(statuses());
+    expect(mocks.request).toHaveBeenCalledWith(GET_INTEGRATIONS);
   });
 
   it('keeps disconnect refetch nonblocking and tracks the actual provider', async () => {
-    const current = fixture();
-    host.request.mockResolvedValue({ disconnectIntegration: true });
+    const current = harness();
+    mocks.request.mockResolvedValue({ disconnectIntegration: true });
     let release!: () => void;
-    vi.spyOn(current.cache, 'invalidateQueries').mockImplementationOnce(
+    vi.spyOn(current.client, 'invalidateQueries').mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           release = resolve;
@@ -89,87 +250,87 @@ describe('native integration hooks preserve their business behavior', () => {
     await act(async () => {
       await result.current.mutateAsync({ provider: 'STRAVA' });
     });
-    expect(host.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationDisconnected, { integration: 'strava' });
+    expect(mocks.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationDisconnected, { integration: 'strava' });
     await act(async () => {
       release();
     });
   });
 
   it('optimistically flips auto-sync and restores the original snapshot on failure', async () => {
-    const current = fixture();
-    current.cache.setQueryData(key, statuses());
+    const current = harness();
+    current.client.setQueryData(key, statuses());
     let refuse!: (reason: Error) => void;
-    host.request.mockImplementationOnce(
+    mocks.request.mockImplementationOnce(
       () =>
         new Promise((_resolve, reject) => {
           refuse = reject;
         }),
     );
-    const invalidate = vi.spyOn(current.cache, 'invalidateQueries');
+    const invalidate = vi.spyOn(current.client, 'invalidateQueries');
     const { result } = renderHook(useSetIntegrationAutoSync, current);
     let pending!: Promise<unknown>;
     act(() => {
       pending = result.current.mutateAsync({ provider: 'STRAVA', enabled: true });
     });
     const refused = expect(pending).rejects.toThrow('Owned upstream refusal');
-    await waitFor(() => expect(current.cache.getQueryData(key)).toEqual(statuses(true)));
+    await waitFor(() => expect(current.client.getQueryData(key)).toEqual(statuses(true)));
     await act(async () => {
       refuse(new Error('Owned upstream refusal'));
       await refused;
     });
-    expect(current.cache.getQueryData(key)).toEqual(statuses());
+    expect(current.client.getQueryData(key)).toEqual(statuses());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
-    expect(host.track).not.toHaveBeenCalled();
+    expect(mocks.track).not.toHaveBeenCalled();
   });
 
   it('keeps the successful auto-sync update and provider attribution', async () => {
-    const current = fixture();
-    current.cache.setQueryData(key, statuses());
-    host.request.mockResolvedValue({ setIntegrationAutoSync: statuses(true).integrations[0] });
+    const current = harness();
+    current.client.setQueryData(key, statuses());
+    mocks.request.mockResolvedValue({ setIntegrationAutoSync: statuses(true).integrations[0] });
     const { result } = renderHook(useSetIntegrationAutoSync, current);
     await act(async () => {
       await result.current.mutateAsync({ provider: 'STRAVA', enabled: true });
     });
-    expect(current.cache.getQueryData(key)).toEqual(statuses(true));
-    expect(host.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationAutoSyncToggled, {
+    expect(current.client.getQueryData(key)).toEqual(statuses(true));
+    expect(mocks.track).toHaveBeenCalledWith(SHARED_EVENTS.IntegrationAutoSyncToggled, {
       integration: 'strava',
       enabled: true,
     });
   });
 
   it('does not invent an optimistic status when no snapshot exists', async () => {
-    const current = fixture();
-    host.request.mockResolvedValue({ setIntegrationAutoSync: statuses(true).integrations[0] });
+    const current = harness();
+    mocks.request.mockResolvedValue({ setIntegrationAutoSync: statuses(true).integrations[0] });
     const { result } = renderHook(useSetIntegrationAutoSync, current);
     await act(async () => {
       await result.current.mutateAsync({ provider: 'STRAVA', enabled: true });
     });
-    expect(current.cache.getQueryData(key)).toBeUndefined();
+    expect(current.client.getQueryData(key)).toBeUndefined();
   });
 
   it('keeps domain export errors available to the caller without success analytics', async () => {
-    const current = fixture();
+    const current = harness();
     const response = {
-      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', error: 'not_connected' },
+      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', state: 'FAILED', error: 'not_connected' },
     };
-    host.request.mockResolvedValue(response);
+    mocks.request.mockResolvedValue(response);
     const { result } = renderHook(useSyncSessionToIntegration, current);
     await act(async () => {
       expect(await result.current.mutateAsync({ provider: 'STRAVA', sessionId: 'owned-session' })).toEqual(response);
     });
-    expect(host.track).not.toHaveBeenCalled();
+    expect(mocks.track).not.toHaveBeenCalled();
   });
 
   it('tracks a successful manual export', async () => {
-    const current = fixture();
-    host.request.mockResolvedValue({
-      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', error: null },
+    const current = harness();
+    mocks.request.mockResolvedValue({
+      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', state: 'SUCCEEDED', externalActivityId: '123', error: null },
     });
     const { result } = renderHook(useSyncSessionToIntegration, current);
     await act(async () => {
       await result.current.mutateAsync({ provider: 'STRAVA', sessionId: 'owned-session' });
     });
-    expect(host.track).toHaveBeenCalledWith(SHARED_EVENTS.SessionExportedToIntegration, {
+    expect(mocks.track).toHaveBeenCalledWith(SHARED_EVENTS.SessionExportedToIntegration, {
       integration: 'strava',
       trigger: 'manual',
     });

@@ -667,18 +667,22 @@
       "connectedAs": "已连接为 {{name}}",
       "connected": "已连接",
       "autoSync": "自动上传攀爬活动",
-      "autoSyncDescription": "结束的攀爬活动会作为攀岩活动出现在 Strava 动态中。",
+      "autoSyncDescription": "开启后，你记录并已结束的攀爬活动将作为攀岩活动上传。Strava 隐私设置决定谁能看到这些活动。",
       "disconnect": "断开连接",
       "disconnectConfirmTitle": "断开 Strava 连接？",
       "disconnectConfirmBody": "新的攀爬活动将不再上传到 Strava。已上传的活动会保留在 Strava 上。",
       "reconnect": "重新连接",
-      "expired": "连接已过期，请重新连接以继续上传。"
+      "expired": "连接已过期，请重新连接以继续上传。",
+      "connectDescription": "连接后即可分享你记录的攀爬活动。只有在你开启自动上传后，活动才会自动上传。Strava 隐私设置决定谁能看到这些活动。",
+      "unavailable": "Strava 连接尚未开放。你仍可在攀爬活动总结中预览和保存个人活动卡片。",
+      "loadFailed": "无法加载 Strava 连接状态。请重试。"
     },
     "toast": {
       "connected": "已连接 Strava",
       "connectFailed": "无法连接 Strava",
-      "disconnected": "已断开 Strava",
-      "disconnectFailed": "无法断开 Strava，请重试。"
+      "disconnected": "已断开连接。已移除保存的 Strava 信息。",
+      "disconnectFailed": "无法断开 Strava，请重试。",
+      "autoSyncFailed": "无法更改自动上传设置。请重试。"
     },
     "garmin": {
       "title": "Garmin"

@@ -146,7 +146,6 @@
     "hoursAndMinutes": "{{hours}} 小时 {{mins}} 分钟",
     "shareToStrava": "分享到 Strava",
     "sharingToStrava": "正在分享到 Strava…",
-    "sharedToStrava": "已分享到 Strava",
     "shareToStravaFailed": "无法分享到 Strava",
     "flashes": "一次完攀",
     "heroNiceSession": "爬得不错。",
@@ -171,7 +170,23 @@
     "recapSaveError": "无法保存回顾，请重试。",
     "commentLabel": "回顾",
     "commentPlaceholder": "今天爬得怎么样？写几句吧…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "在 Strava 中查看",
+    "stravaCheckStatus": "查看上传状态",
+    "stravaUncertain": "Strava 中可能已有这次活动。请先在 Strava 中确认，再联系 Boardsesh 支持处理此次上传。",
+    "stravaReconnect": "请在设置 → 已连接的应用中重新连接 Strava，再上传这次攀爬活动。",
+    "stravaWaitingForSync": "请完成攀爬活动同步后再上传或保存卡片。在“同步问题”中重试尚未保存的更改。",
+    "stravaOpenFailed": "无法打开 Strava。请重试。",
+    "stravaAlreadyShared": "已分享到 Strava",
+    "stravaCard": {
+      "preview": "预览活动卡片",
+      "title": "你的活动卡片",
+      "save": "保存或分享",
+      "saveFailed": "无法分享卡片。请重试。",
+      "loadFailed": "无法生成卡片。请确认攀爬活动已保存完成。",
+      "imageDescription": "你的个人攀爬活动总结",
+      "attachHelp": "将这张图片保存到照片中。在 Strava 中打开活动 → 编辑活动 → 添加照片/视频。卡片不会自动附加。"
+    }
   },
   "overview": {
     "goal": "目标：{{goal}}"
@@ -452,7 +467,8 @@
       "leaveSessionAction": "离开",
       "endForEveryone": "为所有人结束活动",
       "leaveInsteadAction": "仅自己离开",
-      "endSessionFailedLeft": "无法结束活动，你已退出此活动。"
+      "endSessionFailedLeft": "无法结束活动，你已退出此活动。",
+      "endSessionSavePending": "攀爬活动已结束，但无法保存其分享状态。请重新打开应用后再试。"
     },
     "restTimer": {
       "armLabel": "休息计时器",

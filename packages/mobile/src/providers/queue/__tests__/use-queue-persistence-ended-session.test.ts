@@ -18,6 +18,10 @@ const sessions = vi.hoisted(() => ({
   status: 'ended' as string | null,
   clear: vi.fn(async () => undefined),
   announce: vi.fn(),
+  capture: vi.fn(async () => undefined),
+}));
+vi.mock('../../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: sessions.capture,
 }));
 vi.mock('../../../lib/session-store', () => ({
   getStoredSessionId: async () => 'stored-session',
@@ -52,10 +56,13 @@ function renderPersistence(setSessionId = vi.fn()) {
 it.each(['ended', null])('announces a stored session the server reports %s, without rejoining it', async (status) => {
   sessions.status = status;
   sessions.announce.mockClear();
+  sessions.capture.mockClear();
   const setSessionId = vi.fn();
   const { unmount } = renderPersistence(setSessionId);
   await waitFor(() => expect(sessions.announce).toHaveBeenCalledExactlyOnceWith('stored-session'));
   expect(sessions.clear).toHaveBeenCalled();
+  if (status === 'ended') expect(sessions.capture).toHaveBeenCalledExactlyOnceWith('stored-session');
+  else expect(sessions.capture).not.toHaveBeenCalled();
   expect(setSessionId).not.toHaveBeenCalled();
   unmount();
 });
@@ -63,9 +70,11 @@ it.each(['ended', null])('announces a stored session the server reports %s, with
 it('announces nothing for a session still going', async () => {
   sessions.status = 'active';
   sessions.announce.mockClear();
+  sessions.capture.mockClear();
   const setSessionId = vi.fn();
   const { unmount } = renderPersistence(setSessionId);
   await waitFor(() => expect(setSessionId).toHaveBeenCalledWith('stored-session'));
   expect(sessions.announce).not.toHaveBeenCalled();
+  expect(sessions.capture).not.toHaveBeenCalled();
   unmount();
 });

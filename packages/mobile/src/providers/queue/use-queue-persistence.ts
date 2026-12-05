@@ -1,3 +1,4 @@
+import { rememberIntegrationSessionEnd } from '../../lib/integrations/session-finalization-events';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
 import { getCurrentUserStorageOwner } from '../../lib/user-storage-owner';
 import { useEffect, useState, useCallback, useRef } from 'react';
@@ -271,6 +272,10 @@ export function useQueuePersistence({
           if (status === 'ended' || status === null) {
             // An ended or missing session cannot be rejoined. A missing board
             // on an active session has different meaning: keep that session ID.
+            if (status === 'ended') {
+              await rememberIntegrationSessionEnd(storedId);
+              if (!isCurrent() || sessionIdRef.current !== null || isLocalBoardBlocked()) return;
+            }
             announceStoredSessionEnded(storedId);
             await clearStoredSessionId();
             await hydrateLocalSnapshot();
