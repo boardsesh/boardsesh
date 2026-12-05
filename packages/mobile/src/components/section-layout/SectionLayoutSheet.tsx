@@ -1,4 +1,4 @@
-import { memo, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { memo, useMemo, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type FlatListProps, type ViewStyle } from 'react-native';
 import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
 import { ModalSheet } from '../ModalSheet';
@@ -8,6 +8,7 @@ import { Text } from '../Text';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useIosSheetBackgroundStyle } from '../use-ios-sheet-background-style';
 import { useTheme } from '../../providers/theme-provider';
+import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { spacing } from '../../theme/tokens';
 import {
   SectionLayoutList,
@@ -70,6 +71,7 @@ export function SectionLayoutSheetFrame({
       onClose={onClose}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       scrollable={false}
+      bodyClearsBottomInset
       header={
         <View>
           <SheetTopBar title={title} leading={{ kind: 'close', onPress: onClose }} />
@@ -196,12 +198,16 @@ function SectionLayoutSheetListBase<Id extends string>({
   ListFooterComponent,
 }: SectionLayoutSheetListProps<Id>) {
   const ground = useSectionLayoutSheetGround();
+  // The list clears the home indicator inside its scroll content, so its rows
+  // scroll right to the sheet's edge (the frame leaves the body unpadded).
+  const bottomInset = useWindowBottomInset();
+  const contentContainerStyle = useMemo(() => [styles.listContent, { paddingBottom: bottomInset }], [bottomInset]);
   const ListComponent = BottomSheetFlatList as ComponentType<FlatListProps<PlacedSectionLayoutRow<Id>>>;
   return (
     <SectionLayoutList
       ListComponent={ListComponent}
       style={[styles.list, ground]}
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={contentContainerStyle}
       rows={rows}
       disabled={disabled}
       onVisibleChange={onVisibleChange}

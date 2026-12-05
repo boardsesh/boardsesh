@@ -38,6 +38,12 @@ type SheetColumnStyleOptions = {
    * host — so the sheet sizes to the form yet a keyboard-up long note still
    * scrolls under the pinned footer instead of clipping (#4720). */
   contentSizedOnAndroid?: boolean;
+  /** Nothing is pinned to the sheet's bottom edge (a header-only sheet, such
+   * as Customize Home). The bound below exists to keep a pinned footer on
+   * screen, and it errs short and only follows settled detents, so a list in
+   * a footerless sheet stopped well above the sheet's edge and stayed that
+   * size through a drag (#8382). Such a column fills the sheet instead. */
+  fillsDetent?: boolean;
 };
 
 /**
@@ -62,7 +68,12 @@ type SheetColumnStyleOptions = {
  */
 export function useSheetColumnStyle(
   snapPoints: (string | number)[] | undefined,
-  { enableDynamicSizing = false, activeIndex = 0, contentSizedOnAndroid = false }: SheetColumnStyleOptions = {},
+  {
+    enableDynamicSizing = false,
+    activeIndex = 0,
+    contentSizedOnAndroid = false,
+    fillsDetent = false,
+  }: SheetColumnStyleOptions = {},
 ): ViewStyle {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -72,7 +83,7 @@ export function useSheetColumnStyle(
         ? { maxHeight: Math.round(windowHeight - insets.top - SHEET_TOP_CHROME_PT) }
         : fillStyle;
     }
-    if (Platform.OS !== 'ios' || enableDynamicSizing || !snapPoints || snapPoints.length === 0) {
+    if (Platform.OS !== 'ios' || enableDynamicSizing || fillsDetent || !snapPoints || snapPoints.length === 0) {
       return fillStyle;
     }
     const index = Math.min(Math.max(activeIndex, 0), snapPoints.length - 1);
@@ -81,7 +92,7 @@ export function useSheetColumnStyle(
     const topGapPt = parseInt(String(Platform.Version), 10) >= 26 ? SHEET_TOP_GAP_PT : 0;
     const height = detentColumnHeight(snapPoints[index], windowHeight, insets.top, topGapPt);
     return height == null ? fillStyle : { height };
-  }, [snapPoints, enableDynamicSizing, activeIndex, windowHeight, insets.top, contentSizedOnAndroid]);
+  }, [snapPoints, enableDynamicSizing, activeIndex, windowHeight, insets.top, contentSizedOnAndroid, fillsDetent]);
 }
 
 function detentColumnHeight(

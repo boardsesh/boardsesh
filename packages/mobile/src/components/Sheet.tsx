@@ -184,7 +184,15 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // keyboard (see the keyboard block below).
   const [isOpen, setIsOpen] = useState(false);
   const observeContentLayout = useSheetPresented(isOpen, managed.waitForPresentation, onPresented);
-  const columnStyle = useSheetColumnStyle(snapPoints, { enableDynamicSizing, activeIndex, contentSizedOnAndroid });
+  // A header-only sheet has no footer to keep on screen, so its column fills
+  // the sheet and follows a drag (#8382).
+  const fillsDetent = Boolean(header) && !footer;
+  const columnStyle = useSheetColumnStyle(snapPoints, {
+    enableDynamicSizing,
+    activeIndex,
+    contentSizedOnAndroid,
+    fillsDetent,
+  });
   // Dev-only observers for #3922 — they feed a log line, never layout.
   const { probeProps, sentinelProps, onColumnLayout } = useSheetDetentProbe(columnStyle, 'Sheet');
   // QA-only keyboard calibration readout (#5964), off unless its flag is on.
