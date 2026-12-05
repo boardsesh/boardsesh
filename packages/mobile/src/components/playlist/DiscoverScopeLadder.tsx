@@ -134,11 +134,11 @@ const styles = StyleSheet.create({
   note: { paddingHorizontal: spacing[4], paddingBottom: spacing[3] },
   section: { marginTop: spacing[2] },
   block: { paddingHorizontal: spacing[4], marginBottom: spacing[3] },
+  // The Card brings its own 16pt padding.
   privateCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    padding: spacing[4],
   },
   privateText: { flex: 1, minWidth: 0, gap: spacing[1] },
   glyph: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

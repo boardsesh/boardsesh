@@ -39,6 +39,7 @@ const COMMUNITY = [
   { uuid: 'volume', name: 'Sunday volume', climbCount: 30, icon: 'flash', color: '#3E9C97', board: null },
 ];
 const STORY_BOARD = { boardType: 'kilter', layoutId: 1, name: null };
+const STORY_MOONBOARD = { boardType: 'moonboard', layoutId: 3, name: null };
 const STORY_WIDTHS = ['layout', 'brand', 'all'] as const;
 function moonLayoutName(layoutId: number): string {
   return discoverLayoutLabel('moonboard', layoutId);
@@ -144,7 +145,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
             }
           >
             <DiscoverScopeCapsule
-              board={STORY_BOARD}
+              board={state === 'ladder' ? STORY_MOONBOARD : STORY_BOARD}
               width={state === 'ladder' ? 'layout' : 'brand'}
               widths={STORY_WIDTHS}
               onChange={noop}
@@ -182,7 +183,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 />
               ) : null}
               <PlaylistShelf
-                title={t('library.sections.popularOn', { board: state === 'ladder' ? 'MoonBoard 2024' : 'All Kilter' })}
+                title={t('library.sections.popularOn', { board: state === 'ladder' ? 'MoonBoard 2024' : 'Kilter' })}
                 items={state === 'ladder' ? COMMUNITY.slice(1, 2) : COMMUNITY}
                 renderItem={renderCommunity}
                 keyExtractor={keyExtractor}
