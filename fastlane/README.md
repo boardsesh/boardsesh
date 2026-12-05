@@ -22,7 +22,67 @@ cd fastlane && bundle exec fastlane ios next_build_number
 cd fastlane && bundle exec fastlane android next_version_code
 ```
 
-## Pending release — 2.8.0
+## Pending release — 2.8.2
+
+The next patch is **2.8.2**. `packages/mobile/app.config.ts` supplies the marketing
+version for both stores; each selected binary must report 2.8.2. Apple already
+released 2.8.1 build 2, so that upload train is closed. Its accepted source is
+`27ce261c370c2c66c0c64103f16aeb22cd6deae1`, recorded by
+`release/ios-v2.8.1-137b88c15bce`.
+
+The patch copy was checked against `main` at
+`9017dfe212da2a72eb56fb7b134179b5bf11aff7` on 5 December 2026:
+
+| Climber-visible change | Platforms | Merged evidence |
+| --- | --- | --- |
+| Nearby boards and gyms work with approximate foreground location | iOS, Android | [#8205](https://github.com/boardsesh/boardsesh/pull/8205) |
+| The WLED setup beta sizes the selected LED output to the Spraywall's wiring | iOS, Android | [#8288](https://github.com/boardsesh/boardsesh/pull/8288), [#8315](https://github.com/boardsesh/boardsesh/pull/8315) |
+| Fix for launching Boardsesh on a folded iPhone Duo | iOS | [#8332](https://github.com/boardsesh/boardsesh/pull/8332) |
+
+Apple notes are in all seven `metadata/<locale>/release_notes.txt` files. Play
+notes are in all six `metadata/android/<locale>/changelogs/default.txt` files;
+they omit the iPhone-only fix. The existing offline icon fix remains in the app.
+MoonBoard's new one-time import is gated by `moonboard-logbook-import` and the
+backend's `importOpen` response, so these notes do not promise it is available.
+See the [MoonBoard import contract](../docs/backend/moonboard-migration.md).
+
+**Select fresh binaries containing these fixes.** The earlier iOS 2.8.2 build 1
+was uploaded from `2f9a74415fe46352f9c30b63e28495729c73f38d`, before #8332 merged.
+It cannot substantiate the Duo fix in these notes. A version-only commit does not
+start new native builds. For an intentional rebuild, dispatch the native
+workflows from `main` with `force_native=true` and `source_sha` blank after these
+notes merge. Android reads each locale's changelog when uploading the AAB;
+`android metadata` does not update a release's What's New.
+
+1. Merge these notes, then confirm successful 2.8.2 uploads, exact build tags and
+   source SHAs. iOS signing must include Hotspot Configuration for WLED setup;
+   the [release runbook](../docs/operations/mobile-store-release.md#embedded-icon-font-patch)
+   records the earlier provisioning-profile failure.
+2. Refresh Apple screenshots with `mobile-screenshots-ios.yml` on `main`, using
+   `flow=app-store`, `gate=full`, `devices=common`, `fixtures=replay` and
+   `upload=true`. Inspect the upload result and contact sheets. The default
+   locale set excludes Chinese; use a separate `locales=zh-CN` upload when
+   refreshing that language.
+3. Upload Apple notes only to the editable 2.8.2 version with the guarded lane
+   below. Read its result: no editable version means the lane skips.
+4. Audit the exact builds, localized notes and screenshots before public review.
+   Follow the [store release runbook](../docs/operations/mobile-store-release.md)
+   for Android production and the release owner's final App Store Connect click.
+
+```bash
+vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+cd fastlane
+bundle exec fastlane ios metadata expected_version:2.8.2
+```
+
+Apple permits 4,000 characters per release note; Play permits 500. Merging notes,
+uploading screenshots and preparing drafts do not prove the app is submitted.
+Record actual build identities and store readiness separately from this copy.
+
+## Archived release preparation — 2.8.0
+
+The following records the 2.8.0 preparation. Its version-specific build and upload
+instructions are historical; use the 2.8.2 section above for the current patch.
 
 The next feature release is **2.8.0**, replacing the unreleased 2.7.1 target.
 `packages/mobile/app.config.ts` is the marketing-version source for both stores;

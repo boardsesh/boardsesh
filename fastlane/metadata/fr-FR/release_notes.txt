@@ -1,3 +1,5 @@
-Nouveautés de la version 2.8.1
+Nouveautés de la version 2.8.2
 
-Les icônes des onglets et des actions sur les blocs s’affichent immédiatement, même quand tu ouvres Boardsesh hors ligne.
+- Trouve les boards et les salles proches avec ta position approximative.
+- Règle le nombre de LED de ton Spraywall sur la bonne sortie WLED avec la configuration bêta.
+- Correction d'un plantage au lancement sur l'iPhone Duo plié.
