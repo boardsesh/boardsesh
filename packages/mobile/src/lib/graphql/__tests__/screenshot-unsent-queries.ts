@@ -44,6 +44,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The add-a-board wizard's Add your gym step (/boards/add/new-gym): no capture flow adds a gym.
   'FindSimilarGyms',
   'GetActivityFeed',
+  // Discover's Saved shelf (#8387): Discover's reads wait for its first focus, and no capture
+  // flow focuses it (store shots are view stories, the smoke flow never opens Discover).
+  'GetAllUserPlaylistsWithOtherBoards',
   'GetAngles',
   'GetBetaLinks',
   'GetBoardBySlug',
@@ -85,7 +88,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetPlaylist',
   'GetPlaylistClimbs',
   // A playlist's or smart list's setter picker (#6651): only a tap inside its filter sheet asks.
-  // Discover's empty-state ladder only: the capture board has more than three public playlists.
+  // Discover's empty-state ladder (#8387). Discover's reads wait for its first focus, and no
+  // capture flow focuses it: store shots are view stories, the smoke flow never opens Discover.
   'GetPlaylistScopeCounts',
   'GetPlaylistSetters',
   'GetPlaylistsForClimb',

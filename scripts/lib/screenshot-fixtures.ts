@@ -133,6 +133,15 @@ export function normalizeDocument(query: string): string {
 const DISCOVER_PLAYLISTS_GRADE_SELECTION = 'gradeSummary { gradedClimbCount p10Difficulty p90Difficulty }';
 
 /**
+ * The selection a pinned DiscoverPlaylists recording also predates: the
+ * nullable layout each playlist is for (#8387). Discover only reads it to name
+ * another board under a card's title on a widened scope, which no capture
+ * opens, so it replays as null. Selected straight before
+ * `isGeneratedRecommendation`.
+ */
+const DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION = 'primaryLayoutId isGeneratedRecommendation';
+
+/**
  * The selection a pinned GetSmartPlaylist recording predates: a view's count
  * before its filters (#6651). Null on every request without a filtering view,
  * which is every request a capture makes, so it replays as null.
@@ -272,7 +281,9 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
  *
  * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
  *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`.
+ * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
+ *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
+ *   composes with the grade adapter.
  * - GetSmartPlaylist: the list's `unfilteredCount`.
  * - SessionUpdates: the crew rest clock's union member, which the recorded
  *   roster frame never is.
@@ -343,7 +354,12 @@ export function replayCompatibleFixtureResponse(
     // Supplying a UUID therefore needs its own recording, never this old no-link response.
     return { response: fixture.response };
   }
-  if (operationName === 'DiscoverPlaylists') return replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture);
+  if (operationName === 'DiscoverPlaylists') {
+    return (
+      replayDiscoverPlaylistsWithoutPrimaryLayout(requestQuery, fixture) ??
+      replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture)
+    );
+  }
   if (operationName === 'GetSmartPlaylist') return replaySmartPlaylistWithoutUnfilteredCount(requestQuery, fixture);
   if (operationName === 'SessionUpdates') return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
   if (operationName === 'GetSessionWorkoutHeadlines') {
@@ -558,6 +574,48 @@ function replayDiscoverPlaylistsWithoutGrades(
         discoverPlaylists: {
           ...result,
           playlists: result.playlists.map((playlist: Record<string, unknown>) => ({ ...playlist, gradeSummary: null })),
+        },
+      },
+    },
+  };
+}
+
+/**
+ * A recording from before `primaryLayoutId` (#8387), with or without its grade
+ * band: strip the field, replay what is left (through the grade adapter when
+ * the recording predates that too), then answer null on every playlist.
+ */
+function replayDiscoverPlaylistsWithoutPrimaryLayout(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  if (normalized.split(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION).length !== 2) return null;
+  const legacy = normalizeDocument(
+    normalized.replace(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION, 'isGeneratedRecommendation'),
+  );
+  const adapted =
+    legacy === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayDiscoverPlaylistsWithoutGrades(legacy, fixture);
+  if (!adapted || !isRecord(adapted.response) || !isRecord(adapted.response.data)) return null;
+  const response = adapted.response;
+  const data = adapted.response.data;
+  const result = data.discoverPlaylists;
+  if (!isRecord(result) || !Array.isArray(result.playlists)) return null;
+  // A recording that already carries the layout is not one this shim was written for.
+  if (!result.playlists.every((playlist) => isRecord(playlist) && playlist.primaryLayoutId === undefined)) return null;
+  return {
+    response: {
+      ...response,
+      data: {
+        ...data,
+        discoverPlaylists: {
+          ...result,
+          playlists: result.playlists.map((playlist: Record<string, unknown>) => ({
+            ...playlist,
+            primaryLayoutId: null,
+          })),
         },
       },
     },
