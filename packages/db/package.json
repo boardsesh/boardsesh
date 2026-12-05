@@ -183,7 +183,7 @@
     "drizzle-orm": "^0.45.2",
     "pg-boss": "12.33.0",
     "postgres": "^3.4.9",
-    "uuid": "^14.0.1"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.5.0",

@@ -396,8 +396,8 @@ importers:
         specifier: ^4.23.1
         version: 4.23.12
       uuid:
-        specifier: ^14.0.1
-        version: 14.0.2
+        specifier: ^14.0.3
+        version: 14.0.3
       winston:
         specifier: ^3.19.0
         version: 3.19.0
@@ -532,8 +532,8 @@ importers:
         specifier: 3.4.9
         version: 3.4.9(patch_hash=1c2f0335f127be464a29a2e1a0ab433b2881c5eda2ca8028da5641c6dcc93703)
       uuid:
-        specifier: ^14.0.1
-        version: 14.0.2
+        specifier: ^14.0.3
+        version: 14.0.3
     devDependencies:
       '@faker-js/faker':
         specifier: ^10.5.0
@@ -2470,8 +2470,8 @@ importers:
         specifier: ^10.1.1
         version: 10.1.1(react@19.2.8)
       uuid:
-        specifier: ^14.0.1
-        version: 14.0.2
+        specifier: ^14.0.3
+        version: 14.0.3
       web-vitals:
         specifier: ^6.0.1
         version: 6.1.1
@@ -6546,11 +6546,13 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/cli@3.8.2':
     resolution: {integrity: sha512-JbB/UTBPRQREkI6CaxD8Cs0ppNc3YT8CROgRV7WeaqPn7mZOAgTYqtcxiW/OF7OquOIHUd0u6gu2vL+g5ITdHQ==}
     engines: {node: '>= 18'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/conventions@0.16.0':
@@ -12755,8 +12757,8 @@ packages:
     resolution: {integrity: sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==}
     hasBin: true
 
-  uuid@14.0.2:
-    resolution: {integrity: sha512-xZe/16rV4aa+HGSOCiY2YeLT1OybRLrrkL/Rqaq7p7GMVXjFh+6wN4oMYgjFmnSnhY8t6Xpdl2l9qmnHYuMHwQ==}
+  uuid@14.0.3:
+    resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
     hasBin: true
 
   uuid@7.0.3:
@@ -25440,7 +25442,7 @@ snapshots:
 
   uuid@11.1.1: {}
 
-  uuid@14.0.2: {}
+  uuid@14.0.3: {}
 
   uuid@7.0.3: {}
 
