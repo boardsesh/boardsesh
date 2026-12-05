@@ -9,6 +9,7 @@ const mockStorage = new Map<string, string>();
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const hub = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all' }));
+const discoverScopeHook = vi.hoisted(() => ({ calls: 0 }));
 const search = vi.hoisted(() => ({
   calls: [] as UsePlaylistSearchOptions[],
   playlists: [] as DiscoverablePlaylist[],
@@ -65,11 +66,15 @@ vi.mock('../../../lib/discover/discover-scope', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../lib/discover/discover-scope')>();
   return {
     ...actual,
-    useDiscoverScope: (board: { boardType: string; layoutId: number }) => ({
-      scope: actual.resolveDiscoverScope(board, hub.width),
-      widths: actual.availableDiscoverWidths(board),
-      setWidth: vi.fn(),
-    }),
+    // Discover's own width, which search must never start from or write to.
+    useDiscoverScope: (board: { boardType: string; layoutId: number }) => {
+      discoverScopeHook.calls += 1;
+      return {
+        scope: actual.resolveDiscoverScope(board, hub.width),
+        widths: actual.availableDiscoverWidths(board),
+        setWidth: vi.fn(),
+      };
+    },
   };
 });
 vi.mock('../../../hooks/use-offline-query-state', () => ({
@@ -162,14 +167,20 @@ vi.mock('../PlaylistListRow', () => ({
 vi.mock('../PlaylistSearchRows', () => ({
   PlaylistSearchCreatorRow: ({
     creator,
+    countBrand,
     onPressUserId,
   }: {
     creator: PlaylistCreator;
+    countBrand: string | null;
     onPressUserId: (userId: string) => void;
   }) =>
     createElement(
       'button',
-      { 'data-row': 'creator', onClick: () => onPressUserId(creator.userId) },
+      {
+        'data-row': 'creator',
+        'data-count-brand': countBrand ?? 'every-board',
+        onClick: () => onPressUserId(creator.userId),
+      },
       creator.displayName,
     ),
   PlaylistSearchRecentRow: ({ query, onPressQuery }: { query: string; onPressQuery: (query: string) => void }) =>
@@ -242,6 +253,7 @@ beforeEach(() => {
   analytics.track.mockClear();
   router.push.mockClear();
   hub.width = 'layout';
+  discoverScopeHook.calls = 0;
   search.calls = [];
   search.playlists = [];
   search.creators = [];
@@ -291,11 +303,13 @@ describe('PlaylistSearchScreen', () => {
     expect(lastInput()).toMatchObject({ enabled: true, input: { query: 'warm' } });
   });
 
-  it('starts at the hub’s width and narrows or widens only this search', () => {
-    hub.width = 'all';
-    const { getByText } = render(createElement(PlaylistSearchScreen));
+  it('starts at every board with the climber’s layout first, whatever width Discover shows', () => {
+    hub.width = 'layout';
+    const { container, getByText } = render(createElement(PlaylistSearchScreen));
+    expect(container.querySelector('[data-scope]')?.getAttribute('data-scope')).toBe('all');
     type('warm');
     expect(lastInput().input).toEqual({ query: 'warm', preferBoardType: 'kilter', preferLayoutId: 1 });
+    expect(discoverScopeHook.calls).toBe(0);
 
     fireEvent.click(getByText('scope:layout'));
     expect(lastInput().input).toEqual({ query: 'warm', boardType: 'kilter', layoutId: 1 });
@@ -312,19 +326,32 @@ describe('PlaylistSearchScreen', () => {
     search.playlists = [playlist('mine', 'kilter', 1), playlist('other', 'tension', 10)];
     search.creators = [{ userId: 'u1', displayName: 'Sam', avatarUrl: null, playlistCount: 3 }];
     search.totalCount = 2;
-    hub.width = 'all';
     const { container } = render(createElement(PlaylistSearchScreen));
     type('warm');
     const rows = Array.from(container.querySelectorAll('[data-row]')).map((row) => row.textContent ?? '');
     expect(rows[0]).toContain('Warmups mine|Kilter Original|');
     expect(rows[1]).toContain('Warmups other|Tension 2 Mirror|');
     expect(rows[2]).toBe('Sam');
+    // Across every board the count is every board's.
+    expect(container.querySelector('[data-row="creator"]')?.getAttribute('data-count-brand')).toBe('every-board');
     fireEvent.click(container.querySelectorAll('[data-row="creator"]')[0]);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/users/[userId]', params: { userId: 'u1' } });
   });
 
+  it('names the brand on a climber’s count once the search is narrowed', () => {
+    search.playlists = [playlist('mine', 'kilter', 1)];
+    search.creators = [{ userId: 'u1', displayName: 'Sam', avatarUrl: null, playlistCount: 3 }];
+    search.totalCount = 1;
+    const { container, getByText } = render(createElement(PlaylistSearchScreen));
+    type('warm');
+    fireEvent.click(getByText('scope:layout'));
+    // The server counts on the board type even at one layout, so the row says "Kilter".
+    expect(container.querySelector('[data-row="creator"]')?.getAttribute('data-count-brand')).toBe('Kilter');
+  });
+
   it('offers a wider search when a narrowed one finds nothing', () => {
     const { getByText } = render(createElement(PlaylistSearchScreen));
+    fireEvent.click(getByText('scope:layout'));
     type('zzz');
     expect(getByText(/library\.search\.noPlaylistsTitle/)).toBeTruthy();
     fireEvent.click(getByText('library.search.widenBrand:{"brand":"Kilter"}'));
@@ -342,7 +369,7 @@ describe('PlaylistSearchScreen', () => {
 
     const submissions = analytics.track.mock.calls.filter(([event]) => event === 'Playlist Search Submitted');
     expect(submissions).toEqual([
-      ['Playlist Search Submitted', { queryLength: 9, scope: 'layout', resultCount: 7, creatorCount: 0 }],
+      ['Playlist Search Submitted', { queryLength: 9, scope: 'all', resultCount: 7, creatorCount: 0 }],
     ]);
     expect(JSON.stringify(analytics.track.mock.calls)).not.toContain('Sam');
     expect(router.push).toHaveBeenCalledWith('/(tabs)/discover/mine');

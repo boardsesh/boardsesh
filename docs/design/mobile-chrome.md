@@ -100,7 +100,7 @@ islands of the same 38pt slots (a 4pt hit slop takes each to 46pt, past the 44pt
 ```
 Climbs    (@ 40°)   [ Mid Range Game  ]   ((h) ...)
                     [ V6 · 683 sends  ]
-Discover  (@ 40° +)                       ((board) (*))
+Discover  (@ 40° +)                       ((search) (board) (*))
 ```
 
 - The leading island is the avatar, then the glass "40°", then + where it stays. The angle sits in the

@@ -125,6 +125,11 @@ export function PlaylistSearchView({
   const { t } = useTranslation('playlists');
   const { systemColors } = useTheme();
   const widenText = widenTo ? widenLabel(widenTo, board, t) : null;
+  // A narrowed search counts each climber's playlists on the board type (the
+  // server never narrows that count to a layout), so the row says which brand.
+  // Every spray wall is its own layout, so spray keeps the plain count.
+  const creatorCountBrand =
+    width !== 'all' && board && board.boardType !== 'spray' ? discoverBrandLabel(board.boardType) : null;
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<PlaylistSearchRow>) => {
@@ -182,10 +187,16 @@ export function PlaylistSearchView({
           );
         }
         case 'creator':
-          return <PlaylistSearchCreatorRow creator={item.creator} onPressUserId={onOpenCreator} />;
+          return (
+            <PlaylistSearchCreatorRow
+              creator={item.creator}
+              countBrand={creatorCountBrand}
+              onPressUserId={onOpenCreator}
+            />
+          );
       }
     },
-    [t, onClearRecents, onPressRecent, query, widenText, onWiden, onOpenPlaylist, onOpenCreator],
+    [t, onClearRecents, onPressRecent, query, widenText, onWiden, onOpenPlaylist, onOpenCreator, creatorCountBrand],
   );
 
   const listEmpty =

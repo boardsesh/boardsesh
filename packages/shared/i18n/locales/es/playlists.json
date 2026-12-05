@@ -56,6 +56,8 @@
       "morePlaylistsTitle": "Más playlists",
       "creatorPlaylists_one": "{{count, number}} playlist",
       "creatorPlaylists_other": "{{count, number}} playlists",
+      "creatorBrandPlaylists_one": "{{count, number}} playlist de {{brand}}",
+      "creatorBrandPlaylists_other": "{{count, number}} playlists de {{brand}}",
       "creatorHint": "Abre su perfil",
       "noPlaylistsTitle": "Aún no hay playlists llamadas «{{query}}»",
       "noPlaylistsBody": "Revisa cómo lo escribiste o prueba con una sola palabra del nombre.",

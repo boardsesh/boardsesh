@@ -7,7 +7,11 @@ import { SEARCH_QUERY_MIN_LENGTH, useDebouncedSearchQuery } from '../../hooks/us
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { resolveDiscoverScope, useDiscoverScope, type DiscoverScopeWidth } from '../../lib/discover/discover-scope';
+import {
+  availableDiscoverWidths,
+  resolveDiscoverScope,
+  type DiscoverScopeWidth,
+} from '../../lib/discover/discover-scope';
 import {
   PLAYLIST_SEARCH_MAX_LENGTH,
   PLAYLIST_SEARCH_PAGE_SIZE,
@@ -26,20 +30,20 @@ const EMPTY_ROWS: readonly never[] = [];
 /**
  * Discover's playlist search (#8387), pushed from the search glyph in the
  * Discover header. One field searches every board's public playlists and the
- * climbers who made them. The capsule starts at the width Discover shows and
- * narrows or widens only this search; the hub keeps its own. Every row names its
- * board, and the server ranks the climber's own layout first.
+ * climbers who made them. It starts at "All boards" whatever width Discover
+ * shows, with the climber's own layout ranked first; the capsule narrows only
+ * this search and the hub keeps its own. Every row names its board.
  */
 export function PlaylistSearchScreen() {
   const bottomChrome = useBottomChromeMetrics();
   const { data: activeBoard } = useActiveBoard();
 
-  // Starts at the hub's width. A change here is this search's alone: narrowing
-  // a search should not quietly narrow Discover.
-  const hub = useDiscoverScope(activeBoard);
-  const [pickedWidth, setPickedWidth] = useState<DiscoverScopeWidth | null>(null);
-  const scope = resolveDiscoverScope(activeBoard, pickedWidth ?? hub.scope.width);
-  const widths = hub.widths;
+  // Starts at every board: search looks everywhere and ranks the climber's own
+  // layout first. A change here is this search's alone, so narrowing a search
+  // never quietly narrows Discover.
+  const [pickedWidth, setPickedWidth] = useState<DiscoverScopeWidth>('all');
+  const scope = resolveDiscoverScope(activeBoard, pickedWidth);
+  const widths = availableDiscoverWidths(activeBoard);
 
   const inputRef = useRef<TextInputInstance>(null);
   const [searchText, setSearchText] = useState('');

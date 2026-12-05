@@ -56,6 +56,8 @@
       "morePlaylistsTitle": "更多线路集",
       "creatorPlaylists_one": "{{count, number}} 个线路集",
       "creatorPlaylists_other": "{{count, number}} 个线路集",
+      "creatorBrandPlaylists_one": "{{count, number}} 个 {{brand}} 线路集",
+      "creatorBrandPlaylists_other": "{{count, number}} 个 {{brand}} 线路集",
       "creatorHint": "打开其个人主页",
       "noPlaylistsTitle": "还没有名为“{{query}}”的线路集",
       "noPlaylistsBody": "检查拼写，或只用名称中的一个词试试。",

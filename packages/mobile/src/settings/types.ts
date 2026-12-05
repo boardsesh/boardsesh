@@ -392,8 +392,9 @@ export type AppSettings = {
   discoverScopesV1: { entries: StoredDiscoverScope[] } | null;
   /**
    * What the climber last searched for on Discover's playlist search (#8387),
-   * newest first, capped at a handful. Per device; it survives sign-out like the
-   * rest of this store. Values are validated on read. Read and written ONLY by
+   * newest first, capped at a handful. Per device and never synced or logged.
+   * A search can be someone's name, so sign-out clears it (`auth-provider`).
+   * Values are validated on read. Read and written ONLY by
    * `lib/discover/playlist-search.ts`.
    */
   playlistSearchRecentsV1: string[] | null;
