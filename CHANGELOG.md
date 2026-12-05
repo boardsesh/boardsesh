@@ -10,6 +10,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 A new version shipped to the Play Store.
 
+### Fixed
+
+- Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway ([#8384](https://github.com/boardsesh/boardsesh/pull/8384))
+
 ## 2026-12-04
 
 ### New

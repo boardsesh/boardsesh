@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-05T05:29:17.846Z",
+  "generatedAt": "2026-12-05T06:18:40.381Z",
   "entries": [
+    {
+      "prNumber": 8384,
+      "category": "fixed",
+      "title": "Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway",
+      "mergedAt": "2026-12-05T05:31:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8384"
+    },
     {
       "prNumber": 8378,
       "category": "fixed",
