@@ -64,6 +64,8 @@ export type PlaylistSearchViewProps = {
   onRetryLoadMore: () => void;
   /** Room under the last row for the tab bar. */
   bottomPadding: number;
+  /** Raise the keyboard on mount. Defaults to true; stories turn it off to show the list. */
+  autoFocus?: boolean;
 };
 
 function sectionTitle(section: PlaylistSearchSection, t: Translate): string {
@@ -118,6 +120,7 @@ export function PlaylistSearchView({
   onRetry,
   onRetryLoadMore,
   bottomPadding,
+  autoFocus = true,
 }: PlaylistSearchViewProps) {
   const { t } = useTranslation('playlists');
   const { systemColors } = useTheme();
@@ -131,11 +134,15 @@ export function PlaylistSearchView({
             <View style={styles.header}>
               <ShelfHeader
                 title={t('library.search.recentTitle')}
-                action={{
-                  label: t('library.search.clearRecents'),
-                  accessibilityLabel: t('library.search.clearRecentsA11y'),
-                  onPress: onClearRecents,
-                }}
+                // A plain action: Clear empties the list, it opens nothing, so no chevron.
+                trailing={
+                  <TextAction
+                    label={t('library.search.clearRecents')}
+                    accessibilityLabel={t('library.search.clearRecentsA11y')}
+                    onPress={onClearRecents}
+                    reach="up"
+                  />
+                }
               />
             </View>
           );
@@ -238,7 +245,7 @@ export function PlaylistSearchView({
             onSubmitEditing={onSubmitEditing}
             placeholder={t('library.search.placeholder')}
             clearAccessibilityLabel={t('library.allPlaylists.clearSearch')}
-            autoFocus
+            autoFocus={autoFocus}
           />
         </View>
         <View style={styles.scopeRow}>

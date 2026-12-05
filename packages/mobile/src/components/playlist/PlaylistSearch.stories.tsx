@@ -94,6 +94,7 @@ function SearchStory({ state }: { state: StoryState }) {
         onRetry={noop}
         onRetryLoadMore={noop}
         bottomPadding={bottomInset}
+        autoFocus={state === 'recents'}
       />
     </>
   );
