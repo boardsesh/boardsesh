@@ -1,6 +1,6 @@
 import type { PgBoss } from 'pg-boss';
 import { PARTNER_CONNECTION_NOTICES_QUEUE } from '@boardsesh/db/job-queue-schema';
-import { and, asc, count, eq, gte, isNull, lt, lte, min, or } from 'drizzle-orm';
+import { and, asc, count, eq, gte, isNull, lt, lte, min, or, sql } from 'drizzle-orm';
 import {
   oauthClient,
   partnerConnectionNotices,
@@ -13,8 +13,28 @@ import { deliverableEmailSchema } from '../email/email-service';
 import { logger } from '../utils/logger';
 
 const CLAIM_LIFETIME_MS = 5 * 60 * 1000;
-const BATCH_SIZE = 10;
+/**
+ * Notices sent per one-minute run. Unchanged at ten: the repo documents no
+ * sending limit for the mail account, which password and sign-in mail share.
+ * The order below, not the rate, keeps one app's backlog from delaying another
+ * climber's notice.
+ */
+export const PARTNER_CONNECTION_NOTICES_PER_RUN = 10;
+const BATCH_SIZE = PARTNER_CONNECTION_NOTICES_PER_RUN;
+/**
+ * One send's own deadline is 20 seconds (`sendBoundedCncNotification`). A
+ * notice starts sending only while its claim has at least this long left, so
+ * a slow run can never send a notice whose claim already expired and was
+ * claimed again: no notice goes out twice.
+ */
+const CLAIM_MARGIN_MS = 60_000;
 const PRUNE_BATCH_SIZE = 1000;
+
+interface NoticeKey {
+  connectionId: string;
+  generation: number;
+}
+type NoticeTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export const PARTNER_CONNECTION_NOTICE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 type NoticeSender = typeof sendPartnerConnectionEmail;
 
@@ -55,23 +75,85 @@ export async function prunePartnerConnectionNotices(database: Database = db, now
   });
 }
 
+/**
+ * Which due notices this run sends: each climber's oldest due notice only,
+ * then those taken round-robin by app, oldest first within each. A backlog
+ * from one app, or one climber connecting many apps, waits behind everyone
+ * else's first notice instead of delaying another climber's security email.
+ * Window functions: Drizzle has no builder for them.
+ */
+async function chooseDueNotices(transaction: NoticeTransaction, now: Date): Promise<NoticeKey[]> {
+  const due = and(
+    isNull(partnerConnectionNotices.deliveredAt),
+    lt(partnerConnectionNotices.attempts, PARTNER_CONNECTION_NOTICE_MAX_ATTEMPTS),
+    lte(partnerConnectionNotices.nextAttemptAt, now),
+  );
+  const perClimber = transaction
+    .select({
+      connectionId: partnerConnectionNotices.connectionId,
+      generation: partnerConnectionNotices.generation,
+      clientId: partnerConnectionNotices.clientId,
+      nextAttemptAt: partnerConnectionNotices.nextAttemptAt,
+      climberTurn:
+        sql<number>`row_number() over (partition by ${partnerConnectionNotices.userId} order by ${partnerConnectionNotices.nextAttemptAt}, ${partnerConnectionNotices.connectionId}, ${partnerConnectionNotices.generation})`
+          .mapWith(Number)
+          .as('climber_turn'),
+    })
+    .from(partnerConnectionNotices)
+    .where(due)
+    .as('per_climber');
+  const perApp = transaction
+    .select({
+      connectionId: perClimber.connectionId,
+      generation: perClimber.generation,
+      nextAttemptAt: perClimber.nextAttemptAt,
+      appTurn:
+        sql<number>`row_number() over (partition by ${perClimber.clientId} order by ${perClimber.nextAttemptAt}, ${perClimber.connectionId})`
+          .mapWith(Number)
+          .as('app_turn'),
+    })
+    .from(perClimber)
+    .where(eq(perClimber.climberTurn, 1))
+    .as('per_app');
+  return transaction
+    .select({ connectionId: perApp.connectionId, generation: perApp.generation })
+    .from(perApp)
+    .orderBy(asc(perApp.appTurn), asc(perApp.nextAttemptAt), asc(perApp.connectionId))
+    .limit(BATCH_SIZE);
+}
+
 /** SMTP runs outside a database transaction; a crash after sending can produce a harmless duplicate. */
 export async function runPartnerConnectionNotices(send: NoticeSender = sendPartnerConnectionEmail): Promise<void> {
   await prunePartnerConnectionNotices();
   const notices = await db.transaction(async (transaction) => {
-    const selected = await transaction
+    const now = new Date();
+    const chosen = await chooseDueNotices(transaction, now);
+    if (chosen.length === 0) return [];
+    const locked = await transaction
       .select()
       .from(partnerConnectionNotices)
       .where(
         and(
           isNull(partnerConnectionNotices.deliveredAt),
           lt(partnerConnectionNotices.attempts, PARTNER_CONNECTION_NOTICE_MAX_ATTEMPTS),
-          lte(partnerConnectionNotices.nextAttemptAt, new Date()),
+          lte(partnerConnectionNotices.nextAttemptAt, now),
+          or(
+            ...chosen.map((notice) =>
+              and(
+                eq(partnerConnectionNotices.connectionId, notice.connectionId),
+                eq(partnerConnectionNotices.generation, notice.generation),
+              ),
+            ),
+          ),
         ),
       )
-      .orderBy(asc(partnerConnectionNotices.nextAttemptAt))
-      .limit(BATCH_SIZE)
       .for('update', { skipLocked: true });
+    const order = new Map(chosen.map((notice, index) => [`${notice.connectionId}\u0000${notice.generation}`, index]));
+    const selected = locked.sort(
+      (left, right) =>
+        (order.get(`${left.connectionId}\u0000${left.generation}`) ?? 0) -
+        (order.get(`${right.connectionId}\u0000${right.generation}`) ?? 0),
+    );
     const claimUntil = new Date(Date.now() + CLAIM_LIFETIME_MS);
     for (const notice of selected) {
       await transaction
@@ -87,6 +169,8 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
     return selected.map((notice) => ({ ...notice, nextAttemptAt: claimUntil }));
   });
   for (const notice of notices) {
+    // Left claimed: once the claim expires the next run takes it, and it was never sent twice.
+    if (Date.now() + CLAIM_MARGIN_MS > notice.nextAttemptAt.getTime()) break;
     const identity = and(
       eq(partnerConnectionNotices.connectionId, notice.connectionId),
       eq(partnerConnectionNotices.generation, notice.generation),

@@ -80,8 +80,14 @@ const climbRest = {
 };
 const commonBlock = {
   externalRef: z.string().trim().min(1).max(200).optional(),
-  label: z.string().trim().min(1).max(40).optional(),
-  instructions: z.string().max(1000).optional(),
+  label: z.string().trim().min(1).max(40).optional().openapi({
+    description:
+      'Overrides the block name. Stored without control characters or bidi embedding, override and isolate controls.',
+  }),
+  instructions: z.string().max(1000).optional().openapi({
+    description:
+      'Shown on the block card. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed.',
+  }),
 };
 const countedBlock = { ...commonBlock, climbCount: z.number().int().min(1).max(40) };
 export const WorkoutBlockSchema = z

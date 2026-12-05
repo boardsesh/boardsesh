@@ -5,6 +5,7 @@ description: "Know when to refresh, rebuild a logbook, wait or ask the climber t
 
 
 import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,7 +21,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## Read the response headers [#limits]
 
-API calls allow {new Intl.NumberFormat('en-US').format(API_PER_CLIMBER)} requests per minute per app/climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} per app. Refresh allows {new Intl.NumberFormat('en-US').format(REFRESH_PER_CLIMBER)} per minute per connection. Code exchange and revoke allow {new Intl.NumberFormat('en-US').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} per minute per app/client IP. A new app allows {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_LIVE_CLIMBERS)} active climbers and {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_NEW_PER_DAY)} new connections per rolling 24 hours. An administrator may adjust an app’s connection caps.
+API calls allow {new Intl.NumberFormat('en-US').format(API_PER_CLIMBER)} requests per minute per app/climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} per app. Refresh allows {new Intl.NumberFormat('en-US').format(REFRESH_PER_CLIMBER)} per minute per connection. Code exchange and revoke allow {new Intl.NumberFormat('en-US').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} per minute per app/client IP. A new app allows {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_LIVE_CLIMBERS)} active climbers and {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_NEW_PER_DAY)} new connections per rolling 24 hours. An administrator may adjust an app’s connection caps. Workouts: an app may create {WORKOUTS_PER_CLIMBER_PER_DAY} per climber and {new Intl.NumberFormat('en-US').format(WORKOUTS_PER_APP_PER_DAY)} or more in all in any 24 hours. Boardsesh counts these now and will announce in the changelog before it answers 429 workout_daily_limit past them. A stored workout holds at most {WORKOUT_SPEC_MAX_BYTES / 1024} KB, and its results at most {new Intl.NumberFormat('en-US').format(WORKOUT_RESULT_MAX_TICKS)} ticks; past that, a finished workout comes with resultsOmitted instead of results.
 
 RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset describe the tightest request limit; Retry-After gives the wait in seconds. Boardsesh-Request-Id identifies the request in support logs. Never send access tokens, refresh tokens, codes or client secrets to support.
 

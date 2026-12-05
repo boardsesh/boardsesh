@@ -35,6 +35,8 @@ import {
 export type PartnerRuntime = NonNullable<Awaited<ReturnType<typeof loadPartnerAuthority>>>;
 type PartnerRuntimeLoader = (mode: PartnerOAuthMode) => Promise<PartnerRuntime | null>;
 type PartnerApiPrincipal = Parameters<PartnerRuntime['api']['readClimber']>[0];
+/** A `/v1` permit or an app's turn: anything this request must hand back. */
+type HeldPlace = NonNullable<ReturnType<PartnerRuntime['appAdmission']['tryEnter']>>;
 
 /** No `/v1` permit came free in time: counted for the busy-refusal alert, then answered 503. */
 function admissionRefused(requestId: string): ApiOutcome {
@@ -65,6 +67,18 @@ const API_PER_APP = 6000;
  * share of the database.
  */
 const INVALID_TOKENS_PER_IP = 600;
+
+/**
+ * Reads whose cost the caller can grow: workout results, session workouts and
+ * logbook pages. Each waits for its app's turn (`appAdmission`), so one app,
+ * from however many addresses, never holds both `/v1` permits with them.
+ */
+const APP_TURN_ROUTES: ReadonlySet<PublicApiRequestRoute['kind']> = new Set([
+  'workouts-list',
+  'workout-get',
+  'logbook-session',
+  'logbook-changes',
+]);
 
 const HOLD_RETRY_AFTER_SECONDS = 60;
 const RUNTIME_UNAVAILABLE_RETRY_AFTER_SECONDS = '2';
@@ -162,6 +176,9 @@ export function createPublicApiHandler({
    * only once a token for them has passed, so a caller without one cannot
    * spend either. Snapshot work hands the permit back before it starts and
    * runs on its own pool, so a build never holds a `/v1` connection.
+   * Once the app is known, its heavy reads take turns (`APP_TURN_ROUTES`):
+   * an app's second heavy read waits for the first without holding a permit,
+   * so many addresses of one app still leave the other permit to other apps.
    */
   async function serveRequest(
     req: IncomingMessage,
@@ -178,8 +195,10 @@ export function createPublicApiHandler({
       return unauthorized(requestId, challenge, bearer.problem);
     }
 
-    let permit = await runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
+    const acquireApiPermit = () => runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
+    let permit: HeldPlace | null = await acquireApiPermit();
     if (!permit) return admissionRefused(requestId);
+    let appTurn: HeldPlace | null = null;
     try {
       const result = await runtime.api.authenticate(bearer.token);
       if (!result.principal) {
@@ -200,13 +219,37 @@ export function createPublicApiHandler({
         // Only authenticated writers may reserve the body pool. Slow bodies
         // hold no database admission permit; the write revalidates the bearer.
         permit.release();
-        requestBody = await readWorkoutBody(req, identity.key);
-        permit = await runtime.admission.acquire('api', apiLaneGroup(identity.key), identity.sharedEgress);
-        if (!permit) return admissionRefused(requestId);
+        permit = null;
+        requestBody = await readWorkoutBody(req, {
+          address: identity.key,
+          clientId: principal.clientId,
+          connectionId: principal.connectionId,
+        });
       }
+      if (APP_TURN_ROUTES.has(route.kind)) {
+        appTurn = runtime.appAdmission.tryEnter(principal.clientId, principal.connectionId);
+        if (!appTurn) {
+          // Waits without a permit, so the app's own reads never hold both.
+          permit?.release();
+          permit = null;
+          appTurn = await runtime.appAdmission.enter(principal.clientId, principal.connectionId);
+          if (!appTurn) {
+            // The app's own share, not Boardsesh being busy: warn-only in the busy alert.
+            recordPartnerBusyRefusal('api', 'app_share');
+            return unavailable(requestId, { refusal: 'app_reads_queued' });
+          }
+        }
+      }
+      permit ??= await acquireApiPermit();
+      if (!permit) return admissionRefused(requestId);
       // Connected apps' "last used": a write at most once an hour per connection.
       await runtime.api.recordUse(principal);
-      return await serveForPrincipal(req, route, runtime, principal, requestId, () => permit?.release(), requestBody);
+      // Snapshot work hands both back before it runs on its own pool.
+      const releaseApiPermit = () => {
+        permit?.release();
+        appTurn?.release();
+      };
+      return await serveForPrincipal(req, route, runtime, principal, requestId, releaseApiPermit, requestBody);
     } catch (error) {
       if (error instanceof PartnerRateLimited || error instanceof WorkoutBodyError) throw error;
       if (runtime.api.isDatabaseBusy(error)) {
@@ -223,6 +266,7 @@ export function createPublicApiHandler({
       return serverError(requestId);
     } finally {
       permit?.release();
+      appTurn?.release();
     }
   }
 

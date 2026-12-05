@@ -12,7 +12,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { createDbOnPool, createDedicatedPool, withConnectRetry } from '@boardsesh/db/client';
 import { oauthConnections, oauthRefreshToken } from '@boardsesh/db/schema/auth';
 import { guardPartnerAdapter } from './adapter-guard';
-import { createPartnerAdmissionGate, type PartnerAdmissionGate, type PartnerAdmissionLimits } from './admission';
+import {
+  createPartnerAdmissionGate,
+  createPartnerAppAdmission,
+  type PartnerAdmissionGate,
+  type PartnerAdmissionLimits,
+  type PartnerAppAdmission,
+  type PartnerAppAdmissionLimits,
+} from './admission';
 import { createPartnerApiAccess, type PartnerApiAccess } from './api-access';
 import {
   assertPartnerTelemetryOff,
@@ -31,6 +38,7 @@ import {
 } from './logbook-access';
 import { createPartnerOriginDirectory, type PartnerRegisteredOrigins } from './registered-origins';
 import { sendPartnerAppChangeEmail } from '../../email/partner-app-emails';
+import { observePartnerLimit, readPartnerApiLimitsMode } from '../../services/public-api/limits-mode';
 import {
   createPartnerRegistration,
   partnerRegistrationActorPlugin,
@@ -74,6 +82,8 @@ export interface PartnerAuthorityRuntime {
   database: PartnerDatabase;
   configuration: PartnerAuthorityConfiguration;
   admission: PartnerAdmissionGate;
+  /** Per-app turns for heavy `/v1` reads, taken after the bearer lookup. */
+  appAdmission: PartnerAppAdmission;
   registeredOrigins: PartnerRegisteredOrigins;
   /** The developer console's backend, reached through the GraphQL entry point. */
   registration: PartnerRegistration;
@@ -122,6 +132,21 @@ export const PARTNER_ADMISSION_LIMITS: PartnerAdmissionLimits = {
   overflowApiPerEgressLimit: 8,
   queueLimitPerLane: 16,
   queueDeadlineMs: 1000,
+};
+
+/**
+ * Heavy reads per app per process: one fewer than the `/v1` permits leaves a
+ * permit to every other app. Each connection may have one running and two
+ * waiting, and turns rotate across connections, so one climber of a shared
+ * public client cannot fill the app's queue. 64 waiting for 5 seconds covers
+ * an app syncing many climbers at once: each read is bounded (results, ticks
+ * and list pages are capped). Applied as `PARTNER_API_LIMITS_MODE` says.
+ */
+export const PARTNER_APP_ADMISSION_LIMITS: PartnerAppAdmissionLimits = {
+  readsPerApp: PARTNER_ADMISSION_LIMITS.apiPermits - 1,
+  readsPerConnection: 3,
+  queuePerApp: 64,
+  queueDeadlineMs: 5000,
 };
 
 /**
@@ -293,6 +318,10 @@ export async function createPartnerAuthorityRuntime(
     database,
     configuration,
     admission: createPartnerAdmissionGate(PARTNER_ADMISSION_LIMITS),
+    appAdmission: createPartnerAppAdmission(PARTNER_APP_ADMISSION_LIMITS, {
+      mode: () => readPartnerApiLimitsMode(),
+      observe: (clientId, { limit, counts }) => observePartnerLimit(clientId, limit, counts),
+    }),
     registeredOrigins,
     registration: createPartnerRegistration({ authority, configuration, registeredOrigins, notifyDeveloper }),
     prepareRequest: async (request, requester) =>

@@ -2549,6 +2549,13 @@
       "when": 1796510634391,
       "tag": "0363_partner_webhook_delivery_fairness",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1796601566834,
+      "tag": "0364_partner_workout_retention",
+      "breakpoints": true
     }
   ]
 }

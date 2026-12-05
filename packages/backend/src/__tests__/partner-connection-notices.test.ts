@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, count, eq, isNull, lt } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, lt, notInArray } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { partnerConnectionNotices, PARTNER_CONNECTION_NOTICE_MAX_ATTEMPTS } from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
@@ -9,6 +9,7 @@ import {
   PARTNER_CONNECTION_NOTICE_RETENTION_MS,
   reportUndeliveredPartnerConnectionNotices,
   resetPartnerConnectionNoticeAlertForTests,
+  PARTNER_CONNECTION_NOTICES_PER_RUN,
 } from '../services/partner-connection-notices';
 import { logger } from '../utils/logger';
 import { attachPartnerState, createApp, createUser } from '../auth/partner/__tests__/revocation-fixtures';
@@ -263,6 +264,147 @@ describe('durable partner connection notices', () => {
     expect(remaining.map(({ generation }) => generation).sort((first, second) => first - second)).toEqual([
       0, 3, 4, 5, 6, 7,
     ]);
+  });
+
+  it("sends each app's oldest notice before another app's backlog, once per climber", async () => {
+    const { oauthConnections, users } = await import('@boardsesh/db/schema/auth');
+    const busyOwner = await createUser(`notice-busy-owner-${randomUUID()}`);
+    const busyClientId = await createApp(busyOwner);
+    const backlogClimbers = await Promise.all(
+      Array.from({ length: PARTNER_CONNECTION_NOTICES_PER_RUN + 5 }, () => createUser('notice-backlog')),
+    );
+    const hourAgo = Date.now() - 3_600_000;
+    for (const [index, climber] of backlogClimbers.entries()) {
+      const connectionId = randomUUID();
+      await db
+        .update(users)
+        .set({ email: `${climber}@example.com` })
+        .where(eq(users.id, climber));
+      await db.insert(oauthConnections).values({ id: connectionId, userId: climber, clientId: busyClientId });
+      await db.insert(partnerConnectionNotices).values({
+        connectionId,
+        generation: 0,
+        userId: climber,
+        clientId: busyClientId,
+        nextAttemptAt: new Date(hourAgo + index * 1000),
+      });
+    }
+    // One climber connecting the same app many times gets one email per run.
+    const repeatClimber = backlogClimbers[0];
+    const [repeatConnection] = await db
+      .select({ id: oauthConnections.id })
+      .from(oauthConnections)
+      .where(eq(oauthConnections.userId, repeatClimber));
+    await db.insert(partnerConnectionNotices).values({
+      connectionId: repeatConnection.id,
+      generation: 1,
+      userId: repeatClimber,
+      clientId: busyClientId,
+      nextAttemptAt: new Date(hourAgo - 1000),
+    });
+    const quietConnectionId = await pendingNotice();
+    const [quietNotice] = await db
+      .select()
+      .from(partnerConnectionNotices)
+      .where(eq(partnerConnectionNotices.connectionId, quietConnectionId));
+    // Due notices other test files left in this database would take turns too.
+    await db
+      .update(partnerConnectionNotices)
+      .set({ deliveredAt: new Date() })
+      .where(
+        and(
+          isNull(partnerConnectionNotices.deliveredAt),
+          notInArray(partnerConnectionNotices.clientId, [busyClientId, quietNotice.clientId]),
+        ),
+      );
+    const send = vi.fn().mockResolvedValue(undefined);
+    await runPartnerConnectionNotices(send);
+    const recipients = send.mock.calls.map(([email]) => email as string);
+    expect(recipients).toHaveLength(PARTNER_CONNECTION_NOTICES_PER_RUN);
+    // The newest notice, but the only one of its app: sent in this run.
+    expect(recipients).toContain(`${quietNotice.userId}@example.com`);
+    expect(new Set(recipients).size).toBe(recipients.length);
+  });
+
+  it('sends one email per run to a climber who connected many apps, and still fills the run', async () => {
+    const { oauthConnections, users } = await import('@boardsesh/db/schema/auth');
+    const busyClimber = await createUser('notice-many-apps');
+    await db
+      .update(users)
+      .set({ email: `${busyClimber}@example.com` })
+      .where(eq(users.id, busyClimber));
+    const hourAgo = Date.now() - 3_600_000;
+    const apps: string[] = [];
+    for (let index = 0; index < PARTNER_CONNECTION_NOTICES_PER_RUN * 3; index += 1) {
+      const clientId = await createApp(await createUser('notice-many-apps-owner'));
+      apps.push(clientId);
+      const connectionId = randomUUID();
+      await db.insert(oauthConnections).values({ id: connectionId, userId: busyClimber, clientId });
+      await db.insert(partnerConnectionNotices).values({
+        connectionId,
+        generation: 0,
+        userId: busyClimber,
+        clientId,
+        nextAttemptAt: new Date(hourAgo + index),
+      });
+    }
+    const others = [];
+    for (let index = 0; index < PARTNER_CONNECTION_NOTICES_PER_RUN - 1; index += 1) others.push(await pendingNotice());
+    const otherClients = (
+      await db
+        .select({ clientId: partnerConnectionNotices.clientId })
+        .from(partnerConnectionNotices)
+        .where(inArray(partnerConnectionNotices.connectionId, others))
+    ).map(({ clientId }) => clientId);
+    await db
+      .update(partnerConnectionNotices)
+      .set({ deliveredAt: new Date() })
+      .where(
+        and(
+          isNull(partnerConnectionNotices.deliveredAt),
+          notInArray(partnerConnectionNotices.clientId, [...apps, ...otherClients]),
+        ),
+      );
+    const send = vi.fn().mockResolvedValue(undefined);
+    await runPartnerConnectionNotices(send);
+    const recipients = send.mock.calls.map(([email]) => email as string);
+    expect(recipients).toHaveLength(PARTNER_CONNECTION_NOTICES_PER_RUN);
+    expect(recipients.filter((email) => email === `${busyClimber}@example.com`)).toHaveLength(1);
+  });
+
+  it('never starts a send once its claim is about to run out', async () => {
+    const first = await pendingNotice();
+    const second = await pendingNotice();
+    await db
+      .update(partnerConnectionNotices)
+      .set({ deliveredAt: new Date() })
+      .where(
+        and(
+          isNull(partnerConnectionNotices.deliveredAt),
+          notInArray(partnerConnectionNotices.connectionId, [first, second]),
+        ),
+      );
+    const realNow = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      // The first send is slow: by the time it returns, the claim has under a minute left.
+      const send = vi.fn().mockImplementation(async () => {
+        clock.mockReturnValue(realNow + 4.5 * 60_000);
+      });
+      await runPartnerConnectionNotices(send);
+      expect(send).toHaveBeenCalledOnce();
+    } finally {
+      clock.mockRestore();
+    }
+    const rows = await db
+      .select()
+      .from(partnerConnectionNotices)
+      .where(inArray(partnerConnectionNotices.connectionId, [first, second]));
+    const unsent = rows.filter((row) => row.deliveredAt === null);
+    expect(unsent).toHaveLength(1);
+    // Still claimed and not counted as an attempt: the next run after the claim sends it once.
+    expect(unsent[0].attempts).toBe(0);
+    expect(unsent[0].nextAttemptAt.getTime()).toBeGreaterThan(realNow);
   });
 
   it('prunes at most 1000 settled notices per batch', async () => {

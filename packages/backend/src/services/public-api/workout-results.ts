@@ -5,6 +5,7 @@ import {
   CreateWorkoutSchema,
   WorkoutPlanSchema,
   WorkoutResultsSchema,
+  WORKOUT_RESULT_MAX_TICKS,
   workoutBlockSupport,
   type WorkoutResults,
   type WorkoutBlock,
@@ -41,6 +42,18 @@ import { readLogbookClimbMetadata, serializeLogbookTick, utcTimestamp } from '..
 
 /** A workout started this long after its session was added to a session already running. */
 const ATTACHED_TO_RUNNING_SESSION_MS = 5_000;
+
+/**
+ * Results are never cut short: a session past the bound throws this, and the
+ * workout is served with `resultsOmitted: "too_large"` instead. A real session
+ * stays far below it (a board queue is 500 visits).
+ */
+export class WorkoutResultsTooLarge extends Error {
+  constructor() {
+    super('The workout session exceeds the bounded results read');
+    this.name = 'WorkoutResultsTooLarge';
+  }
+}
 
 /** A repeated climb cannot prove which block produced its tick. */
 export function inferWorkoutBlockIndex(
@@ -337,7 +350,9 @@ export async function buildWorkoutResults(
     .from(boardseshTicks)
     .leftJoin(boardClimbAliases, logbookFeedAliasJoin)
     .where(and(eq(boardseshTicks.sessionId, sessionId), logbookVisibleTicksFilter(workout.userId)))
-    .orderBy(asc(boardseshTicks.climbedAt), asc(boardseshTicks.uuid));
+    .orderBy(asc(boardseshTicks.climbedAt), asc(boardseshTicks.uuid))
+    .limit(WORKOUT_RESULT_MAX_TICKS + 1);
+  if (sessionTicks.length > WORKOUT_RESULT_MAX_TICKS) throw new WorkoutResultsTooLarge();
   const storedPlacement = await placeTicksByStoredTickMap(
     transaction,
     { workoutId: workout.id, userId: workout.userId, sessionId },
