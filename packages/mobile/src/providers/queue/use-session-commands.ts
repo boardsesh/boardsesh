@@ -453,7 +453,8 @@ export function useSessionCommands({
       const currentSessionId = sessionIdRef.current;
       if (!currentSessionId) return null;
       const credentialGeneration = getCredentialGeneration();
-      const isOperationCurrent = () => credentialGeneration === getCredentialGeneration() && sessionIdRef.current === currentSessionId;
+      const isOperationCurrent = () =>
+        credentialGeneration === getCredentialGeneration() && sessionIdRef.current === currentSessionId;
 
       // Trim the optional recap and send it only when there's something left — an
       // empty field must behave exactly like ending without a recap.

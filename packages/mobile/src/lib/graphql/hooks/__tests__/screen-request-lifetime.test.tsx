@@ -56,7 +56,9 @@ vi.mock('../../../integrations/session-export-readiness', () => ({
   readSessionExportPendingWrites: async () => ({ ticks: 0, workouts: 0 }),
 }));
 vi.mock('../../../../offline/mutation-delivery-store', () => ({ subscribeMutationDelivery: () => () => undefined }));
-vi.mock('../../../../offline/outbox-store', () => ({ useOutboxSummary: () => ({ pendingCount: 0, deadLetterCount: 0 }) }));
+vi.mock('../../../../offline/outbox-store', () => ({
+  useOutboxSummary: () => ({ pendingCount: 0, deadLetterCount: 0 }),
+}));
 vi.mock('../../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
 vi.mock('../../../../db', () => ({ getDatabaseHandle: () => ({}) }));
 
@@ -149,10 +151,14 @@ function notificationPage(groups: GroupedNotification[], unreadCount: number): G
 const EMPTY_FEED = notificationPage([], 0);
 const ACTORS_PAGE = { users: [], hasMore: false };
 const STRAVA_OFF = {
-  integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: false, externalAccountName: 'Ana' }],
+  integrations: [
+    { provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: false, externalAccountName: 'Ana' },
+  ],
 };
 const STRAVA_ON = {
-  integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: true, externalAccountName: 'Ana' }],
+  integrations: [
+    { provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: true, externalAccountName: 'Ana' },
+  ],
 };
 const FOLLOWING_LOGS = { items: [], totalCount: 0 };
 const SETTER = { setterUsername: 'route-setter', tickCount: 4 };

@@ -235,9 +235,14 @@ describe('local end retains its recovery pointer until finalization capture is d
     mocks.request.mockReturnValue(gate.promise);
     const { result } = renderEndSession(new QueryClient());
     let end!: Promise<SessionSummary | null>;
-    await act(async () => { end = result.current.endSession(); });
+    await act(async () => {
+      end = result.current.endSession();
+    });
     invalidateCredentialSnapshots();
-    await act(async () => { gate.resolve({ endSession: freshSummary }); await end; });
+    await act(async () => {
+      gate.resolve({ endSession: freshSummary });
+      await end;
+    });
     expect(mocks.capture).not.toHaveBeenCalled();
     expect(mocks.clearStoredSessionId).not.toHaveBeenCalled();
   });

@@ -14,10 +14,9 @@ import {
   subscribeAuthCredentialGenerationChanges,
 } from '../../lib/auth-store';
 import { userIdFromJwt } from '../../lib/jwt-user-id';
-import { getPreference, setPreference } from '../../lib/preference-store';
 import { getHttpClient } from '../../lib/graphql/client';
 import { integrationExportQueryKey } from '../../lib/graphql/hooks/use-integrations';
-import { getWorkoutRunState, hydrateWorkoutRun, readWorkoutRunRecord } from '../../lib/workout-run-store';
+import { getWorkoutRunState, hydrateWorkoutRun } from '../../lib/workout-run-store';
 import { getEndedWorkout, hydrateEndedWorkouts } from '../../lib/ended-workout-store';
 import { enqueueEndedSessionWorkout } from '../../offline/session-workout-outbox';
 import { subscribeMutationDelivery } from '../../offline/mutation-delivery-store';
@@ -31,10 +30,11 @@ import {
   SessionExportNotReadyError,
 } from '../../lib/integrations/session-export-readiness';
 import { registerIntegrationSessionEndCapture } from '../../lib/integrations/session-finalization-events';
+import { createIntegrationSessionFinalizer } from '../../lib/integrations/session-finalizer';
 import {
-  createIntegrationSessionFinalizer,
-  type IntegrationFinalizationIntent,
-} from '../../lib/integrations/session-finalizer';
+  readIntegrationFinalizationIntents,
+  writeIntegrationFinalizationIntents,
+} from '../../lib/integrations/session-finalization-store';
 
 /** App-lifetime owner: neither navigation nor closing the recap cancels delivery. */
 export function IntegrationSessionSync() {
@@ -77,35 +77,9 @@ export function IntegrationSessionSync() {
       const token = await getAuthToken();
       const userId = token ? userIdFromJwt(token) : null;
       if (!userId || !current()) return null;
-      const key = `boardsesh_integration_finalizations_v1:${userId}`;
       finalizer = createIntegrationSessionFinalizer({
-        read: async () => {
-          const stored = await getPreference<unknown>(key, { strictParsing: true });
-          if (stored === null) return [];
-          if (!Array.isArray(stored)) throw new Error('Invalid integration finalization store');
-          return stored.map((candidate: unknown): IntegrationFinalizationIntent => {
-            if (!candidate || typeof candidate !== 'object') throw new Error('Invalid integration finalization intent');
-            const intent = candidate as Partial<IntegrationFinalizationIntent>;
-            if (
-              typeof intent.sessionId !== 'string' ||
-              typeof intent.nextAttemptAt !== 'number' ||
-              !Number.isFinite(intent.nextAttemptAt) ||
-              typeof intent.workoutPrepared !== 'boolean'
-            ) {
-              throw new Error('Invalid integration finalization intent');
-            }
-            const workout = intent.workout === null ? null : readWorkoutRunRecord(intent.workout);
-            if (intent.workout !== null && !workout) throw new Error('Invalid integration workout snapshot');
-            return {
-              sessionId: intent.sessionId,
-              nextAttemptAt: intent.nextAttemptAt,
-              workoutPrepared: intent.workoutPrepared,
-              workout,
-              awaitingFlag: intent.awaitingFlag === true,
-            };
-          });
-        },
-        write: (intents) => setPreference(key, intents),
+        read: () => readIntegrationFinalizationIntents(userId),
+        write: (intents) => writeIntegrationFinalizationIntents(userId, intents),
         isCurrent: current,
         canDeliver: () => flagRef.current.resolved && flagRef.current.enabled,
         prepareWorkout: async (record) => {

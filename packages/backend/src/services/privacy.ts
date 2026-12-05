@@ -297,6 +297,7 @@ export async function getResourcePrivacy(
       audience: schema.resourcePrivacy.audience,
       locationAudience: schema.resourcePrivacy.locationAudience,
       inheritFollowers: schema.resourcePrivacy.inheritFollowers,
+      listedToFollowers: schema.resourcePrivacy.listedToFollowers,
       revision: schema.resourcePrivacy.revision,
     })
     .from(schema.resourcePrivacy)

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   request: vi.fn(),
   ready: vi.fn(),
+  pendingWrites: vi.fn(),
   track: vi.fn(),
 }));
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: mocks.authenticated }) }));
@@ -28,7 +29,7 @@ vi.mock('../../client', () => ({ getHttpClient: () => ({ request: mocks.request 
 vi.mock('../../../analytics', () => ({ track: mocks.track }));
 vi.mock('../../../integrations/session-export-readiness', () => ({
   assertSessionExportReady: mocks.ready,
-  readSessionExportPendingWrites: async () => ({ ticks: 0, workouts: 0 }),
+  readSessionExportPendingWrites: mocks.pendingWrites,
 }));
 vi.mock('../../../../offline/mutation-delivery-store', () => ({ subscribeMutationDelivery: () => () => undefined }));
 vi.mock('../../../../offline/outbox-store', () => ({
@@ -44,7 +45,9 @@ import {
   useDisconnectIntegration,
   useIntegrationStatuses,
   useSetIntegrationAutoSync,
+  useSessionExportReadiness,
 } from '../use-integrations';
+import { notifyIntegrationFinalizationChanges } from '../../../integrations/session-finalization-events';
 
 function result(state: IntegrationExportResult['state']): IntegrationExportResult {
   return {
@@ -66,6 +69,7 @@ beforeEach(() => {
   mocks.authenticated = true;
   mocks.request.mockReset();
   mocks.ready.mockReset().mockResolvedValue(undefined);
+  mocks.pendingWrites.mockReset().mockResolvedValue({ ticks: 0, workouts: 0 });
   mocks.track.mockReset();
 });
 afterEach(() => {
@@ -75,6 +79,17 @@ afterEach(() => {
 });
 
 describe('private durable Strava upload state', () => {
+  it('refreshes mounted readiness when a captured workout changes without an outbox event', async () => {
+    const { wrapper } = harness();
+    const rendered = renderHook(() => useSessionExportReadiness('session-1'), { wrapper });
+    await waitFor(() => expect(rendered.result.current.ready).toBe(true));
+    mocks.pendingWrites.mockResolvedValue({ ticks: 0, workouts: 1 });
+    act(() => notifyIntegrationFinalizationChanges());
+    await waitFor(() => expect(rendered.result.current.ready).toBe(false));
+    mocks.pendingWrites.mockResolvedValue({ ticks: 0, workouts: 0 });
+    act(() => notifyIntegrationFinalizationChanges());
+    await waitFor(() => expect(rendered.result.current.ready).toBe(true));
+  });
   it('rehydrates a completed server upload after a fresh query client', async () => {
     mocks.request.mockResolvedValue({ sessionIntegrationExport: result('SUCCEEDED') });
     const { wrapper } = harness();
@@ -212,7 +227,17 @@ describe('private durable Strava upload state', () => {
 
 const key = ['integrationStatuses', 1];
 function statuses(enabled = false): GetIntegrationsResponse {
-  return { integrations: [{ provider: 'STRAVA', connected: true, available: true, autoSyncEnabled: enabled, externalAccountName: 'Owned athlete' }] };
+  return {
+    integrations: [
+      {
+        provider: 'STRAVA',
+        connected: true,
+        available: true,
+        autoSyncEnabled: enabled,
+        externalAccountName: 'Owned athlete',
+      },
+    ],
+  };
 }
 describe('native integration hooks preserve their business behavior', () => {
   it('keeps signed-out status reads idle', async () => {
@@ -311,7 +336,12 @@ describe('native integration hooks preserve their business behavior', () => {
   it('keeps domain export errors available to the caller without success analytics', async () => {
     const current = harness();
     const response = {
-      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', state: 'FAILED', error: 'not_connected' },
+      syncSessionToIntegration: {
+        provider: 'STRAVA',
+        sessionId: 'owned-session',
+        state: 'FAILED',
+        error: 'not_connected',
+      },
     };
     mocks.request.mockResolvedValue(response);
     const { result } = renderHook(useSyncSessionToIntegration, current);
@@ -324,7 +354,13 @@ describe('native integration hooks preserve their business behavior', () => {
   it('tracks a successful manual export', async () => {
     const current = harness();
     mocks.request.mockResolvedValue({
-      syncSessionToIntegration: { provider: 'STRAVA', sessionId: 'owned-session', state: 'SUCCEEDED', externalActivityId: '123', error: null },
+      syncSessionToIntegration: {
+        provider: 'STRAVA',
+        sessionId: 'owned-session',
+        state: 'SUCCEEDED',
+        externalActivityId: '123',
+        error: null,
+      },
     });
     const { result } = renderHook(useSyncSessionToIntegration, current);
     await act(async () => {

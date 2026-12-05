@@ -3,6 +3,7 @@ import { getAuthToken, captureAuthCredentialGeneration, isAuthCredentialGenerati
 import { userIdFromJwt } from '../jwt-user-id';
 import { getDatabaseHandle } from '../../db';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
+import { readIntegrationFinalizationIntents } from './session-finalization-store';
 
 export class SessionExportNotReadyError extends Error {
   constructor() {
@@ -25,7 +26,10 @@ export async function assertSessionExportReady(sessionId: string): Promise<void>
  * SQLite; if that row is gone, block conservatively until the write is resolved.
  */
 export async function readSessionExportPendingWrites(sessionId: string) {
-  const database = await getSessionExportOwnedDatabase();
+  const { database, userId, generation } = await getSessionExportOwner();
+  // Read the preparation marker first: its successful write happens only after
+  // enqueueing, so the subsequent outbox read cannot miss that new mutation.
+  const intents = await readIntegrationFinalizationIntents(userId);
   // Malformed JSON and failed SQLite reads reject, never imply an empty outbox.
   const pending = await database.getFirstAsync<{ ticks: number | null; workouts: number | null }>(
     `SELECT
@@ -46,11 +50,21 @@ export async function readSessionExportPendingWrites(sessionId: string) {
        )`,
     [sessionId, sessionId],
   );
-  return { ticks: pending?.ticks ?? 0, workouts: pending?.workouts ?? 0 };
+  if (!isAuthCredentialGenerationCurrent(generation)) throw new SessionExportNotReadyError();
+  // A captured workout whose preparation failed has no outbox row yet. Keep
+  // manual uploads and photo previews blocked until that snapshot is queued.
+  const unpreparedWorkout = intents.some(
+    (intent) => intent.sessionId === sessionId && intent.workout !== null && !intent.workoutPrepared,
+  );
+  return { ticks: pending?.ticks ?? 0, workouts: (pending?.workouts ?? 0) + Number(unpreparedWorkout) };
 }
 
 /** Never prepare or inspect another account’s local write queue. */
 export async function getSessionExportOwnedDatabase() {
+  return (await getSessionExportOwner()).database;
+}
+
+async function getSessionExportOwner() {
   const database = getDatabaseHandle();
   if (!database) throw new SessionExportNotReadyError();
   const generation = captureAuthCredentialGeneration();
@@ -59,5 +73,5 @@ export async function getSessionExportOwnedDatabase() {
   if (!userId || (await getLocalUserId(database)) !== userId || !isAuthCredentialGenerationCurrent(generation)) {
     throw new SessionExportNotReadyError();
   }
-  return database;
+  return { database, userId, generation };
 }

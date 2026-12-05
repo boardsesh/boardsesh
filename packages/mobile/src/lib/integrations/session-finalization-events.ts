@@ -4,6 +4,19 @@ import { getCredentialGeneration } from '../privacy/privacy-cache';
 // owner confirms persistence, including during cold-start provider setup.
 type CaptureSessionEnd = (sessionId: string) => Promise<void>;
 let capture: CaptureSessionEnd | null = null;
+const changeListeners = new Set<() => void>();
+
+export function subscribeIntegrationFinalizationChanges(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+export function notifyIntegrationFinalizationChanges(): void {
+  for (const listener of changeListeners) listener();
+}
+
 const waiting = new Set<{
   sessionId: string;
   generation: number;
