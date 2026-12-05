@@ -725,6 +725,9 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     // the table's own migration, so a worker image that ships the recompute
     // can't start ahead of the grant (docs/backend/background-workers.md).
     { table: 'playlist_grade_summaries', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
+    // Written in the same transaction as the grade band: the layout most of a
+    // playlist's climbs are on (#8387).
+    { table: 'playlist_layout_summaries', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
     // Written by the playlist_climbs delete trigger (offline sync tombstones).
     { table: 'sync_deletions', privileges: ['INSERT'] },
     { table: 'board_climb_stats_history', privileges: ['SELECT', 'INSERT'] },
