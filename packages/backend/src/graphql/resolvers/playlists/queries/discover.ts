@@ -14,7 +14,7 @@ import { contentVisibilityCondition } from '@boardsesh/db/queries';
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
   contentVisibilityCondition('playlist', dbSchema.playlists.uuid, dbSchema.playlistOwnership.userId, viewerId);
 
-/** Shared select fields for public playlist queries (discover + search). */
+/** The public playlist row both Discover and search return (before the grade band). */
 const PUBLIC_PLAYLIST_SELECT = {
   id: dbSchema.playlists.id,
   uuid: dbSchema.playlists.uuid,
@@ -52,17 +52,6 @@ const PUBLIC_PLAYLIST_GROUP_BY = [
   dbSchema.playlists.generatedRecommendation,
 ] as const;
 
-/** Build the base query for public playlists with owner join + climb join. */
-function publicPlaylistBaseQuery() {
-  return db
-    .select(PUBLIC_PLAYLIST_SELECT)
-    .from(dbSchema.playlists)
-    .innerJoin(dbSchema.playlistOwnership, eq(dbSchema.playlistOwnership.playlistId, dbSchema.playlists.id))
-    .innerJoin(dbSchema.playlistClimbs, eq(dbSchema.playlistClimbs.playlistId, dbSchema.playlists.id))
-    .innerJoin(dbSchema.users, eq(dbSchema.users.id, dbSchema.playlistOwnership.userId))
-    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id));
-}
-
 /** Build the count query for public playlists. */
 function publicPlaylistCountQuery() {
   return db
@@ -74,9 +63,9 @@ function publicPlaylistCountQuery() {
 }
 
 /**
- * Discover's grade band, LEFT JOINed on the summary's primary key so it never
- * multiplies rows: all null for a playlist with no graded climb. Discover-only;
- * search neither returns nor filters on it, so it doesn't pay for the join.
+ * The grade band on a playlist card, LEFT JOINed on the summary's primary key
+ * so it never multiplies rows: all null for a playlist with no graded climb.
+ * Discover filters on it; Discover and search both return it.
  */
 const PLAYLIST_GRADE_SUMMARY_JOIN = eq(dbSchema.playlistGradeSummaries.playlistId, dbSchema.playlists.id);
 
@@ -143,8 +132,8 @@ function discoverPlaylistCountQuery() {
     .leftJoin(dbSchema.playlistLayoutSummaries, PLAYLIST_LAYOUT_SUMMARY_JOIN);
 }
 
-// Re-export for search.ts to reuse
-export { PUBLIC_PLAYLIST_SELECT, PUBLIC_PLAYLIST_GROUP_BY, publicPlaylistBaseQuery, publicPlaylistCountQuery };
+// Re-export for search.ts to reuse: the same row, grade band and layout joins as Discover.
+export { DISCOVER_PLAYLIST_GROUP_BY, discoverPlaylistBaseQuery, discoverPlaylistCountQuery };
 
 /**
  * Discover public playlists with at least 1 climb.

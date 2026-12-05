@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
+import { creatorDisplayNameSql } from '../helpers/saves-and-creators';
 import { playlistCreatorVisibilityCondition } from './discover';
 
 export type PlaylistCreatorRow = {
@@ -33,7 +34,8 @@ export async function findPlaylistCreators({
   preferBoardType?: string | null;
   limit: number;
 }): Promise<PlaylistCreatorRow[]> {
-  const displayName = sql<string>`COALESCE(${dbSchema.userProfiles.displayName}, ${dbSchema.users.name}, 'Anonymous')`;
+  // The same name rule as `creator` and `creatorName` (`creatorDisplayNameSql`).
+  const displayName = creatorDisplayNameSql;
   const conditions: SQL[] = [
     eq(dbSchema.playlists.isPublic, true),
     eq(dbSchema.playlistOwnership.role, 'owner'),
@@ -55,7 +57,9 @@ export async function findPlaylistCreators({
     .select({
       userId: dbSchema.playlistOwnership.userId,
       displayName,
-      avatarUrl: sql<string | null>`COALESCE(${dbSchema.userProfiles.avatarUrl}, ${dbSchema.users.image})`,
+      avatarUrl: sql<
+        string | null
+      >`COALESCE(NULLIF(${dbSchema.userProfiles.avatarUrl}, ''), NULLIF(${dbSchema.users.image}, ''))`,
       playlistCount,
     })
     .from(dbSchema.playlists)
