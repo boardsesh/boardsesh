@@ -12,6 +12,7 @@ export type SettingsRootPage =
   | 'board'
   | 'climbs'
   | 'home'
+  | 'discover'
   | 'timers'
   | 'earlyAccess'
   | 'developer';
@@ -26,6 +27,7 @@ export const SETTINGS_ROOT_ROUTES = {
   board: '/settings/board-look',
   climbs: '/settings/climbs',
   home: '/settings/home',
+  discover: '/settings/discover',
   timers: '/settings/timers',
   earlyAccess: '/settings/early-access',
   developer: '/settings/developer',
@@ -39,6 +41,7 @@ export const SETTINGS_ROOT_ICONS = {
   board: 'boardLook',
   climbs: 'climbs',
   home: 'home',
+  discover: 'discover',
   timers: 'timers',
   earlyAccess: 'earlyAccess',
   developer: 'developer',
@@ -67,6 +70,8 @@ export function settingsPageTitle(page: SettingsRootPage, t: SettingsTranslate):
       return t('mobile.settings.pages.climbs.title');
     case 'home':
       return t('mobile.settings.pages.home.title');
+    case 'discover':
+      return t('mobile.settings.pages.discover.title');
     case 'timers':
       return t('mobile.settings.pages.timers.title');
     case 'earlyAccess':

@@ -100,8 +100,8 @@ type CollapsingTopChromeProps = {
   /** Report the board glyph to the layout observer. Only
    *  the Climbs chrome sets it, so one tab logs the `board-history-button` rect. */
   anchorBoardButton?: boolean;
-  /** Extra controls rendered below the islands row (e.g. the Climbs search row).
-   *  Discover passes none. Measured into the reported chrome height. */
+  /** Extra controls rendered below the islands row (the Climbs search row,
+   *  Discover's scope capsule). Measured into the reported chrome height. */
   children?: ReactNode;
   /** Legacy scroll-edge wiring. Native supplementary controls do not attach a backdrop. */
   scrollEdge?: ScrollEdgeBackdrop;
@@ -156,9 +156,10 @@ export function CollapsingTopChrome({
   // here, so in practice only Discover reaches this branch — the avatar, the
   // screen title with the board switcher as its subtitle, angle, and lightbulb. The create
   // action is the screen's Material FAB (see `DiscoverLibrary`), not an app-bar
-  // control, so `canCreate` / `onCreate` are intentionally unused here. The `children`
-  // / `centerTitle` / leading / trailing props are liquid-glass-only affordances
-  // (Climbs' filter chips, Record's session controls) and never reach this branch.
+  // control, so `canCreate` / `onCreate` are intentionally unused here. `children`
+  // (Discover's scope capsule) draws under the bar, inside the same band. The
+  // `centerTitle` / leading / trailing props are liquid-glass-only affordances
+  // (Record's session controls) and never reach this branch.
   const isMaterial = selectByVariant(variant, { material: true, liquidGlass: false });
   if (isMaterial) {
     return (
@@ -180,7 +181,9 @@ export function CollapsingTopChrome({
             <MaterialLightbulbAction />
           </>
         }
-      />
+      >
+        {children}
+      </CollapsingTopChromeView>
     );
   }
 

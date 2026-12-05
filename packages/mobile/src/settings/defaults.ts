@@ -60,6 +60,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerPreviousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,
+  discoverSectionsV1: null,
+  discoverScopesV1: null,
   playlistSortsV1: null,
   supportAsksShown: true,
   supportCardV1: null,

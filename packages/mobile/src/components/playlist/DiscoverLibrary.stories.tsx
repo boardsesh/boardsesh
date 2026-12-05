@@ -11,13 +11,20 @@ import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StoryModule } from '../../dev/stories/types';
-import { DiscoverLibraryView, type DiscoverLibraryViewProps } from './DiscoverLibraryView';
+import {
+  DiscoverLibraryView,
+  DiscoverSavedGrid,
+  discoverGridItemStyle,
+  type DiscoverLibraryViewProps,
+} from './DiscoverLibraryView';
+import { DiscoverScopeCapsule } from './DiscoverScopeCapsule';
+import { DiscoverScopeLadder } from './DiscoverScopeLadder';
+import { discoverLayoutLabel } from '../../lib/discover/discover-scope';
 import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
 import { PlaylistShelf } from './PlaylistShelf';
 
 import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
 import { useTheme } from '../../providers/theme-provider';
-import { spacing } from '../../theme/tokens';
 
 const noop = () => {};
 const PLAYLISTS = [
@@ -25,8 +32,20 @@ const PLAYLISTS = [
   { uuid: 'warmup', name: 'Warm-up laps', climbCount: 24, icon: 'flash', color: '#F0AE57' },
   { uuid: 'crew', name: 'Friday crew', climbCount: 32, icon: 'people', color: '#6CBAA3' },
 ];
-const keyExtractor = (playlist: (typeof PLAYLISTS)[number]) => playlist.uuid;
-function DiscoverStory({ state = 'none' }: { state?: DiscoverLibraryViewProps['emptyState'] }) {
+const keyExtractor = (playlist: { uuid: string }) => playlist.uuid;
+const COMMUNITY = [
+  { uuid: 'mirror', name: 'Mirror moves', climbCount: 18, icon: 'mirror', color: '#5B8DEF', board: 'Tension 2 Mirror' },
+  { uuid: 'lee', name: "Lee's projects", climbCount: 11, icon: 'star', color: '#9C75D5', board: null },
+  { uuid: 'volume', name: 'Sunday volume', climbCount: 30, icon: 'flash', color: '#3E9C97', board: null },
+];
+const STORY_BOARD = { boardType: 'kilter', layoutId: 1, name: null };
+const STORY_WIDTHS = ['layout', 'brand', 'all'] as const;
+function moonLayoutName(layoutId: number): string {
+  return discoverLayoutLabel('moonboard', layoutId);
+}
+type StoryState = DiscoverLibraryViewProps['emptyState'] | 'ladder';
+
+function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
   const { t } = useTranslation('playlists');
   const { t: tSession } = useTranslation('session');
   const { t: tBoards } = useTranslation('boards');
@@ -36,11 +55,22 @@ function DiscoverStory({ state = 'none' }: { state?: DiscoverLibraryViewProps['e
   const bottomInset = useStoryBottomInset();
   const nativeHeader = useNativeRootHeader();
   const [chromeHeight, setChromeHeight] = useState(insets.top + 56);
-  const renderItem = useCallback(
-    ({ item, index }: { item: (typeof PLAYLISTS)[number]; index: number }) => (
-      <DiscoverPlaylistCard {...item} variant="scroll" index={index} onOpen={noop} />
+  const renderCommunity = useCallback(
+    ({ item, index }: { item: (typeof COMMUNITY)[number]; index: number }) => (
+      <DiscoverPlaylistCard
+        uuid={item.uuid}
+        name={item.name}
+        climbCount={item.climbCount}
+        icon={item.icon}
+        color={item.color}
+        variant="scroll"
+        index={index}
+        metaLabel={`Sam · ${item.climbCount} climbs`}
+        boardLabel={state === 'ladder' ? null : item.board}
+        onOpen={noop}
+      />
     ),
-    [],
+    [state],
   );
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
@@ -52,7 +82,7 @@ function DiscoverStory({ state = 'none' }: { state?: DiscoverLibraryViewProps['e
         onRefresh={noop}
         showSignInPrompt={false}
         onSignIn={noop}
-        emptyState={state}
+        emptyState={state === 'ladder' ? 'none' : state}
         offlineReason="offline"
         effectiveOffline={state === 'offline'}
         onRetry={noop}
@@ -112,46 +142,70 @@ function DiscoverStory({ state = 'none' }: { state?: DiscoverLibraryViewProps['e
                 />
               </GlassActionToolbar>
             }
-          />
-        }
-        pinned={
-          state === 'none'
-            ? PLAYLISTS.slice(0, 2).map((playlist, index) => (
-                <View key={playlist.uuid} style={styles.gridItem}>
-                  <DiscoverPlaylistCard
-                    {...playlist}
-                    variant="grid"
-                    index={index}
-                    onOpen={noop}
-                    isPinned
-                    onPin={noop}
-                  />
-                </View>
-              ))
-            : undefined
-        }
-        ownedShelf={
-          state === 'none' ? (
-            <PlaylistShelf
-              title={t('library.allPlaylists.title')}
-              items={PLAYLISTS}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-              hasMore={false}
-              onEndReached={noop}
+          >
+            <DiscoverScopeCapsule
+              board={STORY_BOARD}
+              width={state === 'ladder' ? 'layout' : 'brand'}
+              widths={STORY_WIDTHS}
+              onChange={noop}
             />
-          ) : undefined
+          </CollapsingTopChromeView>
         }
-        communityShelf={
-          state === 'none' ? (
-            <PlaylistShelf
-              title={t('library.sections.community')}
-              items={PLAYLISTS}
-              renderItem={renderItem}
-              keyExtractor={keyExtractor}
-              hasMore={false}
-              onEndReached={noop}
-            />
+        sections={
+          state === 'none' || state === 'ladder' ? (
+            <>
+              {state === 'none' ? (
+                <DiscoverSavedGrid onSeeAll={noop} otherBoardsCount={4} onOpenOtherBoards={noop}>
+                  {PLAYLISTS.slice(0, 2).map((playlist, index) => (
+                    <View key={playlist.uuid} style={discoverGridItemStyle}>
+                      <DiscoverPlaylistCard
+                        {...playlist}
+                        variant="grid"
+                        index={index}
+                        onOpen={noop}
+                        isPinned
+                        onPin={noop}
+                      />
+                    </View>
+                  ))}
+                </DiscoverSavedGrid>
+              ) : null}
+              {state === 'none' ? (
+                <PlaylistShelf
+                  title={t('library.sections.following')}
+                  items={COMMUNITY}
+                  renderItem={renderCommunity}
+                  keyExtractor={keyExtractor}
+                  hasMore={false}
+                  onEndReached={noop}
+                  bylineLines={2}
+                />
+              ) : null}
+              <PlaylistShelf
+                title={t('library.sections.popularOn', { board: state === 'ladder' ? 'MoonBoard 2024' : 'All Kilter' })}
+                items={state === 'ladder' ? COMMUNITY.slice(1, 2) : COMMUNITY}
+                renderItem={renderCommunity}
+                keyExtractor={keyExtractor}
+                hasMore={false}
+                onEndReached={noop}
+                bylineLines={state === 'ladder' ? 1 : 2}
+              />
+              {state === 'ladder' ? (
+                <DiscoverScopeLadder
+                  ladder={{
+                    count: 1,
+                    privatePlaylistCount: 3,
+                    widen: [{ target: 'brand', layoutIds: [2, 5], moreLayouts: 0 }, { target: 'all' }],
+                    showSetters: true,
+                  }}
+                  brandLabel="MoonBoard"
+                  boardTypeIsMoonBoard
+                  layoutName={moonLayoutName}
+                  onWiden={noop}
+                  onMakePublic={noop}
+                />
+              ) : null}
+            </>
           ) : undefined
         }
       />
@@ -162,10 +216,16 @@ const stories: StoryModule = {
   title: 'Discover / Library',
   stories: {
     library: {
-      name: 'Pinned and shared playlists',
+      name: 'Saved, widened to All Kilter',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <DiscoverStory />,
+    },
+    ladder: {
+      name: 'Few playlists on this board',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <DiscoverStory state="ladder" />,
     },
     loading: {
       name: 'Loading the library',
@@ -193,5 +253,5 @@ const stories: StoryModule = {
     },
   },
 };
-const styles = StyleSheet.create({ fill: { flex: 1 }, gridItem: { width: '50%', paddingEnd: spacing[3] } });
+const styles = StyleSheet.create({ fill: { flex: 1 } });
 export default stories;

@@ -304,6 +304,9 @@
         "home": {
           "title": "Inicio"
         },
+        "discover": {
+          "title": "Descubrir"
+        },
         "earlyAccess": {
           "title": "Acceso anticipado"
         },
@@ -798,6 +801,27 @@
         "presets": {
           "default": "Predeterminado",
           "custom": "Personalizado"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "En Descubrir",
+        "footer": "Las secciones ocultas no se cargan. Los cambios se aplican al momento y solo en este teléfono.",
+        "restoreDefaults": "Restablecer",
+        "sections": {
+          "saved": "Guardadas",
+          "mine": "Mis playlists",
+          "forYou": "Para ti",
+          "following": "De escaladores que sigues",
+          "popular": "Populares",
+          "new": "Nuevas"
+        },
+        "descriptions": {
+          "saved": "Playlists que guardaste en este plafón",
+          "mine": "Playlists que creaste",
+          "forYou": "Tus listas inteligentes y los setters que sigues",
+          "following": "Playlists públicas nuevas de tu crew",
+          "popular": "Las playlists públicas más guardadas",
+          "new": "Las playlists públicas más recientes"
         }
       },
       "climbList": {

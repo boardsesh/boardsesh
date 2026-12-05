@@ -1,17 +1,20 @@
 import { getBoardCapabilities } from '@boardsesh/board-config';
 import type { DiscoverablePlaylist, Playlist, SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 import {
-  useDiscoverPlaylists,
-  usePinnedPlaylists,
+  buildCommunityPlaylistsInput,
+  DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+  useCommunityPlaylists,
   usePlaylistMutations,
+  usePlaylistScopeCounts,
   useSmartPlaylistCounts,
   useUserPlaylists,
+  type CommunityPlaylistFilters,
 } from '@boardsesh/playlists-react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { FAB } from 'react-native-paper';
@@ -20,13 +23,20 @@ import { DiscoverTopChrome } from '../../../src/components/chrome';
 import { iconMap } from '../../../src/components/icon-map';
 import { TabBarHideFollower } from '../../../src/components/navigation/TabBarHideFollower';
 import { PlaylistFormSheet, type PlaylistFormValues } from '../../../src/components/playlist';
-import { DiscoverLibraryView } from '../../../src/components/playlist/DiscoverLibraryView';
+import {
+  DiscoverLibraryView,
+  DiscoverSavedGrid,
+  discoverGridItemStyle,
+} from '../../../src/components/playlist/DiscoverLibraryView';
 import {
   DiscoverPlaylistCard,
   DiscoverSetterPlaylistCard,
   DiscoverSmartPlaylistCard,
 } from '../../../src/components/playlist/DiscoverPlaylistCard';
+import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
+import { DiscoverScopeLadder } from '../../../src/components/playlist/DiscoverScopeLadder';
 import { PlaylistShelf } from '../../../src/components/playlist/PlaylistShelf';
+import { TextAction } from '../../../src/components/TextAction';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useHasBeenFocused } from '../../../src/hooks/use-has-been-focused';
 import { useHideOnScroll } from '../../../src/hooks/use-hide-on-scroll';
@@ -37,6 +47,15 @@ import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
 import { useUserReadRefresh } from '../../../src/hooks/use-user-read-refresh';
 import { useConnectivity } from '../../../src/lib/connectivity/use-connectivity';
+import { buildDiscoverLadder, isDiscoverLadderNeeded } from '../../../src/lib/discover/discover-ladder';
+import {
+  discoverBrandLabel,
+  discoverLayoutLabel,
+  offScopeBoardLabel,
+  useDiscoverScope,
+  type DiscoverScope,
+} from '../../../src/lib/discover/discover-scope';
+import { useDiscoverSectionLayout, type DiscoverSectionId } from '../../../src/lib/discover/discover-sections';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { useProfile, useSetterStats } from '../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
@@ -60,17 +79,35 @@ const FOR_YOU_SMART_PLAYLIST_TYPES: SmartPlaylistType[] = [
   'RECOMMENDED_FRESH',
 ];
 
-const NO_RECENT_PLAYLIST_CANDIDATES: Playlist[] = [];
+/** The Saved grid holds at most this many cards: smart lists first, then saved playlists. */
+const SAVED_GRID_LIMIT = 8;
+/** How many setters the ladder's "Setters on {layout}" shelf shows. */
+const LADDER_SETTER_LIMIT = 12;
+const SHELF_PAGE_SIZE = 10;
+
+const POPULAR_FILTERS: CommunityPlaylistFilters = { ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS, sort: 'popular' };
+const NEW_FILTERS: CommunityPlaylistFilters = { ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS, sort: 'recent' };
+const FOLLOWING_FILTERS: CommunityPlaylistFilters = {
+  ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+  sort: 'recent',
+  creator: 'following',
+};
 
 type ForYouCard =
   | { kind: 'smart'; preset: SmartPlaylistPresentation; count: number }
   | { kind: 'setter'; username: string; count: number };
 
+type SetterCard = { username: string; count: number };
+
 function forYouCardKey(card: ForYouCard): string {
   return card.kind === 'smart' ? `smart:${card.preset.type}` : `setter:${card.username}`;
 }
 
-function noMoreForYouCards() {}
+function setterCardKey(card: SetterCard): string {
+  return card.username;
+}
+
+function noMoreCards() {}
 
 const PINNED_SMART_PLAYLISTS_STORAGE_PREFIX = 'boardsesh_pinned_smart_playlists_v1';
 
@@ -104,6 +141,18 @@ function playlistKey(playlist: { uuid: string }): string {
   return playlist.uuid;
 }
 
+/** The viewer's own playlists never belong on a community shelf. */
+function withoutOwn(playlists: DiscoverablePlaylist[], userId: string | null): DiscoverablePlaylist[] {
+  return userId ? playlists.filter((playlist) => playlist.creatorId !== userId) : playlists;
+}
+
+/** "Kilter Original", "Kilter" or null (every board): what a shelf title names. */
+function scopeName(scope: DiscoverScope, boardName: string | null | undefined): string | null {
+  if (scope.width === 'all' || !scope.boardType) return null;
+  if (scope.width === 'brand') return discoverBrandLabel(scope.boardType);
+  return discoverLayoutLabel(scope.boardType, scope.layoutId ?? 0, boardName);
+}
+
 export default function DiscoverLibrary() {
   const nativeRootHeader = useNativeRootHeader();
   const { t } = useTranslation('playlists');
@@ -115,9 +164,8 @@ export default function DiscoverLibrary() {
   // window bottom where the Android phone bar overlays the tab root (then it
   // carries the bar's height). On top of that, the MiniPlayer card while one
   // shows and the rest-timer pill while it is armed (see bottom-chrome-metrics).
-  // `floatingControlBottom` is for root overlays and would add the tab bar a
-  // second time on the in-flow bar. 16dp gap on top. It follows the bar down
-  // when the bar hides on scroll (`TabBarHideFollower`).
+  // 16dp gap on top. It follows the bar down when the bar hides on scroll
+  // (`TabBarHideFollower`).
   const createFabBottom = bottomChrome.fixedFooterBottom + spacing[4];
   const insets = useSafeAreaInsets();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -132,13 +180,37 @@ export default function DiscoverLibrary() {
   const hasBeenFocused = useHasBeenFocused();
   const effectiveToken = isAuthenticated && hasBeenFocused ? token : null;
 
-  // The board pill in the top chrome is the default filter: every section scopes
-  // to the active board's boardType + layoutId (the shared hooks reset on
-  // change). With no active board yet, sections stay unscoped so a signed-out or
-  // not-yet-onboarded user still sees community playlists.
-  const filterBoardType = activeBoard?.boardType;
-  const filterLayoutId = activeBoard?.layoutId;
-  const followedSettersEnabled = hasBeenFocused && isAuthenticated && !!userId && !!activeBoard && !activeBoardLoading;
+  // The scope capsule sets how wide every shelf looks: the active board's layout
+  // (the default), every layout of its board type, or every board. It never
+  // changes the active board; the board pill does that. With no board yet the
+  // shelves are unscoped, so a signed-out or new climber still sees playlists.
+  const { scope, widths, setWidth } = useDiscoverScope(activeBoard);
+  const scopeBoardType = scope.boardType;
+  const scopeLayoutId = scope.layoutId;
+  const scopeWidth = scope.width;
+  const shelfScopeName = scopeName(scope, activeBoard?.name);
+
+  // Which shelves show, in the climber's order (Settings › Discover). A hidden
+  // shelf never starts its query.
+  const sectionLayout = useDiscoverSectionLayout();
+  const shows = useCallback((sectionId: DiscoverSectionId) => sectionLayout.visible[sectionId], [sectionLayout]);
+  const showSaved = shows('saved');
+  const showMine = shows('mine');
+  const showForYou = shows('forYou');
+  const showFollowing = shows('following');
+  const showPopular = shows('popular');
+  const showNew = shows('new');
+
+  // Held back until the stored active board has been read, so a cold start
+  // doesn't fetch every board's playlists and throw the page away when the
+  // board arrives.
+  const boardSettled = hasBeenFocused && !activeBoardLoading;
+  // The community shelves leave the viewer's own playlists out on the server,
+  // so they wait until the viewer is known (or the profile read gave up).
+  const viewerSettled = !authLoading && (!isAuthenticated || !profileLoading);
+  const communityReady = boardSettled && viewerSettled;
+
+  const followedSettersEnabled = showForYou && hasBeenFocused && isAuthenticated && !!userId && !!activeBoard;
   const followedSettersInput = useMemo(
     () => ({
       boardName: activeBoard?.boardType ?? '',
@@ -167,19 +239,86 @@ export default function DiscoverLibrary() {
   // The Android nav bar hides as the page scrolls down (`useHideOnScroll`).
   const handleScroll = useHideOnScroll(scrollEdge.list?.listProps.onScroll);
 
+  // Smart-list counts feed For you and the smart lists pinned into Saved.
+  const smartCountsWanted = showForYou || showSaved;
   const {
     data: smartCounts,
-    isLoading: smartCountsLoading,
-    isError: smartCountsError,
+    isLoading: smartCountsQueryLoading,
+    isError: smartCountsQueryError,
     refetch: refetchSmartCounts,
   } = useSmartPlaylistCounts({
-    token: effectiveToken,
+    token: smartCountsWanted ? effectiveToken : null,
     tokenLoading,
-    isAuthenticated,
+    isAuthenticated: isAuthenticated && smartCountsWanted,
+  });
+  const smartCountsLoading = smartCountsWanted && smartCountsQueryLoading;
+  const smartCountsError = smartCountsWanted && smartCountsQueryError;
+
+  // Saved: what the climber saved on this scope, their own pinned playlists
+  // included, plus how many more they saved on other boards.
+  const {
+    playlists: savedPlaylists,
+    otherBoardsCount: savedOtherBoardsCount,
+    isLoading: savedLoading,
+    hasError: savedError,
+    refetch: refetchSaved,
+  } = useUserPlaylists({
+    token: showSaved && boardSettled ? effectiveToken : null,
+    source: 'SAVED',
+    countOtherBoards: true,
+    boardType: scopeBoardType,
+    layoutId: scopeLayoutId,
+    pageSize: SAVED_GRID_LIMIT,
   });
 
-  // Owned playlists (paginated). Feeds the "See all" affordance and receives
-  // refreshes after creates/pin changes.
+  // The community shelves. One stream each, so each paginates on its own.
+  const communityContext = useMemo(
+    () => ({ viewerId: userId, boardType: scopeBoardType, layoutId: scopeLayoutId }),
+    [userId, scopeBoardType, scopeLayoutId],
+  );
+  const popularInput = useMemo(
+    () => buildCommunityPlaylistsInput(POPULAR_FILTERS, communityContext),
+    [communityContext],
+  );
+  const newInput = useMemo(() => buildCommunityPlaylistsInput(NEW_FILTERS, communityContext), [communityContext]);
+  const followingInput = useMemo(
+    () => buildCommunityPlaylistsInput(FOLLOWING_FILTERS, communityContext),
+    [communityContext],
+  );
+  const popular = useCommunityPlaylists({
+    input: popularInput,
+    pageSize: SHELF_PAGE_SIZE,
+    enabled: showPopular && communityReady,
+  });
+  const fresh = useCommunityPlaylists({
+    input: newInput,
+    pageSize: SHELF_PAGE_SIZE,
+    enabled: showNew && communityReady,
+  });
+  const following = useCommunityPlaylists({
+    input: followingInput,
+    pageSize: SHELF_PAGE_SIZE,
+    enabled: showFollowing && communityReady && isAuthenticated,
+  });
+  const popularItems = useMemo(() => withoutOwn(popular.playlists, userId), [popular.playlists, userId]);
+  const newItems = useMemo(() => withoutOwn(fresh.playlists, userId), [fresh.playlists, userId]);
+  const followingItems = following.playlists;
+
+  // The empty-state ladder reads the first visible community shelf's total. A
+  // shelf still loading (or failed) says nothing yet.
+  const ladderShelf = showPopular ? popular : showNew ? fresh : null;
+  const ladderShelfCount =
+    ladderShelf && communityReady && !ladderShelf.isLoading && !ladderShelf.hasError ? ladderShelf.totalCount : null;
+  const ladderNeeded = !!activeBoard && isDiscoverLadderNeeded(scopeWidth, ladderShelfCount);
+  const { data: scopeCounts } = usePlaylistScopeCounts({
+    boardType: activeBoard?.boardType,
+    layoutId: activeBoard?.layoutId,
+    enabled: ladderNeeded,
+  });
+
+  // Owned playlists. Feeds My playlists and, when the community shelves run
+  // short, the "You have N private playlists here" card.
+  const ownedWanted = showMine || ladderNeeded;
   const {
     playlists: userPlaylists,
     isLoading: userPlaylistsLoading,
@@ -191,57 +330,51 @@ export default function DiscoverLibrary() {
     loadMore: loadMoreUser,
     refetch: refetchUser,
   } = useUserPlaylists({
-    // Held back until the stored active board has been read, like the
-    // community stream below. Before that the filter is still empty, so a cold
-    // start would fetch every board's playlists and throw the page away as
-    // soon as the board arrived. Once the read settles a climber with no board
-    // still gets the unfiltered list.
-    token: activeBoardLoading ? null : effectiveToken,
-    boardType: filterBoardType,
-    layoutId: filterLayoutId,
+    token: ownedWanted && boardSettled ? effectiveToken : null,
+    boardType: scopeBoardType,
+    layoutId: scopeLayoutId,
     pageSize: 20,
   });
   // The hook reports "not loading" while it has no token, so the wait for the
   // active board has to count as loading here or the shelf would flash empty.
   const userLoading = userPlaylistsLoading || (isAuthenticated && activeBoardLoading);
+  const privatePlaylists = useMemo(() => userPlaylists.filter((playlist) => !playlist.isPublic), [userPlaylists]);
 
-  const { pinned: pinnedPlaylists, refetch: refetchPinned } = usePinnedPlaylists({
-    token: effectiveToken,
-    boardType: filterBoardType,
-    layoutId: filterLayoutId,
-    candidatePlaylists: NO_RECENT_PLAYLIST_CANDIDATES,
-  });
+  const ladder = useMemo(
+    () =>
+      buildDiscoverLadder({
+        width: scopeWidth,
+        shelfCount: activeBoard ? ladderShelfCount : null,
+        counts: scopeCounts,
+        privatePlaylistCount: isAuthenticated ? privatePlaylists.length : 0,
+        hasBoard: !!activeBoard,
+        boardType: activeBoard?.boardType,
+      }),
+    [scopeWidth, activeBoard, ladderShelfCount, scopeCounts, isAuthenticated, privatePlaylists.length],
+  );
 
-  // Community playlists (popular + recent streams, merged).
-  const {
-    popular: communityPopular,
-    recent: communityRecent,
-    isLoading: communityLoading,
-    isLoadingMore: communityLoadingMore,
-    hasMore: communityHasMore,
-    hasError: communityError,
-    loadMore: loadMoreCommunity,
-    refetch: refetchCommunity,
-  } = useDiscoverPlaylists({
-    boardType: filterBoardType,
-    layoutId: filterLayoutId,
-    pageSize: 10,
-    generatedRecommendation: false,
-    enabled: hasBeenFocused && !activeBoardLoading,
-  });
-
-  // Merge community popular + recent, de-duped and excluding the current user's own.
-  const communityItems = useMemo(() => {
-    const merged: DiscoverablePlaylist[] = [];
-    const seen = new Set<string>();
-    for (const playlist of [...communityPopular, ...communityRecent]) {
-      if (seen.has(playlist.uuid)) continue;
-      if (userId && playlist.creatorId === userId) continue;
-      seen.add(playlist.uuid);
-      merged.push(playlist);
-    }
-    return merged;
-  }, [communityPopular, communityRecent, userId]);
+  // "Setters on {layout}": the ladder's last rung, never empty on a board with climbs.
+  const laddersSettersEnabled = hasBeenFocused && !!ladder?.showSetters && !!activeBoard;
+  const ladderSettersInput = useMemo(
+    () => ({
+      boardName: activeBoard?.boardType ?? '',
+      layoutId: activeBoard?.layoutId ?? 0,
+      sizeId: activeBoard?.sizeId ?? 0,
+      setIds: activeBoard?.setIds ?? '',
+      angle: activeBoard?.angle ?? 0,
+      ...(activeBoard && getBoardCapabilities(activeBoard.boardType).angleBoundClimbs ? { crossAngleStats: true } : {}),
+    }),
+    [activeBoard],
+  );
+  const ladderSetters = useSetterStats(ladderSettersInput, laddersSettersEnabled);
+  const ladderSetterCards = useMemo<SetterCard[]>(
+    () =>
+      (laddersSettersEnabled ? (ladderSetters.data ?? []) : [])
+        .filter((setter) => setter.climbCount > 0)
+        .slice(0, LADDER_SETTER_LIMIT)
+        .map((setter) => ({ username: setter.setterUsername, count: setter.climbCount })),
+    [ladderSetters.data, laddersSettersEnabled],
+  );
 
   const smartCountsByType = useMemo(
     () => new Map((smartCounts ?? []).map((smartCount) => [smartCount.type, smartCount.count])),
@@ -310,14 +443,15 @@ export default function DiscoverLibrary() {
   );
 
   const forYouSmartCards = useMemo(() => {
-    if (!userId || smartCounts == null) return [];
+    if (!userId || smartCounts == null || !showForYou) return [];
     return FOR_YOU_SMART_PLAYLIST_TYPES.map((smartPlaylistType) => {
-      if (pinnedSmartPlaylistTypes.includes(smartPlaylistType)) return null;
+      // A smart list shown in Saved stays out of For you, unless Saved is hidden.
+      if (showSaved && pinnedSmartPlaylistTypes.includes(smartPlaylistType)) return null;
       const preset = SMART_PLAYLISTS.find((smartPlaylist) => smartPlaylist.type === smartPlaylistType);
       if (!preset) return null;
       return { preset, count: smartCountsByType.get(smartPlaylistType) ?? 0 };
     }).filter((entry): entry is { preset: (typeof SMART_PLAYLISTS)[number]; count: number } => entry !== null);
-  }, [pinnedSmartPlaylistTypes, smartCounts, smartCountsByType, userId]);
+  }, [pinnedSmartPlaylistTypes, smartCounts, smartCountsByType, userId, showForYou, showSaved]);
 
   const forYouCards = useMemo<ForYouCard[]>(
     () => [
@@ -332,7 +466,7 @@ export default function DiscoverLibrary() {
   const pinnedSmartPlaylistTypeSet = useMemo(() => new Set(pinnedSmartPlaylistTypes), [pinnedSmartPlaylistTypes]);
 
   const pinnedSmartCards = useMemo(() => {
-    if (!userId || smartCounts == null) return [];
+    if (!userId || smartCounts == null || !showSaved) return [];
     return pinnedSmartPlaylistTypes
       .map((smartPlaylistType) => {
         const preset = SMART_PLAYLISTS.find((smartPlaylist) => smartPlaylist.type === smartPlaylistType);
@@ -340,32 +474,33 @@ export default function DiscoverLibrary() {
         return { preset, count: smartCountsByType.get(smartPlaylistType) ?? 0 };
       })
       .filter((entry): entry is { preset: SmartPlaylistPresentation; count: number } => entry !== null);
-  }, [pinnedSmartPlaylistTypes, smartCounts, smartCountsByType, userId]);
+  }, [pinnedSmartPlaylistTypes, smartCounts, smartCountsByType, userId, showSaved]);
 
-  const pinnedPlaylistUuids = useMemo(
-    () => new Set(pinnedPlaylists.map((playlist) => playlist.uuid)),
-    [pinnedPlaylists],
+  const savedPlaylistUuids = useMemo(() => new Set(savedPlaylists.map((playlist) => playlist.uuid)), [savedPlaylists]);
+  const visibleSavedSmartLimit =
+    pinnedSmartCards.length > 0 && savedPlaylists.length > 0
+      ? SAVED_GRID_LIMIT - Math.min(savedPlaylists.length, SAVED_GRID_LIMIT / 2)
+      : SAVED_GRID_LIMIT;
+  const visibleSavedSmartCards = useMemo(
+    () => pinnedSmartCards.slice(0, visibleSavedSmartLimit),
+    [pinnedSmartCards, visibleSavedSmartLimit],
   );
-  const visiblePinnedSmartLimit =
-    pinnedSmartCards.length > 0 && pinnedPlaylists.length > 0 ? 8 - Math.min(pinnedPlaylists.length, 4) : 8;
-  const visiblePinnedSmartCards = useMemo(
-    () => pinnedSmartCards.slice(0, visiblePinnedSmartLimit),
-    [pinnedSmartCards, visiblePinnedSmartLimit],
+  const visibleSavedPlaylists = useMemo(
+    () => savedPlaylists.slice(0, Math.max(SAVED_GRID_LIMIT - visibleSavedSmartCards.length, 0)),
+    [savedPlaylists, visibleSavedSmartCards.length],
   );
-  const visiblePinnedPlaylists = useMemo(
-    () => pinnedPlaylists.slice(0, Math.max(8 - visiblePinnedSmartCards.length, 0)),
-    [pinnedPlaylists, visiblePinnedSmartCards.length],
-  );
-  const hasVisiblePinnedItems = visiblePinnedSmartCards.length + visiblePinnedPlaylists.length > 0;
+  const savedOtherBoards = savedOtherBoardsCount ?? 0;
+  const hasVisibleSavedItems = visibleSavedSmartCards.length + visibleSavedPlaylists.length > 0;
 
-  const unpinnedUserPlaylists = useMemo(() => {
+  const unsavedUserPlaylists = useMemo(() => {
+    if (!showMine) return [];
     const seen = new Set<string>();
     return userPlaylists.filter((playlist) => {
-      if (pinnedPlaylistUuids.has(playlist.uuid) || seen.has(playlist.uuid)) return false;
+      if (savedPlaylistUuids.has(playlist.uuid) || seen.has(playlist.uuid)) return false;
       seen.add(playlist.uuid);
       return true;
     });
-  }, [pinnedPlaylistUuids, userPlaylists]);
+  }, [savedPlaylistUuids, userPlaylists, showMine]);
 
   const goToPlaylist = useCallback((uuid: string) => {
     router.push(`/(tabs)/discover/${uuid}`);
@@ -403,14 +538,36 @@ export default function DiscoverLibrary() {
           index={index}
           onOpen={goToSmartPlaylist}
           isPinned={pinnedSmartPlaylistTypeSet.has(card.preset.type)}
-          onPin={smartPinsHydrated ? handleToggleSmartPin : undefined}
+          onPin={smartPinsHydrated && showSaved ? handleToggleSmartPin : undefined}
         />
       ),
-    [goToSetterPlaylist, goToSmartPlaylist, handleToggleSmartPin, pinnedSmartPlaylistTypeSet, smartPinsHydrated, t],
+    [
+      goToSetterPlaylist,
+      goToSmartPlaylist,
+      handleToggleSmartPin,
+      pinnedSmartPlaylistTypeSet,
+      smartPinsHydrated,
+      showSaved,
+      t,
+    ],
   );
   const forYouInvalidation = useMemo(
-    () => ({ pinnedSmartPlaylistTypeSet, smartPinsHydrated, t }),
-    [pinnedSmartPlaylistTypeSet, smartPinsHydrated, t],
+    () => ({ pinnedSmartPlaylistTypeSet, smartPinsHydrated, showSaved, t }),
+    [pinnedSmartPlaylistTypeSet, smartPinsHydrated, showSaved, t],
+  );
+
+  const renderLadderSetter = useCallback(
+    ({ item: card, index }: ListRenderItemInfo<SetterCard>) => (
+      <DiscoverSetterPlaylistCard
+        username={card.username}
+        name={card.username}
+        climbCount={card.count}
+        variant="scroll"
+        index={index}
+        onOpen={goToSetterPlaylist}
+      />
+    ),
+    [goToSetterPlaylist],
   );
 
   const { showToast } = useToast();
@@ -486,12 +643,12 @@ export default function DiscoverLibrary() {
         if (isPinned) await unpinPlaylist(playlistUuid);
         else await pinPlaylist(playlistUuid);
         refetchUser();
-        refetchPinned();
+        refetchSaved();
       } catch {
         showToast(t(isPinned ? 'library.pin.unpinFailed' : 'library.pin.pinFailed'), 'error');
       }
     },
-    [pinPlaylist, refetchPinned, refetchUser, showToast, t, unpinPlaylist],
+    [pinPlaylist, refetchSaved, refetchUser, showToast, t, unpinPlaylist],
   );
 
   const renderOwnedPlaylist = useCallback(
@@ -512,7 +669,12 @@ export default function DiscoverLibrary() {
     [goToPlaylist, togglePlaylistPin],
   );
 
+  // A widened scope can show playlists for other boards: their cards name the
+  // board under the title, and the shelves make room for that line.
+  const widened = scopeWidth !== 'layout';
+  const bylineLines = widened ? 2 : 1;
   const formatPlaylistGradeBand = usePlaylistGradeBand();
+  const canPinCommunity = isAuthenticated && showSaved;
   const renderCommunityPlaylist = useCallback(
     ({ item: playlist, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
       <DiscoverPlaylistCard
@@ -527,20 +689,63 @@ export default function DiscoverLibrary() {
           creatorName: playlist.creatorName,
           climbCount: t('detail.climbCount', { count: playlist.climbCount }),
         })}
+        boardLabel={widened ? offScopeBoardLabel(playlist, activeBoard) : null}
         gradeLabel={formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType)}
         onOpen={goToPlaylist}
-        isPinned={isAuthenticated && pinnedPlaylistUuids.has(playlist.uuid)}
-        onPin={isAuthenticated ? togglePlaylistPin : undefined}
+        // The pin state comes from Saved; with Saved hidden it is unknown, so no pin.
+        isPinned={canPinCommunity && savedPlaylistUuids.has(playlist.uuid)}
+        onPin={canPinCommunity ? togglePlaylistPin : undefined}
       />
     ),
-    [formatPlaylistGradeBand, goToPlaylist, isAuthenticated, pinnedPlaylistUuids, t, togglePlaylistPin],
+    [
+      activeBoard,
+      canPinCommunity,
+      formatPlaylistGradeBand,
+      goToPlaylist,
+      savedPlaylistUuids,
+      t,
+      togglePlaylistPin,
+      widened,
+    ],
   );
   const communityInvalidation = useMemo(
-    () => ({ formatPlaylistGradeBand, isAuthenticated, pinnedPlaylistUuids, t }),
-    [formatPlaylistGradeBand, isAuthenticated, pinnedPlaylistUuids, t],
+    () => ({ activeBoard, canPinCommunity, formatPlaylistGradeBand, savedPlaylistUuids, t, widened }),
+    [activeBoard, canPinCommunity, formatPlaylistGradeBand, savedPlaylistUuids, t, widened],
   );
+
   const openAllPlaylists = useCallback(() => router.push('/(tabs)/discover/all'), []);
-  const openCommunityPlaylists = useCallback(() => router.push('/(tabs)/discover/community'), []);
+  // The library's Saved view. The parameter name is shared with the library
+  // screen's chips (`source=saved`).
+  const openSavedPlaylists = useCallback(
+    () => router.push({ pathname: '/(tabs)/discover/all', params: { source: 'saved' } }),
+    [],
+  );
+  const openPopular = useCallback(
+    () => router.push({ pathname: '/(tabs)/discover/community', params: { sort: 'popular' } }),
+    [],
+  );
+  const openNew = useCallback(
+    () => router.push({ pathname: '/(tabs)/discover/community', params: { sort: 'recent' } }),
+    [],
+  );
+  const openFollowing = useCallback(
+    () => router.push({ pathname: '/(tabs)/discover/community', params: { creator: 'following' } }),
+    [],
+  );
+  const openDiscoverSettings = useCallback(() => router.push('/(tabs)/discover/settings/discover'), []);
+  // Never flips anything: one private playlist opens it, where the climber picks
+  // who sees it; several open their library to choose from.
+  const handleMakePublic = useCallback(() => {
+    if (privatePlaylists.length === 1) {
+      goToPlaylist(privatePlaylists[0].uuid);
+      return;
+    }
+    openAllPlaylists();
+  }, [goToPlaylist, openAllPlaylists, privatePlaylists]);
+  const ladderLayoutName = useCallback(
+    (layoutId: number) => discoverLayoutLabel(activeBoard?.boardType ?? '', layoutId),
+    [activeBoard?.boardType],
+  );
 
   const userReadRefresh = useUserReadRefresh('playlists');
   const previousUserReadRefresh = useRef(userReadRefresh);
@@ -548,11 +753,11 @@ export default function DiscoverLibrary() {
     if (previousUserReadRefresh.current === userReadRefresh) return;
     previousUserReadRefresh.current = userReadRefresh;
     refetchUser();
-    refetchPinned();
-  }, [userReadRefresh, refetchUser, refetchPinned]);
+    refetchSaved();
+  }, [userReadRefresh, refetchUser, refetchSaved]);
 
-  // Refresh owned + pinned when returning to the tab (e.g. after editing,
-  // deleting, or pinning from a detail screen). Skip the first focus so we don't
+  // Refresh owned + saved when returning to the tab (e.g. after editing,
+  // deleting, or saving from a detail screen). Skip the first focus so we don't
   // double-fetch what the hooks already load on mount. The ref is instance-local
   // — React recreates it (back to false) on any remount, so a fresh mount
   // correctly skips its own first focus; it deliberately isn't reset within a
@@ -565,22 +770,40 @@ export default function DiscoverLibrary() {
         return;
       }
       refetchUser();
-      refetchPinned();
+      refetchSaved();
       if (followedSettersEnabled) void refetchFollowedSetters();
-    }, [refetchUser, refetchPinned, followedSettersEnabled, refetchFollowedSetters]),
+    }, [refetchUser, refetchSaved, followedSettersEnabled, refetchFollowedSetters]),
   );
 
   const showSignInPrompt = !isAuthenticated && !authLoading;
 
-  // The first-page fetch of one (or both) sections failed and the hub is empty
-  // — show a retry rather than the "no playlists yet" empty state, which would
-  // mislead a user who actually has playlists into thinking they have none.
+  const communityError =
+    (showPopular && popular.hasError) || (showNew && fresh.hasError) || (showFollowing && following.hasError);
+  const hasAnyDiscoverContent =
+    hasVisibleSavedItems ||
+    savedOtherBoards > 0 ||
+    unsavedUserPlaylists.length > 0 ||
+    forYouCards.length > 0 ||
+    followingItems.length > 0 ||
+    popularItems.length > 0 ||
+    newItems.length > 0 ||
+    ladder !== null;
+  const anyShelfLoading =
+    userLoading ||
+    (showSaved && savedLoading) ||
+    smartCountsLoading ||
+    followedSettersLoading ||
+    (showPopular && (popular.isLoading || !communityReady)) ||
+    (showNew && (fresh.isLoading || !communityReady)) ||
+    (showFollowing && isAuthenticated && following.isLoading) ||
+    profileLoading;
+
+  // The first-page fetch of a shelf failed and the hub is empty — show a retry
+  // rather than the "no playlists yet" empty state, which would mislead a user
+  // who actually has playlists into thinking they have none.
   const showLoadError =
-    (userError || smartCountsError || communityError || followedSettersError) &&
-    userPlaylists.length === 0 &&
-    !hasVisiblePinnedItems &&
-    forYouCards.length === 0 &&
-    communityItems.length === 0 &&
+    (userError || (showSaved && savedError) || smartCountsError || communityError || followedSettersError) &&
+    !hasAnyDiscoverContent &&
     !userLoading &&
     !followedSettersLoading;
 
@@ -588,69 +811,236 @@ export default function DiscoverLibrary() {
   // an offline fetch pauses rather than failing — so `showLoadError` never fires
   // and the hub renders "No playlists yet" to someone who has plenty.
   const { effectiveOffline, reason: connectivityReason } = useConnectivity();
-  const hasAnyDiscoverContent =
-    hasVisiblePinnedItems || userPlaylists.length > 0 || forYouCards.length > 0 || communityItems.length > 0;
   const showOfflineState = effectiveOffline && !hasAnyDiscoverContent && !showSignInPrompt && !showLoadError;
   // The placard hard-coded "offline" here, so a Boardsesh outage told a climber
   // with full bars that they had no signal. One shared ladder does the mapping,
   // so this hub can never drift from the placards every other surface renders.
   const offlineStateReason = offlineReasonFor(connectivityReason);
 
+  const refetchPopular = popular.refetch;
+  const refetchNew = fresh.refetch;
+  const refetchFollowing = following.refetch;
   const handleRetryLoad = useCallback(() => {
     if (userError) refetchUser();
+    if (savedError) refetchSaved();
     if (smartCountsError) void refetchSmartCounts();
-    if (communityError) refetchCommunity();
+    if (popular.hasError) refetchPopular();
+    if (fresh.hasError) refetchNew();
+    if (following.hasError) refetchFollowing();
     if (followedSettersError) void refetchFollowedSetters();
   }, [
     userError,
+    savedError,
     smartCountsError,
-    communityError,
+    popular.hasError,
+    fresh.hasError,
+    following.hasError,
     followedSettersError,
     refetchUser,
+    refetchSaved,
     refetchSmartCounts,
-    refetchCommunity,
+    refetchPopular,
+    refetchNew,
+    refetchFollowing,
     refetchFollowedSetters,
   ]);
 
-  // Pull to refresh (HIG Refresh content controls): every shelf on the hub. The
+  // Pull to refresh (HIG Refresh content controls): every visible shelf. The
   // playlist hooks report progress through their loading flags, the React Query
   // sources through their promises; the spinner waits for both.
   const handlePullRefresh = useCallback(() => {
-    refetchUser();
-    refetchCommunity();
-    // Typed `() => void`, but the pinned hook's refetch is its async fetch, so
-    // the spinner can wait on what it returns.
-    const pinnedRefresh: unknown = refetchPinned();
+    if (ownedWanted) refetchUser();
+    if (showSaved) refetchSaved();
+    if (showPopular) refetchPopular();
+    if (showNew) refetchNew();
+    if (showFollowing && isAuthenticated) refetchFollowing();
     return Promise.all([
-      pinnedRefresh,
-      refetchSmartCounts(),
+      smartCountsWanted ? refetchSmartCounts() : undefined,
       followedSettersEnabled ? refetchFollowedSetters() : undefined,
     ]);
   }, [
-    refetchUser,
-    refetchPinned,
-    refetchCommunity,
-    refetchSmartCounts,
+    ownedWanted,
+    showSaved,
+    showPopular,
+    showNew,
+    showFollowing,
+    isAuthenticated,
+    smartCountsWanted,
     followedSettersEnabled,
+    refetchUser,
+    refetchSaved,
+    refetchPopular,
+    refetchNew,
+    refetchFollowing,
+    refetchSmartCounts,
     refetchFollowedSetters,
   ]);
-  const pullRefresh = usePullRefresh(handlePullRefresh, userPlaylistsLoading || communityLoading);
+  const pullRefresh = usePullRefresh(
+    handlePullRefresh,
+    userPlaylistsLoading || savedLoading || popular.isLoading || fresh.isLoading || following.isLoading,
+  );
 
   const emptyState = showLoadError
     ? 'error'
     : showOfflineState
       ? 'offline'
-      : isAuthenticated &&
-          !userLoading &&
-          !smartCountsLoading &&
-          !followedSettersLoading &&
-          !communityLoading &&
-          !profileLoading &&
-          !hasAnyDiscoverContent
+      : isAuthenticated && !anyShelfLoading && !hasAnyDiscoverContent
         ? 'empty'
         : (authLoading || tokenLoading) && !hasAnyDiscoverContent
           ? 'loading'
           : 'none';
+
+  const popularTitle = shelfScopeName
+    ? t('library.sections.popularOn', { board: shelfScopeName })
+    : t('library.sections.popularEverywhere');
+  const newTitle = shelfScopeName
+    ? t('library.sections.newOn', { board: shelfScopeName })
+    : t('library.sections.newEverywhere');
+
+  // The ladder takes the place of the first visible community shelf's tail: the
+  // shelf keeps the few playlists it has, and the second community shelf (the
+  // same few, newest first) stays out of the way.
+  const ladderSlot: DiscoverSectionId | null = ladder ? (showPopular ? 'popular' : showNew ? 'new' : null) : null;
+  const ladderNode =
+    ladder && activeBoard ? (
+      <DiscoverScopeLadder
+        ladder={ladder}
+        brandLabel={discoverBrandLabel(activeBoard.boardType)}
+        boardTypeIsMoonBoard={activeBoard.boardType === 'moonboard'}
+        layoutName={ladderLayoutName}
+        onWiden={setWidth}
+        onMakePublic={handleMakePublic}
+        settersShelf={
+          ladderSetterCards.length > 0 || (laddersSettersEnabled && ladderSetters.isLoading) ? (
+            <PlaylistShelf
+              title={t('library.ladder.settersOn', {
+                board: discoverLayoutLabel(activeBoard.boardType, activeBoard.layoutId, activeBoard.name),
+              })}
+              loading={laddersSettersEnabled && ladderSetters.isLoading && ladderSetterCards.length === 0}
+              hasMore={false}
+              onEndReached={noMoreCards}
+              items={ladderSetterCards}
+              renderItem={renderLadderSetter}
+              keyExtractor={setterCardKey}
+            />
+          ) : null
+        }
+      />
+    ) : null;
+
+  const communityShelf = (
+    title: string,
+    shelf: typeof popular,
+    items: DiscoverablePlaylist[],
+    onSeeAll: () => void,
+  ): ReactNode =>
+    shelf.isLoading || items.length > 0 ? (
+      <PlaylistShelf
+        title={title}
+        actionLabel={items.length > 0 ? t('library.allPlaylists.seeAll') : undefined}
+        onActionPress={items.length > 0 ? onSeeAll : undefined}
+        loading={shelf.isLoading && items.length === 0}
+        isLoadingMore={shelf.isLoadingMore}
+        hasMore={shelf.hasMore}
+        onEndReached={shelf.loadMore}
+        items={items}
+        renderItem={renderCommunityPlaylist}
+        keyExtractor={playlistKey}
+        extraData={communityInvalidation}
+        bylineLines={bylineLines}
+      />
+    ) : null;
+
+  const sectionNodes: Record<DiscoverSectionId, () => ReactNode> = {
+    saved: () =>
+      isAuthenticated && (hasVisibleSavedItems || savedOtherBoards > 0) ? (
+        <DiscoverSavedGrid
+          onSeeAll={savedPlaylists.length > 0 ? openSavedPlaylists : undefined}
+          otherBoardsCount={savedOtherBoards}
+          onOpenOtherBoards={openSavedPlaylists}
+        >
+          {visibleSavedSmartCards.map(({ preset, count }, index) => (
+            <View key={preset.type} style={discoverGridItemStyle}>
+              <DiscoverSmartPlaylistCard
+                smartType={preset.type}
+                name={t(preset.titleI18nKey)}
+                climbCount={count}
+                color={preset.color}
+                icon={preset.icon}
+                variant="grid"
+                index={index}
+                onOpen={goToSmartPlaylist}
+                isPinned={pinnedSmartPlaylistTypeSet.has(preset.type)}
+                onPin={smartPinsHydrated ? handleToggleSmartPin : undefined}
+              />
+            </View>
+          ))}
+          {visibleSavedPlaylists.map((playlist, index) => (
+            <View key={playlist.uuid} style={discoverGridItemStyle}>
+              <DiscoverPlaylistCard
+                uuid={playlist.uuid}
+                name={playlist.name}
+                climbCount={playlist.climbCount}
+                color={playlist.color}
+                icon={playlist.icon}
+                variant="grid"
+                index={visibleSavedSmartCards.length + index}
+                onOpen={goToPlaylist}
+                isPinned={playlist.isPinnedByMe}
+                onPin={togglePlaylistPin}
+              />
+            </View>
+          ))}
+        </DiscoverSavedGrid>
+      ) : null,
+    mine: () =>
+      isAuthenticated && (userLoading || unsavedUserPlaylists.length > 0) ? (
+        <PlaylistShelf
+          title={t('library.allPlaylists.title')}
+          actionLabel={userPlaylists.length > 0 ? t('library.allPlaylists.seeAll') : undefined}
+          onActionPress={userPlaylists.length > 0 ? openAllPlaylists : undefined}
+          loading={userLoading && unsavedUserPlaylists.length === 0}
+          isLoadingMore={userLoadingMore}
+          hasMore={userHasMore || userLoadMoreError}
+          onEndReached={userLoadMoreError ? retryLoadMoreUser : loadMoreUser}
+          items={unsavedUserPlaylists}
+          renderItem={renderOwnedPlaylist}
+          keyExtractor={playlistKey}
+        />
+      ) : null,
+    forYou: () =>
+      isAuthenticated && userId && (smartCountsLoading || followedSettersLoading || forYouCards.length > 0) ? (
+        <PlaylistShelf
+          title={t('library.sections.forYou')}
+          loading={(smartCountsLoading || followedSettersLoading) && forYouCards.length === 0}
+          isLoadingMore={(smartCountsLoading || followedSettersLoading) && forYouCards.length > 0}
+          hasMore={false}
+          onEndReached={noMoreCards}
+          items={forYouCards}
+          renderItem={renderForYouCard}
+          keyExtractor={forYouCardKey}
+          extraData={forYouInvalidation}
+        />
+      ) : null,
+    following: () =>
+      isAuthenticated
+        ? communityShelf(t('library.sections.following'), following, followingItems, openFollowing)
+        : null,
+    popular: () => (
+      <>
+        {communityShelf(popularTitle, popular, popularItems, openPopular)}
+        {ladderSlot === 'popular' ? ladderNode : null}
+      </>
+    ),
+    new: () =>
+      ladderSlot === 'popular' ? null : (
+        <>
+          {communityShelf(newTitle, fresh, newItems, openNew)}
+          {ladderSlot === 'new' ? ladderNode : null}
+        </>
+      ),
+  };
+
   return (
     <DiscoverLibraryView
       nativeRootHeader={nativeRootHeader}
@@ -667,90 +1057,16 @@ export default function DiscoverLibrary() {
       effectiveOffline={effectiveOffline}
       onRetry={handleRetryLoad}
       onCreate={handleCreatePress}
-      pinned={
-        isAuthenticated && hasVisiblePinnedItems ? (
-          <>
-            {visiblePinnedSmartCards.map(({ preset, count }, index) => (
-              <View key={preset.type} style={styles.gridItem}>
-                <DiscoverSmartPlaylistCard
-                  smartType={preset.type}
-                  name={t(preset.titleI18nKey)}
-                  climbCount={count}
-                  color={preset.color}
-                  icon={preset.icon}
-                  variant="grid"
-                  index={index}
-                  onOpen={goToSmartPlaylist}
-                  isPinned={pinnedSmartPlaylistTypeSet.has(preset.type)}
-                  onPin={smartPinsHydrated ? handleToggleSmartPin : undefined}
-                />
-              </View>
-            ))}
-            {visiblePinnedPlaylists.map((playlist, index) => (
-              <View key={playlist.uuid} style={styles.gridItem}>
-                <DiscoverPlaylistCard
-                  uuid={playlist.uuid}
-                  name={playlist.name}
-                  climbCount={playlist.climbCount}
-                  color={playlist.color}
-                  icon={playlist.icon}
-                  variant="grid"
-                  index={visiblePinnedSmartCards.length + index}
-                  onOpen={goToPlaylist}
-                  isPinned={playlist.isPinnedByMe}
-                  onPin={togglePlaylistPin}
-                />
-              </View>
-            ))}
-          </>
-        ) : undefined
-      }
-      ownedShelf={
-        isAuthenticated && (userLoading || unpinnedUserPlaylists.length > 0) ? (
-          <PlaylistShelf
-            title={t('library.allPlaylists.title')}
-            actionLabel={userPlaylists.length > 0 ? t('library.allPlaylists.seeAll') : undefined}
-            onActionPress={userPlaylists.length > 0 ? openAllPlaylists : undefined}
-            loading={userLoading && unpinnedUserPlaylists.length === 0}
-            isLoadingMore={userLoadingMore}
-            hasMore={userHasMore || userLoadMoreError}
-            onEndReached={userLoadMoreError ? retryLoadMoreUser : loadMoreUser}
-            items={unpinnedUserPlaylists}
-            renderItem={renderOwnedPlaylist}
-            keyExtractor={playlistKey}
-          />
-        ) : null
-      }
-      forYouShelf={
-        isAuthenticated && userId && (smartCountsLoading || followedSettersLoading || forYouCards.length > 0) ? (
-          <PlaylistShelf
-            title={t('library.sections.forYou')}
-            loading={(smartCountsLoading || followedSettersLoading) && forYouCards.length === 0}
-            isLoadingMore={(smartCountsLoading || followedSettersLoading) && forYouCards.length > 0}
-            hasMore={false}
-            onEndReached={noMoreForYouCards}
-            items={forYouCards}
-            renderItem={renderForYouCard}
-            keyExtractor={forYouCardKey}
-            extraData={forYouInvalidation}
-          />
-        ) : null
-      }
-      communityShelf={
-        communityLoading || communityItems.length > 0 ? (
-          <PlaylistShelf
-            title={t('library.sections.community')}
-            actionLabel={communityItems.length > 0 ? t('library.allPlaylists.seeAll') : undefined}
-            onActionPress={communityItems.length > 0 ? openCommunityPlaylists : undefined}
-            loading={communityLoading && communityItems.length === 0}
-            isLoadingMore={communityLoadingMore}
-            hasMore={communityHasMore}
-            onEndReached={loadMoreCommunity}
-            items={communityItems}
-            renderItem={renderCommunityPlaylist}
-            keyExtractor={playlistKey}
-            extraData={communityInvalidation}
-          />
+      sections={sectionLayout.order
+        .filter((sectionId) => sectionLayout.visible[sectionId])
+        .map((sectionId) => (
+          <View key={sectionId}>{sectionNodes[sectionId]()}</View>
+        ))}
+      footer={
+        emptyState === 'none' || emptyState === 'empty' ? (
+          <View style={styles.customize}>
+            <TextAction label={t('library.customizeDiscover')} onPress={openDiscoverSettings} chevron />
+          </View>
         ) : null
       }
       chrome={
@@ -760,7 +1076,9 @@ export default function DiscoverLibrary() {
           onOpenBoardSwitcher={() => router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/discover' } })}
           onHeightChange={setChromeHeight}
           scrollEdge={scrollEdge.backdrop}
-        />
+        >
+          <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
+        </DiscoverTopChrome>
       }
       createAction={
         isMaterial && isAuthenticated ? (
@@ -797,6 +1115,6 @@ export default function DiscoverLibrary() {
 }
 
 const styles = StyleSheet.create({
-  gridItem: { width: '50%', paddingEnd: spacing[3] },
   createFab: { position: 'absolute', right: spacing[4] },
+  customize: { flexDirection: 'row', justifyContent: 'center', paddingVertical: spacing[4] },
 });

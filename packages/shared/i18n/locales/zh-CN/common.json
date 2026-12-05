@@ -29,6 +29,9 @@
         "home": {
           "title": "首页"
         },
+        "discover": {
+          "title": "发现"
+        },
         "earlyAccess": {
           "title": "抢先体验"
         },
@@ -523,6 +526,27 @@
         "presets": {
           "default": "默认",
           "custom": "自定义"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "在发现页",
+        "footer": "隐藏的栏目不会加载。更改立即生效，仅限这台手机。",
+        "restoreDefaults": "恢复默认",
+        "sections": {
+          "saved": "已保存",
+          "mine": "我的线路集",
+          "forYou": "为你推荐",
+          "following": "来自你关注的岩友",
+          "popular": "热门",
+          "new": "最新"
+        },
+        "descriptions": {
+          "saved": "你在这块训练板上保存的线路集",
+          "mine": "你创建的线路集",
+          "forYou": "你的智能列表和你关注的定线员",
+          "following": "伙伴们新的公开线路集",
+          "popular": "保存最多的公开线路集",
+          "new": "最新的公开线路集"
         }
       },
       "climbList": {

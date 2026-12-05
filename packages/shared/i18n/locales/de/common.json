@@ -29,6 +29,9 @@
         "home": {
           "title": "Start"
         },
+        "discover": {
+          "title": "Entdecken"
+        },
         "earlyAccess": {
           "title": "Früher Zugang"
         },
@@ -523,6 +526,27 @@
         "presets": {
           "default": "Standard",
           "custom": "Eigene"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "Auf Entdecken",
+        "footer": "Ausgeblendete Bereiche laden gar nicht. Änderungen gelten sofort und nur auf diesem Handy.",
+        "restoreDefaults": "Standard wiederherstellen",
+        "sections": {
+          "saved": "Gespeichert",
+          "mine": "Meine Playlists",
+          "forYou": "Für dich",
+          "following": "Von Leuten, denen du folgst",
+          "popular": "Beliebt",
+          "new": "Neu"
+        },
+        "descriptions": {
+          "saved": "Playlists, die du auf diesem Board gespeichert hast",
+          "mine": "Playlists, die du erstellt hast",
+          "forYou": "Deine smarten Listen und Routenbauer*innen, denen du folgst",
+          "following": "Neue öffentliche Playlists deiner Crew",
+          "popular": "Die am häufigsten gespeicherten öffentlichen Playlists",
+          "new": "Die neuesten öffentlichen Playlists"
         }
       },
       "climbList": {

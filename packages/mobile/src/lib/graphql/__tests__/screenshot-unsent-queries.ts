@@ -85,6 +85,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetPlaylist',
   'GetPlaylistClimbs',
   // A playlist's or smart list's setter picker (#6651): only a tap inside its filter sheet asks.
+  // Discover's empty-state ladder only: the capture board has more than three public playlists.
+  'GetPlaylistScopeCounts',
   'GetPlaylistSetters',
   'GetPlaylistsForClimb',
   'GetPlaylistsForClimbs',

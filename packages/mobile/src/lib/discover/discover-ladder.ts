@@ -1,0 +1,84 @@
+import type { PlaylistScopeCounts } from '@boardsesh/graphql/operations/playlists';
+import type { DiscoverScopeWidth } from './discover-scope';
+
+// What Discover offers when the climber's board has few public playlists
+// (#8387): a MoonBoard 2024 climber should never land on an empty page. The
+// rungs, top to bottom:
+//   1. "1 public playlist here so far."
+//   2. "You have N private playlists here" with Make public, when they own some.
+//   3. "Widen the search": other layouts of the brand, then every board.
+//   4. "Setters on {layout}", which is never empty on a board with climbs.
+
+/** Below this many community playlists at the current width, the ladder shows. */
+export const DISCOVER_LADDER_THRESHOLD = 3;
+
+/** How many other layouts the "Other {brand} sets" row names. */
+const NAMED_OTHER_LAYOUTS = 2;
+
+/**
+ * Whether the community shelves run short enough for the ladder. Never at "All
+ * boards" (there is nothing wider to offer), and never before the shelf's own
+ * total is known, so a loading shelf does not flash the ladder.
+ */
+export function isDiscoverLadderNeeded(width: DiscoverScopeWidth, shelfCount: number | null): boolean {
+  return width !== 'all' && shelfCount !== null && shelfCount < DISCOVER_LADDER_THRESHOLD;
+}
+
+// Widen rows carry no counts on purpose: `playlistScopeCounts` counts every
+// public playlist, while the shelves and Community "See all" leave out
+// export-sized lists (over 150 climbs), so a number here could promise more than
+// the wider view then shows. The counts only decide whether a row appears.
+export type DiscoverWidenRow = { target: 'brand'; layoutIds: number[]; moreLayouts: number } | { target: 'all' };
+
+export type DiscoverLadder = {
+  /**
+   * Community playlists at the current width, for "1 public playlist here so
+   * far.": the shelf's own total, so it matches what the climber sees.
+   */
+  count: number;
+  /** The climber's own private playlists here. 0 hides the Make public card. */
+  privatePlaylistCount: number;
+  widen: DiscoverWidenRow[];
+  /** The setters shelf needs the active layout. */
+  showSetters: boolean;
+};
+
+export type DiscoverLadderInput = {
+  width: DiscoverScopeWidth;
+  /** The community shelf's server total at this width; null until it lands. */
+  shelfCount: number | null;
+  /** `playlistScopeCounts` for the active board; undefined while loading. */
+  counts: PlaylistScopeCounts | null | undefined;
+  privatePlaylistCount: number;
+  hasBoard: boolean;
+  /** The active board's type. A spray wall has no other layouts of its own to widen to. */
+  boardType?: string;
+};
+
+/** The ladder for the current width, or null when the shelves have enough. */
+export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder | null {
+  const { width, shelfCount, counts } = input;
+  if (!isDiscoverLadderNeeded(width, shelfCount)) return null;
+  const countHere = shelfCount ?? 0;
+  const widen: DiscoverWidenRow[] = [];
+  // Spray walls: every wall is its own layout, and `otherLayouts` is always empty.
+  if (counts && width === 'layout' && input.boardType !== 'spray') {
+    const otherCount = counts.boardTypeCount - counts.layoutCount;
+    if (otherCount > 0) {
+      const layoutIds = counts.otherLayouts.map((layout) => layout.layoutId);
+      widen.push({
+        target: 'brand',
+        layoutIds: layoutIds.slice(0, NAMED_OTHER_LAYOUTS),
+        moreLayouts: Math.max(layoutIds.length - NAMED_OTHER_LAYOUTS, 0),
+      });
+    }
+  }
+  const scopedCount = counts ? (width === 'layout' ? counts.layoutCount : counts.boardTypeCount) : countHere;
+  if (counts && counts.allBoardsCount > scopedCount) widen.push({ target: 'all' });
+  return {
+    count: countHere,
+    privatePlaylistCount: Math.max(input.privatePlaylistCount, 0),
+    widen,
+    showSetters: input.hasBoard && width === 'layout',
+  };
+}

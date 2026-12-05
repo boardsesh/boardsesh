@@ -29,6 +29,9 @@
         "home": {
           "title": "Home"
         },
+        "discover": {
+          "title": "Scopri"
+        },
         "earlyAccess": {
           "title": "Accesso anticipato"
         },
@@ -523,6 +526,27 @@
         "presets": {
           "default": "Predefinita",
           "custom": "Personalizzata"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "In Scopri",
+        "footer": "Le sezioni nascoste non si caricano. Le modifiche valgono subito, solo su questo telefono.",
+        "restoreDefaults": "Ripristina predefinito",
+        "sections": {
+          "saved": "Salvate",
+          "mine": "Le mie playlist",
+          "forYou": "Per te",
+          "following": "Da chi segui",
+          "popular": "Popolari",
+          "new": "Nuove"
+        },
+        "descriptions": {
+          "saved": "Le playlist che hai salvato su questo pannello",
+          "mine": "Le playlist che hai creato",
+          "forYou": "Le tue liste smart e i tracciatori che segui",
+          "following": "Nuove playlist pubbliche della tua crew",
+          "popular": "Le playlist pubbliche più salvate",
+          "new": "Le playlist pubbliche più recenti"
         }
       },
       "climbList": {

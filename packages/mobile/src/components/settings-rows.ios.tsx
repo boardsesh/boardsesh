@@ -106,6 +106,8 @@ const IOS_SF_SYMBOL: Record<MoreIconName, SystemImageName> = {
   climbs: 'figure.climbing',
   // The Home tab's own glyph.
   home: 'house',
+  // The Discover tab's own glyph.
+  discover: 'bookmark',
   timers: 'timer',
   // Sparkles for features not everyone has yet.
   earlyAccess: 'sparkles',

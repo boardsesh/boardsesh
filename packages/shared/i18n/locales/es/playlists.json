@@ -29,9 +29,40 @@
       "cta": "Iniciar sesión"
     },
     "sections": {
-      "pinned": "Fijadas",
       "forYou": "Para ti",
-      "community": "Playlists de la comunidad"
+      "community": "Playlists de la comunidad",
+      "saved": "Guardadas",
+      "following": "De escaladores que sigues",
+      "popularOn": "Populares en {{board}}",
+      "popularEverywhere": "Populares en todos los plafones",
+      "newOn": "Nuevas en {{board}}",
+      "newEverywhere": "Nuevas en todos los plafones"
+    },
+    "scope": {
+      "allBoards": "Todos los plafones",
+      "allBrand": "Todo {{brand}}"
+    },
+    "savedOtherBoards_one": "{{count, number}} guardada más en otro plafón",
+    "savedOtherBoards_other": "{{count, number}} guardadas más en otros plafones",
+    "customizeDiscover": "Personalizar Descubrir",
+    "ladder": {
+      "noneHere": "Aún no hay playlists públicas aquí.",
+      "countHere_one": "De momento hay {{count, number}} playlist pública aquí.",
+      "countHere_other": "De momento hay {{count, number}} playlists públicas aquí.",
+      "privateTitle_one": "Tienes {{count, number}} playlist privada aquí",
+      "privateTitle_other": "Tienes {{count, number}} playlists privadas aquí",
+      "privateBody": "Comparte una y le aparecerá a tu crew.",
+      "makePublic": "Hacer pública",
+      "widenTitle": "Amplía la búsqueda",
+      "otherSetsTitle": "Otros sets de {{brand}}",
+      "otherLayoutsTitle": "Otros layouts de {{brand}}",
+      "otherLayouts": "En {{layouts}}",
+      "otherLayoutsMore_one": "En {{layouts}} y {{count, number}} más",
+      "otherLayoutsMore_other": "En {{layouts}} y {{count, number}} más",
+      "otherLayoutsAny": "Playlists de todo {{brand}}",
+      "allBoardsTitle": "Todos los plafones",
+      "allBoardsSubtitle": "Playlists públicas de todos los plafones",
+      "settersOn": "Setters en {{board}}"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grados {{band}}",

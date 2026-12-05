@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   GET_ALL_USER_PLAYLISTS,
+  GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS,
   type GetAllUserPlaylistsQueryResponse,
+  type PlaylistLibrarySource,
   type GetAllUserPlaylistsQueryVariables,
   type Playlist,
 } from '@boardsesh/graphql/operations/playlists';
@@ -10,6 +12,16 @@ import { usePlaylistsAdapter, type ExecutePlaylistsGraphQL } from './adapter';
 export type UseUserPlaylistsOptions = {
   /** Auth token (when null, the hook is disabled). */
   token: string | null;
+  /**
+   * Which playlists to list: the ones you made (OWNED, the default), the ones
+   * you saved (SAVED), or both. Changing it resets pagination.
+   */
+  source?: PlaylistLibrarySource;
+  /**
+   * Also ask how many playlists of this source the board filter left out
+   * (`otherBoardsCount`). Off by default: the server counts them only when asked.
+   */
+  countOtherBoards?: boolean;
   /** Optional board filter. Changing it resets pagination. */
   boardType?: string;
   /** Optional layout filter. Changing it resets pagination. */
@@ -36,6 +48,11 @@ export type UseUserPlaylistsResult = {
   isLoadingMore: boolean;
   hasMore: boolean;
   totalCount: number;
+  /**
+   * With `countOtherBoards`: playlists of this source the board filter left
+   * out, from the latest first page. Null until then, and without a board filter.
+   */
+  otherBoardsCount: number | null;
   /** True when the initial-page fetch failed. The screen renders its own
    *  translated error UI on top of this signal — the hook deliberately
    *  doesn't carry a translatable message. */
@@ -61,6 +78,8 @@ export type UseUserPlaylistsResult = {
  */
 export function useUserPlaylists({
   token,
+  source,
+  countOtherBoards = false,
   boardType,
   layoutId,
   pageSize = 20,
@@ -78,6 +97,7 @@ export function useUserPlaylists({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(hasInitialData ? (initialHasMore ?? false) : false);
   const [totalCount, setTotalCount] = useState(hasInitialData ? (initialTotalCount ?? initialData.length) : 0);
+  const [otherBoardsCount, setOtherBoardsCount] = useState<number | null>(null);
   const [hasError, setHasError] = useState(false);
   const [hasLoadMoreError, setHasLoadMoreError] = useState(false);
 
@@ -105,10 +125,12 @@ export function useUserPlaylists({
 
       try {
         const variables: GetAllUserPlaylistsQueryVariables = {
-          input: { boardType, layoutId, page, pageSize },
+          // Owned lists leave `source` out, so the request reads exactly as it
+          // did before the field existed.
+          input: { ...(source !== undefined && { source }), boardType, layoutId, page, pageSize },
         };
         const response = await executeGraphQL<GetAllUserPlaylistsQueryResponse, GetAllUserPlaylistsQueryVariables>(
-          GET_ALL_USER_PLAYLISTS,
+          countOtherBoards ? GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS : GET_ALL_USER_PLAYLISTS,
           variables,
         );
         // A refresh supersedes this page. Keep the old library until page 0
@@ -118,6 +140,7 @@ export function useUserPlaylists({
 
         setPlaylists((prev) => (isInitial ? newPlaylists : [...prev, ...newPlaylists]));
         setTotalCount(nextTotal);
+        if (isInitial) setOtherBoardsCount(response.allUserPlaylists.otherBoardsCount ?? null);
         setHasMore(more);
         hasMoreRef.current = more;
         pageRef.current = page + 1;
@@ -151,7 +174,7 @@ export function useUserPlaylists({
         refresh?.();
       }
     },
-    [token, boardType, layoutId, pageSize, executeGraphQL],
+    [token, source, countOtherBoards, boardType, layoutId, pageSize, executeGraphQL],
   );
   currentFetchPageRef.current = fetchPage;
 
@@ -192,6 +215,7 @@ export function useUserPlaylists({
       setIsLoading(false);
       setHasMore(false);
       setTotalCount(0);
+      setOtherBoardsCount(null);
       hasMoreRef.current = false;
       pageRef.current = 0;
       return;
@@ -225,6 +249,7 @@ export function useUserPlaylists({
     isLoadingMore,
     hasMore,
     totalCount,
+    otherBoardsCount,
     hasError,
     hasLoadMoreError,
     loadMore,
