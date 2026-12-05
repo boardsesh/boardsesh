@@ -944,10 +944,11 @@ for an app-version plan that preserves that setting). This input verifies the
 policy; it does not change release timing. CPP-only selections require `MANUAL`.
 Download the `store-review`
 artifact and check its snapshot against the reviewed source images and copy.
-The default page requires 150 images; each CPP requires 180, across five locales
-and four device slots. Every image must have a source checksum and be fully
-processed. A valid snapshot does not substitute for visual review or comparison
-with the expected source checksums.
+The default page requires 38 images per declared listing locale across five
+device slots, including the Duo. Each CPP requires 36 images per declared CPP
+locale across four device slots. Every image must have a source checksum and be
+fully processed. A valid snapshot does not substitute for visual review or
+comparison with the expected source checksums.
 
 When the selection includes `default`, hand off the plan for the owner's final
 click in App Store Connect. Never pass `action=submit` for an app-version selection.
