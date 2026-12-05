@@ -81,12 +81,23 @@ export function isOnClimbersLayout(playlist: SearchResultBoard, board: DiscoverS
 
 export type PlaylistSearchSection = 'playlists' | 'climbers' | 'morePlaylists';
 
-/** One row of the results list. Headers and the empty line are rows, so one FlashList holds it all. */
+/** One row of the search list. Headers and the empty line are rows, so one FlashList holds it all. */
 export type PlaylistSearchRow =
   | { kind: 'header'; key: string; section: PlaylistSearchSection }
   | { kind: 'playlist'; key: string; playlist: DiscoverablePlaylist; boardLabel: string; index: number }
   | { kind: 'noPlaylists'; key: string }
-  | { kind: 'creator'; key: string; creator: PlaylistCreator };
+  | { kind: 'creator'; key: string; creator: PlaylistCreator }
+  | { kind: 'recentHeader'; key: string }
+  | { kind: 'recent'; key: string; query: string };
+
+/** Before typing: the recent searches under their own header, or nothing. */
+export function buildRecentSearchRows(recents: readonly string[]): PlaylistSearchRow[] {
+  if (recents.length === 0) return [];
+  return [
+    { kind: 'recentHeader', key: 'recentHeader' },
+    ...recents.map((query): PlaylistSearchRow => ({ kind: 'recent', key: `recent:${query}`, query })),
+  ];
+}
 
 /**
  * The results list: Playlists, then Climbers. Climbers only come with the first

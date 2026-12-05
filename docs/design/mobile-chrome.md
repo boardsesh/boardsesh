@@ -109,7 +109,10 @@ Discover  (@ 40° +)                       ((board) (*))
   the slot. A regular-width iPad keeps + in the island. Discover keeps +: it
   has no capsule and no ⋯.
 - The trailing island is history and ⋯ on Climbs (`ClimbListBoardActions` with `showAngle` off), the
-  board and the bulb on Discover. Equal islands centre the capsule: 151pt at 375pt, 178pt at 402pt,
+  search magnifier, the board and the bulb on Discover. Discover's search is a glyph that pushes
+  `discover/search` (`searchAction`, #8387), never a second search field in the bar: Climbs owns the
+  tab bar's search role. The magnifier comes first so the board and the bulb keep their places; it
+  is a native item on an iPad and the Duo rail, and an app-bar action on Material. Equal islands centre the capsule: 151pt at 375pt, 178pt at 402pt,
   216pt at 440pt (`nativeItemsTitleMaxWidth`).
 - Why not native items for the angle: a title-only item ("40°") got a capsule of its own, even with
   `sharesBackground` (#7281 QA, iOS 27), and an icon would hide the number. Why not native items on
