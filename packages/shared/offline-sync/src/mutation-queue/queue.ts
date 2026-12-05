@@ -51,10 +51,10 @@ export type EnqueueOptions = {
    * the colliding row represents the same user intent for the same target. A
    * per-write uuid (ticks) can never collide, so it never needs this.
    *
-   * Opt in from EVERY deterministic-key call site. `setter_follows`,
-   * `playlist_follows` and `user_playlist_pins` have drainer handlers but no
-   * enqueue call site yet — whoever adds one MUST pass this, or that key
-   * inherits the favorites/follows blind spot the moment it dead-letters.
+   * Opt in from EVERY deterministic-key call site. `playlist_follows` has a
+   * drainer handler but no enqueue call site yet — whoever adds one MUST pass
+   * this, or that key inherits the favorites/follows blind spot the moment it
+   * dead-letters. (`user_playlist_pins` is queued by Save, with this set.)
    */
   reviveDeadLetter?: boolean;
   /** All authored writes for one climb share this key. */

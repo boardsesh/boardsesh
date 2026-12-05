@@ -28,6 +28,8 @@ const MUTATIONS: Record<string, string> = {
   UnfollowPlaylist: `mutation UnfollowPlaylist($input: FollowPlaylistInput!) { unfollowPlaylist(input: $input) }`,
   PinPlaylist: `mutation PinPlaylist($input: PinPlaylistInput!) { pinPlaylist(input: $input) }`,
   UnpinPlaylist: `mutation UnpinPlaylist($input: PinPlaylistInput!) { unpinPlaylist(input: $input) }`,
+  SavePlaylist: `mutation SavePlaylist($input: SavePlaylistInput!) { savePlaylist(input: $input) }`,
+  UnsavePlaylist: `mutation UnsavePlaylist($input: SavePlaylistInput!) { unsavePlaylist(input: $input) }`,
   RecordSessionWorkout: `mutation RecordSessionWorkout($input: RecordSessionWorkoutInput!) { recordSessionWorkout(input: $input) }`,
 };
 
@@ -259,21 +261,28 @@ function buildDispatch(mutation: PendingMutation): MutationDispatch {
           throw new Error(`Unknown operation "${mutation.operation}" for table "${mutation.table_name}"`);
       }
 
-    case 'user_playlist_pins':
+    // Save (#8387) writes the same pin row, so it shares this table and the
+    // server books it there too. A Save write carries `via: 'save'`: its delete
+    // must run UnsavePlaylist, which also drops a follow an older app left, or
+    // the playlist would stay saved. A row without the marker is a plain pin
+    // write (queued by an older bundle) and keeps its pin mutations.
+    case 'user_playlist_pins': {
+      const viaSave = payload.via === 'save';
       switch (mutation.operation) {
         case 'create':
           return {
-            mutationName: 'PinPlaylist',
+            mutationName: viaSave ? 'SavePlaylist' : 'PinPlaylist',
             variables: { input: { playlistUuid: payload.playlistUuid } },
           };
         case 'delete':
           return {
-            mutationName: 'UnpinPlaylist',
+            mutationName: viaSave ? 'UnsavePlaylist' : 'UnpinPlaylist',
             variables: { input: { playlistUuid: payload.playlistUuid } },
           };
         default:
           throw new Error(`Unknown operation "${mutation.operation}" for table "${mutation.table_name}"`);
       }
+    }
 
     // The workout a climber followed in a session (#6903). The payload is the
     // whole RecordSessionWorkoutInput; the server writes it only when its

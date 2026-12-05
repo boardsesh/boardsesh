@@ -257,9 +257,6 @@
       "multiBoardPlaylist": "Playlist für {{boards}}",
       "gradeBand": "{{low}} bis {{high}}"
     },
-    "followerCount_one": "{{count}} Follower",
-    "followerCount_other": "{{count}} Follower",
-    "followFailed": "Der Folgen-Status ließ sich nicht ändern",
     "errors": {
       "notFoundTitle": "Playlist nicht gefunden",
       "notFoundDescription": "Diese Playlist wurde vielleicht gelöscht oder du darfst sie nicht sehen.",
@@ -346,6 +343,36 @@
     "empty": {
       "title": "Noch keine öffentlichen Playlists",
       "body": "Bau eine in der App, dann taucht sie hier auf."
+    }
+  },
+  "save": {
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "saveAriaLabel": "Playlist speichern",
+    "unsaveAriaLabel": "Aus Gespeichert entfernen",
+    "savedCount_one": "Von {{count}} Kletterer*in gespeichert",
+    "savedCount_other": "Von {{count}} Kletterer*innen gespeichert",
+    "saveFailed": "Die Playlist ließ sich nicht speichern. Versuch es noch mal.",
+    "unsaveFailed": "Die Playlist ließ sich nicht aus deinen gespeicherten entfernen. Versuch es noch mal.",
+    "signInToSave": "Melde dich an, um Playlists zu speichern",
+    "byCreator": "von {{name}}",
+    "openCreator": "Profil von {{name}} öffnen",
+    "moreBy": "Mehr von {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · von {{name}}",
+    "library": {
+      "all": "Alle",
+      "owned": "Von dir",
+      "saved": "Gespeichert",
+      "savedEmptyTitle": "Noch nichts gespeichert",
+      "savedEmptyDescription": "Tipp bei einer Playlist auf Speichern, dann landet sie hier, egal von welchem Board."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "Alle ansehen",
+      "empty": "Noch keine öffentlichen Playlists",
+      "loadFailed": "Die Playlists ließen sich nicht laden. Versuch es noch mal."
     }
   }
 }

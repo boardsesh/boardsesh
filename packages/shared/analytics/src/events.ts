@@ -326,6 +326,11 @@ export const SHARED_EVENTS = {
   BoardSetupClimbedNow: 'Board Setup Climbed Now',
   OpenInAuroraApp: 'Open in Aurora App',
   CreatePlaylist: 'Create Playlist',
+  // A climber saved or unsaved someone's playlist (epic #8387; Save replaces
+  // Follow + Pin and writes a pin). Props: { saved: boolean, boardType }. Fired
+  // when the write is taken (sent, or queued offline), not when it fails. An
+  // owner pinning their own playlist is not a save and does not fire it.
+  PlaylistSaved: 'Playlist Saved',
   AddToPlaylist: 'Add to Playlist',
   RemoveFromPlaylist: 'Remove from Playlist',
   // Create climb

@@ -39,6 +39,7 @@ vi.mock('../../ActivityIndicator', () => ({
 }));
 vi.mock('../../OfflineStateView', () => ({ OfflineStateView: () => createElement('div', { 'data-offline': 'true' }) }));
 vi.mock('../ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
+vi.mock('../ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../BoardLinkPrompt', () => ({ BoardLinkPrompt: () => null }));
 vi.mock('../ProfileBoardOverview', () => ({ ProfileBoardOverview: () => null, ProfileBoardRow: () => null }));
 vi.mock('../StatsSummaryCard', () => ({ StatsSummaryCard: () => null }));

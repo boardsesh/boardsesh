@@ -257,9 +257,6 @@
       "multiBoardPlaylist": "Playlist {{boards}}",
       "gradeBand": "da {{low}} a {{high}}"
     },
-    "followerCount_one": "{{count}} follower",
-    "followerCount_other": "{{count}} follower",
-    "followFailed": "Impossibile aggiornare il follow della playlist",
     "errors": {
       "notFoundTitle": "Playlist non trovata",
       "notFoundDescription": "Questa playlist potrebbe essere stata eliminata o potresti non avere il permesso di vederla.",
@@ -346,6 +343,36 @@
     "empty": {
       "title": "Ancora nessuna playlist pubblica",
       "body": "Creane una nell'app e compare qui."
+    }
+  },
+  "save": {
+    "save": "Salva",
+    "saved": "Salvata",
+    "saveAriaLabel": "Salva playlist",
+    "unsaveAriaLabel": "Togli dalle salvate",
+    "savedCount_one": "Salvata da {{count}} climber",
+    "savedCount_other": "Salvata da {{count}} climber",
+    "saveFailed": "Impossibile salvare questa playlist. Riprova.",
+    "unsaveFailed": "Impossibile toglierla dalle playlist salvate. Riprova.",
+    "signInToSave": "Accedi per salvare le playlist",
+    "byCreator": "di {{name}}",
+    "openCreator": "Apri il profilo di {{name}}",
+    "moreBy": "Altre di {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · di {{name}}",
+    "library": {
+      "all": "Tutte",
+      "owned": "Create da te",
+      "saved": "Salvate",
+      "savedEmptyTitle": "Ancora niente di salvato",
+      "savedEmptyDescription": "Tocca Salva su qualsiasi playlist e la ritrovi qui, di qualunque pannello sia."
+    },
+    "profile": {
+      "title": "Playlist",
+      "seeAll": "Vedi tutte",
+      "empty": "Ancora nessuna playlist pubblica",
+      "loadFailed": "Impossibile caricare queste playlist. Riprova."
     }
   }
 }
