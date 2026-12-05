@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { render as rtlRender, screen, fireEvent, waitFor, type RenderOptions } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, act, type RenderOptions } from '@testing-library/react';
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import { APP_URL } from '@/app/lib/app-origin';
-import type { Playlist, PlaylistClimbsResult } from '@boardsesh/graphql/operations/playlists';
+import {
+  GET_PLAYLIST,
+  SAVE_PLAYLIST,
+  UNSAVE_PLAYLIST,
+  type Playlist,
+  type PlaylistClimbsResult,
+} from '@boardsesh/graphql/operations/playlists';
 import PlaylistDetailContent from '../playlist-detail-content';
 
 /**
@@ -56,8 +62,15 @@ vi.mock('@boardsesh/playlists-react', () => ({
   }),
 }));
 
+let mockToken: string | null = 'test-token';
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
-  useWsAuthToken: () => ({ token: 'test-token', isAuthenticated: true, isLoading: false }),
+  useWsAuthToken: () => ({ token: mockToken, isAuthenticated: mockToken !== null, isLoading: false }),
+}));
+
+const mockTrack = vi.fn();
+vi.mock('@/app/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/lib/analytics')>()),
+  track: (...args: unknown[]) => mockTrack(...args),
 }));
 
 vi.mock('@/app/hooks/use-my-boards', () => ({
@@ -76,13 +89,15 @@ vi.mock('@/app/components/social/comment-section', () => ({
   default: () => <div data-testid="comment-section" />,
 }));
 
+const mockShowMessage = vi.fn();
 vi.mock('@/app/components/providers/snackbar-provider', () => ({
-  useSnackbar: () => ({ showMessage: vi.fn() }),
+  useSnackbar: () => ({ showMessage: mockShowMessage }),
 }));
 
+const mockPush = vi.fn();
 // `prefetch` is load-bearing here: BackButton calls it in an effect.
 vi.mock('@/app/lib/i18n/use-locale-router', () => ({
-  useLocaleRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  useLocaleRouter: () => ({ push: mockPush, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 
 vi.mock('@/app/lib/recent-playlists-db', () => ({
@@ -132,6 +147,7 @@ const sublineText = (container: HTMLElement) => container.querySelector('h1 + p'
 beforeEach(() => {
   vi.clearAllMocks();
   mockAllClimbs = [];
+  mockToken = 'test-token';
   mockExecuteGraphQL.mockResolvedValue({ playlist: mockPlaylist });
 });
 
@@ -333,5 +349,171 @@ describe('PlaylistDetailContent heading outline', () => {
     const topLevelHeadings = container.querySelectorAll('h1');
     expect(topLevelHeadings).toHaveLength(1);
     expect(topLevelHeadings[0].textContent).toBe(mockPlaylist.name);
+  });
+});
+
+const otherClimbersPlaylist: Playlist = {
+  ...mockPlaylist,
+  userRole: 'viewer',
+  creator: { userId: 'creator-1', displayName: 'Alex Honnold', avatarUrl: null },
+  saveCount: 3,
+  isSavedByMe: false,
+};
+
+/** Serve GET_PLAYLIST with `playlist`, and route every other operation to `onMutation`. */
+function serveGraphQL(playlist: Playlist, onMutation: () => Promise<unknown> = () => Promise.resolve({})) {
+  mockExecuteGraphQL.mockImplementation((query: unknown) =>
+    query === GET_PLAYLIST ? Promise.resolve({ playlist }) : onMutation(),
+  );
+}
+
+/** Render, then let the mount refetch land so it cannot overwrite a later click. */
+async function renderSettled(playlist: Playlist) {
+  serveGraphQL(playlist);
+  const view = renderDetail(playlist);
+  await act(async () => {});
+  return view;
+}
+
+const saveButton = () => screen.getByRole('button', { name: tFromCatalog('playlists', 'save.saveAriaLabel') });
+const savedButton = () => screen.getByRole('button', { name: tFromCatalog('playlists', 'save.unsaveAriaLabel') });
+const saveCountText = () => screen.queryByTestId('playlist-save-count')?.textContent ?? null;
+
+describe('PlaylistDetailContent creator credit', () => {
+  it('credits the creator with a link to their profile for anyone else', async () => {
+    await renderSettled(otherClimbersPlaylist);
+
+    const link = screen.getByTestId('playlist-creator-link');
+    expect(link.getAttribute('href')).toBe('/profile/creator-1');
+    expect(link.textContent).toContain(tFromCatalog('playlists', 'save.byCreator', { name: 'Alex Honnold' }));
+  });
+
+  it('shows no "by" line to the owner reading their own playlist', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, userRole: 'owner' });
+
+    expect(screen.queryByTestId('playlist-creator-link')).toBeNull();
+  });
+
+  it('shows no "by" line when the creator is unknown', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, creator: null });
+
+    expect(screen.queryByTestId('playlist-creator-link')).toBeNull();
+  });
+});
+
+describe('PlaylistDetailContent saved count', () => {
+  it('says how many climbers saved a public playlist', async () => {
+    await renderSettled(otherClimbersPlaylist);
+
+    expect(saveCountText()).toBe(tFromCatalog('playlists', 'save.savedCount', { count: 3 }));
+  });
+
+  it('says "1 climber" for a single save', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, saveCount: 1 });
+
+    expect(saveCountText()).toBe('Saved by 1 climber');
+  });
+
+  it('hides the line at 0 saves', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, saveCount: 0 });
+
+    expect(saveCountText()).toBeNull();
+  });
+
+  it('hides the line on a private playlist', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, isPublic: false });
+
+    expect(saveCountText()).toBeNull();
+  });
+
+  it('no longer prints a follower count', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, followerCount: 7 });
+
+    expect(screen.queryByText(/follower/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /follow/i })).toBeNull();
+  });
+});
+
+describe('PlaylistDetailContent save toggle', () => {
+  it('saves at once, then sends the mutation and counts the save', async () => {
+    await renderSettled(otherClimbersPlaylist);
+    let finishSave: (value: unknown) => void = () => {};
+    serveGraphQL(otherClimbersPlaylist, () => new Promise((resolve) => (finishSave = resolve)));
+
+    fireEvent.click(saveButton());
+
+    // Flipped before the server answers.
+    expect(savedButton().textContent).toContain(tFromCatalog('playlists', 'save.saved'));
+    expect(saveCountText()).toBe(tFromCatalog('playlists', 'save.savedCount', { count: 4 }));
+    expect(mockExecuteGraphQL).toHaveBeenCalledWith(
+      SAVE_PLAYLIST,
+      { input: { playlistUuid: 'playlist-uuid-1' } },
+      'test-token',
+    );
+    expect(mockTrack).not.toHaveBeenCalled();
+
+    await act(async () => finishSave({ savePlaylist: true }));
+
+    expect(mockTrack).toHaveBeenCalledWith('Playlist Saved', { saved: true, boardType: 'kilter' });
+    expect(savedButton()).toBeTruthy();
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+
+  it('rolls back and says so when the save fails', async () => {
+    await renderSettled(otherClimbersPlaylist);
+    serveGraphQL(otherClimbersPlaylist, () => Promise.reject(new Error('network down')));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await act(async () => fireEvent.click(saveButton()));
+
+    expect(saveButton().textContent).toContain(tFromCatalog('playlists', 'save.save'));
+    expect(saveCountText()).toBe(tFromCatalog('playlists', 'save.savedCount', { count: 3 }));
+    expect(mockShowMessage).toHaveBeenCalledWith(tFromCatalog('playlists', 'save.saveFailed'), 'error');
+    expect(mockTrack).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('unsaves a saved playlist, and restores it when that fails', async () => {
+    const saved = { ...otherClimbersPlaylist, isSavedByMe: true, isPinnedByMe: true };
+    await renderSettled(saved);
+    serveGraphQL(saved, () => Promise.reject(new Error('network down')));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await act(async () => fireEvent.click(savedButton()));
+
+    expect(mockExecuteGraphQL).toHaveBeenCalledWith(
+      UNSAVE_PLAYLIST,
+      { input: { playlistUuid: 'playlist-uuid-1' } },
+      'test-token',
+    );
+    expect(savedButton()).toBeTruthy();
+    expect(saveCountText()).toBe(tFromCatalog('playlists', 'save.savedCount', { count: 3 }));
+    expect(mockShowMessage).toHaveBeenCalledWith(tFromCatalog('playlists', 'save.unsaveFailed'), 'error');
+    consoleError.mockRestore();
+  });
+
+  it('sends a signed-out visitor to sign in and back to this playlist', async () => {
+    mockToken = null;
+    await renderSettled(otherClimbersPlaylist);
+
+    fireEvent.click(screen.getByRole('button', { name: tFromCatalog('playlists', 'save.signInToSave') }));
+
+    const returnPath = `${window.location.pathname}${window.location.search}`;
+    expect(mockPush).toHaveBeenCalledWith(`/auth/login?callbackUrl=${encodeURIComponent(returnPath)}`);
+    expect(mockExecuteGraphQL).not.toHaveBeenCalledWith(SAVE_PLAYLIST, expect.anything(), expect.anything());
+  });
+
+  it('gives the owner the pin, not Save', async () => {
+    await renderSettled({ ...otherClimbersPlaylist, userRole: 'owner' });
+
+    expect(screen.queryByRole('button', { name: tFromCatalog('playlists', 'save.saveAriaLabel') })).toBeNull();
+    expect(screen.getByRole('button', { name: tFromCatalog('playlists', 'library.pin.pinAriaLabel') })).toBeTruthy();
+  });
+
+  it('gives a reader no pin button: Save replaces it', async () => {
+    await renderSettled(otherClimbersPlaylist);
+
+    expect(saveButton()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: tFromCatalog('playlists', 'library.pin.pinAriaLabel') })).toBeNull();
   });
 });

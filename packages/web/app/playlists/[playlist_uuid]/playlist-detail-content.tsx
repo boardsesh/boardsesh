@@ -9,6 +9,8 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
+import MuiAvatar from '@mui/material/Avatar';
+import MuiLink from '@mui/material/Link';
 import {
   PublicOutlined,
   LockOutlined,
@@ -19,6 +21,9 @@ import {
   IosShare,
   PushPin,
   PushPinOutlined,
+  Bookmark,
+  BookmarkBorderOutlined,
+  PersonOutlined,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@/app/lib/types';
@@ -35,8 +40,11 @@ import {
   GET_PLAYLIST,
   DELETE_PLAYLIST,
   UPDATE_PLAYLIST_LAST_ACCESSED,
-  FOLLOW_PLAYLIST,
-  UNFOLLOW_PLAYLIST,
+  SAVE_PLAYLIST,
+  UNSAVE_PLAYLIST,
+  type SavePlaylistMutationResponse,
+  type SavePlaylistMutationVariables,
+  type UnsavePlaylistMutationResponse,
   PIN_PLAYLIST,
   UNPIN_PLAYLIST,
   type PinPlaylistMutationResponse,
@@ -49,7 +57,9 @@ import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { shareWithFallback } from '@/app/lib/share-utils';
 import { LoadingSpinner } from '@/app/components/ui/loading-spinner';
 import { EmptyState } from '@/app/components/ui/empty-state';
-import FollowButton from '@/app/components/ui/follow-button';
+import LocaleLink from '@/app/components/i18n/locale-link';
+import { track } from '@/app/lib/analytics';
+import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import PlaylistPreviewSquare from '@/app/components/playlists/playlist-preview-square';
 import PlaylistCoverMosaic from '@/app/components/playlists/playlist-cover-mosaic';
 import { recordPlaylistOpen } from '@/app/lib/recent-playlists-db';
@@ -100,7 +110,7 @@ const titleSx = {
   textWrap: 'balance',
 } as const;
 
-// The call to action's distance from the description or follow button above it.
+// The call to action's distance from the description above it.
 const heroCtaSx = { mt: `${themeTokens.spacing[5]}px` } as const;
 
 // Outlined circles beside the hand-off, the size of a comfortable tap.
@@ -109,6 +119,26 @@ const heroIconButtonSx = {
   height: 44,
   border: '1px solid var(--control-border)',
 } as const;
+
+// Save / Saved: a labelled capsule the height of the icon circles beside it.
+const saveButtonSx = {
+  minHeight: 44,
+  borderRadius: `${themeTokens.borderRadius.full}px`,
+  borderColor: 'var(--control-border)',
+  px: `${themeTokens.spacing[4]}px`,
+} as const;
+
+// "by {name}" under the subline, with the creator's picture.
+const creatorLinkSx = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: `${themeTokens.spacing[2]}px`,
+  mt: `${themeTokens.spacing[2]}px`,
+  color: themeTokens.neutral[500],
+  fontSize: themeTokens.typography.fontSize.sm,
+} as const;
+
+const creatorAvatarSx = { width: 24, height: 24 } as const;
 
 type PlaylistDetailContentProps = {
   playlistUuid: string;
@@ -421,6 +451,65 @@ export default function PlaylistDetailContent({
     }
   }, [token, playlist, playlistUuid, showMessage, t]);
 
+  // Save / unsave someone else's playlist. One Save replaces the old Follow and
+  // Pin: the server writes the same pin row, and unsave also drops a legacy
+  // follow. The button flips at once and rolls back if the write fails.
+  const savePendingRef = useRef(false);
+  const handleToggleSave = useCallback(async () => {
+    if (!playlist || savePendingRef.current || tokenLoading) return;
+    if (!token) {
+      // Signed out: sign in, then come back to this page.
+      const returnPath = `${window.location.pathname}${window.location.search}`;
+      router.push(`/auth/login?callbackUrl=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+    const nextSaved = !(playlist.isSavedByMe ?? playlist.isPinnedByMe);
+    const previous = {
+      isSavedByMe: playlist.isSavedByMe,
+      isPinnedByMe: playlist.isPinnedByMe,
+      saveCount: playlist.saveCount,
+    };
+    savePendingRef.current = true;
+    setPlaylist((current) =>
+      current
+        ? {
+            ...current,
+            isSavedByMe: nextSaved,
+            isPinnedByMe: nextSaved,
+            saveCount: Math.max(0, (current.saveCount ?? 0) + (nextSaved ? 1 : -1)),
+          }
+        : current,
+    );
+    try {
+      const variables = { input: { playlistUuid } };
+      if (nextSaved) {
+        await executeGraphQL<SavePlaylistMutationResponse, SavePlaylistMutationVariables>(
+          SAVE_PLAYLIST,
+          variables,
+          token,
+        );
+      } else {
+        await executeGraphQL<UnsavePlaylistMutationResponse, SavePlaylistMutationVariables>(
+          UNSAVE_PLAYLIST,
+          variables,
+          token,
+        );
+      }
+      track(SHARED_EVENTS.PlaylistSaved, {
+        saved: nextSaved,
+        boardType: boardTypeProperty(playlist.boardType).boardType,
+      });
+    } catch (err) {
+      // A reply for an earlier account: the refetch for the current one owns the state.
+      if (isSessionSuperseded(err)) return;
+      console.error('Failed to toggle save:', err);
+      setPlaylist((current) => (current ? { ...current, ...previous } : current));
+      showMessage(t(nextSaved ? 'save.saveFailed' : 'save.unsaveFailed'), 'error');
+    } finally {
+      savePendingRef.current = false;
+    }
+  }, [token, tokenLoading, playlist, playlistUuid, router, showMessage, t]);
+
   const isOwner = playlist?.userRole === 'owner';
 
   const getPlaylistColor = () => {
@@ -458,6 +547,11 @@ export default function PlaylistDetailContent({
       </div>
     );
   }
+
+  const isSaved = Boolean(token) && (playlist.isSavedByMe ?? playlist.isPinnedByMe);
+  let saveAriaLabel = t('save.saveAriaLabel');
+  if (!token && !tokenLoading) saveAriaLabel = t('save.signInToSave');
+  else if (isSaved) saveAriaLabel = t('save.unsaveAriaLabel');
 
   const climbList = (
     <MultiboardClimbList
@@ -516,14 +610,35 @@ export default function PlaylistDetailContent({
               gradeSummary={gradeSummary}
               locale={locale}
             />
+            {/* Credit the creator; an owner reading their own playlist needs no "by you". */}
+            {!isOwner && playlist.creator?.displayName ? (
+              <div>
+                <MuiLink
+                  component={LocaleLink}
+                  href={`/profile/${playlist.creator.userId}`}
+                  title={t('save.openCreator', { name: playlist.creator.displayName })}
+                  underline="hover"
+                  sx={creatorLinkSx}
+                  data-testid="playlist-creator-link"
+                >
+                  <MuiAvatar src={playlist.creator.avatarUrl ?? undefined} alt="" sx={creatorAvatarSx}>
+                    <PersonOutlined sx={{ fontSize: 16 }} />
+                  </MuiAvatar>
+                  {t('save.byCreator', { name: playlist.creator.displayName })}
+                </MuiLink>
+              </div>
+            ) : null}
           </div>
 
           <div className={styles.heroBody}>
             <div className={styles.heroMeta}>
-              <span className={styles.heroMetaItem}>
-                <PeopleOutlined sx={{ fontSize: 14 }} />
-                {t('detail.followerCount', { count: playlist.followerCount })}
-              </span>
+              {/* "Saved by N": a public count only, never who saved it. */}
+              {playlist.isPublic && (playlist.saveCount ?? 0) > 0 ? (
+                <span className={styles.heroMetaItem} data-testid="playlist-save-count">
+                  <PeopleOutlined sx={{ fontSize: 14 }} />
+                  {t('save.savedCount', { count: playlist.saveCount })}
+                </span>
+              ) : null}
               <span
                 className={`${styles.visibilityBadge} ${playlist.isPublic ? styles.publicBadge : styles.privateBadge}`}
               >
@@ -543,27 +658,6 @@ export default function PlaylistDetailContent({
                 {playlist.description}
               </Typography>
             )}
-            {/* Follow button for non-owners on public playlists */}
-            {!isOwner && playlist.isPublic && (
-              <Box sx={{ mt: 1.5 }}>
-                <FollowButton
-                  entityId={playlist.uuid}
-                  initialIsFollowing={playlist.isFollowedByMe}
-                  followMutation={FOLLOW_PLAYLIST}
-                  unfollowMutation={UNFOLLOW_PLAYLIST}
-                  entityLabel="playlist"
-                  getFollowVariables={(id) => ({ input: { playlistUuid: id } })}
-                  onFollowChange={(isFollowing) => {
-                    setPlaylist({
-                      ...playlist,
-                      followerCount: playlist.followerCount + (isFollowing ? 1 : -1),
-                      isFollowedByMe: isFollowing,
-                    });
-                  }}
-                />
-              </Box>
-            )}
-
             <Box sx={heroCtaSx}>
               <PlaylistHeroCta
                 playlistUuid={playlistUuid}
@@ -590,10 +684,8 @@ export default function PlaylistDetailContent({
                 qrCard={playlist.isPublic ? qrCard : null}
                 actions={
                   <>
-                    {/* Pin toggle: any signed-in viewer can pin a playlist they can
-                        see (own private/public + others' public, gated server-side
-                        by verifyPlaylistAccess). Hidden for unauthenticated users. */}
-                    {token && (
+                    {/* The owner pins their own playlist; everyone else saves it. */}
+                    {isOwner && token ? (
                       <IconButton
                         color="primary"
                         sx={heroIconButtonSx}
@@ -604,7 +696,20 @@ export default function PlaylistDetailContent({
                       >
                         {playlist.isPinnedByMe ? <PushPin /> : <PushPinOutlined />}
                       </IconButton>
-                    )}
+                    ) : null}
+                    {!isOwner ? (
+                      <MuiButton
+                        variant="outlined"
+                        color="primary"
+                        sx={saveButtonSx}
+                        onClick={handleToggleSave}
+                        disabled={tokenLoading}
+                        startIcon={isSaved ? <Bookmark /> : <BookmarkBorderOutlined />}
+                        aria-label={saveAriaLabel}
+                      >
+                        {isSaved ? t('save.saved') : t('save.save')}
+                      </MuiButton>
+                    ) : null}
                     {playlist.isPublic && (
                       <IconButton
                         color="primary"
