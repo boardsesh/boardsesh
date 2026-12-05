@@ -96,7 +96,9 @@ export function usePlaylistCreateAudience(identity: string, active: boolean): Pl
     audience,
     options: LEGACY_PLAYLIST_AUDIENCES,
     chooseAudience: chooseLegacyAudience,
-    confirmPublic: false,
+    // Public writes an explicit public choice that outranks a private account,
+    // so a private account confirms it here too.
+    confirmPublic: settings.isPrivate,
     revisionChanged: false,
     publication: audience === 'public' ? { audience: 'public', privacyRevision: settings.privacyRevision } : undefined,
     enabled: false,

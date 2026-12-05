@@ -137,7 +137,11 @@ export function PlaylistFormSheet({
     scope: `${mode}:${playlist?.uuid ?? ''}`,
   });
 
+  // Until the account's settings arrive the audience line is hidden and nothing
+  // would be sent, so a fast tap could make a private playlist the line never named.
+  const waitingForAudience = !isEdit && audience.loading;
   const handleSubmit = useCallback(() => {
+    if (waitingForAudience) return;
     const result = buildPlaylistFormValues(mode, { name, description, color, icon, isPublic });
     if (!result.ok) {
       setError(
@@ -158,7 +162,20 @@ export function PlaylistFormSheet({
       return;
     }
     onSubmit({ ...formFields, ...(audience.publication ? { privacy: audience.publication } : {}) });
-  }, [mode, name, description, color, icon, isPublic, onSubmit, t, audience.publication, audience.enabled, isEdit]);
+  }, [
+    mode,
+    name,
+    description,
+    color,
+    icon,
+    isPublic,
+    onSubmit,
+    t,
+    audience.publication,
+    audience.enabled,
+    isEdit,
+    waitingForAudience,
+  ]);
 
   const playlistBoardType = playlist?.boardType;
   const handleAudienceSaved = useCallback(
@@ -197,7 +214,7 @@ export function PlaylistFormSheet({
         label: submitLabel,
         onPress: handleSubmit,
         loading: submitting,
-        disabled: submitting,
+        disabled: submitting || waitingForAudience,
         prominent: true,
       }}
       error={visibleError}

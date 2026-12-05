@@ -330,6 +330,7 @@ export function InlinePlaylistPicker({
   // under the name with a Change. A fresh choice per opening of the form.
   const createAudience = usePlaylistCreateAudience(`inline-playlist:${climb.uuid}`, active && createOpen);
   const createPublication = createAudience.publication;
+  const createAudienceLoading = createAudience.loading;
   const createBoard = useMemo(() => ({ boardType: boardName, layoutId }), [boardName, layoutId]);
 
   // Guards the async create flow against cancel/unmount: each submit takes a token;
@@ -377,6 +378,9 @@ export function InlinePlaylistPicker({
   }, [resetCreate]);
 
   const handleSubmitCreate = useCallback(async () => {
+    // The audience line is hidden until the account's settings arrive; creating
+    // before then would make a private playlist the line never named.
+    if (createAudienceLoading) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setCreateError(t('actions.playlist.validation.nameRequired'));
@@ -463,6 +467,7 @@ export function InlinePlaylistPicker({
     icon,
     createPlaylist,
     createPublication,
+    createAudienceLoading,
     boardName,
     layoutId,
     addToPlaylist,
@@ -639,7 +644,7 @@ export function InlinePlaylistPicker({
                 }}
                 variant="filled"
                 loading={submitting}
-                disabled={submitting}
+                disabled={submitting || createAudienceLoading}
               />
             </View>
           </View>

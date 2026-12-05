@@ -25,13 +25,14 @@ vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
 }));
 const createAudience = vi.hoisted(() => ({
   enabled: true,
+  loading: false,
   publication: { audience: 'public', privacyRevision: 5 } as
     | { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number }
     | undefined,
 }));
 vi.mock('../use-playlist-create-audience', () => ({
   usePlaylistCreateAudience: () => ({
-    loading: false,
+    loading: createAudience.loading,
     canChange: true,
     audience: createAudience.publication?.audience ?? 'only_me',
     options: ['public', 'followers', 'only_me'],
@@ -145,6 +146,7 @@ const playlist = {
 describe('PlaylistFormSheet audience', () => {
   beforeEach(() => {
     createAudience.enabled = true;
+    createAudience.loading = false;
     createAudience.publication = { audience: 'public', privacyRevision: 5 };
     audienceSaved.handler = undefined;
     trackMock.mockClear();
@@ -183,6 +185,18 @@ describe('PlaylistFormSheet audience', () => {
     fireEvent.click(getByText('create.submit'));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ privacy: { audience: 'public', privacyRevision: 5 } });
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('isPublic');
+  });
+
+  it('does not create while the account settings are still loading', () => {
+    createAudience.loading = true;
+    createAudience.publication = undefined;
+    const onSubmit = vi.fn();
+    const { getByLabelText, getByText } = render(
+      <PlaylistFormSheet mode="create" visible onClose={vi.fn()} onSubmit={onSubmit} />,
+    );
+    fireEvent.change(getByLabelText('create.fields.name'), { target: { value: 'Projects' } });
+    fireEvent.click(getByText('create.submit'));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('tracks Playlist Made Public when the saved audience moves to Public in edit', () => {

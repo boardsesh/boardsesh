@@ -87,6 +87,8 @@ describe('new playlist audience with the privacy controls off', () => {
     const { result } = renderHook(() => usePlaylistCreateAudience('new', true));
     expect(result.current.audience).toBe('only_me');
     expect(result.current.publication).toBeUndefined();
+    // Public would outrank the private account, so choosing it asks first.
+    expect(result.current.confirmPublic).toBe(true);
   });
 
   it('forgets the choice when the form closes', () => {

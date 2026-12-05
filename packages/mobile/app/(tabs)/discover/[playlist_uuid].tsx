@@ -717,9 +717,11 @@ export default function PlaylistDetail() {
           icon: values.icon,
           isPublic: values.isPublic,
         });
-        // The legacy switch (privacy controls off); with them on, the audience
-        // control in the sheet saves and reports the change itself.
-        if (updated.isPublic && !playlist.isPublic) trackPlaylistMadePublic('edit', updated.boardType);
+        // Only the legacy switch (privacy controls off) sends isPublic. With the
+        // controls on, the sheet's audience control saves and reports the change
+        // itself, and `playlist` may not have refetched yet, so do not count it twice.
+        if (values.isPublic === true && updated.isPublic && !playlist.isPublic)
+          trackPlaylistMadePublic('edit', updated.boardType);
         queryClient.setQueryData(['playlist', playlistUuid], updated);
         // Also patch the Add-to-Playlist picker's react-query list (the shelves
         // refetch on focus, but this cache wouldn't until its staleTime lapses).
