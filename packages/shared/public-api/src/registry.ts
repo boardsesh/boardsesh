@@ -13,6 +13,14 @@ import {
   WorkoutConflictSchema,
 } from './workouts';
 import {
+  FINISHED_WORKOUT_RETENTION_DAYS,
+  WORKOUT_RESULT_MAX_TICKS,
+  WORKOUT_SPEC_MAX_BYTES,
+  WORKOUTS_PER_APP_PER_DAY,
+  WORKOUTS_PER_CLIMBER_PER_DAY,
+  WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
+} from './workout-limits';
+import {
   ApiErrorResponseSchema,
   BoardTypeSchema,
   LogbookChangesQuerySchema,
@@ -194,8 +202,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     path: '/v1/logbook/sessions/{id}',
     operationId: 'getLogbookSession',
     summary: 'Read a completed session and the climber’s workout',
-    description:
-      'Uses the opaque session export id. Requires both logbook:read and sessions:read. Active sessions, permanent gym sessions and sessions the climber neither created nor durably joined are not available.',
+    description: `Uses the opaque session export id. Requires both logbook:read and sessions:read. Active sessions, permanent gym sessions and sessions the climber neither created nor durably joined are not available. A session whose workout holds more than ${WORKOUT_RESULT_MAX_TICKS.toLocaleString('en-US')} ticks answers 503 with a message naming the limit; contact Boardsesh support.`,
     security: [{ [OAUTH_SCHEME]: ['logbook:read', 'sessions:read'] }],
     request: { params: SessionParamsSchema },
     responses: {
@@ -208,6 +215,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     },
   });
 
+  const WORKOUT_RESULTS_LIMIT_NOTE = `Results hold at most ${WORKOUT_RESULT_MAX_TICKS.toLocaleString('en-US')} ticks; a finished workout with more is served without results and with resultsOmitted: too_large.`;
   const workoutErrors = {
     400: errorResponse('Invalid request.'),
     401: UNAUTHORIZED,
@@ -218,7 +226,9 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       WorkoutConflictSchema,
     ),
     413: errorResponse('Body over 64 KB.'),
-    422: errorResponse('Invalid block or idempotency mismatch.'),
+    422: errorResponse(
+      `Invalid block or idempotency mismatch. A spec over ${WORKOUT_SPEC_MAX_BYTES / 1024} KB as stored names field "body".`,
+    ),
     429: RATE_LIMITED,
     '5XX': SERVER_ERROR,
   };
@@ -227,6 +237,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     path: '/v1/workouts',
     operationId: 'createWorkout',
     summary: 'Plan a workout',
+    description: `Your app may create ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours, and across all its climbers ${WORKOUTS_PER_APP_PER_DAY.toLocaleString('en-US')} or ${WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} per climber its connection cap allows, whichever is more. Past either, Boardsesh may answer 429 workout_daily_limit. A replayed Idempotency-Key does not count.`,
     security: requireScope('workouts:write'),
     request: {
       headers: z.object({ 'Idempotency-Key': z.uuid() }),
@@ -235,6 +246,11 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     responses: {
       201: successResponse('Created workout. Replayed keys return the original response.', WorkoutCreatedSchema),
       ...workoutErrors,
+      429: {
+        ...RATE_LIMITED,
+        description:
+          '`rate_limited`: over a request limit. `workout_daily_limit`: over a 24-hour workout limit. Wait for `Retry-After`.',
+      },
     },
   });
   registry.registerPath({
@@ -242,6 +258,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     path: '/v1/workouts',
     operationId: 'listWorkouts',
     summary: 'Read your workouts',
+    description: `${WORKOUT_RESULTS_LIMIT_NOTE} A page that includes many results can end before limit with hasMore true.`,
     security: requireScope('workouts:read'),
     request: { query: WorkoutListQuerySchema },
     responses: { 200: successResponse('Workouts for this app and climber.', WorkoutListSchema), ...workoutErrors },
@@ -251,6 +268,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     path: '/v1/workouts/{id}',
     operationId: 'getWorkout',
     summary: 'Read a workout and its results',
+    description: `${WORKOUT_RESULTS_LIMIT_NOTE} A workout that stopped without running (cancelled, expired, or revoked before it started) keeps its id, status, externalRef and blocks, but Boardsesh may remove its notes and each block's label, instructions and externalRef ${FINISHED_WORKOUT_RETENTION_DAYS} days after it stopped.`,
     security: requireScope('workouts:read'),
     request: { params: z.object({ id: z.string().min(1) }) },
     responses: { 200: successResponse('Workout and current results.', WorkoutResponseSchema), ...workoutErrors },

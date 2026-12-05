@@ -1,4 +1,4 @@
-// Reviewed PostgreSQL catalog shapes for the partner lifecycle trigger closure after migration 0325.
+// Reviewed PostgreSQL catalog shapes for the partner lifecycle trigger closure, through the partner workout retention migration (app_workouts.scrubbed_at).
 export default [
   {
     name: 'app_workouts',
@@ -21,6 +21,7 @@ export default [
         ['started_at', 'timestamp with time zone', false, '', '', null],
         ['completed_at', 'timestamp with time zone', false, '', '', null],
         ['expires_at', 'timestamp with time zone', true, '', '', null],
+        ['scrubbed_at', 'timestamp with time zone', false, '', '', null],
       ],
       indexes: [
         'CREATE INDEX app_workouts_app_user_status_idx ON public.app_workouts USING btree (client_id, user_id, status)',
@@ -28,6 +29,7 @@ export default [
         'CREATE INDEX app_workouts_expiry_idx ON public.app_workouts USING btree (status, expires_at)',
         'CREATE UNIQUE INDEX app_workouts_external_ref_idx ON public.app_workouts USING btree (client_id, user_id, external_ref)',
         'CREATE UNIQUE INDEX app_workouts_pkey ON public.app_workouts USING btree (id)',
+        "CREATE INDEX app_workouts_retention_idx ON public.app_workouts USING btree (completed_at) WHERE ((scrubbed_at IS NULL) AND (session_id IS NULL) AND (started_at IS NULL) AND (status = ANY (ARRAY['cancelled'::text, 'expired'::text, 'revoked'::text])))",
         'CREATE UNIQUE INDEX app_workouts_session_user_idx ON public.app_workouts USING btree (session_id, user_id)',
       ],
       constraints: [

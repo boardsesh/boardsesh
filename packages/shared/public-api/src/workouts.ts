@@ -2,14 +2,24 @@ import { z } from 'zod';
 import { ApiErrorResponseSchema, BoardTypeSchema, TickSchema, extensibleEnum } from './schemas';
 
 import { WORKOUT_BLOCK_TYPES, WORKOUT_STATUSES, WorkoutBlockSchema, type WorkoutBlock } from './workout-blocks';
+import { cleanWorkoutText } from './workout-text';
+import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES } from './workout-limits';
 export * from './workout-blocks';
+export * from './workout-limits';
+export * from './workout-text';
 
 export const CreateWorkoutSchema = z
   .object({
     externalRef: z.string().trim().min(1).max(200),
-    title: z.string().trim().min(1).max(80),
+    title: z.string().trim().min(1).max(80).openapi({
+      description:
+        'Shown on the workout card. Stored without control characters or bidi embedding, override and isolate controls.',
+    }),
     scheduledFor: z.iso.date().optional(),
-    notes: z.string().max(2000).optional(),
+    notes: z.string().max(2000).optional().openapi({
+      description:
+        "Coach's notes. Line breaks and tabs are kept; other control characters and bidi embedding, override and isolate controls are removed.",
+    }),
     preferredBoard: z.object({ type: BoardTypeSchema, angle: z.number().int().min(0).max(90).optional() }).optional(),
     blocks: z
       .array(WorkoutBlockSchema)
@@ -30,6 +40,7 @@ export const CreateWorkoutSchema = z
       }),
   })
   .openapi('CreateWorkout', {
+    description: `A planned session. Stored as at most ${WORKOUT_SPEC_MAX_BYTES / 1024} KB of UTF-8 JSON after unknown fields are dropped; a larger one answers 422 invalid_block with field "body". Display text is stored in Unicode NFC when the normalized text still fits its field.`,
     example: {
       externalRef: 'session_88213',
       title: 'Easy volume',
@@ -37,6 +48,30 @@ export const CreateWorkoutSchema = z
     },
   });
 export type CreateWorkout = z.infer<typeof CreateWorkoutSchema>;
+
+/**
+ * The display text a climber reads (title, notes, and each block's label and
+ * instructions) as Boardsesh stores it: `cleanWorkoutText` on each. References
+ * are identifiers and are never changed. Validate the result again: a title or
+ * label made only of removed characters is empty.
+ */
+export function cleanWorkoutSpecText(spec: CreateWorkout): CreateWorkout {
+  return {
+    ...spec,
+    title: cleanWorkoutText(spec.title, { multiline: false, maxLength: 80 }),
+    ...(spec.notes === undefined ? {} : { notes: cleanWorkoutText(spec.notes, { multiline: true, maxLength: 2000 }) }),
+    blocks: spec.blocks.map((block) => ({
+      ...block,
+      ...(block.label === undefined
+        ? {}
+        : { label: cleanWorkoutText(block.label, { multiline: false, maxLength: 40 }) }),
+      ...(block.instructions === undefined
+        ? {}
+        : { instructions: cleanWorkoutText(block.instructions, { multiline: true, maxLength: 1000 }) }),
+    })),
+  };
+}
+
 export const WorkoutStatusSchema = extensibleEnum(WORKOUT_STATUSES, {
   description: 'Workout lifecycle. New statuses may be added; treat unknown statuses as unfinished.',
   example: 'created',
@@ -198,6 +233,10 @@ export const WorkoutResponseSchema = z
     spec: CreateWorkoutSchema,
     openedByMismatch: z.boolean(),
     results: WorkoutResultsSchema.optional(),
+    resultsOmitted: extensibleEnum(['too_large'] as const, {
+      description: `Present instead of results when the workout finished but they cannot be served. too_large: its session holds more than ${WORKOUT_RESULT_MAX_TICKS.toLocaleString('en-US')} of the climber's ticks. New values may be added.`,
+      example: 'too_large',
+    }).optional(),
   })
   .openapi('Workout', {
     additionalProperties: true,
@@ -217,11 +256,21 @@ export const WorkoutResponseSchema = z
 export type WorkoutResponse = z.infer<typeof WorkoutResponseSchema>;
 export const WorkoutListQuerySchema = z.object({
   externalRef: z.string().min(1).max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number().int().min(1).max(100).default(50).openapi({
+    description:
+      'Most workouts per page, 1 to 100. A page with many finished workouts can hold fewer; keep paging while hasMore is true.',
+    example: 50,
+  }),
   cursor: z.string().max(200).optional(),
 });
 export const WorkoutListSchema = z
-  .strictObject({ workouts: z.array(WorkoutResponseSchema), cursor: z.string().nullable(), hasMore: z.boolean() })
+  .strictObject({
+    workouts: z.array(WorkoutResponseSchema),
+    cursor: z.string().nullable(),
+    hasMore: z.boolean().openapi({
+      description: 'Keep paging while true. A page can hold fewer workouts than limit and still have more.',
+    }),
+  })
   .openapi('WorkoutList', { additionalProperties: true, example: { workouts: [], cursor: null, hasMore: false } });
 export const WorkoutPlanSchema = z
   .array(z.object({ index: z.number().int().min(0).max(11), climbUuids: z.array(z.string().min(1).max(128)).max(400) }))

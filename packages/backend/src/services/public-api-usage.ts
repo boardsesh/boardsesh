@@ -214,9 +214,10 @@ function reportBusyRefusals(now: number): void {
   }
   for (const [family, counts] of takePartnerBusyRefusals()) {
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-    // A caller over its own metadata fetch limit is the caller's doing; anyone
-    // could send five a minute. It is counted and logged, never paged on.
-    const ours = total - counts.metadata_rate_limited;
+    // A caller over its own metadata fetch limit, or over its app's share of
+    // heavy reads or body slots, is the caller's doing; anyone could send five a
+    // minute. It is counted and logged, never paged on.
+    const ours = total - counts.metadata_rate_limited - counts.app_share;
     const minutes = ours > 0 ? [...(busyMinutes.get(family) ?? []), now] : (busyMinutes.get(family) ?? []);
     if (ours > 0) busyMinutes.set(family, minutes);
     const fields = { route_family: family, total, busy_minutes_of_last_10: minutes.length, ...counts };

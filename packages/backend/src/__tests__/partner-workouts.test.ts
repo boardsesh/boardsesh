@@ -1,19 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { createServer, request } from 'node:http';
+import { createServer, request, type IncomingMessage } from 'node:http';
 import * as Sentry from '@sentry/node';
 import * as workoutResults from '../services/public-api/workout-results';
 import type { AddressInfo } from 'node:net';
-import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { sessionMutations } from '../graphql/resolvers/sessions/mutations';
 import { appWorkoutMutations } from '../graphql/resolvers/app-workouts';
 import { roomManager } from '../services/room-manager';
 import { getQueueState } from '../services/room-manager/queue-state';
 import { parseAppWorkoutSeed } from '../services/public-api/workout-seed';
-import { CreateWorkoutSchema, WorkoutResponseSchema } from '@boardsesh/public-api';
+import {
+  CreateWorkoutSchema,
+  WorkoutResponseSchema,
+  WORKOUT_RESULT_MAX_TICKS,
+  WORKOUT_SPEC_MAX_BYTES,
+  WORKOUTS_PER_APP_PER_DAY,
+  WORKOUTS_PER_CLIMBER_PER_DAY,
+  WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
+  workoutSpecBytes,
+} from '@boardsesh/public-api';
 import {
   appWorkouts,
   appWorkoutRequests,
@@ -39,10 +48,16 @@ import {
   type PartnerTestEnvironment,
 } from '../auth/partner/__tests__/partner-fixture';
 import { createPartnerAuthorityRuntime } from '../auth/partner/authority';
-import { createPublicApiHandler } from '../handlers/public-api/router';
+import { createPublicApiHandler, type PartnerRuntime } from '../handlers/public-api/router';
+import type { PublicApiRequestRoute } from '../handlers/public-api/http';
+import { serveWorkoutRoute } from '../handlers/public-api/workouts';
+import { appWorkoutRetentionEnabled, runAppWorkoutMaintenance } from '../services/app-workout-maintenance';
+import { logger } from '../utils/logger';
 import { sendTo } from './helpers/partner-launch-harness';
 import { redisClientManager } from '../redis/client';
 import {
+  AppWorkoutDailyLimit,
+  appWorkoutsPerDay,
   createPartnerWorkout,
   readPartnerWorkout,
   listPartnerWorkouts,
@@ -53,9 +68,12 @@ import {
   recordAppWorkoutPlan,
   recoverAppWorkoutPlan,
   workoutExpiresAt,
+  WORKOUT_LIST_PAGE_RESULT_MS,
 } from '../services/public-api/workouts';
 import {
+  APP_WORKOUT_MAINTENANCE_BATCH,
   completeSessionAppWorkouts,
+  expireAppWorkoutBatch,
   expireAppWorkouts,
   lockSessionAppWorkouts,
 } from '../services/public-api/workout-lifecycle';
@@ -1460,5 +1478,449 @@ describe('workout contract boundaries', () => {
         { index: 1, climbUuids: ['a'] },
       ]),
     ).toBeNull();
+  });
+});
+
+describe('workout resource bounds', () => {
+  const HOUR_MS = 3_600_000;
+  const DAY_MS = 24 * HOUR_MS;
+  const routeRuntime = () =>
+    ({ database: environment.database, configuration: { resource: TEST_RESOURCE } }) as unknown as PartnerRuntime;
+  const createRoute: PublicApiRequestRoute = { method: 'POST', pathname: '/v1/workouts', kind: 'workouts-create' };
+  const createRequest = () =>
+    ({ headers: { 'idempotency-key': randomUUID() }, url: '/v1/workouts' }) as unknown as IncomingMessage;
+  /** Built from code points: escapes for these would be rewritten into invisible source characters. */
+  const character = (...codePoints: number[]) => String.fromCodePoint(...codePoints);
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** Workouts this app made earlier, already finished so the unfinished cap stays clear. */
+  async function seedWorkouts(principal: PartnerApiPrincipal, count: number, createdAt: Date) {
+    await db.insert(appWorkouts).values(
+      Array.from({ length: count }, () => ({
+        id: `wk_${randomUUID().replaceAll('-', '')}`,
+        clientId: principal.clientId,
+        userId: principal.userId,
+        connectionId: principal.connectionId,
+        connectionGeneration: principal.connectionGeneration,
+        externalRef: randomUUID(),
+        title: 'Seeded',
+        spec: spec(),
+        status: 'expired',
+        createdAt,
+        expiresAt: createdAt,
+      })),
+    );
+  }
+
+  /** Receipts expire a day after their workout was made: these were made 23 hours ago. */
+  async function seedReceipts(principal: PartnerApiPrincipal, count: number) {
+    const expiresAt = new Date(Date.now() + HOUR_MS);
+    for (let offset = 0; offset < count; offset += 1000)
+      await db.insert(appWorkoutRequests).values(
+        Array.from({ length: Math.min(1000, count - offset) }, () => ({
+          clientId: principal.clientId,
+          userId: principal.userId,
+          key: randomUUID(),
+          bodyHash: 'seeded',
+          response: {},
+          connectionGeneration: principal.connectionGeneration,
+          expiresAt,
+        })),
+      );
+  }
+
+  async function finishedWorkout(principal: PartnerApiPrincipal) {
+    const workout = await create(principal);
+    const sessionId = await start(principal.userId, workout.id);
+    await db.update(boardSessions).set({ status: 'ended', endedAt: new Date() }).where(eq(boardSessions.id, sessionId));
+    await db.update(appWorkouts).set({ status: 'completed' }).where(eq(appWorkouts.id, workout.id));
+    return { workout, sessionId };
+  }
+
+  it("refuses an app's 51st workout for one climber in 24 hours when enforced, and still replays a key", async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
+    const { principal } = await connected();
+    const input = spec();
+    const key = randomUUID();
+    const first = await create(principal, input, key);
+    await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY - 2, new Date(Date.now() - 23 * HOUR_MS));
+    await create(principal);
+    const refused = await create(principal).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(AppWorkoutDailyLimit);
+    expect(refused).toMatchObject({ status: 429, code: 'workout_daily_limit', limit: WORKOUTS_PER_CLIMBER_PER_DAY });
+    // The oldest counted workout leaves the window in about an hour.
+    const { retryAfterSeconds } = refused as AppWorkoutDailyLimit;
+    expect(retryAfterSeconds).toBeGreaterThan(3500);
+    expect(retryAfterSeconds).toBeLessThanOrEqual(3600);
+    // A replayed key is the original workout, not a new one.
+    expect(await create(principal, input, key)).toEqual(first);
+    await db
+      .update(appWorkouts)
+      .set({ createdAt: new Date(Date.now() - 25 * HOUR_MS) })
+      .where(and(eq(appWorkouts.clientId, principal.clientId), eq(appWorkouts.title, 'Seeded')));
+    await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
+  });
+
+  it('creates and logs, never refuses, past the daily limits in observe (the default)', async () => {
+    const info = vi.spyOn(logger, 'info');
+    try {
+      const { principal } = await connected();
+      await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY, new Date(Date.now() - HOUR_MS));
+      await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
+      expect(info).toHaveBeenCalledWith(
+        'Partner API limit would refuse',
+        expect.objectContaining({ clientId: principal.clientId, limit: 'workouts_per_climber_per_day' }),
+      );
+      vi.stubEnv('PARTNER_API_LIMITS_MODE', 'off');
+      await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('refuses past the app-wide daily limit with 429, Retry-After and the limit it hit', async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
+    const { principal } = await connected();
+    expect(await appWorkoutsPerDay(environment.database, principal.clientId)).toBe(WORKOUTS_PER_APP_PER_DAY);
+    await seedReceipts(principal, WORKOUTS_PER_APP_PER_DAY);
+    const outcome = await serveWorkoutRoute(
+      routeRuntime(),
+      principal,
+      createRoute,
+      createRequest(),
+      'req_daily',
+      spec(),
+    );
+    expect(outcome.status).toBe(429);
+    expect(outcome.body).toMatchObject({ error: 'workout_daily_limit', requestId: 'req_daily' });
+    expect(outcome.headers).toMatchObject({
+      'ratelimit-limit': String(WORKOUTS_PER_APP_PER_DAY),
+      'ratelimit-remaining': '0',
+    });
+    const retryAfter = Number(outcome.headers?.['retry-after']);
+    expect(retryAfter).toBeGreaterThan(3500);
+    expect(retryAfter).toBeLessThanOrEqual(3600);
+    expect(await db.$count(appWorkouts, eq(appWorkouts.clientId, principal.clientId))).toBe(0);
+  });
+
+  it("grows the app-wide limit with the app's connection cap", async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
+    const client = await environment.createClient({ policy: { maxActiveConnections: 500 } });
+    await environment.issueTokens(client, ['workouts:read', 'workouts:write', 'offline_access']);
+    const [token] = await db.select().from(oauthAccessToken).where(eq(oauthAccessToken.clientId, client.clientId));
+    const found = await findPartnerApiPrincipal(environment.database, {
+      accessTokenHash: token.token,
+      resource: TEST_RESOURCE,
+    });
+    if (!found.principal) throw new Error('Fixture token did not authenticate');
+    const raisedLimit = 500 * WORKOUTS_PER_CONNECTION_SLOT_PER_DAY;
+    expect(await appWorkoutsPerDay(environment.database, client.clientId)).toBe(raisedLimit);
+    // Past the floor, inside the raised limit: still created.
+    await seedReceipts(found.principal, WORKOUTS_PER_APP_PER_DAY);
+    await expect(create(found.principal)).resolves.toMatchObject({ status: 'created' });
+  });
+
+  it('refuses a spec over 48 KB as stored, and accepts every text field at its maximum in Chinese', async () => {
+    const { principal } = await connected();
+    const cjk = (length: number) => character(0x4e2d).repeat(length);
+    const fullChinese = CreateWorkoutSchema.parse({
+      externalRef: 'x'.repeat(200),
+      title: cjk(80),
+      notes: cjk(2000),
+      blocks: Array.from({ length: 12 }, (_, index) => ({
+        type: 'freeClimbing',
+        externalRef: `block-${index}-${'x'.repeat(190)}`,
+        label: cjk(40),
+        instructions: cjk(1000),
+      })),
+    });
+    expect(workoutSpecBytes(fullChinese)).toBeLessThan(WORKOUT_SPEC_MAX_BYTES);
+    await expect(create(principal, fullChinese)).resolves.toMatchObject({ status: 'created' });
+    const wider = CreateWorkoutSchema.parse({
+      ...fullChinese,
+      externalRef: cjk(200),
+      blocks: fullChinese.blocks.map((block, index) => ({ ...block, externalRef: `${index}-${cjk(190)}` })),
+    });
+    expect(workoutSpecBytes(wider)).toBeGreaterThan(WORKOUT_SPEC_MAX_BYTES);
+    expect(Buffer.byteLength(JSON.stringify(wider))).toBeLessThan(65_536);
+    await expect(create(principal, wider)).rejects.toMatchObject({ status: 422, code: 'invalid_block', field: 'body' });
+    const outcome = await serveWorkoutRoute(routeRuntime(), principal, createRoute, createRequest(), 'req_wide', wider);
+    expect(outcome).toMatchObject({ status: 422, body: { error: 'invalid_block', field: 'body' } });
+  });
+
+  it('removes bidi controls and control characters, keeps marks and joiners, and leaves references alone', async () => {
+    const rightToLeftOverride = character(0x202e);
+    const leftToRightIsolate = character(0x2066);
+    const zeroWidthSpace = character(0x200b);
+    const rightToLeftMark = character(0x200f);
+    const climber = character(0x1f9d7, 0x1f3fd, 0x200d, 0x2640, 0xfe0f);
+    const arabicNumberSign = character(0x0600);
+    const { principal } = await connected();
+    const externalRef = `ref-${randomUUID()}${rightToLeftOverride}`;
+    const created = await create(
+      principal,
+      CreateWorkoutSchema.parse({
+        externalRef,
+        title: `Board${rightToLeftOverride} 4x4s${zeroWidthSpace}`,
+        notes: `Line one\nLine${leftToRightIsolate} two${character(0)}`,
+        blocks: [
+          {
+            type: 'freeClimbing',
+            label: `Cafe${character(0x0301)}\tcool down`,
+            instructions: `Easy ${climber} climbing${rightToLeftMark}${arabicNumberSign}1\r\nthen rest`,
+          },
+        ],
+      }),
+    );
+    const stored = await read(principal, created.id);
+    expect(stored.title).toBe(`Board 4x4s${zeroWidthSpace}`);
+    expect(stored.notes).toBe('Line one\nLine two');
+    expect(stored.spec.blocks[0]).toMatchObject({
+      label: `Caf${character(0xe9)} cool down`,
+      instructions: `Easy ${climber} climbing${rightToLeftMark}${arabicNumberSign}1\r\nthen rest`,
+    });
+    expect(stored.externalRef).toBe(externalRef);
+    const invisibleTitle = `${rightToLeftOverride}${leftToRightIsolate}${character(7)}`;
+    await expect(
+      create(principal, CreateWorkoutSchema.parse({ ...spec(), title: invisibleTitle })),
+    ).rejects.toMatchObject({ status: 422, code: 'invalid_block', field: 'title' });
+  });
+
+  it('keeps a title at its maximum valid when NFC would lengthen it', async () => {
+    const { principal } = await connected();
+    // Devanagari QA is a composition exclusion: NFC turns it into KA plus a nukta, two units.
+    const title = character(0x0958).repeat(80);
+    expect(title.normalize('NFC').length).toBeGreaterThan(80);
+    const created = await create(principal, CreateWorkoutSchema.parse({ ...spec(), title }));
+    expect((await read(principal, created.id)).title).toBe(title);
+  });
+
+  it('scrubs the text of workouts that stopped without running a week later, behind its switch', async () => {
+    const { principal } = await connected();
+    const withText = () =>
+      CreateWorkoutSchema.parse({
+        externalRef: randomUUID(),
+        title: 'Planned volume',
+        notes: 'Coach notes',
+        blocks: [
+          {
+            type: 'volume',
+            externalRef: 'exercise-1',
+            label: 'Main set',
+            instructions: 'Stay quiet on the wall.',
+            climbCount: 4,
+            targetGrade: { scale: 'v', value: 3 },
+          },
+        ],
+      });
+    const cancelledSpec = withText();
+    const cancelled = await create(principal, cancelledSpec);
+    await cancelPartnerWorkout(environment.database, principal, cancelled.id, TEST_RESOURCE);
+    const recentlyCancelled = await create(principal, withText());
+    await cancelPartnerWorkout(environment.database, principal, recentlyCancelled.id, TEST_RESOURCE);
+    const expired = await create(principal, withText());
+    const stillCreated = await create(principal, withText());
+    const ranAndRevoked = await create(principal, withText());
+    await start(principal.userId, ranAndRevoked.id);
+    const { workout: completed } = await finishedWorkout(principal);
+    const eightDaysAgo = new Date(Date.now() - 8 * DAY_MS);
+    const justInside = new Date(Date.now() - 7 * DAY_MS + 60_000);
+    await db.update(appWorkouts).set({ completedAt: eightDaysAgo }).where(eq(appWorkouts.id, cancelled.id));
+    await db.update(appWorkouts).set({ completedAt: justInside }).where(eq(appWorkouts.id, recentlyCancelled.id));
+    await db
+      .update(appWorkouts)
+      .set({ status: 'expired', expiresAt: eightDaysAgo })
+      .where(eq(appWorkouts.id, expired.id));
+    await db
+      .update(appWorkouts)
+      .set({ status: 'revoked', completedAt: eightDaysAgo })
+      .where(eq(appWorkouts.id, ranAndRevoked.id));
+    await db
+      .update(appWorkouts)
+      .set({ completedAt: eightDaysAgo })
+      .where(inArray(appWorkouts.id, [completed.id, stillCreated.id]));
+    const rowsBefore = await db.select().from(appWorkouts).where(eq(appWorkouts.clientId, principal.clientId));
+
+    // Off (the default): nothing is stamped or scrubbed.
+    await db.transaction((tx) => expireAppWorkoutBatch(tx as unknown as PartnerDatabase));
+    const [untouched] = await db.select().from(appWorkouts).where(eq(appWorkouts.id, cancelled.id));
+    expect(untouched.scrubbedAt).toBeNull();
+    expect(untouched.spec).toMatchObject({ notes: 'Coach notes' });
+    vi.stubEnv('PARTNER_WORKOUT_RETENTION', 'on');
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'hold');
+    expect(appWorkoutRetentionEnabled()).toBe(false);
+    vi.stubEnv('PARTNER_OAUTH_MODE', 'allowlist');
+    expect(appWorkoutRetentionEnabled()).toBe(true);
+
+    const run = () =>
+      db.transaction((tx) => expireAppWorkoutBatch(tx as unknown as PartnerDatabase, new Date(), { retention: true }));
+    await run();
+    const rows = new Map(
+      (await db.select().from(appWorkouts).where(eq(appWorkouts.clientId, principal.clientId))).map((row) => [
+        row.id,
+        row,
+      ]),
+    );
+    // Stopped eight days ago without running: text gone, row, status and reference kept.
+    expect(rows.get(cancelled.id)).toMatchObject({ status: 'cancelled', externalRef: cancelledSpec.externalRef });
+    expect(rows.get(cancelled.id)?.scrubbedAt).not.toBeNull();
+    const scrubbed = await read(principal, cancelled.id);
+    expect(scrubbed).toMatchObject({ status: 'cancelled', notes: null, title: 'Planned volume' });
+    expect(scrubbed.spec.blocks[0]).toEqual({
+      type: 'volume',
+      climbCount: 4,
+      targetGrade: { scale: 'v', value: 3 },
+    });
+    expect(scrubbed.blocks[0]).not.toHaveProperty('externalRef');
+    // The reference still names it.
+    await expect(create(principal, cancelledSpec)).rejects.toMatchObject({
+      status: 409,
+      code: 'conflict',
+      existing: { id: cancelled.id },
+    });
+    await expect(
+      cancelPartnerWorkout(environment.database, principal, cancelled.id, TEST_RESOURCE),
+    ).resolves.toBeUndefined();
+    // Inside the week, the expiry just stamped now, a workout that ran, and live or finished ones: untouched.
+    expect(rows.get(recentlyCancelled.id)?.scrubbedAt).toBeNull();
+    expect(rows.get(expired.id)?.scrubbedAt).toBeNull();
+    expect(rows.get(expired.id)?.completedAt?.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    for (const id of [ranAndRevoked.id, stillCreated.id, completed.id]) {
+      const before = rowsBefore.find((row) => row.id === id);
+      expect(rows.get(id)).toEqual(before);
+    }
+  });
+
+  it('drains a receipt backlog larger than one batch in one maintenance run', async () => {
+    const { principal } = await connected();
+    const expiresAt = new Date(Date.now() - 1000);
+    await db.insert(appWorkoutRequests).values(
+      Array.from({ length: APP_WORKOUT_MAINTENANCE_BATCH * 2 + 500 }, () => ({
+        clientId: principal.clientId,
+        userId: principal.userId,
+        key: randomUUID(),
+        bodyHash: 'expired',
+        response: {},
+        connectionGeneration: principal.connectionGeneration,
+        expiresAt,
+      })),
+    );
+    expect(await runAppWorkoutMaintenance(db)).toBeGreaterThanOrEqual(3);
+    expect(await db.$count(appWorkoutRequests, eq(appWorkoutRequests.clientId, principal.clientId))).toBe(0);
+  });
+
+  it('serves a workout past 2,000 ticks without results and says so, and the list pages past it', async () => {
+    const { principal } = await connected();
+    const { workout, sessionId } = await finishedWorkout(principal);
+    const neighbour = await finishedWorkout(principal);
+    const firstTickAt = Date.now() - HOUR_MS;
+    await db.insert(boardseshTicks).values(
+      Array.from({ length: WORKOUT_RESULT_MAX_TICKS + 1 }, (_, index) => ({
+        uuid: randomUUID(),
+        userId: principal.userId,
+        boardType: 'kilter',
+        climbUuid: randomUUID(),
+        angle: 40,
+        status: 'send' as const,
+        climbedAt: new Date(firstTickAt + index * 1000).toISOString(),
+        sessionId,
+      })),
+    );
+    const large = await read(principal, workout.id);
+    expect(large).toMatchObject({ status: 'completed', resultsOmitted: 'too_large' });
+    expect(large).not.toHaveProperty('results');
+    const outcome = await serveWorkoutRoute(
+      routeRuntime(),
+      principal,
+      { method: 'GET', pathname: `/v1/workouts/${workout.id}`, kind: 'workout-get', workoutId: workout.id },
+      createRequest(),
+      'req_large',
+    );
+    expect(outcome).toMatchObject({ status: 200, body: { resultsOmitted: 'too_large' } });
+    const pages = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listPartnerWorkouts(environment.database, principal, { limit: 1, cursor }, TEST_RESOURCE);
+      pages.push(...page.workouts);
+      cursor = page.cursor ?? undefined;
+    } while (cursor);
+    expect(pages.map(({ id }) => id).sort()).toEqual([workout.id, neighbour.workout.id].sort());
+    expect(pages.find(({ id }) => id === neighbour.workout.id)?.results).toBeDefined();
+  });
+
+  it('ends a list page early once building its results takes too long, and the next page continues', async () => {
+    const { principal } = await connected();
+    const finished = [
+      await finishedWorkout(principal),
+      await finishedWorkout(principal),
+      await finishedWorkout(principal),
+    ];
+    const ids = finished.map(({ workout }) => workout.id).sort();
+    const original = workoutResults.buildWorkoutResults;
+    const slowBuilder = vi.spyOn(workoutResults, 'buildWorkoutResults').mockImplementation(async (transaction, row) => {
+      await new Promise((resolve) => setTimeout(resolve, WORKOUT_LIST_PAGE_RESULT_MS / 2 + 100));
+      return original(transaction, row);
+    });
+    try {
+      const first = await listPartnerWorkouts(environment.database, principal, { limit: 50 }, TEST_RESOURCE);
+      // The third result would start past the time budget: the page ends after two.
+      expect(first.workouts).toHaveLength(2);
+      expect(first).toMatchObject({ hasMore: true, cursor: first.workouts[1].id });
+      const rest = await listPartnerWorkouts(
+        environment.database,
+        principal,
+        { limit: 50, cursor: first.cursor ?? undefined },
+        TEST_RESOURCE,
+      );
+      expect(rest).toMatchObject({ hasMore: false, cursor: null });
+      expect([...first.workouts, ...rest.workouts].map(({ id }) => id).sort()).toEqual(ids);
+    } finally {
+      slowBuilder.mockRestore();
+    }
+  });
+
+  it("in enforce, makes an app's second heavy read wait without a /v1 permit", async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
+    const owner = await connected();
+    const runtime = await createPartnerAuthorityRuntime(environment.database, TEST_CONFIGURATION, {
+      logbook: { feed: db, snapshots: db },
+      close: async () => {},
+    });
+    const handler = createPublicApiHandler({ mode: 'allowlist', loadRuntime: async () => runtime });
+    const server = createServer((incoming, response) => {
+      void handler(incoming, response).then((handled) => {
+        if (!handled) {
+          response.writeHead(404);
+          response.end();
+        }
+      });
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const port = (server.address() as AddressInfo).port;
+    // Another read of the same app is already running in this process.
+    const running = runtime.appAdmission.tryEnter(owner.principal.clientId, 'another-climber');
+    expect(running).not.toBeNull();
+    try {
+      const listing = sendTo(port, 'GET', '/v1/workouts', {
+        headers: { authorization: `Bearer ${owner.accessToken}` },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      // While it waits for its app's turn, both /v1 permits are free for other apps.
+      const permits = await Promise.all([runtime.admission.acquire('api'), runtime.admission.acquire('api')]);
+      expect(permits.every((permit) => permit !== null)).toBe(true);
+      for (const permit of permits) permit?.release();
+      running?.release();
+      const answered = await listing;
+      expect(answered.status).toBe(200);
+    } finally {
+      running?.release();
+      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+      await runtime.close();
+    }
   });
 });

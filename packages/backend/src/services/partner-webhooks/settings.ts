@@ -15,7 +15,15 @@ import { runInPartnerTransaction } from '../../auth/partner/transaction';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { decryptWebhookSecret, encryptWebhookSecret } from './crypto';
 import { PARTNER_WEBHOOK_EVENTS } from './events';
-import { resolveWebhookTarget, UnsafeWebhookUrlError } from './transport';
+import { parseWebhookUrl, resolveWebhookTarget, UnsafeWebhookUrlError, type WebhookResolver } from './transport';
+
+/**
+ * Every DNS outcome other than "all public" gets these words: a name that
+ * resolves to a private address and one that does not resolve at all must be
+ * indistinguishable to a developer probing which names exist inside our network.
+ */
+export const WEBHOOK_HOST_UNUSABLE_MESSAGE =
+  'This webhook host does not resolve to a public HTTPS address right now. Check the URL, then try again.';
 
 const InputSchema = z.object({
   clientId: z.string().min(1).max(128),
@@ -107,6 +115,7 @@ export async function updateOwnedWebhook(
   developerId: string,
   input: unknown,
   signIn?: WebSignInProof | null,
+  options: { resolve?: WebhookResolver } = {},
 ): Promise<PartnerWebhookCredentials> {
   const parsed = InputSchema.safeParse(input);
   if (!parsed.success)
@@ -117,12 +126,23 @@ export async function updateOwnedWebhook(
     .select({ url: oauthClientWebhooks.url })
     .from(oauthClientWebhooks)
     .where(eq(oauthClientWebhooks.clientId, spec.clientId));
-  try {
-    // An unreachable endpoint must never stop its owner disabling it.
-    if (spec.enabled || previous?.url !== spec.url) await resolveWebhookTarget(spec.url);
-  } catch (error) {
-    if (error instanceof UnsafeWebhookUrlError) throw new PartnerRegistrationError('invalid_input', error.message);
-    throw new PartnerRegistrationError('busy', 'Webhook DNS is unavailable. Try again shortly.');
+  // An unreachable endpoint must never stop its owner disabling it.
+  if (spec.enabled || previous?.url !== spec.url) {
+    // The URL's own shape can be judged without DNS and reveals nothing.
+    let url: URL;
+    try {
+      url = parseWebhookUrl(spec.url);
+    } catch (error) {
+      if (error instanceof UnsafeWebhookUrlError) throw new PartnerRegistrationError('invalid_input', error.message);
+      throw error;
+    }
+    try {
+      await resolveWebhookTarget(url.href, options.resolve);
+    } catch {
+      // One answer whether the name resolved to a private address, failed to
+      // resolve or timed out, so the console cannot map names inside our network.
+      throw new PartnerRegistrationError('invalid_input', WEBHOOK_HOST_UNUSABLE_MESSAGE);
+    }
   }
   return runInPartnerTransaction(database, async (transaction) => {
     await lockWebhookOwner(transaction, developerId, spec.clientId, signIn);
