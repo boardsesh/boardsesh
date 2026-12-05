@@ -7,6 +7,7 @@ import { DiscoverPlaylistsInputSchema, GetPlaylistCreatorsInputSchema } from '..
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import { escapeLikePattern } from '../../../../utils/like-pattern';
 import { playlistSaveCountSql } from '../helpers/saves-and-creators';
+import { findPlaylistCreators } from './playlist-creator-search';
 import { contentVisibilityCondition } from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
@@ -330,14 +331,23 @@ export const playlistCreators = async (
     input,
   }: {
     input: {
-      boardType: string;
-      layoutId: number;
+      boardType?: string | null;
+      layoutId?: number | null;
       searchQuery?: string;
     };
   },
   _ctx: ConnectionContext,
 ): Promise<unknown[]> => {
   validateInput(GetPlaylistCreatorsInputSchema, input, 'input');
+  // Without a layout, creators come from every layout of the board (or every board).
+  if (!input.boardType || input.layoutId == null) {
+    return findPlaylistCreators({
+      viewerId: _ctx.isAuthenticated ? _ctx.userId : null,
+      searchQuery: input.searchQuery,
+      boardType: input.boardType,
+      limit: 20,
+    });
+  }
 
   const conditions = [
     playlistVisibilityCondition(_ctx.isAuthenticated ? _ctx.userId : null),

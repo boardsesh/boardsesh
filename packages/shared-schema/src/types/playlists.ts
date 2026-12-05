@@ -5,6 +5,9 @@ import type { ClimbSearchInput } from './climb';
 export type SearchPlaylistsInput = {
   query: string;
   boardType?: string;
+  layoutId?: number | null;
+  preferBoardType?: string | null;
+  preferLayoutId?: number | null;
   limit?: number;
   offset?: number;
 };

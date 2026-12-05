@@ -3521,8 +3521,15 @@ export type DiscoverablePlaylist = {
   isGeneratedRecommendation: Scalars['Boolean']['output'];
   /** Layout ID */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls. */
+  layoutName?: Maybe<Scalars['String']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * The layout it is for: layoutId, else the layout most of its climbs are on
+   * (how Discover scopes a synced circuit). Null when neither says one layout.
+   */
+  primaryLayoutId?: Maybe<Scalars['Int']['output']>;
   /**
    * "Saved by N": climbers other than the owner who saved it (pinned, or followed
    * from an older app). The 'popular' sort orders by this number.
@@ -4192,10 +4199,10 @@ export type GetPlaylistClimbsInput = {
 
 /** Input for getting playlist creators. */
 export type GetPlaylistCreatorsInput = {
-  /** Board type */
-  boardType: Scalars['String']['input'];
-  /** Layout ID */
-  layoutId: Scalars['Int']['input'];
+  /** Board type. Omit for creators on every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Layout ID, with boardType. Omit for every layout. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Search query for autocomplete */
   searchQuery?: InputMaybe<Scalars['String']['input']>;
 };
@@ -8403,8 +8410,15 @@ export type Playlist = {
   lastAccessedAt?: Maybe<Scalars['String']['output']>;
   /** Layout ID (null for Aurora-synced circuits) */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls. */
+  layoutName?: Maybe<Scalars['String']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * The layout it is for: layoutId, else the layout most of its climbs are on
+   * (how Discover scopes a synced circuit). Null when neither says one layout.
+   */
+  primaryLayoutId?: Maybe<Scalars['Int']['output']>;
   /**
    * "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
    * a follow from an older app counts too, and a climber who did both counts once.
@@ -8549,6 +8563,8 @@ export type PlaylistClimbsResult = {
 /** A user who has created public playlists. */
 export type PlaylistCreator = {
   __typename?: 'PlaylistCreator';
+  /** Avatar URL. Set by search's creators; playlistCreators with a board and layout leaves it null. */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name */
   displayName: Scalars['String']['output'];
   /** Number of public playlists */
@@ -8594,12 +8610,48 @@ export type PlaylistGradeSummary = {
   p90Difficulty: Scalars['Int']['output'];
 };
 
+/** Community playlists on one layout. */
+export type PlaylistLayoutCount = {
+  __typename?: 'PlaylistLayoutCount';
+  count: Scalars['Int']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** Catalogue name, e.g. MoonBoard 2016. Null when unknown. */
+  layoutName?: Maybe<Scalars['String']['output']>;
+};
+
 /**
  * Which playlists a library list holds. OWNED is the ones you made, SAVED the
  * ones you saved (pinned, or followed from an older app), your own pinned ones
  * included, and ALL both.
  */
 export type PlaylistLibrarySource = 'ALL' | 'OWNED' | 'SAVED';
+
+/**
+ * How many community playlists Discover has at each width. Counted like the
+ * community shelves: public, at least one climb, not generated, visible to the
+ * viewer, and not the viewer's own.
+ */
+export type PlaylistScopeCounts = {
+  __typename?: 'PlaylistScopeCounts';
+  /** On every board */
+  allBoardsCount: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  /** On every layout of this board type, including playlists on no single layout */
+  boardTypeCount: Scalars['Int']['output'];
+  /** On this layout (by the same layout rule as discoverPlaylists) */
+  layoutCount: Scalars['Int']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Each other layout of this board type with at least one, most first */
+  otherLayouts: Array<PlaylistLayoutCount>;
+};
+
+/** Input for playlistScopeCounts. */
+export type PlaylistScopeCountsInput = {
+  /** The active board type */
+  boardType: Scalars['String']['input'];
+  /** The active layout. Omit and layoutCount is 0, every layout is listed in otherLayouts. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+};
 
 /**
  * A setter of the climbs in a playlist, with how many of them they set.
@@ -9636,6 +9688,11 @@ export type Query = {
   /** Get playlist creators for autocomplete suggestions. */
   playlistCreators: Array<PlaylistCreator>;
   /**
+   * How many community playlists Discover has for this layout, this board type,
+   * every board, and each other layout of the board type. No auth required.
+   */
+  playlistScopeCounts: PlaylistScopeCounts;
+  /**
    * Setters of the climbs in a playlist, or a logbook smart list, that the viewer
    * can see: the same climbs as playlistClimbs or smartPlaylist without a view.
    * Most climbs first, then by username. Capped at the 200 with the most climbs,
@@ -9742,7 +9799,10 @@ export type Query = {
   searchGyms: GymConnection;
   /** City/town suggestions; query must contain 3–80 characters. At most five results. */
   searchPlaces: Array<PlaceSuggestion>;
-  /** Search public playlists globally by name. */
+  /**
+   * Search public playlists globally by name. Filter with boardType/layoutId,
+   * or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
+   */
   searchPlaylists: SearchPlaylistsResult;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
@@ -10678,6 +10738,11 @@ export type QueryPlaylistClimbsArgs = {
 /** Root query type for all read operations. */
 export type QueryPlaylistCreatorsArgs = {
   input: GetPlaylistCreatorsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryPlaylistScopeCountsArgs = {
+  input: PlaylistScopeCountsInput;
 };
 
 /** Root query type for all read operations. */
@@ -11920,10 +11985,16 @@ export type SearchGymsInput = {
 export type SearchPlaylistsInput = {
   /** Optional board type filter */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Optional layout filter, with boardType. Same layout rule as discoverPlaylists. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Max results to return */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+  /** Rank playlists on this board type first without filtering the others out */
+  preferBoardType?: InputMaybe<Scalars['String']['input']>;
+  /** With preferBoardType: rank this layout above the rest of the board type */
+  preferLayoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Search query */
   query: Scalars['String']['input'];
 };
@@ -11931,6 +12002,12 @@ export type SearchPlaylistsInput = {
 /** Result of global playlist search. */
 export type SearchPlaylistsResult = {
   __typename?: 'SearchPlaylistsResult';
+  /**
+   * Climbers whose name matches the query and who made public playlists, most
+   * playlists first (on preferBoardType first, when given), at most 10. Counted
+   * on boardType when it is set. Empty on later pages (offset > 0).
+   */
+  creators: Array<PlaylistCreator>;
   /** Whether more are available */
   hasMore: Scalars['Boolean']['output'];
   /** List of playlists */
@@ -15911,7 +15988,10 @@ export type ResolversTypes = ResolversObject<{
   PlaylistCreator: ResolverTypeWrapper<PlaylistCreator>;
   PlaylistCreatorSummary: ResolverTypeWrapper<PlaylistCreatorSummary>;
   PlaylistGradeSummary: ResolverTypeWrapper<PlaylistGradeSummary>;
+  PlaylistLayoutCount: ResolverTypeWrapper<PlaylistLayoutCount>;
   PlaylistLibrarySource: PlaylistLibrarySource;
+  PlaylistScopeCounts: ResolverTypeWrapper<PlaylistScopeCounts>;
+  PlaylistScopeCountsInput: PlaylistScopeCountsInput;
   PlaylistSetter: ResolverTypeWrapper<PlaylistSetter>;
   PlaylistSettersInput: PlaylistSettersInput;
   PopularBoardConfig: ResolverTypeWrapper<PopularBoardConfig>;
@@ -16589,6 +16669,9 @@ export type ResolversParentTypes = ResolversObject<{
   PlaylistCreator: PlaylistCreator;
   PlaylistCreatorSummary: PlaylistCreatorSummary;
   PlaylistGradeSummary: PlaylistGradeSummary;
+  PlaylistLayoutCount: PlaylistLayoutCount;
+  PlaylistScopeCounts: PlaylistScopeCounts;
+  PlaylistScopeCountsInput: PlaylistScopeCountsInput;
   PlaylistSetter: PlaylistSetter;
   PlaylistSettersInput: PlaylistSettersInput;
   PopularBoardConfig: PopularBoardConfig;
@@ -18735,7 +18818,9 @@ export type DiscoverablePlaylistResolvers<
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isGeneratedRecommendation?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  primaryLayoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -21521,7 +21606,9 @@ export type PlaylistResolvers<
   isSavedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   lastAccessedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  primaryLayoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userRole?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -21558,6 +21645,7 @@ export type PlaylistCreatorResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['PlaylistCreator'] = ResolversParentTypes['PlaylistCreator'],
 > = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   playlistCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -21584,6 +21672,29 @@ export type PlaylistGradeSummaryResolvers<
   minDifficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   p10Difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   p90Difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistLayoutCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistLayoutCount'] = ResolversParentTypes['PlaylistLayoutCount'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistScopeCountsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistScopeCounts'] = ResolversParentTypes['PlaylistScopeCounts'],
+> = ResolversObject<{
+  allBoardsCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardTypeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  otherLayouts?: Resolver<Array<ResolversTypes['PlaylistLayoutCount']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22522,6 +22633,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryPlaylistCreatorsArgs, 'input'>
   >;
+  playlistScopeCounts?: Resolver<
+    ResolversTypes['PlaylistScopeCounts'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryPlaylistScopeCountsArgs, 'input'>
+  >;
   playlistSetters?: Resolver<
     Array<ResolversTypes['PlaylistSetter']>,
     ParentType,
@@ -23278,6 +23395,7 @@ export type SearchPlaylistsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SearchPlaylistsResult'] = ResolversParentTypes['SearchPlaylistsResult'],
 > = ResolversObject<{
+  creators?: Resolver<Array<ResolversTypes['PlaylistCreator']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   playlists?: Resolver<Array<ResolversTypes['DiscoverablePlaylist']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -25154,6 +25272,8 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   PlaylistCreator?: PlaylistCreatorResolvers<ContextType>;
   PlaylistCreatorSummary?: PlaylistCreatorSummaryResolvers<ContextType>;
   PlaylistGradeSummary?: PlaylistGradeSummaryResolvers<ContextType>;
+  PlaylistLayoutCount?: PlaylistLayoutCountResolvers<ContextType>;
+  PlaylistScopeCounts?: PlaylistScopeCountsResolvers<ContextType>;
   PlaylistSetter?: PlaylistSetterResolvers<ContextType>;
   PopularBoardConfig?: PopularBoardConfigResolvers<ContextType>;
   PopularBoardConfigConnection?: PopularBoardConfigConnectionResolvers<ContextType>;

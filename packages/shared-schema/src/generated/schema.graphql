@@ -2840,6 +2840,13 @@ type Playlist {
   saveCount: Int!
   "Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated."
   isSavedByMe: Boolean!
+  """
+  The layout it is for: layoutId, else the layout most of its climbs are on
+  (how Discover scopes a synced circuit). Null when neither says one layout.
+  """
+  primaryLayoutId: Int
+  "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+  layoutName: String
 }
 
 """
@@ -3288,6 +3295,8 @@ type PlaylistCreator {
   userId: ID!
   "Display name"
   displayName: String!
+  "Avatar URL. Set by search's creators; playlistCreators with a board and layout leaves it null."
+  avatarUrl: String
   "Number of public playlists"
   playlistCount: Int!
 }
@@ -3329,6 +3338,13 @@ type DiscoverablePlaylist {
   from an older app). The 'popular' sort orders by this number.
   """
   saveCount: Int!
+  """
+  The layout it is for: layoutId, else the layout most of its climbs are on
+  (how Discover scopes a synced circuit). Null when neither says one layout.
+  """
+  primaryLayoutId: Int
+  "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+  layoutName: String
   "Whether this is a system-generated recommendation playlist"
   isGeneratedRecommendation: Boolean!
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
@@ -3426,6 +3442,12 @@ input SearchPlaylistsInput {
   query: String!
   "Optional board type filter"
   boardType: String
+  "Optional layout filter, with boardType. Same layout rule as discoverPlaylists."
+  layoutId: Int
+  "Rank playlists on this board type first without filtering the others out"
+  preferBoardType: String
+  "With preferBoardType: rank this layout above the rest of the board type"
+  preferLayoutId: Int
   "Max results to return"
   limit: Int
   "Offset for pagination"
@@ -3442,18 +3464,62 @@ type SearchPlaylistsResult {
   totalCount: Int!
   "Whether more are available"
   hasMore: Boolean!
+  """
+  Climbers whose name matches the query and who made public playlists, most
+  playlists first (on preferBoardType first, when given), at most 10. Counted
+  on boardType when it is set. Empty on later pages (offset > 0).
+  """
+  creators: [PlaylistCreator!]!
 }
 
 """
 Input for getting playlist creators.
 """
 input GetPlaylistCreatorsInput {
-  "Board type"
-  boardType: String!
-  "Layout ID"
-  layoutId: Int!
+  "Board type. Omit for creators on every board."
+  boardType: String
+  "Layout ID, with boardType. Omit for every layout."
+  layoutId: Int
   "Search query for autocomplete"
   searchQuery: String
+}
+
+"""
+Input for playlistScopeCounts.
+"""
+input PlaylistScopeCountsInput {
+  "The active board type"
+  boardType: String!
+  "The active layout. Omit and layoutCount is 0, every layout is listed in otherLayouts."
+  layoutId: Int
+}
+
+"""
+How many community playlists Discover has at each width. Counted like the
+community shelves: public, at least one climb, not generated, visible to the
+viewer, and not the viewer's own.
+"""
+type PlaylistScopeCounts {
+  boardType: String!
+  layoutId: Int
+  "On this layout (by the same layout rule as discoverPlaylists)"
+  layoutCount: Int!
+  "On every layout of this board type, including playlists on no single layout"
+  boardTypeCount: Int!
+  "On every board"
+  allBoardsCount: Int!
+  "Each other layout of this board type with at least one, most first"
+  otherLayouts: [PlaylistLayoutCount!]!
+}
+
+"""
+Community playlists on one layout.
+"""
+type PlaylistLayoutCount {
+  layoutId: Int!
+  "Catalogue name, e.g. MoonBoard 2016. Null when unknown."
+  layoutName: String
+  count: Int!
 }
 
 """
@@ -9667,7 +9733,14 @@ type Query {
   userPublicPlaylists(input: UserPublicPlaylistsInput!): DiscoverPlaylistsResult!
 
   """
-  Search public playlists globally by name.
+  How many community playlists Discover has for this layout, this board type,
+  every board, and each other layout of the board type. No auth required.
+  """
+  playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
+
+  """
+  Search public playlists globally by name. Filter with boardType/layoutId,
+  or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
   """
   searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 

@@ -244,17 +244,40 @@ export const DiscoverPlaylistsInputSchema = z
     path: ['minGrade'],
   });
 
-export const GetPlaylistCreatorsInputSchema = z.object({
-  boardType: BoardNameSchema,
-  layoutId: z.number().int().positive(),
-  searchQuery: z.string().max(100).optional(),
-});
+export const GetPlaylistCreatorsInputSchema = z
+  .object({
+    boardType: BoardNameSchema.nullable().optional(),
+    layoutId: z.number().int().positive().nullable().optional(),
+    searchQuery: z.string().max(100).optional(),
+  })
+  // A layout id only means something on its own board.
+  .refine((input) => input.layoutId == null || input.boardType != null, {
+    message: 'layoutId needs boardType',
+    path: ['layoutId'],
+  });
 
-export const SearchPlaylistsInputSchema = z.object({
-  query: z.string().min(1).max(200),
-  boardType: BoardNameSchema.optional(),
-  limit: z.number().int().min(1).max(50).optional().default(20),
-  offset: z.number().int().min(0).optional().default(0),
+export const SearchPlaylistsInputSchema = z
+  .object({
+    query: z.string().min(1).max(200),
+    boardType: BoardNameSchema.optional(),
+    layoutId: z.number().int().positive().nullable().optional(),
+    preferBoardType: BoardNameSchema.nullable().optional(),
+    preferLayoutId: z.number().int().positive().nullable().optional(),
+    limit: z.number().int().min(1).max(50).optional().default(20),
+    offset: z.number().int().min(0).optional().default(0),
+  })
+  .refine((input) => input.layoutId == null || input.boardType != null, {
+    message: 'layoutId needs boardType',
+    path: ['layoutId'],
+  })
+  .refine((input) => input.preferLayoutId == null || input.preferBoardType != null, {
+    message: 'preferLayoutId needs preferBoardType',
+    path: ['preferLayoutId'],
+  });
+
+export const PlaylistScopeCountsInputSchema = z.object({
+  boardType: BoardNameSchema,
+  layoutId: z.number().int().positive().nullable().optional(),
 });
 
 export const SmartPlaylistTypeSchema = z.enum([
