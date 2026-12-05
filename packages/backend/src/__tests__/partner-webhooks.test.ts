@@ -821,6 +821,39 @@ describe('partner webhook delivery fairness', () => {
     expect(notify).toHaveBeenCalledOnce();
   });
 
+  it('warns from 48 hours of failures and switches off once they span 72, then stops warning', async () => {
+    const state = await fixture();
+    const errorLine = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    const warnedAbout = () =>
+      (errorLine.mock.calls as unknown as Array<[string, { client_ids?: string[] }]>).filter(
+        ([message, fields]) =>
+          message === '[PartnerWebhooks] Endpoint failing for over 48 hours' &&
+          (fields.client_ids ?? []).includes(state.clientId),
+      ).length;
+    const streak = (startedHoursAgo: number) =>
+      db
+        .update(oauthClientWebhooks)
+        .set({ failingSince: new Date(Date.now() - startedHoursAgo * 3_600_000), lastFailureAt: new Date() })
+        .where(eq(oauthClientWebhooks.clientId, state.clientId));
+    try {
+      await streak(60);
+      await disableFailingPartnerWebhooks(db, vi.fn());
+      resetPartnerWebhookAlertForTests();
+      await reportFailingPartnerWebhooks(db);
+      expect((await readSettings(state.clientId)).enabled).toBe(true);
+      expect(warnedAbout()).toBe(1);
+      await streak(80);
+      await disableFailingPartnerWebhooks(db, vi.fn());
+      resetPartnerWebhookAlertForTests();
+      await reportFailingPartnerWebhooks(db);
+      expect((await readSettings(state.clientId)).enabled).toBe(false);
+      expect(warnedAbout()).toBe(1);
+    } finally {
+      errorLine.mockRestore();
+      resetPartnerWebhookAlertForTests();
+    }
+  });
+
   it('keeps a recovered endpoint on: any 2xx, even a slow one, ends the streak', async () => {
     const state = await fixture();
     let clock = Date.now();
