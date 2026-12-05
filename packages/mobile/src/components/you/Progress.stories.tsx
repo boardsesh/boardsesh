@@ -12,10 +12,75 @@ import { GlassActionToolbar } from '../chrome/GlassActionToolbar';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { ProfileTopChromeView } from './ProfileTopChromeView';
 import { ProgressView, type ProgressViewData } from './ProgressView';
+import type { DiscoverablePlaylist } from '@boardsesh/graphql/operations/playlists';
+import { useTranslation } from 'react-i18next';
+import { PublicPlaylistsShelf } from '../playlist/PublicPlaylistsShelf';
 
 const noop = () => {};
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error';
-function ProgressStory({ state = 'ready' }: { state?: State }) {
+function storyPublicPlaylists(): DiscoverablePlaylist[] {
+  const base = { createdAt: '2026-11-01', updatedAt: '2026-11-20', creatorId: 'story-alex', creatorName: 'Alex' };
+  return [
+    {
+      ...base,
+      id: '1',
+      uuid: 'story-pl-1',
+      boardType: 'kilter',
+      layoutId: 1,
+      layoutName: 'Kilter Board Original',
+      name: 'Tuesday power',
+      color: '#C8553D',
+      icon: '🔥',
+      climbCount: 14,
+      isGeneratedRecommendation: false,
+    },
+    {
+      ...base,
+      id: '2',
+      uuid: 'story-pl-2',
+      boardType: 'tension',
+      layoutId: 10,
+      layoutName: 'Tension Board 2 Mirror',
+      name: 'Slab feet',
+      color: '#6CBAA3',
+      icon: '🦶',
+      climbCount: 18,
+      isGeneratedRecommendation: false,
+    },
+    {
+      ...base,
+      id: '3',
+      uuid: 'story-pl-3',
+      boardType: 'moonboard',
+      layoutId: null,
+      layoutName: null,
+      name: 'Benchmarks',
+      color: '#F0AE57',
+      icon: '🪜',
+      climbCount: 30,
+      isGeneratedRecommendation: false,
+    },
+  ];
+}
+
+/** The profile Playlists shelf (#8387), with the same fixture cards on every board. */
+function StoryPlaylistsShelf() {
+  const { t } = useTranslation('playlists');
+  return (
+    <PublicPlaylistsShelf
+      title={t('save.profile.title')}
+      playlists={storyPublicPlaylists()}
+      loading={false}
+      isLoadingMore={false}
+      hasMore={false}
+      onEndReached={noop}
+      actionLabel={t('save.profile.seeAll')}
+      onActionPress={noop}
+    />
+  );
+}
+
+function ProgressStory({ state = 'ready', playlists = false }: { state?: State; playlists?: boolean }) {
   const { variant, systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = useStoryBottomInset();
@@ -45,6 +110,7 @@ function ProgressStory({ state = 'ready' }: { state?: State }) {
           nativeRootHeader={nativeRootHeader}
           listTopOffset={0}
           onOpenFilters={noop}
+          playlistsShelf={playlists ? <StoryPlaylistsShelf /> : undefined}
         />
       </ReadableColumn>
       <ProfileTopChromeView
@@ -74,6 +140,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'profile',
       render: () => <ProgressStory state="loading" />,
+    },
+    playlists: {
+      name: 'No sends yet, three public playlists',
+      layout: 'fullscreen',
+      tab: 'profile',
+      render: () => <ProgressStory state="empty" playlists />,
     },
     empty: {
       name: 'No sends yet',
