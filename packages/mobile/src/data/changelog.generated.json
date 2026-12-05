@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-04T03:07:00.592Z",
+  "generatedAt": "2026-12-05T05:22:57.476Z",
   "entries": [
+    {
+      "prNumber": 8378,
+      "category": "fixed",
+      "title": "Climbs you bring over from MoonBoard now reach every phone you use, including one that synced while the import was still running.",
+      "mergedAt": "2026-12-04T03:20:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8378"
+    },
     {
       "prNumber": 8377,
       "category": "fixed",

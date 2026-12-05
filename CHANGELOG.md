@@ -12,6 +12,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Climbs you bring over from MoonBoard now reach every phone you use, including one that synced while the import was still running. ([#8378](https://github.com/boardsesh/boardsesh/pull/8378))
 - Your MoonBoard climbs and playlists show up as soon as the copy finishes, even if you closed the screen ([#8377](https://github.com/boardsesh/boardsesh/pull/8377))
 
 ## 2026-12-03
