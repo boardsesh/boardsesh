@@ -8,10 +8,20 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### App update
 
-A new version shipped to the Play Store.
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage. ([#8269](https://github.com/boardsesh/boardsesh/pull/8269))
+
+### Improved
+
+- Browse public pages with fewer background page downloads. ([#8336](https://github.com/boardsesh/boardsesh/pull/8336))
 
 ### Fixed
 
+- Your own queue stays saved when a session you were in can no longer be rejoined. ([#8280](https://github.com/boardsesh/boardsesh/pull/8280))
+- Discover only shows playlists that fit your board's layout ([#8392](https://github.com/boardsesh/boardsesh/pull/8392))
 - Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway ([#8384](https://github.com/boardsesh/boardsesh/pull/8384))
 
 ## 2026-12-04

@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-05T06:18:40.381Z",
+  "generatedAt": "2026-12-05T23:55:10.257Z",
   "entries": [
+    {
+      "prNumber": 8269,
+      "category": "new",
+      "title": "Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage.",
+      "mergedAt": "2026-12-05T22:45:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8269"
+    },
+    {
+      "prNumber": 8280,
+      "category": "fixed",
+      "title": "Your own queue stays saved when a session you were in can no longer be rejoined.",
+      "mergedAt": "2026-12-05T22:45:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8280"
+    },
+    {
+      "prNumber": 8336,
+      "category": "improved",
+      "title": "Browse public pages with fewer background page downloads.",
+      "mergedAt": "2026-12-05T22:42:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8336"
+    },
+    {
+      "prNumber": 8392,
+      "category": "fixed",
+      "title": "Discover only shows playlists that fit your board's layout",
+      "mergedAt": "2026-12-05T22:41:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8392"
+    },
     {
       "prNumber": 8384,
       "category": "fixed",
@@ -10941,6 +10969,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-05T22:46:30Z",
+      "sha": "f29a06b6fadd9621de223824cc1d235d1e2a9c43",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "f6b65f2914339f9cc57c16121e3b0781e73ba54b"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-05T15:42:21+11:00",
