@@ -29,9 +29,45 @@
       "cta": "Sign In"
     },
     "sections": {
-      "pinned": "Pinned",
       "forYou": "For You",
-      "community": "Community Playlists"
+      "madeByBoardsesh": "Made by Boardsesh",
+      "madeByBoardseshFor": "Made by Boardsesh for {{board}}",
+      "madeByBoardseshEverywhere": "Made by Boardsesh for every board",
+      "community": "Community Playlists",
+      "saved": "Saved",
+      "following": "From climbers you follow",
+      "popularOn": "Popular on {{board}}",
+      "popularEverywhere": "Popular on every board",
+      "newOn": "New on {{board}}",
+      "newEverywhere": "New on every board"
+    },
+    "scope": {
+      "allBoards": "All boards",
+      "allBrand": "All {{brand}}"
+    },
+    "savedOtherBoards_one": "{{count, number}} more saved on another board",
+    "savedOtherBoards_other": "{{count, number}} more saved on other boards",
+    "customizeDiscover": "Customize Discover",
+    "ladder": {
+      "noneHere": "No public playlists here yet.",
+      "countHere_one": "{{count, number}} public playlist here so far.",
+      "countHere_other": "{{count, number}} public playlists here so far.",
+      "privateTitle_one": "You have {{count, number}} private playlist here",
+      "privateTitle_other": "You have {{count, number}} private playlists here",
+      "privateBody": "Share one and it shows up for the crew.",
+      "makePublic": "Make public",
+      "widenTitle": "Widen the search",
+      "otherSetsTitle": "Other {{brand}} sets",
+      "otherLayoutsTitle": "Other {{brand}} layouts",
+      "otherLayouts": "On {{layouts}}",
+      "otherLayoutsMore_one": "On {{layouts}} and {{count, number}} more",
+      "otherLayoutsMore_other": "On {{layouts}} and {{count, number}} more",
+      "layoutPair": "{{first}} and {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
+      "otherLayoutsAny": "Playlists across {{brand}}",
+      "allBoardsTitle": "All boards",
+      "allBoardsSubtitle": "Public playlists from every board",
+      "settersOn": "Setters on {{board}}"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grades {{band}}",

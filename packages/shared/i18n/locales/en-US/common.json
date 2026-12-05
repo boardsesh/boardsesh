@@ -29,6 +29,9 @@
         "home": {
           "title": "Home"
         },
+        "discover": {
+          "title": "Discover"
+        },
         "earlyAccess": {
           "title": "Early access"
         },
@@ -523,6 +526,29 @@
         "presets": {
           "default": "Default",
           "custom": "Custom"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "On Discover",
+        "footer": "Hidden shelves don't load at all. Changes apply right away, on this phone only.",
+        "restoreDefaults": "Restore default",
+        "sections": {
+          "saved": "Saved",
+          "mine": "My playlists",
+          "forYou": "For you",
+          "madeByBoardsesh": "Made by Boardsesh",
+          "following": "From climbers you follow",
+          "popular": "Popular",
+          "new": "New"
+        },
+        "descriptions": {
+          "saved": "Playlists you saved on this board",
+          "mine": "Playlists you made",
+          "forYou": "Your smart lists and the setters you follow",
+          "madeByBoardsesh": "Lists Boardsesh rebuilds every night from what climbers send",
+          "following": "New public playlists from your crew",
+          "popular": "The most saved public playlists",
+          "new": "The newest public playlists"
         }
       },
       "climbList": {

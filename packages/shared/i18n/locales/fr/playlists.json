@@ -29,9 +29,45 @@
       "cta": "Se connecter"
     },
     "sections": {
-      "pinned": "Épinglées",
       "forYou": "Pour vous",
-      "community": "Playlists de la communauté"
+      "madeByBoardsesh": "Faites par Boardsesh",
+      "madeByBoardseshFor": "Faites par Boardsesh pour {{board}}",
+      "madeByBoardseshEverywhere": "Faites par Boardsesh pour toutes les boards",
+      "community": "Playlists de la communauté",
+      "saved": "Enregistrées",
+      "following": "Des grimpeurs que tu suis",
+      "popularOn": "Populaires sur {{board}}",
+      "popularEverywhere": "Populaires sur toutes les boards",
+      "newOn": "Nouveautés sur {{board}}",
+      "newEverywhere": "Nouveautés sur toutes les boards"
+    },
+    "scope": {
+      "allBoards": "Toutes les boards",
+      "allBrand": "Tout {{brand}}"
+    },
+    "savedOtherBoards_one": "{{count, number}} de plus enregistrée sur une autre board",
+    "savedOtherBoards_other": "{{count, number}} de plus enregistrées sur d'autres boards",
+    "customizeDiscover": "Personnaliser Découvrir",
+    "ladder": {
+      "noneHere": "Pas encore de playlist publique ici.",
+      "countHere_one": "{{count, number}} playlist publique ici pour l'instant.",
+      "countHere_other": "{{count, number}} playlists publiques ici pour l'instant.",
+      "privateTitle_one": "Tu as {{count, number}} playlist privée ici",
+      "privateTitle_other": "Tu as {{count, number}} playlists privées ici",
+      "privateBody": "Partage-en une et ton crew la verra.",
+      "makePublic": "Rendre publique",
+      "widenTitle": "Élargir la recherche",
+      "otherSetsTitle": "Autres sets {{brand}}",
+      "otherLayoutsTitle": "Autres layouts {{brand}}",
+      "otherLayouts": "Sur {{layouts}}",
+      "otherLayoutsMore_one": "Sur {{layouts}} et {{count, number}} autre",
+      "otherLayoutsMore_other": "Sur {{layouts}} et {{count, number}} autres",
+      "layoutPair": "{{first}} et {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
+      "otherLayoutsAny": "Playlists sur tout {{brand}}",
+      "allBoardsTitle": "Toutes les boards",
+      "allBoardsSubtitle": "Les playlists publiques de toutes les boards",
+      "settersOn": "Ouvreurs sur {{board}}"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Cotations {{band}}",

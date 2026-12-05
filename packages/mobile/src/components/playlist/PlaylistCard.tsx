@@ -4,6 +4,7 @@ import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
+import { useTheme } from '../../providers/theme-provider';
 import { overlays, spacing } from '../../theme/tokens';
 import { PlaylistPreviewSquare } from './PlaylistPreviewSquare';
 import { PlaylistPinButton } from './PlaylistPinButton';
@@ -30,6 +31,12 @@ export type PlaylistCardProps = {
    * card without, and read out after the byline.
    */
   gradeLabel?: string | null;
+  /**
+   * The board the playlist is for ("Tension 2 Mirror"), drawn under the name
+   * only when it differs from the board Discover is scoped to. Never on the art:
+   * nothing goes over the climb. A shelf that may show it sets `bylineLines={2}`.
+   */
+  boardLabel?: string | null;
   onPress: () => void;
   /** When set, renders a pin toggle overlay on the preview (library cards). */
   isPinned?: boolean;
@@ -45,11 +52,13 @@ export const PlaylistCard = memo(function PlaylistCard({
   index = 0,
   metaLabel,
   gradeLabel,
+  boardLabel,
   onPress,
   isPinned,
   onTogglePin,
 }: PlaylistCardProps) {
   const { t } = useTranslation('playlists');
+  const { brandColors } = useTheme();
 
   const handlePress = useCallback(() => {
     hapticLight();
@@ -60,9 +69,13 @@ export const PlaylistCard = memo(function PlaylistCard({
   const squareSize = isScroll ? SCROLL_SQUARE : GRID_SQUARE;
   const countLabel = t('detail.climbCount', { count: climbCount });
   const displayMeta = metaLabel ?? countLabel;
-  const accessibilityLabel = gradeLabel
-    ? `${name}, ${displayMeta}, ${t('library.gradeBand', { band: gradeLabel })}`
-    : `${name}, ${displayMeta}`;
+  const spokenParts = [name, boardLabel, displayMeta, gradeLabel ? t('library.gradeBand', { band: gradeLabel }) : null];
+  const accessibilityLabel = spokenParts.filter(Boolean).join(', ');
+  const boardLine = boardLabel ? (
+    <Text variant="caption1" numberOfLines={1} color={brandColors.primary}>
+      {boardLabel}
+    </Text>
+  ) : null;
 
   // Preview square + optional pin overlay (top-right). The pin sits in its own
   // Pressable so tapping it toggles without triggering the card's navigation.
@@ -94,6 +107,7 @@ export const PlaylistCard = memo(function PlaylistCard({
         <Text emphasized variant="subheadline" numberOfLines={1}>
           {name}
         </Text>
+        {boardLine}
         <Text tone="secondary" variant="caption1" numberOfLines={1}>
           {displayMeta}
         </Text>
@@ -113,6 +127,7 @@ export const PlaylistCard = memo(function PlaylistCard({
         <Text emphasized variant="subheadline" numberOfLines={1}>
           {name}
         </Text>
+        {boardLine}
         <Text tone="secondary" variant="caption1" numberOfLines={1}>
           {displayMeta}
         </Text>
