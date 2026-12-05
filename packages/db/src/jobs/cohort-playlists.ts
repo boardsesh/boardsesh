@@ -136,8 +136,10 @@ export const COHORTS: readonly Cohort[] = [
   moonboard(MOONBOARD_LAYOUTS['mini-moonboard-2025'].id, 40),
   // Grasshopper 2020: the GrandMaster with Tweeners at 40° and at 30° (its
   // best-climbed angle), and the Master at 40°, whose Fresh list is too thin.
+  // Fresh has no stats bounds, so it ignores the angle: a 30° Fresh list would
+  // hold the same 50 climbs in the same order as the 40° one. One per setup.
   { boardType: 'grasshopper', layoutId: 1, sizeId: 4, angle: 40, variants: ALL_VARIANTS },
-  { boardType: 'grasshopper', layoutId: 1, sizeId: 4, angle: 30, variants: ALL_VARIANTS },
+  { boardType: 'grasshopper', layoutId: 1, sizeId: 4, angle: 30, variants: NO_FRESH },
   { boardType: 'grasshopper', layoutId: 1, sizeId: 2, angle: 40, variants: NO_FRESH },
   // Decoy Dungeon Trainer, both sizes climbers own.
   { boardType: 'decoy', layoutId: 2, sizeId: 1, angle: 40, variants: ALL_VARIANTS },
@@ -186,10 +188,25 @@ function cohortLayoutName(cohort: Cohort): string {
 }
 
 /**
- * "Crowd Favorites · Kilter Board Homewall 10x12 @ 40°". The size is left out
- * when the layout comes in one size (MoonBoard, Touchstone), where it only adds
- * a word like "Standard".
+ * The size's name, or null when the layout comes in one size (MoonBoard,
+ * Touchstone), where it only adds a word like "Standard". When two sizes of the
+ * layout share a name (Grasshopper 2020 has a "Master" with and without
+ * Tweeners), every size of that layout also carries its description, so
+ * "Master 8 x 12" never reads as the Tweeners board.
  */
+function cohortSizeName(cohort: Cohort): string | null {
+  const sizes = getSizesForLayoutId(cohort.boardType, cohort.layoutId);
+  if (sizes.length <= 1) return null;
+  const size = getProductSize(cohort.boardType, cohort.sizeId);
+  if (!size) return `size ${cohort.sizeId}`;
+  // Kilter and Tension names are published and pinned by the tests; Kilter
+  // Homewall repeats its size names too, but its names already say which board.
+  if (cohort.boardType === 'kilter' || cohort.boardType === 'tension') return size.name;
+  const sharedNames = new Set(sizes.map((entry) => entry.name)).size < sizes.length;
+  return sharedNames && size.description ? `${size.name} ${size.description}` : size.name;
+}
+
+/** "Crowd Favorites · Kilter Board Homewall 10x12 @ 40°". */
 export function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
   const layoutName = cohortLayoutName(cohort);
   // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
@@ -197,9 +214,6 @@ export function cohortPlaylistName(variantLabel: string, cohort: Cohort): string
   const base = layoutName.toLowerCase().includes(cohort.boardType)
     ? layoutName
     : `${boardTypeLabel(cohort.boardType)} ${layoutName}`.trim();
-  const singleSize = getSizesForLayoutId(cohort.boardType, cohort.layoutId).length <= 1;
-  const sizeName = singleSize
-    ? null
-    : (getProductSize(cohort.boardType, cohort.sizeId)?.name ?? `size ${cohort.sizeId}`);
+  const sizeName = cohortSizeName(cohort);
   return `${variantLabel} · ${sizeName ? `${base} ${sizeName}` : base} @ ${cohort.angle}°`;
 }

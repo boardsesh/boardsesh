@@ -181,7 +181,7 @@ describe('Boardsesh-made cohort playlists only hold climbs that fit the cohort',
     expect(master?.playlist).toMatchObject({
       boardType: 'grasshopper',
       layoutId: 1,
-      name: 'Crowd Favorites · Grasshopper 2020 Master @ 40°',
+      name: 'Crowd Favorites · Grasshopper 2020 Master 8 x 12 @ 40°',
     });
     expect(master?.climbs).toEqual([{ climbUuid: climb('hopper-fits-master'), angle: 40 }]);
 

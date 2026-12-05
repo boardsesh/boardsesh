@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import {
-  ANGLES,
-  getHoldSetsForLayout,
-  getLayoutById,
-  MOONBOARD_ANGLES,
-  MOONBOARD_SIZE,
-  type MoonBoardLayoutKey,
-} from '@boardsesh/board-config';
+import { ANGLES, getLayoutById, MOONBOARD_ANGLES, MOONBOARD_CELL_SETS, MOONBOARD_SIZE } from '@boardsesh/board-config';
 import { getLayout, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
 import { buildRecommendationRefsSql, type RecommendationType } from '../../queries/recommendations';
 import {
@@ -47,11 +40,12 @@ void test('every cohort names a layout, size, hold sets and angle the catalogue 
       assert.ok(layout, `${label}: layout`);
       assert.equal(cohort.sizeId, MOONBOARD_SIZE.id, `${label}: size`);
       assert.ok((MOONBOARD_ANGLES as readonly number[]).includes(cohort.angle), `${label}: graded angle`);
-      assert.deepEqual(
-        setIds,
-        getHoldSetsForLayout(layout[0] as MoonBoardLayoutKey).map((set) => set.id),
-        `${label}: every hold set of the layout`,
-      );
+      // Every set a problem on this layout can require (from the grid cell -> set
+      // map that fills required_set_ids) must be in the cohort, or a problem
+      // using that set would never qualify.
+      const cellSets = new Set(Object.values(MOONBOARD_CELL_SETS[cohort.layoutId] ?? {}));
+      assert.ok(cellSets.size > 0, `${label}: the layout has a cell -> set map`);
+      for (const setId of cellSets) assert.ok(setIds.includes(setId), `${label}: set ${setId} is in the cohort`);
       assert.equal(cohort.setAngleOnly, true, `${label}: MoonBoard problems belong to their set angle`);
       continue;
     }
@@ -66,6 +60,20 @@ void test('every cohort names a layout, size, hold sets and angle the catalogue 
       getSetsForLayoutAndSize(cohort.boardType, cohort.layoutId, cohort.sizeId).map((set) => set.id),
       `${label}: every hold set of the layout at that size`,
     );
+  }
+});
+
+void test('one setup publishes Fresh at one angle at most', () => {
+  // Fresh has no stats bounds, so its climbs do not depend on the angle: two
+  // angles of one setup would publish the same list twice. The original
+  // Kilter Homewall 10x12 rows predate this and keep their 45° Fresh list.
+  const seen = new Set<string>();
+  for (const cohort of COHORTS) {
+    if (!cohort.variants.includes('fresh')) continue;
+    const setup = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}`;
+    if (setup === 'kilter:8:25') continue;
+    assert.ok(!seen.has(setup), `${setup}: Fresh at a second angle`);
+    seen.add(setup);
   }
 });
 
@@ -127,7 +135,12 @@ void test('new boards get readable names without a lone size word', () => {
   assert.equal(name('moonboard', 5, 1, 25, 'Hidden Gems'), 'Hidden Gems · MoonBoard Masters 2019 @ 25°');
   assert.equal(name('moonboard', 7, 1, 40, 'Crowd Favorites'), 'Crowd Favorites · Mini MoonBoard 2025 @ 40°');
   assert.equal(name('touchstone', 1, 1, 35, 'Hidden Gems'), 'Hidden Gems · Touchstone Winter 2020 @ 35°');
-  assert.equal(name('grasshopper', 1, 4, 30, 'Fresh'), 'Fresh · Grasshopper 2020 GrandMaster @ 30°');
+  // Grasshopper 2020 has two sizes named "Master": every size there carries its description.
+  assert.equal(
+    name('grasshopper', 1, 4, 30, 'Crowd Favorites'),
+    'Crowd Favorites · Grasshopper 2020 GrandMaster 12 x 12 with Tweeners @ 30°',
+  );
+  assert.equal(name('grasshopper', 1, 2, 40, 'Hidden Gems'), 'Hidden Gems · Grasshopper 2020 Master 8 x 12 @ 40°');
   assert.equal(name('decoy', 2, 2, 40, 'Crowd Favorites'), 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°');
   assert.equal(name('soill', 1, 2, 30, 'Crowd Favorites'), 'Crowd Favorites · So iLL Summer 2024 12 x 12 @ 30°');
 });
