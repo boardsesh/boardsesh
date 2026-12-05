@@ -73,6 +73,7 @@ import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
 import { getDownloadRequests, transitionDownload, setDownloadLifecycleOwner } from '../offline/download-lifecycle';
 import { clearSprayWallArchives, clearOwnedSprayWallPins } from '../settings';
+import { clearRecentPlaylistSearches } from '../lib/discover/playlist-search';
 import { getOutboxSummary, setSigningOut } from '@boardsesh/offline-sync';
 import { drainMutationQueue, reportScopeDownloadAbandonedOnSignOut } from '../offline/offline-sync-adapter';
 import { reportAbandonedDownloadsOnSignOut } from '../offline/abandoned-download-terminals';
@@ -287,6 +288,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // shown to a viewer who may see the replacement.
       clearSprayWallArchives();
       clearDownloadRequestAttribution();
+      // Discover's recent playlist searches (#8387) can be climbers' names; a
+      // shared phone never shows the next climber what the last one looked up.
+      clearRecentPlaylistSearches();
       return Promise.allSettled([
         clearUserDataExportDownloads(exportCredentialGeneration),
         clearStoredSessionId(owner),
