@@ -36,6 +36,7 @@ import { usePlaylistGradeBand } from '../../../src/hooks/use-playlist-grade-band
 import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
 import { useUserReadRefresh } from '../../../src/hooks/use-user-read-refresh';
+import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
 import { useConnectivity } from '../../../src/lib/connectivity/use-connectivity';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { useProfile, useSetterStats } from '../../../src/lib/graphql/hooks';
@@ -454,8 +455,10 @@ export default function DiscoverLibrary() {
           description: values.description,
           color: values.color,
           icon: values.icon,
-          ...(values.privacy ? { privacy: values.privacy, isPublic: values.isPublic } : {}),
+          // CreatePlaylistInput has no isPublic; the audience is the whole answer.
+          ...(values.privacy ? { privacy: values.privacy } : {}),
         });
+        if (created.isPublic) trackPlaylistMadePublic('create', created.boardType);
         setCreateVisible(false);
         showToast(t('bottomTabBar.createdPlaylistToast', { name: created.name }), 'success');
         // refetchUser() only refreshes useUserPlaylists' own useState store
@@ -783,6 +786,7 @@ export default function DiscoverLibrary() {
         <PlaylistFormSheet
           mode="create"
           visible={createVisible}
+          createBoard={createBoard}
           submitting={creating}
           submitError={createError}
           onSubmit={handleCreateSubmit}

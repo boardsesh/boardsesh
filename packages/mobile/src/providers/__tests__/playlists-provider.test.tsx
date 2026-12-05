@@ -132,7 +132,7 @@ describe('PlaylistsProvider', () => {
     );
     const { result } = renderHook(() => usePlaylistsContext(), { wrapper });
     await result.current.createPlaylist('Projects');
-    expect(createPlaylist).toHaveBeenCalledWith('Projects', undefined, undefined, undefined, undefined);
+    expect(createPlaylist).toHaveBeenCalledWith('Projects', undefined, undefined, undefined, undefined, undefined);
     expect(trackMock).toHaveBeenCalledTimes(1);
     expect(trackMock).toHaveBeenCalledWith('Create Playlist', {
       playlistId: 'p-new',
@@ -150,7 +150,37 @@ describe('PlaylistsProvider', () => {
     );
     const { result } = renderHook(() => usePlaylistsContext(), { wrapper });
     await result.current.createPlaylist('Projects', 'Moon projects', '#ff00ff', 'star', boardContext);
-    expect(createPlaylist).toHaveBeenCalledWith('Projects', 'Moon projects', '#ff00ff', 'star', boardContext);
+    expect(createPlaylist).toHaveBeenCalledWith(
+      'Projects',
+      'Moon projects',
+      '#ff00ff',
+      'star',
+      boardContext,
+      undefined,
+    );
+  });
+
+  it('forwards the chosen audience and tracks Playlist Made Public when the server says public', async () => {
+    const createPlaylist = vi.fn(async (name: string) => ({ ...mkPlaylist('p-public', name), isPublic: true }));
+    const boardContext = { boardType: 'kilter' as const, layoutId: 1 };
+    const privacy = { audience: 'public' as const, privacyRevision: 2 };
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <PlaylistsProvider createPlaylist={createPlaylist}>{children}</PlaylistsProvider>
+    );
+    const { result } = renderHook(() => usePlaylistsContext(), { wrapper });
+    await result.current.createPlaylist('Projects', undefined, undefined, undefined, boardContext, privacy);
+    expect(createPlaylist).toHaveBeenCalledWith('Projects', undefined, undefined, undefined, boardContext, privacy);
+    expect(trackMock).toHaveBeenCalledWith('Playlist Made Public', { source: 'create', boardType: 'kilter' });
+  });
+
+  it('does not track Playlist Made Public for a private playlist', async () => {
+    const createPlaylist = vi.fn(async (name: string) => mkPlaylist('p-private', name));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <PlaylistsProvider createPlaylist={createPlaylist}>{children}</PlaylistsProvider>
+    );
+    const { result } = renderHook(() => usePlaylistsContext(), { wrapper });
+    await result.current.createPlaylist('Projects');
+    expect(trackMock).not.toHaveBeenCalledWith('Playlist Made Public', expect.anything());
   });
 
   // #4014: the data hook used to pass a freshly built empty Map on every render,

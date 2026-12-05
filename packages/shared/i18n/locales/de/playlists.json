@@ -322,6 +322,15 @@
       "description": "Beschreibung",
       "descriptionPlaceholder": "Optionale Beschreibung ...",
       "color": "Farbe"
+    },
+    "audience": {
+      "public": "Öffentlich · Wer am {{board}} klettert, kann sie finden.",
+      "publicThisBoard": "Öffentlich · Wer an diesem Board klettert, kann sie finden.",
+      "publicSpraywall": "Öffentlich · Wer an dieser Spraywall klettert, kann sie finden.",
+      "followers": "Bestätigte Follower · Nur Leute, die du bestätigst, sehen sie.",
+      "onlyMe": "Nur ich · Niemand sonst sieht sie.",
+      "change": "Ändern",
+      "changeA11y": "Ändern, wer diese Playlist sehen kann"
     }
   },
   "bottomTabBar": {

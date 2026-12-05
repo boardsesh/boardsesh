@@ -2,14 +2,16 @@ import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from '../AccessibleBottomSheetTextInput';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import { PressableSurface } from '../PressableSurface';
-import { usePublicationAudience } from '../privacy/use-publication-audience';
-import { PublicationAudiencePicker } from '../privacy/PublicationAudiencePicker';
 import { ContentAudienceControl } from '../privacy/ContentAudienceControl';
+import { isMadePublic, trackPlaylistMadePublic } from '../../lib/analytics-playlist';
+import { usePlaylistCreateAudience } from './use-playlist-create-audience';
+import { PlaylistAudienceCaption, type PlaylistAudienceBoard } from './PlaylistAudienceCaption';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import type { Playlist } from '@boardsesh/graphql/operations/playlists';
+import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import { ModalSheet } from '../ModalSheet';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
@@ -41,6 +43,8 @@ type PlaylistFormSheetProps = {
   submitting?: boolean;
   /** Seed values for edit mode. */
   playlist?: Playlist | null;
+  /** The board a created playlist belongs to; names it in the audience line. */
+  createBoard?: PlaylistAudienceBoard | null;
   /**
    * Inline submit failure from the parent's mutation (e.g. create/update
    * rejected). Surfaced in this sheet's error slot — never via the root toast,
@@ -55,15 +59,18 @@ type PlaylistFormSheetProps = {
 /**
  * One sheet powering both create and edit (web ships two near-identical
  * drawers — `CreatePlaylistDrawer` / `PlaylistEditDrawer`). Fields mirror web:
- * name (required, ≤100), description (≤500), colour swatch; edit also exposes
- * an icon picker + a public/private toggle. Validation + reset-on-open mirror
- * web; the parent owns the mutation, toasts, and cache refresh.
+ * name (required, ≤100), description (≤500), colour swatch, icon. Create shows
+ * who can see the playlist under its name (the account's default, with Change);
+ * edit shows the saved audience, or the public/private switch while the privacy
+ * controls are off. Validation + reset-on-open mirror web; the parent owns the
+ * mutation, toasts, and cache refresh.
  */
 export function PlaylistFormSheet({
   mode,
   visible,
   submitting,
   playlist,
+  createBoard,
   submitError,
   onSubmit,
   onClose,
@@ -72,7 +79,9 @@ export function PlaylistFormSheet({
   const { t } = useTranslation('playlists');
   const { systemColors, brandColors } = useTheme();
   const isEdit = mode === 'edit';
-  const privacy = usePublicationAudience(playlist?.uuid ?? 'new-playlist', visible);
+  // Create: the same audience (and default) as Add to playlist → New playlist.
+  // Edit keeps its own controls below; `enabled` picks between them.
+  const audience = usePlaylistCreateAudience(playlist?.uuid ?? 'new-playlist', visible && !isEdit);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -142,27 +151,22 @@ export function PlaylistFormSheet({
     }
     setError(null);
     const { isPublic: legacyVisibility, ...formFields } = result.values;
-    onSubmit({
-      ...formFields,
-      ...(!privacy.enabled ? { isPublic: legacyVisibility } : {}),
-      ...(privacy.publication && !isEdit
-        ? { privacy: privacy.publication, isPublic: privacy.audience === 'public' }
-        : {}),
-    });
-  }, [
-    mode,
-    name,
-    description,
-    color,
-    icon,
-    isPublic,
-    onSubmit,
-    t,
-    privacy.publication,
-    privacy.audience,
-    privacy.enabled,
-    isEdit,
-  ]);
+    if (isEdit) {
+      // With the privacy controls on, the audience is saved by its own control
+      // as soon as it changes; the legacy switch rides on the save.
+      onSubmit({ ...formFields, ...(!audience.enabled ? { isPublic: legacyVisibility } : {}) });
+      return;
+    }
+    onSubmit({ ...formFields, ...(audience.publication ? { privacy: audience.publication } : {}) });
+  }, [mode, name, description, color, icon, isPublic, onSubmit, t, audience.publication, audience.enabled, isEdit]);
+
+  const playlistBoardType = playlist?.boardType;
+  const handleAudienceSaved = useCallback(
+    (next: PrivacyAudience, previous: PrivacyAudience) => {
+      if (isMadePublic(next, previous)) trackPlaylistMadePublic('edit', playlistBoardType);
+    },
+    [playlistBoardType],
+  );
 
   // Local validation takes precedence over a parent submit failure: a fresh
   // validation message (e.g. empty name) is the more actionable feedback, and
@@ -213,10 +217,8 @@ export function PlaylistFormSheet({
       header={header}
     >
       {isEdit && playlist ? (
-        <ContentAudienceControl entityType="playlist" entityId={playlist.uuid} />
-      ) : (
-        <PublicationAudiencePicker privacy={privacy} disabled={submitting} />
-      )}
+        <ContentAudienceControl entityType="playlist" entityId={playlist.uuid} onAudienceSaved={handleAudienceSaved} />
+      ) : null}
       <View style={styles.body}>
         <View style={styles.header}>
           <PlaylistPreviewSquare color={color} icon={icon} size={56} />
@@ -233,10 +235,12 @@ export function PlaylistFormSheet({
           }}
           placeholder={t('create.fields.namePlaceholder')}
           placeholderTextColor={systemColors.tertiaryLabel}
+          accessibilityLabel={isEdit ? t('edit.fields.name') : t('create.fields.name')}
           maxLength={NAME_MAX}
           style={inputStyle}
           returnKeyType="done"
         />
+        {isEdit ? null : <PlaylistAudienceCaption audience={audience} board={createBoard} disabled={submitting} />}
 
         <Text emphasized variant="footnote" style={styles.label}>
           {isEdit ? t('edit.fields.description') : t('create.fields.description')}
@@ -353,7 +357,7 @@ export function PlaylistFormSheet({
           })}
         </View>
 
-        {isEdit && !privacy.enabled ? (
+        {isEdit && !audience.enabled ? (
           <View style={styles.switchWrap}>
             <SwitchRow
               label={t('edit.fields.visibility')}

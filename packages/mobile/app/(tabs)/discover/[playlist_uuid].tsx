@@ -82,6 +82,7 @@ import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
 import { hapticSelection } from '../../../src/lib/haptics';
 import { track } from '../../../src/lib/analytics';
+import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
 import { WEB_BASE_URL } from '../../../src/lib/env';
 import { useNativeGlass } from '../../../src/hooks/use-native-glass';
 import { iosSystemColors } from '../../../src/theme/ios-colors';
@@ -716,6 +717,9 @@ export default function PlaylistDetail() {
           icon: values.icon,
           isPublic: values.isPublic,
         });
+        // The legacy switch (privacy controls off); with them on, the audience
+        // control in the sheet saves and reports the change itself.
+        if (updated.isPublic && !playlist.isPublic) trackPlaylistMadePublic('edit', updated.boardType);
         queryClient.setQueryData(['playlist', playlistUuid], updated);
         // Also patch the Add-to-Playlist picker's react-query list (the shelves
         // refetch on focus, but this cache wouldn't until its staleTime lapses).
