@@ -220,6 +220,31 @@ vi.mock('../../ListRow', () => ({
     createElement('button', { onClick: onPress, 'aria-label': title, 'data-hint': accessibilityHint }, title, trailing),
 }));
 
+// The audience hook and its caption have their own tests; here they stand in for
+// "the account's default audience", which the create must send.
+const createAudience = vi.hoisted(() => ({
+  publication: { audience: 'public', privacyRevision: 7 } as
+    | { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number }
+    | undefined,
+}));
+vi.mock('../use-playlist-create-audience', () => ({
+  usePlaylistCreateAudience: () => ({
+    loading: false,
+    canChange: true,
+    audience: createAudience.publication?.audience ?? 'only_me',
+    options: ['public', 'followers', 'only_me'],
+    chooseAudience: vi.fn(),
+    confirmPublic: false,
+    revisionChanged: false,
+    publication: createAudience.publication,
+    enabled: true,
+  }),
+}));
+vi.mock('../PlaylistAudienceCaption', () => ({
+  PlaylistAudienceCaption: ({ board }: { board: { boardType: string; layoutId: number } }) =>
+    createElement('span', { 'data-testid': 'audience-caption' }, `${board.boardType}-${board.layoutId}`),
+}));
+
 import { InlinePlaylistPicker } from '../InlinePlaylistPicker';
 
 const climb = { uuid: 'climb-1', name: 'Big Move', frames: '' } as Climb;
@@ -294,6 +319,7 @@ describe('InlinePlaylistPicker', () => {
     membershipStore.setMembershipForClimb.mockReset();
     showToast.mockReset();
     reportHandledError.mockReset();
+    createAudience.publication = { audience: 'public', privacyRevision: 7 };
   });
 
   it('shows the sign-in blurb and no create button when signed out', () => {
@@ -586,14 +612,37 @@ describe('InlinePlaylistPicker', () => {
     fireEvent.click(getByLabelText('actions.playlist.create.submit'));
 
     await waitFor(() => {
-      expect(playlistContext.createPlaylist).toHaveBeenCalledWith('Projects', undefined, undefined, undefined, {
-        boardType: 'kilter',
-        layoutId: 1,
-      });
+      expect(playlistContext.createPlaylist).toHaveBeenCalledWith(
+        'Projects',
+        undefined,
+        undefined,
+        undefined,
+        { boardType: 'kilter', layoutId: 1 },
+        { audience: 'public', privacyRevision: 7 },
+      );
     });
     await waitFor(() => {
       expect(playlistContext.addToPlaylist).toHaveBeenCalledWith('p-new', 'climb-1', 40);
     });
+  });
+
+  it('shows who can find the new playlist under its name, for this board', () => {
+    const { getByLabelText, getByTestId } = renderPicker();
+    fireEvent.click(getByLabelText('actions.playlist.popover.createNew'));
+    expect(getByTestId('audience-caption').textContent).toBe('kilter-1');
+  });
+
+  it('creates private only when the climber chose it (no audience sent)', async () => {
+    createAudience.publication = undefined;
+    playlistContext.createPlaylist.mockResolvedValueOnce(makePlaylist('p-new', 'Projects'));
+    const { getByLabelText } = renderPicker();
+
+    fireEvent.click(getByLabelText('actions.playlist.popover.createNew'));
+    fireEvent.change(getByLabelText('name-input'), { target: { value: 'Projects' } });
+    fireEvent.click(getByLabelText('actions.playlist.create.submit'));
+
+    await waitFor(() => expect(playlistContext.createPlaylist).toHaveBeenCalled());
+    expect(playlistContext.createPlaylist.mock.calls[0][5]).toBeUndefined();
   });
 
   it('keeps the created playlist and reports an add error (not a create error) when the follow-up add fails', async () => {

@@ -319,6 +319,15 @@
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Pública · quienes escalan en {{board}} pueden encontrarla.",
+      "publicThisBoard": "Pública · quienes escalan en este plafón pueden encontrarla.",
+      "publicSpraywall": "Pública · quienes escalan en este Spraywall pueden encontrarla.",
+      "followers": "Seguidores aprobados · solo las personas que apruebes pueden verla.",
+      "onlyMe": "Solo yo · nadie más puede verla.",
+      "change": "Cambiar",
+      "changeA11y": "Cambiar quién puede ver esta playlist"
     }
   },
   "bottomTabBar": {
