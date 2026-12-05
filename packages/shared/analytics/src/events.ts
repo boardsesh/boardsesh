@@ -298,15 +298,28 @@ export const SHARED_EVENTS = {
   ClimbShared: 'Climb Shared',
   // Tapped Share on a playlist or setter page. Web sends the same two names with
   // `method` native/clipboard; mobile sends `method: 'share'`, an intent. Props:
-  // { playlistUuid, method } and { username, method }.
+  // { playlistUuid, method } and { username, method }. Mobile's playlist share
+  // also sends `madePublic: boolean` (#8387): true when the owner shared a
+  // private playlist through "Make public and share", so the share sheet opened
+  // right after it went public.
   PlaylistShared: 'Playlist Shared',
   // A climber's playlist became public (epic #8387). Props: { source: 'create' |
-  // 'edit', boardType }. `create` fires when the server returns a new playlist as
-  // public; `edit` when the owner moves an existing one from another audience to
-  // Public. Mobile only for now. `Create Playlist` fires only from Add to
-  // playlist → New playlist, not from the Discover create sheet, so do not
-  // divide one by the other.
+  // 'edit' | 'share' | 'nudge', boardType }. `create` fires when the server
+  // returns a new playlist as public; `edit` when the owner moves an existing one
+  // from another audience to Public; `share` when Share on a private playlist
+  // made it public before the share sheet opened; `nudge` from the one-time
+  // "Share it?" card on the owner's private playlist. Mobile only for now.
+  // `Create Playlist` fires only from Add to playlist → New playlist, not from
+  // the Discover create sheet, so do not divide one by the other.
   PlaylistMadePublic: 'Playlist Made Public',
+  // The one-time "Share it?" card on the owner's own private playlist with 8 or
+  // more climbs (#8387). Shown once per playlist; after two Not now across
+  // playlists it stops for that account. Mobile only. Props: { boardType,
+  // climbCount }. `Playlist Made Public` with source 'nudge' is its yes.
+  PlaylistPublishNudgeShown: 'Playlist Publish Nudge Shown',
+  // Not now on that card. Props: { boardType, notNowCount } (the count after
+  // this tap: 2 means the card will not show again for this account).
+  PlaylistPublishNudgeDismissed: 'Playlist Publish Nudge Dismissed',
   SetterShared: 'Setter Shared',
   // A climber sent a community report on a climb. Props: { kind: 'hide' |
   // 'grade', boardType, status: 'created' | 'added' | 'already_reported' }.

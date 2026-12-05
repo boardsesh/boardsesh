@@ -2,7 +2,7 @@ import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import { track } from './analytics';
 
-export type PlaylistMadePublicSource = 'create' | 'edit';
+export type PlaylistMadePublicSource = 'create' | 'edit' | 'share' | 'nudge';
 
 /** `Playlist Made Public`: one event per playlist that becomes public. */
 export function trackPlaylistMadePublic(source: PlaylistMadePublicSource, boardType: string | null | undefined): void {

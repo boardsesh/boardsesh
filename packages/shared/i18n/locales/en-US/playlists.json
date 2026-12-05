@@ -383,5 +383,23 @@
       "empty": "No public playlists yet",
       "loadFailed": "Couldn't load these playlists. Try again."
     }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Make it public to share the link",
+      "confirm": "Make public and share",
+      "cancel": "Cancel",
+      "privateAccount": "Your account is private. This playlist and your name will be public to anyone with the link.",
+      "failed": "Couldn't make it public. Try again."
+    },
+    "nudge": {
+      "title": "Share {{name}} with climbers on your board?",
+      "body": "It shows in Discover. Turn it off any time.",
+      "makePublic": "Make public",
+      "notNow": "Not now",
+      "confirmTitle": "Make this playlist public?"
+    }
   }
 }

@@ -40,6 +40,8 @@ import {
   PlaylistSaveButton,
   PlaylistCreatorRow,
   PlaylistMoreByShelf,
+  PlaylistShareButton,
+  PlaylistPublishNudgeCard,
   type PlaylistFormValues,
   type PlaylistDetailEmptyState,
   type PlaylistFilterStatus,
@@ -68,8 +70,6 @@ import {
 } from '../../../src/lib/playlists/playlist-view';
 import { listAddToQueueCount } from '../../../src/lib/playlists/list-add-to-queue-count';
 import { CommentSheet } from '../../../src/components/you/CommentSheet';
-import { ShareIconButton } from '../../../src/components/ShareIconButton';
-import { buildPlaylistOgImageUrl } from '../../../src/lib/share-prewarm';
 import { offlineAwareRequest } from '../../../src/lib/graphql/offline-request';
 import { OfflineState } from '../../../src/components/OfflineState';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
@@ -83,7 +83,6 @@ import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
 import { track } from '../../../src/lib/analytics';
 import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
-import { WEB_BASE_URL } from '../../../src/lib/env';
 import { useNativeGlass } from '../../../src/hooks/use-native-glass';
 import { useStoredUserId } from '../../../src/hooks/use-current-user-id';
 import { sendPlaylistSave } from '../../../src/lib/playlists/send-playlist-save';
@@ -895,17 +894,14 @@ export default function PlaylistDetail() {
     [unfilteredCount, totalCount, settledFitsBoard, hasNextPage, renderBoard, visibleAllClimbs],
   );
 
-  const trackPlaylistShared = useCallback(() => {
-    track(SHARED_EVENTS.PlaylistShared, { playlistUuid, method: 'share' });
-  }, [playlistUuid]);
-
   // Header controls over the hero. Owners get a pin · edit · delete toolbar that
   // collapses to a single overflow ⋯ menu on scroll (and always on Material,
   // which asks for the collapsed form): an owner does not "save" their own
   // playlist, it is already theirs; the pin still decides whether it sits in
   // their Saved grid. Everyone else gets a labelled Save next to Play (#8387;
   // Follow is gone from this screen, though older apps still send it). A public
-  // playlist adds Share for everyone, signed in or not. Edit mode replaces
+  // playlist adds Share for everyone, signed in or not; the owner also gets it
+  // on a private one, where it asks to make it public first. Edit mode replaces
   // everything with Done.
   const renderActions = useCallback(
     (collapsed: boolean) => {
@@ -918,20 +914,16 @@ export default function PlaylistDetail() {
       if (pendingEdit) {
         return <PlaylistEditDoneButton onPress={cancelPendingEdit} collapsed={collapsed} />;
       }
-      // A private playlist has no link that opens for anyone else.
-      const shareButton = playlist.isPublic ? (
-        <ShareIconButton
-          url={`${WEB_BASE_URL}/playlists/${encodeURIComponent(playlistUuid)}`}
-          message={t('detail.shareText')}
-          accessibilityLabel={t('detail.share')}
-          copiedMessage={t('detail.shareSuccess')}
-          errorMessage={t('detail.shareError')}
-          onShare={trackPlaylistShared}
-          prewarmOgImageUrl={buildPlaylistOgImageUrl(playlistUuid)}
-          // Beside the owner toolbar's white glyphs on the clear glass over the hero.
-          iconColor={isOwner && !collapsed && nativeGlass ? iosSystemColors.white : undefined}
-        />
-      ) : null;
+      // Someone else's private playlist has no link that opens for anyone.
+      const shareButton =
+        playlist.isPublic || isOwner ? (
+          <PlaylistShareButton
+            playlist={playlist}
+            isOwner={isOwner}
+            // Beside the owner toolbar's white glyphs on the clear glass over the hero.
+            iconColor={isOwner && !collapsed && nativeGlass ? iosSystemColors.white : undefined}
+          />
+        ) : null;
       if (isOwner) {
         if (collapsed) {
           return (
@@ -993,9 +985,6 @@ export default function PlaylistDetail() {
       goToClimbs,
       openEditDetails,
       nativeGlass,
-      playlistUuid,
-      trackPlaylistShared,
-      t,
     ],
   );
 
@@ -1024,6 +1013,20 @@ export default function PlaylistDetail() {
       savedLabel: playlist?.isPublic && saveCount > 0 ? t('save.savedCount', { count: saveCount }) : undefined,
     }),
     [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t],
+  );
+
+  // "Share it?" once, at the top of the owner's own private playlist (#8387).
+  const noticeSlot = useMemo(
+    () =>
+      isOwner ? (
+        <PlaylistPublishNudgeCard
+          playlist={playlist}
+          isOwner={isOwner}
+          userId={viewerId}
+          hidden={editMode || pendingEdit}
+        />
+      ) : null,
+    [isOwner, playlist, viewerId, editMode, pendingEdit],
   );
 
   // "by Sam ›" and "More by Sam" for someone else's playlist (#8387).
@@ -1149,6 +1152,7 @@ export default function PlaylistDetail() {
         filterAction={filterAction}
         scrollResetKey={settledView.key}
         creatorSlot={creatorSlot}
+        noticeSlot={noticeSlot}
         footerSlot={footerSlot}
         headerSlot={
           discussionEntityId && !editMode ? (
