@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T20:19:23.778Z",
+  "generatedAt": "2026-12-06T21:03:13.555Z",
   "entries": [
     {
       "prNumber": 8396,
@@ -11012,6 +11012,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T20:04:03Z",
+      "sha": "9810081e9e81bb4a803e1e4c3e022b3f8ab75162",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "7df4023a078935aae7637f8032466ff6ca7d950d"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-06T02:46:18Z",
