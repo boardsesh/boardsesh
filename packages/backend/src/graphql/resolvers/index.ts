@@ -39,7 +39,7 @@ import { climbFieldResolvers } from './climbs/field-resolvers';
 import { favoriteQueries } from './favorites/queries';
 import { favoriteClimbsQuery } from './favorites/favorite-climbs-query';
 import { favoriteMutations } from './favorites/mutations';
-import { playlistFieldResolvers, playlistQueries } from './playlists/queries';
+import { discoverablePlaylistFieldResolvers, playlistFieldResolvers, playlistQueries } from './playlists/queries';
 import { playlistMutations } from './playlists/mutations';
 import { sessionQueries } from './sessions/queries';
 import { partnerSessionHistoryQueries } from './sessions/partner-session-history';
@@ -299,6 +299,7 @@ export const resolvers = {
   PublicUserProfile: privacyProfileFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
+  DiscoverablePlaylist: discoverablePlaylistFieldResolvers,
   PrivacySettings: privacySettingsFields,
 
   // Field-level resolvers

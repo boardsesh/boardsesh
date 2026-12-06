@@ -14,6 +14,7 @@ import {
   ReorderPlaylistClimbInputSchema,
   FollowPlaylistInputSchema,
   PinPlaylistInputSchema,
+  SavePlaylistInputSchema,
   BOARD_ANGLE_VALIDATION_MESSAGE,
   isBoardAngleSupported,
 } from '../../../validation/schemas';
@@ -901,6 +902,70 @@ export const playlistMutations = {
           eq(dbSchema.playlistFollows.playlistUuid, validatedInput.playlistUuid),
         ),
       );
+
+    return true;
+  },
+
+  /**
+   * Save a playlist. One Save replaces Follow and Pin (#8387): it writes the
+   * pin, which every saved list and saveCount read. Same access rule as a pin:
+   * your own playlists and any you can read. Idempotent.
+   */
+  savePlaylist: async (
+    _: unknown,
+    { input }: { input: { playlistUuid: string } },
+    ctx: ConnectionContext,
+  ): Promise<boolean> => {
+    requireAuthenticated(ctx);
+    const validatedInput = validateInput(SavePlaylistInputSchema, input, 'input');
+    const userId = ctx.userId!;
+
+    const playlistId = await verifyPlaylistAccess(validatedInput.playlistUuid, userId);
+
+    await db.insert(dbSchema.userPlaylistPins).values({ userId, playlistId }).onConflictDoNothing();
+
+    return true;
+  },
+
+  /**
+   * Unsave a playlist: drop the pin AND any follow an older app wrote, in one
+   * transaction, so the playlist leaves every saved list and the climber stops
+   * counting in saveCount at once. No access check, like unpin: a climber can
+   * always let go of a playlist that has since gone private. Idempotent.
+   */
+  unsavePlaylist: async (
+    _: unknown,
+    { input }: { input: { playlistUuid: string } },
+    ctx: ConnectionContext,
+  ): Promise<boolean> => {
+    requireAuthenticated(ctx);
+    const validatedInput = validateInput(SavePlaylistInputSchema, input, 'input');
+    const userId = ctx.userId!;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(dbSchema.userPlaylistPins)
+        .where(
+          and(
+            eq(dbSchema.userPlaylistPins.userId, userId),
+            inArray(
+              dbSchema.userPlaylistPins.playlistId,
+              tx
+                .select({ id: dbSchema.playlists.id })
+                .from(dbSchema.playlists)
+                .where(eq(dbSchema.playlists.uuid, validatedInput.playlistUuid)),
+            ),
+          ),
+        );
+      await tx
+        .delete(dbSchema.playlistFollows)
+        .where(
+          and(
+            eq(dbSchema.playlistFollows.followerId, userId),
+            eq(dbSchema.playlistFollows.playlistUuid, validatedInput.playlistUuid),
+          ),
+        );
+    });
 
     return true;
   },

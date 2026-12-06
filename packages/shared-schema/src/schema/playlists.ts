@@ -43,6 +43,28 @@ export const playlistsTypeDefs = /* GraphQL */ `
     isPinnedByMe: Boolean!
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
     gradeSummary: PlaylistGradeSummary
+    "Who made it: the owner's public name and picture. Null only for a playlist with no owner."
+    creator: PlaylistCreatorSummary
+    """
+    "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
+    a follow from an older app counts too, and a climber who did both counts once.
+    """
+    saveCount: Int!
+    "Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated."
+    isSavedByMe: Boolean!
+  }
+
+  """
+  A playlist creator's public name and picture, the same two fields their
+  public profile shows. Open their profile with userId.
+  """
+  type PlaylistCreatorSummary {
+    "User ID"
+    userId: ID!
+    "Display name"
+    displayName: String!
+    "Avatar URL"
+    avatarUrl: String
   }
 
   """
@@ -165,9 +187,25 @@ export const playlistsTypeDefs = /* GraphQL */ `
   }
 
   """
+  Which playlists a library list holds. OWNED is the ones you made, SAVED the
+  ones you saved (pinned, or followed from an older app), your own pinned ones
+  included, and ALL both.
+  """
+  enum PlaylistLibrarySource {
+    OWNED
+    SAVED
+    ALL
+  }
+
+  """
   Input for getting all user's playlists across boards.
   """
   input GetAllUserPlaylistsInput {
+    """
+    Which playlists to list. Omitted means OWNED, the list this query always
+    returned. SAVED and ALL are ordered by when you last saved or used each one.
+    """
+    source: PlaylistLibrarySource
     "Optional filter by board type"
     boardType: String
     "Optional filter by layout ID (includes playlists with null layoutId)"
@@ -188,6 +226,36 @@ export const playlistsTypeDefs = /* GraphQL */ `
     totalCount: Int!
     "Whether more are available"
     hasMore: Boolean!
+    """
+    Playlists of the same source that the board filter left out: "4 more saved
+    on other boards". Null when no boardType or layoutId was given. Only counted
+    when selected.
+    """
+    otherBoardsCount: Int
+  }
+
+  """
+  Input for saving or unsaving a playlist.
+  """
+  input SavePlaylistInput {
+    "The playlist UUID"
+    playlistUuid: ID!
+  }
+
+  """
+  Input for a climber's public playlists, for their profile and "More by".
+  """
+  input UserPublicPlaylistsInput {
+    "Whose playlists"
+    userId: ID!
+    "Optional filter by board type. Omit for every board."
+    boardType: String
+    "Sort by: 'recent' (default) or 'popular' (most saved, then size)"
+    sortBy: String
+    "Page number (0-indexed)"
+    page: Int
+    "Page size (max 100)"
+    pageSize: Int
   }
 
   """
@@ -466,6 +534,13 @@ export const playlistsTypeDefs = /* GraphQL */ `
     creatorId: ID!
     "Creator's display name"
     creatorName: String!
+    "Who made it, with their profile picture. Open their profile with creator.userId."
+    creator: PlaylistCreatorSummary!
+    """
+    "Saved by N": climbers other than the owner who saved it (pinned, or followed
+    from an older app). The 'popular' sort orders by this number.
+    """
+    saveCount: Int!
     "Whether this is a system-generated recommendation playlist"
     isGeneratedRecommendation: Boolean!
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
@@ -535,7 +610,7 @@ export const playlistsTypeDefs = /* GraphQL */ `
     from the viewer's follows. Signed out, the result is empty.
     """
     followedOnly: Boolean
-    "Sort by: 'recent' (default) or 'popular' (climbers who pinned or followed it, then size)"
+    "Sort by: 'recent' (default) or 'popular' (saveCount, then size)"
     sortBy: String
     "Page number"
     page: Int

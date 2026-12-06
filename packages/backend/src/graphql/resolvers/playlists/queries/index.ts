@@ -5,6 +5,7 @@ import { playlistSetters } from './playlist-setters';
 import { discoverPlaylists, playlistCreators } from './discover';
 import { searchPlaylists } from './search';
 import { myPinnedPlaylists } from './pinned';
+import { userPublicPlaylists } from './user-public-playlists';
 import { smartPlaylist, mySmartPlaylistCounts } from './smart-playlists';
 
 export const playlistQueries = {
@@ -19,6 +20,7 @@ export const playlistQueries = {
   playlistCreators,
   searchPlaylists,
   myPinnedPlaylists,
+  userPublicPlaylists,
   smartPlaylist,
   mySmartPlaylistCounts,
 };

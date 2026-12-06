@@ -509,6 +509,20 @@ export const mutationsTypeDefs = /* GraphQL */ `
     unfollowPlaylist(input: FollowPlaylistInput!): Boolean!
 
     """
+    Save a playlist to your library. Idempotent. Saving writes a pin, so it
+    shows wherever pinned playlists do; you can save your own playlists and any
+    you can read. The owner sees it as one more in saveCount.
+    """
+    savePlaylist(input: SavePlaylistInput!): Boolean!
+
+    """
+    Unsave a playlist. Idempotent. Removes the pin and any follow an older app
+    left, so the playlist leaves every saved list at once. Works on a playlist
+    you can no longer read.
+    """
+    unsavePlaylist(input: SavePlaylistInput!): Boolean!
+
+    """
     Pin a playlist to the authenticated user's library. Idempotent.
     Pinning is per-user; the same playlist can be pinned by many users.
     Only playlists the user can access (own or public) may be pinned.
