@@ -366,6 +366,15 @@
       "description": "Description",
       "descriptionPlaceholder": "Optional description...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Public · climbers on {{board}} can find it.",
+      "publicThisBoard": "Public · climbers on this board can find it.",
+      "publicSpraywall": "Public · climbers on this Spraywall can find it.",
+      "followers": "Approved followers · only people you approve can see it.",
+      "onlyMe": "Only me · nobody else can see it.",
+      "change": "Change",
+      "changeA11y": "Change who can see this playlist"
     }
   },
   "bottomTabBar": {

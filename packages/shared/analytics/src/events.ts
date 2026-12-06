@@ -306,6 +306,13 @@ export const SHARED_EVENTS = {
   // `method` native/clipboard; mobile sends `method: 'share'`, an intent. Props:
   // { playlistUuid, method } and { username, method }.
   PlaylistShared: 'Playlist Shared',
+  // A climber's playlist became public (epic #8387). Props: { source: 'create' |
+  // 'edit', boardType }. `create` fires when the server returns a new playlist as
+  // public; `edit` when the owner moves an existing one from another audience to
+  // Public. Mobile only for now. `Create Playlist` fires only from Add to
+  // playlist → New playlist, not from the Discover create sheet, so do not
+  // divide one by the other.
+  PlaylistMadePublic: 'Playlist Made Public',
   SetterShared: 'Setter Shared',
   // A climber sent a community report on a climb. Props: { kind: 'hide' |
   // 'grade', boardType, status: 'created' | 'added' | 'already_reported' }.

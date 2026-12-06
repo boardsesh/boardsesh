@@ -23,6 +23,8 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
   reconfirmPublic = false,
   resource = false,
   label,
+  defaultExpanded = false,
+  onExpandedChange,
 }: {
   audience: TAudience;
   onChange: (audience: TAudience) => void;
@@ -32,11 +34,19 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
   reconfirmPublic?: boolean;
   resource?: boolean;
   label?: string;
+  /** Open with the options showing, for a host that reveals the picker on demand. */
+  defaultExpanded?: boolean;
+  /** Told when the options open or close, so that host can fold back up. */
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
   const { t } = useTranslation('settings');
   const { spacing, radii, systemColors, selection } = useTheme();
   const confirm = useConfirm();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpandedState] = useState(defaultExpanded);
+  const setExpanded = (next: boolean) => {
+    setExpandedState(next);
+    onExpandedChange?.(next);
+  };
   const labels: Record<PrivacyResourceAudience, string> = {
     public: t('privacy.audiences.public'),
     followers: t('privacy.audiences.followers'),
