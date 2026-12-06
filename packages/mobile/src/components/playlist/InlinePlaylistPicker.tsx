@@ -39,6 +39,8 @@ import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { PLAYLIST_COLORS, normalizePlaylistColor } from './playlist-colors';
 import { NAME_MAX } from './playlist-form-values';
+import { usePlaylistCreateAudience } from './use-playlist-create-audience';
+import { PlaylistAudienceCaption } from './PlaylistAudienceCaption';
 
 // One-tap emoji shortcuts for the compact inline create form. The full emoji
 // picker (system keyboard + description field) lives on the playlist edit
@@ -324,6 +326,12 @@ export function InlinePlaylistPicker({
   const [icon, setIcon] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  // Who can see the new playlist: the account's default (Public for most), shown
+  // under the name with a Change. A fresh choice per opening of the form.
+  const createAudience = usePlaylistCreateAudience(`inline-playlist:${climb.uuid}`, active && createOpen);
+  const createPublication = createAudience.publication;
+  const createAudienceLoading = createAudience.loading;
+  const createBoard = useMemo(() => ({ boardType: boardName, layoutId }), [boardName, layoutId]);
 
   // Guards the async create flow against cancel/unmount: each submit takes a token;
   // cancelling the form or unmounting the picker bumps it, so an in-flight create's
@@ -370,6 +378,9 @@ export function InlinePlaylistPicker({
   }, [resetCreate]);
 
   const handleSubmitCreate = useCallback(async () => {
+    // The audience line is hidden until the account's settings arrive; creating
+    // before then would make a private playlist the line never named.
+    if (createAudienceLoading) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setCreateError(t('actions.playlist.validation.nameRequired'));
@@ -386,7 +397,14 @@ export function InlinePlaylistPicker({
     // failed" and leave the name in the form, or a retry creates a duplicate.
     let created;
     try {
-      created = await createPlaylist(trimmed, undefined, color, icon, { boardType: boardName, layoutId });
+      created = await createPlaylist(
+        trimmed,
+        undefined,
+        color,
+        icon,
+        { boardType: boardName, layoutId },
+        createPublication,
+      );
     } catch (submitError) {
       // Inline, not a toast — the picker (and its host overlay/sheet) stays up.
       if (isCurrent()) {
@@ -448,6 +466,8 @@ export function InlinePlaylistPicker({
     color,
     icon,
     createPlaylist,
+    createPublication,
+    createAudienceLoading,
     boardName,
     layoutId,
     addToPlaylist,
@@ -555,6 +575,7 @@ export function InlinePlaylistPicker({
                 void handleSubmitCreate();
               }}
             />
+            <PlaylistAudienceCaption audience={createAudience} board={createBoard} disabled={submitting} />
             <View style={styles.swatchRow}>
               {PLAYLIST_COLORS.map((swatch) => {
                 const selected = color === swatch;
@@ -623,7 +644,7 @@ export function InlinePlaylistPicker({
                 }}
                 variant="filled"
                 loading={submitting}
-                disabled={submitting}
+                disabled={submitting || createAudienceLoading}
               />
             </View>
           </View>
