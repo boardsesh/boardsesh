@@ -533,20 +533,22 @@
         "footer": "Les rayons masqués ne se chargent pas. Les changements s'appliquent tout de suite, sur ce téléphone uniquement.",
         "restoreDefaults": "Rétablir par défaut",
         "sections": {
-          "saved": "Enregistrées",
-          "mine": "Mes playlists",
-          "forYou": "Pour toi",
-          "following": "Des grimpeurs que tu suis",
+          "yourPlaylists": "Tes playlists",
+          "pick": "Sélection Boardsesh",
+          "moreFromBoardsesh": "Plus de Boardsesh",
           "popular": "Populaires",
-          "new": "Nouveautés"
+          "setters": "Ouvreurs",
+          "new": "Nouveautés",
+          "following": "Des grimpeurs que tu suis"
         },
         "descriptions": {
-          "saved": "Les playlists que tu as enregistrées sur cette board",
-          "mine": "Les playlists que tu as créées",
-          "forYou": "Tes listes intelligentes et les ouvreurs que tu suis",
-          "following": "Les nouvelles playlists publiques de ton crew",
+          "yourPlaylists": "Enregistrées, créées par toi et tes listes intelligentes, en accès rapide",
+          "pick": "Une liste Boardsesh pour ta board, prête à grimper",
+          "moreFromBoardsesh": "Des listes que Boardsesh refait chaque nuit, et d'autres choisies pour toi",
           "popular": "Les playlists publiques les plus enregistrées",
-          "new": "Les playlists publiques les plus récentes"
+          "setters": "Les ouvreurs de ta board",
+          "new": "Les playlists publiques les plus récentes",
+          "following": "Les nouvelles playlists publiques de ton crew"
         }
       },
       "climbList": {
@@ -1001,6 +1003,7 @@
     "turnOffAll": "Tout éteindre",
     "lightAdjacentHolds": "Allumer la prise du dessus",
     "lightAdjacentHoldsHelp": "Allume une seconde LED, plus tamisée, au-dessus de chaque prise de départ ou de main allumée. Nécessite un contrôleur MoonBoard avec la fonction LED additionnelle.",
+    "spraywallLightAdjacentHoldsHelp": "Allume les LED attribuées au-dessus de chaque prise allumée en blanc à 25 % de luminosité.",
     "disconnect": "Déconnecter la board",
     "quantum": {
       "open": "Ouvrir les couches Quantum",

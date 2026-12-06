@@ -182,3 +182,21 @@ export function offScopeBoardLabel(
   if (layoutId === null) return sameBoardType ? null : discoverBrandLabel(playlist.boardType);
   return getLayoutDisplayName(playlist.boardType, layoutId);
 }
+
+/**
+ * The board a card names once Discover is widened (#8387: the board replaces
+ * the creator): another board's layout, or the climber's own layout by name,
+ * since a widened shelf mixes both. The brand for a playlist with no single
+ * layout on the climber's board type.
+ */
+export function widenedBoardLabel(
+  playlist: DiscoverPlaylistBoard,
+  board: DiscoverScopeBoard | null | undefined,
+): string | null {
+  const offScope = offScopeBoardLabel(playlist, board);
+  if (offScope !== null || !board || board.boardType !== playlist.boardType) return offScope;
+  const layoutId = playlist.primaryLayoutId ?? playlist.layoutId ?? null;
+  return layoutId === null
+    ? discoverBrandLabel(board.boardType)
+    : discoverLayoutLabel(board.boardType, layoutId, board.name);
+}

@@ -102,9 +102,11 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
 }));
 
+const flashListProps = vi.hoisted(() => ({ extraData: undefined as unknown }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,
+    extraData,
     renderItem,
     ListEmptyComponent,
     ListFooterComponent,
@@ -112,13 +114,15 @@ vi.mock('@shopify/flash-list', () => ({
     onEndReached,
   }: {
     data?: PlaylistItem[];
+    extraData?: unknown;
     renderItem: (info: { item: PlaylistItem; index: number }) => ReactNode;
     ListEmptyComponent?: ReactNode;
     ListFooterComponent?: ReactNode;
     refreshControl?: ReactNode;
     onEndReached?: () => void;
-  }) =>
-    createElement(
+  }) => {
+    flashListProps.extraData = extraData;
+    return createElement(
       'div',
       { 'data-list': 'true' },
       refreshControl,
@@ -127,7 +131,8 @@ vi.mock('@shopify/flash-list', () => ({
         : ListEmptyComponent,
       ListFooterComponent,
       createElement('button', { 'aria-label': 'end-reached', onClick: onEndReached }, 'end'),
-    ),
+    );
+  },
 }));
 
 vi.mock('../../../../src/theme/tokens', () => ({
@@ -461,6 +466,19 @@ describe('CommunityPlaylistsScreen filters', () => {
 });
 
 describe('CommunityPlaylistsScreen states', () => {
+  it('redraws the rows when anything they read changes, the active board included', () => {
+    scopeState.width = 'brand';
+    hook.playlists = [
+      { uuid: 'a', name: 'Crimp city', climbCount: 12, creatorName: 'Jess', boardType: 'kilter', layoutId: 1 },
+    ];
+    const view = render(<CommunityPlaylistsScreen />);
+    expect(flashListProps.extraData).toMatchObject({ widened: true, activeBoard: { boardType: 'kilter' } });
+
+    viewer.boardType = 'tension';
+    view.rerender(<CommunityPlaylistsScreen />);
+    expect(flashListProps.extraData).toMatchObject({ widened: true, activeBoard: { boardType: 'tension' } });
+  });
+
   it('shows rows with the creator byline and the result count', () => {
     hook.playlists = [{ uuid: 'a', name: 'Crimp city', climbCount: 12, creatorName: 'Jess' }];
     hook.totalCount = 1;

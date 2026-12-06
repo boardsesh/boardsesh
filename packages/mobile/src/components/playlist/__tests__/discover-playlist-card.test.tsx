@@ -3,147 +3,114 @@ import { createElement } from 'react';
 import { render, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlaylistCardProps } from '../PlaylistCard';
+import type { PlaylistQuickTileProps } from '../DiscoverQuickGrid';
 
 const cardRender = vi.hoisted(() => vi.fn());
+const tileRender = vi.hoisted(() => vi.fn());
 vi.mock('../PlaylistCard', () => ({
   PlaylistCard: (props: PlaylistCardProps) => {
     cardRender(props);
-    return createElement(
-      'div',
-      null,
-      createElement('button', { onClick: props.onPress }, props.name),
-      props.onTogglePin ? createElement('button', { onClick: props.onTogglePin }, 'pin') : null,
-    );
+    return createElement('button', { onClick: props.onPress }, props.name);
   },
 }));
-import { DiscoverPlaylistCard, DiscoverSetterPlaylistCard, DiscoverSmartPlaylistCard } from '../DiscoverPlaylistCard';
+vi.mock('../DiscoverQuickGrid', () => ({
+  PlaylistQuickTile: (props: PlaylistQuickTileProps) => {
+    tileRender(props);
+    return createElement('button', { onClick: props.onPress }, props.title);
+  },
+}));
+import {
+  DiscoverPlaylistCard,
+  DiscoverPlaylistQuickTile,
+  DiscoverSmartPlaylistCard,
+  DiscoverSmartQuickTile,
+} from '../DiscoverPlaylistCard';
 
-beforeEach(() => cardRender.mockClear());
-describe('Discover playlist callback adapters', () => {
-  it('does not render unchanged cards when a parent refreshes its objects', () => {
+beforeEach(() => {
+  cardRender.mockClear();
+  tileRender.mockClear();
+});
+
+describe('Discover card callback adapters', () => {
+  it('does not render an unchanged card when a parent refreshes its objects', () => {
     const onOpen = vi.fn();
-    const onPin = vi.fn();
     const props = {
       uuid: 'first',
       name: 'First',
-      climbCount: 5,
-      variant: 'scroll' as const,
-      isPinned: false,
+      size: 'large' as const,
+      mutedGrade: 'V4–V6',
+      mutedDetail: 'DynoKing',
       onOpen,
-      onPin,
     };
     const view = render(<DiscoverPlaylistCard {...props} />);
     const initialCalls = cardRender.mock.calls.length;
     view.rerender(<DiscoverPlaylistCard {...{ ...props }} />);
     expect(cardRender).toHaveBeenCalledTimes(initialCalls);
   });
-  it('recycled cards call the new identifier and pin state', () => {
+
+  it('hands the card one muted line built from its scalars, kept while they hold', () => {
     const onOpen = vi.fn();
-    const onPin = vi.fn();
     const view = render(
       <DiscoverPlaylistCard
         uuid="first"
         name="First"
-        climbCount={1}
-        variant="scroll"
-        isPinned={false}
+        size="small"
+        mutedGrade="V4–V6"
+        mutedDetail="DynoKing"
         onOpen={onOpen}
-        onPin={onPin}
-      />,
-    );
-    view.rerender(
-      <DiscoverPlaylistCard
-        uuid="second"
-        name="Second"
-        climbCount={2}
-        variant="scroll"
-        isPinned
-        onOpen={onOpen}
-        onPin={onPin}
-      />,
-    );
-    fireEvent.click(view.getByText('Second'));
-    fireEvent.click(view.getByText('pin'));
-    expect(onOpen).toHaveBeenCalledWith('second');
-    expect(onPin).toHaveBeenCalledWith('second', true);
-  });
-  it('updates changed actions and removes pin interaction after sign-out', () => {
-    const oldOpen = vi.fn();
-    const newOpen = vi.fn();
-    const onPin = vi.fn();
-    const view = render(
-      <DiscoverPlaylistCard uuid="first" name="First" climbCount={1} variant="scroll" onOpen={oldOpen} onPin={onPin} />,
-    );
-    view.rerender(<DiscoverPlaylistCard uuid="first" name="First" climbCount={1} variant="scroll" onOpen={newOpen} />);
-    fireEvent.click(view.getByText('First'));
-    expect(newOpen).toHaveBeenCalledWith('first');
-    expect(oldOpen).not.toHaveBeenCalled();
-    expect(view.queryByText('pin')).toBeNull();
-  });
-  it('opens setter cards with their username and does not expose playlist pins', () => {
-    const onOpen = vi.fn();
-    const view = render(
-      <DiscoverSetterPlaylistCard
-        username="setter-name"
-        name="Setter name"
-        climbCount={3}
-        variant="scroll"
-        onOpen={onOpen}
-      />,
-    );
-    fireEvent.click(view.getByText('Setter name'));
-    expect(onOpen).toHaveBeenCalledWith('setter-name');
-    expect(view.queryByText('pin')).toBeNull();
-  });
-  it('smart hydration and recycling bind the current smart type', () => {
-    const onOpen = vi.fn();
-    const onPin = vi.fn();
-    const view = render(
-      <DiscoverSmartPlaylistCard smartType="LIKED_CLIMBS" name="Liked" climbCount={1} variant="grid" onOpen={onOpen} />,
-    );
-    expect(view.queryByText('pin')).toBeNull();
-    view.rerender(
-      <DiscoverSmartPlaylistCard
-        smartType="PROJECTS"
-        name="Projects"
-        climbCount={2}
-        variant="grid"
-        onOpen={onOpen}
-        onPin={onPin}
-      />,
-    );
-    fireEvent.click(view.getByText('Projects'));
-    fireEvent.click(view.getByText('pin'));
-    expect(onOpen).toHaveBeenCalledWith('PROJECTS');
-    expect(onPin).toHaveBeenCalledWith('PROJECTS');
-  });
-  it('updates translated display text without recreating unchanged action props', () => {
-    const onOpen = vi.fn();
-    const onPin = vi.fn();
-    const view = render(
-      <DiscoverSmartPlaylistCard
-        smartType="PROJECTS"
-        name="Projects"
-        climbCount={2}
-        variant="grid"
-        onOpen={onOpen}
-        onPin={onPin}
       />,
     );
     const first = cardRender.mock.lastCall?.[0] as PlaylistCardProps;
+    expect(first.muted).toEqual({ grade: 'V4–V6', detail: 'DynoKing' });
     view.rerender(
-      <DiscoverSmartPlaylistCard
-        smartType="PROJECTS"
-        name="Projets"
-        climbCount={2}
-        variant="grid"
+      <DiscoverPlaylistCard
+        uuid="first"
+        name="Renamed"
+        size="small"
+        mutedGrade="V4–V6"
+        mutedDetail="DynoKing"
         onOpen={onOpen}
-        onPin={onPin}
       />,
     );
-    const translated = cardRender.mock.lastCall?.[0] as PlaylistCardProps;
-    expect(view.getByText('Projets')).toBeTruthy();
-    expect(translated.onPress).toBe(first.onPress);
-    expect(translated.onTogglePin).toBe(first.onTogglePin);
+    const renamed = cardRender.mock.lastCall?.[0] as PlaylistCardProps;
+    expect(renamed.muted).toBe(first.muted);
+    expect(renamed.onPress).toBe(first.onPress);
+  });
+
+  it('recycled cards open the new playlist', () => {
+    const onOpen = vi.fn();
+    const view = render(<DiscoverPlaylistCard uuid="first" name="First" size="large" onOpen={onOpen} />);
+    view.rerender(<DiscoverPlaylistCard uuid="second" name="Second" size="large" onOpen={onOpen} />);
+    fireEvent.click(view.getByText('Second'));
+    expect(onOpen).toHaveBeenCalledWith('second');
+  });
+
+  it('smart cards and tiles open their current smart type', () => {
+    const onOpen = vi.fn();
+    const card = render(
+      <DiscoverSmartPlaylistCard smartType="LIKED_CLIMBS" name="Liked" size="large" onOpen={onOpen} />,
+    );
+    card.rerender(<DiscoverSmartPlaylistCard smartType="PROJECTS" name="Projects" size="large" onOpen={onOpen} />);
+    fireEvent.click(card.getByText('Projects'));
+    expect(onOpen).toHaveBeenCalledWith('PROJECTS');
+
+    const tile = render(
+      <DiscoverSmartQuickTile smartType="FIVE_STARS" title="Five Stars" countLabel="3 climbs" onOpen={onOpen} />,
+    );
+    fireEvent.click(tile.getByText('Five Stars'));
+    expect(onOpen).toHaveBeenCalledWith('FIVE_STARS');
+  });
+
+  it('playlist tiles open by uuid and keep their press handler across a relabel', () => {
+    const onOpen = vi.fn();
+    const view = render(
+      <DiscoverPlaylistQuickTile uuid="mine" title="Crimps" countLabel="12 climbs" onOpen={onOpen} />,
+    );
+    const first = tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps;
+    view.rerender(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" countLabel="13 climbs" onOpen={onOpen} />);
+    const second = tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps;
+    expect(second.onPress).toBe(first.onPress);
+    fireEvent.click(view.getByText('Crimps'));
+    expect(onOpen).toHaveBeenCalledWith('mine');
   });
 });

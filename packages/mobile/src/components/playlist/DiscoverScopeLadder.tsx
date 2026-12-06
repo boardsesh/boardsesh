@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ArtRow } from '../ArtRow';
@@ -10,7 +10,12 @@ import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import type { DiscoverLadder, DiscoverWidenRow } from '../../lib/discover/discover-ladder';
+import {
+  joinLayoutNames,
+  type DiscoverLadder,
+  type DiscoverWidenRow,
+  type LayoutNameJoiner,
+} from '../../lib/discover/discover-ladder';
 import type { DiscoverScopeWidth } from '../../lib/discover/discover-scope';
 
 export type DiscoverScopeLadderProps = {
@@ -25,8 +30,6 @@ export type DiscoverScopeLadderProps = {
   onWiden: (width: DiscoverScopeWidth) => void;
   /** Opens the climber's own playlists, where they choose what to share. Nothing flips here. */
   onMakePublic: () => void;
-  /** "Setters on {layout}": the hub's setter shelf, which owns its query. */
-  settersShelf?: ReactNode;
 };
 
 function RowGlyph({ name }: { name: 'boards' | 'discover' }) {
@@ -40,8 +43,9 @@ function RowGlyph({ name }: { name: 'boards' | 'discover' }) {
 
 /**
  * What Discover shows when the climber's board has few public playlists
- * (#8387): how many there are, their own private ones with Make public, wider
- * scopes to try, and the setters on the board.
+ * (#8387): how many public ones there are, their own private ones with Make
+ * public, and wider scopes to try. Boardsesh's lists and the board's setters
+ * have sections of their own on the hub, so the ladder never repeats them.
  */
 export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
   ladder,
@@ -50,9 +54,15 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
   layoutName,
   onWiden,
   onMakePublic,
-  settersShelf,
 }: DiscoverScopeLadderProps) {
   const { t } = useTranslation('playlists');
+  const joinNames = useCallback<LayoutNameJoiner>(
+    (kind, first, second) =>
+      kind === 'pair'
+        ? t('library.ladder.layoutPair', { first, second })
+        : t('library.ladder.layoutSeries', { first, second }),
+    [t],
+  );
   const boardsGlyph = useMemo(() => <RowGlyph name="boards" />, []);
   const everyBoardGlyph = useMemo(() => <RowGlyph name="discover" />, []);
 
@@ -71,11 +81,12 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
       );
     }
     const names = row.layoutIds.map(layoutName);
+    const layouts = joinLayoutNames(names, row.moreLayouts > 0, joinNames);
     const subtitle =
       row.moreLayouts > 0
-        ? t('library.ladder.otherLayoutsMore', { layouts: names.join(', '), count: row.moreLayouts })
+        ? t('library.ladder.otherLayoutsMore', { layouts, count: row.moreLayouts })
         : names.length > 0
-          ? t('library.ladder.otherLayouts', { layouts: names.join(', ') })
+          ? t('library.ladder.otherLayouts', { layouts })
           : t('library.ladder.otherLayoutsAny', { brand: brandLabel });
     return (
       <ArtRow
@@ -124,7 +135,6 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
           </View>
         </View>
       ) : null}
-      {settersShelf}
     </View>
   );
 });

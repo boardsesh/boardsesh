@@ -530,6 +530,9 @@ function RootLayout() {
                                                                               {/* A climber's full beta-video grid — the "See all" target of
                                                           the profile beta shelf. Sets its own solid header. */}
                                                                               <Stack.Screen name="users/[userId]/beta" />
+                                                                              {/* A climber's public playlists from every board — the "See all" target of
+                                                                                  the profile Playlists shelf (#8387). Sets its own solid header. */}
+                                                                              <Stack.Screen name="users/[userId]/playlists" />
                                                                               {/* The Logbook's setter picker, pushed from a profile's
                                                           Logbook filters. Mirrored into every tab's stack like
                                                           the profile itself. Sets its own solid header. */}
@@ -583,12 +586,6 @@ function RootLayout() {
                                                                                   presentation: 'transparentModal',
                                                                                   headerShown: false,
                                                                                   gestureEnabled: false,
-                                                                                  orientation: 'all',
-                                                                                  // iOS hides it from inside the route: the plist keeps
-                                                                                  // view-controller status bars off, and this option then only logs an error.
-                                                                                  statusBarHidden:
-                                                                                    Platform.OS === 'android',
-                                                                                  navigationBarHidden: true,
                                                                                   autoHideHomeIndicator: true,
                                                                                 }}
                                                                               />

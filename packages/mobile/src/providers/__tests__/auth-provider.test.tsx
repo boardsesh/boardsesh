@@ -462,6 +462,7 @@ vi.mock('../../lib/auth-interceptor', () => ({
 
 import { AuthProvider, useAuth } from '../auth-provider';
 import { STORED_USER_ID_QUERY_KEY, useStoredUserId } from '../../hooks/use-current-user-id';
+import { AUTH_TOKEN_QUERY_KEY, useAuthToken } from '../../lib/graphql/use-auth-token';
 import { commitVerifiedAuthResult, getVerifiedAuthResult } from '../../lib/verified-auth-result';
 import {
   clearSprayWallRegistry,
@@ -1347,6 +1348,36 @@ describe('AuthProvider sign-in and the cached signed-out profile', () => {
 
     // The cached "nobody" is gone, and the reader that was mounted read the new token.
     await waitFor(() => expect(queryClient.getQueryData(STORED_USER_ID_QUERY_KEY)).toBe('user-b'));
+  });
+
+  // NativeTabs mounts Discover signed out, so its token reader caches "no token"
+  // for five minutes and nothing on mobile refetches it. A sign-in has to drop
+  // it, or every token-gated read stays empty until the cache goes stale.
+  it('re-reads the token the signed-out tabs cached once the climber signs in', async () => {
+    routerState.segments = ['auth', 'login'];
+    let storedJwt: string | null = null;
+    getAuthTokenMock.mockImplementation(async () => storedJwt);
+    authSignInWithCredentialsMock.mockImplementation(async () => {
+      storedJwt = 'jwt-after-sign-in';
+      return { success: true };
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => ({ auth: useAuth(), token: useAuthToken() }), { wrapper });
+    await waitFor(() => expect(result.current.auth.isLoading).toBe(false));
+    await waitFor(() => expect(queryClient.getQueryState(AUTH_TOKEN_QUERY_KEY)?.status).toBe('success'));
+    expect(result.current.token.data).toBeNull();
+
+    await act(async () => {
+      await result.current.auth.signInWithCredentials('climber@example.com', 'password');
+    });
+
+    // The cached "no token" is gone, and the reader that was mounted read the new one.
+    await waitFor(() => expect(queryClient.getQueryData(AUTH_TOKEN_QUERY_KEY)).toBe('jwt-after-sign-in'));
   });
 
   it('leaves a signed-in profile alone when the session is only re-checked', async () => {

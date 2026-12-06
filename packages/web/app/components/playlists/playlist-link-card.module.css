@@ -77,4 +77,12 @@
   font-size: 12px;
   color: var(--neutral-500);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "12 climbs · by Alex" on one line; the dot is drawn here, not in the copy. */
+.cardMetaCreator::before {
+  content: '\00a0·\00a0';
 }

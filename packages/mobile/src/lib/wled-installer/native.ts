@@ -15,10 +15,12 @@ import {
 import { digest, CryptoDigestAlgorithm } from 'expo-crypto';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { shareAsync } from 'expo-sharing';
+import { hasPinnedTransport, hotspotRequest, hotspotUpload } from '../../../modules/wifi-join/src';
 import {
   WledInstallerError,
   installerControllerUrl,
   isObject,
+  WLED_HOTSPOT_URL,
   readManifest,
   type InstallerIO,
   type InstallJournal,
@@ -40,6 +42,39 @@ async function urlKey(url: string): Promise<string> {
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('');
 }
+/**
+ * iOS cannot bind fetch or an upload task to one network, and 4.3.2.1 is a public internet address.
+ * There, every request to the hotspot goes through the wifi-join module's connection pinned to the
+ * phone's own Wi-Fi address, with cellular routing prohibited. The pin checks the interface and
+ * source address; it does not distinguish hotspots reusing that address. Android binds the whole
+ * process to the hotspot network, so fetch already stays on it.
+ */
+function pinnedToHotspot(url: string): boolean {
+  if (Platform.OS !== 'ios' || !(url === WLED_HOTSPOT_URL || url.startsWith(`${WLED_HOTSPOT_URL}/`))) return false;
+  // A binary without the pinned transport must not fall back to an unbound request.
+  if (!hasPinnedTransport()) throw new WledInstallerError('unavailable');
+  return true;
+}
+async function pinnedRequest<Result>(
+  url: string,
+  signal: AbortSignal,
+  read: (response: Response) => Promise<Result>,
+  timeoutMs: number,
+  jsonBody?: string,
+): Promise<Result> {
+  const answer = await hotspotRequest({
+    url,
+    timeoutMs,
+    signal,
+    accept: 'application/json',
+    ...(jsonBody === undefined ? {} : { method: 'POST', body: jsonBody, contentType: 'application/json' }),
+  });
+  if ('error' in answer) throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
+  if (answer.status === 401 || answer.status === 403) throw new WledInstallerError('locked');
+  // No redirects are followed, as with fetch's redirect: 'error' below.
+  if (answer.status < 200 || answer.status > 299) throw new WledInstallerError('unavailable');
+  return read(new Response(answer.body, { status: answer.status }));
+}
 async function request<Result>(
   url: string,
   signal: AbortSignal,
@@ -48,6 +83,7 @@ async function request<Result>(
   allowAssetRedirects = false,
   jsonBody?: string,
 ): Promise<Result> {
+  if (pinnedToHotspot(url)) return pinnedRequest(url, signal, read, timeoutMs, jsonBody);
   const abortController = new AbortController();
   const cancel = () => abortController.abort();
   signal.addEventListener('abort', cancel, { once: true });
@@ -146,6 +182,25 @@ export const nativeInstallerIO: InstallerIO = {
     if (signal.aborted) throw new WledInstallerError('cancelled');
     const target = installerControllerUrl(url);
     if (activeUploads.has(target)) throw new WledInstallerError('unavailable');
+    if (pinnedToHotspot(target)) {
+      activeUploads.add(target);
+      try {
+        const answer = await hotspotUpload({
+          url: `${target}/update`,
+          fileUri: uri,
+          field: 'update',
+          timeoutMs: 120_000,
+          signal,
+          onProgress: (fraction) => progress(Math.min(1, fraction)),
+        });
+        if ('error' in answer) throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
+        if (answer.status === 401 || answer.status === 403) throw new WledInstallerError('locked');
+        if (answer.status !== 200) throw new WledInstallerError('unavailable');
+        return;
+      } finally {
+        activeUploads.delete(target);
+      }
+    }
     const task = createUploadTask(
       `${target}/update`,
       uri,

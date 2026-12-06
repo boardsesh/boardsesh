@@ -533,20 +533,22 @@
         "footer": "Le sezioni nascoste non si caricano. Le modifiche valgono subito, solo su questo telefono.",
         "restoreDefaults": "Ripristina predefinito",
         "sections": {
-          "saved": "Salvate",
-          "mine": "Le mie playlist",
-          "forYou": "Per te",
-          "following": "Da chi segui",
+          "yourPlaylists": "Le tue playlist",
+          "pick": "Scelta di Boardsesh",
+          "moreFromBoardsesh": "Altro da Boardsesh",
           "popular": "Popolari",
-          "new": "Nuove"
+          "setters": "Tracciatori",
+          "new": "Nuove",
+          "following": "Da chi segui"
         },
         "descriptions": {
-          "saved": "Le playlist che hai salvato su questo pannello",
-          "mine": "Le playlist che hai creato",
-          "forYou": "Le tue liste smart e i tracciatori che segui",
-          "following": "Nuove playlist pubbliche della tua crew",
+          "yourPlaylists": "Salvate, create da te e le tue liste smart, a portata di mano",
+          "pick": "Una lista di Boardsesh per il tuo pannello, pronta da scalare",
+          "moreFromBoardsesh": "Liste che Boardsesh rifà ogni notte, e altre scelte per te",
           "popular": "Le playlist pubbliche più salvate",
-          "new": "Le playlist pubbliche più recenti"
+          "setters": "Chi traccia sul tuo pannello",
+          "new": "Le playlist pubbliche più recenti",
+          "following": "Nuove playlist pubbliche della tua crew"
         }
       },
       "climbList": {
@@ -1001,6 +1003,7 @@
     "turnOffAll": "Spegni tutte le luci",
     "lightAdjacentHolds": "Illumina la presa sopra",
     "lightAdjacentHoldsHelp": "Aggiunge un LED più tenue sopra ogni presa di partenza e intermedia illuminata. Richiede un controller MoonBoard con la funzione LED aggiuntivo.",
+    "spraywallLightAdjacentHoldsHelp": "Accende i LED assegnati sopra ogni presa illuminata in bianco al 25% di luminosità.",
     "disconnect": "Disconnetti il pannello",
     "quantum": {
       "open": "Apri i livelli Quantum",

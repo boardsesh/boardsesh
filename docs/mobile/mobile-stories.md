@@ -55,6 +55,8 @@ Retain the production screen’s content wrappers as well as its chrome: climb l
 
 Use ordinary props and local state for interactions. A view can read theme, translations and layout; it must not require fake auth/query/board providers. Extract shared chrome into a view with explicit props too. Fixtures belong under `src/dev/fixtures` or in the story module, never in the production screen.
 
+The tab shell receives `paneBottomClearance` as a prop. The application container reads the live bottom-chrome metrics; isolated stories pass zero because they have no queue controls. Keep service-dependent geometry hooks out of `TabLayoutView`, or tab stories fail before capture.
+
 ## Capture readiness
 
 The harness waits for native layout and two animation frames before reporting readiness. Stories with board artwork, images, opening sheets or asynchronously prepared view state must set `readiness: 'explicit'` and call the supplied `onReady` only after that content is ready. Pass `onError` to required asset loading so a missing image fails the capture.

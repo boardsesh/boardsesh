@@ -66,6 +66,8 @@ export type ProgressViewProps = {
   recordTipVisible?: boolean;
   onDismissRecordTip?: () => void;
   betaShelf?: ReactNode;
+  /** The climber's public playlists from every board (#8387). */
+  playlistsShelf?: ReactNode;
   boardLinkPrompt?: ReactNode;
 };
 
@@ -88,6 +90,7 @@ type ProgressItem =
         | 'grades'
         | 'flash'
         | 'points'
+        | 'playlists'
         | 'beta';
     };
 const keyForProgressItem = (item: ProgressItem) =>
@@ -98,6 +101,7 @@ export const ProgressView = memo(function ProgressView({
   data,
   topInset,
   betaShelf,
+  playlistsShelf,
   boardLinkPrompt,
   onOpenFilters,
   isOwnProfile = true,
@@ -191,9 +195,20 @@ export const ProgressView = memo(function ProgressView({
       if (data.aggregatedFlashRedpointBars) result.push({ kind: 'flash' });
       if (data.vPointsTimeline) result.push({ kind: 'points' });
     }
+    if (playlistsShelf) result.push({ kind: 'playlists' });
     if (betaShelf) result.push({ kind: 'beta' });
     return result;
-  }, [data, boardsExpanded, collapsedBoardCount, hasActivity, hasSends, knownNoSends, recordTipVisible, betaShelf]);
+  }, [
+    data,
+    boardsExpanded,
+    collapsedBoardCount,
+    hasActivity,
+    hasSends,
+    knownNoSends,
+    recordTipVisible,
+    playlistsShelf,
+    betaShelf,
+  ]);
 
   const renderItem = useCallback(
     ({ item }: { item: ProgressItem }) => {
@@ -308,6 +323,8 @@ export const ProgressView = memo(function ProgressView({
               {t('stats.progress.filteredEmpty')}
             </Text>
           );
+        case 'playlists':
+          return playlistsShelf ? <>{playlistsShelf}</> : null;
         case 'beta':
           return betaShelf ? <>{betaShelf}</> : null;
         case 'calendar':
@@ -400,6 +417,7 @@ export const ProgressView = memo(function ProgressView({
       scopeLabel,
       boardLabel,
       betaShelf,
+      playlistsShelf,
       boardLinkPrompt,
       gradeDistLegend,
       flashRedpointLegend,

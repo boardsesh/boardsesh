@@ -533,20 +533,22 @@
         "footer": "Ausgeblendete Bereiche laden gar nicht. Änderungen gelten sofort und nur auf diesem Handy.",
         "restoreDefaults": "Standard wiederherstellen",
         "sections": {
-          "saved": "Gespeichert",
-          "mine": "Meine Playlists",
-          "forYou": "Für dich",
-          "following": "Von Leuten, denen du folgst",
+          "yourPlaylists": "Deine Playlists",
+          "pick": "Boardsesh-Tipp",
+          "moreFromBoardsesh": "Mehr von Boardsesh",
           "popular": "Beliebt",
-          "new": "Neu"
+          "setters": "Routenbauer*innen",
+          "new": "Neu",
+          "following": "Von Leuten, denen du folgst"
         },
         "descriptions": {
-          "saved": "Playlists, die du auf diesem Board gespeichert hast",
-          "mine": "Playlists, die du erstellt hast",
-          "forYou": "Deine smarten Listen und Routenbauer*innen, denen du folgst",
-          "following": "Neue öffentliche Playlists deiner Crew",
+          "yourPlaylists": "Gespeicherte, eigene und deine smarten Listen als Kacheln",
+          "pick": "Eine Boardsesh-Liste für dein Board, bereit zum Klettern",
+          "moreFromBoardsesh": "Listen, die Boardsesh jede Nacht neu baut, und welche für dich",
           "popular": "Die am häufigsten gespeicherten öffentlichen Playlists",
-          "new": "Die neuesten öffentlichen Playlists"
+          "setters": "Wer auf deinem Board schraubt",
+          "new": "Die neuesten öffentlichen Playlists",
+          "following": "Neue öffentliche Playlists deiner Crew"
         }
       },
       "climbList": {
@@ -1001,6 +1003,7 @@
     "turnOffAll": "Alle Lichter ausschalten",
     "lightAdjacentHolds": "Griff darüber beleuchten",
     "lightAdjacentHoldsHelp": "Lässt eine zweite, gedimmte LED über jedem beleuchteten Start- oder Handgriff leuchten. Erfordert einen MoonBoard-Controller mit der Zusatz-LED-Funktion.",
+    "spraywallLightAdjacentHoldsHelp": "Beleuchtet die zugeordneten LEDs über jedem beleuchteten Griff weiß mit 25 % Helligkeit.",
     "disconnect": "Board trennen",
     "quantum": {
       "open": "Quantum-Ebenen öffnen",

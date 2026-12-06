@@ -808,20 +808,22 @@
         "footer": "Las secciones ocultas no se cargan. Los cambios se aplican al momento y solo en este teléfono.",
         "restoreDefaults": "Restablecer",
         "sections": {
-          "saved": "Guardadas",
-          "mine": "Mis playlists",
-          "forYou": "Para ti",
-          "following": "De escaladores que sigues",
+          "yourPlaylists": "Tus playlists",
+          "pick": "Selección de Boardsesh",
+          "moreFromBoardsesh": "Más de Boardsesh",
           "popular": "Populares",
-          "new": "Nuevas"
+          "setters": "Setters",
+          "new": "Nuevas",
+          "following": "De escaladores que sigues"
         },
         "descriptions": {
-          "saved": "Playlists que guardaste en este plafón",
-          "mine": "Playlists que creaste",
-          "forYou": "Tus listas inteligentes y los setters que sigues",
-          "following": "Playlists públicas nuevas de tu crew",
+          "yourPlaylists": "Guardadas, creadas por ti y tus listas inteligentes, en accesos rápidos",
+          "pick": "Una lista de Boardsesh para tu plafón, para escalar ya",
+          "moreFromBoardsesh": "Listas que Boardsesh renueva cada noche y otras elegidas para ti",
           "popular": "Las playlists públicas más guardadas",
-          "new": "Las playlists públicas más recientes"
+          "setters": "Setters que abren en tu plafón",
+          "new": "Las playlists públicas más recientes",
+          "following": "Playlists públicas nuevas de tu crew"
         }
       },
       "climbList": {
@@ -1276,6 +1278,7 @@
     "turnOffAll": "Apagar todas las luces",
     "lightAdjacentHolds": "Iluminar la presa de arriba",
     "lightAdjacentHoldsHelp": "Enciende un segundo LED, más tenue, sobre cada presa de inicio o de mano iluminada. Requiere un controlador MoonBoard con la función de LED adicional.",
+    "spraywallLightAdjacentHoldsHelp": "Enciende los LED asignados sobre cada presa iluminada en blanco al 25 % de brillo.",
     "disconnect": "Desconectar plafón",
     "quantum": {
       "open": "Abrir capas Quantum",

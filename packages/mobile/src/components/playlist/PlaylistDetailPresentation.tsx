@@ -92,8 +92,8 @@ export type PlaylistDetailHero = {
   description?: string;
   /** Secondary line under the climb count (e.g. the smart-playlist creator). */
   subtitle?: string;
-  /** Already-translated follower-count line (public playlists). */
-  followerLabel?: string;
+  /** Already-translated "Saved by N climbers" line (public playlists, hidden at 0). */
+  savedLabel?: string;
   /** Board for the optional frosted board backdrop behind the hero square. */
   boardType?: string;
   layoutId?: number | null;
@@ -167,6 +167,15 @@ export type PlaylistDetailViewProps = {
    *  board-mismatch banner. Stays inside the existing FlashList header so no
    *  second scroll container is introduced. */
   headerSlot?: ReactNode;
+  /** "by Sam ›" for someone else's playlist: right under the hero, above its
+   *  description, in both variants (#8387). */
+  creatorSlot?: ReactNode;
+  /** A card for the owner right under the hero, above the filters: the one-time
+   *  "Share it?" ask on a private playlist (#8387). Never over the climbs. */
+  noticeSlot?: ReactNode;
+  /** Shown under the last row once every page has loaded (the list's own
+   *  spinner wins while a page loads): the "More by" shelf (#8387). */
+  footerSlot?: ReactNode;
   /** Play next / Play last for the whole playlist: put every climb in it at the
    *  top or the bottom of Up next, without clearing anything or moving the
    *  current climb. Omit to hide the rows — the callers withhold it when there is
@@ -260,6 +269,9 @@ export function PlaylistDetailPresentation({
   editMode = false,
   onEditDetails,
   headerSlot,
+  creatorSlot,
+  noticeSlot,
+  footerSlot,
   onQueueAll,
   pendingQueueAll = null,
   addToQueueCount,
@@ -518,6 +530,8 @@ export function PlaylistDetailPresentation({
     <View style={styles.footer}>
       <ActivityIndicator size="small" />
     </View>
+  ) : !hasNextPage && footerSlot ? (
+    <>{footerSlot}</>
   ) : null;
 
   // The filter bar, measured so the header knows when it has scrolled away.
@@ -592,12 +606,13 @@ export function PlaylistDetailPresentation({
                       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.materialHeroMeta}>
                         {t('detail.climbCount', { count: hero.climbCount })}
                       </Text>
-                      {hero.followerLabel ? (
+                      {hero.savedLabel ? (
                         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.materialHeroMeta}>
-                          {hero.followerLabel}
+                          {hero.savedLabel}
                         </Text>
                       ) : null}
                     </View>
+                    {creatorSlot}
                     {hero.description || hero.subtitle ? (
                       <View style={styles.heroBelow}>
                         {hero.description ? (
@@ -613,6 +628,7 @@ export function PlaylistDetailPresentation({
                       </View>
                     ) : null}
                   </View>
+                  {noticeSlot}
                   {filterBarNode}
                   {bannerNode}
                   {addToQueueNode}
@@ -734,13 +750,14 @@ export function PlaylistDetailPresentation({
           <Text variant="subheadline" color={iosSystemColors.white} style={styles.heroBannerMeta}>
             {t('detail.climbCount', { count: hero.climbCount })}
           </Text>
-          {hero.followerLabel ? (
+          {hero.savedLabel ? (
             <Text variant="footnote" color={iosSystemColors.white} style={styles.heroBannerMeta}>
-              {hero.followerLabel}
+              {hero.savedLabel}
             </Text>
           ) : null}
         </View>
       </View>
+      {creatorSlot}
       {hero.description || hero.subtitle ? (
         <View style={styles.heroBelow}>
           {hero.description ? (
@@ -792,6 +809,7 @@ export function PlaylistDetailPresentation({
             ListHeaderComponent={
               <>
                 {header}
+                {noticeSlot}
                 {filterBarNode}
                 {bannerNode}
                 {addToQueueNode}
