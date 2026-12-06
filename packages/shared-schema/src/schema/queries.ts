@@ -393,8 +393,11 @@ export const queriesTypeDefs = /* GraphQL */ `
     playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
 
     """
-    Search public playlists globally by name. Filter with boardType/layoutId,
-    or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
+    Search public playlists globally by name. Filter with boardType/layoutId and
+    generatedRecommendation. Order: how well the name matches (the whole name,
+    then its start, then the start of a word, then anywhere), then playlists
+    climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+    preferBoardType, then most saved. creators lists matching climbers.
     """
     searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 
