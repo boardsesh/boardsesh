@@ -1125,6 +1125,7 @@ export default defineConfig({
       },
       'typecheck:board-layers': {
         command: 'pnpm --filter @boardsesh/board-layers run typecheck',
+        dependsOn: ['codegen'],
       },
       'typecheck:board-render': {
         command: 'pnpm --filter @boardsesh/board-render run typecheck',
@@ -1408,6 +1409,16 @@ export default defineConfig({
       // AUTH_FENCE_TEST_DATABASE_URL; without them only the unit cases run.
       'test:auth-fence': {
         command: 'vp test run --config packages/backend/vite.auth-fence.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:password-login-backend': {
+        command:
+          'vp test run --config packages/backend/vite.password-login-proof.config.ts --maxWorkers=1 --reporter=agent',
+        cache: false,
+      },
+      'test:registration-credential-writer': {
+        command:
+          'vp test run --config packages/backend/vite.registration-proof.config.ts --maxWorkers=1 --reporter=agent',
         cache: false,
       },
       'test:auth-web-credential-proof': {

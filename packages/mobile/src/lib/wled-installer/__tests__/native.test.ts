@@ -8,8 +8,16 @@ const runtime = vi.hoisted(() => ({
   write: vi.fn(),
   digest: vi.fn(),
   share: vi.fn(),
+  pinned: true,
+  hotspotRequest: vi.fn(),
+  hotspotUpload: vi.fn(),
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('../../../../modules/wifi-join/src', () => ({
+  hasPinnedTransport: () => runtime.pinned,
+  hotspotRequest: runtime.hotspotRequest,
+  hotspotUpload: runtime.hotspotUpload,
+}));
 vi.mock('expo-file-system', () => ({
   File: class {
     write = runtime.write;
@@ -45,6 +53,7 @@ beforeEach(() => {
   runtime.upload.mockResolvedValue({ status: 200, body: 'update accepted' });
   runtime.cancel.mockResolvedValue(undefined);
   runtime.digest.mockResolvedValue(new Uint8Array(32).fill(171).buffer);
+  runtime.pinned = true;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -215,5 +224,78 @@ describe('native WLED installer IO', () => {
       nativeInstallerIO.upload('192.168.1.5', 'file:///firmware.bin', controller.signal, vi.fn()),
     ).rejects.toMatchObject({ code: 'cancelled' });
     expect(runtime.createUploadTask).not.toHaveBeenCalled();
+  });
+});
+
+describe('iOS requests to the controller hotspot', () => {
+  it('reads and writes 4.3.2.1 over the pinned connection, never fetch', async () => {
+    runtime.hotspotRequest
+      .mockResolvedValueOnce({ status: 200, body: '{"ver":"16.0.1"}' })
+      .mockResolvedValueOnce({ status: 200, body: '{"success":true}' });
+    const signal = new AbortController().signal;
+    await expect(nativeInstallerIO.readJson('http://4.3.2.1/json/info', signal)).resolves.toEqual({ ver: '16.0.1' });
+    await nativeInstallerIO.writeConfig('http://4.3.2.1', { ota: { 'same-subnet': true } }, signal);
+    expect(runtime.hotspotRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        url: 'http://4.3.2.1/json/cfg',
+        method: 'POST',
+        body: '{"ota":{"same-subnet":true}}',
+        contentType: 'application/json',
+        signal,
+      }),
+    );
+    expect(runtime.fetch).not.toHaveBeenCalled();
+  });
+  it('fails instead of sending anything when the hotspot is gone', async () => {
+    runtime.hotspotRequest.mockResolvedValue({ error: 'unavailable' });
+    await expect(
+      nativeInstallerIO.readJson('http://4.3.2.1/cfg.json', new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    expect(runtime.fetch).not.toHaveBeenCalled();
+  });
+  it('maps a refused settings write to locked and a redirect to unavailable', async () => {
+    runtime.hotspotRequest
+      .mockResolvedValueOnce({ status: 401, body: '' })
+      .mockResolvedValueOnce({ status: 302, body: '' });
+    const signal = new AbortController().signal;
+    await expect(nativeInstallerIO.writeConfig('http://4.3.2.1', {}, signal)).rejects.toMatchObject({ code: 'locked' });
+    await expect(nativeInstallerIO.readJson('http://4.3.2.1/json/info', signal)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+  });
+  it('uploads the firmware over the pinned connection with progress, and reports a refusal as locked', async () => {
+    runtime.hotspotUpload.mockImplementationOnce(async ({ onProgress }: { onProgress: (fraction: number) => void }) => {
+      onProgress(0.25);
+      return { status: 200, body: 'Update successful' };
+    });
+    const progress = vi.fn();
+    await nativeInstallerIO.upload('http://4.3.2.1', 'file:///firmware.bin', new AbortController().signal, progress);
+    expect(runtime.hotspotUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'http://4.3.2.1/update', fileUri: 'file:///firmware.bin', field: 'update' }),
+    );
+    expect(progress).toHaveBeenCalledWith(0.25);
+    expect(runtime.createUploadTask).not.toHaveBeenCalled();
+    runtime.hotspotUpload.mockResolvedValueOnce({ status: 401, body: 'Client is not on local subnet.' });
+    await expect(
+      nativeInstallerIO.upload('http://4.3.2.1', 'file:///firmware.bin', new AbortController().signal, vi.fn()),
+    ).rejects.toMatchObject({ code: 'locked' });
+  });
+  it('never falls back to an unbound request on a binary without the pinned transport', async () => {
+    runtime.pinned = false;
+    const signal = new AbortController().signal;
+    await expect(nativeInstallerIO.readJson('http://4.3.2.1/json/info', signal)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    await expect(
+      nativeInstallerIO.upload('http://4.3.2.1', 'file:///firmware.bin', signal, vi.fn()),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    expect(runtime.fetch).not.toHaveBeenCalled();
+    expect(runtime.createUploadTask).not.toHaveBeenCalled();
+  });
+  it('keeps a controller on the local Wi-Fi on fetch', async () => {
+    runtime.fetch.mockResolvedValue(new Response('{"ver":"16.0.1"}', { status: 200 }));
+    await nativeInstallerIO.readJson('http://192.168.1.5/json/info', new AbortController().signal);
+    expect(runtime.fetch).toHaveBeenCalledOnce();
+    expect(runtime.hotspotRequest).not.toHaveBeenCalled();
   });
 });
