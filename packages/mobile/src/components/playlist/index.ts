@@ -20,3 +20,7 @@ export { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
 export { PLAYLIST_COLORS, isValidPlaylistColor, normalizePlaylistColor } from './playlist-colors';
 export { PlaylistFilterBar, type PlaylistFilterStatus } from './PlaylistFilterBar';
 export { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
+export { PlaylistSaveButton } from './PlaylistSaveButton';
+export { PlaylistCreatorRow } from './PlaylistCreatorRow';
+export { PlaylistMoreByShelf } from './PlaylistMoreByShelf';
+export { PublicPlaylistsShelf, type PublicPlaylistsShelfProps } from './PublicPlaylistsShelf';

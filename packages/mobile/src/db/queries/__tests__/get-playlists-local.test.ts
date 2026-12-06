@@ -175,6 +175,13 @@ describe('local playlist metadata and memberships', () => {
     expect(await getPlaylistLocal(db, 'public-but-not-owned', 'owner')).toBeNull();
   });
 
+  it('serves "Made by you" offline but declines a saved library, which never syncs (#8387)', async () => {
+    await playlist();
+    expect((await getAllUserPlaylistsLocal(db, { source: 'OWNED' }, 'owner'))?.allUserPlaylists.totalCount).toBe(1);
+    expect(await getAllUserPlaylistsLocal(db, { source: 'SAVED' }, 'owner')).toBeNull();
+    expect(await getAllUserPlaylistsLocal(db, { source: 'ALL' }, 'owner')).toBeNull();
+  });
+
   it('returns a valid empty library and empty memberships', async () => {
     expect(await getAllUserPlaylistsLocal(db, {}, 'owner')).toEqual({
       allUserPlaylists: { playlists: [], totalCount: 0, hasMore: false },

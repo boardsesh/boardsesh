@@ -301,9 +301,6 @@
       "multiBoardPlaylist": "{{boards}} playlist",
       "gradeBand": "{{low}} to {{high}}"
     },
-    "followerCount_one": "{{count}} follower",
-    "followerCount_other": "{{count}} followers",
-    "followFailed": "Failed to update follow status",
     "errors": {
       "notFoundTitle": "Playlist Not Found",
       "notFoundDescription": "This playlist may have been deleted or you may not have permission to view it.",
@@ -399,6 +396,36 @@
     "empty": {
       "title": "No public playlists yet",
       "body": "Build one in the app and it shows up here."
+    }
+  },
+  "save": {
+    "save": "Save",
+    "saved": "Saved",
+    "saveAriaLabel": "Save playlist",
+    "unsaveAriaLabel": "Remove from saved",
+    "savedCount_one": "Saved by {{count}} climber",
+    "savedCount_other": "Saved by {{count}} climbers",
+    "saveFailed": "Couldn't save this playlist. Try again.",
+    "unsaveFailed": "Couldn't remove it from your saved playlists. Try again.",
+    "signInToSave": "Sign in to save playlists",
+    "byCreator": "by {{name}}",
+    "openCreator": "Open {{name}}'s profile",
+    "moreBy": "More by {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · by {{name}}",
+    "library": {
+      "all": "All",
+      "owned": "Made by you",
+      "saved": "Saved",
+      "savedEmptyTitle": "Nothing saved yet",
+      "savedEmptyDescription": "Tap Save on any playlist and it shows up here, from every board."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "See all",
+      "empty": "No public playlists yet",
+      "loadFailed": "Couldn't load these playlists. Try again."
     }
   }
 }

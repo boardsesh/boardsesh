@@ -301,9 +301,6 @@
       "multiBoardPlaylist": "Playlist {{boards}}",
       "gradeBand": "{{low}} à {{high}}"
     },
-    "followerCount_one": "{{count}} abonné",
-    "followerCount_other": "{{count}} abonnés",
-    "followFailed": "Impossible de mettre à jour le suivi",
     "errors": {
       "notFoundTitle": "Playlist introuvable",
       "notFoundDescription": "Cette playlist a été supprimée ou vous n'avez pas accès.",
@@ -399,6 +396,36 @@
     "empty": {
       "title": "Pas encore de playlists publiques",
       "body": "Crée-en une dans l'app et elle apparaîtra ici."
+    }
+  },
+  "save": {
+    "save": "Enregistrer",
+    "saved": "Enregistrée",
+    "saveAriaLabel": "Enregistrer la playlist",
+    "unsaveAriaLabel": "Retirer des enregistrées",
+    "savedCount_one": "Enregistrée par {{count}} grimpeur",
+    "savedCount_other": "Enregistrée par {{count}} grimpeurs",
+    "saveFailed": "Impossible d'enregistrer cette playlist. Réessaie.",
+    "unsaveFailed": "Impossible de la retirer de tes playlists enregistrées. Réessaie.",
+    "signInToSave": "Connecte-toi pour enregistrer des playlists",
+    "byCreator": "par {{name}}",
+    "openCreator": "Ouvrir le profil de {{name}}",
+    "moreBy": "Plus de {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · par {{name}}",
+    "library": {
+      "all": "Toutes",
+      "owned": "Créées par toi",
+      "saved": "Enregistrées",
+      "savedEmptyTitle": "Rien d'enregistré pour l'instant",
+      "savedEmptyDescription": "Touche Enregistrer sur n'importe quelle playlist : elle arrive ici, quelle que soit la board."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "Tout voir",
+      "empty": "Pas encore de playlist publique",
+      "loadFailed": "Impossible de charger ces playlists. Réessaie."
     }
   }
 }

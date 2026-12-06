@@ -48,23 +48,6 @@ export const GET_ALL_USER_PLAYLISTS = gql`
   }
 `;
 
-// The same list with how many playlists of that source the board filter left
-// out ("4 more saved on other boards"). A separate operation because the server
-// only counts them when the field is selected.
-export const GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS = gql`
-  ${PLAYLIST_FIELDS}
-  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {
-    allUserPlaylists(input: $input) {
-      playlists {
-        ...PlaylistFields
-      }
-      totalCount
-      hasMore
-      otherBoardsCount
-    }
-  }
-`;
-
 // Get the authenticated user's pinned playlists
 export const GET_MY_PINNED_PLAYLISTS = gql`
   ${PLAYLIST_FIELDS}
@@ -89,12 +72,23 @@ export const UNPIN_PLAYLIST = gql`
   }
 `;
 
-// Get playlist by ID
+// Get playlist by ID. Also reads who made it and how many climbers saved it,
+// which only the detail page shows (kept out of PlaylistFields so the library
+// lists, whose responses are recorded for screenshots, keep their documents).
 export const GET_PLAYLIST = gql`
   ${PLAYLIST_FIELDS}
   query GetPlaylist($playlistId: ID!) {
     playlist(playlistId: $playlistId) {
       ...PlaylistFields
+      creator {
+        userId
+        displayName
+        avatarUrl
+      }
+      saveCount
+      isSavedByMe
+      primaryLayoutId
+      layoutName
     }
   }
 `;
@@ -227,13 +221,30 @@ export type Playlist = {
   followerCount: number;
   isFollowedByMe: boolean;
   isPinnedByMe: boolean;
+  /** Who made it. Only GET_PLAYLIST and GET_LIBRARY_PLAYLISTS select it. */
+  creator?: PlaylistCreatorSummary | null;
+  /** "Saved by N": climbers other than the owner. Only GET_PLAYLIST selects it. */
+  saveCount?: number;
+  /** Saved (pinned, or followed from an older app). Only GET_PLAYLIST selects it. */
+  isSavedByMe?: boolean;
+  /** layoutId, else the layout most of its climbs are on. */
+  primaryLayoutId?: number | null;
+  /** Catalogue name of primaryLayoutId ("Kilter Board Original"). */
+  layoutName?: string | null;
 };
 
-/** Which playlists a library list holds: made by you, saved by you, or both. */
+/** A playlist creator's public name and picture; open their profile with userId. */
+export type PlaylistCreatorSummary = {
+  userId: string;
+  displayName: string;
+  avatarUrl?: string | null;
+};
+
+/** Which playlists a library list holds: made by you, saved, or both. */
 export type PlaylistLibrarySource = 'OWNED' | 'SAVED' | 'ALL';
 
 export type GetAllUserPlaylistsInput = {
-  /** Omitted means OWNED. */
+  /** Omitted means OWNED (what older apps get). */
   source?: PlaylistLibrarySource;
   boardType?: string;
   layoutId?: number;
@@ -250,8 +261,8 @@ export type AllUserPlaylistsResult = {
   totalCount: number;
   hasMore: boolean;
   /**
-   * Playlists of the same source the board filter left out. Only
-   * `GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS` selects it; null without a board filter.
+   * Same-source playlists the board filter left out. Only GET_LIBRARY_PLAYLISTS
+   * selects it; null without a board filter.
    */
   otherBoardsCount?: number | null;
 };
@@ -565,15 +576,22 @@ export type DiscoverablePlaylist = {
   climbCount: number;
   creatorId: string;
   creatorName: string;
+  /** Who made it, with their picture. Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  creator?: PlaylistCreatorSummary;
+  /** "Saved by N". Only GET_USER_PUBLIC_PLAYLISTS selects it here. */
+  saveCount?: number;
   /**
    * The layout it is for: its own layoutId, else the layout most of its climbs
-   * are on. Only `DISCOVER_PLAYLISTS` selects it; null when neither names one.
+   * are on. DISCOVER_PLAYLISTS and GET_USER_PUBLIC_PLAYLISTS select it; null when neither names one.
    */
   primaryLayoutId?: number | null;
+  /** Catalogue name of primaryLayoutId. Null when unknown, and always for spray walls. */
+  layoutName?: string | null;
   isGeneratedRecommendation: boolean;
   /**
-   * The playlist's grade band. Only `DISCOVER_PLAYLISTS` selects it, so a row
-   * from another query leaves it undefined; null means no climb has a grade.
+   * The playlist's grade band. `DISCOVER_PLAYLISTS` and GET_USER_PUBLIC_PLAYLISTS
+   * select it, so a row from another query leaves it undefined; null means no
+   * climb has a grade.
    */
   gradeSummary?: PlaylistGradeSummary | null;
 };
@@ -950,6 +968,122 @@ export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
     mySmartPlaylistCounts {
       type
       count
+    }
+  }
+`;
+
+// ============================================
+// Save + credit (#8387): save a playlist, list a library by source, and list
+// a climber's public playlists from every board.
+// ============================================
+
+export const SAVE_PLAYLIST = gql`
+  mutation SavePlaylist($input: SavePlaylistInput!) {
+    savePlaylist(input: $input)
+  }
+`;
+
+export const UNSAVE_PLAYLIST = gql`
+  mutation UnsavePlaylist($input: SavePlaylistInput!) {
+    unsavePlaylist(input: $input)
+  }
+`;
+
+export type SavePlaylistInput = {
+  playlistUuid: string;
+};
+
+export type SavePlaylistMutationVariables = {
+  input: SavePlaylistInput;
+};
+
+export type SavePlaylistMutationResponse = {
+  savePlaylist: boolean;
+};
+
+export type UnsavePlaylistMutationResponse = {
+  unsavePlaylist: boolean;
+};
+
+/**
+ * The library list with its source (made by you / saved / both). A separate
+ * operation from GET_ALL_USER_PLAYLISTS so that document, which older screens
+ * and the recorded screenshot fixtures use, stays as it is. Saved rows carry
+ * their creator and board name.
+ */
+export const GET_LIBRARY_PLAYLISTS = gql`
+  ${PLAYLIST_FIELDS}
+  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        primaryLayoutId
+        layoutName
+      }
+      totalCount
+      hasMore
+      otherBoardsCount
+    }
+  }
+`;
+
+export type UserPublicPlaylistsInput = {
+  userId: string;
+  /** Omit for every board. */
+  boardType?: string;
+  sortBy?: 'recent' | 'popular';
+  page?: number;
+  pageSize?: number;
+};
+
+export type GetUserPublicPlaylistsQueryVariables = {
+  input: UserPublicPlaylistsInput;
+};
+
+export type GetUserPublicPlaylistsQueryResponse = {
+  userPublicPlaylists: DiscoverPlaylistsResult;
+};
+
+/** A climber's public playlists from every board: their profile shelf and "More by". */
+export const GET_USER_PUBLIC_PLAYLISTS = gql`
+  query GetUserPublicPlaylists($input: UserPublicPlaylistsInput!) {
+    userPublicPlaylists(input: $input) {
+      playlists {
+        id
+        uuid
+        boardType
+        layoutId
+        name
+        description
+        color
+        icon
+        createdAt
+        updatedAt
+        climbCount
+        creatorId
+        creatorName
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        saveCount
+        primaryLayoutId
+        layoutName
+        isGeneratedRecommendation
+        gradeSummary {
+          gradedClimbCount
+          p10Difficulty
+          p90Difficulty
+        }
+      }
+      totalCount
+      hasMore
     }
   }
 `;

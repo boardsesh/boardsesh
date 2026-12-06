@@ -301,9 +301,6 @@
       "multiBoardPlaylist": "{{boards}} 线路集",
       "gradeBand": "{{low}} 至 {{high}}"
     },
-    "followerCount_one": "{{count}} 位关注者",
-    "followerCount_other": "{{count}} 位关注者",
-    "followFailed": "更新关注状态失败",
     "errors": {
       "notFoundTitle": "未找到线路集",
       "notFoundDescription": "此线路集可能已删除，或你没有查看权限。",
@@ -399,6 +396,36 @@
     "empty": {
       "title": "还没有公开线路集",
       "body": "在应用中创建后，就会显示在这里。"
+    }
+  },
+  "save": {
+    "save": "收藏",
+    "saved": "已收藏",
+    "saveAriaLabel": "收藏线路集",
+    "unsaveAriaLabel": "取消收藏",
+    "savedCount_one": "{{count}} 位攀岩者收藏",
+    "savedCount_other": "{{count}} 位攀岩者收藏",
+    "saveFailed": "收藏线路集失败，请重试。",
+    "unsaveFailed": "取消收藏失败，请重试。",
+    "signInToSave": "登录后即可收藏线路集",
+    "byCreator": "{{name}} 创建",
+    "openCreator": "打开 {{name}} 的主页",
+    "moreBy": "{{name}} 的更多线路集",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · {{name}} 创建",
+    "library": {
+      "all": "全部",
+      "owned": "我创建的",
+      "saved": "已收藏",
+      "savedEmptyTitle": "还没有收藏",
+      "savedEmptyDescription": "在任意线路集上点「收藏」，它就会出现在这里，不限训练板。"
+    },
+    "profile": {
+      "title": "线路集",
+      "seeAll": "查看全部",
+      "empty": "还没有公开的线路集",
+      "loadFailed": "无法加载这些线路集，请重试。"
     }
   }
 }

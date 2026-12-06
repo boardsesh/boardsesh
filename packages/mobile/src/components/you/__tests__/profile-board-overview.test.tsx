@@ -131,6 +131,7 @@ vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../onboarding/OnboardingTipBanner', () => ({ OnboardingTipBanner: () => null }));
 vi.mock('../ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
+vi.mock('../ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../BoardLinkPrompt', () => ({
   BoardLinkPrompt: ({ viewerIsOwner, hasNoSends }: { viewerIsOwner: boolean; hasNoSends: boolean }) =>
     viewerIsOwner && hasNoSends ? createElement('span', { 'data-testid': 'board-link-prompt' }) : null,

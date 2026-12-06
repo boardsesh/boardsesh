@@ -44,9 +44,6 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The add-a-board wizard's Add your gym step (/boards/add/new-gym): no capture flow adds a gym.
   'FindSimilarGyms',
   'GetActivityFeed',
-  // Discover's Saved shelf (#8387): Discover's reads wait for its first focus, and no capture
-  // flow focuses it (store shots are view stories, the smoke flow never opens Discover).
-  'GetAllUserPlaylistsWithOtherBoards',
   'GetAngles',
   'GetBetaLinks',
   'GetBoardBySlug',
@@ -70,6 +67,10 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymBySlug',
   'GetGymMembers',
   'GetGymPendingClaim',
+  // The library list with chips and Discover's Saved shelf (#8387): only the My playlists
+  // "See all" and Discover, whose reads wait for its first focus, send it; no capture flow
+  // focuses either (store shots are view stories, the smoke flow never opens Discover).
+  'GetLibraryPlaylists',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',

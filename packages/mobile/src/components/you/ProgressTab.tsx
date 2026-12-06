@@ -9,6 +9,7 @@ import type { useYouProfileData } from '../../lib/graphql/hooks';
 import { hasSeenTip, markTipSeen } from '../../lib/onboarding/onboarding-storage';
 import { BoardLinkPrompt } from './BoardLinkPrompt';
 import { ProfileBetaShelf } from './ProfileBetaShelf';
+import { ProfilePlaylistsShelf } from './ProfilePlaylistsShelf';
 import { ProgressView } from './ProgressView';
 
 type ProgressTabProps = {
@@ -61,6 +62,7 @@ export const ProgressTab = memo(function ProgressTab({
       recordTipVisible={recordTipVisible}
       onDismissRecordTip={dismissRecordTip}
       betaShelf={userId ? <ProfileBetaShelf userId={userId} /> : undefined}
+      playlistsShelf={userId ? <ProfilePlaylistsShelf userId={userId} /> : undefined}
       boardLinkPrompt={
         <BoardLinkPrompt key={userId} viewerIsOwner={isOwnProfile} hasNoSends={!data.hasActiveFilters} />
       }

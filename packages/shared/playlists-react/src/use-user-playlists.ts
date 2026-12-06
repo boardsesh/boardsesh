@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   GET_ALL_USER_PLAYLISTS,
-  GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS,
+  GET_LIBRARY_PLAYLISTS,
+  type GetAllUserPlaylistsInput,
   type GetAllUserPlaylistsQueryResponse,
   type PlaylistLibrarySource,
   type GetAllUserPlaylistsQueryVariables,
@@ -13,8 +14,10 @@ export type UseUserPlaylistsOptions = {
   /** Auth token (when null, the hook is disabled). */
   token: string | null;
   /**
-   * Which playlists to list: the ones you made (OWNED, the default), the ones
-   * you saved (SAVED), or both. Changing it resets pagination.
+   * Which playlists: made by you (OWNED), saved (SAVED) or both (ALL). Omit for
+   * the owned list exactly as before (same document, same variables). Set, the
+   * hook sends GET_LIBRARY_PLAYLISTS, whose rows carry creator and board name.
+   * Changing it resets pagination.
    */
   source?: PlaylistLibrarySource;
   /**
@@ -124,13 +127,12 @@ export function useUserPlaylists({
       }
 
       try {
-        const variables: GetAllUserPlaylistsQueryVariables = {
-          // Owned lists leave `source` out, so the request reads exactly as it
-          // did before the field existed.
-          input: { ...(source !== undefined && { source }), boardType, layoutId, page, pageSize },
-        };
+        const input: GetAllUserPlaylistsInput = source
+          ? { source, boardType, layoutId, page, pageSize }
+          : { boardType, layoutId, page, pageSize };
+        const variables: GetAllUserPlaylistsQueryVariables = { input };
         const response = await executeGraphQL<GetAllUserPlaylistsQueryResponse, GetAllUserPlaylistsQueryVariables>(
-          countOtherBoards ? GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS : GET_ALL_USER_PLAYLISTS,
+          source || countOtherBoards ? GET_LIBRARY_PLAYLISTS : GET_ALL_USER_PLAYLISTS,
           variables,
         );
         // A refresh supersedes this page. Keep the old library until page 0
