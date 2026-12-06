@@ -13,6 +13,7 @@ const accessoryMounts = vi.hoisted(() => ({ count: 0 }));
 
 const cfg = vi.hoisted(() => ({
   fontsLoaded: true,
+  bottomChromeAvailable: true,
   jsQueueReserve: 0,
   bluetoothConnected: false,
   sessionId: null as string | null,
@@ -86,7 +87,10 @@ vi.mock('react-native', () => ({
 }));
 
 vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
-  useBottomChromeMetrics: () => ({ jsQueueReserve: cfg.jsQueueReserve }),
+  useBottomChromeMetrics: () => {
+    if (!cfg.bottomChromeAvailable) throw new Error('No application bottom-chrome provider in isolated stories');
+    return { jsQueueReserve: cfg.jsQueueReserve };
+  },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -345,6 +349,7 @@ vi.mock('expo-router/native-tabs', () => {
 });
 
 import TabLayout, { unstable_settings } from '../_layout';
+import { TabLayoutView } from '../../../src/components/navigation/TabLayoutView';
 import {
   publishNativeTabContentInsetSides,
   resetNativeTabContentInsetForTests,
@@ -358,6 +363,7 @@ import { setSetting as setLoadedSetting } from '../../../src/settings/hooks';
 
 describe('TabLayout', () => {
   beforeEach(() => {
+    cfg.bottomChromeAvailable = true;
     cfg.jsQueueReserve = 0;
     cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
@@ -382,6 +388,44 @@ describe('TabLayout', () => {
     cfg.windowInsets = { left: 0, right: 0 };
     resetNativeTabContentInsetForTests();
     cfg.materialScreens = [];
+  });
+
+  it.each([
+    { platform: 'ios' as const, nativeTabBar: true, isTablet: false },
+    { platform: 'ios' as const, nativeTabBar: true, isTablet: true },
+    { platform: 'web' as const, nativeTabBar: false, isTablet: true },
+  ])('renders isolated tab stories without application chrome providers: %j', (layout) => {
+    cfg.bottomChromeAvailable = false;
+    cfg.platformOS = layout.platform;
+    cfg.variant = layout.nativeTabBar ? 'liquidGlass' : 'material';
+    const { container } = render(
+      <TabLayoutView
+        nativeTabBar={layout.nativeTabBar}
+        deviceLayout={{
+          isTablet: layout.isTablet,
+          isPad: layout.platform === 'ios' && layout.isTablet,
+          widthClass: layout.isTablet ? 'regular' : 'compact',
+        }}
+        showRecordBadge={false}
+        hasLiveSession={false}
+        tabBarMinimizeBehavior={undefined}
+        accessoryNativeProps={undefined}
+        prominentClimbsTab={false}
+        climbsSearchTab={false}
+        showDetailPane={layout.isTablet}
+        showWallColumn={false}
+        wallDisplayOpen={false}
+        playPaneWidth={320}
+        paneBottomClearance={0}
+        renderTabBar={() => null}
+      />,
+    );
+    expect(container.querySelector('nav')).not.toBeNull();
+    if (layout.platform === 'web') {
+      expect(container.querySelector('[data-testid="desktop-play-pane"]')?.getAttribute('data-style')).toContain(
+        '"paddingBottom":0',
+      );
+    }
   });
 
   it('keeps every Material tab glyph unmounted until its font is ready, then restores both states', () => {

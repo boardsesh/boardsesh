@@ -1,6 +1,56 @@
 {
-  "generatedAt": "2026-12-05T05:29:17.846Z",
+  "generatedAt": "2026-12-06T03:31:19.355Z",
   "entries": [
+    {
+      "prNumber": 8329,
+      "category": "fixed",
+      "title": "Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data.",
+      "mergedAt": "2026-12-06T02:46:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8329"
+    },
+    {
+      "prNumber": 7780,
+      "category": "new",
+      "title": "Use horizontal or vertical LED strips on your Spraywall.",
+      "mergedAt": "2026-12-06T00:04:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7780",
+      "body": "Light large holds from their mounting holes, with optional dim white upper indicators.\nKeep pairs and strips together while cutting, reconnecting and undoing cable.\nKeep your zoomed wall view when rotating your phone.\nKeep saved setups and lighting settings reliable across app updates and offline use."
+    },
+    {
+      "prNumber": 8269,
+      "category": "new",
+      "title": "Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage.",
+      "mergedAt": "2026-12-05T22:45:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8269"
+    },
+    {
+      "prNumber": 8280,
+      "category": "fixed",
+      "title": "Your own queue stays saved when a session you were in can no longer be rejoined.",
+      "mergedAt": "2026-12-05T22:45:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8280"
+    },
+    {
+      "prNumber": 8336,
+      "category": "improved",
+      "title": "Browse public pages with fewer background page downloads.",
+      "mergedAt": "2026-12-05T22:42:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8336"
+    },
+    {
+      "prNumber": 8392,
+      "category": "fixed",
+      "title": "Discover only shows playlists that fit your board's layout",
+      "mergedAt": "2026-12-05T22:41:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8392"
+    },
+    {
+      "prNumber": 8384,
+      "category": "fixed",
+      "title": "Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway",
+      "mergedAt": "2026-12-05T05:31:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8384"
+    },
     {
       "prNumber": 8378,
       "category": "fixed",
@@ -10934,6 +10984,30 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T02:46:18Z",
+      "sha": "5c8831c6c0356cc76f15b0fcfff08a49fcffc286",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "cec5edba5bdf919ae80e7054d61c3b12de510358"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-05T22:46:30Z",
+      "sha": "f29a06b6fadd9621de223824cc1d235d1e2a9c43",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "21275165ed9f70c6c4d77f18dead91030bdcd701",
+        "ios": "f6b65f2914339f9cc57c16121e3b0781e73ba54b"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-05T15:42:21+11:00",

@@ -9,6 +9,7 @@ import { QueueBottomAccessory } from '../../src/components/queue-control/QueueBo
 import { useAccessoryHostRoute } from '../../src/hooks/use-accessory-host-route';
 import { useClimbsTabBarSearch, useClimbsTabBarSearchAvailable } from '../../src/hooks/use-climbs-tab-bar-search';
 import { useTabChrome } from '../../src/hooks/use-bottom-accessory';
+import { useBottomChromeMetrics } from '../../src/hooks/use-bottom-chrome-metrics';
 import { useDeviceLayout } from '../../src/hooks/use-device-layout';
 import { useStickyAccessoryPresence } from '../../src/hooks/use-sticky-accessory-presence';
 import { useVerticalTabBar } from '../../src/hooks/use-vertical-tab-bar';
@@ -55,6 +56,7 @@ const ACCESSORY_HIDDEN_NATIVE_PROPS = { ios: { bottomAccessoryHidden: true } } a
 const renderMaterialTabBar = (props: import('expo-router/tabs').BottomTabBarProps) => <MaterialTabBar {...props} />;
 export default function TabLayout() {
   usePendingBoardSyncPoll();
+  const { jsQueueReserve } = useBottomChromeMetrics();
   const { nativeTabBar, liquidGlassTabBar, nativeAccessory: nativeAccessoryActive } = useTabChrome();
   // Record-tab status cue: a badge when a board is connected over Bluetooth or a
   // session is live.
@@ -199,6 +201,7 @@ export default function TabLayout() {
       showWallColumn={showWallColumn}
       wallDisplayOpen={wallDisplayOpen}
       playPaneWidth={playPaneWidth}
+      paneBottomClearance={Platform.OS === 'web' ? jsQueueReserve : 0}
       renderTabBar={renderMaterialTabBar}
       sidebar={<TabletSidebar showWallCell={!showRichWallSurface} />}
       detailPane={<IpadPlayPane />}
