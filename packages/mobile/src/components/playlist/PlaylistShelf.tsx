@@ -14,6 +14,15 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { textStyles as fallbackTextStyles } from '../../theme/typography';
 import { textFontScale } from '../../theme/dynamic-type';
+import type { TextVariant } from '../../theme/typography';
+import {
+  PLAYLIST_CARD_ART,
+  PLAYLIST_CARD_ART_GAP,
+  PLAYLIST_CARD_TEXT_GAP,
+  PLAYLIST_CARD_TITLE_LINES,
+  playlistCardTitleVariant,
+  type PlaylistCardSize,
+} from './playlist-card-layout';
 
 export type PlaylistShelfProps<PlaylistItem> = {
   title: string;
@@ -27,19 +36,37 @@ export type PlaylistShelfProps<PlaylistItem> = {
   onEndReached: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  /**
+   * The `PlaylistCard` size the shelf draws (#8387). The shelf's height is fixed,
+   * so it has to know before the cards draw.
+   */
+  cardSize: PlaylistCardSize;
 };
 
 /** The shelf stops growing here. PlaylistCard's `Text` has no cap, so from AX1 up its lines outgrow it. */
 const SHELF_MAX_TEXT_SCALE = 1.5;
 
-export function playlistShelfHeight(fontScale: number, nameLineHeight: number, metaLineHeight: number): number {
-  // PlaylistCard's fixed preview, two gaps, and its two text lines: a subheadline
-  // name and a caption1 meta line, each on its own Dynamic Type ramp. Caption1
-  // grows faster than fontScale from xLarge to xxxLarge (1.5x at xxxLarge).
-  const lineScale = (variant: 'subheadline' | 'caption1') =>
+/**
+ * A shelf of `PlaylistCard`s: the square art, a gap, two lines of title and the
+ * caption1 muted line, each line on its own Dynamic Type ramp. Caption1 grows
+ * faster than fontScale from xLarge to xxxLarge (1.5x at xxxLarge).
+ */
+export function playlistShelfHeight(
+  cardSize: PlaylistCardSize,
+  fontScale: number,
+  lineHeightOf: (variant: TextVariant) => number,
+): number {
+  const titleVariant = playlistCardTitleVariant(cardSize);
+  const lineScale = (variant: TextVariant) =>
     Math.min(textFontScale(variant, fontScale, Platform.OS), SHELF_MAX_TEXT_SCALE);
   return (
-    120 + 2 * spacing[2] + Math.ceil(nameLineHeight * lineScale('subheadline') + metaLineHeight * lineScale('caption1'))
+    PLAYLIST_CARD_ART[cardSize] +
+    PLAYLIST_CARD_ART_GAP +
+    PLAYLIST_CARD_TEXT_GAP +
+    Math.ceil(
+      PLAYLIST_CARD_TITLE_LINES * lineHeightOf(titleVariant) * lineScale(titleVariant) +
+        lineHeightOf('caption1') * lineScale('caption1'),
+    )
   );
 }
 
@@ -47,13 +74,6 @@ const KEEP_SCROLL_OFFSET = { disabled: true };
 
 function CardSeparator() {
   return <View style={styles.separator} />;
-}
-function LoadingFooter() {
-  return (
-    <View style={styles.footer}>
-      <ActivityIndicator size="small" />
-    </View>
-  );
 }
 
 /** A bounded horizontal viewport. Data remains paginated in the shared hooks. */
@@ -69,13 +89,23 @@ export function PlaylistShelf<PlaylistItem>({
   onEndReached,
   actionLabel,
   onActionPress,
+  cardSize,
 }: PlaylistShelfProps<PlaylistItem>) {
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
   const height = playlistShelfHeight(
+    cardSize,
     fontScale,
-    textStyles.subheadline.lineHeight ?? fallbackTextStyles.subheadline.lineHeight,
-    textStyles.caption1.lineHeight ?? fallbackTextStyles.caption1.lineHeight,
+    (variant) => textStyles[variant].lineHeight ?? fallbackTextStyles[variant].lineHeight,
+  );
+  const footerStyle = useMemo(() => [styles.footer, { height: PLAYLIST_CARD_ART[cardSize] }], [cardSize]);
+  const renderFooter = useCallback(
+    () => (
+      <View style={footerStyle}>
+        <ActivityIndicator size="small" />
+      </View>
+    ),
+    [footerStyle],
   );
   const listStyle = useMemo(() => ({ height }), [height]);
   const interaction = useRef({ armed: false, dragging: false, momentum: false });
@@ -133,7 +163,7 @@ export function PlaylistShelf<PlaylistItem>({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.content}
             ItemSeparatorComponent={CardSeparator}
-            ListFooterComponent={isLoadingMore ? LoadingFooter : null}
+            ListFooterComponent={isLoadingMore ? renderFooter : null}
             drawDistance={240}
             maintainVisibleContentPosition={KEEP_SCROLL_OFFSET}
             onEndReached={requestPage}
@@ -154,12 +184,12 @@ export function PlaylistShelf<PlaylistItem>({
 const styles = StyleSheet.create({
   section: { marginBottom: spacing[2] },
   content: { paddingHorizontal: spacing[4] },
-  separator: { width: spacing[4] },
+  // 12pt between cards (#8387's size ladder: 16 gutter, 12 gaps).
+  separator: { width: spacing[3] },
   loading: { alignItems: 'center', justifyContent: 'center' },
   footer: {
     width: 48,
-    height: 120,
-    marginStart: spacing[4],
+    marginStart: spacing[3],
     alignItems: 'center',
     justifyContent: 'center',
   },

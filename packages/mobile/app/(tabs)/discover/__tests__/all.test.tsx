@@ -306,6 +306,14 @@ describe('AllPlaylistsScreen library source (#8387)', () => {
     expect(hookOptions.last).toMatchObject({ source: 'SAVED' });
   });
 
+  it('keeps the chips on the error state, so offline All can switch to Made by you', () => {
+    hook.hasError = true;
+    const { container, getByText } = render(<AllPlaylistsScreen />);
+    expect(getByText('library.errors.loadTitle')).toBeTruthy();
+    fireEvent.click(container.querySelector('[data-capsule="OWNED"]') as HTMLButtonElement);
+    expect(hookOptions.last).toMatchObject({ source: 'OWNED' });
+  });
+
   it('switches source from the chips', () => {
     const { container } = render(<AllPlaylistsScreen />);
     fireEvent.click(container.querySelector('[data-capsule="OWNED"]') as HTMLButtonElement);

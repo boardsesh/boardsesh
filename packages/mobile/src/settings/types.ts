@@ -20,6 +20,14 @@ export type OwnedSprayWallPinLedger = {
   wallUuids: string[];
 };
 
+/** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
+export type StoredDiscoverScope = {
+  /** `boardType:layoutId`. */
+  boardKey: string;
+  /** 'brand' or 'all'; the layout default is never stored. */
+  width: string;
+};
+
 /** One remembered list sort in `playlistSortsV1`. Values are validated on read. */
 export type StoredListSort = {
   listKey: string;
@@ -124,6 +132,8 @@ export type AppSettings = {
    * `@boardsesh/ble-protocol/moonboard`. No-op on Aurora boards.
    */
   moonboardLightAdjacentHolds: boolean;
+  /** Add the assigned upper LED, dimmer, on Spraywalls with LEDs below or between holds. */
+  spraywallLightAdjacentHolds: boolean;
   /**
    * Draw the MoonBoard's A-K column letters and 1-18 row numbers (1-12 on the
    * Minis) on the large boards: play, create, search by holds, the wall kiosk,
@@ -380,6 +390,20 @@ export type AppSettings = {
    * keeps its own snapshot. Per device; it survives sign-out.
    */
   homeSectionsV1: SectionLayoutRecord | null;
+  /**
+   * Which Discover shelves show, and in what order (#6726). `null` means the
+   * defaults. In this store for the same reason as Home's: a hidden shelf never
+   * mounts, so its queries never start. Read and written ONLY by
+   * `discoverSectionsStore` (`lib/discover/discover-sections.ts`).
+   */
+  discoverSectionsV1: SectionLayoutRecord | null;
+  /**
+   * How wide Discover looks on each board (#8387): an entry per board the
+   * climber widened, newest first, capped. A board on its own layout (the
+   * default) has no entry. Read and written ONLY by
+   * `lib/discover/discover-scope.ts`.
+   */
+  discoverScopesV1: { entries: StoredDiscoverScope[] } | null;
   /**
    * The sort a climber last picked inside each playlist (#6651), newest first
    * and capped at 100 lists. A playlist on its own order has no entry, and

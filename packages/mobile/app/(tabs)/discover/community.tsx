@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   buildCommunityPlaylistsInput,
@@ -28,6 +28,8 @@ import { Text } from '../../../src/components/Text';
 import { Icon } from '../../../src/components/Icon';
 import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
 import { PlaylistListRow, PlaylistListRowSeparator } from '../../../src/components/playlist';
+import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
+import { offScopeBoardLabel, useDiscoverScope } from '../../../src/lib/discover/discover-scope';
 import { GradeRangeRail } from '../../../src/components/grade';
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -44,6 +46,22 @@ const PAGE_SIZE = 20;
 
 function playlistKey(playlist: DiscoverablePlaylist): string {
   return playlist.uuid;
+}
+
+type CommunityParams = {
+  /** The shelf "See all" came from: 'popular' or 'recent'. */
+  sort?: string;
+  /** 'following' from the "From climbers you follow" shelf. */
+  creator?: string;
+};
+
+/** The filters a "See all" opens on: the shelf's own sort, and Following from that shelf. */
+export function initialCommunityFilters(params: CommunityParams): CommunityPlaylistFilters {
+  return {
+    ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
+    ...(params.sort === 'popular' || params.sort === 'recent' ? { sort: params.sort } : {}),
+    ...(params.creator === 'following' ? { creator: 'following' as const } : {}),
+  };
 }
 
 /**
@@ -66,14 +84,20 @@ export default function CommunityPlaylistsScreen() {
     refetch: refetchProfile,
   } = useProfile({ enabled: isAuthenticated });
   const { data: activeBoard, isLoading: activeBoardLoading } = useActiveBoard();
-  const boardType = activeBoard?.boardType ?? '';
+  // The same width as the Discover hub, remembered per board: widening here
+  // widens there too. It never changes the active board.
+  const { scope, widths, setWidth } = useDiscoverScope(activeBoard);
+  const scopeWidth = scope.width;
+  // Grades are read on one board type's scale, so "All boards" has no grade filter.
+  const boardType = scope.boardType ?? '';
   const { data: grades } = useGrades(boardType);
   const { gradeFormat } = useGradeFormat();
   const formatPlaylistGradeBand = usePlaylistGradeBand();
 
   const viewerId = isAuthenticated ? (profile?.id ?? null) : null;
 
-  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(DEFAULT_COMMUNITY_PLAYLIST_FILTERS);
+  const params = useLocalSearchParams<CommunityParams>();
+  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(() => initialCommunityFilters(params));
   // The field echoes every keystroke; `filters.search` follows after a pause so
   // typing a word costs one request, not one per letter.
   const [searchInput, setSearchInput] = useState('');
@@ -132,10 +156,10 @@ export default function CommunityPlaylistsScreen() {
     () =>
       buildCommunityPlaylistsInput(filters, {
         viewerId,
-        boardType: activeBoard?.boardType,
-        layoutId: activeBoard?.layoutId,
+        boardType: scope.boardType,
+        layoutId: scope.layoutId,
       }),
-    [filters, viewerId, activeBoard?.boardType, activeBoard?.layoutId],
+    [filters, viewerId, scope.boardType, scope.layoutId],
   );
 
   // Hold the first request until the board and the viewer are known, so the
@@ -219,6 +243,8 @@ export default function CommunityPlaylistsScreen() {
     router.push(`/(tabs)/discover/${uuid}`);
   }, []);
 
+  // A widened scope names each other board under the playlist's title.
+  const widened = scopeWidth !== 'layout';
   // `t` changes only with the locale, the band formatter only with the grade format.
   const renderItem = useCallback(
     ({ item, index }: { item: DiscoverablePlaylist; index: number }) => (
@@ -234,10 +260,17 @@ export default function CommunityPlaylistsScreen() {
           climbCount: t('detail.climbCount', { count: item.climbCount }),
         })}
         gradeLabel={formatPlaylistGradeBand(item.gradeSummary, item.boardType)}
+        boardLabel={widened ? offScopeBoardLabel(item, activeBoard) : null}
         onPressUuid={goToPlaylist}
       />
     ),
-    [formatPlaylistGradeBand, goToPlaylist, t],
+    [activeBoard, formatPlaylistGradeBand, goToPlaylist, t, widened],
+  );
+  // Everything a row reads beyond its item, so FlashList redraws the rows when
+  // any of it changes (the active board names other boards under the title).
+  const rowInvalidation = useMemo(
+    () => ({ activeBoard, formatPlaylistGradeBand, t, widened }),
+    [activeBoard, formatPlaylistGradeBand, t, widened],
   );
 
   // One page per end-reach. The hook ignores a call while a page is in flight
@@ -353,6 +386,9 @@ export default function CommunityPlaylistsScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.readableViewport}>
+        <View style={styles.scopeRow}>
+          <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
+        </View>
         <View style={styles.filterBar}>
           <SearchField
             value={searchInput}
@@ -430,6 +466,7 @@ export default function CommunityPlaylistsScreen() {
 
         <FlashList
           data={playlists}
+          extraData={rowInvalidation}
           keyExtractor={playlistKey}
           renderItem={renderItem}
           ItemSeparatorComponent={PlaylistListRowSeparator}
@@ -494,6 +531,8 @@ const STATE_BLOCK_TOP_INSET = spacing[16];
 
 const styles = StyleSheet.create({
   readableViewport: { flex: 1, minHeight: 0, minWidth: 0 },
+  // The capsule row brings its own 16pt gutter.
+  scopeRow: { marginTop: spacing[1] },
   flex: {
     flex: 1,
   },

@@ -128,12 +128,14 @@ const saveButtonSx = {
   px: `${themeTokens.spacing[4]}px`,
 } as const;
 
-// "by {name}" under the subline, with the creator's picture.
+// "by {name}" under the subline, with the creator's picture. 44px tall so it
+// is a comfortable tap (the public-page-overflow gate); the extra height
+// replaces the top margin.
 const creatorLinkSx = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: `${themeTokens.spacing[2]}px`,
-  mt: `${themeTokens.spacing[2]}px`,
+  minHeight: 44,
   color: themeTokens.neutral[500],
   fontSize: themeTokens.typography.fontSize.sm,
 } as const;

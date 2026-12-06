@@ -4,11 +4,43 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-06
+
+### App update
+
+A new version shipped to the App Store.
+
+### New
+
+- Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
+  Light large holds from their mounting holes, with optional dim white upper indicators.
+  Keep pairs and strips together while cutting, reconnecting and undoing cable.
+  Keep your zoomed wall view when rotating your phone.
+  Keep saved setups and lighting settings reliable across app updates and offline use.
+
+### Fixed
+
+- Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data. ([#8329](https://github.com/boardsesh/boardsesh/pull/8329))
+
 ## 2026-12-05
 
 ### App update
 
-A new version shipped to the Play Store.
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage. ([#8269](https://github.com/boardsesh/boardsesh/pull/8269))
+
+### Improved
+
+- Browse public pages with fewer background page downloads. ([#8336](https://github.com/boardsesh/boardsesh/pull/8336))
+
+### Fixed
+
+- Your own queue stays saved when a session you were in can no longer be rejoined. ([#8280](https://github.com/boardsesh/boardsesh/pull/8280))
+- Discover only shows playlists that fit your board's layout ([#8392](https://github.com/boardsesh/boardsesh/pull/8392))
+- Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway ([#8384](https://github.com/boardsesh/boardsesh/pull/8384))
 
 ## 2026-12-04
 

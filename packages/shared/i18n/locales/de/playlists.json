@@ -29,9 +29,44 @@
       "cta": "Anmelden"
     },
     "sections": {
-      "pinned": "Angepinnt",
-      "forYou": "Für dich",
-      "community": "Community-Playlists"
+      "madeByBoardsesh": "Von Boardsesh",
+      "community": "Community-Playlists",
+      "following": "Von Leuten, denen du folgst",
+      "popularOn": "Beliebt auf {{board}}",
+      "popularEverywhere": "Beliebt auf allen Boards",
+      "newOn": "Neu auf {{board}}",
+      "newEverywhere": "Neu auf allen Boards",
+      "moreFromBoardsesh": "Mehr von Boardsesh",
+      "moreFromBoardseshFor": "Mehr von Boardsesh für {{board}}",
+      "moreFromBoardseshEverywhere": "Mehr von Boardsesh für alle Boards",
+      "settersOn": "Routenbauer*innen auf {{board}}"
+    },
+    "scope": {
+      "allBoards": "Alle Boards",
+      "allBrand": "Alle {{brand}}"
+    },
+    "savedOtherBoards_one": "{{count, number}} weitere auf einem anderen Board gespeichert",
+    "savedOtherBoards_other": "{{count, number}} weitere auf anderen Boards gespeichert",
+    "customizeDiscover": "Entdecken anpassen",
+    "ladder": {
+      "noneHere": "Hier gibt es noch keine öffentlichen Playlists.",
+      "countHere_one": "Bisher {{count, number}} öffentliche Playlist hier.",
+      "countHere_other": "Bisher {{count, number}} öffentliche Playlists hier.",
+      "privateTitle_one": "Du hast hier {{count, number}} private Playlist",
+      "privateTitle_other": "Du hast hier {{count, number}} private Playlists",
+      "privateBody": "Teile eine, dann sieht deine Crew sie.",
+      "makePublic": "Öffentlich machen",
+      "widenTitle": "Suche erweitern",
+      "otherSetsTitle": "Andere {{brand}}-Sets",
+      "otherLayoutsTitle": "Andere {{brand}}-Layouts",
+      "otherLayouts": "Auf {{layouts}}",
+      "otherLayoutsMore_one": "Auf {{layouts}} und {{count, number}} weiterem",
+      "otherLayoutsMore_other": "Auf {{layouts}} und {{count, number}} weiteren",
+      "layoutPair": "{{first}} und {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
+      "otherLayoutsAny": "Playlists auf allen {{brand}}-Boards",
+      "allBoardsTitle": "Alle Boards",
+      "allBoardsSubtitle": "Öffentliche Playlists von allen Boards"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grade {{band}}",
@@ -163,6 +198,15 @@
       "loadTitle": "Bibliothek lädt nicht",
       "loadDescription": "Beim Laden deiner Bibliothek ist etwas schiefgegangen. Versuch's nochmal.",
       "tryAgain": "Nochmal versuchen"
+    },
+    "hero": {
+      "playFailed": "Diese Playlist ließ sich nicht starten. Versuch es noch mal."
+    },
+    "quickGrid": {
+      "seeAll": "Alle deine Playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Für dich ausgesucht"
     }
   },
   "detail": {

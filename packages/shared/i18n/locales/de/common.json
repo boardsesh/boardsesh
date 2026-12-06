@@ -29,6 +29,9 @@
         "home": {
           "title": "Start"
         },
+        "discover": {
+          "title": "Entdecken"
+        },
         "earlyAccess": {
           "title": "Früher Zugang"
         },
@@ -525,6 +528,29 @@
           "custom": "Eigene"
         }
       },
+      "discoverSections": {
+        "groupTitle": "Auf Entdecken",
+        "footer": "Ausgeblendete Bereiche laden gar nicht. Änderungen gelten sofort und nur auf diesem Handy.",
+        "restoreDefaults": "Standard wiederherstellen",
+        "sections": {
+          "yourPlaylists": "Deine Playlists",
+          "pick": "Boardsesh-Tipp",
+          "moreFromBoardsesh": "Mehr von Boardsesh",
+          "popular": "Beliebt",
+          "setters": "Routenbauer*innen",
+          "new": "Neu",
+          "following": "Von Leuten, denen du folgst"
+        },
+        "descriptions": {
+          "yourPlaylists": "Gespeicherte, eigene und deine smarten Listen als Kacheln",
+          "pick": "Eine Boardsesh-Liste für dein Board, bereit zum Klettern",
+          "moreFromBoardsesh": "Listen, die Boardsesh jede Nacht neu baut, und welche für dich",
+          "popular": "Die am häufigsten gespeicherten öffentlichen Playlists",
+          "setters": "Wer auf deinem Board schraubt",
+          "new": "Die neuesten öffentlichen Playlists",
+          "following": "Neue öffentliche Playlists deiner Crew"
+        }
+      },
       "climbList": {
         "title": "Boulderliste",
         "picture": "Bild",
@@ -977,6 +1003,7 @@
     "turnOffAll": "Alle Lichter ausschalten",
     "lightAdjacentHolds": "Griff darüber beleuchten",
     "lightAdjacentHoldsHelp": "Lässt eine zweite, gedimmte LED über jedem beleuchteten Start- oder Handgriff leuchten. Erfordert einen MoonBoard-Controller mit der Zusatz-LED-Funktion.",
+    "spraywallLightAdjacentHoldsHelp": "Beleuchtet die zugeordneten LEDs über jedem beleuchteten Griff weiß mit 25 % Helligkeit.",
     "disconnect": "Board trennen",
     "quantum": {
       "open": "Quantum-Ebenen öffnen",

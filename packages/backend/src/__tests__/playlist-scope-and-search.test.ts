@@ -220,6 +220,34 @@ describe('playlistScopeCounts', () => {
     }
   });
 
+  it('names the other layouts of every catalogue board, MoonBoard included', async () => {
+    await seedPlaylist({ uuid: 'scope-moon-2016', owner: SAM, boardType: 'moonboard', layoutId: 2 });
+    await seedPlaylist({ uuid: 'scope-moon-2024', owner: ALEX, boardType: 'moonboard', layoutId: 3 });
+    await seedPlaylist({
+      uuid: 'scope-moon-circuit',
+      owner: ALEX,
+      boardType: 'moonboard',
+      layoutId: null,
+      summaryLayoutId: 4,
+    });
+    await seedPlaylist({ uuid: 'scope-woods', owner: SAM, boardType: 'woods', layoutId: 1 });
+    await seedPlaylist({ uuid: 'scope-tension', owner: SAM, boardType: 'tension', layoutId: 10 });
+
+    const moonboard = await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType: 'moonboard', layoutId: 2 } }, VIEWER);
+    expect(moonboard.playlistScopeCounts.otherLayouts).toEqual([
+      { layoutId: 3, layoutName: 'MoonBoard 2024', count: 1 },
+      { layoutId: 4, layoutName: 'MoonBoard Masters 2017', count: 1 },
+    ]);
+    // Woods is code-defined like MoonBoard; Tension comes from the generated Aurora table.
+    for (const [boardType, layoutId, layoutName] of [
+      ['woods', 1, 'Original'],
+      ['tension', 10, 'Tension Board 2 Mirror'],
+    ] as const) {
+      const reply = await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType } }, VIEWER);
+      expect(reply.playlistScopeCounts.otherLayouts).toEqual([{ layoutId, layoutName, count: 1 }]);
+    }
+  });
+
   it('never lists spray walls, which would name private ones', async () => {
     await seedPlaylist({ uuid: 'scope-spray-mine', owner: SAM, boardType: 'spray', layoutId: 900001 });
     await seedPlaylist({ uuid: 'scope-spray-other', owner: ALEX, boardType: 'spray', layoutId: 900002 });
@@ -317,6 +345,83 @@ describe('searchPlaylists across boards', () => {
     ]);
     // A private account's playlist never shows to a stranger.
     expect(reply.searchPlaylists.totalCount).toBe(4);
+  });
+
+  it('names a MoonBoard row by its catalogue layout and never names a spray wall', async () => {
+    await seedSearch();
+    await seedPlaylist({
+      uuid: 'search-spray',
+      owner: ALEX,
+      name: 'Sloper spray',
+      boardType: 'spray',
+      layoutId: 900001,
+    });
+    const reply = await run<SearchReply>(SEARCH, { input: { query: 'sloper' } }, null);
+    expect(
+      Object.fromEntries(reply.searchPlaylists.playlists.map((playlist) => [playlist.uuid, playlist.layoutName])),
+    ).toEqual({ 'search-other-name': 'MoonBoard 2016', 'search-spray': null });
+  });
+
+  it('returns the grade band Discover returns', async () => {
+    await seedSearch();
+    const [original] = await db
+      .select({ id: dbSchema.playlists.id })
+      .from(dbSchema.playlists)
+      .where(sql`${dbSchema.playlists.uuid} = 'search-original'`);
+    await db.insert(dbSchema.playlistGradeSummaries).values({
+      playlistId: original.id,
+      boardType: 'kilter',
+      gradedClimbCount: 2,
+      minDifficulty: 14,
+      p10Difficulty: 14,
+      medianDifficulty: 16,
+      p90Difficulty: 18,
+      maxDifficulty: 18,
+    });
+    const GRADE_BAND = /* GraphQL */ `
+      fragment Band on DiscoverablePlaylist {
+        uuid
+        gradeSummary {
+          gradedClimbCount
+          minDifficulty
+          p10Difficulty
+          medianDifficulty
+          p90Difficulty
+          maxDifficulty
+        }
+      }
+      query Bands($search: SearchPlaylistsInput!, $discover: DiscoverPlaylistsInput!) {
+        searchPlaylists(input: $search) {
+          playlists {
+            ...Band
+          }
+        }
+        discoverPlaylists(input: $discover) {
+          playlists {
+            ...Band
+          }
+        }
+      }
+    `;
+    type Band = { uuid: string; gradeSummary: Record<string, number> | null };
+    const reply = await run<{
+      searchPlaylists: { playlists: Band[] };
+      discoverPlaylists: { playlists: Band[] };
+    }>(GRADE_BAND, { search: { query: 'crimp' }, discover: { boardType: 'kilter' } }, null);
+
+    const searched = new Map(reply.searchPlaylists.playlists.map((row) => [row.uuid, row.gradeSummary]));
+    const discovered = new Map(reply.discoverPlaylists.playlists.map((row) => [row.uuid, row.gradeSummary]));
+    expect(searched.get('search-original')).toEqual({
+      gradedClimbCount: 2,
+      minDifficulty: 14,
+      p10Difficulty: 14,
+      medianDifficulty: 16,
+      p90Difficulty: 18,
+      maxDifficulty: 18,
+    });
+    expect(searched.get('search-original')).toEqual(discovered.get('search-original'));
+    // No graded climb, no band.
+    expect(searched.get('search-homewall')).toBeNull();
   });
 
   it('filters by layout with Discover’s layout rule', async () => {

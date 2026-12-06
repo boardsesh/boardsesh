@@ -17677,6 +17677,40 @@ export type GetAllUserPlaylistsQuery = {
   };
 };
 
+export type GetAllUserPlaylistsWithOtherBoardsQueryVariables = Exact<{
+  input: GetAllUserPlaylistsInput;
+}>;
+
+export type GetAllUserPlaylistsWithOtherBoardsQuery = {
+  __typename?: 'Query';
+  allUserPlaylists: {
+    __typename?: 'AllUserPlaylistsResult';
+    totalCount: number;
+    hasMore: boolean;
+    otherBoardsCount?: number | null;
+    playlists: Array<{
+      __typename?: 'Playlist';
+      id: string;
+      uuid: string;
+      boardType: string;
+      layoutId?: number | null;
+      name: string;
+      description?: string | null;
+      isPublic: boolean;
+      color?: string | null;
+      icon?: string | null;
+      createdAt: string;
+      updatedAt: string;
+      lastAccessedAt?: string | null;
+      climbCount: number;
+      userRole?: string | null;
+      followerCount: number;
+      isFollowedByMe: boolean;
+      isPinnedByMe: boolean;
+    }>;
+  };
+};
+
 export type GetMyPinnedPlaylistsQueryVariables = Exact<{
   input: GetMyPinnedPlaylistsInput;
 }>;
@@ -17945,6 +17979,7 @@ export type DiscoverPlaylistsQuery = {
       climbCount: number;
       creatorId: string;
       creatorName: string;
+      primaryLayoutId?: number | null;
       isGeneratedRecommendation: boolean;
       gradeSummary?: {
         __typename?: 'PlaylistGradeSummary';
@@ -17952,6 +17987,28 @@ export type DiscoverPlaylistsQuery = {
         p10Difficulty: number;
         p90Difficulty: number;
       } | null;
+    }>;
+  };
+};
+
+export type GetPlaylistScopeCountsQueryVariables = Exact<{
+  input: PlaylistScopeCountsInput;
+}>;
+
+export type GetPlaylistScopeCountsQuery = {
+  __typename?: 'Query';
+  playlistScopeCounts: {
+    __typename?: 'PlaylistScopeCounts';
+    boardType: string;
+    layoutId?: number | null;
+    layoutCount: number;
+    boardTypeCount: number;
+    allBoardsCount: number;
+    otherLayouts: Array<{
+      __typename?: 'PlaylistLayoutCount';
+      layoutId: number;
+      layoutName?: string | null;
+      count: number;
     }>;
   };
 };
@@ -25908,6 +25965,85 @@ export const GetAllUserPlaylistsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetAllUserPlaylistsQuery, GetAllUserPlaylistsQueryVariables>;
+export const GetAllUserPlaylistsWithOtherBoardsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetAllUserPlaylistsWithOtherBoards' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'GetAllUserPlaylistsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'allUserPlaylists' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'playlists' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'PlaylistFields' } }],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'otherBoardsCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'PlaylistFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'Playlist' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isPublic' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'color' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'icon' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'lastAccessedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'userRole' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isPinnedByMe' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetAllUserPlaylistsWithOtherBoardsQuery, GetAllUserPlaylistsWithOtherBoardsQueryVariables>;
 export const GetMyPinnedPlaylistsDocument = {
   kind: 'Document',
   definitions: [
@@ -26671,6 +26807,7 @@ export const DiscoverPlaylistsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'creatorId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'creatorName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isGeneratedRecommendation' } },
                       {
                         kind: 'Field',
@@ -26697,6 +26834,64 @@ export const DiscoverPlaylistsDocument = {
     },
   ],
 } as unknown as DocumentNode<DiscoverPlaylistsQuery, DiscoverPlaylistsQueryVariables>;
+export const GetPlaylistScopeCountsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetPlaylistScopeCounts' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'PlaylistScopeCountsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'playlistScopeCounts' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardTypeCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'allBoardsCount' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'otherLayouts' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetPlaylistScopeCountsQuery, GetPlaylistScopeCountsQueryVariables>;
 export const GetPlaylistCreatorsDocument = {
   kind: 'Document',
   definitions: [

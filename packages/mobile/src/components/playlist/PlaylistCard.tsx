@@ -1,160 +1,86 @@
 import { PressableSurface } from '../PressableSurface';
 import { memo, useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
-import { overlays, spacing } from '../../theme/tokens';
+import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
 import { PlaylistPreviewSquare } from './PlaylistPreviewSquare';
-import { PlaylistPinButton } from './PlaylistPinButton';
-
-// Tile edge lengths per variant. Grid cards sit two-up in the smart/pinned
-// sections; scroll cards are larger and live in horizontal scrollers.
-const GRID_SQUARE = 64;
-const SCROLL_SQUARE = 120;
+import { DiscoverMutedLineText } from './DiscoverMutedLineText';
+import {
+  PLAYLIST_CARD_ART,
+  PLAYLIST_CARD_ART_GAP,
+  PLAYLIST_CARD_TEXT_GAP,
+  PLAYLIST_CARD_TITLE_LINES,
+  playlistCardTitleVariant,
+  type PlaylistCardSize,
+} from './playlist-card-layout';
 
 export type PlaylistCardProps = {
   name: string;
-  climbCount: number;
+  size: PlaylistCardSize;
   color?: string;
   icon?: string;
-  /** `grid` = compact 2-up tile; `scroll` = larger horizontal-scroller card. */
-  variant: 'grid' | 'scroll';
+  /** The playlist's board: without an emoji the cover is this board, tinted in `color`. */
+  boardType?: string;
+  layoutId?: number | null;
   /** Index into the preview's fallback colour palette. */
   index?: number;
-  /** Optional byline shown under the name. Defaults to localized climb count. */
-  metaLabel?: string;
-  /**
-   * The playlist's grade band, already formatted ("V3–V5"). Drawn as a pill on
-   * the preview's bottom-left corner, so a card with one is no taller than a
-   * card without, and read out after the byline.
-   */
-  gradeLabel?: string | null;
+  /** The one muted line under the title: grade first, then who made it (or the board). */
+  muted: DiscoverMutedLine;
   onPress: () => void;
-  /** When set, renders a pin toggle overlay on the preview (library cards). */
-  isPinned?: boolean;
-  onTogglePin?: () => void;
 };
 
+/**
+ * A square Discover card: the cover, a title of up to two lines and one muted
+ * line. Nothing is drawn on the art: no pin, no grade pill (#8387).
+ */
 export const PlaylistCard = memo(function PlaylistCard({
   name,
-  climbCount,
+  size,
   color,
   icon,
-  variant,
+  boardType,
+  layoutId,
   index = 0,
-  metaLabel,
-  gradeLabel,
+  muted,
   onPress,
-  isPinned,
-  onTogglePin,
 }: PlaylistCardProps) {
-  const { t } = useTranslation('playlists');
-
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();
   }, [onPress]);
 
-  const isScroll = variant === 'scroll';
-  const squareSize = isScroll ? SCROLL_SQUARE : GRID_SQUARE;
-  const countLabel = t('detail.climbCount', { count: climbCount });
-  const displayMeta = metaLabel ?? countLabel;
-  const accessibilityLabel = gradeLabel
-    ? `${name}, ${displayMeta}, ${t('library.gradeBand', { band: gradeLabel })}`
-    : `${name}, ${displayMeta}`;
-
-  // Preview square + optional pin overlay (top-right). The pin sits in its own
-  // Pressable so tapping it toggles without triggering the card's navigation.
-  const preview = (
-    <View>
-      <PlaylistPreviewSquare color={color} icon={icon} index={index} size={squareSize} />
-      {gradeLabel ? (
-        <View style={styles.gradeOverlay} pointerEvents="none">
-          <Text emphasized variant="caption2" numberOfLines={1} style={styles.gradeText}>
-            {gradeLabel}
-          </Text>
-        </View>
-      ) : null}
-      {onTogglePin ? (
-        <PlaylistPinButton isPinned={!!isPinned} onToggle={onTogglePin} size={16} style={styles.pinOverlay} />
-      ) : null}
-    </View>
-  );
-
-  if (isScroll) {
-    return (
-      <PressableSurface
-        onPress={handlePress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={[styles.scrollCard, { width: SCROLL_SQUARE }]}
-      >
-        {preview}
-        <Text emphasized variant="subheadline" numberOfLines={1}>
-          {name}
-        </Text>
-        <Text tone="secondary" variant="caption1" numberOfLines={1}>
-          {displayMeta}
-        </Text>
-      </PressableSurface>
-    );
-  }
+  const artSize = PLAYLIST_CARD_ART[size];
+  const mutedText = joinDiscoverMutedLine(muted);
+  const accessibilityLabel = mutedText ? `${name}, ${mutedText}` : name;
 
   return (
     <PressableSurface
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={styles.gridCard}
+      style={[styles.card, { width: artSize }]}
     >
-      {preview}
-      <View style={styles.gridInfo}>
-        <Text emphasized variant="subheadline" numberOfLines={1}>
+      <PlaylistPreviewSquare
+        color={color}
+        icon={icon}
+        index={index}
+        size={artSize}
+        boardType={boardType}
+        layoutId={layoutId}
+        emptyCover="board"
+      />
+      <View style={styles.text}>
+        <Text variant={playlistCardTitleVariant(size)} emphasized numberOfLines={PLAYLIST_CARD_TITLE_LINES}>
           {name}
         </Text>
-        <Text tone="secondary" variant="caption1" numberOfLines={1}>
-          {displayMeta}
-        </Text>
+        <DiscoverMutedLineText line={muted} />
       </View>
     </PressableSurface>
   );
 });
 
 const styles = StyleSheet.create({
-  gridCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-  },
-  gridInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  scrollCard: {
-    gap: spacing[2],
-  },
-  gradeOverlay: {
-    position: 'absolute',
-    left: spacing[1],
-    bottom: spacing[1],
-    maxWidth: '90%',
-    paddingHorizontal: spacing[1],
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: overlays.scrim,
-  },
-  gradeText: {
-    color: overlays.onScrim,
-  },
-  pinOverlay: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-  },
+  card: { gap: PLAYLIST_CARD_ART_GAP },
+  text: { gap: PLAYLIST_CARD_TEXT_GAP },
 });

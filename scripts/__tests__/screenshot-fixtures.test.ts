@@ -698,6 +698,80 @@ describe('legacy DiscoverPlaylists replay compatibility', () => {
   });
 });
 
+describe('DiscoverPlaylists recorded before primaryLayoutId', () => {
+  const grades = 'gradeSummary { gradedClimbCount p10Difficulty p90Difficulty }';
+  const oldest =
+    'query DiscoverPlaylists { discoverPlaylists { playlists { uuid name isGeneratedRecommendation } hasMore } }';
+  const withGrades = oldest.replace('isGeneratedRecommendation', `isGeneratedRecommendation ${grades}`);
+  const current = withGrades.replace('isGeneratedRecommendation', 'primaryLayoutId isGeneratedRecommendation');
+  const fixture = (query: string, playlists: unknown[]): GraphqlFixtureFile => ({
+    formatVersion: 1,
+    operationName: 'DiscoverPlaylists',
+    documentHash: 'original-hash',
+    variablesHash: 'variables',
+    query,
+    variables: {},
+    response: { data: { discoverPlaylists: { playlists, hasMore: false } } },
+    status: 200,
+    recordedAt: '2026-01-01T00:00:00Z',
+    upstream: 'https://example.test',
+  });
+
+  it('replays a recording that holds the grade band with no layout, without mutating it', () => {
+    const recorded = fixture(withGrades, [
+      { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null },
+    ]);
+    const bytes = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          discoverPlaylists: {
+            playlists: [
+              { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: null },
+            ],
+            hasMore: false,
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(recorded)).toBe(bytes);
+  });
+
+  it('composes with the grade adapter for a recording older than both', () => {
+    const recorded = fixture(oldest, [{ uuid: 'a', name: 'A', isGeneratedRecommendation: false }]);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toEqual({
+      response: {
+        data: {
+          discoverPlaylists: {
+            playlists: [
+              { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: null },
+            ],
+            hasMore: false,
+          },
+        },
+      },
+    });
+  });
+
+  it('keeps every other document change subject to drift checks', () => {
+    const recorded = fixture(withGrades, [{ uuid: 'a', name: 'A', isGeneratedRecommendation: false }]);
+    expect(replayCompatibleFixtureResponse(current.replace('uuid name', 'uuid name color'), recorded)).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(
+        current.replace('primaryLayoutId isGeneratedRecommendation', 'primaryLayoutId'),
+        recorded,
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses a recording that already carries the layout', () => {
+    const recorded = fixture(withGrades, [
+      { uuid: 'a', name: 'A', isGeneratedRecommendation: false, gradeSummary: null, primaryLayoutId: 1 },
+    ]);
+    expect(replayCompatibleFixtureResponse(current, recorded)).toBeNull();
+  });
+});
+
 describe('legacy GetSmartPlaylist replay compatibility', () => {
   const legacy =
     'query GetSmartPlaylist($input: GetSmartPlaylistInput!) { smartPlaylist(input: $input) { meta { type } climbs { uuid } totalCount hasMore } }';

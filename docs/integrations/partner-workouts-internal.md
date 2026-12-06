@@ -22,9 +22,11 @@ climbs, and their Sequence logbook fills itself in. What Sequence needs is in
 specific to Sequence; any app with `workouts:write` gets the same thing.
 
 Status: the workout API, mobile handoff, results and webhook completion
-path are implemented. The mobile `app-workouts` flag defaults off; backend
-availability follows `PARTNER_OAUTH_MODE`. This document does not announce
-production activation. The remaining rollout and device checks are below.
+path are implemented, and workouts run in production for Sequence (owner-reported,
+2026-12-02). The mobile `app-workouts` flag defaults off in the code; in
+PostHog it is on for 100% of users (flag id 1100014, 2026-12-02), and 1
+partner workout has completed in production. Backend availability follows
+`PARTNER_OAUTH_MODE`. The device checks that no doc records are below.
 
 The workout runner it uses is
 [epic #5399](https://github.com/boardsesh/boardsesh/issues/5399). The stage
@@ -502,12 +504,13 @@ workout scopes; first-party GraphQL requires the climber's credential, except
 for the public app-name lookup. Publishing `workouts:*` in the shared contract
 does not itself activate production access.
 
-Implementation and remaining launch gates:
+Implementation and checks with no recorded result (partner workouts are live
+for Sequence, so these are no longer launch gates):
 
 | Surface | Implemented | Remaining check |
 | --- | --- | --- |
-| Backend | Workout storage, REST routes, results, scopes, completion outbox and maintenance | Complete staged partner rollout and monitor worker registration before activation |
-| Mobile | Link route, persisted active association, card, atomic Start, attachment and plan recovery | Real-device sign-in, cold-start, Resume and session-change QA with the flag enabled |
+| Backend | Workout storage, REST routes, results, scopes, completion outbox and maintenance | Monitor worker registration; stages B and C are owner-reported done (2026-12-02), as is "workouts run for Sequence" |
+| Mobile | Link route, persisted active association, card, atomic Start, attachment and plan recovery | Real-device sign-in, cold-start, Resume and session-change QA with the flag enabled: not recorded |
 | Web | Public source app name, scheme/store links, no private workout content, `noindex` | Verify browser fallback and per-visitor lookup through deployed ingress |
 | Android | `/w/` intent filter in app config | Ship and install a native build containing it; validate verified links |
 | Advanced blocks | Native partner 4×4 rounds and freeform limit bouldering | Real-device round pacing and recovery QA |
