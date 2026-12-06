@@ -34,7 +34,10 @@ import {
 import { rowsOf } from '../queries/util/rows';
 import { snapshotClimbStatsHistoryIfDue } from '../queries/climb-stats';
 import { refreshPlaylistGradeSummariesFor } from '../queries/playlists/grade-summaries';
-import { buildGeneratedRecommendationKey } from '../queries/playlists/generated-recommendation-key';
+import {
+  buildGeneratedRecommendationKey,
+  type GeneratedRecommendationKind,
+} from '../queries/playlists/generated-recommendation-key';
 import { ensureJobSystemUser } from './system-user';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
@@ -63,7 +66,7 @@ const COHORTS: Cohort[] = [
 
 const PUBLIC_VARIANTS: ReadonlyArray<{
   type: RecommendationType;
-  slug: string;
+  slug: GeneratedRecommendationKind;
   label: string;
   color: string;
   icon: string;

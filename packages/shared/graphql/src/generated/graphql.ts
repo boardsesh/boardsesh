@@ -3446,6 +3446,13 @@ export type DiscoverPlaylistsInput = {
    * from the viewer's follows. Signed out, the result is empty.
    */
   followedOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
+   * the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
+   * key, not the list's name. Any other value is a validation error, and so is
+   * combining it with generatedRecommendation: false.
+   */
+  generatedKind?: InputMaybe<Scalars['String']['input']>;
   /** Filter by generated recommendation status */
   generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Layout ID (optional — omit to discover across all layouts) */
