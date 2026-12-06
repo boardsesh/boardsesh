@@ -1,9 +1,9 @@
 import { memo, useCallback } from 'react';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
-import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import { playlistBoardLabel } from '@boardsesh/board-config';
 import type { DiscoverablePlaylist } from '@boardsesh/graphql/operations/playlists';
+import { usePlaylistGradeBand } from '../../hooks/use-playlist-grade-band';
 import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
 import { PlaylistShelf } from './PlaylistShelf';
 
@@ -28,7 +28,7 @@ function openPlaylist(uuid: string) {
 /**
  * A climber's public playlists as a horizontal shelf: their profile's
  * Playlists and a playlist's "More by" (#8387). They come from every board, so
- * each card names its board in the byline ("Tension Mirror · 18 climbs").
+ * each card's muted line names its board after the grade ("V4–V6 · Tension Mirror").
  */
 export const PublicPlaylistsShelf = memo(function PublicPlaylistsShelf({
   title,
@@ -40,25 +40,24 @@ export const PublicPlaylistsShelf = memo(function PublicPlaylistsShelf({
   actionLabel,
   onActionPress,
 }: PublicPlaylistsShelfProps) {
-  const { t } = useTranslation('playlists');
+  const formatPlaylistGradeBand = usePlaylistGradeBand();
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
       <DiscoverPlaylistCard
         uuid={item.uuid}
         name={item.name}
-        climbCount={item.climbCount}
+        size="small"
         color={item.color}
         icon={item.icon}
-        variant="scroll"
+        boardType={item.boardType}
+        layoutId={item.primaryLayoutId ?? item.layoutId}
         index={index}
-        metaLabel={t('save.cardMeta', {
-          board: playlistBoardLabel(item),
-          climbs: t('detail.climbCount', { count: item.climbCount }),
-        })}
+        mutedGrade={formatPlaylistGradeBand(item.gradeSummary, item.boardType)}
+        mutedDetail={playlistBoardLabel(item)}
         onOpen={openPlaylist}
       />
     ),
-    [t],
+    [formatPlaylistGradeBand],
   );
   return (
     <PlaylistShelf
@@ -70,6 +69,7 @@ export const PublicPlaylistsShelf = memo(function PublicPlaylistsShelf({
       isLoadingMore={isLoadingMore}
       hasMore={hasMore}
       onEndReached={onEndReached}
+      cardSize="small"
       actionLabel={actionLabel}
       onActionPress={onActionPress}
     />
