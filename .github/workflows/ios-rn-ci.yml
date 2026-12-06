@@ -96,6 +96,16 @@ jobs:
       - name: Install Node.js dependencies
         run: vp install --frozen-lockfile
 
+      - name: Test WLED hotspot HTTP transport
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/wifi-join-module-cache" \
+            packages/mobile/modules/wifi-join/ios/HotspotHttp.swift \
+            packages/mobile/modules/wifi-join/ios/HotspotRequestRegistry.swift \
+            packages/mobile/modules/wifi-join/ios/tests/HotspotHttpTests.swift \
+            -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
+          vp exec "$RUNNER_TEMP/wifi-join-http-tests"
+
       - name: Check the Release launch guard
         run: >-
           vp test run --project scripts

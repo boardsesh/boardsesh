@@ -14,6 +14,7 @@ export * from './ascents';
 export * from './board-climb-events';
 export * from './playlists';
 export * from './playlist-grade-summaries';
+export * from './playlist-layout-summaries';
 export * from './deleted-upstream-playlists';
 export * from './hold-classifications';
 export * from './controllers';
