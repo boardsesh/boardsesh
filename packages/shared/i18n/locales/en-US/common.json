@@ -536,6 +536,7 @@
           "saved": "Saved",
           "mine": "My playlists",
           "forYou": "For you",
+          "madeByBoardsesh": "Made by Boardsesh",
           "following": "From climbers you follow",
           "popular": "Popular",
           "new": "New"
@@ -544,6 +545,7 @@
           "saved": "Playlists you saved on this board",
           "mine": "Playlists you made",
           "forYou": "Your smart lists and the setters you follow",
+          "madeByBoardsesh": "Lists Boardsesh rebuilds every night from what climbers send",
           "following": "New public playlists from your crew",
           "popular": "The most saved public playlists",
           "new": "The newest public playlists"
@@ -1001,6 +1003,7 @@
     "turnOffAll": "Turn off all lights",
     "lightAdjacentHolds": "Light the hold above",
     "lightAdjacentHoldsHelp": "Adds a dimmer LED above each lit start and hand hold. Needs a MoonBoard controller with the additional-LED feature.",
+    "spraywallLightAdjacentHoldsHelp": "Lights the assigned LEDs above each lit hold in white at 25% brightness.",
     "disconnect": "Disconnect board",
     "quantum": {
       "open": "Open Quantum layers",

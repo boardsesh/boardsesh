@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
 import { TAB_BADGE_CONNECTED, TAB_BADGE_LIVE } from '../../components/navigation/tab-badge';
 import { useTheme } from '../../providers/theme-provider';
-import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { WALL_COLUMN_WIDTH } from '../../theme/size-class';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 
@@ -59,6 +58,8 @@ export type TabLayoutViewProps = {
   showWallColumn: boolean;
   wallDisplayOpen: boolean;
   playPaneWidth: number;
+  /** Space reserved below the desktop panes for the app's queue controls. */
+  paneBottomClearance: number;
   renderTabBar: (props: import('expo-router/tabs').BottomTabBarProps) => React.ReactNode;
   sidebar?: React.ReactNode;
   detailPane?: React.ReactNode;
@@ -78,6 +79,7 @@ export function TabLayoutView({
   showWallColumn,
   wallDisplayOpen,
   playPaneWidth,
+  paneBottomClearance,
   renderTabBar,
   sidebar,
   detailPane,
@@ -88,8 +90,6 @@ export function TabLayoutView({
   const { t: tPlaylists } = useTranslation('playlists');
   const { t: tSession } = useTranslation('session');
   const { systemColors, variant, m3, brandColors } = useTheme();
-  const { jsQueueReserve } = useBottomChromeMetrics();
-  const paneBottomClearance = Platform.OS === 'web' ? jsQueueReserve : 0;
   const shellDividerColor = selectByVariant(variant, {
     liquidGlass: systemColors.separator,
     material: m3.outlineVariant,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaylistScopeCounts } from '@boardsesh/graphql/operations/playlists';
-import { DISCOVER_LADDER_THRESHOLD, buildDiscoverLadder, isDiscoverLadderNeeded } from '../discover-ladder';
+import {
+  DISCOVER_LADDER_THRESHOLD,
+  buildDiscoverLadder,
+  isDiscoverLadderNeeded,
+  joinLayoutNames,
+  type LayoutNameJoiner,
+} from '../discover-ladder';
 
 const MOONBOARD_COUNTS: PlaylistScopeCounts = {
   boardType: 'moonboard',
@@ -70,5 +76,26 @@ describe('buildDiscoverLadder', () => {
 
   it('carries the private playlists for Make public', () => {
     expect(buildDiscoverLadder({ ...BASE, shelfCount: 1, privatePlaylistCount: 3 })?.privatePlaylistCount).toBe(3);
+  });
+});
+
+describe('joinLayoutNames', () => {
+  // Stands in for the translated pair templates ("{{first}} and {{second}}",
+  // "{{first}}、{{second}}"), so the test sees which one each join used.
+  const join: LayoutNameJoiner = (kind, first, second) =>
+    kind === 'pair' ? `${first} & ${second}` : `${first} + ${second}`;
+
+  it('closes a full list with the pair template', () => {
+    expect(joinLayoutNames(['2016', '2024'], false, join)).toBe('2016 & 2024');
+    expect(joinLayoutNames(['2010', '2016', '2024'], false, join)).toBe('2010 + 2016 & 2024');
+  });
+
+  it('keeps the series template when "and N more" follows', () => {
+    expect(joinLayoutNames(['2016', '2024'], true, join)).toBe('2016 + 2024');
+  });
+
+  it('passes one name through, and none as empty', () => {
+    expect(joinLayoutNames(['2016'], false, join)).toBe('2016');
+    expect(joinLayoutNames([], false, join)).toBe('');
   });
 });

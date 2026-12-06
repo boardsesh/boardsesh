@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "Per te",
+      "madeByBoardsesh": "Create da Boardsesh",
+      "madeByBoardseshFor": "Create da Boardsesh per {{board}}",
+      "madeByBoardseshEverywhere": "Create da Boardsesh per tutti i pannelli",
       "community": "Playlist della community",
       "saved": "Salvate",
       "following": "Da chi segui",
@@ -82,6 +85,8 @@
       "otherLayouts": "Su {{layouts}}",
       "otherLayoutsMore_one": "Su {{layouts}} e {{count, number}} altro",
       "otherLayoutsMore_other": "Su {{layouts}} e altri {{count, number}}",
+      "layoutPair": "{{first}} e {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlist su tutto {{brand}}",
       "allBoardsTitle": "Tutti i pannelli",
       "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli",

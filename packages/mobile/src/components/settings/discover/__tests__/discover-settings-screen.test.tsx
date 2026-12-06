@@ -92,7 +92,7 @@ describe('Settings › Discover', () => {
       rows()
         .filter((row) => row.kind === 'toggle')
         .map((row) => row.key),
-    ).toEqual(['saved', 'mine', 'forYou', 'following', 'popular', 'new']);
+    ).toEqual(['saved', 'mine', 'forYou', 'madeByBoardsesh', 'following', 'popular', 'new']);
     expect(toggle('forYou').label).toBe(`${SECTION_KEY}.forYou`);
     expect(rows().every((row) => row.kind !== 'toggle' || row.value)).toBe(true);
     expect(restoreButton().disabled).toBe(true);
@@ -110,6 +110,38 @@ describe('Settings › Discover', () => {
       value: false,
     });
     expect(restoreButton().disabled).toBe(false);
+  });
+
+  it('hides Made by Boardsesh like any other shelf', () => {
+    render(<DiscoverSettingsScreen />);
+    expect(toggle('madeByBoardsesh').label).toBe(`${SECTION_KEY}.madeByBoardsesh`);
+    act(() => toggle('madeByBoardsesh').onValueChange(false));
+    expect(discoverSectionsStore.getLayout().visible.madeByBoardsesh).toBe(false);
+    expect(analytics.track).toHaveBeenCalledWith('Setting Changed', {
+      page: 'discoverScreen',
+      key: 'madeByBoardsesh',
+      value: false,
+    });
+  });
+
+  it('adds Made by Boardsesh after For you in a layout saved before it existed', () => {
+    act(() =>
+      settingsFile.set('discoverSectionsV1', {
+        version: 1,
+        order: ['popular', 'saved', 'mine', 'forYou', 'following', 'new'],
+        visible: { saved: true, mine: true, forYou: false, following: true, popular: true, new: true },
+      }),
+    );
+    expect(discoverSectionsStore.getLayout().order).toEqual([
+      'popular',
+      'saved',
+      'mine',
+      'forYou',
+      'madeByBoardsesh',
+      'following',
+      'new',
+    ]);
+    expect(discoverSectionsStore.getLayout().visible).toMatchObject({ forYou: false, madeByBoardsesh: true });
   });
 
   it('moves a shelf and Restore default puts everything back', () => {

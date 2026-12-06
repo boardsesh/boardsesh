@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "Para ti",
+      "madeByBoardsesh": "Hechas por Boardsesh",
+      "madeByBoardseshFor": "Hechas por Boardsesh para {{board}}",
+      "madeByBoardseshEverywhere": "Hechas por Boardsesh para todos los plafones",
       "community": "Playlists de la comunidad",
       "saved": "Guardadas",
       "following": "De escaladores que sigues",
@@ -82,6 +85,8 @@
       "otherLayouts": "En {{layouts}}",
       "otherLayoutsMore_one": "En {{layouts}} y {{count, number}} más",
       "otherLayoutsMore_other": "En {{layouts}} y {{count, number}} más",
+      "layoutPair": "{{first}} y {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists de todo {{brand}}",
       "allBoardsTitle": "Todos los plafones",
       "allBoardsSubtitle": "Playlists públicas de todos los plafones",

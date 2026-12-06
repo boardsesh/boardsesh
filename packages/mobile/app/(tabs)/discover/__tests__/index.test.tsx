@@ -118,6 +118,9 @@ const makeShelfHook = (): CommunityShelfHook => ({
 const popularHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 const newHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 const followingHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const madeHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+// The ladder's whole read of the climber's owned playlists on this scope.
+const ownedCountHook = vi.hoisted(() => ({ playlists: [] as PlaylistItem[], refetch: vi.fn() }));
 const savedHook = vi.hoisted(() => ({
   playlists: [] as PlaylistItem[],
   otherBoardsCount: null as number | null,
@@ -128,11 +131,16 @@ const savedHook = vi.hoisted(() => ({
 const scopeCountsHook = vi.hoisted(() => ({ data: undefined as unknown, options: [] as { enabled?: boolean }[] }));
 const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
 const sectionsState = vi.hoisted(() => ({
-  order: ['saved', 'mine', 'forYou', 'following', 'popular', 'new'],
-  visible: { saved: true, mine: true, forYou: true, following: true, popular: true, new: true } as Record<
-    string,
-    boolean
-  >,
+  order: ['saved', 'mine', 'forYou', 'madeByBoardsesh', 'following', 'popular', 'new'],
+  visible: {
+    saved: true,
+    mine: true,
+    forYou: true,
+    madeByBoardsesh: true,
+    following: true,
+    popular: true,
+    new: true,
+  } as Record<string, boolean>,
 }));
 const createPlaylist = vi.hoisted(() => vi.fn());
 const pinPlaylist = vi.hoisted(() => vi.fn());
@@ -146,8 +154,15 @@ const chromeState = vi.hoisted(() => ({
 }));
 type CommunityOptions = { input: Record<string, unknown>; enabled?: boolean; pageSize?: number };
 const communityOptions = vi.hoisted(() => [] as CommunityOptions[]);
-type UserPlaylistsOptions = { token: string | null; source?: string; boardType?: string; layoutId?: number };
+type UserPlaylistsOptions = {
+  token: string | null;
+  source?: string;
+  boardType?: string;
+  layoutId?: number;
+  pageSize?: number;
+};
 const userPlaylistsOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
+const ownedCountOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
 const savedOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
 const asyncStorage = vi.hoisted(() => ({
   storage: new Map<string, string>(),
@@ -167,12 +182,17 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
         savedOptions.push(options);
         return { ...userHook, ...savedHook };
       }
+      if (options.pageSize === 500) {
+        ownedCountOptions.push(options);
+        return { ...userHook, ...ownedCountHook };
+      }
       userPlaylistsOptions.push(options);
       return userHook;
     },
     useCommunityPlaylists: (options: CommunityOptions) => {
       communityOptions.push(options);
       if (options.input.followedOnly) return followingHook;
+      if (options.input.generatedRecommendation) return madeHook;
       return options.input.sortBy === 'popular' ? popularHook : newHook;
     },
     usePlaylistScopeCounts: (options: { enabled?: boolean }) => {
@@ -205,16 +225,19 @@ vi.mock('../../../../src/components/playlist/DiscoverScopeLadder', () => ({
     ladder,
     onWiden,
     onMakePublic,
+    madeByBoardseshShelf,
     settersShelf,
   }: {
     ladder: { count: number; privatePlaylistCount: number; widen: { target: string }[] };
     onWiden: (width: string) => void;
     onMakePublic: () => void;
+    madeByBoardseshShelf?: ReactNode;
     settersShelf?: ReactNode;
   }) =>
     createElement(
       'section',
       { 'data-ladder': ladder.count, 'data-private': ladder.privatePlaylistCount },
+      madeByBoardseshShelf,
       ladder.widen.map((row) =>
         createElement('button', {
           key: row.target,
@@ -664,8 +687,20 @@ beforeEach(() => {
   scopeCountsHook.options = [];
   scopeState.width = 'layout';
   scopeState.setWidth.mockClear();
-  sectionsState.order = ['saved', 'mine', 'forYou', 'following', 'popular', 'new'];
-  sectionsState.visible = { saved: true, mine: true, forYou: true, following: true, popular: true, new: true };
+  sectionsState.order = ['saved', 'mine', 'forYou', 'madeByBoardsesh', 'following', 'popular', 'new'];
+  sectionsState.visible = {
+    saved: true,
+    mine: true,
+    forYou: true,
+    madeByBoardsesh: true,
+    following: true,
+    popular: true,
+    new: true,
+  };
+  Object.assign(madeHook, makeShelfHook());
+  ownedCountHook.playlists = [];
+  ownedCountHook.refetch.mockClear();
+  ownedCountOptions.length = 0;
   createPlaylist.mockReset();
   pinPlaylist.mockReset();
   unpinPlaylist.mockReset();
@@ -1062,10 +1097,14 @@ describe('DiscoverLibrary error handling', () => {
     }
   });
 
-  it('does not request generated discover playlists for the for-you shelf', () => {
+  it("keeps Boardsesh's generated lists off every shelf but Made by Boardsesh", () => {
     renderHub();
 
-    for (const options of communityOptions) expect(options.input.generatedRecommendation).toBe(false);
+    const generated = communityOptions.filter((options) => options.input.generatedRecommendation === true);
+    expect(generated.length).toBeGreaterThan(0);
+    for (const options of communityOptions) {
+      if (options.input.generatedRecommendation !== true) expect(options.input.generatedRecommendation).toBe(false);
+    }
   });
 
   it('renders pinned grid, owned playlists, for-you smart cards, and community in order', () => {
@@ -1485,7 +1524,11 @@ describe('DiscoverLibrary scope (#8387)', () => {
     layoutId: 1,
     ...extra,
   });
-  const popularInput = () => communityOptions.filter((options) => options.input.sortBy === 'popular').at(-1);
+  const popularInput = () =>
+    communityOptions
+      .filter((options) => options.input.sortBy === 'popular' && !options.input.generatedRecommendation)
+      .at(-1);
+  const madeOptions = () => communityOptions.filter((options) => options.input.generatedRecommendation).at(-1);
 
   it("scopes every shelf to the active board's layout by default", () => {
     popularHook.playlists = [community('here')];
@@ -1520,7 +1563,7 @@ describe('DiscoverLibrary scope (#8387)', () => {
   });
 
   it('draws the shelves in the order Settings › Discover keeps', () => {
-    sectionsState.order = ['popular', 'forYou', 'saved', 'mine', 'following', 'new'];
+    sectionsState.order = ['popular', 'forYou', 'saved', 'mine', 'madeByBoardsesh', 'following', 'new'];
     popularHook.playlists = [community('popular-one')];
     const { container } = renderHub();
     const text = container.textContent ?? '';
@@ -1528,13 +1571,23 @@ describe('DiscoverLibrary scope (#8387)', () => {
   });
 
   it('does no fetch work for a hidden shelf (#6726)', () => {
-    sectionsState.visible = { saved: false, mine: true, forYou: false, following: false, popular: false, new: true };
+    sectionsState.visible = {
+      saved: false,
+      mine: true,
+      forYou: false,
+      madeByBoardsesh: false,
+      following: false,
+      popular: false,
+      new: true,
+    };
     newHook.playlists = [community('fresh')];
     const { container } = renderHub();
     expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
     expect(savedOptions.at(-1)?.token).toBeNull();
     for (const options of communityOptions) {
-      if (options.input.sortBy === 'popular' || options.input.followedOnly) expect(options.enabled).toBe(false);
+      if (options.input.sortBy === 'popular' || options.input.followedOnly || options.input.generatedRecommendation) {
+        expect(options.enabled).toBe(false);
+      }
     }
     expect(
       communityOptions.filter((options) => options.input.sortBy === 'recent' && !options.input.followedOnly).at(-1)
@@ -1549,6 +1602,80 @@ describe('DiscoverLibrary scope (#8387)', () => {
     const { getByLabelText } = renderHub();
     fireEvent.click(getByLabelText('library.savedOtherBoards'));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/discover/all', params: { source: 'saved' } });
+  });
+
+  describe('Made by Boardsesh', () => {
+    const made = (uuid: string, extra: Partial<PlaylistItem> = {}) =>
+      community(uuid, { creatorId: 'boardsesh', creatorName: 'Boardsesh', ...extra });
+    const madeSection = (container: HTMLElement, key: string) =>
+      container.querySelector(`[data-scroll-section="${key}"]`);
+
+    it("asks for Boardsesh's lists on the active layout, most saved first", () => {
+      madeHook.playlists = [made('crowd-favorites')];
+      const { container } = renderHub();
+      expect(madeOptions()?.input).toEqual({
+        generatedRecommendation: true,
+        sortBy: 'popular',
+        boardType: 'kilter',
+        layoutId: 1,
+      });
+      expect(madeOptions()?.enabled).toBe(true);
+      const section = madeSection(container, 'library.sections.madeByBoardsesh');
+      expect(section?.querySelector('[data-card="crowd-favorites"]')).not.toBeNull();
+      // The title names the maker, so the card keeps the plain climb count.
+      expect(section?.textContent).not.toContain('library.communityByline');
+    });
+
+    it('sits after For you and before the climbers you follow by default', () => {
+      madeHook.playlists = [made('crowd-favorites')];
+      followingHook.playlists = [community('crew-list')];
+      const { container } = renderHub();
+      const text = container.textContent ?? '';
+      expect(text.indexOf('library.sections.forYou')).toBeLessThan(text.indexOf('library.sections.madeByBoardsesh'));
+      expect(text.indexOf('library.sections.madeByBoardsesh')).toBeLessThan(text.indexOf('library.sections.following'));
+    });
+
+    it('widens with the capsule and says how wide in the title', () => {
+      scopeState.width = 'brand';
+      madeHook.playlists = [made('homewall-favorites', { layoutId: 8 })];
+      const { container } = renderHub();
+      expect(madeOptions()?.input).toMatchObject({ generatedRecommendation: true, boardType: 'kilter' });
+      expect(madeOptions()?.input).not.toHaveProperty('layoutId');
+      expect(madeSection(container, 'library.sections.madeByBoardseshFor')).not.toBeNull();
+      expect(container.querySelector('[data-card="homewall-favorites"]')?.getAttribute('data-board')).toBe(
+        'Kilter Homewall',
+      );
+    });
+
+    it('drops the board filter at every board', () => {
+      scopeState.width = 'all';
+      madeHook.playlists = [made('mirror-favorites', { boardType: 'tension', layoutId: 10 })];
+      const { container } = renderHub();
+      expect(madeOptions()?.input).toEqual({ generatedRecommendation: true, sortBy: 'popular' });
+      expect(madeSection(container, 'library.sections.madeByBoardseshEverywhere')).not.toBeNull();
+    });
+
+    it('starts no query when hidden in Settings › Discover', () => {
+      sectionsState.visible = { ...sectionsState.visible, madeByBoardsesh: false };
+      madeHook.playlists = [made('crowd-favorites')];
+      const { container } = renderHub();
+      expect(madeOptions()?.enabled).toBe(false);
+      expect(madeSection(container, 'library.sections.madeByBoardsesh')).toBeNull();
+    });
+
+    it('hides when Boardsesh has no lists for this board', () => {
+      const { container } = renderHub();
+      expect(madeSection(container, 'library.sections.madeByBoardsesh')).toBeNull();
+    });
+
+    it('retries with the other shelves when it alone failed on an empty hub', () => {
+      smartCountsHook.data = undefined;
+      madeHook.hasError = true;
+      const { getByLabelText } = renderHub();
+      fireEvent.click(getByLabelText('library.errors.tryAgain'));
+      expect(madeHook.refetch).toHaveBeenCalledTimes(1);
+      expect(popularHook.refetch).not.toHaveBeenCalled();
+    });
   });
 
   it('links to Settings › Discover', () => {
@@ -1589,8 +1716,54 @@ describe('DiscoverLibrary scope (#8387)', () => {
       expect(scopeState.setWidth).toHaveBeenLastCalledWith('all');
     });
 
+    it("makes Boardsesh's lists the first rung, and draws them only there", () => {
+      madeHook.playlists = [community('crowd-favorites', { creatorName: 'Boardsesh' })];
+      const { container } = renderHub();
+      const rung = container.querySelector('[data-ladder] [data-scroll-section="library.sections.madeByBoardseshFor"]');
+      expect(rung?.querySelector('[data-card="crowd-favorites"]')).not.toBeNull();
+      expect(container.querySelectorAll('[data-card="crowd-favorites"]')).toHaveLength(1);
+      expect(container.querySelector('[data-scroll-section="library.sections.madeByBoardsesh"]')).toBeNull();
+    });
+
+    it("leaves Boardsesh's lists out of the ladder when the shelf is hidden", () => {
+      sectionsState.visible = { ...sectionsState.visible, madeByBoardsesh: false };
+      madeHook.playlists = [community('crowd-favorites', { creatorName: 'Boardsesh' })];
+      const { container } = renderHub();
+      expect(container.querySelector('[data-ladder]')).not.toBeNull();
+      expect(container.querySelector('[data-card="crowd-favorites"]')).toBeNull();
+    });
+
+    it('counts every private playlist on the scope, not just the first page', () => {
+      ownedCountHook.playlists = Array.from({ length: 25 }, (_, index) => ({
+        uuid: `private-${index}`,
+        name: `Private ${index}`,
+        climbCount: 3,
+        isPublic: false,
+      }));
+      const { container } = renderHub();
+      expect(ownedCountOptions.at(-1)).toMatchObject({
+        token: 'token',
+        boardType: 'kilter',
+        layoutId: 1,
+        pageSize: 500,
+      });
+      expect(container.querySelector('[data-private="25"]')).not.toBeNull();
+    });
+
+    it('rereads the private count when Discover comes back into focus', () => {
+      renderHub();
+      act(() => {
+        focusState.callback?.();
+      });
+      expect(ownedCountHook.refetch).not.toHaveBeenCalled();
+      act(() => {
+        focusState.callback?.();
+      });
+      expect(ownedCountHook.refetch).toHaveBeenCalledTimes(1);
+    });
+
     it('opens the one private playlist for Make public, flipping nothing', () => {
-      userHook.playlists = [
+      ownedCountHook.playlists = [
         { uuid: 'public-one', name: 'Shared', climbCount: 3, isPublic: true },
         { uuid: 'private-one', name: 'Secret', climbCount: 3, isPublic: false },
       ];
@@ -1611,6 +1784,16 @@ describe('DiscoverLibrary scope (#8387)', () => {
       expect(
         container.querySelector('[data-scroll-section="library.ladder.settersOn"] [data-card="lee"]'),
       ).not.toBeNull();
+    });
+
+    it("never shows just because Boardsesh's lists are few or many", () => {
+      popularHook.totalCount = 50;
+      madeHook.playlists = [community('crowd-favorites', { creatorName: 'Boardsesh' })];
+      madeHook.totalCount = 1;
+      const { container } = renderHub();
+      expect(container.querySelector('[data-ladder]')).toBeNull();
+      expect(container.querySelector('[data-scroll-section="library.sections.madeByBoardsesh"]')).not.toBeNull();
+      expect(ownedCountOptions.at(-1)?.token).toBeNull();
     });
 
     it('never shows at every board', () => {

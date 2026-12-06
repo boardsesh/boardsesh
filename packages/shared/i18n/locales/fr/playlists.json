@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "Pour vous",
+      "madeByBoardsesh": "Faites par Boardsesh",
+      "madeByBoardseshFor": "Faites par Boardsesh pour {{board}}",
+      "madeByBoardseshEverywhere": "Faites par Boardsesh pour toutes les boards",
       "community": "Playlists de la communauté",
       "saved": "Enregistrées",
       "following": "Des grimpeurs que tu suis",
@@ -82,6 +85,8 @@
       "otherLayouts": "Sur {{layouts}}",
       "otherLayoutsMore_one": "Sur {{layouts}} et {{count, number}} autre",
       "otherLayoutsMore_other": "Sur {{layouts}} et {{count, number}} autres",
+      "layoutPair": "{{first}} et {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists sur tout {{brand}}",
       "allBoardsTitle": "Toutes les boards",
       "allBoardsSubtitle": "Les playlists publiques de toutes les boards",

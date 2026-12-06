@@ -4,10 +4,15 @@ import type { DiscoverScopeWidth } from './discover-scope';
 // What Discover offers when the climber's board has few public playlists
 // (#8387): a MoonBoard 2024 climber should never land on an empty page. The
 // rungs, top to bottom:
-//   1. "1 public playlist here so far."
-//   2. "You have N private playlists here" with Make public, when they own some.
-//   3. "Widen the search": other layouts of the brand, then every board.
-//   4. "Setters on {layout}", which is never empty on a board with climbs.
+//   1. "Made by Boardsesh for {layout}": the playlists Boardsesh builds for the
+//      board, when it has some. On a MoonBoard these are most of what there is.
+//   2. "1 public playlist here so far."
+//   3. "You have N private playlists here" with Make public, when they own some.
+//   4. "Widen the search": other layouts of the brand, then every board.
+//   5. "Setters on {layout}", which is never empty on a board with climbs.
+//
+// Only climber-made playlists decide whether the ladder shows: Boardsesh's own
+// lists fill the first rung but never hold the ladder back.
 
 /** Below this many community playlists at the current width, the ladder shows. */
 export const DISCOVER_LADDER_THRESHOLD = 3;
@@ -81,4 +86,20 @@ export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder 
     widen,
     showSetters: input.hasBoard && width === 'layout',
   };
+}
+
+/** Joins two names: "A and B" (`pair`) or "A, B" ahead of more (`series`). */
+export type LayoutNameJoiner = (kind: 'pair' | 'series', first: string, second: string) => string;
+
+/**
+ * Joins layout names in the app's language: "MoonBoard 2016 and MoonBoard 2024",
+ * or "MoonBoard 2016, MoonBoard 2024" when "and 2 more" follows. Built from
+ * translated pair templates because Hermes has no `Intl.ListFormat`.
+ */
+export function joinLayoutNames(names: readonly string[], moreFollow: boolean, join: LayoutNameJoiner): string {
+  return names.reduce((joined, name, index) => {
+    if (index === 0) return name;
+    const closesList = index === names.length - 1 && !moreFollow;
+    return join(closesList ? 'pair' : 'series', joined, name);
+  }, '');
 }

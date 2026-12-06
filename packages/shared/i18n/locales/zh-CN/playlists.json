@@ -30,6 +30,9 @@
     },
     "sections": {
       "forYou": "为你推荐",
+      "madeByBoardsesh": "Boardsesh 出品",
+      "madeByBoardseshFor": "Boardsesh 为 {{board}} 出品",
+      "madeByBoardseshEverywhere": "Boardsesh 为所有训练板出品",
       "community": "社区线路集",
       "saved": "已保存",
       "following": "来自你关注的岩友",
@@ -82,6 +85,8 @@
       "otherLayouts": "在 {{layouts}}",
       "otherLayoutsMore_one": "在 {{layouts}} 等另外 {{count, number}} 个",
       "otherLayoutsMore_other": "在 {{layouts}} 等另外 {{count, number}} 个",
+      "layoutPair": "{{first}}和{{second}}",
+      "layoutSeries": "{{first}}、{{second}}",
       "otherLayoutsAny": "所有 {{brand}} 的线路集",
       "allBoardsTitle": "所有训练板",
       "allBoardsSubtitle": "所有训练板的公开线路集",
