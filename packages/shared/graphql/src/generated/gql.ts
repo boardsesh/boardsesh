@@ -103,7 +103,6 @@ type Documents = {
   '\n  fragment PlaylistFields on Playlist {\n    id\n    uuid\n    boardType\n    layoutId\n    name\n    description\n    isPublic\n    color\n    icon\n    createdAt\n    updatedAt\n    lastAccessedAt\n    climbCount\n    userRole\n    followerCount\n    isFollowedByMe\n    isPinnedByMe\n  }\n': typeof types.PlaylistFieldsFragmentDoc;
   '\n  \n  query GetUserPlaylists($input: GetUserPlaylistsInput!) {\n    userPlaylists(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.GetUserPlaylistsDocument;
   '\n  \n  query GetAllUserPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetAllUserPlaylistsDocument;
-  '\n  \n  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n': typeof types.GetAllUserPlaylistsWithOtherBoardsDocument;
   '\n  \n  query GetMyPinnedPlaylists($input: GetMyPinnedPlaylistsInput!) {\n    myPinnedPlaylists(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.GetMyPinnedPlaylistsDocument;
   '\n  mutation PinPlaylist($input: PinPlaylistInput!) {\n    pinPlaylist(input: $input)\n  }\n': typeof types.PinPlaylistDocument;
   '\n  mutation UnpinPlaylist($input: PinPlaylistInput!) {\n    unpinPlaylist(input: $input)\n  }\n': typeof types.UnpinPlaylistDocument;
@@ -407,8 +406,6 @@ const documents: Documents = {
     types.GetUserPlaylistsDocument,
   '\n  \n  query GetAllUserPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n    }\n  }\n':
     types.GetAllUserPlaylistsDocument,
-  '\n  \n  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n':
-    types.GetAllUserPlaylistsWithOtherBoardsDocument,
   '\n  \n  query GetMyPinnedPlaylists($input: GetMyPinnedPlaylistsInput!) {\n    myPinnedPlaylists(input: $input) {\n      ...PlaylistFields\n    }\n  }\n':
     types.GetMyPinnedPlaylistsDocument,
   '\n  mutation PinPlaylist($input: PinPlaylistInput!) {\n    pinPlaylist(input: $input)\n  }\n':
@@ -1207,12 +1204,6 @@ export function graphql(
 export function graphql(
   source: '\n  \n  query GetAllUserPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n    }\n  }\n',
 ): (typeof documents)['\n  \n  query GetAllUserPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n    }\n  }\n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  \n  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n',
-): (typeof documents)['\n  \n  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
