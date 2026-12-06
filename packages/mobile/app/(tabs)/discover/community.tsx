@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   buildCommunityPlaylistsInput,
@@ -30,6 +30,12 @@ import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
 import { PlaylistListRow, PlaylistListRowSeparator } from '../../../src/components/playlist';
 import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
 import { offScopeBoardLabel, useDiscoverScope } from '../../../src/lib/discover/discover-scope';
+import {
+  applyCommunityBrowse,
+  parseCommunityBrowse,
+  type CommunityBrowse,
+  type CommunityBrowseParams,
+} from '../../../src/lib/discover/playlist-browse';
 import { GradeRangeRail } from '../../../src/components/grade';
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -48,19 +54,27 @@ function playlistKey(playlist: DiscoverablePlaylist): string {
   return playlist.uuid;
 }
 
-type CommunityParams = {
+type CommunityParams = CommunityBrowseParams & {
   /** The shelf "See all" came from: 'popular' or 'recent'. */
   sort?: string;
   /** 'following' from the "From climbers you follow" shelf. */
   creator?: string;
 };
 
-/** The filters a "See all" opens on: the shelf's own sort, and Following from that shelf. */
-export function initialCommunityFilters(params: CommunityParams): CommunityPlaylistFilters {
+/**
+ * The filters a "See all" opens on: the shelf's own sort, and Following from
+ * that shelf. A search Browse tile's grade band opens already picked.
+ */
+export function initialCommunityFilters(
+  params: CommunityParams,
+  browse: CommunityBrowse | null = null,
+): CommunityPlaylistFilters {
   return {
     ...DEFAULT_COMMUNITY_PLAYLIST_FILTERS,
     ...(params.sort === 'popular' || params.sort === 'recent' ? { sort: params.sort } : {}),
     ...(params.creator === 'following' ? { creator: 'following' as const } : {}),
+    ...(browse?.minGrade !== undefined ? { minGrade: browse.minGrade } : {}),
+    ...(browse?.maxGrade !== undefined ? { maxGrade: browse.maxGrade } : {}),
   };
 }
 
@@ -84,20 +98,29 @@ export default function CommunityPlaylistsScreen() {
     refetch: refetchProfile,
   } = useProfile({ enabled: isAuthenticated });
   const { data: activeBoard, isLoading: activeBoardLoading } = useActiveBoard();
+  const params = useLocalSearchParams<CommunityParams>();
+  // A playlist search Browse tile (#8387) opens this list on one board, grade
+  // band, kind of Boardsesh mix or size, under the tile's own title. Read once:
+  // the list then belongs to the climber's own filters.
+  const [browse] = useState(() => parseCommunityBrowse(params));
+  // A tile's board is fixed: no capsule, and Discover's remembered width is left alone.
+  const fixedBoardType = browse?.boardType;
+  const fixedLayoutId = fixedBoardType ? browse?.layoutId : undefined;
   // The same width as the Discover hub, remembered per board: widening here
   // widens there too. It never changes the active board.
   const { scope, widths, setWidth } = useDiscoverScope(activeBoard);
   const scopeWidth = scope.width;
+  const scopeBoardType = fixedBoardType ?? scope.boardType;
+  const scopeLayoutId = fixedBoardType ? fixedLayoutId : scope.layoutId;
   // Grades are read on one board type's scale, so "All boards" has no grade filter.
-  const boardType = scope.boardType ?? '';
+  const boardType = scopeBoardType ?? '';
   const { data: grades } = useGrades(boardType);
   const { gradeFormat } = useGradeFormat();
   const formatPlaylistGradeBand = usePlaylistGradeBand();
 
   const viewerId = isAuthenticated ? (profile?.id ?? null) : null;
 
-  const params = useLocalSearchParams<CommunityParams>();
-  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(() => initialCommunityFilters(params));
+  const [pickedFilters, setFilters] = useState<CommunityPlaylistFilters>(() => initialCommunityFilters(params, browse));
   // The field echoes every keystroke; `filters.search` follows after a pause so
   // typing a word costs one request, not one per letter.
   const [searchInput, setSearchInput] = useState('');
@@ -128,7 +151,9 @@ export default function CommunityPlaylistsScreen() {
   const toggleGradeRail = useCallback(() => setGradeRailOpen((open) => !open), []);
   // Grade ids are read on the board they were picked on (MoonBoard's 16 is V2,
   // everyone else's V3), so a band only applies while that board is active.
-  const [gradeBoardType, setGradeBoardType] = useState<string | null>(null);
+  const [gradeBoardType, setGradeBoardType] = useState<string | null>(() =>
+    browse?.minGrade !== undefined || browse?.maxGrade !== undefined ? (fixedBoardType ?? null) : null,
+  );
   const setGradeBound = useCallback(
     (bound: GradeBound) => {
       setGradeBoardType(boardType);
@@ -154,12 +179,11 @@ export default function CommunityPlaylistsScreen() {
 
   const input = useMemo(
     () =>
-      buildCommunityPlaylistsInput(filters, {
-        viewerId,
-        boardType: scope.boardType,
-        layoutId: scope.layoutId,
-      }),
-    [filters, viewerId, scope.boardType, scope.layoutId],
+      applyCommunityBrowse(
+        buildCommunityPlaylistsInput(filters, { viewerId, boardType: scopeBoardType, layoutId: scopeLayoutId }),
+        browse,
+      ),
+    [filters, viewerId, scopeBoardType, scopeLayoutId, browse],
   );
 
   // Hold the first request until the board and the viewer are known, so the
@@ -243,8 +267,9 @@ export default function CommunityPlaylistsScreen() {
     router.push(`/(tabs)/discover/${uuid}`);
   }, []);
 
-  // A widened scope names each other board under the playlist's title.
-  const widened = scopeWidth !== 'layout';
+  // A widened scope names each other board under the playlist's title. A
+  // tile's whole brand is wide too; a tile's one layout is not.
+  const widened = fixedBoardType ? fixedLayoutId === undefined : scopeWidth !== 'layout';
   // `t` changes only with the locale, the band formatter only with the grade format.
   const renderItem = useCallback(
     ({ item, index }: { item: DiscoverablePlaylist; index: number }) => (
@@ -385,10 +410,13 @@ export default function CommunityPlaylistsScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+      {browse?.title ? <Stack.Screen options={{ title: browse.title }} /> : null}
       <ReadableColumn style={styles.readableViewport}>
-        <View style={styles.scopeRow}>
-          <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
-        </View>
+        {fixedBoardType ? null : (
+          <View style={styles.scopeRow}>
+            <DiscoverScopeCapsule board={activeBoard} width={scopeWidth} widths={widths} onChange={setWidth} />
+          </View>
+        )}
         <View style={styles.filterBar}>
           <SearchField
             value={searchInput}
@@ -396,7 +424,8 @@ export default function CommunityPlaylistsScreen() {
             placeholder={t('library.community.searchPlaceholder')}
             clearAccessibilityLabel={t('library.allPlaylists.clearSearch')}
           />
-          {viewerId ? (
+          {/* Boardsesh makes every mix, so "who made it" has one answer. */}
+          {viewerId && !browse?.mixKind ? (
             <SegmentedControl
               options={creatorOptions}
               selectedKey={creatorScope}
@@ -410,12 +439,15 @@ export default function CommunityPlaylistsScreen() {
             onSelect={setSort}
             accessibilityLabel={t('library.community.sortLabel')}
           />
-          <SegmentedControl
-            options={sizeOptions}
-            selectedKey={filters.size}
-            onSelect={setSize}
-            accessibilityLabel={t('library.community.sizeLabel')}
-          />
+          {/* A size tile (Short sessions) is the size already. */}
+          {browse?.maxClimbs === undefined ? (
+            <SegmentedControl
+              options={sizeOptions}
+              selectedKey={filters.size}
+              onSelect={setSize}
+              accessibilityLabel={t('library.community.sizeLabel')}
+            />
+          ) : null}
           {/* No active board, no grade scale to pick from: the chip waits for one. */}
           {grades && grades.length > 0 ? (
             <>

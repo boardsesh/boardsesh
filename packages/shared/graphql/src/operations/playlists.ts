@@ -605,11 +605,20 @@ export type DiscoverablePlaylist = {
   layoutName?: string | null;
   isGeneratedRecommendation: boolean;
   /**
-   * The playlist's grade band. `DISCOVER_PLAYLISTS` and GET_USER_PUBLIC_PLAYLISTS
-   * select it, so a row from another query leaves it undefined; null means no
-   * climb has a grade.
+   * The playlist's grade band. `DISCOVER_PLAYLISTS`, `SEARCH_PLAYLISTS` and
+   * GET_USER_PUBLIC_PLAYLISTS select it, so a row from another query leaves it
+   * undefined; null means no climb has a grade (or a server that does not band
+   * search results yet).
    */
   gradeSummary?: PlaylistGradeSummary | null;
+  /**
+   * A Boardsesh-made list's kind: 'crowd-favorites', 'hidden-gems' or 'fresh';
+   * null for a climber's playlist. Only `SEARCH_PLAYLISTS` selects it; clients
+   * fall back to reading the kind off the stored name.
+   */
+  generatedKind?: string | null;
+  /** A Boardsesh-made list's board angle; null for a climber's playlist. */
+  generatedAngle?: number | null;
 };
 
 /** Difficulty ids on the playlist board's grade scale (10th..90th percentile band). */
@@ -807,6 +816,13 @@ export const SEARCH_PLAYLISTS = gql`
         isGeneratedRecommendation
         createdAt
         updatedAt
+        generatedKind
+        generatedAngle
+        gradeSummary {
+          gradedClimbCount
+          p10Difficulty
+          p90Difficulty
+        }
       }
       totalCount
       hasMore
@@ -830,6 +846,8 @@ export type SearchPlaylistsInput = {
   preferBoardType?: string;
   /** With `preferBoardType`: rank this layout above the rest of the board type. */
   preferLayoutId?: number;
+  /** true: Boardsesh-made lists only; false: climber-made only; omitted: both. */
+  generatedRecommendation?: boolean;
   limit?: number;
   offset?: number;
 };

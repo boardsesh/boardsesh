@@ -4,19 +4,24 @@ import { createElement, forwardRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiscoverablePlaylist, PlaylistCreator } from '@boardsesh/graphql/operations/playlists';
 import type { UsePlaylistSearchOptions } from '@boardsesh/playlists-react';
+import type { BrowseTile } from '../../../lib/discover/playlist-browse';
+import type { BoardBrandMatch, MixCover } from '../../../lib/discover/playlist-search';
+import type { StoredPlaylistSearchRecent } from '../../../settings/types';
+import type { Capsule } from '../../filter-capsules/CapsuleRow.types';
 
 const mockStorage = new Map<string, string>();
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-const hub = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all' }));
-const discoverScopeHook = vi.hoisted(() => ({ calls: 0 }));
 const search = vi.hoisted(() => ({
   calls: [] as UsePlaylistSearchOptions[],
   playlists: [] as DiscoverablePlaylist[],
   creators: [] as PlaylistCreator[],
   totalCount: 0,
+  mixes: [] as DiscoverablePlaylist[],
+  mixCount: 0,
   hasMore: false,
   loadMore: vi.fn(),
+  loadMoreMixes: vi.fn(),
 }));
 
 vi.mock('react-native-mmkv', () => ({
@@ -32,7 +37,7 @@ vi.mock('react-native-mmkv', () => ({
   })),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: analytics.track }));
-vi.mock('expo-router', () => ({ router, useFocusEffect: () => {} }));
+vi.mock('expo-router', () => ({ router }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key),
@@ -42,17 +47,18 @@ vi.mock('@boardsesh/playlists-react', () => ({
   usePlaylistSearch: (options: UsePlaylistSearchOptions) => {
     search.calls.push(options);
     const active = options.enabled !== false && options.input.query.length > 0;
+    const mixes = options.input.generatedRecommendation === true;
     return {
-      playlists: active ? search.playlists : [],
+      playlists: active ? (mixes ? search.mixes : search.playlists) : [],
       creators: active ? search.creators : [],
-      totalCount: active ? search.totalCount : 0,
+      totalCount: active ? (mixes ? search.mixCount : search.totalCount) : 0,
       isSettled: active,
       isLoading: false,
       isLoadingMore: false,
       hasMore: search.hasMore,
       hasError: false,
       hasLoadMoreError: false,
-      loadMore: search.loadMore,
+      loadMore: mixes ? search.loadMoreMixes : search.loadMore,
       retryLoadMore: vi.fn(),
       refetch: vi.fn(),
       query: { status: 'success', fetchStatus: 'idle', data: {} },
@@ -60,23 +66,15 @@ vi.mock('@boardsesh/playlists-react', () => ({
   },
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: { boardType: 'kilter', layoutId: 1, name: 'Home wall' } }),
+  useActiveBoard: () => ({ data: { boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', name: 'Home wall' } }),
 }));
-vi.mock('../../../lib/discover/discover-scope', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../lib/discover/discover-scope')>();
-  return {
-    ...actual,
-    // Discover's own width, which search must never start from or write to.
-    useDiscoverScope: (board: { boardType: string; layoutId: number }) => {
-      discoverScopeHook.calls += 1;
-      return {
-        scope: actual.resolveDiscoverScope(board, hub.width),
-        widths: actual.availableDiscoverWidths(board),
-        setWidth: vi.fn(),
-      };
-    },
-  };
-});
+vi.mock('../../../lib/graphql/hooks', () => ({ useMyBoards: () => ({ data: undefined }) }));
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+vi.mock('../../../hooks/use-board-catalog', () => ({
+  useAvailableCatalogBoards: () => ['kilter', 'tension', 'moonboard'],
+}));
+vi.mock('../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
+vi.mock('../../../hooks/use-playlist-grade-band', () => ({ usePlaylistGradeBand: () => () => 'V3–V5' }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({
   useOfflineQueryState: () => ({ isOffline: false, isBlocked: false, reason: null }),
 }));
@@ -121,12 +119,22 @@ vi.mock('../../SearchField', () => ({
       value,
       onChangeText,
       onSubmitEditing,
-    }: { value: string; onChangeText: (text: string) => void; onSubmitEditing?: () => void },
+      onFocus,
+      onBlur,
+    }: {
+      value: string;
+      onChangeText: (text: string) => void;
+      onSubmitEditing?: () => void;
+      onFocus?: () => void;
+      onBlur?: () => void;
+    },
     _ref,
   ) {
     return createElement('input', {
       'aria-label': 'search-field',
       value,
+      onFocus,
+      onBlur,
       onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
       onKeyDown: (event: { key: string }) => {
         if (event.key === 'Enter') onSubmitEditing?.();
@@ -134,66 +142,116 @@ vi.mock('../../SearchField', () => ({
     });
   }),
 }));
-vi.mock('../DiscoverScopeCapsule', () => ({
-  DiscoverScopeCapsule: ({ width, onChange }: { width: string; onChange: (width: string) => void }) =>
+vi.mock('../../filter-capsules/CapsuleRow', () => ({
+  CapsuleRow: ({ capsules }: { capsules: readonly Capsule[] }) =>
     createElement(
       'div',
-      { 'data-scope': width },
-      ['layout', 'brand', 'all'].map((option) =>
-        createElement('button', { key: option, onClick: () => onChange(option) }, `scope:${option}`),
+      { 'data-chips': capsules.map((capsule) => capsule.key).join(',') },
+      capsules.map((capsule) =>
+        createElement(
+          'button',
+          { key: capsule.key, onClick: () => (capsule.kind === 'toggle' ? capsule.onPress() : undefined) },
+          `chip:${capsule.key}${capsule.kind === 'toggle' && capsule.active ? ':on' : ''}`,
+        ),
       ),
     ),
 }));
-vi.mock('../PlaylistListRow', () => ({
-  PlaylistListRow: ({
-    uuid,
-    name,
-    boardLabel,
-    meta,
-    onPressUuid,
-  }: {
-    uuid: string;
-    name: string;
-    boardLabel?: string;
-    meta?: string;
-    onPressUuid: (uuid: string) => void;
-  }) =>
-    createElement(
-      'button',
-      { 'data-row': 'playlist', onClick: () => onPressUuid(uuid) },
-      `${name}|${boardLabel}|${meta}`,
-    ),
-}));
-vi.mock('../PlaylistSearchRows', () => ({
-  PlaylistSearchCreatorRow: ({
-    creator,
-    countBrand,
-    onPressUserId,
-  }: {
-    creator: PlaylistCreator;
-    countBrand: string | null;
-    onPressUserId: (userId: string) => void;
-  }) =>
-    createElement(
-      'button',
-      {
-        'data-row': 'creator',
-        'data-count-brand': countBrand ?? 'every-board',
-        onClick: () => onPressUserId(creator.userId),
-      },
-      creator.displayName,
-    ),
-  PlaylistSearchRecentRow: ({ query, onPressQuery }: { query: string; onPressQuery: (query: string) => void }) =>
-    createElement('button', { 'data-row': 'recent', onClick: () => onPressQuery(query) }, query),
-}));
+vi.mock('../PlaylistSearchRows', () => {
+  const button = (row: string, label: string, onClick: () => void) =>
+    createElement('button', { 'data-row': row, onClick }, label);
+  return {
+    BrowseTileRow: ({
+      tiles,
+      onPressTile,
+    }: {
+      tiles: readonly BrowseTile[];
+      onPressTile: (tile: BrowseTile) => void;
+    }) =>
+      createElement(
+        'div',
+        null,
+        tiles.map((tile) =>
+          createElement('button', { key: tile.key, 'data-row': 'tile', onClick: () => onPressTile(tile) }, tile.title),
+        ),
+      ),
+    RecentRow: ({
+      recent,
+      recentKey,
+      onPressRecent,
+      onRemoveRecent,
+    }: {
+      recent: StoredPlaylistSearchRecent;
+      recentKey: string;
+      onPressRecent: (recent: StoredPlaylistSearchRecent) => void;
+      onRemoveRecent: (key: string) => void;
+    }) =>
+      createElement(
+        'div',
+        null,
+        button('recent', recentKey, () => onPressRecent(recent)),
+        createElement('button', { onClick: () => onRemoveRecent(recentKey) }, `remove:${recentKey}`),
+      ),
+    TopBoardResult: ({
+      match,
+      onOpenBoard,
+    }: {
+      match: BoardBrandMatch;
+      onOpenBoard: (match: BoardBrandMatch) => void;
+    }) => button('top-board', match.label, () => onOpenBoard(match)),
+    TopPlaylistResult: ({
+      playlist,
+      onOpenPlaylist,
+    }: {
+      playlist: DiscoverablePlaylist;
+      onOpenPlaylist: (playlist: DiscoverablePlaylist) => void;
+    }) => button('top-playlist', playlist.name, () => onOpenPlaylist(playlist)),
+    TopClimberResult: ({
+      creator,
+      onOpenCreator,
+    }: {
+      creator: PlaylistCreator;
+      onOpenCreator: (creator: PlaylistCreator) => void;
+    }) => button('top-climber', creator.displayName, () => onOpenCreator(creator)),
+    PlaylistResultRow: ({
+      playlist,
+      boardLabel,
+      gradeLabel,
+      onOpenPlaylist,
+    }: {
+      playlist: DiscoverablePlaylist;
+      boardLabel: string | null;
+      gradeLabel: string | null;
+      onOpenPlaylist: (playlist: DiscoverablePlaylist) => void;
+    }) => button('playlist', `${playlist.name}|${boardLabel ?? 'yours'}|${gradeLabel}`, () => onOpenPlaylist(playlist)),
+    ClimberStrip: ({
+      creators,
+      onOpenCreator,
+    }: {
+      creators: readonly PlaylistCreator[];
+      onOpenCreator: (creator: PlaylistCreator) => void;
+    }) =>
+      createElement(
+        'div',
+        null,
+        creators.map((creator) =>
+          createElement(
+            'button',
+            { key: creator.userId, 'data-row': 'circle', onClick: () => onOpenCreator(creator) },
+            creator.displayName,
+          ),
+        ),
+      ),
+    ClimberResultRow: ({ creator }: { creator: PlaylistCreator }) =>
+      button('climber', creator.displayName, () => undefined),
+    MixesFoldRow: ({ count, onPress }: { count: number; covers: readonly MixCover[]; onPress: () => void }) =>
+      button('fold', `mixes:${count}`, onPress),
+    MixResultRow: ({ playlist, detail }: { playlist: DiscoverablePlaylist; detail: string | null }) =>
+      button('mix', `${playlist.name}|${detail}`, () => undefined),
+  };
+});
 vi.mock('../../ShelfHeader', () => ({
-  ShelfHeader: ({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) =>
-    createElement(
-      'div',
-      null,
-      createElement('h2', null, title),
-      action ? createElement('button', { onClick: action.onPress }, action.label) : null,
-    ),
+  ShelfHeader: ({ title, trailing }: { title: string; trailing?: ReactNode }) =>
+    createElement('div', null, createElement('h2', null, title), trailing),
 }));
 vi.mock('../../EmptyState', () => ({
   EmptyState: ({ title, body, actions }: { title: string; body?: string; actions?: ReactNode }) =>
@@ -214,17 +272,17 @@ vi.mock('../../ReadableColumn', () => ({
 }));
 
 import { resetAllSettings } from '../../../settings';
-import { rememberPlaylistSearch } from '../../../lib/discover/playlist-search';
+import { readRecentPlaylistSearches, recentKey, rememberPlaylistSearch } from '../../../lib/discover/playlist-search';
 import { PlaylistSearchScreen } from '../PlaylistSearchScreen';
 
-function playlist(uuid: string, boardType: string, layoutId: number): DiscoverablePlaylist {
+function playlist(uuid: string, boardType: string, layoutId: number, name = `Warmups ${uuid}`): DiscoverablePlaylist {
   return {
     id: uuid,
     uuid,
     boardType,
     layoutId,
     primaryLayoutId: layoutId,
-    name: `Warmups ${uuid}`,
+    name,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     climbCount: 12,
@@ -234,16 +292,23 @@ function playlist(uuid: string, boardType: string, layoutId: number): Discoverab
   };
 }
 
-function lastInput() {
-  return search.calls[search.calls.length - 1];
+function field() {
+  return document.querySelector('input[aria-label="search-field"]') as HTMLInputElement;
 }
 
 function type(text: string) {
-  const field = document.querySelector('input[aria-label="search-field"]') as HTMLInputElement;
-  fireEvent.change(field, { target: { value: text } });
+  fireEvent.change(field(), { target: { value: text } });
   act(() => {
     vi.advanceTimersByTime(300);
   });
+}
+
+function rowTexts(container: HTMLElement, row: string): string[] {
+  return Array.from(container.querySelectorAll(`[data-row="${row}"]`)).map((node) => node.textContent ?? '');
+}
+
+function lastInputs() {
+  return search.calls.slice(-2).map((call) => call.input);
 }
 
 beforeEach(() => {
@@ -252,47 +317,70 @@ beforeEach(() => {
   resetAllSettings();
   analytics.track.mockClear();
   router.push.mockClear();
-  hub.width = 'layout';
-  discoverScopeHook.calls = 0;
   search.calls = [];
   search.playlists = [];
   search.creators = [];
   search.totalCount = 0;
+  search.mixes = [];
+  search.mixCount = 0;
   search.hasMore = false;
   search.loadMore.mockClear();
+  search.loadMoreMixes.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('PlaylistSearchScreen', () => {
-  it('shows recent searches before typing, and searches one again on tap', () => {
-    rememberPlaylistSearch('crimps');
-    const { getByText, queryByText } = render(createElement(PlaylistSearchScreen));
-    expect(getByText('library.search.recentTitle')).toBeTruthy();
+  it('browses before typing, and a tile opens the community list with its filter', () => {
+    const { container, getByText } = render(createElement(PlaylistSearchScreen));
+    expect(getByText('library.search.browseTitle')).toBeTruthy();
+    expect(container.querySelector('[data-chips]')).toBeNull();
+    expect(rowTexts(container, 'tile')).toEqual([
+      'Kilter Original',
+      'V0–V2',
+      'V3–V5',
+      'V6–V8',
+      'V9+',
+      'library.smart.crowdFavorites.title',
+      'library.smart.hiddenGems.title',
+      'library.smart.fresh.title',
+      'library.search.shortSessions',
+    ]);
     expect(search.calls.every((call) => call.enabled === false)).toBe(true);
 
-    fireEvent.click(getByText('crimps'));
+    fireEvent.click(getByText('V3–V5'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/discover/community',
+      params: { title: 'V3–V5', boardType: 'kilter', layoutId: '1', minGrade: '16', maxGrade: '21' },
+    });
+    expect(analytics.track).toHaveBeenCalledWith('Playlist Search Refined', { via: 'tile', value: 'v3-v5' });
+  });
+
+  it('shows recents with the field focused, and a query searches again on tap', () => {
+    rememberPlaylistSearch('crimps');
+    const { getByText, queryByText } = render(createElement(PlaylistSearchScreen));
+    expect(queryByText('library.search.recentTitle')).toBeNull();
+    fireEvent.focus(field());
+    expect(getByText('library.search.recentTitle')).toBeTruthy();
+
+    fireEvent.click(getByText('query:crimps'));
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(lastInput()).toMatchObject({ enabled: true, input: { query: 'crimps' } });
-    expect(queryByText('library.search.recentTitle')).toBeNull();
+    expect(lastInputs()).toEqual([
+      { query: 'crimps', preferBoardType: 'kilter', preferLayoutId: 1, generatedRecommendation: false },
+      { query: 'crimps', preferBoardType: 'kilter', preferLayoutId: 1, generatedRecommendation: true },
+    ]);
   });
 
-  it('shows a hint, not recents, the first time', () => {
-    const { getByText } = render(createElement(PlaylistSearchScreen));
-    expect(getByText('library.search.hint')).toBeTruthy();
-  });
-
-  it('waits for typing to pause before searching', () => {
+  it('waits for typing to pause, then asks both searches for the same query', () => {
     render(createElement(PlaylistSearchScreen));
-    const field = document.querySelector('input[aria-label="search-field"]') as HTMLInputElement;
-    fireEvent.change(field, { target: { value: 'war' } });
+    fireEvent.change(field(), { target: { value: 'war' } });
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    fireEvent.change(field, { target: { value: 'warm' } });
+    fireEvent.change(field(), { target: { value: 'warm' } });
     act(() => {
       vi.advanceTimersByTime(100);
     });
@@ -300,83 +388,126 @@ describe('PlaylistSearchScreen', () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    expect(lastInput()).toMatchObject({ enabled: true, input: { query: 'warm' } });
+    // Climbers' lists and Boardsesh mixes are keyed by the same query, so neither can show another's answer.
+    expect(
+      search.calls.slice(-2).map((call) => [call.enabled, call.input.query, call.input.generatedRecommendation]),
+    ).toEqual([
+      [true, 'warm', false],
+      [true, 'warm', true],
+    ]);
   });
 
-  it('starts at every board with the climber’s layout first, whatever width Discover shows', () => {
-    hub.width = 'layout';
-    const { container, getByText } = render(createElement(PlaylistSearchScreen));
-    expect(container.querySelector('[data-scope]')?.getAttribute('data-scope')).toBe('all');
-    type('warm');
-    expect(lastInput().input).toEqual({ query: 'warm', preferBoardType: 'kilter', preferLayoutId: 1 });
-    expect(discoverScopeHook.calls).toBe(0);
+  it('forgets one recent with its ✕ and all of them with Clear', () => {
+    rememberPlaylistSearch('crimps');
+    rememberPlaylistSearch('slopers');
+    const { getByText } = render(createElement(PlaylistSearchScreen));
+    fireEvent.focus(field());
+    fireEvent.click(getByText('remove:query:slopers'));
+    expect(readRecentPlaylistSearches().map(recentKey)).toEqual(['query:crimps']);
+    fireEvent.click(getByText('library.search.clearRecents'));
+    expect(readRecentPlaylistSearches()).toEqual([]);
+  });
 
-    fireEvent.click(getByText('scope:layout'));
-    expect(lastInput().input).toEqual({ query: 'warm', boardType: 'kilter', layoutId: 1 });
-    fireEvent.click(getByText('scope:brand'));
-    expect(lastInput().input).toEqual({
-      query: 'warm',
-      boardType: 'kilter',
-      preferBoardType: 'kilter',
-      preferLayoutId: 1,
+  it('leads with the top result, splits the climber layout from other boards and folds the mixes', () => {
+    search.playlists = [
+      playlist('crimpy', 'kilter', 1, 'Crimpy Warmups'),
+      playlist('mine', 'kilter', 1),
+      playlist('tb2', 'tension', 10),
+    ];
+    search.creators = [{ userId: 'u1', displayName: 'CrimpLord', avatarUrl: null, playlistCount: 1 }];
+    search.totalCount = 3;
+    search.mixes = [
+      { ...playlist('m1', 'kilter', 1, 'Fresh · Kilter'), isGeneratedRecommendation: true, generatedKind: 'fresh' },
+    ];
+    search.mixCount = 20;
+    const { container, getByText } = render(createElement(PlaylistSearchScreen));
+    type('crimp');
+
+    expect(container.querySelector('[data-chips]')?.getAttribute('data-chips')).toBe('all,playlists,climbers,mixes');
+    expect(rowTexts(container, 'top-playlist')).toEqual(['Crimpy Warmups']);
+    expect(rowTexts(container, 'playlist')).toEqual(['Warmups mine|yours|V3–V5', 'Warmups tb2|Tension 2 Mirror|V3–V5']);
+    expect(getByText(/library\.search\.onLayoutTitle/).textContent).toContain('Kilter Original');
+    expect(rowTexts(container, 'circle')).toEqual(['CrimpLord']);
+    expect(rowTexts(container, 'fold')).toEqual(['mixes:20']);
+
+    // The folded row opens the mixes, under their boards.
+    fireEvent.click(getByText('mixes:20'));
+    expect(getByText('chip:mixes:on')).toBeTruthy();
+    expect(rowTexts(container, 'mix')).toEqual(['Fresh · Kilter|Kilter']);
+    fireEvent.click(getByText('end-reached'));
+    expect(search.loadMoreMixes).toHaveBeenCalledTimes(1);
+    expect(search.loadMore).not.toHaveBeenCalled();
+  });
+
+  it('makes a board the query names the top result, and opens that brand', () => {
+    const { container, getByText } = render(createElement(PlaylistSearchScreen));
+    type('moon');
+    expect(rowTexts(container, 'top-board')).toEqual(['MoonBoard']);
+    // A board match alone has nothing to narrow.
+    expect(container.querySelector('[data-chips]')).toBeNull();
+    fireEvent.click(getByText('MoonBoard'));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/discover/community',
+      params: { title: 'MoonBoard', boardType: 'moonboard' },
     });
   });
 
-  it('labels every row with its board in the server’s order, then climbers', () => {
-    search.playlists = [playlist('mine', 'kilter', 1), playlist('other', 'tension', 10)];
+  it('narrows to one kind with a chip, and goes back to All for a new query', () => {
+    search.playlists = [playlist('a', 'kilter', 1)];
     search.creators = [{ userId: 'u1', displayName: 'Sam', avatarUrl: null, playlistCount: 3 }];
-    search.totalCount = 2;
-    const { container } = render(createElement(PlaylistSearchScreen));
-    type('warm');
-    const rows = Array.from(container.querySelectorAll('[data-row]')).map((row) => row.textContent ?? '');
-    expect(rows[0]).toContain('Warmups mine|Kilter Original|');
-    expect(rows[1]).toContain('Warmups other|Tension 2 Mirror|');
-    expect(rows[2]).toBe('Sam');
-    // Across every board the count is every board's.
-    expect(container.querySelector('[data-row="creator"]')?.getAttribute('data-count-brand')).toBe('every-board');
-    fireEvent.click(container.querySelectorAll('[data-row="creator"]')[0]);
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/users/[userId]', params: { userId: 'u1' } });
-  });
-
-  it('names the brand on a climber’s count once the search is narrowed', () => {
-    search.playlists = [playlist('mine', 'kilter', 1)];
-    search.creators = [{ userId: 'u1', displayName: 'Sam', avatarUrl: null, playlistCount: 3 }];
-    search.totalCount = 1;
     const { container, getByText } = render(createElement(PlaylistSearchScreen));
-    type('warm');
-    fireEvent.click(getByText('scope:layout'));
-    // The server counts on the board type even at one layout, so the row says "Kilter".
-    expect(container.querySelector('[data-row="creator"]')?.getAttribute('data-count-brand')).toBe('Kilter');
+    type('sam');
+    fireEvent.click(getByText('chip:climbers'));
+    expect(rowTexts(container, 'climber')).toEqual(['Sam']);
+    expect(rowTexts(container, 'top-climber')).toEqual([]);
+    expect(analytics.track).toHaveBeenCalledWith('Playlist Search Refined', { via: 'chip', value: 'climbers' });
+    type('samuel');
+    expect(getByText('chip:all:on')).toBeTruthy();
   });
 
-  it('offers a wider search when a narrowed one finds nothing', () => {
+  it('shows the empty state when nothing matches', () => {
     const { getByText } = render(createElement(PlaylistSearchScreen));
-    fireEvent.click(getByText('scope:layout'));
     type('zzz');
     expect(getByText(/library\.search\.noPlaylistsTitle/)).toBeTruthy();
-    fireEvent.click(getByText('library.search.widenBrand:{"brand":"Kilter"}'));
-    expect(lastInput().input).toMatchObject({ query: 'zzz', boardType: 'kilter', preferLayoutId: 1 });
   });
 
-  it('reports a submitted search once, without its text, and remembers it', () => {
+  it('reports a search once, without its text, and remembers what was opened', () => {
     search.playlists = [playlist('mine', 'kilter', 1)];
     search.totalCount = 7;
+    search.mixCount = 0;
     const { container } = render(createElement(PlaylistSearchScreen));
     type('Sam Smith');
-    const field = container.querySelector('input[aria-label="search-field"]') as HTMLInputElement;
-    fireEvent.keyDown(field, { key: 'Enter' });
-    fireEvent.click(container.querySelectorAll('[data-row="playlist"]')[0]);
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    fireEvent.click(container.querySelectorAll('[data-row="top-playlist"]')[0]);
 
     const submissions = analytics.track.mock.calls.filter(([event]) => event === 'Playlist Search Submitted');
     expect(submissions).toEqual([
-      ['Playlist Search Submitted', { queryLength: 9, scope: 'all', resultCount: 7, creatorCount: 0 }],
+      [
+        'Playlist Search Submitted',
+        { queryLength: 9, scope: 'all', resultCount: 7, creatorCount: 0, mixCount: 0, topResult: 'playlist' },
+      ],
     ]);
     expect(JSON.stringify(analytics.track.mock.calls)).not.toContain('Sam');
     expect(router.push).toHaveBeenCalledWith('/(tabs)/discover/mine');
-    expect(mockStorage.get('playlistSearchRecentsV1')).toBe(JSON.stringify(['Sam Smith']));
+    expect(readRecentPlaylistSearches().map(recentKey)).toEqual(['playlist:mine', 'query:sam smith']);
   });
 
-  it('asks for the next page when the list ends', () => {
+  it('opens a climber from the strip and remembers them', () => {
+    search.playlists = [playlist('a', 'kilter', 1)];
+    search.creators = [{ userId: 'u1', displayName: 'FlashQueen', avatarUrl: null, playlistCount: 4 }];
+    const { getByText } = render(createElement(PlaylistSearchScreen));
+    type('flash');
+    fireEvent.click(getByText('FlashQueen'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/users/[userId]', params: { userId: 'u1' } });
+    expect(readRecentPlaylistSearches()[0]).toEqual({
+      kind: 'climber',
+      userId: 'u1',
+      displayName: 'FlashQueen',
+      avatarUrl: null,
+    });
+  });
+
+  it('asks for the next page of playlists when the list ends', () => {
     search.playlists = [playlist('mine', 'kilter', 1)];
     search.hasMore = true;
     const { getByText } = render(createElement(PlaylistSearchScreen));

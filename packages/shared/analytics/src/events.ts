@@ -285,12 +285,21 @@ export const SHARED_EVENTS = {
   // The capsule never changes the active board.
   DiscoverScopeChanged: 'Discover Scope Changed',
   // A climber searched Discover's playlists: pressed Search on the keyboard,
-  // tapped a recent search, or opened a result. Once per query and width.
-  // Props: { queryLength, scope, resultCount, creatorCount } where scope is
-  // 'layout' | 'brand' | 'all' (the search capsule's width), resultCount the
-  // playlists found and creatorCount the climbers listed. The query text is
-  // never sent: it can be someone's name.
+  // tapped a recent search, or opened a result. Once per query.
+  // Props: { queryLength, scope, resultCount, creatorCount, mixCount, topResult }
+  // where scope is 'all' (search covers every board since the Browse redesign;
+  // early preview builds also sent 'layout' | 'brand'), resultCount the
+  // climber-made playlists found, creatorCount the climbers listed, mixCount
+  // the Boardsesh-made lists found and topResult 'board' | 'playlist' |
+  // 'climber' | 'mix' | 'none'. The query text is never sent: it can be
+  // someone's name.
   PlaylistSearchSubmitted: 'Playlist Search Submitted',
+  // A climber narrowed playlist search without typing: tapped a Browse tile
+  // before typing, or a result chip after. Props: { via: 'tile' | 'chip', value }
+  // where a tile's value is 'board' | 'v0-v2' | 'v3-v5' | 'v6-v8' | 'v9-plus' |
+  // 'crowd-favorites' | 'hidden-gems' | 'fresh' | 'short' and a chip's is
+  // 'all' | 'playlists' | 'climbers' | 'mixes'. Never a board or climber name.
+  PlaylistSearchRefined: 'Playlist Search Refined',
   // Props: { kind: 'field' | 'preset', field?, value?, preset? }. Controller interactions only.
   ClimbRowDisplayChanged: 'Climb Row Display Changed',
   // A climber changed a toggle, select or segmented control on a Settings page.
