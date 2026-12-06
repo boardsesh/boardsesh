@@ -674,11 +674,11 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // the active ones read the new token.
       if (!wasAuthenticated || authenticatedIdentityChanged) {
         void queryClient.resetQueries({ queryKey: STORED_USER_ID_QUERY_KEY, exact: true });
-        // The same for the token itself (#8387). NativeTabs mounts Discover at
-        // launch, signed out, so its reader caches "no token" for the query's
-        // 5 min staleTime, and nothing refetches it on mobile: after a sign-in
-        // the hub's token-gated sections (your playlists, smart lists) stayed
-        // away until a relaunch, leaving only the community shelves.
+        // The same for the token itself. NativeTabs mounts Discover at launch,
+        // signed out, so its reader caches "no token" for the query's 5 min
+        // staleTime, and nothing refetches it on mobile: after a sign-in every
+        // token-gated read (Discover's own playlists and smart lists, Home's
+        // playlists, notifications, roles) stayed empty until it went stale.
         // Native only: web keys the token by its browser session, which already
         // changes on sign-in.
         if (Platform.OS !== 'web') void queryClient.resetQueries({ queryKey: AUTH_TOKEN_QUERY_KEY, exact: true });

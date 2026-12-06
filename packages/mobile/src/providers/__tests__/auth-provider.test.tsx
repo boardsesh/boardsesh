@@ -1350,9 +1350,9 @@ describe('AuthProvider sign-in and the cached signed-out profile', () => {
     await waitFor(() => expect(queryClient.getQueryData(STORED_USER_ID_QUERY_KEY)).toBe('user-b'));
   });
 
-  // #8387. NativeTabs mounts Discover signed out, so its token reader caches
-  // "no token" for five minutes and nothing on mobile refetches it. A sign-in has
-  // to drop it, or the hub's token-gated sections stay away until a relaunch.
+  // NativeTabs mounts Discover signed out, so its token reader caches "no token"
+  // for five minutes and nothing on mobile refetches it. A sign-in has to drop
+  // it, or every token-gated read stays empty until the cache goes stale.
   it('re-reads the token the signed-out tabs cached once the climber signs in', async () => {
     routerState.segments = ['auth', 'login'];
     let storedJwt: string | null = null;
