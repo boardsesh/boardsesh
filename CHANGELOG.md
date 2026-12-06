@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use. ([#8395](https://github.com/boardsesh/boardsesh/pull/8395))
+  A new "Made by Boardsesh" shelf on Discover shows the playlists we rebuild every night for your board.
 - MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs. ([#8396](https://github.com/boardsesh/boardsesh/pull/8396))
 - Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
   Light large holds from their mounting holes, with optional dim white upper indicators.

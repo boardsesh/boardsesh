@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-06T21:24:37.745Z",
+  "generatedAt": "2026-12-06T21:42:32.066Z",
   "entries": [
+    {
+      "prNumber": 8395,
+      "category": "new",
+      "title": "Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use.",
+      "mergedAt": "2026-12-06T21:37:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8395",
+      "body": "A new \"Made by Boardsesh\" shelf on Discover shows the playlists we rebuild every night for your board."
+    },
     {
       "prNumber": 8396,
       "category": "new",
