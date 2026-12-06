@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Discover is easier to scan: your playlists up top, one Boardsesh pick, bigger cards for popular playlists and faces for setters. ([#8403](https://github.com/boardsesh/boardsesh/pull/8403))
 - Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use. ([#8395](https://github.com/boardsesh/boardsesh/pull/8395))
   A new "Made by Boardsesh" shelf on Discover shows the playlists we rebuild every night for your board.
 - MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs. ([#8396](https://github.com/boardsesh/boardsesh/pull/8396))

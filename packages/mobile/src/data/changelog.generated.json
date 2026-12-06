@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-06T21:42:32.066Z",
+  "generatedAt": "2026-12-06T21:59:18.684Z",
   "entries": [
+    {
+      "prNumber": 8403,
+      "category": "new",
+      "title": "Discover is easier to scan: your playlists up top, one Boardsesh pick, bigger cards for popular playlists and faces for setters.",
+      "mergedAt": "2026-12-06T21:54:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8403"
+    },
     {
       "prNumber": 8395,
       "category": "new",
