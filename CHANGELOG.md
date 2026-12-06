@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-06
 
+### App update
+
+A new version shipped to the App Store.
+
 ### New
 
 - Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
@@ -13,6 +17,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
   Keep pairs and strips together while cutting, reconnecting and undoing cable.
   Keep your zoomed wall view when rotating your phone.
   Keep saved setups and lighting settings reliable across app updates and offline use.
+
+### Fixed
+
+- Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data. ([#8329](https://github.com/boardsesh/boardsesh/pull/8329))
 
 ## 2026-12-05
 

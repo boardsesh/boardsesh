@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-06T00:17:51.476Z",
+  "generatedAt": "2026-12-06T03:31:19.355Z",
   "entries": [
+    {
+      "prNumber": 8329,
+      "category": "fixed",
+      "title": "Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data.",
+      "mergedAt": "2026-12-06T02:46:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8329"
+    },
     {
       "prNumber": 7780,
       "category": "new",
@@ -10977,6 +10984,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T02:46:18Z",
+      "sha": "5c8831c6c0356cc76f15b0fcfff08a49fcffc286",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "cec5edba5bdf919ae80e7054d61c3b12de510358"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-05T22:46:30Z",
