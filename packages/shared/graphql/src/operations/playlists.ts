@@ -48,23 +48,6 @@ export const GET_ALL_USER_PLAYLISTS = gql`
   }
 `;
 
-// The same list with how many playlists of that source the board filter left
-// out ("4 more saved on other boards"). A separate operation because the server
-// only counts them when the field is selected.
-export const GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS = gql`
-  ${PLAYLIST_FIELDS}
-  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {
-    allUserPlaylists(input: $input) {
-      playlists {
-        ...PlaylistFields
-      }
-      totalCount
-      hasMore
-      otherBoardsCount
-    }
-  }
-`;
-
 // Get the authenticated user's pinned playlists
 export const GET_MY_PINNED_PLAYLISTS = gql`
   ${PLAYLIST_FIELDS}
@@ -289,8 +272,8 @@ export type AllUserPlaylistsResult = {
   totalCount: number;
   hasMore: boolean;
   /**
-   * Same-source playlists the board filter left out. GET_LIBRARY_PLAYLISTS and
-   * GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS select it; null without a board filter.
+   * Same-source playlists the board filter left out. Only GET_LIBRARY_PLAYLISTS
+   * selects it; null without a board filter.
    */
   otherBoardsCount?: number | null;
 };
