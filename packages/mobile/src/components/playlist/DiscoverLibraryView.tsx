@@ -32,14 +32,51 @@ export type DiscoverLibraryViewProps = {
   effectiveOffline: boolean;
   onRetry: () => void;
   onCreate: () => void;
-  pinned?: ReactNode;
-  ownedShelf?: ReactNode;
-  forYouShelf?: ReactNode;
-  communityShelf?: ReactNode;
+  /** The shelves, already in the climber's order (Settings › Discover) with hidden ones left out. */
+  sections?: ReactNode;
+  /** After the shelves: the link to Settings › Discover. */
+  footer?: ReactNode;
   chrome?: ReactNode;
   createAction?: ReactNode;
   overlays?: ReactNode;
 };
+
+export type DiscoverSavedGridProps = {
+  /** The grid's cells, two to a row. Each wraps itself in `discoverGridItemStyle`. */
+  children: ReactNode;
+  onSeeAll?: () => void;
+  /** "4 more saved on other boards": playlists the scope leaves out. 0 hides the link. */
+  otherBoardsCount: number;
+  onOpenOtherBoards: () => void;
+};
+
+/** The Saved grid at the top of Discover, with the link to what's saved on other boards. */
+export function DiscoverSavedGrid({ children, onSeeAll, otherBoardsCount, onOpenOtherBoards }: DiscoverSavedGridProps) {
+  const { t } = useTranslation('playlists');
+  return (
+    <View style={styles.section} testID="discover-saved">
+      <SectionHeader
+        title={t('library.sections.saved')}
+        actionLabel={onSeeAll ? t('library.allPlaylists.seeAll') : undefined}
+        onActionPress={onSeeAll}
+      />
+      <View style={styles.grid}>{children}</View>
+      {otherBoardsCount > 0 ? (
+        <View style={styles.savedFooter}>
+          <TextAction
+            label={t('library.savedOtherBoards', { count: otherBoardsCount })}
+            onPress={onOpenOtherBoards}
+            chevron
+            reach="down"
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** One cell of the Saved grid. */
+export const discoverGridItemStyle = StyleSheet.create({ item: { width: '50%', paddingEnd: spacing[3] } }).item;
 
 /** Shared library layout; its owner supplies the bounded shelves and live actions. */
 export function DiscoverLibraryView({
@@ -57,10 +94,8 @@ export function DiscoverLibraryView({
   effectiveOffline,
   onRetry,
   onCreate,
-  pinned,
-  ownedShelf,
-  forYouShelf,
-  communityShelf,
+  sections,
+  footer,
   chrome,
   createAction,
   overlays,
@@ -109,15 +144,7 @@ export function DiscoverLibraryView({
               </Text>
             </PressableSurface>
           ) : null}
-          {pinned ? (
-            <View style={styles.section}>
-              <SectionHeader title={t('library.sections.pinned')} />
-              <View style={styles.grid}>{pinned}</View>
-            </View>
-          ) : null}
-          {ownedShelf}
-          {forYouShelf}
-          {communityShelf}
+          {sections}
           {emptyState === 'error' ? (
             <EmptyState
               size="section"
@@ -146,6 +173,7 @@ export function DiscoverLibraryView({
               <ActivityIndicator size="large" />
             </View>
           ) : null}
+          {footer}
         </ScrollView>
       </ReadableColumn>
       {chrome}
@@ -182,9 +210,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     rowGap: spacing[4],
   },
-  gridItem: {
-    width: '50%',
-    paddingEnd: spacing[3],
+  savedFooter: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
   },
   signInBanner: {
     flexDirection: 'row',

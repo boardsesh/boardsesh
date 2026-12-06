@@ -18,7 +18,7 @@ export function CollapsingTopChromeView({
 }) {
   return selectByVariant(uiVariantByPresentation[presentation], {
     material: (
-      <MaterialTopAppBar onHeightChange={header.onHeightChange} scrollEdge={header.scrollEdge}>
+      <MaterialTopAppBar onHeightChange={header.onHeightChange} scrollEdge={header.scrollEdge} below={header.children}>
         {materialActions}
       </MaterialTopAppBar>
     ),

@@ -27,19 +27,33 @@ export type PlaylistShelfProps<PlaylistItem> = {
   onEndReached: () => void;
   actionLabel?: string;
   onActionPress?: () => void;
+  /**
+   * Caption lines under each card's name: 1 (the byline), or 2 when a card may
+   * also carry its board line ("Tension 2 Mirror", a widened Discover scope).
+   * The shelf's height is fixed, so it has to know before the cards draw.
+   */
+  bylineLines?: 1 | 2;
 };
 
 /** The shelf stops growing here. PlaylistCard's `Text` has no cap, so from AX1 up its lines outgrow it. */
 const SHELF_MAX_TEXT_SCALE = 1.5;
 
-export function playlistShelfHeight(fontScale: number, nameLineHeight: number, metaLineHeight: number): number {
-  // PlaylistCard's fixed preview, two gaps, and its two text lines: a subheadline
-  // name and a caption1 meta line, each on its own Dynamic Type ramp. Caption1
-  // grows faster than fontScale from xLarge to xxxLarge (1.5x at xxxLarge).
+export function playlistShelfHeight(
+  fontScale: number,
+  nameLineHeight: number,
+  metaLineHeight: number,
+  metaLines: 1 | 2 = 1,
+): number {
+  // PlaylistCard's fixed preview, a gap before each text line, and its text: a
+  // subheadline name and one or two caption1 lines (the byline, and the board
+  // line when there is one), each on its own Dynamic Type ramp. Caption1 grows
+  // faster than fontScale from xLarge to xxxLarge (1.5x at xxxLarge).
   const lineScale = (variant: 'subheadline' | 'caption1') =>
     Math.min(textFontScale(variant, fontScale, Platform.OS), SHELF_MAX_TEXT_SCALE);
   return (
-    120 + 2 * spacing[2] + Math.ceil(nameLineHeight * lineScale('subheadline') + metaLineHeight * lineScale('caption1'))
+    120 +
+    (1 + metaLines) * spacing[2] +
+    Math.ceil(nameLineHeight * lineScale('subheadline') + metaLines * metaLineHeight * lineScale('caption1'))
   );
 }
 
@@ -69,6 +83,7 @@ export function PlaylistShelf<PlaylistItem>({
   onEndReached,
   actionLabel,
   onActionPress,
+  bylineLines = 1,
 }: PlaylistShelfProps<PlaylistItem>) {
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
@@ -76,6 +91,7 @@ export function PlaylistShelf<PlaylistItem>({
     fontScale,
     textStyles.subheadline.lineHeight ?? fallbackTextStyles.subheadline.lineHeight,
     textStyles.caption1.lineHeight ?? fallbackTextStyles.caption1.lineHeight,
+    bylineLines,
   );
   const listStyle = useMemo(() => ({ height }), [height]);
   const interaction = useRef({ armed: false, dragging: false, momentum: false });

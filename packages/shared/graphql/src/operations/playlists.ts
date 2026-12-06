@@ -48,6 +48,23 @@ export const GET_ALL_USER_PLAYLISTS = gql`
   }
 `;
 
+// The same list with how many playlists of that source the board filter left
+// out ("4 more saved on other boards"). A separate operation because the server
+// only counts them when the field is selected.
+export const GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS = gql`
+  ${PLAYLIST_FIELDS}
+  query GetAllUserPlaylistsWithOtherBoards($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+      }
+      totalCount
+      hasMore
+      otherBoardsCount
+    }
+  }
+`;
+
 // Get the authenticated user's pinned playlists
 export const GET_MY_PINNED_PLAYLISTS = gql`
   ${PLAYLIST_FIELDS}
@@ -212,7 +229,12 @@ export type Playlist = {
   isPinnedByMe: boolean;
 };
 
+/** Which playlists a library list holds: made by you, saved by you, or both. */
+export type PlaylistLibrarySource = 'OWNED' | 'SAVED' | 'ALL';
+
 export type GetAllUserPlaylistsInput = {
+  /** Omitted means OWNED. */
+  source?: PlaylistLibrarySource;
   boardType?: string;
   layoutId?: number;
   page?: number;
@@ -227,6 +249,11 @@ export type AllUserPlaylistsResult = {
   playlists: Playlist[];
   totalCount: number;
   hasMore: boolean;
+  /**
+   * Playlists of the same source the board filter left out. Only
+   * `GET_ALL_USER_PLAYLISTS_WITH_OTHER_BOARDS` selects it; null without a board filter.
+   */
+  otherBoardsCount?: number | null;
 };
 
 export type GetAllUserPlaylistsQueryResponse = {
@@ -538,6 +565,11 @@ export type DiscoverablePlaylist = {
   climbCount: number;
   creatorId: string;
   creatorName: string;
+  /**
+   * The layout it is for: its own layoutId, else the layout most of its climbs
+   * are on. Only `DISCOVER_PLAYLISTS` selects it; null when neither names one.
+   */
+  primaryLayoutId?: number | null;
   isGeneratedRecommendation: boolean;
   /**
    * The playlist's grade band. Only `DISCOVER_PLAYLISTS` selects it, so a row
@@ -626,6 +658,7 @@ export const DISCOVER_PLAYLISTS = gql`
         climbCount
         creatorId
         creatorName
+        primaryLayoutId
         isGeneratedRecommendation
         gradeSummary {
           gradedClimbCount
@@ -638,6 +671,54 @@ export const DISCOVER_PLAYLISTS = gql`
     }
   }
 `;
+
+// How many community playlists Discover has at each width, for its empty-state
+// ladder ("Other MoonBoard sets · 3", "All boards · 2,140").
+export const GET_PLAYLIST_SCOPE_COUNTS = gql`
+  query GetPlaylistScopeCounts($input: PlaylistScopeCountsInput!) {
+    playlistScopeCounts(input: $input) {
+      boardType
+      layoutId
+      layoutCount
+      boardTypeCount
+      allBoardsCount
+      otherLayouts {
+        layoutId
+        layoutName
+        count
+      }
+    }
+  }
+`;
+
+export type PlaylistScopeCountsInput = {
+  boardType: string;
+  layoutId?: number;
+};
+
+export type PlaylistLayoutCount = {
+  layoutId: number;
+  layoutName?: string | null;
+  count: number;
+};
+
+/** Community playlists (public, not generated, not the viewer's own) at each width. */
+export type PlaylistScopeCounts = {
+  boardType: string;
+  layoutId?: number | null;
+  layoutCount: number;
+  boardTypeCount: number;
+  allBoardsCount: number;
+  otherLayouts: PlaylistLayoutCount[];
+};
+
+export type GetPlaylistScopeCountsQueryVariables = {
+  input: PlaylistScopeCountsInput;
+};
+
+export type GetPlaylistScopeCountsQueryResponse = {
+  playlistScopeCounts: PlaylistScopeCounts;
+};
 
 // Get playlist creators for autocomplete
 export const GET_PLAYLIST_CREATORS = gql`

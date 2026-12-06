@@ -278,6 +278,12 @@ export const SHARED_EVENTS = {
   // (for the same climb it keeps the older time). Holds with no release at all
   // mean a stuck gate.
   BoardStaleCurrentReleased: 'Board Stale Current Released',
+  // A climber widened or narrowed what Discover shows with the capsule under its
+  // title. Props: { from, to, boardType } where from/to are 'layout' (their
+  // board's layout, the default), 'brand' (every layout of the board type) or
+  // 'all' (every board). boardType is the active board's, null without one.
+  // The capsule never changes the active board.
+  DiscoverScopeChanged: 'Discover Scope Changed',
   // Props: { kind: 'field' | 'preset', field?, value?, preset? }. Controller interactions only.
   ClimbRowDisplayChanged: 'Climb Row Display Changed',
   // A climber changed a toggle, select or segmented control on a Settings page.

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { CollapsingTopChrome } from './CollapsingTopChrome';
@@ -13,6 +14,8 @@ type DiscoverTopChromeProps = {
   onHeightChange: (height: number) => void;
   /** The scrolling shelves, so the Material app bar tints once they pass under it. */
   scrollEdge?: ScrollEdgeBackdrop;
+  /** Pinned under the title: the scope capsule, which says how wide Discover looks. */
+  children?: ReactNode;
 };
 
 /**

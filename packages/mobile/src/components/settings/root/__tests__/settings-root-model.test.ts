@@ -34,14 +34,14 @@ describe('buildSettingsRootModel — order', () => {
   it('signed in: General, Privacy, Account, Connected apps; then Board, Climbs & grades and Home', () => {
     expect(rowKeysBySection(makeInput())).toEqual([
       ['app', ['general', 'privacy', 'account', 'integrations']],
-      ['climbing', ['board', 'climbs', 'home', 'timers']],
+      ['climbing', ['board', 'climbs', 'home', 'discover', 'timers']],
     ]);
   });
 
   it('signed out: the same groups, without Account', () => {
     expect(rowKeysBySection(makeInput({ visible: { account: false, earlyAccess: false, developer: false } }))).toEqual([
       ['app', ['general', 'privacy', 'integrations']],
-      ['climbing', ['board', 'climbs', 'home', 'timers']],
+      ['climbing', ['board', 'climbs', 'home', 'discover', 'timers']],
     ]);
   });
 

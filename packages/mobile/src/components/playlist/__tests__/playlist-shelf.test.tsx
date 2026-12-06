@@ -235,6 +235,8 @@ describe('playlist shelf pagination', () => {
   });
   it('reserves each card line on its own ramp, up to the shelf’s 1.5× stop', () => {
     expect(playlistShelfHeight(1, 20, 16)).toBe(172);
+    // A widened Discover scope adds the board line under each name.
+    expect(playlistShelfHeight(1, 20, 16, 2)).toBe(120 + 24 + 20 + 32);
     // xxxLarge: the subheadline name at 21/15, the caption1 meta line at 18/12.
     expect(playlistShelfHeight(1.353, 20, 16)).toBe(120 + 16 + Math.ceil(20 * (21 / 15) + 16 * (18 / 12)));
     // AX3: both lines held at 1.5×.
