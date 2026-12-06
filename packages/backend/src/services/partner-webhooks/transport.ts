@@ -84,10 +84,38 @@ export async function resolveWebhookTarget(
   return { url, address: addresses[0] };
 }
 
+/**
+ * One attempt's whole budget: DNS, connect, TLS and the response headers. Honest
+ * receivers answer in well under a second (production's 2xx all did), so five
+ * seconds leaves room for a cold start without letting one endpoint hold a
+ * delivery worker for long.
+ */
+export const WEBHOOK_DEADLINE_MS = 5_000;
+
+export type WebhookResponse = {
+  status: number;
+  /** `Retry-After` in whole seconds when the receiver sent a readable one, else null. */
+  retryAfterSeconds: number | null;
+};
+
+/** Seconds from a `Retry-After` header: delta-seconds or an HTTP date. Anything else is null. */
+export function parseRetryAfter(value: string | string[] | undefined, now = Date.now()): number | null {
+  const header = Array.isArray(value) ? value[0] : value;
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (/^\d{1,10}$/.test(trimmed)) return Number(trimmed);
+  const date = Date.parse(trimmed);
+  return Number.isNaN(date) ? null : Math.max(0, Math.ceil((date - now) / 1000));
+}
+
 /** DNS, TLS and response headers all share one deadline; redirects are returned, never followed. */
-export async function postWebhook(rawUrl: string, rawBody: string, headers: Record<string, string>): Promise<number> {
+export async function postWebhook(
+  rawUrl: string,
+  rawBody: string,
+  headers: Record<string, string>,
+): Promise<WebhookResponse> {
   const abort = new AbortController();
-  const deadline = setTimeout(() => abort.abort(), 10_000);
+  const deadline = setTimeout(() => abort.abort(), WEBHOOK_DEADLINE_MS);
   deadline.unref();
   try {
     const target = await Promise.race([
@@ -98,7 +126,7 @@ export async function postWebhook(rawUrl: string, rawBody: string, headers: Reco
     ]);
     if (abort.signal.aborted) throw new Error('Webhook deadline exceeded');
     const hostname = target.url.hostname.replace(/^\[|\]$/g, '');
-    return await new Promise<number>((resolve, reject) => {
+    return await new Promise<WebhookResponse>((resolve, reject) => {
       const requestOptions: RequestOptions & { autoSelectFamily: boolean } = {
         protocol: 'https:',
         hostname,
@@ -121,9 +149,10 @@ export async function postWebhook(rawUrl: string, rawBody: string, headers: Reco
       };
       const outgoing = request(requestOptions, (response) => {
         const status = response.statusCode ?? 502;
-        // We only need the status. Never buffer a hostile endpoint's body.
+        const retryAfterSeconds = parseRetryAfter(response.headers['retry-after']);
+        // We only need the status line and headers. Never buffer a hostile endpoint's body.
         response.destroy();
-        resolve(status);
+        resolve({ status, retryAfterSeconds });
       });
       outgoing.once('error', reject);
       outgoing.end(rawBody);

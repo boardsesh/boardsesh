@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { PARTNER_WEBHOOK_VERIFICATION_PENDING } from '@boardsesh/shared-schema';
 import { oauthConnections } from '@boardsesh/db/schema/auth';
 import { oauthClientWebhooks, partnerWebhookDebounce, partnerWebhookFeedState } from '@boardsesh/db/schema/app';
 import { db, type Database } from '../../db/client';
@@ -57,7 +58,11 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
             and(
               isNull(oauthConnections.revokedAt),
               sql`${oauthConnections.connectedAt} is not null`,
-              eq(oauthClientWebhooks.enabled, true),
+              // Waiting for verification still collects events; the relay holds them.
+              or(
+                eq(oauthClientWebhooks.enabled, true),
+                eq(oauthClientWebhooks.disabledReason, PARTNER_WEBHOOK_VERIFICATION_PENDING),
+              ),
               liveWebhookScopeCondition('logbook:read'),
               sql`'logbook.changed' = any(${oauthClientWebhooks.events})`,
               stale ? undefined : inArray(oauthConnections.userId, changedUsers),
@@ -88,7 +93,12 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
             isNull(oauthConnections.revokedAt),
           ),
         )
-        .orderBy(asc(partnerWebhookDebounce.lastEnqueuedAt))
+        // Round-robin across apps: every app's longest-waiting connection, then
+        // every app's second, so one app's many connections cannot fill the page.
+        .orderBy(
+          sql`row_number() over (partition by ${oauthConnections.clientId} order by ${partnerWebhookDebounce.lastEnqueuedAt})`,
+          asc(partnerWebhookDebounce.lastEnqueuedAt),
+        )
         .limit(100);
       for (const { debounce, clientId } of ready) {
         await enqueuePartnerWebhookEvent(transaction, {
