@@ -92,6 +92,12 @@ The shared playlist hooks remain in use on mobile. Web playlist detail supplies
 its own GraphQL transport and no longer needs a global playlist adapter. Profile
 header bridges mount only for profile routes.
 
+The shared footer disables automatic route prefetching on its internal links,
+including the home mark and trademark link. Scrolling those secondary links into
+view must not fetch their destinations before navigation. They remain crawlable
+anchors with locale handling and click analytics. Header links and the primary
+app handoff retain their existing behavior.
+
 ## Poster publication
 
 The homepage poster has generated 360, 540, 640 and 720 pixel WebP variants. The

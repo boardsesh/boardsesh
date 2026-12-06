@@ -376,7 +376,8 @@ describe('WLED owner installer', () => {
   });
   it('keeps changed settings with the original firmware back and takes a fresh backup', async () => {
     const { io, installer, setJournal } = setup();
-    const changed = { ...config, hw: { ...config.hw, led: { count: 1000, pin: 2 } } };
+    // Changed outside the app; WLED also took the same-network check back on.
+    const changed = { ...config, hw: { ...config.hw, led: { count: 1000, pin: 2 } }, ota: { 'same-subnet': true } };
     vi.mocked(io.readJson).mockImplementation(async (url) => {
       if (url.endsWith('release-manifest.json')) return { manifestVersion: 1, releases: [release] };
       if (url.endsWith('/cfg.json')) return changed;

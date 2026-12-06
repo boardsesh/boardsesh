@@ -347,7 +347,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.8.2',
+    version: '2.8.3',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
@@ -594,6 +594,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         // only. ACCESS_NETWORK_STATE and ACCESS_WIFI_STATE already merge in from
         // @react-native-community/netinfo's manifest.
         'CHANGE_NETWORK_STATE',
+        // The same join needs a runtime permission: precise location on Android
+        // 10–12, Nearby Wi-Fi devices on 13+. The installer asks for it right
+        // before joining (src/lib/wled-installer/hotspot-permission.ts).
+        'NEARBY_WIFI_DEVICES',
       ],
       // BLUETOOTH_SCAN needs `android:usesPermissionFlags="neverForLocation"` on
       // Android 12+ or the OS silently drops every scan result for a caller

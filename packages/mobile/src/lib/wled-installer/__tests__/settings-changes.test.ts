@@ -155,6 +155,10 @@ describe('sizing the controller to the wall', () => {
   it('leaves a sufficient selected output alone, or one it should not rewrite', () => {
     expect(ledOutputChange(factory, 30)).toBeNull();
     expect(ledOutputChange(factory, 29)).toBeNull();
+    expect(ledOutputChange(factory, 8)).toBeNull();
+    const single = structuredClone(factory) as { hw: { led: { ins: JsonObject[] } } };
+    single.hw.led.ins = [{ ...single.hw.led.ins[0], len: 300 }];
+    expect(ledOutputChange(single as unknown as JsonObject, 214)).toBeNull();
     expect(ledOutputChange(factory, 5000)).toBeNull();
     expect(ledOutputChange(factory, 0)).toBeNull();
     const analog = structuredClone(factory) as { hw: { led: { ins: { type: number }[] } } };
