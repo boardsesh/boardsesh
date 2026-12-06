@@ -23,6 +23,8 @@ type SearchFieldProps = {
   inputComponent?: ComponentType<TextInputProps>;
   autoFocus?: boolean;
   onSubmitEditing?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 };
 
 /**
@@ -30,7 +32,17 @@ type SearchFieldProps = {
  * clear button that appears once there is something to clear.
  */
 export const SearchField = forwardRef<NativeTextInput, SearchFieldProps>(function SearchField(
-  { value, onChangeText, placeholder, clearAccessibilityLabel, inputComponent, autoFocus, onSubmitEditing },
+  {
+    value,
+    onChangeText,
+    placeholder,
+    clearAccessibilityLabel,
+    inputComponent,
+    autoFocus,
+    onSubmitEditing,
+    onFocus,
+    onBlur,
+  },
   ref,
 ) {
   const styles = useTypographyStyles(createStyles);
@@ -48,6 +60,8 @@ export const SearchField = forwardRef<NativeTextInput, SearchFieldProps>(functio
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmitEditing}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={systemColors.tertiaryLabel}
         autoCapitalize="none"

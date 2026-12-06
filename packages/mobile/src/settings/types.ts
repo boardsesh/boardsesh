@@ -21,6 +21,16 @@ export type OwnedSprayWallPinLedger = {
 };
 
 /** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
+/**
+ * One entry of Discover's recent playlist searches (#8387): a query searched
+ * again on tap, or a playlist or climber opened again on tap. Only what the
+ * row draws is kept, so a tap never needs a request to show the row.
+ */
+export type StoredPlaylistSearchRecent =
+  | { kind: 'query'; query: string }
+  | { kind: 'playlist'; uuid: string; name: string; creatorName: string; color?: string | null; icon?: string | null }
+  | { kind: 'climber'; userId: string; displayName: string; avatarUrl?: string | null };
+
 export type StoredDiscoverScope = {
   /** `boardType:layoutId`. */
   boardKey: string;
@@ -391,13 +401,14 @@ export type AppSettings = {
    */
   discoverScopesV1: { entries: StoredDiscoverScope[] } | null;
   /**
-   * What the climber last searched for on Discover's playlist search (#8387),
-   * newest first, capped at a handful. Per device and never synced or logged.
-   * A search can be someone's name, so sign-out clears it (`auth-provider`).
-   * Values are validated on read. Read and written ONLY by
-   * `lib/discover/playlist-search.ts`.
+   * What the climber last searched for or opened from Discover's playlist
+   * search (#8387): queries, playlists and climbers, newest first, capped at a
+   * handful. Per device and never synced or logged. A search can be someone's
+   * name, so sign-out clears it (`auth-provider`). Values are validated on read
+   * (a bare string from the first preview builds reads as a query). Read and
+   * written ONLY by `lib/discover/playlist-search.ts`.
    */
-  playlistSearchRecentsV1: string[] | null;
+  playlistSearchRecentsV1: StoredPlaylistSearchRecent[] | null;
   /**
    * The sort a climber last picked inside each playlist (#6651), newest first
    * and capped at 100 lists. A playlist on its own order has no entry, and

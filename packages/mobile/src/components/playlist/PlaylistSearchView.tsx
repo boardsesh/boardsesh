@@ -1,88 +1,135 @@
-import { useCallback, type Ref } from 'react';
+import { useCallback, useMemo, type Ref } from 'react';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
+import type { DiscoverablePlaylist, PlaylistCreator } from '@boardsesh/graphql/operations/playlists';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
+import { CapsuleRow } from '../filter-capsules/CapsuleRow';
+import type { Capsule } from '../filter-capsules/CapsuleRow.types';
 import { OfflineState } from '../OfflineState';
 import { ReadableColumn } from '../ReadableColumn';
 import { SearchField } from '../SearchField';
 import { ShelfHeader } from '../ShelfHeader';
 import { TextAction } from '../TextAction';
-import { PlaylistListRow } from './PlaylistListRow';
-import { PlaylistSearchCreatorRow, PlaylistSearchRecentRow } from './PlaylistSearchRows';
-import { DiscoverScopeCapsule } from './DiscoverScopeCapsule';
-import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
 import {
-  discoverBrandLabel,
-  type DiscoverScopeBoard,
-  type DiscoverScopeWidth,
-} from '../../lib/discover/discover-scope';
-import type { PlaylistSearchRow, PlaylistSearchSection } from '../../lib/discover/playlist-search';
+  BrowseTileRow,
+  ClimberResultRow,
+  ClimberStrip,
+  MixResultRow,
+  MixesFoldRow,
+  PlaylistResultRow,
+  RecentRow,
+  TopBoardResult,
+  TopClimberResult,
+  TopPlaylistResult,
+  type SearchArtReadiness,
+} from './PlaylistSearchRows';
+import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
+import { usePlaylistGradeBand } from '../../hooks/use-playlist-grade-band';
+import type { BrowseTile } from '../../lib/discover/playlist-browse';
+import {
+  recentKey,
+  searchResultBoardLabel,
+  type BoardBrandMatch,
+  type PlaylistSearchHeader,
+  type PlaylistSearchRow,
+  type SearchFilter,
+} from '../../lib/discover/playlist-search';
+import type { StoredPlaylistSearchRecent } from '../../settings/types';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-/** What fills the list when it has no rows, or `results` when it has them. */
+/**
+ * What the list shows: the Browse tiles before typing, the recents with the
+ * field focused, or a query's state. `rows` carries the tiles, recents and
+ * results; the other states draw their own placard.
+ */
 export type PlaylistSearchListState =
-  | { kind: 'hint' }
+  | { kind: 'browse' }
+  | { kind: 'recents' }
   | { kind: 'loading' }
   | { kind: 'offline'; reason: OfflineQueryReason }
   | { kind: 'error' }
   | { kind: 'empty' }
   | { kind: 'results' };
 
-/** Under the last row: a failed page's retry, the next page's spinner, or a wider search. */
-export type PlaylistSearchFooter = 'loadMoreError' | 'loadingMore' | 'widen' | null;
+/** Under the last row: a failed page's retry, or the next page's spinner. */
+export type PlaylistSearchFooter = 'loadMoreError' | 'loadingMore' | null;
 
 export type PlaylistSearchViewProps = {
   inputRef?: Ref<TextInputInstance>;
+  /** The screen scrolls back to the top when a chip changes what the list holds. */
+  listRef?: Ref<FlashListRef<PlaylistSearchRow>>;
   searchText: string;
   onChangeText: (text: string) => void;
   onSubmitEditing: () => void;
-  board: DiscoverScopeBoard | null | undefined;
-  width: DiscoverScopeWidth;
-  widths: readonly DiscoverScopeWidth[];
-  onChangeWidth: (width: DiscoverScopeWidth) => void;
-  /** Recent searches before typing; results after. */
+  onFocusField: () => void;
+  onBlurField: () => void;
   rows: readonly PlaylistSearchRow[];
   listState: PlaylistSearchListState;
   footer: PlaylistSearchFooter;
-  /** The query the results are for, quoted in the empty states. */
+  /** The query the results are for, quoted in the empty state. */
   query: string;
-  /** The next width out, or null at the widest. */
-  widenTo: DiscoverScopeWidth | null;
-  onWiden: () => void;
-  onPressRecent: (query: string) => void;
+  /** The chips with results under them; empty hides the row. */
+  filters: readonly SearchFilter[];
+  filter: SearchFilter;
+  onChangeFilter: (filter: SearchFilter) => void;
+  onPressTile: (tile: BrowseTile) => void;
+  onPressRecent: (recent: StoredPlaylistSearchRecent) => void;
+  onRemoveRecent: (key: string) => void;
   onClearRecents: () => void;
-  onOpenPlaylist: (uuid: string) => void;
-  onOpenCreator: (userId: string) => void;
+  onOpenPlaylist: (playlist: DiscoverablePlaylist) => void;
+  onOpenCreator: (creator: PlaylistCreator) => void;
+  onOpenBoard: (match: BoardBrandMatch) => void;
+  /** The folded "Boardsesh mixes" row: shows them all, under their boards. */
+  onOpenMixes: () => void;
   onEndReached: () => void;
   onRetry: () => void;
   onRetryLoadMore: () => void;
   /** Room under the last row for the tab bar. */
   bottomPadding: number;
-  /** Raise the keyboard on mount. Defaults to true; stories turn it off to show the list. */
+  /** Stories only: raise the keyboard on mount. */
   autoFocus?: boolean;
+  /** Stories only: each board drawing reports when it has painted. */
+  onArtReadiness?: SearchArtReadiness;
 };
 
-function sectionTitle(section: PlaylistSearchSection, t: Translate): string {
-  switch (section) {
+function headerTitle(header: PlaylistSearchHeader, t: Translate): string {
+  switch (header.type) {
+    case 'browse':
+      return t('library.search.browseTitle');
+    case 'recent':
+      return t('library.search.recentTitle');
+    case 'top':
+      return t('library.search.topResultTitle');
+    case 'onLayout':
+      return t('library.search.onLayoutTitle', { layout: header.layoutLabel });
     case 'playlists':
       return t('library.search.playlistsTitle');
     case 'climbers':
       return t('library.search.climbersTitle');
-    case 'morePlaylists':
-      return t('library.search.morePlaylistsTitle');
+    case 'otherBoards':
+      return t('library.search.otherBoardsTitle');
+    case 'board':
+      return header.label;
   }
 }
 
-/** "Search all Kilter boards" / "Search all boards": the one way out of a narrowed search. */
-function widenLabel(width: DiscoverScopeWidth, board: DiscoverScopeBoard | null | undefined, t: Translate): string {
-  if (width === 'brand' && board) return t('library.search.widenBrand', { brand: discoverBrandLabel(board.boardType) });
-  return t('library.search.widenAll');
+function filterLabel(filter: SearchFilter, t: Translate): string {
+  switch (filter) {
+    case 'all':
+      return t('library.search.filterAll');
+    case 'playlists':
+      return t('library.search.playlistsTitle');
+    case 'climbers':
+      return t('library.search.climbersTitle');
+    case 'mixes':
+      return t('library.search.mixesTitle');
+  }
 }
 
 function rowKey(row: PlaylistSearchRow): string {
@@ -94,115 +141,147 @@ function rowType(row: PlaylistSearchRow): string {
 }
 
 /**
- * The playlist search screen as a view: the field, the scope capsule, and one
- * virtualised list of sections. `PlaylistSearchScreen` supplies the data.
+ * Playlist search as a view: the field, the result chips once there are
+ * results, and one virtualised list holding the Browse tiles, the recents or
+ * the results. `PlaylistSearchScreen` supplies the data.
  */
 export function PlaylistSearchView({
   inputRef,
+  listRef,
   searchText,
   onChangeText,
   onSubmitEditing,
-  board,
-  width,
-  widths,
-  onChangeWidth,
+  onFocusField,
+  onBlurField,
   rows,
   listState,
   footer,
   query,
-  widenTo,
-  onWiden,
+  filters,
+  filter,
+  onChangeFilter,
+  onPressTile,
   onPressRecent,
+  onRemoveRecent,
   onClearRecents,
   onOpenPlaylist,
   onOpenCreator,
+  onOpenBoard,
+  onOpenMixes,
   onEndReached,
   onRetry,
   onRetryLoadMore,
   bottomPadding,
-  autoFocus = true,
+  autoFocus = false,
+  onArtReadiness,
 }: PlaylistSearchViewProps) {
   const { t } = useTranslation('playlists');
   const { systemColors } = useTheme();
-  const widenText = widenTo ? widenLabel(widenTo, board, t) : null;
-  // A narrowed search counts each climber's playlists on the board type (the
-  // server never narrows that count to a layout), so the row says which brand.
-  // Every spray wall is its own layout, so spray keeps the plain count.
-  const creatorCountBrand =
-    width !== 'all' && board && board.boardType !== 'spray' ? discoverBrandLabel(board.boardType) : null;
+  const formatGradeBand = usePlaylistGradeBand();
+
+  const capsules = useMemo<Capsule[]>(
+    () =>
+      filters.map((option) => ({
+        key: option,
+        kind: 'toggle',
+        label: filterLabel(option, t),
+        active: option === filter,
+        onPress: () => onChangeFilter(option),
+      })),
+    [filters, filter, onChangeFilter, t],
+  );
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<PlaylistSearchRow>) => {
       switch (item.kind) {
-        case 'recentHeader':
+        case 'header':
           return (
             <View style={styles.header}>
               <ShelfHeader
-                title={t('library.search.recentTitle')}
+                title={headerTitle(item.header, t)}
                 // A plain action: Clear empties the list, it opens nothing, so no chevron.
                 trailing={
-                  <TextAction
-                    label={t('library.search.clearRecents')}
-                    accessibilityLabel={t('library.search.clearRecentsA11y')}
-                    onPress={onClearRecents}
-                    reach="up"
-                  />
+                  item.header.type === 'recent' ? (
+                    <TextAction
+                      label={t('library.search.clearRecents')}
+                      accessibilityLabel={t('library.search.clearRecentsA11y')}
+                      onPress={onClearRecents}
+                      reach="up"
+                    />
+                  ) : undefined
                 }
               />
             </View>
           );
+        case 'tiles':
+          return <BrowseTileRow tiles={item.tiles} onPressTile={onPressTile} onArtReadiness={onArtReadiness} />;
         case 'recent':
-          return <PlaylistSearchRecentRow query={item.query} onPressQuery={onPressRecent} />;
-        case 'header':
           return (
-            <View style={styles.header}>
-              <ShelfHeader title={sectionTitle(item.section, t)} />
-            </View>
-          );
-        case 'noPlaylists':
-          return (
-            <EmptyState
-              size="quiet"
-              title={t('library.search.noPlaylistsTitle', { query })}
-              actions={widenText ? <TextAction label={widenText} onPress={onWiden} /> : undefined}
+            <RecentRow
+              recent={item.recent}
+              recentKey={recentKey(item.recent)}
+              onPressRecent={onPressRecent}
+              onRemoveRecent={onRemoveRecent}
             />
           );
-        case 'playlist': {
-          const { playlist } = item;
+        case 'topBoard':
+          return <TopBoardResult match={item.match} onOpenBoard={onOpenBoard} onArtReadiness={onArtReadiness} />;
+        case 'topPlaylist':
           return (
-            <PlaylistListRow
-              uuid={playlist.uuid}
-              name={playlist.name}
-              climbCount={playlist.climbCount}
-              color={playlist.color}
-              icon={playlist.icon}
-              index={item.index}
+            <TopPlaylistResult
+              playlist={item.playlist}
+              mixKind={item.mixKind}
+              boardLabel={searchResultBoardLabel(item.playlist)}
+              onOpenPlaylist={onOpenPlaylist}
+            />
+          );
+        case 'topClimber':
+          return <TopClimberResult creator={item.creator} onOpenCreator={onOpenCreator} />;
+        case 'playlist':
+          return (
+            <PlaylistResultRow
+              playlist={item.playlist}
               boardLabel={item.boardLabel}
-              meta={t('library.communityByline', {
-                creatorName: playlist.creatorName,
-                climbCount: t('detail.climbCount', { count: playlist.climbCount ?? 0 }),
-              })}
-              onPressUuid={onOpenPlaylist}
+              gradeLabel={formatGradeBand(item.playlist.gradeSummary, item.playlist.boardType)}
+              index={item.index}
+              onOpenPlaylist={onOpenPlaylist}
             />
           );
-        }
-        case 'creator':
+        case 'climberStrip':
+          return <ClimberStrip creators={item.creators} onOpenCreator={onOpenCreator} />;
+        case 'climber':
+          return <ClimberResultRow creator={item.creator} onOpenCreator={onOpenCreator} />;
+        case 'mixesFold':
+          return <MixesFoldRow count={item.count} covers={item.covers} onPress={onOpenMixes} />;
+        case 'mix':
           return (
-            <PlaylistSearchCreatorRow
-              creator={item.creator}
-              countBrand={creatorCountBrand}
-              onPressUserId={onOpenCreator}
+            <MixResultRow
+              playlist={item.playlist}
+              mixKind={item.mixKind}
+              detail={item.detail}
+              index={item.index}
+              onOpenPlaylist={onOpenPlaylist}
             />
           );
       }
     },
-    [t, onClearRecents, onPressRecent, query, widenText, onWiden, onOpenPlaylist, onOpenCreator, creatorCountBrand],
+    [
+      t,
+      formatGradeBand,
+      onClearRecents,
+      onPressTile,
+      onArtReadiness,
+      onPressRecent,
+      onRemoveRecent,
+      onOpenBoard,
+      onOpenPlaylist,
+      onOpenCreator,
+      onOpenMixes,
+    ],
   );
 
   const listEmpty =
-    listState.kind === 'hint' ? (
-      <EmptyState size="section" icon="search" title={t('library.search.hint')} />
-    ) : listState.kind === 'offline' ? (
+    listState.kind === 'offline' ? (
       <OfflineState reason={listState.reason} onRetry={onRetry} />
     ) : listState.kind === 'loading' ? (
       <View style={styles.loading}>
@@ -220,8 +299,7 @@ export function PlaylistSearchView({
         size="section"
         icon="search"
         title={t('library.search.noPlaylistsTitle', { query })}
-        body={widenText ? undefined : t('library.search.noPlaylistsBody')}
-        actions={widenText ? <Button title={widenText} variant="filled" size="small" onPress={onWiden} /> : undefined}
+        body={t('library.search.noPlaylistsBody')}
       />
     ) : null;
 
@@ -238,11 +316,6 @@ export function PlaylistSearchView({
       <View style={styles.footer}>
         <ActivityIndicator size="small" />
       </View>
-    ) : footer === 'widen' && widenText ? (
-      // The end of a narrowed search: one tap looks wider.
-      <View style={styles.footer}>
-        <TextAction label={widenText} onPress={onWiden} />
-      </View>
     ) : null;
 
   return (
@@ -254,15 +327,21 @@ export function PlaylistSearchView({
             value={searchText}
             onChangeText={onChangeText}
             onSubmitEditing={onSubmitEditing}
+            onFocus={onFocusField}
+            onBlur={onBlurField}
             placeholder={t('library.search.placeholder')}
             clearAccessibilityLabel={t('library.allPlaylists.clearSearch')}
             autoFocus={autoFocus}
           />
         </View>
-        <View style={styles.scopeRow}>
-          <DiscoverScopeCapsule board={board} width={width} widths={widths} onChange={onChangeWidth} />
-        </View>
+        {/* Chips only once there are results to narrow, and only the kinds that have some. */}
+        {listState.kind === 'results' && capsules.length > 0 ? (
+          <View style={styles.chips}>
+            <CapsuleRow capsules={capsules} />
+          </View>
+        ) : null}
         <FlashList
+          ref={listRef}
           data={rows}
           renderItem={renderItem}
           keyExtractor={rowKey}
@@ -288,7 +367,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingBottom: spacing[2],
   },
-  scopeRow: { paddingBottom: spacing[2] },
+  chips: { paddingBottom: spacing[1] },
   header: { paddingTop: spacing[4], paddingBottom: spacing[2] },
   loading: { paddingVertical: spacing[8], alignItems: 'center' },
   footer: { paddingVertical: spacing[5], alignItems: 'center' },

@@ -18045,6 +18045,12 @@ export type SearchPlaylistsQuery = {
       isGeneratedRecommendation: boolean;
       createdAt: string;
       updatedAt: string;
+      gradeSummary?: {
+        __typename?: 'PlaylistGradeSummary';
+        gradedClimbCount: number;
+        p10Difficulty: number;
+        p90Difficulty: number;
+      } | null;
     }>;
     creators: Array<{
       __typename?: 'PlaylistCreator';
@@ -26895,6 +26901,18 @@ export const SearchPlaylistsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'isGeneratedRecommendation' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'gradeSummary' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'gradedClimbCount' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'p10Difficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'p90Difficulty' } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },
