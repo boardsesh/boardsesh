@@ -82,6 +82,7 @@ import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
 import { track } from '../../../src/lib/analytics';
+import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
 import { WEB_BASE_URL } from '../../../src/lib/env';
 import { useNativeGlass } from '../../../src/hooks/use-native-glass';
 import { useStoredUserId } from '../../../src/hooks/use-current-user-id';
@@ -736,6 +737,11 @@ export default function PlaylistDetail() {
           icon: values.icon,
           isPublic: values.isPublic,
         });
+        // Only the legacy switch (privacy controls off) sends isPublic. With the
+        // controls on, the sheet's audience control saves and reports the change
+        // itself, and `playlist` may not have refetched yet, so do not count it twice.
+        if (values.isPublic === true && updated.isPublic && !playlist.isPublic)
+          trackPlaylistMadePublic('edit', updated.boardType);
         queryClient.setQueryData(['playlist', playlistUuid], updated);
         // Also patch the Add-to-Playlist picker's react-query list (the shelves
         // refetch on focus, but this cache wouldn't until its staleTime lapses).

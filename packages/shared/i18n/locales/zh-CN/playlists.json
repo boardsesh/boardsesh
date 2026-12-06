@@ -363,6 +363,15 @@
       "description": "描述",
       "descriptionPlaceholder": "描述（选填）…",
       "color": "颜色"
+    },
+    "audience": {
+      "public": "公开 · 在 {{board}} 上攀爬的人都能找到它。",
+      "publicThisBoard": "公开 · 在这块训练板上攀爬的人都能找到它。",
+      "publicSpraywall": "公开 · 在这面喷点墙上攀爬的人都能找到它。",
+      "followers": "已批准的关注者 · 只有你批准的人能看到它。",
+      "onlyMe": "仅自己 · 其他人都看不到它。",
+      "change": "更改",
+      "changeA11y": "更改谁能看到这个线路集"
     }
   },
   "bottomTabBar": {
