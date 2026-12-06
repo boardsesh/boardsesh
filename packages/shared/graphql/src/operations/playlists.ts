@@ -586,8 +586,8 @@ export type DiscoverablePlaylist = {
   gradeSummary?: PlaylistGradeSummary | null;
   /**
    * A Boardsesh-made list's kind: 'crowd-favorites', 'hidden-gems' or 'fresh';
-   * null for a climber's playlist. Not selected by any query until the server
-   * sends it; clients fall back to reading the kind off the stored name.
+   * null for a climber's playlist. Only `SEARCH_PLAYLISTS` selects it; clients
+   * fall back to reading the kind off the stored name.
    */
   generatedKind?: string | null;
   /** A Boardsesh-made list's board angle; null for a climber's playlist. */
@@ -787,6 +787,8 @@ export const SEARCH_PLAYLISTS = gql`
         isGeneratedRecommendation
         createdAt
         updatedAt
+        generatedKind
+        generatedAngle
         gradeSummary {
           gradedClimbCount
           p10Difficulty

@@ -69,7 +69,11 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 const routeParams = vi.hoisted(() => ({ value: {} as Record<string, string> }));
-vi.mock('expo-router', () => ({ router: { push: vi.fn() }, useLocalSearchParams: () => routeParams.value }));
+vi.mock('expo-router', () => ({
+  router: { push: vi.fn() },
+  useLocalSearchParams: () => routeParams.value,
+  Stack: { Screen: ({ options }: { options: { title?: string } }) => createElement('h1', null, options.title) },
+}));
 const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
 vi.mock('../../../../src/lib/discover/discover-scope', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../src/lib/discover/discover-scope')>();
@@ -326,6 +330,31 @@ describe('CommunityPlaylistsScreen filters', () => {
     );
     fireEvent.click(getByText('scope:brand'));
     expect(scopeState.setWidth).toHaveBeenCalledWith('all');
+  });
+
+  it('opens a search Browse tile on its own board and grade band, under its title, without the capsule', () => {
+    scopeState.width = 'all';
+    routeParams.value = { title: 'V3–V5', boardType: 'tension', layoutId: '10', minGrade: '16', maxGrade: '21' };
+    const { getByText, queryByText } = render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).toMatchObject({ boardType: 'tension', layoutId: 10, minGrade: 16, maxGrade: 21 });
+    expect(getByText('V3–V5')).toBeTruthy();
+    expect(queryByText('scope:brand')).toBeNull();
+    expect(scopeState.setWidth).not.toHaveBeenCalled();
+  });
+
+  it('opens a Boardsesh mix tile on those lists only, with no made-by control', () => {
+    routeParams.value = { title: 'Hidden Gems', kind: 'hidden-gems' };
+    const { queryByLabelText } = render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).toMatchObject({ generatedRecommendation: true, name: 'Hidden Gems' });
+    expect(lastInput()).not.toHaveProperty('excludeCreatorIds');
+    expect(queryByLabelText('library.community.madeByLabel')).toBeNull();
+  });
+
+  it('opens Short sessions capped at 12 climbs, with no size control', () => {
+    routeParams.value = { title: 'Short sessions', maxClimbs: '12' };
+    const { queryByLabelText } = render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).toMatchObject({ maxClimbs: 12, generatedRecommendation: false });
+    expect(queryByLabelText('library.community.sizeLabel')).toBeNull();
   });
 
   it('drops the board filter at every board', () => {
