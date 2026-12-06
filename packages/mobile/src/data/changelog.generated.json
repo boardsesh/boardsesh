@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-06T03:31:19.355Z",
+  "generatedAt": "2026-12-06T21:24:37.745Z",
   "entries": [
+    {
+      "prNumber": 8396,
+      "category": "new",
+      "title": "MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs.",
+      "mergedAt": "2026-12-06T20:04:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8396"
+    },
+    {
+      "prNumber": 8389,
+      "category": "fixed",
+      "title": "Playlist links your friends send now open straight in the app on Android.",
+      "mergedAt": "2026-12-06T20:02:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8389"
+    },
+    {
+      "prNumber": 8390,
+      "category": "fixed",
+      "title": "New playlists start public so climbers on your board can find them (followers only if your account is private). Change it right under the name before you create it.",
+      "mergedAt": "2026-12-06T20:01:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8390"
+    },
+    {
+      "prNumber": 8404,
+      "category": "fixed",
+      "title": "Signing in now shows your playlists on Discover and Home straight away.",
+      "mergedAt": "2026-12-06T20:01:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8404"
+    },
     {
       "prNumber": 8329,
       "category": "fixed",
@@ -10984,6 +11012,19 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T20:04:03Z",
+      "sha": "9810081e9e81bb4a803e1e4c3e022b3f8ab75162",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "7df4023a078935aae7637f8032466ff6ca7d950d",
+        "ios": "ebbbfb534360aa88dc09a34e09ed9fafe5a55b8d"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-06T02:46:18Z",

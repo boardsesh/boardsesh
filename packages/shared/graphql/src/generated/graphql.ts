@@ -3446,6 +3446,13 @@ export type DiscoverPlaylistsInput = {
    * from the viewer's follows. Signed out, the result is empty.
    */
   followedOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
+   * the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
+   * key, not the list's name. Any other value is a validation error, and so is
+   * combining it with generatedRecommendation: false.
+   */
+  generatedKind?: InputMaybe<Scalars['String']['input']>;
   /** Filter by generated recommendation status */
   generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Layout ID (optional — omit to discover across all layouts) */
@@ -3508,6 +3515,13 @@ export type DiscoverablePlaylist = {
   creatorName: Scalars['String']['output'];
   /** Description */
   description?: Maybe<Scalars['String']['output']>;
+  /** The board angle a Boardsesh mix was picked for. Null for a playlist a climber made. */
+  generatedAngle?: Maybe<Scalars['Int']['output']>;
+  /**
+   * Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
+   * (more may come). Null for a playlist a climber made.
+   */
+  generatedKind?: Maybe<Scalars['String']['output']>;
   /** Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet. */
   gradeSummary?: Maybe<PlaylistGradeSummary>;
   /** Display icon */
@@ -9797,8 +9811,11 @@ export type Query = {
   /** City/town suggestions; query must contain 3–80 characters. At most five results. */
   searchPlaces: Array<PlaceSuggestion>;
   /**
-   * Search public playlists globally by name. Filter with boardType/layoutId,
-   * or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
+   * Search public playlists globally by name. Filter with boardType/layoutId and
+   * generatedRecommendation. Order: how well the name matches (the whole name,
+   * then its start, then the start of a word, then anywhere), then playlists
+   * climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+   * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
   /** Search for users by name or email. */
@@ -11982,6 +11999,11 @@ export type SearchGymsInput = {
 export type SearchPlaylistsInput = {
   /** Optional board type filter */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+   * for both. totalCount counts the same rows.
+   */
+  generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Optional layout filter, with boardType. Same layout rule as discoverPlaylists. */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Max results to return */

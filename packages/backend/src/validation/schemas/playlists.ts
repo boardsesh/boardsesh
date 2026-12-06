@@ -4,6 +4,7 @@ import { isValidPlaylistColor } from '@boardsesh/shared-schema';
 import { PLAYLIST_SORT_OPTIONS } from '@boardsesh/climb-filters';
 import { ExternalUUIDSchema, BoardNameSchema } from './primitives';
 import { ClimbSearchInputSchema } from './climbs';
+import { GENERATED_RECOMMENDATION_KINDS } from '@boardsesh/db/queries';
 
 export const PlaylistNameSchema = z.string().min(1, 'Playlist name cannot be empty').max(100, 'Playlist name too long');
 
@@ -224,6 +225,8 @@ export const DiscoverPlaylistsInputSchema = z
     minClimbs: z.number().int().min(1).max(1000).optional(),
     maxClimbs: z.number().int().min(1).max(10000).optional(),
     generatedRecommendation: z.boolean().nullable().optional(),
+    // One kind of Boardsesh mix, by the slug that ends its stored key.
+    generatedKind: z.enum(GENERATED_RECOMMENDATION_KINDS).nullable().optional(),
     // Difficulty ids, the same numbers SearchClimbs' grade band takes.
     minGrade: z.number().int().min(1).max(100).nullable().optional(),
     maxGrade: z.number().int().min(1).max(100).nullable().optional(),
@@ -242,6 +245,11 @@ export const DiscoverPlaylistsInputSchema = z
   .refine((input) => input.minGrade == null || input.maxGrade == null || input.minGrade <= input.maxGrade, {
     message: 'minGrade must be less than or equal to maxGrade',
     path: ['minGrade'],
+  })
+  // Only Boardsesh mixes have a kind: asking for climbers' lists of one kind is a caller bug.
+  .refine((input) => input.generatedKind == null || input.generatedRecommendation !== false, {
+    message: 'generatedKind needs generatedRecommendation to be true or left out',
+    path: ['generatedKind'],
   });
 
 export const GetPlaylistCreatorsInputSchema = z
@@ -263,6 +271,7 @@ export const SearchPlaylistsInputSchema = z
     layoutId: z.number().int().positive().nullable().optional(),
     preferBoardType: BoardNameSchema.nullable().optional(),
     preferLayoutId: z.number().int().positive().nullable().optional(),
+    generatedRecommendation: z.boolean().nullable().optional(),
     limit: z.number().int().min(1).max(50).optional().default(20),
     offset: z.number().int().min(0).optional().default(0),
   })

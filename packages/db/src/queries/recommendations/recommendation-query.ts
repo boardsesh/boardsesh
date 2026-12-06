@@ -92,7 +92,7 @@ export function recommendationStatsConditions(bounds: RecommendationStatsBounds,
  */
 function catalogConditions(params: RecommendationQueryParams): SQL[] {
   const { type, target, freshWindowDays } = params;
-  const { boardType, layoutId, sizeId, setIds } = target;
+  const { boardType, layoutId, sizeId, setIds, angle } = target;
 
   const viewerId = params.viewerUserId === undefined ? params.excludeUserId : params.viewerUserId;
   const conditions: SQL[] = [
@@ -103,9 +103,18 @@ function catalogConditions(params: RecommendationQueryParams): SQL[] {
     // Recommendations are a browse surface: a climb the community hid never gets
     // suggested, on any variant.
     sql`bc.is_hidden = false`,
-    // `@>` (rather than `= ANY`) so the GIN index on compatible_size_ids applies.
-    sql`bc.compatible_size_ids @> ${intArray([sizeId])}`,
   ];
+  // MoonBoard comes in one size and never fills compatible_size_ids (it is NULL
+  // on every MoonBoard climb), so a size test would drop them all. Climb search
+  // skips it for the same reason (`sizeConditions` in create-climb-filters).
+  if (boardType !== 'moonboard') {
+    // `@>` (rather than `= ANY`) so the GIN index on compatible_size_ids applies.
+    conditions.push(sql`bc.compatible_size_ids @> ${intArray([sizeId])}`);
+  }
+  if (target.setAngleOnly) {
+    // A climb with no set angle cannot belong to another angle, so it stays.
+    conditions.push(sql`(bc.angle = ${angle} OR bc.angle IS NULL)`);
+  }
   // board_type is constrained above; catalogue-only batch jobs should not need
   // private wall membership grants just to rank a Kilter or Tension cohort.
   if (boardType === 'spray') {
