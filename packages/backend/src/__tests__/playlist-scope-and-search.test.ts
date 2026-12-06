@@ -100,7 +100,9 @@ async function seedPlaylist({
 
 beforeEach(async () => {
   // Counts read every public playlist in the database, so this file owns the table.
-  await db.execute(sql`TRUNCATE playlists, playlist_follows RESTART IDENTITY CASCADE`);
+  // Pins are named too: the save-count tests reuse playlist id 1 after RESTART
+  // IDENTITY, and CI's backend run kept the previous test's pins without it.
+  await db.execute(sql`TRUNCATE playlists, playlist_follows, user_playlist_pins RESTART IDENTITY CASCADE`);
   await db.delete(dbSchema.userProfiles).where(inArray(dbSchema.userProfiles.userId, USERS));
   for (const userId of USERS) {
     await db
