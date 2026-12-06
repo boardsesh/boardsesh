@@ -304,6 +304,9 @@
         "home": {
           "title": "Inicio"
         },
+        "discover": {
+          "title": "Descubrir"
+        },
         "earlyAccess": {
           "title": "Acceso anticipado"
         },
@@ -798,6 +801,29 @@
         "presets": {
           "default": "Predeterminado",
           "custom": "Personalizado"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "En Descubrir",
+        "footer": "Las secciones ocultas no se cargan. Los cambios se aplican al momento y solo en este teléfono.",
+        "restoreDefaults": "Restablecer",
+        "sections": {
+          "yourPlaylists": "Tus playlists",
+          "pick": "Selección de Boardsesh",
+          "moreFromBoardsesh": "Más de Boardsesh",
+          "popular": "Populares",
+          "setters": "Setters",
+          "new": "Nuevas",
+          "following": "De escaladores que sigues"
+        },
+        "descriptions": {
+          "yourPlaylists": "Guardadas, creadas por ti y tus listas inteligentes, en accesos rápidos",
+          "pick": "Una lista de Boardsesh para tu plafón, para escalar ya",
+          "moreFromBoardsesh": "Listas que Boardsesh renueva cada noche y otras elegidas para ti",
+          "popular": "Las playlists públicas más guardadas",
+          "setters": "Setters que abren en tu plafón",
+          "new": "Las playlists públicas más recientes",
+          "following": "Playlists públicas nuevas de tu crew"
         }
       },
       "climbList": {

@@ -101,6 +101,8 @@ const MORE_ICON_SOURCE: Record<MoreIconName, ImageSourcePropType> = {
   climbs: require('../../assets/material-icons/climbs.xml'),
   // Material Symbols' outlined home, the Home tab's glyph.
   home: require('../../assets/material-icons/home.xml'),
+  // Material Symbols' outlined bookmark, the Discover tab's glyph.
+  discover: require('../../assets/material-icons/discover.xml'),
   // Material Symbols' outlined timer.
   timers: require('../../assets/material-icons/timers.xml'),
   earlyAccess: require('../../assets/material-icons/earlyAccess.xml'),

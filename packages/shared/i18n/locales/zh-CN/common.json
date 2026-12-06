@@ -29,6 +29,9 @@
         "home": {
           "title": "首页"
         },
+        "discover": {
+          "title": "发现"
+        },
         "earlyAccess": {
           "title": "抢先体验"
         },
@@ -523,6 +526,29 @@
         "presets": {
           "default": "默认",
           "custom": "自定义"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "在发现页",
+        "footer": "隐藏的栏目不会加载。更改立即生效，仅限这台手机。",
+        "restoreDefaults": "恢复默认",
+        "sections": {
+          "yourPlaylists": "你的线路集",
+          "pick": "Boardsesh 精选",
+          "moreFromBoardsesh": "更多 Boardsesh 出品",
+          "popular": "热门",
+          "setters": "定线员",
+          "new": "最新",
+          "following": "来自你关注的岩友"
+        },
+        "descriptions": {
+          "yourPlaylists": "已保存的、你创建的和你的智能列表，一目了然",
+          "pick": "一份为你的训练板挑选的 Boardsesh 线路集，随时开练",
+          "moreFromBoardsesh": "Boardsesh 每晚重新生成的线路集，以及为你挑选的",
+          "popular": "保存最多的公开线路集",
+          "setters": "在你的训练板上定线的岩友",
+          "new": "最新的公开线路集",
+          "following": "伙伴们新的公开线路集"
         }
       },
       "climbList": {

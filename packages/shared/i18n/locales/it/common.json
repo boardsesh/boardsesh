@@ -29,6 +29,9 @@
         "home": {
           "title": "Home"
         },
+        "discover": {
+          "title": "Scopri"
+        },
         "earlyAccess": {
           "title": "Accesso anticipato"
         },
@@ -523,6 +526,29 @@
         "presets": {
           "default": "Predefinita",
           "custom": "Personalizzata"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "In Scopri",
+        "footer": "Le sezioni nascoste non si caricano. Le modifiche valgono subito, solo su questo telefono.",
+        "restoreDefaults": "Ripristina predefinito",
+        "sections": {
+          "yourPlaylists": "Le tue playlist",
+          "pick": "Scelta di Boardsesh",
+          "moreFromBoardsesh": "Altro da Boardsesh",
+          "popular": "Popolari",
+          "setters": "Tracciatori",
+          "new": "Nuove",
+          "following": "Da chi segui"
+        },
+        "descriptions": {
+          "yourPlaylists": "Salvate, create da te e le tue liste smart, a portata di mano",
+          "pick": "Una lista di Boardsesh per il tuo pannello, pronta da scalare",
+          "moreFromBoardsesh": "Liste che Boardsesh rifà ogni notte, e altre scelte per te",
+          "popular": "Le playlist pubbliche più salvate",
+          "setters": "Chi traccia sul tuo pannello",
+          "new": "Le playlist pubbliche più recenti",
+          "following": "Nuove playlist pubbliche della tua crew"
         }
       },
       "climbList": {

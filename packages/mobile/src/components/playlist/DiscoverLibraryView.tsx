@@ -11,7 +11,6 @@ import { OfflineStateView } from '../OfflineStateView';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { TextAction } from '../TextAction';
-import { SectionHeader } from '../SectionHeader';
 import { useTheme } from '../../providers/theme-provider';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
@@ -32,10 +31,15 @@ export type DiscoverLibraryViewProps = {
   effectiveOffline: boolean;
   onRetry: () => void;
   onCreate: () => void;
-  pinned?: ReactNode;
-  ownedShelf?: ReactNode;
-  forYouShelf?: ReactNode;
-  communityShelf?: ReactNode;
+  /**
+   * The first content row: the scope capsule (#8387). It scrolls away with the
+   * shelves instead of floating over them, and draws nothing over content.
+   */
+  controlRow?: ReactNode;
+  /** The shelves, already in the climber's order (Settings › Discover) with hidden ones left out. */
+  sections?: ReactNode;
+  /** After the shelves: the link to Settings › Discover. */
+  footer?: ReactNode;
   chrome?: ReactNode;
   createAction?: ReactNode;
   overlays?: ReactNode;
@@ -57,10 +61,9 @@ export function DiscoverLibraryView({
   effectiveOffline,
   onRetry,
   onCreate,
-  pinned,
-  ownedShelf,
-  forYouShelf,
-  communityShelf,
+  controlRow,
+  sections,
+  footer,
   chrome,
   createAction,
   overlays,
@@ -89,6 +92,7 @@ export function DiscoverLibraryView({
           }
         >
           {!nativeRootHeader && <ScreenTitle style={styles.screenTitle}>{t('bottomTabBar.discover')}</ScreenTitle>}
+          {controlRow ? <View style={styles.controlRow}>{controlRow}</View> : null}
           {showSignInPrompt ? (
             <PressableSurface
               style={[styles.signInBanner, { borderColor: systemColors.separator }]}
@@ -109,15 +113,7 @@ export function DiscoverLibraryView({
               </Text>
             </PressableSurface>
           ) : null}
-          {pinned ? (
-            <View style={styles.section}>
-              <SectionHeader title={t('library.sections.pinned')} />
-              <View style={styles.grid}>{pinned}</View>
-            </View>
-          ) : null}
-          {ownedShelf}
-          {forYouShelf}
-          {communityShelf}
+          {sections}
           {emptyState === 'error' ? (
             <EmptyState
               size="section"
@@ -146,6 +142,7 @@ export function DiscoverLibraryView({
               <ActivityIndicator size="large" />
             </View>
           ) : null}
+          {footer}
         </ScrollView>
       </ReadableColumn>
       {chrome}
@@ -172,19 +169,8 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: spacing[2],
   },
-  section: {
-    marginTop: spacing[2],
-    marginBottom: spacing[2],
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing[4],
-    rowGap: spacing[4],
-  },
-  gridItem: {
-    width: '50%',
-    paddingEnd: spacing[3],
+  controlRow: {
+    paddingTop: spacing[1],
   },
   signInBanner: {
     flexDirection: 'row',

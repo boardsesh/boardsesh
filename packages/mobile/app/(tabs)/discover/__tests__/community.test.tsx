@@ -24,6 +24,7 @@ type PlaylistItem = {
   climbCount: number;
   creatorName: string;
   boardType?: string;
+  layoutId?: number;
   gradeSummary?: { gradedClimbCount: number; p10Difficulty: number; p90Difficulty: number } | null;
 };
 type GradeBoundArg = { minGradeId: number | undefined; maxGradeId: number | undefined };
@@ -67,7 +68,24 @@ vi.mock('react-i18next', () => ({
     t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key),
   }),
 }));
-vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
+const routeParams = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+vi.mock('expo-router', () => ({ router: { push: vi.fn() }, useLocalSearchParams: () => routeParams.value }));
+const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
+vi.mock('../../../../src/lib/discover/discover-scope', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../src/lib/discover/discover-scope')>();
+  return {
+    ...actual,
+    useDiscoverScope: (board: { boardType: string; layoutId: number } | null | undefined) => ({
+      scope: actual.resolveDiscoverScope(board, scopeState.width),
+      widths: actual.availableDiscoverWidths(board),
+      setWidth: scopeState.setWidth,
+    }),
+  };
+});
+vi.mock('../../../../src/components/playlist/DiscoverScopeCapsule', () => ({
+  DiscoverScopeCapsule: ({ width, onChange }: { width: string; onChange: (width: string) => void }) =>
+    createElement('button', { 'data-scope': width, onClick: () => onChange('all') }, `scope:${width}`),
+}));
 
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
@@ -80,9 +98,11 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
 }));
 
+const flashListProps = vi.hoisted(() => ({ extraData: undefined as unknown }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,
+    extraData,
     renderItem,
     ListEmptyComponent,
     ListFooterComponent,
@@ -90,13 +110,15 @@ vi.mock('@shopify/flash-list', () => ({
     onEndReached,
   }: {
     data?: PlaylistItem[];
+    extraData?: unknown;
     renderItem: (info: { item: PlaylistItem; index: number }) => ReactNode;
     ListEmptyComponent?: ReactNode;
     ListFooterComponent?: ReactNode;
     refreshControl?: ReactNode;
     onEndReached?: () => void;
-  }) =>
-    createElement(
+  }) => {
+    flashListProps.extraData = extraData;
+    return createElement(
       'div',
       { 'data-list': 'true' },
       refreshControl,
@@ -105,7 +127,8 @@ vi.mock('@shopify/flash-list', () => ({
         : ListEmptyComponent,
       ListFooterComponent,
       createElement('button', { 'aria-label': 'end-reached', onClick: onEndReached }, 'end'),
-    ),
+    );
+  },
 }));
 
 vi.mock('../../../../src/theme/tokens', () => ({
@@ -218,8 +241,22 @@ vi.mock('../../../../src/components/SegmentedControl', () => ({
     ),
 }));
 vi.mock('../../../../src/components/playlist', () => ({
-  PlaylistListRow: ({ name, meta, gradeLabel }: { name: string; meta?: string; gradeLabel?: string | null }) =>
-    createElement('div', { 'data-playlist-row': name, 'data-grade': gradeLabel ?? '' }, meta),
+  PlaylistListRow: ({
+    name,
+    meta,
+    gradeLabel,
+    boardLabel,
+  }: {
+    name: string;
+    meta?: string;
+    gradeLabel?: string | null;
+    boardLabel?: string | null;
+  }) =>
+    createElement(
+      'div',
+      { 'data-playlist-row': name, 'data-grade': gradeLabel ?? '', 'data-board': boardLabel ?? '' },
+      meta,
+    ),
   PlaylistListRowSeparator: () => createElement('div', null),
 }));
 
@@ -232,6 +269,9 @@ function lastInput(): CommunityPlaylistsInput {
 }
 
 beforeEach(() => {
+  routeParams.value = {};
+  scopeState.width = 'layout';
+  scopeState.setWidth.mockClear();
   hook.playlists = [];
   hook.totalCount = 0;
   hook.isLoading = false;
@@ -268,6 +308,36 @@ describe('CommunityPlaylistsScreen filters', () => {
       maxClimbs: 150,
     });
     expect(hookCalls.options.at(-1)?.enabled).toBe(true);
+  });
+
+  it("opens on the shelf's own sort and Following from See all", () => {
+    routeParams.value = { sort: 'recent', creator: 'following' };
+    render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).toMatchObject({ sortBy: 'recent', followedOnly: true });
+  });
+
+  it("honours Discover's width and names other boards on the rows", () => {
+    scopeState.width = 'brand';
+    hook.playlists = [
+      { uuid: 'a', name: 'Here', climbCount: 1, creatorName: 'Jess', boardType: 'kilter', layoutId: 8 },
+      { uuid: 'b', name: 'Elsewhere', climbCount: 1, creatorName: 'Sam', boardType: 'kilter', layoutId: 1 },
+    ];
+    const { container, getByText } = render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).toMatchObject({ boardType: 'kilter' });
+    expect(lastInput()).not.toHaveProperty('layoutId');
+    expect(container.querySelector('[data-playlist-row="Here"]')?.getAttribute('data-board')).toBe('');
+    expect(container.querySelector('[data-playlist-row="Elsewhere"]')?.getAttribute('data-board')).toBe(
+      'Kilter Original',
+    );
+    fireEvent.click(getByText('scope:brand'));
+    expect(scopeState.setWidth).toHaveBeenCalledWith('all');
+  });
+
+  it('drops the board filter at every board', () => {
+    scopeState.width = 'all';
+    render(<CommunityPlaylistsScreen />);
+    expect(lastInput()).not.toHaveProperty('boardType');
+    expect(lastInput()).not.toHaveProperty('layoutId');
   });
 
   it('maps made-by, sort and size taps onto the server input', () => {
@@ -365,6 +435,19 @@ describe('CommunityPlaylistsScreen filters', () => {
 });
 
 describe('CommunityPlaylistsScreen states', () => {
+  it('redraws the rows when anything they read changes, the active board included', () => {
+    scopeState.width = 'brand';
+    hook.playlists = [
+      { uuid: 'a', name: 'Crimp city', climbCount: 12, creatorName: 'Jess', boardType: 'kilter', layoutId: 1 },
+    ];
+    const view = render(<CommunityPlaylistsScreen />);
+    expect(flashListProps.extraData).toMatchObject({ widened: true, activeBoard: { boardType: 'kilter' } });
+
+    viewer.boardType = 'tension';
+    view.rerender(<CommunityPlaylistsScreen />);
+    expect(flashListProps.extraData).toMatchObject({ widened: true, activeBoard: { boardType: 'tension' } });
+  });
+
   it('shows rows with the creator byline and the result count', () => {
     hook.playlists = [{ uuid: 'a', name: 'Crimp city', climbCount: 12, creatorName: 'Jess' }];
     hook.totalCount = 1;

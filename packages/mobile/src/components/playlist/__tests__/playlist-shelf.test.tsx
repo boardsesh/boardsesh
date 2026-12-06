@@ -37,10 +37,10 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   useWindowDimensions: () => ({ fontScale: list.fontScale, width: 390, height: 844 }),
 }));
-vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 4: 16 } }));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16 } }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    textStyles: { subheadline: { lineHeight: 20 }, caption1: { lineHeight: 16 } },
+    textStyles: { subheadline: { lineHeight: 20 }, footnote: { lineHeight: 18 }, caption1: { lineHeight: 16 } },
   }),
 }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: () => null }));
@@ -48,6 +48,8 @@ vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 import { PlaylistShelf, playlistShelfHeight } from '../PlaylistShelf';
 
 const keyExtractor = (item: { uuid: string }) => item.uuid;
+const LINE_HEIGHTS: Record<string, number> = { subheadline: 20, footnote: 18, caption1: 16 };
+const lineHeightOf = (variant: string) => LINE_HEIGHTS[variant] ?? 0;
 const renderItem = () => null;
 const nearEnd = {
   nativeEvent: {
@@ -75,6 +77,7 @@ describe('playlist shelf pagination', () => {
       keyExtractor,
       hasMore: true,
       onEndReached: loadMore,
+      cardSize: 'large' as const,
     };
     const view = render(<PlaylistShelf {...props} />);
     act(() => callbacks().onEndReached());
@@ -106,6 +109,7 @@ describe('playlist shelf pagination', () => {
       keyExtractor,
       hasMore: true,
       onEndReached: loadMore,
+      cardSize: 'large' as const,
     };
     const view = render(<PlaylistShelf {...props} />);
     act(() => {
@@ -135,6 +139,7 @@ describe('playlist shelf pagination', () => {
       keyExtractor,
       hasMore: true,
       onEndReached: loadMore,
+      cardSize: 'large' as const,
     };
     const view = render(<PlaylistShelf {...props} />);
     act(() => {
@@ -161,6 +166,7 @@ describe('playlist shelf pagination', () => {
       keyExtractor,
       hasMore: false,
       onEndReached: loadMore,
+      cardSize: 'large' as const,
     };
     const view = render(<PlaylistShelf {...props} />);
     act(() => {
@@ -186,6 +192,7 @@ describe('playlist shelf pagination', () => {
         keyExtractor={keyExtractor}
         hasMore
         onEndReached={loadMore}
+        cardSize="large"
       />,
     );
     act(() => {
@@ -209,6 +216,7 @@ describe('playlist shelf pagination', () => {
         extraData={extraData}
         hasMore
         onEndReached={vi.fn()}
+        cardSize="small"
       />,
     );
     expect(callbacks().data).toBe(items);
@@ -228,16 +236,22 @@ describe('playlist shelf pagination', () => {
         keyExtractor={keyExtractor}
         hasMore={false}
         onEndReached={vi.fn()}
+        cardSize="large"
       />,
     );
-    expect(callbacks().style.height).toBe(playlistShelfHeight(fontScale, 20, 16));
-    expect(callbacks().style.height).toBeGreaterThan(120);
+    expect(callbacks().style.height).toBe(playlistShelfHeight('large', fontScale, lineHeightOf));
+    expect(callbacks().style.height).toBeGreaterThan(160);
   });
-  it('reserves each card line on its own ramp, up to the shelf’s 1.5× stop', () => {
-    expect(playlistShelfHeight(1, 20, 16)).toBe(172);
-    // xxxLarge: the subheadline name at 21/15, the caption1 meta line at 18/12.
-    expect(playlistShelfHeight(1.353, 20, 16)).toBe(120 + 16 + Math.ceil(20 * (21 / 15) + 16 * (18 / 12)));
-    // AX3: both lines held at 1.5×.
-    expect(playlistShelfHeight(2.643, 20, 16)).toBe(120 + 16 + 36 * 1.5);
+  it('reserves the art, two title lines and the muted line, each on its own ramp, up to the 1.5× stop', () => {
+    // 160 art, 8 + 2 gaps, two 20pt subheadline lines and a 16pt caption1 line.
+    expect(playlistShelfHeight('large', 1, lineHeightOf)).toBe(160 + 10 + 56);
+    // The small card's title is footnote (18pt).
+    expect(playlistShelfHeight('small', 1, lineHeightOf)).toBe(104 + 10 + 52);
+    // xxxLarge: the subheadline title at 21/15, the caption1 muted line at 18/12.
+    expect(playlistShelfHeight('large', 1.353, lineHeightOf)).toBe(
+      160 + 10 + Math.ceil(2 * 20 * (21 / 15) + 16 * (18 / 12)),
+    );
+    // AX3: every line held at 1.5×.
+    expect(playlistShelfHeight('large', 2.643, lineHeightOf)).toBe(160 + 10 + 56 * 1.5);
   });
 });

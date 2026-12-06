@@ -216,3 +216,33 @@ describe('useUserPlaylists (shared) — library source (#8387)', () => {
     );
   });
 });
+
+describe('useUserPlaylists (shared) — saved playlists', () => {
+  it('asks for the saved source with the other-boards count, and owned lists stay as they were', async () => {
+    const executeGraphQL = vi.fn(async (_document: string, _variables: unknown) => ({
+      allUserPlaylists: { playlists: [makePlaylist('s1')], totalCount: 1, hasMore: false, otherBoardsCount: 4 },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const { result } = renderHook(
+      () => useUserPlaylists({ token: 't', source: 'SAVED', countOtherBoards: true, boardType: 'kilter', layoutId: 1 }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.otherBoardsCount).toBe(4));
+    const [document, variables] = vi.mocked(executeGraphQL).mock.calls[0];
+    expect(String(document)).toContain('otherBoardsCount');
+    expect(variables).toEqual({ input: { source: 'SAVED', boardType: 'kilter', layoutId: 1, page: 0, pageSize: 20 } });
+
+    const owned = vi.fn(async () => ({
+      allUserPlaylists: { playlists: [], totalCount: 0, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper: ownedWrapper } = buildWrapper(owned);
+    const { result: ownedResult } = renderHook(() => useUserPlaylists({ token: 't', boardType: 'kilter' }), {
+      wrapper: ownedWrapper,
+    });
+    await waitFor(() => expect(ownedResult.current.isLoading).toBe(false));
+    const [ownedDocument, ownedVariables] = vi.mocked(owned).mock.calls[0];
+    expect(String(ownedDocument)).not.toContain('otherBoardsCount');
+    expect(ownedVariables).toEqual({ input: { boardType: 'kilter', layoutId: undefined, page: 0, pageSize: 20 } });
+    expect(ownedResult.current.otherBoardsCount).toBeNull();
+  });
+});

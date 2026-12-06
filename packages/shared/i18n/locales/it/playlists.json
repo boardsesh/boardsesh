@@ -29,9 +29,44 @@
       "cta": "Accedi"
     },
     "sections": {
-      "pinned": "Fissate",
-      "forYou": "Per te",
-      "community": "Playlist della community"
+      "madeByBoardsesh": "Create da Boardsesh",
+      "community": "Playlist della community",
+      "following": "Da chi segui",
+      "popularOn": "Popolari su {{board}}",
+      "popularEverywhere": "Popolari su tutti i pannelli",
+      "newOn": "Nuove su {{board}}",
+      "newEverywhere": "Nuove su tutti i pannelli",
+      "moreFromBoardsesh": "Altro da Boardsesh",
+      "moreFromBoardseshFor": "Altro da Boardsesh per {{board}}",
+      "moreFromBoardseshEverywhere": "Altro da Boardsesh per tutti i pannelli",
+      "settersOn": "Tracciatori su {{board}}"
+    },
+    "scope": {
+      "allBoards": "Tutti i pannelli",
+      "allBrand": "Tutto {{brand}}"
+    },
+    "savedOtherBoards_one": "Altre {{count, number}} salvate su un altro pannello",
+    "savedOtherBoards_other": "Altre {{count, number}} salvate su altri pannelli",
+    "customizeDiscover": "Personalizza Scopri",
+    "ladder": {
+      "noneHere": "Ancora nessuna playlist pubblica qui.",
+      "countHere_one": "Per ora qui c'è {{count, number}} playlist pubblica.",
+      "countHere_other": "Per ora qui ci sono {{count, number}} playlist pubbliche.",
+      "privateTitle_one": "Hai {{count, number}} playlist privata qui",
+      "privateTitle_other": "Hai {{count, number}} playlist private qui",
+      "privateBody": "Condividine una e la vedrà anche la tua crew.",
+      "makePublic": "Rendi pubblica",
+      "widenTitle": "Allarga la ricerca",
+      "otherSetsTitle": "Altri set {{brand}}",
+      "otherLayoutsTitle": "Altri layout {{brand}}",
+      "otherLayouts": "Su {{layouts}}",
+      "otherLayoutsMore_one": "Su {{layouts}} e {{count, number}} altro",
+      "otherLayoutsMore_other": "Su {{layouts}} e altri {{count, number}}",
+      "layoutPair": "{{first}} e {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
+      "otherLayoutsAny": "Playlist su tutto {{brand}}",
+      "allBoardsTitle": "Tutti i pannelli",
+      "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Gradi {{band}}",
@@ -163,6 +198,15 @@
       "loadTitle": "Impossibile caricare la libreria",
       "loadDescription": "Si è verificato un errore nel caricamento della tua libreria. Riprova.",
       "tryAgain": "Riprova"
+    },
+    "hero": {
+      "playFailed": "Impossibile avviare questa playlist. Riprova."
+    },
+    "quickGrid": {
+      "seeAll": "Tutte le tue playlist"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Scelte per te"
     }
   },
   "detail": {

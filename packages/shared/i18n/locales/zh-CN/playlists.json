@@ -29,9 +29,44 @@
       "cta": "登录"
     },
     "sections": {
-      "pinned": "已固定",
-      "forYou": "为你推荐",
-      "community": "社区线路集"
+      "madeByBoardsesh": "Boardsesh 出品",
+      "community": "社区线路集",
+      "following": "来自你关注的岩友",
+      "popularOn": "{{board}} 热门",
+      "popularEverywhere": "所有训练板热门",
+      "newOn": "{{board}} 最新",
+      "newEverywhere": "所有训练板最新",
+      "moreFromBoardsesh": "更多 Boardsesh 出品",
+      "moreFromBoardseshFor": "更多 Boardsesh 为 {{board}} 出品",
+      "moreFromBoardseshEverywhere": "更多 Boardsesh 为所有训练板出品",
+      "settersOn": "{{board}} 的定线员"
+    },
+    "scope": {
+      "allBoards": "所有训练板",
+      "allBrand": "全部 {{brand}}"
+    },
+    "savedOtherBoards_one": "其他训练板上还保存了 {{count, number}} 个",
+    "savedOtherBoards_other": "其他训练板上还保存了 {{count, number}} 个",
+    "customizeDiscover": "自定义发现",
+    "ladder": {
+      "noneHere": "这里还没有公开线路集。",
+      "countHere_one": "目前这里有 {{count, number}} 个公开线路集。",
+      "countHere_other": "目前这里有 {{count, number}} 个公开线路集。",
+      "privateTitle_one": "你在这里有 {{count, number}} 个私密线路集",
+      "privateTitle_other": "你在这里有 {{count, number}} 个私密线路集",
+      "privateBody": "公开一个，伙伴们就能看到。",
+      "makePublic": "设为公开",
+      "widenTitle": "扩大范围",
+      "otherSetsTitle": "其他 {{brand}} 版本",
+      "otherLayoutsTitle": "其他 {{brand}} 布局",
+      "otherLayouts": "在 {{layouts}}",
+      "otherLayoutsMore_one": "在 {{layouts}} 等另外 {{count, number}} 个",
+      "otherLayoutsMore_other": "在 {{layouts}} 等另外 {{count, number}} 个",
+      "layoutPair": "{{first}}和{{second}}",
+      "layoutSeries": "{{first}}、{{second}}",
+      "otherLayoutsAny": "所有 {{brand}} 的线路集",
+      "allBoardsTitle": "所有训练板",
+      "allBoardsSubtitle": "所有训练板的公开线路集"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "难度 {{band}}",
@@ -163,6 +198,15 @@
       "loadTitle": "无法加载线路库",
       "loadDescription": "加载线路库时出错，请重试。",
       "tryAgain": "重试"
+    },
+    "hero": {
+      "playFailed": "无法开始这个线路集，请重试。"
+    },
+    "quickGrid": {
+      "seeAll": "你的全部线路集"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "为你挑选"
     }
   },
   "detail": {
