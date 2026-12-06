@@ -3511,6 +3511,13 @@ export type DiscoverablePlaylist = {
   creatorName: Scalars['String']['output'];
   /** Description */
   description?: Maybe<Scalars['String']['output']>;
+  /** The board angle a Boardsesh mix was picked for. Null for a playlist a climber made. */
+  generatedAngle?: Maybe<Scalars['Int']['output']>;
+  /**
+   * Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
+   * (more may come). Null for a playlist a climber made.
+   */
+  generatedKind?: Maybe<Scalars['String']['output']>;
   /** Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet. */
   gradeSummary?: Maybe<PlaylistGradeSummary>;
   /** Display icon */
@@ -9800,8 +9807,11 @@ export type Query = {
   /** City/town suggestions; query must contain 3–80 characters. At most five results. */
   searchPlaces: Array<PlaceSuggestion>;
   /**
-   * Search public playlists globally by name. Filter with boardType/layoutId,
-   * or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
+   * Search public playlists globally by name. Filter with boardType/layoutId and
+   * generatedRecommendation. Order: how well the name matches (the whole name,
+   * then its start, then the start of a word, then anywhere), then playlists
+   * climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+   * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
   /** Search for users by name or email. */
@@ -11985,6 +11995,11 @@ export type SearchGymsInput = {
 export type SearchPlaylistsInput = {
   /** Optional board type filter */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+   * for both. totalCount counts the same rows.
+   */
+  generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Optional layout filter, with boardType. Same layout rule as discoverPlaylists. */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Max results to return */
@@ -18813,6 +18828,8 @@ export type DiscoverablePlaylistResolvers<
   creatorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   creatorName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  generatedAngle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  generatedKind?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   gradeSummary?: Resolver<Maybe<ResolversTypes['PlaylistGradeSummary']>, ParentType, ContextType>;
   icon?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;

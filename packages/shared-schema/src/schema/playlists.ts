@@ -559,6 +559,13 @@ export const playlistsTypeDefs = /* GraphQL */ `
     layoutName: String
     "Whether this is a system-generated recommendation playlist"
     isGeneratedRecommendation: Boolean!
+    """
+    Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
+    (more may come). Null for a playlist a climber made.
+    """
+    generatedKind: String
+    "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
+    generatedAngle: Int
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
     gradeSummary: PlaylistGradeSummary
   }
@@ -660,6 +667,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     preferBoardType: String
     "With preferBoardType: rank this layout above the rest of the board type"
     preferLayoutId: Int
+    """
+    true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+    for both. totalCount counts the same rows.
+    """
+    generatedRecommendation: Boolean
     "Max results to return"
     limit: Int
     "Offset for pagination"

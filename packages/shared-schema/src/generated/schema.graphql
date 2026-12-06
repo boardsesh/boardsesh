@@ -3347,6 +3347,13 @@ type DiscoverablePlaylist {
   layoutName: String
   "Whether this is a system-generated recommendation playlist"
   isGeneratedRecommendation: Boolean!
+  """
+  Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
+  (more may come). Null for a playlist a climber made.
+  """
+  generatedKind: String
+  "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
+  generatedAngle: Int
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
   gradeSummary: PlaylistGradeSummary
 }
@@ -3448,6 +3455,11 @@ input SearchPlaylistsInput {
   preferBoardType: String
   "With preferBoardType: rank this layout above the rest of the board type"
   preferLayoutId: Int
+  """
+  true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+  for both. totalCount counts the same rows.
+  """
+  generatedRecommendation: Boolean
   "Max results to return"
   limit: Int
   "Offset for pagination"
@@ -9739,8 +9751,11 @@ type Query {
   playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
 
   """
-  Search public playlists globally by name. Filter with boardType/layoutId,
-  or rank with preferBoardType/preferLayoutId. creators lists matching climbers.
+  Search public playlists globally by name. Filter with boardType/layoutId and
+  generatedRecommendation. Order: how well the name matches (the whole name,
+  then its start, then the start of a word, then anywhere), then playlists
+  climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+  preferBoardType, then most saved. creators lists matching climbers.
   """
   searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 

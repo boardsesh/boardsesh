@@ -71,6 +71,16 @@ There is no index on `p10_difficulty` / `p90_difficulty`. The query is driven fr
 
 With a `layoutId`, `discoverPlaylists` and `playlistCreators` keep a public playlist when `playlists.layout_id` is that layout, or when `playlists.layout_id` is NULL and its `playlist_layout_summaries.layout_id` is that layout (`playlistOnLayoutCondition`, LEFT JOINed on the primary key). Without a `layoutId` nothing changes. `searchPlaylists` applies the same rule to its `layoutId` filter and its `preferLayoutId` ranking. The owner's own lists keep the NULL-means-every-layout rule. The gym grade comparison's collection picker (`gymGradeCollectionOptions`) still uses it too.
 
+`searchPlaylists` orders its matches by, first key first:
+
+1. How well the name matches, ignoring case: the whole name, then the start of the name, then the start of a later word (after any character that is not a letter or digit, so "Morning crimps" and "TB2/Crimps" both start a word with "crimp"), then anywhere.
+2. A list a climber made before a Boardsesh mix (`generated_recommendation IS NULL` first).
+3. `preferLayoutId` (by the layout rule above), then the rest of `preferBoardType`, then every other board.
+4. Saves: the "Saved by N" number the card shows (`playlistSaveCountSql`), the same one Discover's popular sort reads.
+5. Climb count, then newest, then id, so pages never shuffle.
+
+Its `generatedRecommendation` input keeps only Boardsesh mixes (`true`) or only climbers' lists (`false`), and `totalCount` counts the same rows; left out or null it keeps both, which is what older apps send. The search screen asks twice: climbers' lists for the results, and mixes with a small `limit` for the "Boardsesh mixes · N lists" row. Every `DiscoverablePlaylist` carries `generatedKind` and `generatedAngle`, read from the key on the row (`board:layout:size:angle:kind`, `parseGeneratedRecommendationKey`), so they cost no query; both are null for a climber's list. The match test is still `LOWER(name) LIKE '%query%'` with no index: the ranking only orders rows that filter already found. On the DR standby with `jit = off` (as production runs), signed in, the ranked query took 73 to 132 ms for "a", "moon" and "crimp", within a few milliseconds of the unranked one. A save count LEFT JOINed as a pre-aggregated table instead of the correlated subquery flipped the grade-summary join to a nested loop and tripled "crimp", so the correlated form stays.
+
 `discoverPlaylists` takes three more inputs:
 
 - `minGrade` keeps a playlist whose `p10_difficulty >= minGrade`.

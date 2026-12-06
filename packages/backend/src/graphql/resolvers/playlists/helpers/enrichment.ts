@@ -1,4 +1,8 @@
-import { playlistVisibilityCondition, unavailableQuantumClimbCondition } from '@boardsesh/db/queries';
+import {
+  parseGeneratedRecommendationKey,
+  playlistVisibilityCondition,
+  unavailableQuantumClimbCondition,
+} from '@boardsesh/db/queries';
 import { eq, and, inArray, not, sql } from 'drizzle-orm';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -120,6 +124,8 @@ export function formatGradeSummary(
 
 /** Transform a public playlist DB row into the GraphQL response shape. */
 export function formatPublicPlaylist(p: PublicPlaylistRow) {
+  // Read from the key already on the row: no query. Null for a climber's list.
+  const generatedKey = parseGeneratedRecommendationKey(p.generatedRecommendation);
   return {
     id: p.id.toString(),
     uuid: p.uuid,
@@ -135,6 +141,8 @@ export function formatPublicPlaylist(p: PublicPlaylistRow) {
     creatorId: p.creatorId,
     creatorName: p.creatorName,
     isGeneratedRecommendation: p.generatedRecommendation !== null,
+    generatedKind: generatedKey?.kind ?? null,
+    generatedAngle: generatedKey?.angle ?? null,
     gradeSummary: formatGradeSummary(p),
   };
 }
