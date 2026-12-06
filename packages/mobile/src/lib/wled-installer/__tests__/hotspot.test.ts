@@ -54,6 +54,8 @@ const release: FirmwareRelease = {
 };
 const config = { hw: { led: { count: 1000, pin: 16 } }, nw: { ssid: '' } };
 const presets = { '1': { name: 'Climb', fx: 0 } };
+const isRestore = (changes: Record<string, unknown>) =>
+  JSON.stringify(changes) === JSON.stringify({ ota: { 'same-subnet': true } });
 
 /**
  * A controller that answers only while the phone is on its hotspot, and an
@@ -243,6 +245,21 @@ describe('WLED install over the controller hotspot', () => {
     expect(events.at(-1)).toBe('release');
   });
 
+  it('accepts restored protection after a refused upload when presets are unavailable', async () => {
+    const { installer, io, state } = setup();
+    await installer.inspect(true);
+    const readJson = vi.mocked(io.readJson).getMockImplementation()!;
+    vi.mocked(io.readJson).mockImplementation(async (url, signal) => {
+      if (url.endsWith('/presets.json')) throw new WledInstallerError('unavailable');
+      return readJson(url, signal);
+    });
+    vi.mocked(io.upload).mockRejectedValue(new WledInstallerError('locked'));
+    await installer.install(true, false, true);
+    expect(state.config).toMatchObject({ ota: { 'same-subnet': true } });
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'blocked', error: 'locked' });
+    expect(state.journal).toBeNull();
+  });
+
   it("switches WLED 16's same-network update check off for the upload and back on after verifying", async () => {
     const { installer, events, state } = setup();
     await installer.inspect(true);
@@ -253,6 +270,78 @@ describe('WLED install over the controller hotspot', () => {
     expect(off).toBeGreaterThan(-1);
     expect(off).toBeLessThan(events.indexOf('upload'));
     expect(on).toBeGreaterThan(events.indexOf('read /cfg.json', events.indexOf('upload')));
+    expect(state.config).toMatchObject({ ota: { 'same-subnet': true } });
+    expect(state.journal).toBeNull();
+  });
+
+  it('never reports done before the same-network check reads back on, and keeps the record until it does', async () => {
+    const { installer, io, state } = setup();
+    const merge = vi.mocked(io.writeConfig).getMockImplementation()!;
+    // WLED answers but does not take the setting back.
+    vi.mocked(io.writeConfig).mockImplementation(async (url, changes, signal) =>
+      isRestore(changes) ? undefined : merge(url, changes, signal),
+    );
+    await installer.inspect(true);
+    await installer.install(true, false, true);
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'interrupted', error: 'protection' });
+    expect(state.journal).not.toBeNull();
+    expect(state.config).toMatchObject({ ota: { 'same-subnet': false } });
+    // The owner ticks it in WLED; the next check passes on the read-back and finishes.
+    state.config = mergeSettings(state.config, { ota: { 'same-subnet': true } });
+    await installer.verify();
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'complete' });
+    expect(state.journal).toBeNull();
+  });
+
+  it('keeps the record when the protection cannot be restored after a refused upload', async () => {
+    const { installer, io, state } = setup();
+    const merge = vi.mocked(io.writeConfig).getMockImplementation()!;
+    vi.mocked(io.writeConfig).mockImplementation(async (url, changes, signal) => {
+      if (isRestore(changes)) throw new WledInstallerError('unavailable');
+      return merge(url, changes, signal);
+    });
+    vi.mocked(io.upload).mockRejectedValue(new WledInstallerError('locked'));
+    await installer.inspect(true);
+    await installer.install(true, false, true);
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'interrupted', error: 'protection' });
+    expect(state.journal).not.toBeNull();
+  });
+
+  it('checks a pending install over the hotspot without internet, before any download', async () => {
+    const { installer, io, events, state } = setup();
+    vi.mocked(io.download).mockRejectedValue(new WledInstallerError('unavailable'));
+    const answer = vi.mocked(io.readJson).getMockImplementation()!;
+    vi.mocked(io.readJson).mockImplementation(async (url, signal) => {
+      if (url === WLED_RELEASE_MANIFEST_URL) throw new WledInstallerError('unavailable');
+      return answer(url, signal);
+    });
+    state.journal = {
+      url: WLED_HOTSPOT_URL,
+      before: {
+        controllerId: 'wled-001122aabbcc',
+        name: 'Gym LEDs',
+        version: '16.0.1',
+        architecture: 'esp32',
+        flashBytes: 4_194_304,
+        brand: 'WLED',
+        product: 'FOSS',
+        ledCount: 1000,
+        capabilities: null,
+      },
+      backup: { config, presets, uri: 'file:///backup.json' },
+      release,
+      changes: { ota: { 'same-subnet': false } },
+      restoreSameSubnet: true,
+    };
+    state.config = { ...config, ota: { 'same-subnet': false } };
+    await installer.inspect(true);
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'interrupted' });
+    expect(events).not.toContain('manifest');
+    expect(io.download).not.toHaveBeenCalled();
+    // The upload never took: the original firmware answers, keeps its settings and gets its protection back.
+    await installer.verify();
+    expect(installer.getSnapshot()).toMatchObject({ stage: 'ready', needsDownload: true });
+    expect(installer.getSnapshot().release).toBeUndefined();
     expect(state.config).toMatchObject({ ota: { 'same-subnet': true } });
     expect(state.journal).toBeNull();
   });
@@ -378,7 +467,13 @@ function linkDeps(overrides: Partial<HotspotLinkDeps> = {}) {
   };
   return {
     wifi,
-    deps: { wifi, wait: vi.fn(async () => undefined), isForeground: () => true, ...overrides } as HotspotLinkDeps,
+    deps: {
+      wifi,
+      wait: vi.fn(async () => undefined),
+      isForeground: () => true,
+      permission: vi.fn(async () => true),
+      ...overrides,
+    } as HotspotLinkDeps,
   };
 }
 const credentials = { ssid: 'WLED-AP', passphrase: 'wled1234' };
@@ -403,6 +498,18 @@ describe('controller hotspot link', () => {
     await expect(createHotspotLink(credentials, deps).join(new AbortController().signal)).rejects.toMatchObject({
       code: installerError,
     });
+  });
+
+  it('asks for the Wi-Fi permission first, and never joins without it', async () => {
+    const { wifi, deps } = linkDeps({ permission: vi.fn(async () => false) });
+    const link = createHotspotLink(credentials, deps);
+    await expect(link.join(new AbortController().signal)).rejects.toMatchObject({ code: 'hotspotPermission' });
+    expect(deps.permission).toHaveBeenCalledOnce();
+    expect(wifi.join).not.toHaveBeenCalled();
+    // Asking again on a rejoin would not change the owner's answer.
+    vi.mocked(wifi.isJoined).mockReturnValue(false);
+    await expect(link.ensure(new AbortController().signal)).rejects.toMatchObject({ code: 'hotspotPermission' });
+    expect(deps.permission).toHaveBeenCalledTimes(2);
   });
 
   it('withdraws the OS request when cancelled mid-join', async () => {

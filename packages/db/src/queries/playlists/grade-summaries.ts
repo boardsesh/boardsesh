@@ -2,15 +2,19 @@ import { and, asc, eq, gt, inArray, isNotNull, notInArray, sql, type SQL } from 
 import { alias, type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   boardClimbAliases,
+  boardClimbs,
   boardClimbStats,
   playlistClimbs,
   playlistGradeSummaries,
+  playlistLayoutSummaries,
   playlists,
 } from '../../schema/index';
 
 /**
  * Keeps `playlist_grade_summaries` in step with each playlist's climbs and
- * their grades. Three callers:
+ * their grades, and `playlist_layout_summaries` with the layout most of them
+ * are on (#8387). Both tables are written in one transaction under the same
+ * per-playlist lock, so every caller below keeps both fresh. Three callers:
  *
  *  - The playlist mutations, with the one playlist whose climbs just changed.
  *  - The backend's daily `playlist-grade-summary-refresh` job, with every
@@ -46,6 +50,10 @@ export type PlaylistGradeSummaryWriteResult = {
   written: number;
   /** Summaries removed because their playlist has no graded climb left. */
   deleted: number;
+  /** Layout summaries inserted or updated because a value moved. */
+  layoutWritten: number;
+  /** Layout summaries removed because no layout holds a majority of the playlist's climbs any more. */
+  layoutDeleted: number;
 };
 
 export type PlaylistGradeSummaryRefreshResult = PlaylistGradeSummaryWriteResult & {
@@ -158,6 +166,144 @@ async function computeSummaries(db: PlaylistGradeSummaryDb, playlistScope: SQL):
     .groupBy(perClimb.playlistId, perClimb.boardType);
 }
 
+export type ComputedLayoutSummary = {
+  playlistId: bigint;
+  boardType: string;
+  layoutId: number;
+  layoutClimbCount: number;
+  catalogClimbCount: number;
+};
+
+export type PlaylistLayoutClimbCount = {
+  playlistId: bigint;
+  boardType: string;
+  layoutId: number;
+  climbCount: number;
+};
+
+/**
+ * One summary per playlist whose climbs are mostly on one layout: the layout
+ * holding MORE than half of its catalog climbs. A circuit split evenly, or
+ * spread over three layouts with none past half, gets none, so Discover shows
+ * it on no single layout rather than on one it mostly does not fit.
+ */
+export function pickMajorityLayouts(counts: readonly PlaylistLayoutClimbCount[]): ComputedLayoutSummary[] {
+  const byPlaylist = new Map<bigint, PlaylistLayoutClimbCount[]>();
+  for (const count of counts) {
+    const layouts = byPlaylist.get(count.playlistId);
+    if (layouts) layouts.push(count);
+    else byPlaylist.set(count.playlistId, [count]);
+  }
+  const summaries: ComputedLayoutSummary[] = [];
+  for (const [playlistId, layouts] of byPlaylist) {
+    const catalogClimbCount = layouts.reduce((total, layout) => total + layout.climbCount, 0);
+    const largest = layouts.reduce((best, layout) =>
+      layout.climbCount > best.climbCount || (layout.climbCount === best.climbCount && layout.layoutId < best.layoutId)
+        ? layout
+        : best,
+    );
+    if (largest.climbCount * 2 <= catalogClimbCount) continue;
+    summaries.push({
+      playlistId,
+      boardType: largest.boardType,
+      layoutId: largest.layoutId,
+      layoutClimbCount: largest.climbCount,
+      catalogClimbCount,
+    });
+  }
+  return summaries;
+}
+
+/**
+ * Every layout summary the playlists `playlistScope` selects should have. A
+ * playlist row saved under an alias uuid counts on its canonical climb's
+ * layout; a climb missing from the catalog (a deleted or never-synced uuid)
+ * is not counted on any layout.
+ */
+async function computeLayoutSummaries(
+  db: PlaylistGradeSummaryDb,
+  playlistScope: SQL,
+): Promise<ComputedLayoutSummary[]> {
+  const counts = await db
+    .select({
+      playlistId: playlistClimbs.playlistId,
+      boardType: playlists.boardType,
+      layoutId: boardClimbs.layoutId,
+      climbCount: sql<number>`count(*)::int`,
+    })
+    .from(playlistClimbs)
+    .innerJoin(playlists, eq(playlists.id, playlistClimbs.playlistId))
+    .leftJoin(
+      boardClimbAliases,
+      and(
+        eq(boardClimbAliases.boardType, playlists.boardType),
+        eq(boardClimbAliases.aliasUuid, playlistClimbs.climbUuid),
+      ),
+    )
+    .innerJoin(
+      boardClimbs,
+      and(eq(boardClimbs.uuid, canonicalClimbUuid), eq(boardClimbs.boardType, playlists.boardType)),
+    )
+    .where(playlistScope)
+    .groupBy(playlistClimbs.playlistId, playlists.boardType, boardClimbs.layoutId);
+  return pickMajorityLayouts(counts);
+}
+
+/**
+ * Upsert the layout summaries whose values moved and delete the ones of
+ * playlists in `ids` that no longer have a majority layout. Runs inside
+ * `writeSummaries`' transaction, under its locks.
+ */
+async function writeLayoutSummaries(
+  tx: PlaylistGradeSummaryDb,
+  ids: readonly bigint[],
+  computed: readonly ComputedLayoutSummary[],
+): Promise<{ layoutWritten: number; layoutDeleted: number }> {
+  let layoutWritten = 0;
+  if (computed.length > 0) {
+    const rows = await tx
+      .insert(playlistLayoutSummaries)
+      .values([...computed])
+      .onConflictDoUpdate({
+        target: playlistLayoutSummaries.playlistId,
+        set: {
+          boardType: sql`excluded.board_type`,
+          layoutId: sql`excluded.layout_id`,
+          layoutClimbCount: sql`excluded.layout_climb_count`,
+          catalogClimbCount: sql`excluded.catalog_climb_count`,
+          updatedAt: sql`now()`,
+        },
+        // No dead tuple and no updated_at bump for a summary that did not move.
+        setWhere: sql`(
+          ${playlistLayoutSummaries.boardType}, ${playlistLayoutSummaries.layoutId},
+          ${playlistLayoutSummaries.layoutClimbCount}, ${playlistLayoutSummaries.catalogClimbCount}
+        ) IS DISTINCT FROM (
+          excluded.board_type, excluded.layout_id,
+          excluded.layout_climb_count, excluded.catalog_climb_count
+        )`,
+      })
+      .returning({ playlistId: playlistLayoutSummaries.playlistId });
+    layoutWritten = rows.length;
+  }
+
+  const stale = await tx
+    .delete(playlistLayoutSummaries)
+    .where(
+      and(
+        inArray(playlistLayoutSummaries.playlistId, [...ids]),
+        computed.length > 0
+          ? notInArray(
+              playlistLayoutSummaries.playlistId,
+              computed.map((summary) => summary.playlistId),
+            )
+          : undefined,
+      ),
+    )
+    .returning({ playlistId: playlistLayoutSummaries.playlistId });
+
+  return { layoutWritten, layoutDeleted: stale.length };
+}
+
 /**
  * Namespace of the per-playlist write lock (ASCII "PGSL"). The two-int
  * `pg_advisory_xact_lock` overload keys on (namespace, playlist), so this
@@ -192,7 +338,8 @@ export type PlaylistGradeSummaryWriteOptions = {
  * Recompute these playlists' summaries in one transaction that holds each
  * playlist's write lock from before the read to after the write: lock, read
  * the climbs, upsert the rows whose values moved, delete the rows of
- * playlists left with no graded climb.
+ * playlists left with no graded climb. The layout summaries ride in the same
+ * transaction and follow the same rules.
  *
  * Every writer of the table goes through here (the mutations, the daily job
  * and the nightly cohort-playlist rewrite), so two recomputes of one playlist never interleave. The later one
@@ -206,11 +353,12 @@ async function writeSummaries(
   playlistIds: readonly bigint[],
   options: PlaylistGradeSummaryWriteOptions,
 ): Promise<PlaylistGradeSummaryWriteResult> {
-  if (playlistIds.length === 0) return { written: 0, deleted: 0 };
+  if (playlistIds.length === 0) return { written: 0, deleted: 0, layoutWritten: 0, layoutDeleted: 0 };
   const ids = [...playlistIds];
   return db.transaction(async (tx) => {
     await lockPlaylists(tx, ids);
     const computed = await computeSummaries(tx, inArray(playlists.id, ids));
+    const computedLayouts = await computeLayoutSummaries(tx, inArray(playlists.id, ids));
     await options.onComputed?.();
 
     let written = 0;
@@ -262,7 +410,8 @@ async function writeSummaries(
       )
       .returning({ playlistId: playlistGradeSummaries.playlistId });
 
-    return { written, deleted: stale.length };
+    const layouts = await writeLayoutSummaries(tx, ids, computedLayouts);
+    return { written, deleted: stale.length, ...layouts };
   });
 }
 
@@ -355,6 +504,8 @@ export async function refreshAllPlaylistGradeSummaries(
   const result: PlaylistGradeSummaryRefreshResult = {
     written: 0,
     deleted: 0,
+    layoutWritten: 0,
+    layoutDeleted: 0,
     chunks: 0,
     completed: false,
   };
@@ -369,6 +520,8 @@ export async function refreshAllPlaylistGradeSummaries(
     const chunk = await writeSummariesRetryingDeletedPlaylist(db, ids, options);
     result.written += chunk.written;
     result.deleted += chunk.deleted;
+    result.layoutWritten += chunk.layoutWritten;
+    result.layoutDeleted += chunk.layoutDeleted;
     result.chunks += 1;
     if (ids.length < chunkPlaylists) {
       result.completed = true;

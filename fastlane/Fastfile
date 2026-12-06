@@ -371,8 +371,8 @@ platform :ios do
         locales: EXPECTED_DELIVER_LOCALES, cpp_locales: manifest.fetch("locales").values.flatten, display_types: manifest.fetch("devices").values.uniq
       ).run
     end
-    # MANUAL unless asked: only the automatic merge-back submission
-    # (mobile-store-submit.yml) passes release_type:AFTER_APPROVAL.
+    # MANUAL unless explicitly selected. Review checks the existing policy;
+    # only the combined submission workflow changes release timing separately.
     result = BoardseshStoreReview::Runner.new(
       client: client, audit: audit, manifest: manifest, metadata_root: APPLE_METADATA_DIR, selected: selected,
       cpp_review_context_version_id: ENV["CPP_REVIEW_CONTEXT_VERSION_ID"], release_type: (options[:release_type] || "MANUAL").to_s

@@ -8,6 +8,7 @@ import {
   type InstallerError,
   type InstallerIO,
 } from './engine';
+import { ensureHotspotPermission } from './hotspot-permission';
 
 /** A stock WLED controller with no Wi-Fi saved opens this hotspot. */
 export const WLED_HOTSPOT_SSID = 'WLED-AP';
@@ -25,6 +26,8 @@ export type HotspotLinkDeps = {
   wifi: WifiJoinApi;
   wait(this: void, milliseconds: number, signal: AbortSignal): Promise<void>;
   isForeground(this: void): boolean;
+  /** Asks for the OS permission joining needs (Android's Wi-Fi discovery); false when refused. */
+  permission(this: void): Promise<boolean>;
 };
 export type HotspotLink = ControllerLink & {
   /** True while the OS join prompt may be on screen. Android reports that as backgrounding. */
@@ -51,11 +54,27 @@ const JOIN_ERRORS: Record<WifiJoinErrorCode, InstallerError> = {
   failed: 'hotspotNotFound',
 };
 /** Rejoining again would not change these answers. */
-const FINAL_JOIN_ERRORS: InstallerError[] = ['hotspotDenied', 'hotspotPassword', 'hotspotUnsupported', 'cancelled'];
+const FINAL_JOIN_ERRORS: InstallerError[] = [
+  'hotspotDenied',
+  'hotspotPassword',
+  'hotspotUnsupported',
+  'hotspotPermission',
+  'cancelled',
+];
 
 export function createHotspotLink(credentials: HotspotCredentials, deps: HotspotLinkDeps): HotspotLink {
   let joining = false;
   async function joinOnce(timeoutMs: number, signal: AbortSignal) {
+    if (signal.aborted) throw new WledInstallerError('cancelled');
+    // The permission prompt is an OS dialog too, so it counts as joining for backgrounding.
+    joining = true;
+    let allowed: boolean;
+    try {
+      allowed = await deps.permission();
+    } finally {
+      joining = false;
+    }
+    if (!allowed) throw new WledInstallerError('hotspotPermission');
     if (signal.aborted) throw new WledInstallerError('cancelled');
     joining = true;
     // Cancelling withdraws the OS request, which settles the pending join.
@@ -150,5 +169,6 @@ export function createNativeHotspotLink(credentials: HotspotCredentials, io: Ins
     wifi: wifiJoin,
     wait: io.wait,
     isForeground: () => AppState.currentState === 'active',
+    permission: ensureHotspotPermission,
   });
 }
