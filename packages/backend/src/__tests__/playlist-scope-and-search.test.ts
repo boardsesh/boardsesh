@@ -567,6 +567,21 @@ describe('searchPlaylists ranking and Boardsesh mixes', () => {
     expect((await search({ query: '[a-z]*' })).playlists).toEqual([]);
   });
 
+  it('reads LIKE wildcards and a backslash in the query literally', async () => {
+    await seedPlaylist({ uuid: 'rank-percent', owner: SAM, name: '100% sends' });
+    await seedPlaylist({ uuid: 'rank-percent-lead', owner: SAM, name: '% club' });
+    await seedPlaylist({ uuid: 'rank-underscore', owner: SAM, name: 'tb2_spray' });
+    await seedPlaylist({ uuid: 'rank-backslash', owner: SAM, name: 'left\\right' });
+    await seedPlaylist({ uuid: 'rank-plain', owner: SAM, name: 'Plain project list' });
+
+    // "%" alone must not match every name; the name that starts with it ranks first.
+    const percent = await search({ query: '%' });
+    expect(percent.playlists.map((row) => row.uuid)).toEqual(['rank-percent-lead', 'rank-percent']);
+    expect(percent.totalCount).toBe(2);
+    expect((await search({ query: '_' })).playlists.map((row) => row.uuid)).toEqual(['rank-underscore']);
+    expect((await search({ query: '\\' })).playlists.map((row) => row.uuid)).toEqual(['rank-backslash']);
+  });
+
   async function seedMixes() {
     await seedPlaylist({
       uuid: 'mix-favorites',
