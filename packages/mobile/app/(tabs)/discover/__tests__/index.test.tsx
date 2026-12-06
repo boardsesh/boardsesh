@@ -1100,6 +1100,13 @@ describe('DiscoverLibrary card muted line', () => {
     expect(container.querySelector('[data-card="ungraded"]')?.getAttribute('data-muted')).toBe('Sam');
   });
 
+  it('hides the community See all while the shelf is still loading', () => {
+    popularHook.isLoading = true;
+    const { container, queryByLabelText } = renderHub();
+    expect(container.querySelector('[data-scroll-section="library.sections.popularOn"]')).not.toBeNull();
+    expect(queryByLabelText('library.sections.popularOn library.allPlaylists.seeAll')).toBeNull();
+  });
+
   it('names the board instead of the creator once widened, the climber’s own layout included', () => {
     scopeState.width = 'brand';
     popularHook.playlists = [community('original'), community('homewall', { layoutId: 8 })];
@@ -1430,6 +1437,13 @@ describe('DiscoverLibrary Material create FAB', () => {
     expect(readFabBottom(container)).toBe(48 + 54 + 16);
   });
 
+  it('drops to 16dp when nothing is docked', () => {
+    chromeState.variant = 'material';
+    chromeState.metrics = { scrollBottomPadding: 0, fixedFooterBottom: 0, floatingControlBottom: 24 + 80 };
+    const { container } = renderHub();
+    expect(readFabBottom(container)).toBe(16);
+  });
+
   it('does not render on Liquid Glass, where create lives in the top chrome', () => {
     chromeState.variant = 'liquidGlass';
     const { container } = renderHub();
@@ -1487,6 +1501,18 @@ describe('DiscoverLibrary when the board has few public playlists', () => {
     const { container } = renderHub();
     expect(ownedCountOptions.at(-1)).toMatchObject({ token: 'token', boardType: 'kilter', layoutId: 1, pageSize: 500 });
     expect(container.querySelector('[data-private="25"]')).not.toBeNull();
+  });
+
+  it('rereads the private count when Discover comes back into focus', () => {
+    renderHub();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(ownedCountHook.refetch).not.toHaveBeenCalled();
+    act(() => {
+      focusState.callback?.();
+    });
+    expect(ownedCountHook.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('opens the one private playlist for Make public, flipping nothing', () => {

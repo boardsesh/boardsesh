@@ -135,9 +135,10 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const play = useCallback(() => {
-    if (!playlistUuid || !activeBoard || pending) return;
+    // The ref, not `pending`: two taps inside one frame both see the old state
+    // and would each fetch the first page.
+    if (!playlistUuid || !activeBoard || abortRef.current) return;
     const controller = new AbortController();
-    abortRef.current?.abort();
     abortRef.current = controller;
     setPending(true);
     fetchPage({
@@ -173,7 +174,7 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
           setPending(false);
         }
       });
-  }, [activeBoard, fetchPage, pending, playlistUuid, showToast, t]);
+  }, [activeBoard, fetchPage, playlistUuid, showToast, t]);
 
   return useMemo(() => ({ canPlay, pending, play }), [canPlay, pending, play]);
 }

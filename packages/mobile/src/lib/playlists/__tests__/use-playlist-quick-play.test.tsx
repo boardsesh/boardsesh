@@ -78,6 +78,18 @@ describe('usePlaylistQuickPlay', () => {
     await waitFor(() => expect(result.current.pending).toBe(false));
   });
 
+  it('fetches once and starts once when Play is tapped twice in one frame', async () => {
+    request.mockResolvedValue(page(['first', 'second']));
+    const { result } = renderHook(() => usePlaylistQuickPlay(CROWD));
+    act(() => {
+      result.current.play();
+      result.current.play();
+    });
+    await waitFor(() => expect(activate).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(result.current.pending).toBe(false));
+  });
+
   it('offers no Play for a playlist on another board, or with no board', () => {
     const other = renderHook(() => usePlaylistQuickPlay({ ...CROWD, boardType: 'tension', layoutId: 10 }));
     expect(other.result.current.canPlay).toBe(false);
