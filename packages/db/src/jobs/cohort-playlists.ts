@@ -26,6 +26,10 @@ import {
   getSizesForLayoutId,
 } from '@boardsesh/board-constants/product-sizes';
 import type { BoardName } from '@boardsesh/shared-schema';
+import {
+  buildGeneratedRecommendationKey,
+  type GeneratedRecommendationKind,
+} from '../queries/playlists/generated-recommendation-key';
 import type { BoardTarget, RecommendationType } from '../queries/recommendations';
 
 /** Climbs a playlist holds at most. */
@@ -41,7 +45,7 @@ export const COHORT_MIN_QUALIFYING_CLIMBS = 25;
 
 export type CohortVariant = {
   type: RecommendationType;
-  slug: 'crowd-favorites' | 'hidden-gems' | 'fresh';
+  slug: GeneratedRecommendationKind;
   label: string;
   color: string;
   icon: string;
@@ -179,7 +183,13 @@ export function cohortTarget(cohort: Cohort): BoardTarget {
  * (`board:layout:size:angle:`), so the shape must not change.
  */
 export function cohortKey(cohort: Cohort, variant: CohortVariant): string {
-  return `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}:${cohort.angle}:${variant.slug}`;
+  return buildGeneratedRecommendationKey({
+    boardType: cohort.boardType,
+    layoutId: cohort.layoutId,
+    sizeId: cohort.sizeId,
+    angle: cohort.angle,
+    kind: variant.slug,
+  });
 }
 
 function cohortLayoutName(cohort: Cohort): string {

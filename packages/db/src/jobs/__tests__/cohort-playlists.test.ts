@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { ANGLES, getLayoutById, MOONBOARD_ANGLES, MOONBOARD_CELL_SETS, MOONBOARD_SIZE } from '@boardsesh/board-config';
 import { getLayout, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
+import { parseGeneratedRecommendationKey } from '../../queries/playlists/generated-recommendation-key';
 import { buildRecommendationRefsSql, type RecommendationType } from '../../queries/recommendations';
 import {
   COHORT_VARIANTS,
@@ -84,6 +85,21 @@ void test('every cohort publishes at least one variant, each once, under a uniqu
   }
   const keys = everyPlaylist.map(({ cohort, slug }) => cohortKey(cohort, COHORT_VARIANTS[slug]));
   assert.equal(new Set(keys).size, keys.length);
+});
+
+void test('every cohort key reads back as its own board setup and kind', () => {
+  // Discover's generatedKind filter and the playlist page parse these keys, so a
+  // new cohort must produce the same five-part shape as the original nine.
+  for (const { cohort, slug } of everyPlaylist) {
+    const key = cohortKey(cohort, COHORT_VARIANTS[slug]);
+    assert.deepEqual(parseGeneratedRecommendationKey(key), {
+      boardType: cohort.boardType,
+      layoutId: cohort.layoutId,
+      sizeId: cohort.sizeId,
+      angle: cohort.angle,
+      kind: slug,
+    });
+  }
 });
 
 void test('the original nine cohorts keep their keys and names', () => {

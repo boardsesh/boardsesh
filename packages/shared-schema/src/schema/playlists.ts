@@ -559,6 +559,13 @@ export const playlistsTypeDefs = /* GraphQL */ `
     layoutName: String
     "Whether this is a system-generated recommendation playlist"
     isGeneratedRecommendation: Boolean!
+    """
+    Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
+    (more may come). Null for a playlist a climber made.
+    """
+    generatedKind: String
+    "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
+    generatedAngle: Int
     "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
     gradeSummary: PlaylistGradeSummary
   }
@@ -610,6 +617,13 @@ export const playlistsTypeDefs = /* GraphQL */ `
     "Filter by generated recommendation status"
     generatedRecommendation: Boolean
     """
+    Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
+    the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
+    key, not the list's name. Any other value is a validation error, and so is
+    combining it with generatedRecommendation: false.
+    """
+    generatedKind: String
+    """
     Only playlists whose grade band starts at or above this difficulty id: the
     10th-percentile grade is >= minGrade, so one easy warm-up does not let a hard
     list in. A playlist with no graded climb is left out whenever a grade bound is set.
@@ -660,6 +674,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     preferBoardType: String
     "With preferBoardType: rank this layout above the rest of the board type"
     preferLayoutId: Int
+    """
+    true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+    for both. totalCount counts the same rows.
+    """
+    generatedRecommendation: Boolean
     "Max results to return"
     limit: Int
     "Offset for pagination"

@@ -8,7 +8,11 @@ import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/en
 import { escapeLikePattern } from '../../../../utils/like-pattern';
 import { creatorDisplayNameSql, playlistSaveCountSql } from '../helpers/saves-and-creators';
 import { findPlaylistCreators } from './playlist-creator-search';
-import { contentVisibilityCondition } from '@boardsesh/db/queries';
+import {
+  contentVisibilityCondition,
+  GENERATED_RECOMMENDATION_KIND_PART,
+  type GeneratedRecommendationKind,
+} from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
@@ -159,6 +163,7 @@ export const discoverPlaylists = async (
       followedOnly?: boolean | null;
       sortBy?: 'recent' | 'popular';
       generatedRecommendation?: boolean | null;
+      generatedKind?: GeneratedRecommendationKind | null;
       page?: number;
       pageSize?: number;
     };
@@ -225,6 +230,13 @@ export const discoverPlaylists = async (
       input.generatedRecommendation
         ? isNotNull(dbSchema.playlists.generatedRecommendation)
         : isNull(dbSchema.playlists.generatedRecommendation),
+    );
+  }
+  // One kind of mix, read from the stored key rather than the English name the
+  // job gives it. A climber's list has no key, so split_part is null and drops it.
+  if (input.generatedKind != null) {
+    conditions.push(
+      sql`split_part(${dbSchema.playlists.generatedRecommendation}, ':', ${sql.raw(String(GENERATED_RECOMMENDATION_KIND_PART))}) = ${input.generatedKind}`,
     );
   }
   if (

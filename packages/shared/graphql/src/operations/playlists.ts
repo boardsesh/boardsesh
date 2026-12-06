@@ -567,6 +567,8 @@ export type DiscoverPlaylistsInput = {
   /** Inclusive climb-count ceiling. */
   maxClimbs?: number;
   generatedRecommendation?: boolean | null;
+  /** One kind of Boardsesh mix: 'crowd-favorites', 'hidden-gems' or 'fresh'. Read from the stored key. */
+  generatedKind?: 'crowd-favorites' | 'hidden-gems' | 'fresh' | null;
   /** Lowest difficulty id the band may start at (the playlist's 10th-percentile grade). */
   minGrade?: number | null;
   /** Highest difficulty id the band may end at (the playlist's 90th-percentile grade). */
