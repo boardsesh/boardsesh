@@ -4,8 +4,8 @@
  *   1. Recompute `board_setter_stats` from the catalog (setter popularity prior).
  *   2. Mine PostHog `Climb Sent to Board Success` into `board_climb_send_stats`
  *      (the Boardsesh "trending" signal). Skipped, with a warning, without a key.
- *   3. Regenerate the public per-board cohort playlists ("Best of Kilter 10x12
- *      @ 40°"-style) that surface in the Discover scroll.
+ *   3. Regenerate the public per-board cohort playlists ("Crowd Favorites ·
+ *      MoonBoard 2016 @ 40°"-style; the table is `./cohort-playlists`).
  *   4. Take the weekly `board_climb_stats_history` snapshot for the boards no
  *      sync daemon snapshots.
  *
@@ -20,71 +20,31 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { getSizeFullnessTiers } from '@boardsesh/board-constants/size-comparison';
-import { getProductSize, getSetsForLayoutAndSize, getLayout } from '@boardsesh/board-constants/product-sizes';
-import type { BoardName } from '@boardsesh/shared-schema';
 import { playlists, playlistClimbs, playlistOwnership } from '../schema/app/playlists';
 import { boardClimbs } from '../schema/boards/unified';
 import { boardClimbSendStats } from '../schema/app/recommendation-stats';
-import {
-  buildRecomputeSetterStatsSql,
-  buildRecommendationRefsSql,
-  type BoardTarget,
-  type RecommendationType,
-} from '../queries/recommendations';
+import { buildRecomputeSetterStatsSql, buildRecommendationRefsSql } from '../queries/recommendations';
 import { rowsOf } from '../queries/util/rows';
 import { snapshotClimbStatsHistoryIfDue } from '../queries/climb-stats';
 import { refreshPlaylistGradeSummariesFor } from '../queries/playlists/grade-summaries';
 import { ensureJobSystemUser } from './system-user';
+import {
+  COHORT_SIZE,
+  COHORT_VARIANTS,
+  COHORTS,
+  cohortKey,
+  cohortPlaylistName,
+  cohortTarget,
+  type Cohort,
+  type CohortVariant,
+} from './cohort-playlists';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
 
 const SYSTEM_USER_ID = RECOMMENDATIONS_USER_ID;
-const COHORT_SIZE = 50;
 const FRESH_WINDOW_DAYS = 365;
 /** A hung PostHog query must not eat the job's lease. */
 const POSTHOG_TIMEOUT_MS = 60_000;
-
-type Cohort = { boardType: BoardName; layoutId: number; sizeId: number; angle: number };
-
-// Curated high-value cohorts (verified ids). Kilter Original + Homewall and the
-// three Tension layouts cover the boards owners actually have.
-const COHORTS: Cohort[] = [
-  { boardType: 'kilter', layoutId: 8, sizeId: 17, angle: 40 }, // Homewall 7x10
-  { boardType: 'kilter', layoutId: 8, sizeId: 21, angle: 40 }, // Homewall 10x10
-  { boardType: 'kilter', layoutId: 8, sizeId: 25, angle: 40 }, // Homewall 10x12
-  { boardType: 'kilter', layoutId: 8, sizeId: 25, angle: 45 },
-  { boardType: 'kilter', layoutId: 1, sizeId: 10, angle: 40 }, // Original 12x12
-  { boardType: 'kilter', layoutId: 1, sizeId: 7, angle: 40 }, // Original 12x14
-  { boardType: 'tension', layoutId: 9, sizeId: 1, angle: 40 }, // Original Full Wall
-  { boardType: 'tension', layoutId: 10, sizeId: 6, angle: 40 }, // TB2 Mirror 12x12
-  { boardType: 'tension', layoutId: 11, sizeId: 6, angle: 40 }, // TB2 Spray 12x12
-];
-
-const PUBLIC_VARIANTS: ReadonlyArray<{
-  type: RecommendationType;
-  slug: string;
-  label: string;
-  color: string;
-  icon: string;
-}> = [
-  {
-    type: 'RECOMMENDED_CROWD_FAVORITES',
-    slug: 'crowd-favorites',
-    label: 'Crowd Favorites',
-    color: '#d65a4f',
-    icon: 'LocalFireDepartmentOutlined',
-  },
-  {
-    type: 'RECOMMENDED_HIDDEN_GEMS',
-    slug: 'hidden-gems',
-    label: 'Hidden Gems',
-    color: '#9C27B0',
-    icon: 'DiamondOutlined',
-  },
-  { type: 'RECOMMENDED_FRESH', slug: 'fresh', label: 'Fresh', color: '#FBBF24', icon: 'EnergySavingsLeafOutlined' },
-];
-
-const BOARD_LABEL: Record<string, string> = { kilter: 'Kilter', tension: 'Tension' };
 
 // Weekly board_climb_stats_history catch-all for boards the sync daemons don't
 // snapshot: MoonBoard (no periodic sync daemon at all — it froze with no writer
@@ -258,28 +218,6 @@ async function refreshSendStats(
   return { status: 'rebuilt', rows: values.length, ambiguous };
 }
 
-function cohortTarget(cohort: Cohort): BoardTarget {
-  const setIds = getSetsForLayoutAndSize(cohort.boardType, cohort.layoutId, cohort.sizeId).map((set) => set.id);
-  return {
-    boardType: cohort.boardType,
-    layoutId: cohort.layoutId,
-    sizeId: cohort.sizeId,
-    angle: cohort.angle,
-    setIds: setIds.length > 0 ? setIds : null,
-  };
-}
-
-function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
-  const sizeName = getProductSize(cohort.boardType, cohort.sizeId)?.name ?? `size ${cohort.sizeId}`;
-  const layoutName = getLayout(cohort.boardType, cohort.layoutId)?.name ?? '';
-  // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
-  // Most already lead with the brand; prefix the board label when they don't.
-  const base = layoutName.toLowerCase().includes(cohort.boardType)
-    ? layoutName
-    : `${BOARD_LABEL[cohort.boardType] ?? cohort.boardType} ${layoutName}`.trim();
-  return `${variantLabel} · ${base} ${sizeName} @ ${cohort.angle}°`;
-}
-
 /**
  * A bounded description of a failed band recompute: the error's class (the
  * driver's, under drizzle's wrapper) and its SQLSTATE. Drizzle puts the whole
@@ -337,7 +275,7 @@ async function upsertCohortPlaylist(
   db: JobDatabase,
   transact: JobTransact,
   cohort: Cohort,
-  variant: (typeof PUBLIC_VARIANTS)[number],
+  variant: CohortVariant,
   log: JobLogger,
 ): Promise<{ name: string; count: number; skipped: boolean }> {
   const target = cohortTarget(cohort);
@@ -369,7 +307,7 @@ async function upsertCohortPlaylist(
     return { name, count: 0, skipped: true };
   }
 
-  const key = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}:${cohort.angle}:${variant.slug}`;
+  const key = cohortKey(cohort, variant);
 
   // Upsert the playlist and atomically swap its climbs — a crash mid-swap must
   // never leave a published playlist empty.
@@ -437,9 +375,9 @@ export async function runRefreshRecommendations(
   log.info('[recs] generating cohort playlists…');
   const playlistResults: RefreshRecommendationsResult['playlists'] = [];
   for (const cohort of COHORTS) {
-    for (const variant of PUBLIC_VARIANTS) {
+    for (const slug of cohort.variants) {
       signal.throwIfAborted();
-      const result = await upsertCohortPlaylist(db, transact, cohort, variant, log);
+      const result = await upsertCohortPlaylist(db, transact, cohort, COHORT_VARIANTS[slug], log);
       playlistResults.push(result);
       log.info(
         `[recs]   ${result.name} → ${result.skipped ? 'SKIPPED (0 climbs, kept previous)' : `${result.count} climbs`}`,

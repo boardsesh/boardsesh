@@ -8,10 +8,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### App update
 
-A new version shipped to the App Store.
+A new version shipped to the App Store and Play Store.
 
 ### New
 
+- MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs. ([#8396](https://github.com/boardsesh/boardsesh/pull/8396))
 - Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
   Light large holds from their mounting holes, with optional dim white upper indicators.
   Keep pairs and strips together while cutting, reconnecting and undoing cable.
@@ -20,6 +21,9 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Playlist links your friends send now open straight in the app on Android. ([#8389](https://github.com/boardsesh/boardsesh/pull/8389))
+- New playlists start public so climbers on your board can find them (followers only if your account is private). Change it right under the name before you create it. ([#8390](https://github.com/boardsesh/boardsesh/pull/8390))
+- Signing in now shows your playlists on Discover and Home straight away. ([#8404](https://github.com/boardsesh/boardsesh/pull/8404))
 - Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data. ([#8329](https://github.com/boardsesh/boardsesh/pull/8329))
 
 ## 2026-12-05
