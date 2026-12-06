@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGeneratedRecommendationKey, parseGeneratedRecommendationKey } from '../generated-recommendation-key';
+import {
+  buildGeneratedRecommendationKey,
+  GENERATED_RECOMMENDATION_KIND_PART,
+  GENERATED_RECOMMENDATION_KINDS,
+  isGeneratedRecommendationKind,
+  parseGeneratedRecommendationKey,
+} from '../generated-recommendation-key';
 
 describe('generated recommendation key', () => {
   it('round-trips the key the recommendations job writes', () => {
@@ -35,7 +41,8 @@ describe('generated recommendation key', () => {
       ['tension', 10, 6, 40],
       ['tension', 11, 6, 40],
     ];
-    const kinds = ['crowd-favorites', 'hidden-gems', 'fresh'];
+    const kinds = GENERATED_RECOMMENDATION_KINDS;
+    assert.deepEqual([...kinds], ['crowd-favorites', 'hidden-gems', 'fresh']);
     for (const [boardType, layoutId, sizeId, angle] of cohorts) {
       for (const kind of kinds) {
         const stored = `${boardType}:${layoutId}:${sizeId}:${angle}:${kind}`;
@@ -57,5 +64,23 @@ describe('generated recommendation key', () => {
     assert.equal(parseGeneratedRecommendationKey('kilter:8:25:40:fresh:extra'), null);
     assert.equal(parseGeneratedRecommendationKey('kilter:8:25:steep:fresh'), null);
     assert.equal(parseGeneratedRecommendationKey('kilter:8:25:40:'), null);
+  });
+
+  it('puts the kind in the part split_part reads', () => {
+    const key = buildGeneratedRecommendationKey({
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+      angle: -5,
+      kind: 'fresh',
+    });
+    assert.equal(key.split(':')[GENERATED_RECOMMENDATION_KIND_PART - 1], 'fresh');
+  });
+
+  it('knows only the kinds the job publishes', () => {
+    for (const kind of GENERATED_RECOMMENDATION_KINDS) assert.equal(isGeneratedRecommendationKind(kind), true);
+    for (const other of ['', 'Crowd Favorites', 'crowd', '%', null, 3]) {
+      assert.equal(isGeneratedRecommendationKind(other), false);
+    }
   });
 });

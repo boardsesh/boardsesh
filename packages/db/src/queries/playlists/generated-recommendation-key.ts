@@ -4,6 +4,24 @@
  * nightly recommendations job upserts on it, so one key is one playlist.
  * Null on every playlist a climber made.
  */
+/**
+ * Every kind of list the recommendations job publishes, by the slug that ends
+ * its key. `discoverPlaylists`' `generatedKind` filter accepts only these.
+ */
+export const GENERATED_RECOMMENDATION_KINDS = ['crowd-favorites', 'hidden-gems', 'fresh'] as const;
+export type GeneratedRecommendationKind = (typeof GENERATED_RECOMMENDATION_KINDS)[number];
+
+export function isGeneratedRecommendationKind(value: unknown): value is GeneratedRecommendationKind {
+  return typeof value === 'string' && (GENERATED_RECOMMENDATION_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * Which `:`-separated part of the key holds the kind, counted from 1 the way
+ * Postgres `split_part` counts, so a query can filter on the kind without
+ * parsing the key in JavaScript.
+ */
+export const GENERATED_RECOMMENDATION_KIND_PART = 5;
+
 export type GeneratedRecommendationKey = {
   boardType: string;
   layoutId: number;

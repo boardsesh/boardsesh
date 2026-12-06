@@ -3405,6 +3405,13 @@ input DiscoverPlaylistsInput {
   "Filter by generated recommendation status"
   generatedRecommendation: Boolean
   """
+  Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
+  the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
+  key, not the list's name. Any other value is a validation error, and so is
+  combining it with generatedRecommendation: false.
+  """
+  generatedKind: String
+  """
   Only playlists whose grade band starts at or above this difficulty id: the
   10th-percentile grade is >= minGrade, so one easy warm-up does not let a hard
   list in. A playlist with no graded climb is left out whenever a grade bound is set.

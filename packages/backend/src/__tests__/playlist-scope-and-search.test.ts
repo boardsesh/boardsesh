@@ -664,6 +664,94 @@ describe('searchPlaylists ranking and Boardsesh mixes', () => {
   });
 });
 
+const DISCOVER_KIND = /* GraphQL */ `
+  query DiscoverKind($input: DiscoverPlaylistsInput!) {
+    discoverPlaylists(input: $input) {
+      totalCount
+      playlists {
+        uuid
+        generatedKind
+      }
+    }
+  }
+`;
+
+type DiscoverKindReply = {
+  discoverPlaylists: { totalCount: number; playlists: Array<{ uuid: string; generatedKind: string | null }> };
+};
+
+describe('discoverPlaylists generatedKind', () => {
+  async function discover(input: Record<string, unknown>) {
+    return (await run<DiscoverKindReply>(DISCOVER_KIND, { input }, null)).discoverPlaylists;
+  }
+
+  async function seedKinds() {
+    await seedPlaylist({ uuid: 'kind-favorites', owner: ALEX, generated: 'kilter:1:10:40:crowd-favorites' });
+    // Renamed, or a future translated name: the filter reads the key, never the name.
+    await seedPlaylist({
+      uuid: 'kind-favorites-renamed',
+      owner: ALEX,
+      name: 'Lieblinge der Crew',
+      generated: 'kilter:1:7:40:crowd-favorites',
+    });
+    await seedPlaylist({ uuid: 'kind-gems', owner: ALEX, generated: 'kilter:1:10:40:hidden-gems' });
+    await seedPlaylist({
+      uuid: 'kind-fresh-tension',
+      owner: ALEX,
+      boardType: 'tension',
+      layoutId: 9,
+      generated: 'tension:9:1:40:fresh',
+    });
+    // A climber's list named like a mix is still a climber's list.
+    await seedPlaylist({ uuid: 'kind-climber', owner: SAM, name: 'Crowd Favorites · my picks' });
+    // A key in another shape has no kind.
+    await seedPlaylist({ uuid: 'kind-malformed', owner: ALEX, generated: 'kilter:1:10:crowd-favorites' });
+  }
+
+  it('keeps one kind of mix, by its key, and counts the same rows', async () => {
+    await seedKinds();
+
+    const favorites = await discover({ generatedKind: 'crowd-favorites', generatedRecommendation: true });
+    expect(favorites.totalCount).toBe(2);
+    expect(new Set(favorites.playlists.map((row) => row.uuid))).toEqual(
+      new Set(['kind-favorites', 'kind-favorites-renamed']),
+    );
+
+    // Without generatedRecommendation, the kind alone still means mixes only.
+    const gems = await discover({ generatedKind: 'hidden-gems' });
+    expect(gems).toEqual({ totalCount: 1, playlists: [{ uuid: 'kind-gems', generatedKind: 'hidden-gems' }] });
+  });
+
+  it('narrows with the board, layout and name filters', async () => {
+    await seedKinds();
+
+    expect((await discover({ generatedKind: 'fresh', boardType: 'kilter' })).totalCount).toBe(0);
+    expect((await discover({ generatedKind: 'fresh', boardType: 'tension', layoutId: 9 })).playlists).toEqual([
+      { uuid: 'kind-fresh-tension', generatedKind: 'fresh' },
+    ]);
+    const named = await discover({ generatedKind: 'crowd-favorites', boardType: 'kilter', layoutId: 1, name: 'crew' });
+    expect(named.playlists.map((row) => row.uuid)).toEqual(['kind-favorites-renamed']);
+  });
+
+  it('leaves every list in when the kind is null or left out, as older apps send it', async () => {
+    await seedKinds();
+    expect((await discover({})).totalCount).toBe(6);
+    expect((await discover({ generatedKind: null })).totalCount).toBe(6);
+  });
+
+  it('rejects an unknown kind, a LIKE pattern and a kind of climber list', async () => {
+    await seedKinds();
+    for (const input of [
+      { generatedKind: 'Crowd Favorites' },
+      { generatedKind: '%' },
+      { generatedKind: '' },
+      { generatedKind: 'crowd-favorites', generatedRecommendation: false },
+    ]) {
+      await expect(discover(input)).rejects.toThrow(/crowd-favorites|generatedKind needs/);
+    }
+  });
+});
+
 const CREATORS = /* GraphQL */ `
   query Creators($input: GetPlaylistCreatorsInput!) {
     playlistCreators(input: $input) {
