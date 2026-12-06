@@ -29,17 +29,17 @@
       "cta": "Se connecter"
     },
     "sections": {
-      "forYou": "Pour vous",
       "madeByBoardsesh": "Faites par Boardsesh",
-      "madeByBoardseshFor": "Faites par Boardsesh pour {{board}}",
-      "madeByBoardseshEverywhere": "Faites par Boardsesh pour toutes les boards",
       "community": "Playlists de la communauté",
-      "saved": "Enregistrées",
       "following": "Des grimpeurs que tu suis",
       "popularOn": "Populaires sur {{board}}",
       "popularEverywhere": "Populaires sur toutes les boards",
       "newOn": "Nouveautés sur {{board}}",
-      "newEverywhere": "Nouveautés sur toutes les boards"
+      "newEverywhere": "Nouveautés sur toutes les boards",
+      "moreFromBoardsesh": "Plus de Boardsesh",
+      "moreFromBoardseshFor": "Plus de Boardsesh pour {{board}}",
+      "moreFromBoardseshEverywhere": "Plus de Boardsesh pour toutes les boards",
+      "settersOn": "Ouvreurs sur {{board}}"
     },
     "scope": {
       "allBoards": "Toutes les boards",
@@ -89,8 +89,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists sur tout {{brand}}",
       "allBoardsTitle": "Toutes les boards",
-      "allBoardsSubtitle": "Les playlists publiques de toutes les boards",
-      "settersOn": "Ouvreurs sur {{board}}"
+      "allBoardsSubtitle": "Les playlists publiques de toutes les boards"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Cotations {{band}}",
@@ -222,6 +221,15 @@
       "loadTitle": "Impossible de charger la bibliothèque",
       "loadDescription": "Erreur lors du chargement de votre bibliothèque. Réessayez.",
       "tryAgain": "Réessayer"
+    },
+    "hero": {
+      "playFailed": "Impossible de lancer cette playlist. Réessaie."
+    },
+    "quickGrid": {
+      "seeAll": "Toutes tes playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Choisies pour toi"
     }
   },
   "detail": {
@@ -316,9 +324,6 @@
       "multiBoardPlaylist": "Playlist {{boards}}",
       "gradeBand": "{{low}} à {{high}}"
     },
-    "followerCount_one": "{{count}} abonné",
-    "followerCount_other": "{{count}} abonnés",
-    "followFailed": "Impossible de mettre à jour le suivi",
     "errors": {
       "notFoundTitle": "Playlist introuvable",
       "notFoundDescription": "Cette playlist a été supprimée ou vous n'avez pas accès.",
@@ -381,6 +386,15 @@
       "description": "Description",
       "descriptionPlaceholder": "Description facultative...",
       "color": "Couleur"
+    },
+    "audience": {
+      "public": "Publique · qui grimpe sur {{board}} peut la trouver.",
+      "publicThisBoard": "Publique · qui grimpe sur cette board peut la trouver.",
+      "publicSpraywall": "Publique · qui grimpe sur ce Spraywall peut la trouver.",
+      "followers": "Abonnés approuvés · seules les personnes que vous approuvez peuvent la voir.",
+      "onlyMe": "Moi uniquement · personne d'autre ne peut la voir.",
+      "change": "Modifier",
+      "changeA11y": "Modifier qui peut voir cette playlist"
     }
   },
   "bottomTabBar": {
@@ -405,6 +419,54 @@
     "empty": {
       "title": "Pas encore de playlists publiques",
       "body": "Crée-en une dans l'app et elle apparaîtra ici."
+    }
+  },
+  "save": {
+    "save": "Enregistrer",
+    "saved": "Enregistrée",
+    "saveAriaLabel": "Enregistrer la playlist",
+    "unsaveAriaLabel": "Retirer des enregistrées",
+    "savedCount_one": "Enregistrée par {{count}} grimpeur",
+    "savedCount_other": "Enregistrée par {{count}} grimpeurs",
+    "saveFailed": "Impossible d'enregistrer cette playlist. Réessaie.",
+    "unsaveFailed": "Impossible de la retirer de tes playlists enregistrées. Réessaie.",
+    "signInToSave": "Connecte-toi pour enregistrer des playlists",
+    "byCreator": "par {{name}}",
+    "openCreator": "Ouvrir le profil de {{name}}",
+    "moreBy": "Plus de {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · par {{name}}",
+    "library": {
+      "all": "Toutes",
+      "owned": "Créées par toi",
+      "saved": "Enregistrées",
+      "savedEmptyTitle": "Rien d'enregistré pour l'instant",
+      "savedEmptyDescription": "Touche Enregistrer sur n'importe quelle playlist : elle arrive ici, quelle que soit la board."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "Tout voir",
+      "empty": "Pas encore de playlist publique",
+      "loadFailed": "Impossible de charger ces playlists. Réessaie."
+    }
+  },
+  "share": {
+    "message": "{{name}} : {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}} : {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Rends-la publique pour partager le lien",
+      "confirm": "Rendre publique et partager",
+      "cancel": "Annuler",
+      "privateAccount": "Ton compte est privé. Cette playlist et ton nom seront publics, et elle peut apparaître dans Découvrir.",
+      "failed": "Impossible de la rendre publique. Réessaie."
+    },
+    "nudge": {
+      "title": "Partager {{name}} avec qui grimpe sur ta board ?",
+      "body": "Elle apparaît dans Découvrir. Tu peux la repasser en privé quand tu veux.",
+      "makePublic": "Rendre publique",
+      "notNow": "Pas maintenant",
+      "confirmTitle": "Rendre cette playlist publique ?"
     }
   }
 }

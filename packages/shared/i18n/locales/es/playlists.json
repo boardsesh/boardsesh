@@ -29,17 +29,17 @@
       "cta": "Iniciar sesión"
     },
     "sections": {
-      "forYou": "Para ti",
       "madeByBoardsesh": "Hechas por Boardsesh",
-      "madeByBoardseshFor": "Hechas por Boardsesh para {{board}}",
-      "madeByBoardseshEverywhere": "Hechas por Boardsesh para todos los plafones",
       "community": "Playlists de la comunidad",
-      "saved": "Guardadas",
       "following": "De escaladores que sigues",
       "popularOn": "Populares en {{board}}",
       "popularEverywhere": "Populares en todos los plafones",
       "newOn": "Nuevas en {{board}}",
-      "newEverywhere": "Nuevas en todos los plafones"
+      "newEverywhere": "Nuevas en todos los plafones",
+      "moreFromBoardsesh": "Más de Boardsesh",
+      "moreFromBoardseshFor": "Más de Boardsesh para {{board}}",
+      "moreFromBoardseshEverywhere": "Más de Boardsesh para todos los plafones",
+      "settersOn": "Setters en {{board}}"
     },
     "scope": {
       "allBoards": "Todos los plafones",
@@ -89,8 +89,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists de todo {{brand}}",
       "allBoardsTitle": "Todos los plafones",
-      "allBoardsSubtitle": "Playlists públicas de todos los plafones",
-      "settersOn": "Setters en {{board}}"
+      "allBoardsSubtitle": "Playlists públicas de todos los plafones"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grados {{band}}",
@@ -222,6 +221,15 @@
       "loadTitle": "No se pudo cargar la biblioteca",
       "loadDescription": "Hubo un error al cargar tu biblioteca. Inténtalo de nuevo.",
       "tryAgain": "Reintentar"
+    },
+    "hero": {
+      "playFailed": "No se pudo iniciar esta playlist. Inténtalo de nuevo."
+    },
+    "quickGrid": {
+      "seeAll": "Todas tus playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Elegidas para ti"
     }
   },
   "detail": {
@@ -316,9 +324,6 @@
       "multiBoardPlaylist": "Playlist de {{boards}}",
       "gradeBand": "de {{low}} a {{high}}"
     },
-    "followerCount_one": "{{count}} seguidor",
-    "followerCount_other": "{{count}} seguidores",
-    "followFailed": "No se pudo actualizar el seguimiento",
     "errors": {
       "notFoundTitle": "Playlist no encontrada",
       "notFoundDescription": "Esta playlist puede haber sido eliminada o no tienes permiso para verla.",
@@ -381,6 +386,15 @@
       "description": "Descripción",
       "descriptionPlaceholder": "Descripción opcional...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Pública · quienes escalan en {{board}} pueden encontrarla.",
+      "publicThisBoard": "Pública · quienes escalan en este plafón pueden encontrarla.",
+      "publicSpraywall": "Pública · quienes escalan en este Spraywall pueden encontrarla.",
+      "followers": "Seguidores aprobados · solo las personas que apruebes pueden verla.",
+      "onlyMe": "Solo yo · nadie más puede verla.",
+      "change": "Cambiar",
+      "changeA11y": "Cambiar quién puede ver esta playlist"
     }
   },
   "bottomTabBar": {
@@ -405,6 +419,54 @@
     "empty": {
       "title": "Todavía no hay playlists públicas",
       "body": "Crea una en la app y aparecerá aquí."
+    }
+  },
+  "save": {
+    "save": "Guardar",
+    "saved": "Guardada",
+    "saveAriaLabel": "Guardar playlist",
+    "unsaveAriaLabel": "Quitar de guardadas",
+    "savedCount_one": "Guardada por {{count}} escalador",
+    "savedCount_other": "Guardada por {{count}} escaladores",
+    "saveFailed": "No se pudo guardar la playlist. Inténtalo de nuevo.",
+    "unsaveFailed": "No se pudo quitar de tus playlists guardadas. Inténtalo de nuevo.",
+    "signInToSave": "Inicia sesión para guardar playlists",
+    "byCreator": "de {{name}}",
+    "openCreator": "Abrir el perfil de {{name}}",
+    "moreBy": "Más de {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · de {{name}}",
+    "library": {
+      "all": "Todas",
+      "owned": "Creadas por ti",
+      "saved": "Guardadas",
+      "savedEmptyTitle": "Aún no has guardado nada",
+      "savedEmptyDescription": "Toca Guardar en cualquier playlist y aparecerá aquí, sea del plafón que sea."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "Ver todas",
+      "empty": "Aún no hay playlists públicas",
+      "loadFailed": "No se pudieron cargar estas playlists. Inténtalo de nuevo."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Hazla pública para compartir el enlace",
+      "confirm": "Hacer pública y compartir",
+      "cancel": "Cancelar",
+      "privateAccount": "Tu cuenta es privada. Esta playlist y tu nombre serán públicos, y puede aparecer en Descubre.",
+      "failed": "No se pudo hacer pública. Inténtalo de nuevo."
+    },
+    "nudge": {
+      "title": "¿Compartir {{name}} con quienes escalan en tu plafón?",
+      "body": "Aparece en Descubre. Puedes desactivarlo cuando quieras.",
+      "makePublic": "Hacer pública",
+      "notNow": "Ahora no",
+      "confirmTitle": "¿Hacer pública esta playlist?"
     }
   }
 }

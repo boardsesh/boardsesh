@@ -89,6 +89,49 @@ export async function writeAuthorFollowLocal(
   return [...removedUserIds];
 }
 
+/** One outbox key per direction, so a toggle back cancels the write still waiting. */
+export function playlistSaveKey(playlistUuid: string, save: boolean): string {
+  return `${save ? 'add' : 'del'}:user_playlist_pins:${playlistUuid}`;
+}
+
+/**
+ * Queue a Save or an unsave (#8387). Saving writes a pin, so the write shares
+ * the pin table; `via: 'save'` makes the drainer send savePlaylist /
+ * unsavePlaylist, and only unsave also drops the follow an older app left.
+ * Pins do not sync to SQLite, so there is no local row: the outbox row is the
+ * write, and the screen keeps its own optimistic state.
+ */
+export async function writePlaylistSaveLocal(
+  db: OfflineDatabase,
+  userId: string,
+  playlistUuid: string,
+  save: boolean,
+): Promise<void> {
+  const operation = save ? 'create' : 'delete';
+  const enqueueOutcome = newEnqueueOutcome();
+  await runLocalWrite(db, 'user_playlist_pins', operation, async (txn) => {
+    if ((await getLocalUserId(txn)) !== userId) throw new Error('Offline save belongs to another account');
+    // Cancel the opposite write that has not drained, but always queue this
+    // one: the cancelled write may already be in flight, and both mutations
+    // are idempotent on the server (the favorites pair's reasoning).
+    await cancelMeasuredMutations(
+      txn,
+      `DELETE FROM pending_mutations WHERE idempotency_key = ? AND status IN ('pending', 'dead_letter')`,
+      [playlistSaveKey(playlistUuid, !save)],
+    );
+    enqueueOutcome.result = await enqueue(
+      txn,
+      'user_playlist_pins',
+      operation,
+      { playlistUuid, via: 'save' },
+      playlistSaveKey(playlistUuid, save),
+      { reviveDeadLetter: true },
+    );
+  });
+  reportEnqueueOutcome('user_playlist_pins', operation, enqueueOutcome);
+  notifyOutboxChanged();
+}
+
 export type SaveTickInput = SaveTickMutationVariables['input'];
 
 export type FavoriteInput = {

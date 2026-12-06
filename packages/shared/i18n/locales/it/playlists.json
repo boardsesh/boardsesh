@@ -29,17 +29,17 @@
       "cta": "Accedi"
     },
     "sections": {
-      "forYou": "Per te",
       "madeByBoardsesh": "Create da Boardsesh",
-      "madeByBoardseshFor": "Create da Boardsesh per {{board}}",
-      "madeByBoardseshEverywhere": "Create da Boardsesh per tutti i pannelli",
       "community": "Playlist della community",
-      "saved": "Salvate",
       "following": "Da chi segui",
       "popularOn": "Popolari su {{board}}",
       "popularEverywhere": "Popolari su tutti i pannelli",
       "newOn": "Nuove su {{board}}",
-      "newEverywhere": "Nuove su tutti i pannelli"
+      "newEverywhere": "Nuove su tutti i pannelli",
+      "moreFromBoardsesh": "Altro da Boardsesh",
+      "moreFromBoardseshFor": "Altro da Boardsesh per {{board}}",
+      "moreFromBoardseshEverywhere": "Altro da Boardsesh per tutti i pannelli",
+      "settersOn": "Tracciatori su {{board}}"
     },
     "scope": {
       "allBoards": "Tutti i pannelli",
@@ -89,8 +89,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlist su tutto {{brand}}",
       "allBoardsTitle": "Tutti i pannelli",
-      "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli",
-      "settersOn": "Tracciatori su {{board}}"
+      "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Gradi {{band}}",
@@ -222,6 +221,15 @@
       "loadTitle": "Impossibile caricare la libreria",
       "loadDescription": "Si è verificato un errore nel caricamento della tua libreria. Riprova.",
       "tryAgain": "Riprova"
+    },
+    "hero": {
+      "playFailed": "Impossibile avviare questa playlist. Riprova."
+    },
+    "quickGrid": {
+      "seeAll": "Tutte le tue playlist"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Scelte per te"
     }
   },
   "detail": {
@@ -316,9 +324,6 @@
       "multiBoardPlaylist": "Playlist {{boards}}",
       "gradeBand": "da {{low}} a {{high}}"
     },
-    "followerCount_one": "{{count}} follower",
-    "followerCount_other": "{{count}} follower",
-    "followFailed": "Impossibile aggiornare il follow della playlist",
     "errors": {
       "notFoundTitle": "Playlist non trovata",
       "notFoundDescription": "Questa playlist potrebbe essere stata eliminata o potresti non avere il permesso di vederla.",
@@ -381,6 +386,15 @@
       "description": "Descrizione",
       "descriptionPlaceholder": "Descrizione facoltativa...",
       "color": "Colore"
+    },
+    "audience": {
+      "public": "Pubblica · chi arrampica su {{board}} può trovarla.",
+      "publicThisBoard": "Pubblica · chi arrampica su questo pannello può trovarla.",
+      "publicSpraywall": "Pubblica · chi arrampica su questa Spraywall può trovarla.",
+      "followers": "Follower approvati · solo le persone che approvi possono vederla.",
+      "onlyMe": "Solo io · nessun altro può vederla.",
+      "change": "Cambia",
+      "changeA11y": "Cambia chi può vedere questa playlist"
     }
   },
   "bottomTabBar": {
@@ -405,6 +419,54 @@
     "empty": {
       "title": "Ancora nessuna playlist pubblica",
       "body": "Creane una nell'app e compare qui."
+    }
+  },
+  "save": {
+    "save": "Salva",
+    "saved": "Salvata",
+    "saveAriaLabel": "Salva playlist",
+    "unsaveAriaLabel": "Togli dalle salvate",
+    "savedCount_one": "Salvata da {{count}} climber",
+    "savedCount_other": "Salvata da {{count}} climber",
+    "saveFailed": "Impossibile salvare questa playlist. Riprova.",
+    "unsaveFailed": "Impossibile toglierla dalle playlist salvate. Riprova.",
+    "signInToSave": "Accedi per salvare le playlist",
+    "byCreator": "di {{name}}",
+    "openCreator": "Apri il profilo di {{name}}",
+    "moreBy": "Altre di {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · di {{name}}",
+    "library": {
+      "all": "Tutte",
+      "owned": "Create da te",
+      "saved": "Salvate",
+      "savedEmptyTitle": "Ancora niente di salvato",
+      "savedEmptyDescription": "Tocca Salva su qualsiasi playlist e la ritrovi qui, di qualunque pannello sia."
+    },
+    "profile": {
+      "title": "Playlist",
+      "seeAll": "Vedi tutte",
+      "empty": "Ancora nessuna playlist pubblica",
+      "loadFailed": "Impossibile caricare queste playlist. Riprova."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Rendila pubblica per condividere il link",
+      "confirm": "Rendi pubblica e condividi",
+      "cancel": "Annulla",
+      "privateAccount": "Il tuo account è privato. Questa playlist e il tuo nome saranno pubblici, e potrà comparire in Scopri.",
+      "failed": "Impossibile renderla pubblica. Riprova."
+    },
+    "nudge": {
+      "title": "Condividere {{name}} con chi arrampica sul tuo pannello?",
+      "body": "Compare in Scopri. Puoi disattivarlo quando vuoi.",
+      "makePublic": "Rendi pubblica",
+      "notNow": "Non ora",
+      "confirmTitle": "Rendere pubblica questa playlist?"
     }
   }
 }

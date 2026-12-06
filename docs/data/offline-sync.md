@@ -180,6 +180,8 @@ The obvious-seeming alternative — write only to the data tables and sync "unsy
 5. **Cross-table FIFO + cancellation.** The queue preserves user-action order across tables and lets an offline add→remove pair net out to zero server calls (the queued add is cancelled in-transaction).
 6. **Queue-only entities.** `user_playlist_pins` has mutations but no local mirror table at all, and neither does `session_workouts` (#6903): the phone queues `recordSessionWorkout` with the whole workout at a new revision, after the session's ticks, and drops any lower-revision copy for the same session still waiting (docs/product/workout-stages.md, "The write path"). After an OTA rollback across that change, an older bundle throws `Unknown table` for such a row, which it classes as retryable: the row holds every write behind it, ticks included, for its 10 retries (about two drain cycles), then dead-letters into Sync issues; sign-out counts it as unsent until then.
 
+   Save (#8387) queues `user_playlist_pins` rows with `via: 'save'` in the payload. The drainer sends `savePlaylist` / `unsavePlaylist` for a marked row and `pinPlaylist` / `unpinPlaylist` for an unmarked one, so rows an older bundle queued keep their pin mutations. The marker lives in the outbox payload JSON, not a column, so no SQLite migration and no downgrade line is needed. After an OTA rollback, an older bundle drains a marked row as a plain pin write: a save still lands (Save writes the same pin), but an unsave leaves any follow an older app wrote, so the playlist stays saved until the climber unsaves it again on a current bundle.
+
 ### How it works
 
 1. User creates a tick offline → written to local SQLite immediately.

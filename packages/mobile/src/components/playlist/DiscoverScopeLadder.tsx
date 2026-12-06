@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ArtRow } from '../ArtRow';
@@ -30,13 +30,6 @@ export type DiscoverScopeLadderProps = {
   onWiden: (width: DiscoverScopeWidth) => void;
   /** Opens the climber's own playlists, where they choose what to share. Nothing flips here. */
   onMakePublic: () => void;
-  /**
-   * "Made by Boardsesh for {layout}": the hub's Boardsesh shelf, which owns its
-   * query. The first rung, above the count line.
-   */
-  madeByBoardseshShelf?: ReactNode;
-  /** "Setters on {layout}": the hub's setter shelf, which owns its query. */
-  settersShelf?: ReactNode;
 };
 
 function RowGlyph({ name }: { name: 'boards' | 'discover' }) {
@@ -50,8 +43,9 @@ function RowGlyph({ name }: { name: 'boards' | 'discover' }) {
 
 /**
  * What Discover shows when the climber's board has few public playlists
- * (#8387): the playlists Boardsesh builds for it, how many public ones there are, their own private ones with Make public, wider
- * scopes to try, and the setters on the board.
+ * (#8387): how many public ones there are, their own private ones with Make
+ * public, and wider scopes to try. Boardsesh's lists and the board's setters
+ * have sections of their own on the hub, so the ladder never repeats them.
  */
 export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
   ladder,
@@ -60,8 +54,6 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
   layoutName,
   onWiden,
   onMakePublic,
-  madeByBoardseshShelf,
-  settersShelf,
 }: DiscoverScopeLadderProps) {
   const { t } = useTranslation('playlists');
   const joinNames = useCallback<LayoutNameJoiner>(
@@ -115,7 +107,6 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
 
   return (
     <View style={styles.ladder} testID="discover-scope-ladder">
-      {madeByBoardseshShelf}
       <Text tone="secondary" variant="subheadline" style={styles.note}>
         {ladder.count === 0 ? t('library.ladder.noneHere') : t('library.ladder.countHere', { count: ladder.count })}
       </Text>
@@ -144,7 +135,6 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
           </View>
         </View>
       ) : null}
-      {settersShelf}
     </View>
   );
 });

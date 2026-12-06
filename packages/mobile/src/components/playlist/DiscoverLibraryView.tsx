@@ -11,7 +11,6 @@ import { OfflineStateView } from '../OfflineStateView';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { TextAction } from '../TextAction';
-import { SectionHeader } from '../SectionHeader';
 import { useTheme } from '../../providers/theme-provider';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
@@ -32,6 +31,11 @@ export type DiscoverLibraryViewProps = {
   effectiveOffline: boolean;
   onRetry: () => void;
   onCreate: () => void;
+  /**
+   * The first content row: the scope capsule (#8387). It scrolls away with the
+   * shelves instead of floating over them, and draws nothing over content.
+   */
+  controlRow?: ReactNode;
   /** The shelves, already in the climber's order (Settings › Discover) with hidden ones left out. */
   sections?: ReactNode;
   /** After the shelves: the link to Settings › Discover. */
@@ -40,43 +44,6 @@ export type DiscoverLibraryViewProps = {
   createAction?: ReactNode;
   overlays?: ReactNode;
 };
-
-export type DiscoverSavedGridProps = {
-  /** The grid's cells, two to a row. Each wraps itself in `discoverGridItemStyle`. */
-  children: ReactNode;
-  onSeeAll?: () => void;
-  /** "4 more saved on other boards": playlists the scope leaves out. 0 hides the link. */
-  otherBoardsCount: number;
-  onOpenOtherBoards: () => void;
-};
-
-/** The Saved grid at the top of Discover, with the link to what's saved on other boards. */
-export function DiscoverSavedGrid({ children, onSeeAll, otherBoardsCount, onOpenOtherBoards }: DiscoverSavedGridProps) {
-  const { t } = useTranslation('playlists');
-  return (
-    <View style={styles.section} testID="discover-saved">
-      <SectionHeader
-        title={t('library.sections.saved')}
-        actionLabel={onSeeAll ? t('library.allPlaylists.seeAll') : undefined}
-        onActionPress={onSeeAll}
-      />
-      <View style={styles.grid}>{children}</View>
-      {otherBoardsCount > 0 ? (
-        <View style={styles.savedFooter}>
-          <TextAction
-            label={t('library.savedOtherBoards', { count: otherBoardsCount })}
-            onPress={onOpenOtherBoards}
-            chevron
-            reach="down"
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** One cell of the Saved grid. */
-export const discoverGridItemStyle = StyleSheet.create({ item: { width: '50%', paddingEnd: spacing[3] } }).item;
 
 /** Shared library layout; its owner supplies the bounded shelves and live actions. */
 export function DiscoverLibraryView({
@@ -94,6 +61,7 @@ export function DiscoverLibraryView({
   effectiveOffline,
   onRetry,
   onCreate,
+  controlRow,
   sections,
   footer,
   chrome,
@@ -124,6 +92,7 @@ export function DiscoverLibraryView({
           }
         >
           {!nativeRootHeader && <ScreenTitle style={styles.screenTitle}>{t('bottomTabBar.discover')}</ScreenTitle>}
+          {controlRow ? <View style={styles.controlRow}>{controlRow}</View> : null}
           {showSignInPrompt ? (
             <PressableSurface
               style={[styles.signInBanner, { borderColor: systemColors.separator }]}
@@ -200,20 +169,8 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: spacing[2],
   },
-  section: {
-    marginTop: spacing[2],
-    marginBottom: spacing[2],
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing[4],
-    rowGap: spacing[4],
-  },
-  savedFooter: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[3],
+  controlRow: {
+    paddingTop: spacing[1],
   },
   signInBanner: {
     flexDirection: 'row',

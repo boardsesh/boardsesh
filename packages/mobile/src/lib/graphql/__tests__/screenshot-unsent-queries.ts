@@ -70,6 +70,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymBySlug',
   'GetGymMembers',
   'GetGymPendingClaim',
+  // The library list with chips (#8387): only the My playlists "See all" sends it.
+  'GetLibraryPlaylists',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',

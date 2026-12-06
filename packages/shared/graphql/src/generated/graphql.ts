@@ -17759,6 +17759,10 @@ export type GetPlaylistQuery = {
   __typename?: 'Query';
   playlist?: {
     __typename?: 'Playlist';
+    saveCount: number;
+    isSavedByMe: boolean;
+    primaryLayoutId?: number | null;
+    layoutName?: string | null;
     id: string;
     uuid: string;
     boardType: string;
@@ -17776,6 +17780,18 @@ export type GetPlaylistQuery = {
     followerCount: number;
     isFollowedByMe: boolean;
     isPinnedByMe: boolean;
+    creator?: {
+      __typename?: 'PlaylistCreatorSummary';
+      userId: string;
+      displayName: string;
+      avatarUrl?: string | null;
+    } | null;
+    gradeSummary?: {
+      __typename?: 'PlaylistGradeSummary';
+      gradedClimbCount: number;
+      p10Difficulty: number;
+      p90Difficulty: number;
+    } | null;
   } | null;
 };
 
@@ -18120,6 +18136,99 @@ export type GetMySmartPlaylistCountsQueryVariables = Exact<{ [key: string]: neve
 export type GetMySmartPlaylistCountsQuery = {
   __typename?: 'Query';
   mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+};
+
+export type SavePlaylistMutationVariables = Exact<{
+  input: SavePlaylistInput;
+}>;
+
+export type SavePlaylistMutation = { __typename?: 'Mutation'; savePlaylist: boolean };
+
+export type UnsavePlaylistMutationVariables = Exact<{
+  input: SavePlaylistInput;
+}>;
+
+export type UnsavePlaylistMutation = { __typename?: 'Mutation'; unsavePlaylist: boolean };
+
+export type GetLibraryPlaylistsQueryVariables = Exact<{
+  input: GetAllUserPlaylistsInput;
+}>;
+
+export type GetLibraryPlaylistsQuery = {
+  __typename?: 'Query';
+  allUserPlaylists: {
+    __typename?: 'AllUserPlaylistsResult';
+    totalCount: number;
+    hasMore: boolean;
+    otherBoardsCount?: number | null;
+    playlists: Array<{
+      __typename?: 'Playlist';
+      primaryLayoutId?: number | null;
+      layoutName?: string | null;
+      id: string;
+      uuid: string;
+      boardType: string;
+      layoutId?: number | null;
+      name: string;
+      description?: string | null;
+      isPublic: boolean;
+      color?: string | null;
+      icon?: string | null;
+      createdAt: string;
+      updatedAt: string;
+      lastAccessedAt?: string | null;
+      climbCount: number;
+      userRole?: string | null;
+      followerCount: number;
+      isFollowedByMe: boolean;
+      isPinnedByMe: boolean;
+      creator?: {
+        __typename?: 'PlaylistCreatorSummary';
+        userId: string;
+        displayName: string;
+        avatarUrl?: string | null;
+      } | null;
+    }>;
+  };
+};
+
+export type GetUserPublicPlaylistsQueryVariables = Exact<{
+  input: UserPublicPlaylistsInput;
+}>;
+
+export type GetUserPublicPlaylistsQuery = {
+  __typename?: 'Query';
+  userPublicPlaylists: {
+    __typename?: 'DiscoverPlaylistsResult';
+    totalCount: number;
+    hasMore: boolean;
+    playlists: Array<{
+      __typename?: 'DiscoverablePlaylist';
+      id: string;
+      uuid: string;
+      boardType: string;
+      layoutId?: number | null;
+      name: string;
+      description?: string | null;
+      color?: string | null;
+      icon?: string | null;
+      createdAt: string;
+      updatedAt: string;
+      climbCount: number;
+      creatorId: string;
+      creatorName: string;
+      saveCount: number;
+      primaryLayoutId?: number | null;
+      layoutName?: string | null;
+      isGeneratedRecommendation: boolean;
+      creator: {
+        __typename?: 'PlaylistCreatorSummary';
+        userId: string;
+        displayName: string;
+        avatarUrl?: string | null;
+      };
+    }>;
+  };
 };
 
 export type PrivacySettingsQueryVariables = Exact<{ [key: string]: never }>;
@@ -26107,7 +26216,37 @@ export const GetPlaylistDocument = {
             ],
             selectionSet: {
               kind: 'SelectionSet',
-              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'PlaylistFields' } }],
+              selections: [
+                { kind: 'FragmentSpread', name: { kind: 'Name', value: 'PlaylistFields' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'creator' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'saveCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isSavedByMe' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'gradeSummary' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'gradedClimbCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'p10Difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'p90Difficulty' } },
+                    ],
+                  },
+                },
+              ],
             },
           },
         ],
@@ -27108,6 +27247,254 @@ export const GetMySmartPlaylistCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+export const SavePlaylistDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SavePlaylist' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'SavePlaylistInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'savePlaylist' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SavePlaylistMutation, SavePlaylistMutationVariables>;
+export const UnsavePlaylistDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'UnsavePlaylist' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'SavePlaylistInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'unsavePlaylist' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<UnsavePlaylistMutation, UnsavePlaylistMutationVariables>;
+export const GetLibraryPlaylistsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetLibraryPlaylists' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'GetAllUserPlaylistsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'allUserPlaylists' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'playlists' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'FragmentSpread', name: { kind: 'Name', value: 'PlaylistFields' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'creator' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'otherBoardsCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'PlaylistFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'Playlist' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isPublic' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'color' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'icon' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'lastAccessedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'userRole' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'followerCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isFollowedByMe' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isPinnedByMe' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetLibraryPlaylistsQuery, GetLibraryPlaylistsQueryVariables>;
+export const GetUserPublicPlaylistsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetUserPublicPlaylists' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'UserPublicPlaylistsInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'userPublicPlaylists' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'playlists' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'color' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'icon' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'creatorId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'creatorName' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'creator' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'saveCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isGeneratedRecommendation' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetUserPublicPlaylistsQuery, GetUserPublicPlaylistsQueryVariables>;
 export const PrivacySettingsDocument = {
   kind: 'Document',
   definitions: [

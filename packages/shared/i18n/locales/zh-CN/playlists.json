@@ -29,17 +29,17 @@
       "cta": "登录"
     },
     "sections": {
-      "forYou": "为你推荐",
       "madeByBoardsesh": "Boardsesh 出品",
-      "madeByBoardseshFor": "Boardsesh 为 {{board}} 出品",
-      "madeByBoardseshEverywhere": "Boardsesh 为所有训练板出品",
       "community": "社区线路集",
-      "saved": "已保存",
       "following": "来自你关注的岩友",
       "popularOn": "{{board}} 热门",
       "popularEverywhere": "所有训练板热门",
       "newOn": "{{board}} 最新",
-      "newEverywhere": "所有训练板最新"
+      "newEverywhere": "所有训练板最新",
+      "moreFromBoardsesh": "更多 Boardsesh 出品",
+      "moreFromBoardseshFor": "更多 Boardsesh 为 {{board}} 出品",
+      "moreFromBoardseshEverywhere": "更多 Boardsesh 为所有训练板出品",
+      "settersOn": "{{board}} 的定线员"
     },
     "scope": {
       "allBoards": "所有训练板",
@@ -89,8 +89,7 @@
       "layoutSeries": "{{first}}、{{second}}",
       "otherLayoutsAny": "所有 {{brand}} 的线路集",
       "allBoardsTitle": "所有训练板",
-      "allBoardsSubtitle": "所有训练板的公开线路集",
-      "settersOn": "{{board}} 的定线员"
+      "allBoardsSubtitle": "所有训练板的公开线路集"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "难度 {{band}}",
@@ -222,6 +221,15 @@
       "loadTitle": "无法加载线路库",
       "loadDescription": "加载线路库时出错，请重试。",
       "tryAgain": "重试"
+    },
+    "hero": {
+      "playFailed": "无法开始这个线路集，请重试。"
+    },
+    "quickGrid": {
+      "seeAll": "你的全部线路集"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "为你挑选"
     }
   },
   "detail": {
@@ -316,9 +324,6 @@
       "multiBoardPlaylist": "{{boards}} 线路集",
       "gradeBand": "{{low}} 至 {{high}}"
     },
-    "followerCount_one": "{{count}} 位关注者",
-    "followerCount_other": "{{count}} 位关注者",
-    "followFailed": "更新关注状态失败",
     "errors": {
       "notFoundTitle": "未找到线路集",
       "notFoundDescription": "此线路集可能已删除，或你没有查看权限。",
@@ -381,6 +386,15 @@
       "description": "描述",
       "descriptionPlaceholder": "描述（选填）…",
       "color": "颜色"
+    },
+    "audience": {
+      "public": "公开 · 在 {{board}} 上攀爬的人都能找到它。",
+      "publicThisBoard": "公开 · 在这块训练板上攀爬的人都能找到它。",
+      "publicSpraywall": "公开 · 在这面喷点墙上攀爬的人都能找到它。",
+      "followers": "已批准的关注者 · 只有你批准的人能看到它。",
+      "onlyMe": "仅自己 · 其他人都看不到它。",
+      "change": "更改",
+      "changeA11y": "更改谁能看到这个线路集"
     }
   },
   "bottomTabBar": {
@@ -405,6 +419,54 @@
     "empty": {
       "title": "还没有公开线路集",
       "body": "在应用中创建后，就会显示在这里。"
+    }
+  },
+  "save": {
+    "save": "收藏",
+    "saved": "已收藏",
+    "saveAriaLabel": "收藏线路集",
+    "unsaveAriaLabel": "取消收藏",
+    "savedCount_one": "{{count}} 位攀岩者收藏",
+    "savedCount_other": "{{count}} 位攀岩者收藏",
+    "saveFailed": "收藏线路集失败，请重试。",
+    "unsaveFailed": "取消收藏失败，请重试。",
+    "signInToSave": "登录后即可收藏线路集",
+    "byCreator": "{{name}} 创建",
+    "openCreator": "打开 {{name}} 的主页",
+    "moreBy": "{{name}} 的更多线路集",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · {{name}} 创建",
+    "library": {
+      "all": "全部",
+      "owned": "我创建的",
+      "saved": "已收藏",
+      "savedEmptyTitle": "还没有收藏",
+      "savedEmptyDescription": "在任意线路集上点「收藏」，它就会出现在这里，不限训练板。"
+    },
+    "profile": {
+      "title": "线路集",
+      "seeAll": "查看全部",
+      "empty": "还没有公开的线路集",
+      "loadFailed": "无法加载这些线路集，请重试。"
+    }
+  },
+  "share": {
+    "message": "{{name}}：{{climbs}}，{{grades}}，{{board}}",
+    "messageNoGrades": "{{name}}：{{climbs}}，{{board}}",
+    "makePublic": {
+      "title": "设为公开才能分享链接",
+      "confirm": "设为公开并分享",
+      "cancel": "取消",
+      "privateAccount": "你的账号是私密的。这个线路集和你的名字都会公开，并可能出现在「发现」里。",
+      "failed": "无法设为公开，请重试。"
+    },
+    "nudge": {
+      "title": "把「{{name}}」分享给在你这块训练板上攀爬的人？",
+      "body": "它会出现在「发现」里，你随时可以关闭。",
+      "makePublic": "设为公开",
+      "notNow": "暂时不用",
+      "confirmTitle": "把这个线路集设为公开？"
     }
   }
 }

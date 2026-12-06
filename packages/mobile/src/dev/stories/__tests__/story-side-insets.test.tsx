@@ -58,6 +58,7 @@ vi.mock('../../../components/user-drawer/UserAvatarToolbarActionView', () => ({
 }));
 vi.mock('../../../components/you/ProfileTopChromeView', () => ({ ProfileTopChromeView: () => null }));
 vi.mock('../../../components/you/ProgressView', () => ({ ProgressView: () => <div data-testid="progress-content" /> }));
+vi.mock('../../../components/playlist/PublicPlaylistsShelf', () => ({ PublicPlaylistsShelf: () => null }));
 vi.mock('../../../components/climbs/ClimbsView', async () => {
   const { flattenStyle } = await import('../../../../test/flatten-style');
   return {

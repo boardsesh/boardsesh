@@ -123,6 +123,10 @@ export async function getAllUserPlaylistsLocal(
   input: GetAllUserPlaylistsInput,
   viewerId: string,
 ): Promise<GetAllUserPlaylistsQueryResponse | null> {
+  // Only owned playlists sync, so a saved list (SAVED, or ALL with the saved
+  // ones in it) cannot be answered here: decline rather than pass the owned
+  // ones off as the climber's saved library.
+  if (input.source && input.source !== 'OWNED') return null;
   return withOwner(db, viewerId, async () => {
     const scope = playlistScope(input);
     const page = input.page ?? 0;
