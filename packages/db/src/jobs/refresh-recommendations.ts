@@ -34,6 +34,7 @@ import {
 import { rowsOf } from '../queries/util/rows';
 import { snapshotClimbStatsHistoryIfDue } from '../queries/climb-stats';
 import { refreshPlaylistGradeSummariesFor } from '../queries/playlists/grade-summaries';
+import { buildGeneratedRecommendationKey } from '../queries/playlists/generated-recommendation-key';
 import { ensureJobSystemUser } from './system-user';
 import { RECOMMENDATIONS_USER_ID } from '../queries/system-accounts';
 import { defaultTransact, type JobDatabase, type JobLogger, type JobRunOptions, type JobTransact } from './types';
@@ -369,7 +370,7 @@ async function upsertCohortPlaylist(
     return { name, count: 0, skipped: true };
   }
 
-  const key = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}:${cohort.angle}:${variant.slug}`;
+  const key = buildGeneratedRecommendationKey({ ...cohort, kind: variant.slug });
 
   // Upsert the playlist and atomically swap its climbs — a crash mid-swap must
   // never leave a published playlist empty.

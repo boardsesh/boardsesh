@@ -220,6 +220,34 @@ describe('playlistScopeCounts', () => {
     }
   });
 
+  it('names the other layouts of every catalogue board, MoonBoard included', async () => {
+    await seedPlaylist({ uuid: 'scope-moon-2016', owner: SAM, boardType: 'moonboard', layoutId: 2 });
+    await seedPlaylist({ uuid: 'scope-moon-2024', owner: ALEX, boardType: 'moonboard', layoutId: 3 });
+    await seedPlaylist({
+      uuid: 'scope-moon-circuit',
+      owner: ALEX,
+      boardType: 'moonboard',
+      layoutId: null,
+      summaryLayoutId: 4,
+    });
+    await seedPlaylist({ uuid: 'scope-woods', owner: SAM, boardType: 'woods', layoutId: 1 });
+    await seedPlaylist({ uuid: 'scope-tension', owner: SAM, boardType: 'tension', layoutId: 10 });
+
+    const moonboard = await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType: 'moonboard', layoutId: 2 } }, VIEWER);
+    expect(moonboard.playlistScopeCounts.otherLayouts).toEqual([
+      { layoutId: 3, layoutName: 'MoonBoard 2024', count: 1 },
+      { layoutId: 4, layoutName: 'MoonBoard Masters 2017', count: 1 },
+    ]);
+    // Woods is code-defined like MoonBoard; Tension comes from the generated Aurora table.
+    for (const [boardType, layoutId, layoutName] of [
+      ['woods', 1, 'Original'],
+      ['tension', 10, 'Tension Board 2 Mirror'],
+    ] as const) {
+      const reply = await run<ScopeReply>(SCOPE_COUNTS, { input: { boardType } }, VIEWER);
+      expect(reply.playlistScopeCounts.otherLayouts).toEqual([{ layoutId, layoutName, count: 1 }]);
+    }
+  });
+
   it('never lists spray walls, which would name private ones', async () => {
     await seedPlaylist({ uuid: 'scope-spray-mine', owner: SAM, boardType: 'spray', layoutId: 900001 });
     await seedPlaylist({ uuid: 'scope-spray-other', owner: ALEX, boardType: 'spray', layoutId: 900002 });
@@ -278,7 +306,7 @@ describe('searchPlaylists across boards', () => {
       summaryLayoutId: 1,
       climbs: 3,
     });
-    await seedPlaylist({ uuid: 'search-original', owner: ALEX, name: 'Morning crimps', climbs: 2 });
+    await seedPlaylist({ uuid: 'search-original', owner: ALEX, name: 'Crimps for the morning', climbs: 2 });
     await seedPlaylist({ uuid: 'search-pat', owner: PRIVATE_PAT, name: 'Crimp secrets' });
     await seedPlaylist({ uuid: 'search-other-name', owner: SAM, name: 'Slopers', boardType: 'moonboard', layoutId: 2 });
   }
@@ -319,6 +347,83 @@ describe('searchPlaylists across boards', () => {
     expect(reply.searchPlaylists.totalCount).toBe(4);
   });
 
+  it('names a MoonBoard row by its catalogue layout and never names a spray wall', async () => {
+    await seedSearch();
+    await seedPlaylist({
+      uuid: 'search-spray',
+      owner: ALEX,
+      name: 'Sloper spray',
+      boardType: 'spray',
+      layoutId: 900001,
+    });
+    const reply = await run<SearchReply>(SEARCH, { input: { query: 'sloper' } }, null);
+    expect(
+      Object.fromEntries(reply.searchPlaylists.playlists.map((playlist) => [playlist.uuid, playlist.layoutName])),
+    ).toEqual({ 'search-other-name': 'MoonBoard 2016', 'search-spray': null });
+  });
+
+  it('returns the grade band Discover returns', async () => {
+    await seedSearch();
+    const [original] = await db
+      .select({ id: dbSchema.playlists.id })
+      .from(dbSchema.playlists)
+      .where(sql`${dbSchema.playlists.uuid} = 'search-original'`);
+    await db.insert(dbSchema.playlistGradeSummaries).values({
+      playlistId: original.id,
+      boardType: 'kilter',
+      gradedClimbCount: 2,
+      minDifficulty: 14,
+      p10Difficulty: 14,
+      medianDifficulty: 16,
+      p90Difficulty: 18,
+      maxDifficulty: 18,
+    });
+    const GRADE_BAND = /* GraphQL */ `
+      fragment Band on DiscoverablePlaylist {
+        uuid
+        gradeSummary {
+          gradedClimbCount
+          minDifficulty
+          p10Difficulty
+          medianDifficulty
+          p90Difficulty
+          maxDifficulty
+        }
+      }
+      query Bands($search: SearchPlaylistsInput!, $discover: DiscoverPlaylistsInput!) {
+        searchPlaylists(input: $search) {
+          playlists {
+            ...Band
+          }
+        }
+        discoverPlaylists(input: $discover) {
+          playlists {
+            ...Band
+          }
+        }
+      }
+    `;
+    type Band = { uuid: string; gradeSummary: Record<string, number> | null };
+    const reply = await run<{
+      searchPlaylists: { playlists: Band[] };
+      discoverPlaylists: { playlists: Band[] };
+    }>(GRADE_BAND, { search: { query: 'crimp' }, discover: { boardType: 'kilter' } }, null);
+
+    const searched = new Map(reply.searchPlaylists.playlists.map((row) => [row.uuid, row.gradeSummary]));
+    const discovered = new Map(reply.discoverPlaylists.playlists.map((row) => [row.uuid, row.gradeSummary]));
+    expect(searched.get('search-original')).toEqual({
+      gradedClimbCount: 2,
+      minDifficulty: 14,
+      p10Difficulty: 14,
+      medianDifficulty: 16,
+      p90Difficulty: 18,
+      maxDifficulty: 18,
+    });
+    expect(searched.get('search-original')).toEqual(discovered.get('search-original'));
+    // No graded climb, no band.
+    expect(searched.get('search-homewall')).toBeNull();
+  });
+
   it('filters by layout with Discover’s layout rule', async () => {
     await seedSearch();
     const reply = await run<SearchReply>(SEARCH, { input: { query: 'crimp', boardType: 'kilter', layoutId: 1 } }, null);
@@ -345,6 +450,202 @@ describe('searchPlaylists across boards', () => {
     expect(reply.searchPlaylists.creators).toEqual([
       { userId: SAM, displayName: 'Sam Crimps', avatarUrl: 'https://example.test/sam.png', playlistCount: 3 },
     ]);
+  });
+});
+
+describe('searchPlaylists ranking and Boardsesh mixes', () => {
+  const RANKED = /* GraphQL */ `
+    query Ranked($input: SearchPlaylistsInput!) {
+      searchPlaylists(input: $input) {
+        totalCount
+        hasMore
+        playlists {
+          uuid
+          saveCount
+          isGeneratedRecommendation
+          generatedKind
+          generatedAngle
+        }
+      }
+    }
+  `;
+  type RankedRow = {
+    uuid: string;
+    saveCount: number;
+    isGeneratedRecommendation: boolean;
+    generatedKind: string | null;
+    generatedAngle: number | null;
+  };
+  type RankedReply = { searchPlaylists: { totalCount: number; hasMore: boolean; playlists: RankedRow[] } };
+
+  async function search(input: Record<string, unknown>, userId: string | null = VIEWER) {
+    return (await run<RankedReply>(RANKED, { input }, userId)).searchPlaylists;
+  }
+
+  async function save(playlistId: bigint, userIds: string[]) {
+    await db.insert(dbSchema.userPlaylistPins).values(userIds.map((userId) => ({ userId, playlistId })));
+  }
+
+  it('puts the whole name first, then its start, then a word start, then anywhere', async () => {
+    // The weakest match is the biggest, most saved list on the preferred layout:
+    // match quality still wins.
+    const contains = await seedPlaylist({ uuid: 'rank-contains', owner: SAM, name: 'Microcrimps', climbs: 9 });
+    await save(contains, [VIEWER, ALEX]);
+    await seedPlaylist({ uuid: 'rank-word', owner: ALEX, name: 'Morning crimps', boardType: 'tension', climbs: 4 });
+    await seedPlaylist({ uuid: 'rank-punctuation', owner: ALEX, name: 'TB2/Crimps', boardType: 'tension', climbs: 3 });
+    await seedPlaylist({ uuid: 'rank-prefix', owner: ALEX, name: 'Crimpy warmups', boardType: 'tension' });
+    await seedPlaylist({ uuid: 'rank-exact', owner: ALEX, name: 'CRIMP', boardType: 'moonboard', layoutId: 2 });
+
+    const result = await search({ query: 'crimp', preferBoardType: 'kilter', preferLayoutId: 1 });
+    expect(result.playlists.map((row) => row.uuid)).toEqual([
+      'rank-exact',
+      'rank-prefix',
+      // Two word starts: the bigger one first.
+      'rank-word',
+      'rank-punctuation',
+      'rank-contains',
+    ]);
+    expect(result.totalCount).toBe(5);
+  });
+
+  it('puts a climber’s list before a Boardsesh mix that matches as well', async () => {
+    // The mix is on the preferred layout and bigger; the climber's list is on another board.
+    await seedPlaylist({
+      uuid: 'rank-mix',
+      owner: ALEX,
+      name: 'Moon Crowd Favorites',
+      climbs: 6,
+      generated: 'kilter:1:10:40:crowd-favorites',
+    });
+    await seedPlaylist({
+      uuid: 'rank-climber',
+      owner: SAM,
+      name: 'Moon starters',
+      boardType: 'moonboard',
+      layoutId: 2,
+    });
+
+    const result = await search({ query: 'moon', preferBoardType: 'kilter', preferLayoutId: 1 });
+    expect(result.playlists.map((row) => row.uuid)).toEqual(['rank-climber', 'rank-mix']);
+  });
+
+  it('ranks your layout, then your board, then the rest, and only then saves', async () => {
+    const elsewhere = await seedPlaylist({ uuid: 'rank-tension', owner: SAM, name: 'Slab day', boardType: 'tension' });
+    await save(elsewhere, [VIEWER, ALEX, PRIVATE_PAT]);
+    await seedPlaylist({ uuid: 'rank-homewall', owner: SAM, name: 'Slab hour', layoutId: 8 });
+    await seedPlaylist({ uuid: 'rank-original', owner: SAM, name: 'Slab fest' });
+
+    const result = await search({ query: 'slab', preferBoardType: 'kilter', preferLayoutId: 1 });
+    expect(result.playlists.map((row) => row.uuid)).toEqual(['rank-original', 'rank-homewall', 'rank-tension']);
+  });
+
+  it('orders equal matches by the save count the row shows, then by size', async () => {
+    const big = await seedPlaylist({ uuid: 'rank-big', owner: SAM, name: 'Pinch session', climbs: 8 });
+    // The owner pinning their own list is not a save; an older app's follow is.
+    await save(big, [SAM]);
+    await db.insert(dbSchema.playlistFollows).values({ followerId: ALEX, playlistUuid: 'rank-big' });
+    const saved = await seedPlaylist({ uuid: 'rank-saved', owner: ALEX, name: 'Pinch party', climbs: 2 });
+    // A pin and a follow by one climber count once.
+    await save(saved, [VIEWER, PRIVATE_PAT]);
+    await db.insert(dbSchema.playlistFollows).values({ followerId: VIEWER, playlistUuid: 'rank-saved' });
+    await seedPlaylist({ uuid: 'rank-small', owner: ALEX, name: 'Pinch power', climbs: 1 });
+
+    const result = await search({ query: 'pinch' });
+    expect(result.playlists.map(({ uuid, saveCount }) => ({ uuid, saveCount }))).toEqual([
+      { uuid: 'rank-saved', saveCount: 2 },
+      { uuid: 'rank-big', saveCount: 1 },
+      { uuid: 'rank-small', saveCount: 0 },
+    ]);
+  });
+
+  it('reads punctuation in the query literally', async () => {
+    await seedPlaylist({ uuid: 'rank-plus', owner: SAM, name: 'Benchmarks (V4+) set' });
+    await seedPlaylist({ uuid: 'rank-dot', owner: SAM, name: 'V4.x circuit' });
+
+    expect((await search({ query: '(v4+' })).playlists.map((row) => row.uuid)).toEqual(['rank-plus']);
+    expect((await search({ query: 'v4.' })).playlists.map((row) => row.uuid)).toEqual(['rank-dot']);
+    expect((await search({ query: '[a-z]*' })).playlists).toEqual([]);
+  });
+
+  async function seedMixes() {
+    await seedPlaylist({
+      uuid: 'mix-favorites',
+      owner: ALEX,
+      name: 'Kilter Crowd Favorites',
+      generated: 'kilter:1:10:40:crowd-favorites',
+    });
+    await seedPlaylist({
+      uuid: 'mix-gems',
+      owner: ALEX,
+      name: 'Kilter Hidden Gems',
+      layoutId: 8,
+      generated: 'kilter:8:25:45:hidden-gems',
+    });
+    await seedPlaylist({ uuid: 'mix-climber', owner: SAM, name: 'Kilter projects' });
+  }
+
+  it('keeps only Boardsesh mixes, or only climbers’ lists, and counts the same rows', async () => {
+    await seedMixes();
+
+    const mixes = await search({ query: 'kilter', generatedRecommendation: true, limit: 1 });
+    expect(mixes).toMatchObject({ totalCount: 2, hasMore: true });
+    expect(mixes.playlists.every((row) => row.isGeneratedRecommendation)).toBe(true);
+
+    const climbers = await search({ query: 'kilter', generatedRecommendation: false });
+    expect(climbers).toMatchObject({ totalCount: 1, hasMore: false });
+    expect(climbers.playlists.map((row) => row.uuid)).toEqual(['mix-climber']);
+  });
+
+  it('returns both kinds when the filter is left out or null, as older apps send it', async () => {
+    await seedMixes();
+    for (const input of [{ query: 'kilter' }, { query: 'kilter', generatedRecommendation: null }]) {
+      const result = await search(input, null);
+      expect(result.totalCount).toBe(3);
+      // The climber's list first, then the mixes.
+      expect(result.playlists[0].uuid).toBe('mix-climber');
+      expect(new Set(result.playlists.map((row) => row.uuid))).toEqual(
+        new Set(['mix-climber', 'mix-favorites', 'mix-gems']),
+      );
+    }
+  });
+
+  it('names the kind and angle of a mix from its key, on search and Discover alike', async () => {
+    await seedMixes();
+    const expected = {
+      'mix-favorites': { generatedKind: 'crowd-favorites', generatedAngle: 40 },
+      'mix-gems': { generatedKind: 'hidden-gems', generatedAngle: 45 },
+      'mix-climber': { generatedKind: null, generatedAngle: null },
+    };
+    const searched = await search({ query: 'kilter' });
+    expect(
+      Object.fromEntries(
+        searched.playlists.map(({ uuid, generatedKind, generatedAngle }) => [uuid, { generatedKind, generatedAngle }]),
+      ),
+    ).toEqual(expected);
+
+    const discovered = await run<{ discoverPlaylists: { playlists: RankedRow[] } }>(
+      /* GraphQL */ `
+        query Discover($input: DiscoverPlaylistsInput!) {
+          discoverPlaylists(input: $input) {
+            playlists {
+              uuid
+              generatedKind
+              generatedAngle
+            }
+          }
+        }
+      `,
+      { input: { boardType: 'kilter' } },
+      null,
+    );
+    expect(
+      Object.fromEntries(
+        discovered.discoverPlaylists.playlists.map(({ uuid, generatedKind, generatedAngle }) => [
+          uuid,
+          { generatedKind, generatedAngle },
+        ]),
+      ),
+    ).toEqual(expected);
   });
 });
 

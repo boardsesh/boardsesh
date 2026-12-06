@@ -263,6 +263,7 @@ export const SearchPlaylistsInputSchema = z
     layoutId: z.number().int().positive().nullable().optional(),
     preferBoardType: BoardNameSchema.nullable().optional(),
     preferLayoutId: z.number().int().positive().nullable().optional(),
+    generatedRecommendation: z.boolean().nullable().optional(),
     limit: z.number().int().min(1).max(50).optional().default(20),
     offset: z.number().int().min(0).optional().default(0),
   })
