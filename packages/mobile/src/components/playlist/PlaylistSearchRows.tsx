@@ -23,6 +23,8 @@ const TOP_CARD_ART = 84;
 const CLIMBER_CIRCLE = 64;
 const TILE_HEIGHT = 96;
 const TILE_BOARD_ART = 56;
+/** How far the corner drawing reaches above the tile's padding, so a long title wraps above it. */
+const TILE_ART_REACH = TILE_BOARD_ART - spacing[3];
 const GUTTER = spacing[4];
 
 /** A board drawing painted or failed, for a capture that waits on it. Keyed by tile or card. */
@@ -545,7 +547,8 @@ const BrowseTileView = memo(function BrowseTileView({
       accessibilityLabel={tile.title}
       style={tileStyle}
     >
-      <Text variant="headline" numberOfLines={2} color={titleColor} style={styles.tileTitle}>
+      {/* Never cut: at large text sizes the tile grows instead, and keeps its title clear of the drawing. */}
+      <Text variant="headline" color={titleColor} style={thumbnail ? styles.tileTitleWithArt : styles.tileTitle}>
         {tile.title}
       </Text>
       {thumbnail ? (
@@ -675,7 +678,7 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    height: TILE_HEIGHT,
+    minHeight: TILE_HEIGHT,
     borderRadius: 10,
     borderCurve: 'continuous',
     overflow: 'hidden',
@@ -686,6 +689,11 @@ const styles = StyleSheet.create({
   },
   tileTitle: {
     fontWeight: '700',
+  },
+  tileTitleWithArt: {
+    fontWeight: '700',
+    // The rotated drawing reaches this far up from the tile's bottom edge.
+    marginBottom: TILE_ART_REACH,
   },
   tileArt: {
     position: 'absolute',

@@ -374,6 +374,29 @@ describe('PlaylistSearchScreen', () => {
     ]);
   });
 
+  it('waits for typing to pause, then asks both searches for the same query', () => {
+    render(createElement(PlaylistSearchScreen));
+    fireEvent.change(field(), { target: { value: 'war' } });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.change(field(), { target: { value: 'warm' } });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(search.calls.some((call) => call.enabled && call.input.query.startsWith('war'))).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    // Climbers' lists and Boardsesh mixes are keyed by the same query, so neither can show another's answer.
+    expect(
+      search.calls.slice(-2).map((call) => [call.enabled, call.input.query, call.input.generatedRecommendation]),
+    ).toEqual([
+      [true, 'warm', false],
+      [true, 'warm', true],
+    ]);
+  });
+
   it('forgets one recent with its ✕ and all of them with Clear', () => {
     rememberPlaylistSearch('crimps');
     rememberPlaylistSearch('slopers');
@@ -393,7 +416,9 @@ describe('PlaylistSearchScreen', () => {
     ];
     search.creators = [{ userId: 'u1', displayName: 'CrimpLord', avatarUrl: null, playlistCount: 1 }];
     search.totalCount = 3;
-    search.mixes = [{ ...playlist('m1', 'kilter', 1, 'Fresh · Kilter'), isGeneratedRecommendation: true }];
+    search.mixes = [
+      { ...playlist('m1', 'kilter', 1, 'Fresh · Kilter'), isGeneratedRecommendation: true, generatedKind: 'fresh' },
+    ];
     search.mixCount = 20;
     const { container, getByText } = render(createElement(PlaylistSearchScreen));
     type('crimp');

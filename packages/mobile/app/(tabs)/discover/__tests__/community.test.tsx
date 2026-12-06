@@ -345,7 +345,9 @@ describe('CommunityPlaylistsScreen filters', () => {
   it('opens a Boardsesh mix tile on those lists only, with no made-by control', () => {
     routeParams.value = { title: 'Hidden Gems', kind: 'hidden-gems' };
     const { queryByLabelText } = render(<CommunityPlaylistsScreen />);
-    expect(lastInput()).toMatchObject({ generatedRecommendation: true, name: 'Hidden Gems' });
+    expect(lastInput()).toMatchObject({ generatedRecommendation: true, generatedKind: 'hidden-gems' });
+    // The kind is the server's filter on the stored key, never the English list name.
+    expect(lastInput()).not.toHaveProperty('name');
     expect(lastInput()).not.toHaveProperty('excludeCreatorIds');
     expect(queryByLabelText('library.community.madeByLabel')).toBeNull();
   });

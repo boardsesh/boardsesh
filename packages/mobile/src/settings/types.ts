@@ -20,7 +20,6 @@ export type OwnedSprayWallPinLedger = {
   wallUuids: string[];
 };
 
-/** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
 /**
  * One entry of Discover's recent playlist searches (#8387): a query searched
  * again on tap, or a playlist or climber opened again on tap. Only what the
@@ -31,6 +30,7 @@ export type StoredPlaylistSearchRecent =
   | { kind: 'playlist'; uuid: string; name: string; creatorName: string; color?: string | null; icon?: string | null }
   | { kind: 'climber'; userId: string; displayName: string; avatarUrl?: string | null };
 
+/** One board's widened Discover scope in `discoverScopesV1`. Values are validated on read. */
 export type StoredDiscoverScope = {
   /** `boardType:layoutId`. */
   boardKey: string;

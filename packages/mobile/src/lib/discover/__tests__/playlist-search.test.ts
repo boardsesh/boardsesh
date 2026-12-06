@@ -76,8 +76,19 @@ function playlist(
   };
 }
 
-function mix(uuid: string, boardType: string, layoutId: number, name: string): DiscoverablePlaylist {
-  return playlist(uuid, boardType, layoutId, { name, isGeneratedRecommendation: true, creatorName: 'Boardsesh' });
+function mix(
+  uuid: string,
+  boardType: string,
+  layoutId: number,
+  name: string,
+  generatedKind: string | null = 'fresh',
+): DiscoverablePlaylist {
+  return playlist(uuid, boardType, layoutId, {
+    name,
+    isGeneratedRecommendation: true,
+    creatorName: 'Boardsesh',
+    generatedKind,
+  });
 }
 
 function creator(userId: string, displayName = `Climber ${userId}`): PlaylistCreator {
@@ -143,12 +154,14 @@ describe('matchBoardBrand', () => {
 });
 
 describe('Boardsesh mixes', () => {
-  it('reads the kind from the server, else from the stored name, and keeps the rest as detail', () => {
-    const crowd = mix('m1', 'kilter', 1, 'Crowd Favorites · Kilter Board Original 12 x 12 @ 40°');
+  it('reads the kind from the server, never the name, and keeps the rest of the name as detail', () => {
+    const crowd = mix('m1', 'kilter', 1, 'Crowd Favorites · Kilter Board Original 12 x 12 @ 40°', 'crowd-favorites');
     expect(searchMixKind(crowd)).toBe('crowd-favorites');
     expect(searchMixDetail(crowd)).toBe('Kilter Board Original 12 x 12 @ 40°');
     expect(searchMixKind({ name: 'Anything', generatedKind: 'hidden-gems' })).toBe('hidden-gems');
-    expect(searchMixKind({ name: 'Freshly set' })).toBeNull();
+    // A mix-shaped name without a kind from the server (a key it could not read) is a plain list.
+    expect(searchMixKind({ name: 'Crowd Favorites · x', generatedKind: null })).toBeNull();
+    expect(searchMixKind({ name: 'Fresh', generatedKind: 'not-a-kind' })).toBeNull();
     expect(searchMixDetail({ name: 'Freshly set' })).toBeNull();
   });
 });
@@ -186,7 +199,10 @@ describe('buildResultRows', () => {
   const onLayout = playlist('a', 'kilter', 1, { name: 'Crimpy Warmups' });
   const onLayoutToo = playlist('b', 'kilter', 1);
   const tension = playlist('c', 'tension', 10);
-  const mixes = [mix('m1', 'moonboard', 2, 'Fresh · MoonBoard 2016 @ 40°'), mix('m2', 'kilter', 1, 'Hidden Gems · x')];
+  const mixes = [
+    mix('m1', 'moonboard', 2, 'Fresh · MoonBoard 2016 @ 40°'),
+    mix('m2', 'kilter', 1, 'Hidden Gems · x', 'hidden-gems'),
+  ];
 
   it('leads All with the top result and never repeats it below', () => {
     const rows = buildResultRows(
@@ -237,6 +253,14 @@ describe('buildResultRows', () => {
       'header:top',
       'topPlaylist',
     ]);
+  });
+
+  it('counts every Boardsesh list in the fold but draws no cover for the one on top', () => {
+    const rows = buildResultRows('all', 'x', results({ mixes, mixCount: 7 }), KILTER_ORIGINAL);
+    expect(kinds(rows)).toEqual(['header:top', 'topPlaylist', 'mixesFold']);
+    const fold = rows.find((row) => row.kind === 'mixesFold');
+    expect(fold?.kind === 'mixesFold' && fold.count).toBe(7);
+    expect(fold?.kind === 'mixesFold' && fold.covers.map((cover) => cover.key)).toEqual(['m2']);
   });
 
   it('lists one kind under each chip, Boardsesh mixes grouped by board', () => {

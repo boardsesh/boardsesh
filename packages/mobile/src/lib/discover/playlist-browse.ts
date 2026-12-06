@@ -9,35 +9,19 @@
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { V_GRADE_COLORS } from '@boardsesh/board-constants/grade-colors';
 import type { CommunityPlaylistsInput } from '@boardsesh/playlists-react';
+import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { discoverLayoutLabel } from './discover-scope';
 
-/** The three kinds of list Boardsesh makes for a board, by their backend slug. */
+/**
+ * The three kinds of list Boardsesh makes for a board, by their backend slug:
+ * `GENERATED_RECOMMENDATION_KINDS` in `@boardsesh/db`, the only values
+ * `discoverPlaylists`' `generatedKind` filter accepts.
+ */
 export const GENERATED_MIX_KINDS = ['crowd-favorites', 'hidden-gems', 'fresh'] as const;
 export type GeneratedMixKind = (typeof GENERATED_MIX_KINDS)[number];
 
 export function isGeneratedMixKind(value: unknown): value is GeneratedMixKind {
   return typeof value === 'string' && (GENERATED_MIX_KINDS as readonly string[]).includes(value);
-}
-
-/**
- * How the recommendation job names each kind (`packages/db/src/jobs/
- * refresh-recommendations.ts`): "Crowd Favorites · Kilter Board Original 12 x 12
- * @ 40°". The names are stored in English and never translated, so a kind tile
- * finds its lists by this prefix until `discoverPlaylists` can filter on kind.
- */
-export const GENERATED_MIX_NAME_PREFIX: Record<GeneratedMixKind, string> = {
-  'crowd-favorites': 'Crowd Favorites',
-  'hidden-gems': 'Hidden Gems',
-  fresh: 'Fresh',
-};
-
-/** Infers a Boardsesh list's kind from its stored name, for a server that does not send `generatedKind`. */
-export function generatedMixKindFromName(name: string): GeneratedMixKind | null {
-  for (const kind of GENERATED_MIX_KINDS) {
-    const prefix = GENERATED_MIX_NAME_PREFIX[kind];
-    if (name === prefix || name.startsWith(`${prefix} · `)) return kind;
-  }
-  return null;
 }
 
 /** "Short sessions": a list you can finish in one go. */
@@ -117,40 +101,59 @@ export function communityBrowseParams(browse: CommunityBrowse): CommunityBrowseP
   return params;
 }
 
-function parseWholeNumber(value: string | string[] | undefined): number | undefined {
+function parseWholeNumber(
+  value: string | string[] | undefined,
+  { min, max }: { min: number; max: number },
+): number | undefined {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return undefined;
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : undefined;
+  return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
+}
+
+/** The bounds `discoverPlaylists` validates, so a hand-made link can't build input the server rejects. */
+const ROUTE_GRADE_BOUNDS = { min: 1, max: 100 };
+const ROUTE_LAYOUT_BOUNDS = { min: 1, max: Number.MAX_SAFE_INTEGER };
+const ROUTE_MAX_CLIMBS_BOUNDS = { min: 1, max: 10000 };
+/** A title longer than this is not one a tile wrote. */
+const ROUTE_TITLE_MAX_LENGTH = 60;
+
+/** A board a tile can open: any supported board but a spray wall, whose lists stay with the wall. */
+function isBrowseBoardType(value: unknown): value is string {
+  return typeof value === 'string' && value !== 'spray' && (SUPPORTED_BOARDS as readonly string[]).includes(value);
 }
 
 /**
- * Reads the params back, dropping anything malformed. Null when there is no
- * browse filter at all (a plain "See all" from a Discover shelf).
+ * Reads the params back, dropping anything malformed or out of the server's
+ * bounds, and an upside-down grade band. Null when there is no browse filter at
+ * all (a plain "See all" from a Discover shelf).
  */
 export function parseCommunityBrowse(
   params: Partial<Record<keyof CommunityBrowseParams, string | string[]>>,
 ): CommunityBrowse | null {
   const browse: CommunityBrowse = {};
-  if (typeof params.title === 'string' && params.title.trim().length > 0) browse.title = params.title.trim();
-  if (typeof params.boardType === 'string' && /^[a-z]+$/.test(params.boardType)) {
+  const title = typeof params.title === 'string' ? params.title.trim() : '';
+  if (title.length > 0 && title.length <= ROUTE_TITLE_MAX_LENGTH) browse.title = title;
+  if (isBrowseBoardType(params.boardType)) {
     browse.boardType = params.boardType;
-    const layoutId = parseWholeNumber(params.layoutId);
+    const layoutId = parseWholeNumber(params.layoutId, ROUTE_LAYOUT_BOUNDS);
     if (layoutId !== undefined) browse.layoutId = layoutId;
   }
-  const minGrade = parseWholeNumber(params.minGrade);
-  if (minGrade !== undefined) browse.minGrade = minGrade;
-  const maxGrade = parseWholeNumber(params.maxGrade);
-  if (maxGrade !== undefined) browse.maxGrade = maxGrade;
+  const minGrade = parseWholeNumber(params.minGrade, ROUTE_GRADE_BOUNDS);
+  const maxGrade = parseWholeNumber(params.maxGrade, ROUTE_GRADE_BOUNDS);
+  if (minGrade === undefined || maxGrade === undefined || minGrade <= maxGrade) {
+    if (minGrade !== undefined) browse.minGrade = minGrade;
+    if (maxGrade !== undefined) browse.maxGrade = maxGrade;
+  }
   if (isGeneratedMixKind(params.kind)) browse.mixKind = params.kind;
-  const maxClimbs = parseWholeNumber(params.maxClimbs);
-  if (maxClimbs !== undefined && maxClimbs > 0) browse.maxClimbs = maxClimbs;
+  const maxClimbs = parseWholeNumber(params.maxClimbs, ROUTE_MAX_CLIMBS_BOUNDS);
+  if (maxClimbs !== undefined) browse.maxClimbs = maxClimbs;
   return Object.keys(browse).length > 0 ? browse : null;
 }
 
 /**
  * Applies what the climber's own filters can't say: a kind of Boardsesh mix
- * (generated lists only, found by name until the server filters on kind) and a
- * climb cap tighter than the size band's.
+ * (read from the list's stored key on the server, so the climber's own search
+ * inside the list still narrows it) and a climb cap tighter than the size band's.
  */
 export function applyCommunityBrowse(
   input: CommunityPlaylistsInput,
@@ -160,8 +163,7 @@ export function applyCommunityBrowse(
   const next: CommunityPlaylistsInput = { ...input };
   if (browse.mixKind) {
     next.generatedRecommendation = true;
-    // A climber's own search inside the list narrows further; it never widens past the kind.
-    next.name = next.name ?? GENERATED_MIX_NAME_PREFIX[browse.mixKind];
+    next.generatedKind = browse.mixKind;
     // Boardsesh makes these lists, so "everyone but me" says nothing.
     delete next.excludeCreatorIds;
   }

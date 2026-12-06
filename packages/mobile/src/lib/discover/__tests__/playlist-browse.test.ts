@@ -6,7 +6,6 @@ import {
   browseTileAnalyticsValue,
   buildBrowseTiles,
   communityBrowseParams,
-  generatedMixKindFromName,
   parseCommunityBrowse,
   vBandDifficultyIds,
 } from '../playlist-browse';
@@ -103,6 +102,20 @@ describe('route params', () => {
     ).toBeNull();
     expect(parseCommunityBrowse({ layoutId: '1' })).toBeNull();
   });
+
+  it('keeps a hand-made link inside the bounds the server validates', () => {
+    // Unknown boards and spray walls are not tiles; layout and grade id 0 are rejected server-side.
+    expect(parseCommunityBrowse({ boardType: 'kiltr', layoutId: '1' })).toBeNull();
+    expect(parseCommunityBrowse({ boardType: 'spray', layoutId: '900' })).toBeNull();
+    expect(parseCommunityBrowse({ boardType: 'kilter', layoutId: '0' })).toEqual({ boardType: 'kilter' });
+    expect(parseCommunityBrowse({ minGrade: '0', maxGrade: '101', maxClimbs: '10001' })).toBeNull();
+    // An upside-down band would fail validation and read as a load error: drop it.
+    expect(parseCommunityBrowse({ boardType: 'kilter', minGrade: '21', maxGrade: '16' })).toEqual({
+      boardType: 'kilter',
+    });
+    expect(parseCommunityBrowse({ title: 'x'.repeat(61) })).toBeNull();
+    expect(parseCommunityBrowse({ boardType: ['kilter', 'tension'] })).toBeNull();
+  });
 });
 
 describe('applyCommunityBrowse', () => {
@@ -117,21 +130,19 @@ describe('applyCommunityBrowse', () => {
     expect(applyCommunityBrowse(base, null)).toBe(base);
   });
 
-  it('turns a mix kind into Boardsesh lists found by name, and a size cap into the tighter cap', () => {
+  it('turns a mix kind into the server kind filter, and a size cap into the tighter cap', () => {
     expect(applyCommunityBrowse(base, { mixKind: 'hidden-gems', maxClimbs: 12 })).toEqual({
       generatedRecommendation: true,
+      generatedKind: 'hidden-gems',
       sortBy: 'popular',
-      name: 'Hidden Gems',
       maxClimbs: 12,
     });
-    expect(applyCommunityBrowse({ ...base, name: 'kilter' }, { mixKind: 'fresh' }).name).toBe('kilter');
-  });
-});
-
-describe('generatedMixKindFromName', () => {
-  it('reads the stored English prefix only', () => {
-    expect(generatedMixKindFromName('Hidden Gems · MoonBoard 2016 @ 40°')).toBe('hidden-gems');
-    expect(generatedMixKindFromName('Fresh')).toBe('fresh');
-    expect(generatedMixKindFromName('Fresh crimps')).toBeNull();
+    // The climber's own search inside the list narrows it and never drops the kind.
+    expect(applyCommunityBrowse({ ...base, name: 'kilter' }, { mixKind: 'fresh' })).toMatchObject({
+      name: 'kilter',
+      generatedKind: 'fresh',
+      generatedRecommendation: true,
+    });
+    expect(applyCommunityBrowse(base, { maxClimbs: 12 })).not.toHaveProperty('generatedKind');
   });
 });

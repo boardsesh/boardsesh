@@ -25,13 +25,7 @@ import type { StoredPlaylistSearchRecent } from '../../settings/types';
 import { SEARCH_QUERY_MIN_LENGTH } from '../../hooks/use-debounced-search-query';
 import { track } from '../analytics';
 import { discoverBrandLabel, discoverLayoutLabel, type DiscoverScopeBoard } from './discover-scope';
-import {
-  generatedMixKindFromName,
-  isGeneratedMixKind,
-  type BrowseBoard,
-  type BrowseTile,
-  type GeneratedMixKind,
-} from './playlist-browse';
+import { isGeneratedMixKind, type BrowseBoard, type BrowseTile, type GeneratedMixKind } from './playlist-browse';
 
 /** Rows per page of playlists, and of Boardsesh mixes. */
 export const PLAYLIST_SEARCH_PAGE_SIZE = 20;
@@ -137,12 +131,12 @@ export function matchBoardBrand(
 
 // --- Boardsesh mixes -------------------------------------------------------
 
-/** The fields a Boardsesh list's row reads. `generatedKind` comes from newer servers. */
+/** The fields a Boardsesh list's row reads. `generatedKind` is parsed from the list's stored key. */
 export type SearchMix = Pick<DiscoverablePlaylist, 'name'> & { generatedKind?: string | null };
 
-/** Which kind of Boardsesh list it is: the server's word when it sends one, else read off the name. */
+/** Which kind of Boardsesh list it is, from the server; null for a key it could not read. */
 export function searchMixKind(playlist: SearchMix): GeneratedMixKind | null {
-  return isGeneratedMixKind(playlist.generatedKind) ? playlist.generatedKind : generatedMixKindFromName(playlist.name);
+  return isGeneratedMixKind(playlist.generatedKind) ? playlist.generatedKind : null;
 }
 
 /**
@@ -396,7 +390,9 @@ function buildAllRows(
       kind: 'mixesFold',
       key: 'mixesFold',
       count: results.mixCount,
+      // The count is the server's total; the covers skip a mix already shown as the top result.
       covers: results.mixes
+        .filter((mix) => top.type !== 'mix' || mix.uuid !== top.playlist.uuid)
         .slice(0, MIX_STACK_COVERS)
         .map((mix) => ({ key: mix.uuid, color: mix.color, icon: mix.icon })),
     });
