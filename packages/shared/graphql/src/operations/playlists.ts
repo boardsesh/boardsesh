@@ -605,9 +605,10 @@ export type DiscoverablePlaylist = {
   layoutName?: string | null;
   isGeneratedRecommendation: boolean;
   /**
-   * The playlist's grade band. `DISCOVER_PLAYLISTS` and `SEARCH_PLAYLISTS`
-   * select it, so a row from another query leaves it undefined; null means no
-   * climb has a grade (or a server that does not band search results yet).
+   * The playlist's grade band. `DISCOVER_PLAYLISTS`, `SEARCH_PLAYLISTS` and
+   * GET_USER_PUBLIC_PLAYLISTS select it, so a row from another query leaves it
+   * undefined; null means no climb has a grade (or a server that does not band
+   * search results yet).
    */
   gradeSummary?: PlaylistGradeSummary | null;
   /**
@@ -1134,6 +1135,11 @@ export const GET_USER_PUBLIC_PLAYLISTS = gql`
         primaryLayoutId
         layoutName
         isGeneratedRecommendation
+        gradeSummary {
+          gradedClimbCount
+          p10Difficulty
+          p90Difficulty
+        }
       }
       totalCount
       hasMore

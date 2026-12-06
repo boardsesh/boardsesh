@@ -18223,6 +18223,12 @@ export type GetUserPublicPlaylistsQuery = {
         displayName: string;
         avatarUrl?: string | null;
       };
+      gradeSummary?: {
+        __typename?: 'PlaylistGradeSummary';
+        gradedClimbCount: number;
+        p10Difficulty: number;
+        p90Difficulty: number;
+      } | null;
     }>;
   };
 };
@@ -27413,6 +27419,18 @@ export const GetUserPublicPlaylistsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'isGeneratedRecommendation' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'gradeSummary' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'gradedClimbCount' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'p10Difficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'p90Difficulty' } },
+                          ],
+                        },
+                      },
                     ],
                   },
                 },
