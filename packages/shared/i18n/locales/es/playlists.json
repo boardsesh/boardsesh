@@ -29,17 +29,17 @@
       "cta": "Iniciar sesión"
     },
     "sections": {
-      "forYou": "Para ti",
       "madeByBoardsesh": "Hechas por Boardsesh",
-      "madeByBoardseshFor": "Hechas por Boardsesh para {{board}}",
-      "madeByBoardseshEverywhere": "Hechas por Boardsesh para todos los plafones",
       "community": "Playlists de la comunidad",
-      "saved": "Guardadas",
       "following": "De escaladores que sigues",
       "popularOn": "Populares en {{board}}",
       "popularEverywhere": "Populares en todos los plafones",
       "newOn": "Nuevas en {{board}}",
-      "newEverywhere": "Nuevas en todos los plafones"
+      "newEverywhere": "Nuevas en todos los plafones",
+      "moreFromBoardsesh": "Más de Boardsesh",
+      "moreFromBoardseshFor": "Más de Boardsesh para {{board}}",
+      "moreFromBoardseshEverywhere": "Más de Boardsesh para todos los plafones",
+      "settersOn": "Setters en {{board}}"
     },
     "scope": {
       "allBoards": "Todos los plafones",
@@ -66,8 +66,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists de todo {{brand}}",
       "allBoardsTitle": "Todos los plafones",
-      "allBoardsSubtitle": "Playlists públicas de todos los plafones",
-      "settersOn": "Setters en {{board}}"
+      "allBoardsSubtitle": "Playlists públicas de todos los plafones"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grados {{band}}",
@@ -199,6 +198,15 @@
       "loadTitle": "No se pudo cargar la biblioteca",
       "loadDescription": "Hubo un error al cargar tu biblioteca. Inténtalo de nuevo.",
       "tryAgain": "Reintentar"
+    },
+    "hero": {
+      "playFailed": "No se pudo iniciar esta playlist. Inténtalo de nuevo."
+    },
+    "quickGrid": {
+      "seeAll": "Todas tus playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Elegidas para ti"
     }
   },
   "detail": {

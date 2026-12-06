@@ -29,17 +29,17 @@
       "cta": "Anmelden"
     },
     "sections": {
-      "forYou": "Für dich",
       "madeByBoardsesh": "Von Boardsesh",
-      "madeByBoardseshFor": "Von Boardsesh für {{board}}",
-      "madeByBoardseshEverywhere": "Von Boardsesh für alle Boards",
       "community": "Community-Playlists",
-      "saved": "Gespeichert",
       "following": "Von Leuten, denen du folgst",
       "popularOn": "Beliebt auf {{board}}",
       "popularEverywhere": "Beliebt auf allen Boards",
       "newOn": "Neu auf {{board}}",
-      "newEverywhere": "Neu auf allen Boards"
+      "newEverywhere": "Neu auf allen Boards",
+      "moreFromBoardsesh": "Mehr von Boardsesh",
+      "moreFromBoardseshFor": "Mehr von Boardsesh für {{board}}",
+      "moreFromBoardseshEverywhere": "Mehr von Boardsesh für alle Boards",
+      "settersOn": "Routenbauer*innen auf {{board}}"
     },
     "scope": {
       "allBoards": "Alle Boards",
@@ -66,8 +66,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists auf allen {{brand}}-Boards",
       "allBoardsTitle": "Alle Boards",
-      "allBoardsSubtitle": "Öffentliche Playlists von allen Boards",
-      "settersOn": "Routenbauer*innen auf {{board}}"
+      "allBoardsSubtitle": "Öffentliche Playlists von allen Boards"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grade {{band}}",
@@ -199,6 +198,15 @@
       "loadTitle": "Bibliothek lädt nicht",
       "loadDescription": "Beim Laden deiner Bibliothek ist etwas schiefgegangen. Versuch's nochmal.",
       "tryAgain": "Nochmal versuchen"
+    },
+    "hero": {
+      "playFailed": "Diese Playlist ließ sich nicht starten. Versuch es noch mal."
+    },
+    "quickGrid": {
+      "seeAll": "Alle deine Playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Für dich ausgesucht"
     }
   },
   "detail": {

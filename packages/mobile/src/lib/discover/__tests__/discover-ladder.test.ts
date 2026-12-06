@@ -21,7 +21,7 @@ const MOONBOARD_COUNTS: PlaylistScopeCounts = {
   ],
 };
 
-const BASE = { width: 'layout' as const, counts: MOONBOARD_COUNTS, privatePlaylistCount: 0, hasBoard: true };
+const BASE = { width: 'layout' as const, counts: MOONBOARD_COUNTS, privatePlaylistCount: 0 };
 
 describe('isDiscoverLadderNeeded', () => {
   it('shows below the threshold only', () => {
@@ -51,7 +51,6 @@ describe('buildDiscoverLadder', () => {
   it('offers the brand, then every board, with no numbers to contradict', () => {
     const ladder = buildDiscoverLadder({ ...BASE, shelfCount: 1 });
     expect(ladder?.widen).toEqual([{ target: 'brand', layoutIds: [2, 5], moreLayouts: 1 }, { target: 'all' }]);
-    expect(ladder?.showSetters).toBe(true);
   });
 
   it('skips the brand rung when the other layouts are empty, and on spray walls', () => {
@@ -66,12 +65,11 @@ describe('buildDiscoverLadder', () => {
   it('only offers every board once widened to the brand', () => {
     const ladder = buildDiscoverLadder({ ...BASE, width: 'brand', shelfCount: 2 });
     expect(ladder?.widen).toEqual([{ target: 'all' }]);
-    expect(ladder?.showSetters).toBe(false);
   });
 
   it('offers nothing wider while the counts load', () => {
     const ladder = buildDiscoverLadder({ ...BASE, counts: undefined, shelfCount: 0 });
-    expect(ladder).toEqual({ count: 0, privatePlaylistCount: 0, widen: [], showSetters: true });
+    expect(ladder).toEqual({ count: 0, privatePlaylistCount: 0, widen: [] });
   });
 
   it('carries the private playlists for Make public', () => {

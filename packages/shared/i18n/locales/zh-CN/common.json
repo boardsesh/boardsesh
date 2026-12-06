@@ -533,22 +533,22 @@
         "footer": "隐藏的栏目不会加载。更改立即生效，仅限这台手机。",
         "restoreDefaults": "恢复默认",
         "sections": {
-          "saved": "已保存",
-          "mine": "我的线路集",
-          "forYou": "为你推荐",
-          "madeByBoardsesh": "Boardsesh 出品",
-          "following": "来自你关注的岩友",
+          "yourPlaylists": "你的线路集",
+          "pick": "Boardsesh 精选",
+          "moreFromBoardsesh": "更多 Boardsesh 出品",
           "popular": "热门",
-          "new": "最新"
+          "setters": "定线员",
+          "new": "最新",
+          "following": "来自你关注的岩友"
         },
         "descriptions": {
-          "saved": "你在这块训练板上保存的线路集",
-          "mine": "你创建的线路集",
-          "forYou": "你的智能列表和你关注的定线员",
-          "madeByBoardsesh": "Boardsesh 每晚根据大家的完攀重新生成的线路集",
-          "following": "伙伴们新的公开线路集",
+          "yourPlaylists": "已保存的、你创建的和你的智能列表，一目了然",
+          "pick": "一份为你的训练板挑选的 Boardsesh 线路集，随时开练",
+          "moreFromBoardsesh": "Boardsesh 每晚重新生成的线路集，以及为你挑选的",
           "popular": "保存最多的公开线路集",
-          "new": "最新的公开线路集"
+          "setters": "在你的训练板上定线的岩友",
+          "new": "最新的公开线路集",
+          "following": "伙伴们新的公开线路集"
         }
       },
       "climbList": {

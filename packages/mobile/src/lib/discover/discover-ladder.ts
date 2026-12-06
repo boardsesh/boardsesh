@@ -44,8 +44,6 @@ export type DiscoverLadder = {
   /** The climber's own private playlists here. 0 hides the Make public card. */
   privatePlaylistCount: number;
   widen: DiscoverWidenRow[];
-  /** The setters shelf needs the active layout. */
-  showSetters: boolean;
 };
 
 export type DiscoverLadderInput = {
@@ -55,7 +53,6 @@ export type DiscoverLadderInput = {
   /** `playlistScopeCounts` for the active board; undefined while loading. */
   counts: PlaylistScopeCounts | null | undefined;
   privatePlaylistCount: number;
-  hasBoard: boolean;
   /** The active board's type. A spray wall has no other layouts of its own to widen to. */
   boardType?: string;
 };
@@ -84,7 +81,6 @@ export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder 
     count: countHere,
     privatePlaylistCount: Math.max(input.privatePlaylistCount, 0),
     widen,
-    showSetters: input.hasBoard && width === 'layout',
   };
 }
 

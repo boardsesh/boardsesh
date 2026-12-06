@@ -29,17 +29,17 @@
       "cta": "Sign In"
     },
     "sections": {
-      "forYou": "For You",
       "madeByBoardsesh": "Made by Boardsesh",
-      "madeByBoardseshFor": "Made by Boardsesh for {{board}}",
-      "madeByBoardseshEverywhere": "Made by Boardsesh for every board",
       "community": "Community Playlists",
-      "saved": "Saved",
       "following": "From climbers you follow",
       "popularOn": "Popular on {{board}}",
       "popularEverywhere": "Popular on every board",
       "newOn": "New on {{board}}",
-      "newEverywhere": "New on every board"
+      "newEverywhere": "New on every board",
+      "moreFromBoardsesh": "More from Boardsesh",
+      "moreFromBoardseshFor": "More from Boardsesh for {{board}}",
+      "moreFromBoardseshEverywhere": "More from Boardsesh for every board",
+      "settersOn": "Setters on {{board}}"
     },
     "scope": {
       "allBoards": "All boards",
@@ -66,8 +66,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists across {{brand}}",
       "allBoardsTitle": "All boards",
-      "allBoardsSubtitle": "Public playlists from every board",
-      "settersOn": "Setters on {{board}}"
+      "allBoardsSubtitle": "Public playlists from every board"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grades {{band}}",
@@ -199,6 +198,15 @@
       "loadTitle": "Unable to Load Library",
       "loadDescription": "There was an error loading your library. Please try again.",
       "tryAgain": "Try Again"
+    },
+    "hero": {
+      "playFailed": "Couldn't start this playlist. Try again."
+    },
+    "quickGrid": {
+      "seeAll": "All your playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Picked for you"
     }
   },
   "detail": {

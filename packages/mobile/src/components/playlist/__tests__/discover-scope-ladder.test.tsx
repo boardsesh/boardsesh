@@ -68,7 +68,7 @@ afterEach(cleanup);
 
 const LAYOUT_NAMES: Record<number, string> = { 2: 'MoonBoard 2016', 4: 'MoonBoard 2024' };
 
-function renderLadder(ladder: DiscoverLadder, madeByBoardseshShelf?: ReactNode) {
+function renderLadder(ladder: DiscoverLadder) {
   return render(
     <DiscoverScopeLadder
       ladder={ladder}
@@ -77,30 +77,17 @@ function renderLadder(ladder: DiscoverLadder, madeByBoardseshShelf?: ReactNode) 
       layoutName={(layoutId) => LAYOUT_NAMES[layoutId] ?? `Layout ${layoutId}`}
       onWiden={vi.fn()}
       onMakePublic={vi.fn()}
-      madeByBoardseshShelf={madeByBoardseshShelf}
     />,
   );
 }
 
-const LADDER: DiscoverLadder = { count: 1, privatePlaylistCount: 0, widen: [], showSetters: true };
+const LADDER: DiscoverLadder = { count: 1, privatePlaylistCount: 0, widen: [] };
 
 describe('DiscoverScopeLadder', () => {
-  it("puts Boardsesh's lists first, above the count line", () => {
-    const { container } = renderLadder(
-      LADDER,
-      createElement('section', { 'data-made': 'yes' }, 'Made by Boardsesh for MoonBoard 2024'),
-    );
-    const text = container.textContent ?? '';
-    expect(text.indexOf('Made by Boardsesh for MoonBoard 2024')).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf('Made by Boardsesh for MoonBoard 2024')).toBeLessThan(
-      text.indexOf('1 public playlist here so far.'),
-    );
-  });
-
-  it('shows the count line alone when Boardsesh has no lists here', () => {
+  it('says how many public playlists there are, and nothing of Boardsesh or the setters', () => {
     const { container } = renderLadder(LADDER);
-    expect(container.querySelector('[data-made]')).toBeNull();
     expect(container.textContent).toContain('1 public playlist here so far.');
+    expect(container.textContent).not.toContain('Made by Boardsesh');
   });
 
   it('joins two other layouts with the translated pair', () => {

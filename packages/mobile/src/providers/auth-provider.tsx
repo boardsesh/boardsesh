@@ -67,6 +67,7 @@ import {
 } from '../lib/onboarding/onboarding-storage';
 import { clearUserData, purgeLocalDataForSignOut, getDatabaseHandle } from '../db';
 import { STORED_USER_ID_QUERY_KEY } from '../hooks/use-current-user-id';
+import { AUTH_TOKEN_QUERY_KEY } from '../lib/graphql/use-auth-token';
 import { clearStoredSprayPhotos } from '../lib/spray/spray-photo-store';
 import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup';
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
@@ -673,6 +674,14 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // the active ones read the new token.
       if (!wasAuthenticated || authenticatedIdentityChanged) {
         void queryClient.resetQueries({ queryKey: STORED_USER_ID_QUERY_KEY, exact: true });
+        // The same for the token itself (#8387). NativeTabs mounts Discover at
+        // launch, signed out, so its reader caches "no token" for the query's
+        // 5 min staleTime, and nothing refetches it on mobile: after a sign-in
+        // the hub's token-gated sections (your playlists, smart lists) stayed
+        // away until a relaunch, leaving only the community shelves.
+        // Native only: web keys the token by its browser session, which already
+        // changes on sign-in.
+        if (Platform.OS !== 'web') void queryClient.resetQueries({ queryKey: AUTH_TOKEN_QUERY_KEY, exact: true });
       }
       authStateRef.current = { ...authStateRef.current, isAuthenticated: true };
       setIsSessionUnavailable(false);

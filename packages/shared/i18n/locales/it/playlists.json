@@ -29,17 +29,17 @@
       "cta": "Accedi"
     },
     "sections": {
-      "forYou": "Per te",
       "madeByBoardsesh": "Create da Boardsesh",
-      "madeByBoardseshFor": "Create da Boardsesh per {{board}}",
-      "madeByBoardseshEverywhere": "Create da Boardsesh per tutti i pannelli",
       "community": "Playlist della community",
-      "saved": "Salvate",
       "following": "Da chi segui",
       "popularOn": "Popolari su {{board}}",
       "popularEverywhere": "Popolari su tutti i pannelli",
       "newOn": "Nuove su {{board}}",
-      "newEverywhere": "Nuove su tutti i pannelli"
+      "newEverywhere": "Nuove su tutti i pannelli",
+      "moreFromBoardsesh": "Altro da Boardsesh",
+      "moreFromBoardseshFor": "Altro da Boardsesh per {{board}}",
+      "moreFromBoardseshEverywhere": "Altro da Boardsesh per tutti i pannelli",
+      "settersOn": "Tracciatori su {{board}}"
     },
     "scope": {
       "allBoards": "Tutti i pannelli",
@@ -66,8 +66,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlist su tutto {{brand}}",
       "allBoardsTitle": "Tutti i pannelli",
-      "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli",
-      "settersOn": "Tracciatori su {{board}}"
+      "allBoardsSubtitle": "Playlist pubbliche da tutti i pannelli"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Gradi {{band}}",
@@ -199,6 +198,15 @@
       "loadTitle": "Impossibile caricare la libreria",
       "loadDescription": "Si è verificato un errore nel caricamento della tua libreria. Riprova.",
       "tryAgain": "Riprova"
+    },
+    "hero": {
+      "playFailed": "Impossibile avviare questa playlist. Riprova."
+    },
+    "quickGrid": {
+      "seeAll": "Tutte le tue playlist"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Scelte per te"
     }
   },
   "detail": {
