@@ -56,6 +56,18 @@ export const ANDROID_LOCALISED_BOARD_LINK_PREFIXES: readonly string[] = ANDROID_
   ANDROID_BOARD_LINK_PREFIXES.map((boardPrefix) => `/${locale}${boardPrefix}`),
 );
 
+// Shared playlist links, https://www.boardsesh.com/playlists/{uuid}, and the same
+// under each locale. Detail pages only: the app has no screen for the bare
+// /playlists directory, so the trailing slash keeps it in the browser. The
+// locale forms reach app/playlists/[playlist_uuid].tsx through the same
+// +not-found locale strip as board links. That retry drops the query string, so
+// the laptop QR's ?src=qr&medium=desktop is lost; the app never reads it, and
+// the playlist still opens (iOS already behaves this way).
+export const ANDROID_PLAYLIST_LINK_PREFIXES: readonly string[] = [
+  '/playlists/',
+  ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}/playlists/`),
+];
+
 type WebPlatformResolution = {
   platforms: NonNullable<ExpoConfig['platforms']>;
   web?: NonNullable<ExpoConfig['web']>;
@@ -538,6 +550,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/w/' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/preview' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/b/' },
+            ...ANDROID_PLAYLIST_LINK_PREFIXES.map((pathPrefix) => ({
+              scheme: 'https',
+              host: 'www.boardsesh.com',
+              pathPrefix,
+            })),
             ...[...ANDROID_BOARD_LINK_PREFIXES, ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES].map((pathPrefix) => ({
               scheme: 'https',
               host: 'www.boardsesh.com',
