@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-05T23:55:10.257Z",
+  "generatedAt": "2026-12-06T00:17:51.476Z",
   "entries": [
+    {
+      "prNumber": 7780,
+      "category": "new",
+      "title": "Use horizontal or vertical LED strips on your Spraywall.",
+      "mergedAt": "2026-12-06T00:04:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7780",
+      "body": "Light large holds from their mounting holes, with optional dim white upper indicators.\nKeep pairs and strips together while cutting, reconnecting and undoing cable.\nKeep your zoomed wall view when rotating your phone.\nKeep saved setups and lighting settings reliable across app updates and offline use."
+    },
     {
       "prNumber": 8269,
       "category": "new",
@@ -10974,9 +10982,11 @@
       "date": "2026-12-05T22:46:30Z",
       "sha": "f29a06b6fadd9621de223824cc1d235d1e2a9c43",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "21275165ed9f70c6c4d77f18dead91030bdcd701",
         "ios": "f6b65f2914339f9cc57c16121e3b0781e73ba54b"
       }
     },

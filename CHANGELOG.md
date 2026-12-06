@@ -4,6 +4,16 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-06
+
+### New
+
+- Use horizontal or vertical LED strips on your Spraywall. ([#7780](https://github.com/boardsesh/boardsesh/pull/7780))
+  Light large holds from their mounting holes, with optional dim white upper indicators.
+  Keep pairs and strips together while cutting, reconnecting and undoing cable.
+  Keep your zoomed wall view when rotating your phone.
+  Keep saved setups and lighting settings reliable across app updates and offline use.
+
 ## 2026-12-05
 
 ### App update
