@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Search starts with tiles for your boards, grades and Boardsesh mixes, and puts the best match first. ([#8402](https://github.com/boardsesh/boardsesh/pull/8402))
+- Search playlists and climbers across every board, with yours first. ([#8398](https://github.com/boardsesh/boardsesh/pull/8398))
+- Share any of your playlists with one tap. The message says what's in it. ([#8397](https://github.com/boardsesh/boardsesh/pull/8397))
+- See who made a playlist, save it with one tap, and find every playlist a climber has shared on their profile. ([#8394](https://github.com/boardsesh/boardsesh/pull/8394))
 - Discover is easier to scan: your playlists up top, one Boardsesh pick, bigger cards for popular playlists and faces for setters. ([#8403](https://github.com/boardsesh/boardsesh/pull/8403))
 - Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use. ([#8395](https://github.com/boardsesh/boardsesh/pull/8395))
   A new "Made by Boardsesh" shelf on Discover shows the playlists we rebuild every night for your board.
