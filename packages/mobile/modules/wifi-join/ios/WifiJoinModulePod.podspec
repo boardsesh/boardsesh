@@ -14,5 +14,6 @@ Pod::Spec.new do |s|
   s.swift_version = '5.9'
   s.source_files = '*.swift'
   s.frameworks = 'NetworkExtension', 'Network'
+  s.libraries = 'z'
   s.dependency 'ExpoModulesCore'
 end

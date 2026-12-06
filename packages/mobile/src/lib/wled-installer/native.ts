@@ -45,8 +45,9 @@ async function urlKey(url: string): Promise<string> {
 /**
  * iOS cannot bind fetch or an upload task to one network, and 4.3.2.1 is a public internet address.
  * There, every request to the hotspot goes through the wifi-join module's connection pinned to the
- * phone's own address on the hotspot, which fails rather than leave over mobile data or another
- * network. Android binds the whole process to the hotspot network, so fetch already stays on it.
+ * phone's own Wi-Fi address, with cellular routing prohibited. The pin checks the interface and
+ * source address; it does not distinguish hotspots reusing that address. Android binds the whole
+ * process to the hotspot network, so fetch already stays on it.
  */
 function pinnedToHotspot(url: string): boolean {
   if (Platform.OS !== 'ios' || !(url === WLED_HOTSPOT_URL || url.startsWith(`${WLED_HOTSPOT_URL}/`))) return false;

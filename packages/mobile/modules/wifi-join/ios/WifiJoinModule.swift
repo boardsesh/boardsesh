@@ -6,19 +6,18 @@ import NetworkExtension
 /**
  * Joins a device's own hotspot (WLED-AP) with NEHotspotConfiguration. iOS shows
  * its "Join Wi-Fi network" alert; `joinOnce` keeps the network only while the
- * app is in the foreground. iOS cannot bind requests to one network, so a join
- * only counts once a Wi-Fi interface has an IPv4 address on the host's /24:
- * then the host is on the local subnet and a request never leaves over mobile
- * data. That check reads interface addresses only, so it needs no Wi-Fi-info
- * entitlement or location permission.
+ * app is in the foreground. A join counts once a Wi-Fi interface has an IPv4
+ * address on the host's /24. Each HTTP exchange binds that local address to a
+ * Wi-Fi-only socket. The subnet check reads interface addresses and does not
+ * distinguish two controllers using the same subnet.
  */
 public class WifiJoinModule: Module {
     private let lock = NSLock()
     private var generation = 0
     private var configuredSsid: String?
     private var subnet: UInt32?
-    /// In-flight hotspot requests by the id JS gave them, so JS can cancel one.
-    private var exchanges: [String: HotspotHttpExchange] = [:]
+    private var joined = false
+    private let requests = HotspotRequestRegistry()
 
     public func definition() -> ModuleDefinition {
         Name("WifiJoin")
@@ -29,12 +28,14 @@ public class WifiJoinModule: Module {
                 promise.resolve(["joined": false, "error": "failed"])
                 return
             }
-            let current: Int = self.locked {
+            let (current, oldRequests): (Int, [() -> Void]) = self.locked {
                 self.generation += 1
                 self.configuredSsid = ssid
                 self.subnet = hostSubnet
-                return self.generation
+                self.joined = false
+                return (self.generation, self.requests.removeAll())
             }
+            oldRequests.forEach { $0() }
             let configuration: NEHotspotConfiguration
             if let passphrase = passphrase, !passphrase.isEmpty {
                 configuration = NEHotspotConfiguration(ssid: ssid, passphrase: passphrase, isWEP: false)
@@ -61,6 +62,12 @@ public class WifiJoinModule: Module {
 
         Events("onUploadProgress")
 
+        // A synchronous reservation exists before JS can abort or native file
+        // preparation can begin. A release/rejoin retires the reservation too.
+        Function("reserveRequest") { () -> String? in
+            self.locked { self.joined ? self.requests.reserve() : nil }
+        }
+
         // Requests to the hotspot device, pinned to the phone's address on the hotspot.
         // Resolves { status, body } or { error }; never rejects.
         AsyncFunction("request") { (options: HotspotRequestOptions, promise: Promise) in
@@ -75,6 +82,10 @@ public class WifiJoinModule: Module {
         // WLED's /update form upload of a local file, with progress events.
         AsyncFunction("upload") { (options: HotspotUploadOptions, promise: Promise) in
             let id = options.id
+            guard self.locked({ self.requests.contains(id) }) else {
+                promise.resolve(["error": "cancelled"])
+                return
+            }
             guard let fileUrl = URL(string: options.fileUri), fileUrl.isFileURL,
                   let file = try? Data(contentsOf: fileUrl) else {
                 promise.resolve(["error": "unavailable"])
@@ -92,12 +103,12 @@ public class WifiJoinModule: Module {
         }
 
         Function("cancelRequest") { (id: String) in
-            let exchange: HotspotHttpExchange? = self.locked { self.exchanges[id] }
-            exchange?.cancel()
+            let cancel = self.locked { self.requests.remove(id) }
+            cancel?()
         }
 
         Function("isJoined") { () -> Bool in
-            let target: UInt32? = self.locked { self.configuredSsid == nil ? nil : self.subnet }
+            let target: UInt32? = self.locked { self.joined ? self.subnet : nil }
             guard let target = target else { return false }
             return Self.hasWifiAddress(in: target)
         }
@@ -111,9 +122,14 @@ public class WifiJoinModule: Module {
         id: String, url: String, method: String, headers: [(String, String)], body: Data, timeoutMs: Int,
         progress: ((Double) -> Void)?, promise: Promise
     ) {
-        let target: UInt32? = locked { self.configuredSsid == nil ? nil : self.subnet }
-        guard let target = target,
-              let parsed = URL(string: url), parsed.scheme == "http", let host = parsed.host,
+        let target: UInt32? = locked { self.requests.contains(id) ? self.subnet : nil }
+        guard let target = target else {
+            promise.resolve(["error": "cancelled"])
+            return
+        }
+        guard let parsed = URLComponents(string: url), parsed.scheme == "http", let host = parsed.host,
+              host == "4.3.2.1", parsed.port == nil || parsed.port == 80,
+              parsed.user == nil, parsed.password == nil, parsed.fragment == nil,
               let hostSubnet = Self.subnet24(of: host), hostSubnet == target,
               let localAddress = Self.wifiAddress(in: target)
         else {
@@ -121,18 +137,18 @@ public class WifiJoinModule: Module {
             promise.resolve(["error": "unavailable"])
             return
         }
-        var path = parsed.path.isEmpty ? "/" : parsed.path
-        if let query = parsed.query { path += "?\(query)" }
+        var path = parsed.percentEncodedPath.isEmpty ? "/" : parsed.percentEncodedPath
+        if let query = parsed.percentEncodedQuery { path += "?\(query)" }
         let head = HotspotHttp.head(method: method, host: host, path: path, headers: headers, contentLength: body.count)
         let exchange = HotspotHttpExchange(
             host: host,
-            port: UInt16(parsed.port ?? 80),
             localAddress: localAddress,
             head: head,
             body: body,
-            progress: progress
+            progress: progress,
+            canWrite: { self.locked { self.requests.contains(id) } }
         ) { result in
-            self.locked { self.exchanges[id] = nil }
+            _ = self.locked { self.requests.remove(id) }
             switch result {
             case .success(let response):
                 promise.resolve(["status": response.status, "body": String(decoding: response.body, as: UTF8.self)])
@@ -140,7 +156,10 @@ public class WifiJoinModule: Module {
                 promise.resolve(["error": error.failure.rawValue])
             }
         }
-        locked { self.exchanges[id] = exchange }
+        guard locked({ requests.attach(id, cancel: exchange.cancel) }) else {
+            promise.resolve(["error": "cancelled"])
+            return
+        }
         exchange.start(timeoutMs: max(1_000, min(timeoutMs, 180_000)))
     }
 
@@ -151,7 +170,13 @@ public class WifiJoinModule: Module {
             return
         }
         if Self.hasWifiAddress(in: target) {
-            promise.resolve(["joined": true])
+            let confirmed = locked {
+                guard generation == current else { return false }
+                joined = true
+                return true
+            }
+            if confirmed { promise.resolve(["joined": true]) }
+            else { promise.resolve(["joined": false, "error": "failed"]) }
             return
         }
         if Date() >= deadline {
@@ -166,16 +191,17 @@ public class WifiJoinModule: Module {
 
     /// Clears state for `generation` (or unconditionally when nil) and drops the configuration.
     private func forget(generation expected: Int?, removeConfiguration: Bool) {
-        let (ssid, inFlight): (String?, [HotspotHttpExchange]) = locked {
+        let (ssid, cancellations): (String?, [() -> Void]) = locked {
             if let expected = expected, expected != self.generation { return (nil, []) }
             self.generation += 1
             let previous = self.configuredSsid
             self.configuredSsid = nil
             self.subnet = nil
+            self.joined = false
             // Leaving the hotspot ends every request pinned to it.
-            return (previous, Array(self.exchanges.values))
+            return (previous, self.requests.removeAll())
         }
-        inFlight.forEach { $0.cancel() }
+        cancellations.forEach { $0() }
         if removeConfiguration, let ssid = ssid {
             NEHotspotConfigurationManager.shared.removeConfiguration(forSSID: ssid)
         }

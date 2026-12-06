@@ -14,8 +14,8 @@ export type WifiJoinOptions = {
   timeoutMs: number;
   /**
    * The device's address on its own network, e.g. WLED's `4.3.2.1`. On iOS the
-   * join only counts once the phone's Wi-Fi has an address on the same /24, so a
-   * request to this host can never leave over mobile data.
+   * join only counts once the phone's Wi-Fi has an address on the same /24.
+   * The hotspot transport binds its Wi-Fi-only socket to that local address.
    */
   hostIp: string;
 };
@@ -56,6 +56,7 @@ type WifiJoinNativeModule = {
   release(): Promise<void>;
   isJoined(): boolean;
   /** iOS only: requests pinned to the phone's own address on the joined hotspot. */
+  reserveRequest?(): string | null;
   request?(options: NativeRequest): Promise<NativeResponse>;
   upload?(options: NativeUpload): Promise<NativeResponse>;
   cancelRequest?(id: string): void;
@@ -130,10 +131,14 @@ export function isJoined(): boolean {
 
 /** True when this binary pins hotspot requests natively (iOS builds with the transport). */
 export function hasPinnedTransport(): boolean {
-  return typeof nativeModule?.request === 'function' && typeof nativeModule.upload === 'function';
+  return (
+    typeof nativeModule?.reserveRequest === 'function' &&
+    typeof nativeModule.cancelRequest === 'function' &&
+    typeof nativeModule.request === 'function' &&
+    typeof nativeModule.upload === 'function'
+  );
 }
 
-let nextRequestId = 0;
 function settle(response: NativeResponse): HotspotResponse {
   if (typeof response.status === 'number' && typeof response.body === 'string')
     return { status: response.status, body: response.body };
@@ -144,23 +149,41 @@ async function pinned(
   run: (id: string) => Promise<NativeResponse> | undefined,
 ): Promise<HotspotResponse> {
   if (signal?.aborted) return { error: 'cancelled' };
-  const id = `hotspot-${++nextRequestId}`;
-  const cancel = () => nativeModule?.cancelRequest?.(id);
-  signal?.addEventListener('abort', cancel, { once: true });
+  if (!hasPinnedTransport()) return { error: 'unavailable' };
+  let id: string | null | undefined;
   try {
-    const pending = run(id);
-    return pending ? settle(await pending) : { error: 'unavailable' };
+    id = nativeModule?.reserveRequest?.();
   } catch {
     return { error: 'unavailable' };
+  }
+  if (!id) return { error: 'unavailable' };
+  const requestId = id;
+  const cancel = () => {
+    try {
+      nativeModule?.cancelRequest?.(requestId);
+    } catch {
+      // The native bridge may already be gone during app teardown.
+    }
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    if (signal?.aborted) return { error: 'cancelled' };
+    const pending = run(requestId);
+    const result = pending ? settle(await pending) : { error: 'unavailable' as const };
+    return signal?.aborted ? { error: 'cancelled' } : result;
+  } catch {
+    return { error: signal?.aborted ? 'cancelled' : 'unavailable' };
   } finally {
     signal?.removeEventListener('abort', cancel);
+    // Also retires a reservation when native argument decoding or file I/O fails.
+    cancel();
   }
 }
 
 /**
  * iOS: one HTTP request to the hotspot's device over a connection bound to the
- * phone's own address on that hotspot, Wi-Fi only. When the hotspot is gone it
- * fails instead of leaving over mobile data or another network. Never rejects.
+ * phone's own address on that hotspot, Wi-Fi only. The request fails when the
+ * Wi-Fi source address disappears. Never rejects.
  */
 export function hotspotRequest({ signal, ...options }: HotspotRequestOptions): Promise<HotspotResponse> {
   return pinned(signal, (id) => nativeModule?.request?.({ method: 'GET', accept: 'application/json', ...options, id }));
@@ -173,17 +196,24 @@ export async function hotspotUpload({
   ...options
 }: HotspotUploadOptions): Promise<HotspotResponse> {
   let ownId: string | null = null;
-  const subscription = onProgress
-    ? nativeModule?.addListener?.('onUploadProgress', ({ id, fraction }) => {
-        if (id === ownId) onProgress(fraction);
-      })
-    : undefined;
+  let subscription: { remove(): void } | undefined;
   try {
+    subscription = onProgress
+      ? nativeModule?.addListener?.('onUploadProgress', ({ id, fraction }) => {
+          if (id === ownId) onProgress(fraction);
+        })
+      : undefined;
     return await pinned(signal, (id) => {
       ownId = id;
       return nativeModule?.upload?.({ ...options, id });
     });
+  } catch {
+    return { error: signal?.aborted ? 'cancelled' : 'unavailable' };
   } finally {
-    subscription?.remove();
+    try {
+      subscription?.remove();
+    } catch {
+      // A disposed event emitter must not replace the completed upload result.
+    }
   }
 }
