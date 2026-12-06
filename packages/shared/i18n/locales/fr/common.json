@@ -533,22 +533,22 @@
         "footer": "Les rayons masqués ne se chargent pas. Les changements s'appliquent tout de suite, sur ce téléphone uniquement.",
         "restoreDefaults": "Rétablir par défaut",
         "sections": {
-          "saved": "Enregistrées",
-          "mine": "Mes playlists",
-          "forYou": "Pour toi",
-          "madeByBoardsesh": "Faites par Boardsesh",
-          "following": "Des grimpeurs que tu suis",
+          "yourPlaylists": "Tes playlists",
+          "pick": "Sélection Boardsesh",
+          "moreFromBoardsesh": "Plus de Boardsesh",
           "popular": "Populaires",
-          "new": "Nouveautés"
+          "setters": "Ouvreurs",
+          "new": "Nouveautés",
+          "following": "Des grimpeurs que tu suis"
         },
         "descriptions": {
-          "saved": "Les playlists que tu as enregistrées sur cette board",
-          "mine": "Les playlists que tu as créées",
-          "forYou": "Tes listes intelligentes et les ouvreurs que tu suis",
-          "madeByBoardsesh": "Des listes que Boardsesh refait chaque nuit avec les croix de la communauté",
-          "following": "Les nouvelles playlists publiques de ton crew",
+          "yourPlaylists": "Enregistrées, créées par toi et tes listes intelligentes, en accès rapide",
+          "pick": "Une liste Boardsesh pour ta board, prête à grimper",
+          "moreFromBoardsesh": "Des listes que Boardsesh refait chaque nuit, et d'autres choisies pour toi",
           "popular": "Les playlists publiques les plus enregistrées",
-          "new": "Les playlists publiques les plus récentes"
+          "setters": "Les ouvreurs de ta board",
+          "new": "Les playlists publiques les plus récentes",
+          "following": "Les nouvelles playlists publiques de ton crew"
         }
       },
       "climbList": {

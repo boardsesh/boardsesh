@@ -8,6 +8,15 @@ import { useAppColorScheme } from '../../providers/theme-provider';
 type PlaylistBoardBackdropProps = {
   boardType: string;
   layoutId: number | null | undefined;
+  /** Defaults to 12: a frosted backdrop behind an emoji. A cover drawing the board itself passes 0. */
+  blurRadius?: number;
+  /** Defaults to 0.35, washed out behind the colour tint. */
+  opacity?: number;
+  /**
+   * Crops into the middle of the board, so its holds read as holds on a small
+   * cover (1 draws the whole board).
+   */
+  zoom?: number;
 };
 
 /**
@@ -19,7 +28,13 @@ type PlaylistBoardBackdropProps = {
  * deliberate divergence from the play view's visible-broken policy: this is
  * decorative, so a clean colour fallback beats placeholder gaps).
  */
-function PlaylistBoardBackdropImpl({ boardType, layoutId }: PlaylistBoardBackdropProps) {
+function PlaylistBoardBackdropImpl({
+  boardType,
+  layoutId,
+  blurRadius = 12,
+  opacity = 0.35,
+  zoom = 1,
+}: PlaylistBoardBackdropProps) {
   const config = useMemo(() => getBoardConfigForPlaylist(boardType, layoutId), [boardType, layoutId]);
   const colorScheme = useAppColorScheme();
 
@@ -65,14 +80,21 @@ function PlaylistBoardBackdropImpl({ boardType, layoutId }: PlaylistBoardBackdro
     };
   }, [backdropConfig]);
 
+  const imageStyle = useMemo(() => {
+    if (zoom === 1) return [StyleSheet.absoluteFill, { opacity }];
+    const overflow = `${(-(zoom - 1) / 2) * 100}%` as const;
+    const extent = `${zoom * 100}%` as const;
+    return { position: 'absolute' as const, width: extent, height: extent, left: overflow, top: overflow, opacity };
+  }, [zoom, opacity]);
+
   if (!config || !path) return null;
 
   return (
     <Image
       source={{ uri: path }}
-      style={[StyleSheet.absoluteFill, styles.image]}
+      style={imageStyle}
       contentFit="cover"
-      blurRadius={12}
+      blurRadius={blurRadius}
       // The source is a bundled file we already have on disk; see the
       // LayeredClimbImage note for why the expo-image disk copy is skipped.
       cachePolicy="memory"
@@ -83,12 +105,8 @@ function PlaylistBoardBackdropImpl({ boardType, layoutId }: PlaylistBoardBackdro
   );
 }
 
-const styles = StyleSheet.create({
-  image: {
-    // Wash out the board so the colour tint + emoji stay legible (expo-image
-    // has no grayscale filter; low opacity approximates web's desaturation).
-    opacity: 0.35,
-  },
-});
+// The default 0.35 opacity washes out the board so the colour tint + emoji stay
+// legible (expo-image has no grayscale filter; low opacity approximates web's
+// desaturation).
 
 export const PlaylistBoardBackdrop = memo(PlaylistBoardBackdropImpl);

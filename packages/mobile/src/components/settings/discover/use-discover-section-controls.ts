@@ -23,22 +23,22 @@ export function useDiscoverSectionControls() {
   // `t` changes only with the locale.
   const rows = useMemo<SectionLayoutRowModel<DiscoverSectionId>[]>(() => {
     const labels: Record<DiscoverSectionId, string> = {
-      saved: t('mobile.settings.discoverSections.sections.saved'),
-      mine: t('mobile.settings.discoverSections.sections.mine'),
-      forYou: t('mobile.settings.discoverSections.sections.forYou'),
-      madeByBoardsesh: t('mobile.settings.discoverSections.sections.madeByBoardsesh'),
-      following: t('mobile.settings.discoverSections.sections.following'),
+      yourPlaylists: t('mobile.settings.discoverSections.sections.yourPlaylists'),
+      pick: t('mobile.settings.discoverSections.sections.pick'),
+      moreFromBoardsesh: t('mobile.settings.discoverSections.sections.moreFromBoardsesh'),
       popular: t('mobile.settings.discoverSections.sections.popular'),
+      setters: t('mobile.settings.discoverSections.sections.setters'),
       new: t('mobile.settings.discoverSections.sections.new'),
+      following: t('mobile.settings.discoverSections.sections.following'),
     };
     const descriptions: Record<DiscoverSectionId, string> = {
-      saved: t('mobile.settings.discoverSections.descriptions.saved'),
-      mine: t('mobile.settings.discoverSections.descriptions.mine'),
-      forYou: t('mobile.settings.discoverSections.descriptions.forYou'),
-      madeByBoardsesh: t('mobile.settings.discoverSections.descriptions.madeByBoardsesh'),
-      following: t('mobile.settings.discoverSections.descriptions.following'),
+      yourPlaylists: t('mobile.settings.discoverSections.descriptions.yourPlaylists'),
+      pick: t('mobile.settings.discoverSections.descriptions.pick'),
+      moreFromBoardsesh: t('mobile.settings.discoverSections.descriptions.moreFromBoardsesh'),
       popular: t('mobile.settings.discoverSections.descriptions.popular'),
+      setters: t('mobile.settings.discoverSections.descriptions.setters'),
       new: t('mobile.settings.discoverSections.descriptions.new'),
+      following: t('mobile.settings.discoverSections.descriptions.following'),
     };
     return layout.order.map((id) => ({
       id,

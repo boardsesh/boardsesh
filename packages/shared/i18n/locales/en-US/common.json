@@ -533,22 +533,22 @@
         "footer": "Hidden shelves don't load at all. Changes apply right away, on this phone only.",
         "restoreDefaults": "Restore default",
         "sections": {
-          "saved": "Saved",
-          "mine": "My playlists",
-          "forYou": "For you",
-          "madeByBoardsesh": "Made by Boardsesh",
-          "following": "From climbers you follow",
+          "yourPlaylists": "Your playlists",
+          "pick": "Boardsesh pick",
+          "moreFromBoardsesh": "More from Boardsesh",
           "popular": "Popular",
-          "new": "New"
+          "setters": "Setters",
+          "new": "New",
+          "following": "From climbers you follow"
         },
         "descriptions": {
-          "saved": "Playlists you saved on this board",
-          "mine": "Playlists you made",
-          "forYou": "Your smart lists and the setters you follow",
-          "madeByBoardsesh": "Lists Boardsesh rebuilds every night from what climbers send",
-          "following": "New public playlists from your crew",
+          "yourPlaylists": "Saved, made by you and your smart lists, as quick tiles",
+          "pick": "One Boardsesh list for your board, ready to play",
+          "moreFromBoardsesh": "Lists Boardsesh rebuilds every night, and ones picked for you",
           "popular": "The most saved public playlists",
-          "new": "The newest public playlists"
+          "setters": "Climbers who set on your board",
+          "new": "The newest public playlists",
+          "following": "New public playlists from your crew"
         }
       },
       "climbList": {

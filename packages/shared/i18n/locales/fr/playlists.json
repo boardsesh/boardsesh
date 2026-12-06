@@ -29,17 +29,17 @@
       "cta": "Se connecter"
     },
     "sections": {
-      "forYou": "Pour vous",
       "madeByBoardsesh": "Faites par Boardsesh",
-      "madeByBoardseshFor": "Faites par Boardsesh pour {{board}}",
-      "madeByBoardseshEverywhere": "Faites par Boardsesh pour toutes les boards",
       "community": "Playlists de la communauté",
-      "saved": "Enregistrées",
       "following": "Des grimpeurs que tu suis",
       "popularOn": "Populaires sur {{board}}",
       "popularEverywhere": "Populaires sur toutes les boards",
       "newOn": "Nouveautés sur {{board}}",
-      "newEverywhere": "Nouveautés sur toutes les boards"
+      "newEverywhere": "Nouveautés sur toutes les boards",
+      "moreFromBoardsesh": "Plus de Boardsesh",
+      "moreFromBoardseshFor": "Plus de Boardsesh pour {{board}}",
+      "moreFromBoardseshEverywhere": "Plus de Boardsesh pour toutes les boards",
+      "settersOn": "Ouvreurs sur {{board}}"
     },
     "scope": {
       "allBoards": "Toutes les boards",
@@ -66,8 +66,7 @@
       "layoutSeries": "{{first}}, {{second}}",
       "otherLayoutsAny": "Playlists sur tout {{brand}}",
       "allBoardsTitle": "Toutes les boards",
-      "allBoardsSubtitle": "Les playlists publiques de toutes les boards",
-      "settersOn": "Ouvreurs sur {{board}}"
+      "allBoardsSubtitle": "Les playlists publiques de toutes les boards"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Cotations {{band}}",
@@ -199,6 +198,15 @@
       "loadTitle": "Impossible de charger la bibliothèque",
       "loadDescription": "Erreur lors du chargement de votre bibliothèque. Réessayez.",
       "tryAgain": "Réessayer"
+    },
+    "hero": {
+      "playFailed": "Impossible de lancer cette playlist. Réessaie."
+    },
+    "quickGrid": {
+      "seeAll": "Toutes tes playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Choisies pour toi"
     }
   },
   "detail": {
