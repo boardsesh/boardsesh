@@ -63,6 +63,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   homeSectionsV1: null,
   discoverSectionsV1: null,
   discoverScopesV1: null,
+  playlistSearchRecentsV1: null,
   playlistSortsV1: null,
   supportAsksShown: true,
   supportCardV1: null,

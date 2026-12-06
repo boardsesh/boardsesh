@@ -569,6 +569,8 @@ export type GetPlaylistSettersQueryResponse = {
 export type PlaylistCreator = {
   userId: string;
   displayName: string;
+  /** Only search's Climbers section selects it. */
+  avatarUrl?: string | null;
   playlistCount: number;
 };
 
@@ -596,7 +598,10 @@ export type DiscoverablePlaylist = {
    * are on. DISCOVER_PLAYLISTS and GET_USER_PUBLIC_PLAYLISTS select it; null when neither names one.
    */
   primaryLayoutId?: number | null;
-  /** Catalogue name of primaryLayoutId. Null when unknown, and always for spray walls. */
+  /**
+   * Catalogue name of `primaryLayoutId` ("Kilter Board Original"). `SEARCH_PLAYLISTS`
+   * and GET_USER_PUBLIC_PLAYLISTS select it; null when unknown and always for spray walls.
+   */
   layoutName?: string | null;
   isGeneratedRecommendation: boolean;
   /**
@@ -779,6 +784,9 @@ export type UpdatePlaylistLastAccessedMutationResponse = {
 // Search Playlists (Global) Types and Operations
 // ============================================
 
+// Search for playlists on every board (Discover's search, #8387). Rows carry
+// their board, so a result from another wall names it. `creators` is the
+// Climbers section: first page only, the server sends none on later pages.
 export const SEARCH_PLAYLISTS = gql`
   query SearchPlaylists($input: SearchPlaylistsInput!) {
     searchPlaylists(input: $input) {
@@ -787,6 +795,8 @@ export const SEARCH_PLAYLISTS = gql`
         uuid
         boardType
         layoutId
+        primaryLayoutId
+        layoutName
         name
         description
         color
@@ -794,30 +804,50 @@ export const SEARCH_PLAYLISTS = gql`
         climbCount
         creatorId
         creatorName
+        isGeneratedRecommendation
         createdAt
         updatedAt
       }
       totalCount
       hasMore
+      creators {
+        userId
+        displayName
+        avatarUrl
+        playlistCount
+      }
     }
   }
 `;
 
+export type SearchPlaylistsInput = {
+  query: string;
+  /** Filter to one board type. */
+  boardType?: string;
+  /** Filter to one layout, with `boardType`. */
+  layoutId?: number;
+  /** Rank this board type first without filtering the others out. */
+  preferBoardType?: string;
+  /** With `preferBoardType`: rank this layout above the rest of the board type. */
+  preferLayoutId?: number;
+  limit?: number;
+  offset?: number;
+};
+
 export type SearchPlaylistsQueryVariables = {
-  input: {
-    query: string;
-    boardType?: string;
-    limit?: number;
-    offset?: number;
-  };
+  input: SearchPlaylistsInput;
+};
+
+export type SearchPlaylistsResult = {
+  playlists: DiscoverablePlaylist[];
+  totalCount: number;
+  hasMore: boolean;
+  /** Climbers whose name matches, most playlists first. Empty after the first page. */
+  creators: PlaylistCreator[];
 };
 
 export type SearchPlaylistsQueryResponse = {
-  searchPlaylists: {
-    playlists: DiscoverablePlaylist[];
-    totalCount: number;
-    hasMore: boolean;
-  };
+  searchPlaylists: SearchPlaylistsResult;
 };
 
 // ============================================

@@ -18037,6 +18037,8 @@ export type SearchPlaylistsQuery = {
       uuid: string;
       boardType: string;
       layoutId?: number | null;
+      primaryLayoutId?: number | null;
+      layoutName?: string | null;
       name: string;
       description?: string | null;
       color?: string | null;
@@ -18044,8 +18046,16 @@ export type SearchPlaylistsQuery = {
       climbCount: number;
       creatorId: string;
       creatorName: string;
+      isGeneratedRecommendation: boolean;
       createdAt: string;
       updatedAt: string;
+    }>;
+    creators: Array<{
+      __typename?: 'PlaylistCreator';
+      userId: string;
+      displayName: string;
+      avatarUrl?: string | null;
+      playlistCount: number;
     }>;
   };
 };
@@ -26927,6 +26937,8 @@ export const SearchPlaylistsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'primaryLayoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutName' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'name' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'description' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'color' } },
@@ -26934,6 +26946,7 @@ export const SearchPlaylistsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'climbCount' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'creatorId' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'creatorName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isGeneratedRecommendation' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
                     ],
@@ -26941,6 +26954,19 @@ export const SearchPlaylistsDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'creators' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'playlistCount' } },
+                    ],
+                  },
+                },
               ],
             },
           },

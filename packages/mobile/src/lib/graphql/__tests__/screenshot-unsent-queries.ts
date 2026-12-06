@@ -142,6 +142,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Town suggestions under a gym search field (/gyms, the add-a-board gym step): only sent
   // once 3+ characters are typed there, and no capture flow types into a gym search.
   'SearchPlaces',
+  // Discover's playlist search (#8387): only the header's search glyph opens it.
+  'SearchPlaylists',
   'SearchUsers',
   'SimilarClimbs',
   'SprayDetection',

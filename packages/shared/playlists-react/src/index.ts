@@ -44,6 +44,9 @@ export type { UseUserPlaylistsOptions, UseUserPlaylistsResult } from './use-user
 export { usePinnedPlaylists } from './use-pinned-playlists';
 export type { UsePinnedPlaylistsOptions, UsePinnedPlaylistsResult, PinnedSource } from './use-pinned-playlists';
 
+export { PLAYLIST_SEARCH_QUERY_KEY, flattenSearchPages, usePlaylistSearch } from './use-playlist-search';
+export type { PlaylistSearchInput, UsePlaylistSearchOptions, UsePlaylistSearchResult } from './use-playlist-search';
+
 export { PLAYLIST_SCOPE_COUNTS_QUERY_KEY, usePlaylistScopeCounts } from './use-playlist-scope-counts';
 export type { UsePlaylistScopeCountsOptions } from './use-playlist-scope-counts';
 

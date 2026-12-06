@@ -24,6 +24,7 @@ import { PlaylistHeroCard } from './PlaylistHeroCard';
 import { PlaylistShelf } from './PlaylistShelf';
 
 import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
+import { MaterialSearchAction, SearchToolbarAction } from '../chrome/SearchToolbarAction';
 import { useTheme } from '../../providers/theme-provider';
 
 const noop = () => {};
@@ -314,6 +315,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
               <>
                 <UserAvatarToolbarActionView variant="material" onPress={noop} avatarUrl={null} avatarName="Alex" />
                 <MaterialAppBarTitle title={t('bottomTabBar.discover')} subtitle="Kilter Original" onPress={noop} />
+                <MaterialSearchAction onPress={noop} accessibilityLabel={t('library.search.open')} />
                 <ChromeIconButton
                   icon="angle"
                   onPress={noop}
@@ -341,7 +343,8 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
               </GlassActionToolbar>
             }
             rightActions={
-              <GlassActionToolbar actionCount={nativeHeader ? 2 : 3}>
+              <GlassActionToolbar actionCount={nativeHeader ? 3 : 4}>
+                <SearchToolbarAction onPress={noop} accessibilityLabel={t('library.search.open')} />
                 {nativeHeader ? null : (
                   <GlassToolbarAction
                     onPress={noop}
