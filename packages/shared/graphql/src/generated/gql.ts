@@ -106,7 +106,7 @@ type Documents = {
   '\n  \n  query GetMyPinnedPlaylists($input: GetMyPinnedPlaylistsInput!) {\n    myPinnedPlaylists(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.GetMyPinnedPlaylistsDocument;
   '\n  mutation PinPlaylist($input: PinPlaylistInput!) {\n    pinPlaylist(input: $input)\n  }\n': typeof types.PinPlaylistDocument;
   '\n  mutation UnpinPlaylist($input: PinPlaylistInput!) {\n    unpinPlaylist(input: $input)\n  }\n': typeof types.UnpinPlaylistDocument;
-  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n': typeof types.GetPlaylistDocument;
+  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n      gradeSummary {\n        gradedClimbCount\n        p10Difficulty\n        p90Difficulty\n      }\n    }\n  }\n': typeof types.GetPlaylistDocument;
   '\n  query GetPlaylistsForClimb($input: GetPlaylistsForClimbInput!) {\n    playlistsForClimb(input: $input)\n  }\n': typeof types.GetPlaylistsForClimbDocument;
   '\n  query GetPlaylistsForClimbs($input: GetPlaylistsForClimbsInput!) {\n    playlistsForClimbs(input: $input) {\n      climbUuid\n      playlistUuids\n    }\n  }\n': typeof types.GetPlaylistsForClimbsDocument;
   '\n  \n  mutation CreatePlaylist($input: CreatePlaylistInput!) {\n    createPlaylist(input: $input) {\n      ...PlaylistFields\n    }\n  }\n': typeof types.CreatePlaylistDocument;
@@ -412,7 +412,7 @@ const documents: Documents = {
     types.PinPlaylistDocument,
   '\n  mutation UnpinPlaylist($input: PinPlaylistInput!) {\n    unpinPlaylist(input: $input)\n  }\n':
     types.UnpinPlaylistDocument,
-  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n':
+  '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n      gradeSummary {\n        gradedClimbCount\n        p10Difficulty\n        p90Difficulty\n      }\n    }\n  }\n':
     types.GetPlaylistDocument,
   '\n  query GetPlaylistsForClimb($input: GetPlaylistsForClimbInput!) {\n    playlistsForClimb(input: $input)\n  }\n':
     types.GetPlaylistsForClimbDocument,
@@ -1226,8 +1226,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n',
-): (typeof documents)['\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n    }\n  }\n'];
+  source: '\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n      gradeSummary {\n        gradedClimbCount\n        p10Difficulty\n        p90Difficulty\n      }\n    }\n  }\n',
+): (typeof documents)['\n  \n  query GetPlaylist($playlistId: ID!) {\n    playlist(playlistId: $playlistId) {\n      ...PlaylistFields\n      creator {\n        userId\n        displayName\n        avatarUrl\n      }\n      saveCount\n      isSavedByMe\n      primaryLayoutId\n      layoutName\n      gradeSummary {\n        gradedClimbCount\n        p10Difficulty\n        p90Difficulty\n      }\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

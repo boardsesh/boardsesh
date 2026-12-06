@@ -427,5 +427,23 @@
       "empty": "Noch keine öffentlichen Playlists",
       "loadFailed": "Die Playlists ließen sich nicht laden. Versuch es noch mal."
     }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Mach sie öffentlich, um den Link zu teilen",
+      "confirm": "Öffentlich machen und teilen",
+      "cancel": "Abbrechen",
+      "privateAccount": "Dein Konto ist privat. Diese Playlist und dein Name werden öffentlich, und sie kann unter Entdecken erscheinen.",
+      "failed": "Die Playlist ließ sich nicht öffentlich machen. Versuch es noch mal."
+    },
+    "nudge": {
+      "title": "{{name}} mit allen teilen, die an deinem Board klettern?",
+      "body": "Sie erscheint unter Entdecken. Du kannst das jederzeit wieder ausschalten.",
+      "makePublic": "Öffentlich machen",
+      "notNow": "Jetzt nicht",
+      "confirmTitle": "Diese Playlist öffentlich machen?"
+    }
   }
 }

@@ -23,4 +23,6 @@ export { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 export { PlaylistSaveButton } from './PlaylistSaveButton';
 export { PlaylistCreatorRow } from './PlaylistCreatorRow';
 export { PlaylistMoreByShelf } from './PlaylistMoreByShelf';
+export { PlaylistShareButton } from './PlaylistShareButton';
+export { PlaylistPublishNudgeCard } from './PlaylistPublishNudgeCard';
 export { PublicPlaylistsShelf, type PublicPlaylistsShelfProps } from './PublicPlaylistsShelf';

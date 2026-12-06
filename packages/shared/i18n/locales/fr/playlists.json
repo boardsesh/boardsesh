@@ -427,5 +427,23 @@
       "empty": "Pas encore de playlist publique",
       "loadFailed": "Impossible de charger ces playlists. Réessaie."
     }
+  },
+  "share": {
+    "message": "{{name}} : {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}} : {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Rends-la publique pour partager le lien",
+      "confirm": "Rendre publique et partager",
+      "cancel": "Annuler",
+      "privateAccount": "Ton compte est privé. Cette playlist et ton nom seront publics, et elle peut apparaître dans Découvrir.",
+      "failed": "Impossible de la rendre publique. Réessaie."
+    },
+    "nudge": {
+      "title": "Partager {{name}} avec qui grimpe sur ta board ?",
+      "body": "Elle apparaît dans Découvrir. Tu peux la repasser en privé quand tu veux.",
+      "makePublic": "Rendre publique",
+      "notNow": "Pas maintenant",
+      "confirmTitle": "Rendre cette playlist publique ?"
+    }
   }
 }

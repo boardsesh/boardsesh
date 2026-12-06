@@ -70,4 +70,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   moonboardImportInviteSeenBy: [],
   moonboardImportRefreshedRequestIds: [],
   moonboardImportUnderWayFor: [],
+  playlistPublishNudgeV1: null,
 };

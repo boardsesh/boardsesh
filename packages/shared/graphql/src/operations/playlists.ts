@@ -72,9 +72,10 @@ export const UNPIN_PLAYLIST = gql`
   }
 `;
 
-// Get playlist by ID. Also reads who made it and how many climbers saved it,
-// which only the detail page shows (kept out of PlaylistFields so the library
-// lists, whose responses are recorded for screenshots, keep their documents).
+// Get playlist by ID. Also reads who made it, how many climbers saved it and its
+// grade band (for the share message), which only the detail page shows (kept out
+// of PlaylistFields so the library lists, whose responses are recorded for
+// screenshots, keep their documents).
 export const GET_PLAYLIST = gql`
   ${PLAYLIST_FIELDS}
   query GetPlaylist($playlistId: ID!) {
@@ -89,6 +90,11 @@ export const GET_PLAYLIST = gql`
       isSavedByMe
       primaryLayoutId
       layoutName
+      gradeSummary {
+        gradedClimbCount
+        p10Difficulty
+        p90Difficulty
+      }
     }
   }
 `;
@@ -231,6 +237,11 @@ export type Playlist = {
   primaryLayoutId?: number | null;
   /** Catalogue name of primaryLayoutId ("Kilter Board Original"). */
   layoutName?: string | null;
+  /**
+   * The playlist's grade band, for the share message. Only GET_PLAYLIST selects
+   * it; null means no climb on it has a grade yet.
+   */
+  gradeSummary?: PlaylistGradeSummary | null;
 };
 
 /** A playlist creator's public name and picture; open their profile with userId. */

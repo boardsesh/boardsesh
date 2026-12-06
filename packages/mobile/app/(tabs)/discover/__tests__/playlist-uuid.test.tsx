@@ -400,10 +400,12 @@ vi.mock('../../../../src/components/playlist', () => ({
     filterAction,
     scrollResetKey,
     creatorSlot,
+    noticeSlot,
     footerSlot,
   }: {
     hero: { name: string; climbCount: number; savedLabel?: string };
     creatorSlot?: ReactNode;
+    noticeSlot?: ReactNode;
     footerSlot?: ReactNode;
     headerSlot?: ReactNode;
     actions?: (collapsed: boolean) => ReactNode;
@@ -451,6 +453,7 @@ vi.mock('../../../../src/components/playlist', () => ({
         'data-saved-label': hero.savedLabel ?? '',
       },
       creatorSlot,
+      noticeSlot,
       footerSlot,
       // Both forms: the expanded header controls, and the collapsed form the
       // header switches to once the hero scrolls away.
@@ -540,6 +543,29 @@ vi.mock('../../../../src/components/playlist', () => ({
     createElement('div', { 'data-creator-row': creator.displayName }),
   PlaylistMoreByShelf: ({ creatorId, playlistUuid }: { creatorId: string; playlistUuid: string }) =>
     createElement('div', { 'data-more-by': creatorId, 'data-more-by-exclude': playlistUuid }),
+  // Its own behaviour (the message, Make public and share) is covered by
+  // playlist-share-button.test; here only where it shows and for whom.
+  PlaylistShareButton: ({ playlist, isOwner }: { playlist: { uuid: string; isPublic: boolean }; isOwner: boolean }) =>
+    createElement('div', {
+      'data-share-url': `https://www.boardsesh.com/playlists/${playlist.uuid}`,
+      'data-share-needs-publishing': String(!playlist.isPublic),
+      'data-share-owner': String(isOwner),
+    }),
+  // Covered by playlist-publish-nudge-card.test; here only what the screen hands it.
+  PlaylistPublishNudgeCard: ({
+    playlist,
+    userId,
+    hidden,
+  }: {
+    playlist: { uuid: string } | null | undefined;
+    userId: string | null | undefined;
+    hidden?: boolean;
+  }) =>
+    createElement('div', {
+      'data-publish-nudge': playlist?.uuid ?? '',
+      'data-publish-nudge-user': userId ?? '',
+      'data-publish-nudge-hidden': String(!!hidden),
+    }),
 }));
 
 import PlaylistDetail from '../[playlist_uuid]';
@@ -978,10 +1004,46 @@ describe('PlaylistDetail owner overflow menu', () => {
     expect(container.querySelector('[data-actions-collapsed="true"] [data-share-url]')).not.toBeNull();
   });
 
-  it('offers no Share on a private playlist', async () => {
+  it('gives the owner Share on a private playlist, which asks to make it public first (#8387)', async () => {
     const { container } = await renderOwnerDetail({ isPublic: false });
 
+    for (const form of ['expanded', 'collapsed']) {
+      const share = container.querySelector(`[data-actions-${form}="true"] [data-share-url]`);
+      expect(share?.getAttribute('data-share-needs-publishing')).toBe('true');
+      expect(share?.getAttribute('data-share-owner')).toBe('true');
+    }
+  });
+
+  it("offers no Share on someone else's private playlist", async () => {
+    requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: false }) });
+
+    const { container } = renderDetail();
+
+    await waitFor(() => expect(container.querySelector('[data-detail-view="true"]')).not.toBeNull());
     expect(container.querySelector('[data-share-url]')).toBeNull();
+  });
+
+  it("puts the one-time Share it? card on the owner's playlist only, and steps it aside in edit mode", async () => {
+    const { container } = await renderOwnerDetail({ isPublic: false });
+
+    const nudge = container.querySelector('[data-publish-nudge]');
+    expect(nudge?.getAttribute('data-publish-nudge')).toBe('p-1');
+    expect(nudge?.getAttribute('data-publish-nudge-user')).toBe('viewer-1');
+    expect(nudge?.getAttribute('data-publish-nudge-hidden')).toBe('false');
+
+    fireEvent.click(container.querySelector('[data-owner-edit="true"]') as HTMLButtonElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-publish-nudge]')?.getAttribute('data-publish-nudge-hidden')).toBe('true'),
+    );
+  });
+
+  it("never puts the Share it? card on someone else's playlist", async () => {
+    requestMock.mockResolvedValue({ playlist: makePlaylist({ userRole: 'viewer', isPublic: false }) });
+
+    const { container } = renderDetail();
+
+    await waitFor(() => expect(container.querySelector('[data-detail-view="true"]')).not.toBeNull());
+    expect(container.querySelector('[data-publish-nudge]')).toBeNull();
   });
 
   it('drops Share while the climbs edit mode is open', async () => {

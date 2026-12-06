@@ -35,6 +35,18 @@ export type StoredListSort = {
   sortOrder: string;
 };
 
+/**
+ * One account's answers to the "Share it?" card on its own private playlists
+ * (`playlistPublishNudgeV1`). Values are validated on read.
+ */
+export type PlaylistPublishNudgeAccount = {
+  userId: string;
+  /** Playlists the card has shown on, newest last and capped. */
+  shownPlaylistUuids: string[];
+  /** "Not now" taps, across every playlist. Two and the card stops. */
+  notNowCount: number;
+};
+
 /** The tab an ordinary launch opens on (Settings › Home, #6289). */
 export type StartupScreen = 'climbs' | 'home';
 
@@ -445,6 +457,14 @@ export type AppSettings = {
    * only; kept through sign-out.
    */
   moonboardImportUnderWayFor: string[];
+  /**
+   * The "Share it?" card on an owner's private playlist (#8387): which
+   * playlists it has shown on and how many times the climber said Not now, per
+   * account, newest last and capped. Written when the card shows, so a
+   * force-quit still counts it as asked. Read and written only through
+   * `lib/playlists/playlist-publish-nudge.ts`. Kept through sign-out.
+   */
+  playlistPublishNudgeV1: { accounts: PlaylistPublishNudgeAccount[] } | null;
 };
 
 export type SettingsKey = keyof AppSettings;
