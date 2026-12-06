@@ -801,6 +801,11 @@ export function settleSprayWallDiscoveryMiss(layoutId: number): void {
   else markUnavailable(layoutId);
 }
 
+/** The add-a-wall flow may have registered its own editable, unpublished wall. */
+export function isEditableSprayWallDraft(held: RegisteredSprayWall | null | undefined, wallUuid: string) {
+  return held?.draft === true && held.wallUuid === wallUuid && held.viewerCanEdit;
+}
+
 /**
  * The wall resolved by layout, but its PUBLISHED render payload came back null.
  *
@@ -820,7 +825,7 @@ export function settleSprayWallDiscoveryMiss(layoutId: number): void {
  */
 export function settleSprayWallRenderMiss(layoutId: number, wallUuid: string): void {
   const held = walls.get(layoutId);
-  if (held?.draft && held.wallUuid === wallUuid && held.viewerCanEdit) {
+  if (held && isEditableSprayWallDraft(held, wallUuid)) {
     // Revalidated: fresh for another window, so `ensureSprayWallLoaded` stops
     // re-running a load that can only answer null again. No notify, nothing a
     // surface draws has changed.

@@ -31,6 +31,7 @@ import {
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
   REGISTERED_WALL_REVALIDATE_MS,
   getSprayWall,
+  isEditableSprayWallDraft,
   missingSprayArtVariant,
   type RegisteredSprayArt,
   refreshSprayWall,
@@ -59,6 +60,7 @@ import { artVariantForBackground, sprayWallBackgroundOf, type SprayWallBackgroun
 import type { SprayArtVariant } from './spray-photo-keys';
 import { ensureSprayPhotoCached } from './spray-photo-cache';
 import { sprayPrivacyGeneration } from './spray-privacy-generation';
+import { persistSprayLedRouteDenial, sprayLedRouteDenialKey } from './spray-led-route-denial';
 
 type SprayWallByLayoutResponse = { sprayWallByLayout: SprayWall | null };
 type SprayWallRenderDataResponse = { sprayWallRenderData: SprayWallRenderData | null };
@@ -666,6 +668,14 @@ export function fetchSprayWallUuid(queryClient: QueryClient, layoutId: number): 
     .then((response) => response.sprayWallByLayout?.uuid ?? null);
 }
 
+/** A fresh authority read without joining or cancelling another surface's cached request. */
+export async function requestSprayWallRenderData(wallUuid: string): Promise<SprayWallRenderData | null> {
+  const response = await getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, {
+    uuid: wallUuid,
+  });
+  return response.sprayWallRenderData ?? null;
+}
+
 /** The render payload for a wall uuid, through the same shared cache. */
 export function fetchSprayWallRenderData(
   queryClient: QueryClient,
@@ -680,8 +690,7 @@ export function fetchSprayWallRenderData(
   return queryClient
     .fetchQuery({
       queryKey: sprayWallPublishedRenderDataQueryKey(wallUuid, viewerGeneration),
-      queryFn: () =>
-        getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, { uuid: wallUuid }),
+      queryFn: async () => ({ sprayWallRenderData: await requestSprayWallRenderData(wallUuid) }),
       staleTime: RENDER_DATA_STALE_TIME_MS,
     })
     .then((response) => response.sprayWallRenderData ?? null);
@@ -896,7 +905,23 @@ async function loadSprayWallOnline(
     // exception is the add-a-wall flow's own draft registration, which this
     // read cannot replace and must not erase while its editor may still see it
     // (`settleSprayWallRenderMiss`).
-    settleSprayWallRenderMiss(layoutId, wallUuid);
+    const stillThisViewer = () => isCurrent() && viewerGeneration === sprayWallViewerGeneration();
+    if (!stillThisViewer()) return;
+    if (isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid)) {
+      settleSprayWallRenderMiss(layoutId, wallUuid);
+      return;
+    }
+    try {
+      const { readLocalUserId } = await import('../local-user-id');
+      const userId = await readLocalUserId();
+      if (userId && stillThisViewer() && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid))
+        await persistSprayLedRouteDenial(wallUuid, sprayLedRouteDenialKey(userId, wallUuid));
+    } catch (error) {
+      // Storage failure must not turn this authoritative miss into a transport
+      // failure that the caller could satisfy from the offline mirror.
+      reportHandledError(error, { level: 'warning', tags: { boardName: 'spray' } });
+    }
+    if (stillThisViewer()) settleSprayWallRenderMiss(layoutId, wallUuid);
     return;
   }
   const [{ look, background }, archive] = await Promise.all([lookRead, archiveRead]);

@@ -5,9 +5,9 @@ import { validateInput } from '../../shared/helpers';
 import { SearchPlaylistsInputSchema } from '../../../../validation/schemas';
 import { formatPublicPlaylist, playlistVisibilityCondition } from '../helpers/enrichment';
 import {
-  PUBLIC_PLAYLIST_GROUP_BY,
-  publicPlaylistBaseQuery,
-  publicPlaylistCountQuery,
+  DISCOVER_PLAYLIST_GROUP_BY,
+  discoverPlaylistBaseQuery,
+  discoverPlaylistCountQuery,
   playlistCreatorVisibilityCondition,
   playlistOnLayoutCondition,
 } from './discover';
@@ -16,9 +16,6 @@ import { findPlaylistCreators, type PlaylistCreatorRow } from './playlist-creato
 
 /** How many climbers the Climbers section shows. */
 const SEARCH_CREATOR_LIMIT = 10;
-
-/** Primary-key join `playlistOnLayoutCondition` reads, as Discover joins it. Never multiplies a playlist. */
-const LAYOUT_SUMMARY_JOIN = eq(dbSchema.playlistLayoutSummaries.playlistId, dbSchema.playlists.id);
 
 type SearchPlaylistsPage = {
   playlists: unknown[];
@@ -67,15 +64,15 @@ export const searchPlaylists = async (
     playlistCreatorVisibilityCondition(viewerId),
   );
 
-  const countResult = await publicPlaylistCountQuery()
-    .leftJoin(dbSchema.playlistLayoutSummaries, LAYOUT_SUMMARY_JOIN)
-    .where(whereClause);
+  // Discover's own row: the grade band (`gradeSummary`) and the layout summary
+  // `playlistOnLayoutCondition` reads, both primary-key LEFT JOINs that never
+  // multiply a playlist.
+  const countResult = await discoverPlaylistCountQuery().where(whereClause);
   const totalCount = countResult[0]?.count || 0;
 
-  const results = await publicPlaylistBaseQuery()
-    .leftJoin(dbSchema.playlistLayoutSummaries, LAYOUT_SUMMARY_JOIN)
+  const results = await discoverPlaylistBaseQuery()
     .where(whereClause)
-    .groupBy(...PUBLIC_PLAYLIST_GROUP_BY)
+    .groupBy(...DISCOVER_PLAYLIST_GROUP_BY)
     .orderBy(
       ...preferenceOrder(validatedInput.preferBoardType, validatedInput.preferLayoutId),
       desc(sql`count(DISTINCT ${dbSchema.playlistClimbs.id})`),

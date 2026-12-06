@@ -16,7 +16,21 @@ const runtime = vi.hoisted(() => ({
   joining: false,
   translate: vi.fn((key: string, _options?: Record<string, unknown>) => key),
   appStateListener: null as ((state: string) => void) | null,
+  // What the screen's focus effect returns, run when the owner opens another screen.
+  blur: null as (() => void) | null,
 }));
+vi.mock('expo-router', async () => {
+  const { useEffect } = await import('react');
+  return {
+    useFocusEffect: (effect: () => (() => void) | void) => {
+      useEffect(() => {
+        const cleanup = effect();
+        runtime.blur = typeof cleanup === 'function' ? cleanup : null;
+        return cleanup ?? undefined;
+      }, [effect]);
+    },
+  };
+});
 vi.mock('../../../lib/wled-installer/native', () => ({ nativeInstallerIO: {} }));
 vi.mock('../../../lib/wled-installer/hotspot', () => ({
   createNativeHotspotLink: (credentials: unknown) => {
@@ -382,6 +396,31 @@ describe('WLED install over the controller hotspot', () => {
     runtime.release.mockClear();
     view.unmount();
     expect(runtime.release).toHaveBeenCalled();
+  });
+
+  it('releases the hotspot when the owner opens another screen over this one', async () => {
+    render(<WledBluetoothInstaller url="" disabled={false} />);
+    await startHotspot();
+    runtime.release.mockClear();
+    act(() => runtime.blur?.());
+    expect(runtime.release).toHaveBeenCalled();
+  });
+
+  it('cancels pending imports on blur and allows a later inspection', async () => {
+    render(<WledBluetoothInstaller url="" disabled={false} />);
+    fireEvent.click(switchNamed('sprayLed.installer.confirmBeta'));
+    const start = screen.getByRole('button', { name: 'sprayLed.installer.hotspot.start' });
+    fireEvent.click(start);
+    act(() => runtime.blur?.());
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(runtime.hotspotCreated).not.toHaveBeenCalled();
+    expect(runtime.hotspotInspect).not.toHaveBeenCalled();
+
+    fireEvent.click(start);
+    await waitFor(() => expect(runtime.hotspotInspect).toHaveBeenCalledOnce());
+    expect(runtime.hotspotCreated).toHaveBeenCalledOnce();
   });
 
   it('releases the hotspot when the app goes to the background, but not for the join prompt', async () => {
