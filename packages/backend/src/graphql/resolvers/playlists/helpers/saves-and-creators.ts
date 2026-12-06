@@ -7,7 +7,10 @@ import { batchedLookup, type PendingLookups } from '../../../../services/batched
  * The name and picture "by Sam ›" shows. Display name and avatar are the two
  * fields every climber's public profile shows, private accounts included
  * (`publicProfile`), so naming the creator of a playlist the viewer can already
- * read discloses nothing new. The fallback matches `creatorName`'s.
+ * read discloses nothing new. The name follows the rule every other surface
+ * uses (comments, follows, the profile header): the profile's display name,
+ * else the account name, else "Anonymous". `creatorDisplayNameSql` is the same
+ * rule for a query that selects it in SQL.
  */
 export type PlaylistCreatorSummary = {
   userId: string;
@@ -30,6 +33,13 @@ function toCreatorSummary(row: CreatorColumns): PlaylistCreatorSummary {
     avatarUrl: row.avatarUrl || row.image || null,
   };
 }
+
+/**
+ * `toCreatorSummary`'s name rule in SQL, for queries that LEFT JOIN
+ * `user_profiles` onto `users`. NULLIF keeps an empty display name falling
+ * through, exactly as the JS `||` does.
+ */
+export const creatorDisplayNameSql = sql<string>`COALESCE(NULLIF(${dbSchema.userProfiles.displayName}, ''), NULLIF(${dbSchema.users.name}, ''), 'Anonymous')`;
 
 const CREATOR_COLUMNS = {
   name: dbSchema.users.name,

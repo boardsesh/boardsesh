@@ -269,6 +269,62 @@ describe('DiscoverablePlaylist credit and the popular sort', () => {
       displayName: `${SAVER} account`,
       avatarUrl: null,
     });
+    // `creatorName`, which installed apps read, names them the same way.
+    expect(reply.discoverPlaylists.playlists.map((playlist) => playlist.creatorName)).toEqual([
+      `${SAVER} account`,
+      'Sam',
+    ]);
+  });
+
+  it('names a creator by their public display name everywhere, never the account name behind it', async () => {
+    await db
+      .insert(dbSchema.userProfiles)
+      .values({ userId: OTHER_SAVER, displayName: '' })
+      .onConflictDoUpdate({ target: dbSchema.userProfiles.userId, set: { displayName: '' } });
+    await seedPlaylist({ uuid: `${PREFIX}named`, owner: OWNER, boardType: 'tension' });
+    await seedPlaylist({ uuid: `${PREFIX}blank-name`, owner: OTHER_SAVER, boardType: 'tension' });
+
+    const discovered = await run<DiscoverReply>(
+      DISCOVER,
+      { input: { boardType: 'tension', creatorIds: [OWNER, OTHER_SAVER] } },
+      null,
+    );
+    const names = new Map(
+      discovered.discoverPlaylists.playlists.map((playlist) => [
+        playlist.uuid,
+        [playlist.creatorName, playlist.creator.displayName],
+      ]),
+    );
+    expect(names.get(`${PREFIX}named`)).toEqual(['Sam', 'Sam']);
+    // An empty display name falls through to the account name, as `||` does.
+    expect(names.get(`${PREFIX}blank-name`)).toEqual([`${OTHER_SAVER} account`, `${OTHER_SAVER} account`]);
+
+    const searched = await run<{ searchPlaylists: { playlists: Array<{ uuid: string; creatorName: string }> } }>(
+      `query Search($input: SearchPlaylistsInput!) { searchPlaylists(input: $input) { playlists { uuid creatorName } } }`,
+      { input: { query: `${PREFIX}named`, boardType: 'tension' } },
+      null,
+    );
+    expect(searched.searchPlaylists.playlists).toEqual([{ uuid: `${PREFIX}named`, creatorName: 'Sam' }]);
+
+    const CREATORS = `query Creators($input: GetPlaylistCreatorsInput!) {
+      playlistCreators(input: $input) { userId displayName playlistCount }
+    }`;
+    type CreatorsReply = { playlistCreators: Array<{ userId: string; displayName: string; playlistCount: number }> };
+    const byDisplayName = await run<CreatorsReply>(
+      CREATORS,
+      { input: { boardType: 'tension', layoutId: 1, searchQuery: 'Sam' } },
+      null,
+    );
+    expect(byDisplayName.playlistCreators.filter((creator) => USERS.includes(creator.userId))).toEqual([
+      { userId: OWNER, displayName: 'Sam', playlistCount: 1 },
+    ]);
+    // Typing the account name still finds them, and the row still shows the public name.
+    const byAccountName = await run<CreatorsReply>(
+      CREATORS,
+      { input: { boardType: 'tension', layoutId: 1, searchQuery: `${OWNER} account` } },
+      null,
+    );
+    expect(byAccountName.playlistCreators).toEqual([{ userId: OWNER, displayName: 'Sam', playlistCount: 1 }]);
   });
 });
 

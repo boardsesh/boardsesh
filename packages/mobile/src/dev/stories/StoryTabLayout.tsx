@@ -71,6 +71,7 @@ export function StoryTabLayout() {
         showWallColumn={false}
         wallDisplayOpen={false}
         playPaneWidth={resolveDetailPaneWidth({ width, sidebarWidth: SIDEBAR_WIDTH, wallColumnVisible: false })}
+        paneBottomClearance={0}
         renderTabBar={renderTabBar}
         sidebar={<MaterialNavigationRailView activeSegment={activeSegment} onNavigate={onNavigate} />}
         detailPane={<StoryPanePlaceholder />}

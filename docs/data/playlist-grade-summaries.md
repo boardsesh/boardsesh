@@ -65,11 +65,11 @@ Counting each null-layout circuit's climbs per layout on every Discover request 
 
 ## The read path
 
-`discoverPlaylists` LEFT JOINs the table on its primary key, so the join never multiplies rows, and returns the row as `DiscoverablePlaylist.gradeSummary` (null without one). `searchPlaylists` returns the same type but does not join the table, so its `gradeSummary` is always null; it neither shows nor filters on the band.
+`discoverPlaylists` LEFT JOINs the table on its primary key, so the join never multiplies rows, and returns the row as `DiscoverablePlaylist.gradeSummary` (null without one). `searchPlaylists` reads the same row and joins (`discoverPlaylistBaseQuery`), so it returns the same `gradeSummary`; it does not filter on the band.
 
 There is no index on `p10_difficulty` / `p90_difficulty`. The query is driven from public playlists (about 830 in production) and reaches each summary by its primary key, so the band test runs on rows already found; an index on the band columns would only help a plan that started from the summary table, which this one never does at this size.
 
-With a `layoutId`, `discoverPlaylists` and `playlistCreators` keep a public playlist when `playlists.layout_id` is that layout, or when `playlists.layout_id` is NULL and its `playlist_layout_summaries.layout_id` is that layout (`playlistOnLayoutCondition`, LEFT JOINed on the primary key). Without a `layoutId` nothing changes. `searchPlaylists` takes no layout. The owner's own lists keep the NULL-means-every-layout rule. The gym grade comparison's collection picker (`gymGradeCollectionOptions`) still uses it too.
+With a `layoutId`, `discoverPlaylists` and `playlistCreators` keep a public playlist when `playlists.layout_id` is that layout, or when `playlists.layout_id` is NULL and its `playlist_layout_summaries.layout_id` is that layout (`playlistOnLayoutCondition`, LEFT JOINed on the primary key). Without a `layoutId` nothing changes. `searchPlaylists` applies the same rule to its `layoutId` filter and its `preferLayoutId` ranking. The owner's own lists keep the NULL-means-every-layout rule. The gym grade comparison's collection picker (`gymGradeCollectionOptions`) still uses it too.
 
 `discoverPlaylists` takes three more inputs:
 
