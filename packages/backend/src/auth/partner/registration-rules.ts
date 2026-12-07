@@ -1,5 +1,5 @@
 import { BOARD_TYPE_LABELS } from '@boardsesh/board-constants';
-import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
+import { isDraftDeveloperTermsVersion, PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
 import {
   compileNameRules,
   partnerNameImitation,
@@ -102,8 +102,14 @@ export interface PartnerAppRecord {
   activeConnections: number;
   /** The developer terms version accepted for this app. Null for an app registered before terms were recorded. */
   acceptedTermsVersion: string | null;
-  /** True when `acceptedTermsVersion` is the deployment's current developer terms. */
+  /** True when `acceptedTermsVersion` is the deployment's current developer terms or a later version. */
   acceptedTermsCurrent: boolean;
+  /**
+   * True when the console can record the current terms for this app: they are
+   * published, and the app has a policy row, fits the managed policy and is not
+   * suspended. The same checks `acceptTerms` makes.
+   */
+  canAcceptTerms: boolean;
 }
 
 /** A new or rotated secret, returned once and never readable again. Null for a public app. */
@@ -477,11 +483,6 @@ function validateAuthMethod(rawMethod: unknown): PartnerAppAuthMethod {
   const match = PARTNER_APP_AUTH_METHODS.find((method) => method === rawMethod);
   if (!match) invalid('Choose none, client_secret_basic or client_secret_post for the token endpoint.');
   return match;
-}
-
-/** Terms the owner has not approved yet. No app registers against them. */
-export function isDraftDeveloperTermsVersion(termsVersion: string): boolean {
-  return termsVersion.endsWith('-draft');
 }
 
 /**

@@ -24,8 +24,10 @@ export type OAuthClient = {
   activeConnections: number;
   /** The developer terms version accepted for this app; null for an app registered before terms were recorded. */
   acceptedTermsVersion: string | null;
-  /** True when `acceptedTermsVersion` is the current developer terms. */
+  /** True when `acceptedTermsVersion` is the current developer terms or a later version. */
   acceptedTermsCurrent: boolean;
+  /** True when `acceptOAuthClientTerms` can record the current terms for this app. */
+  canAcceptTerms: boolean;
 };
 
 export type OAuthClientCredentials = {

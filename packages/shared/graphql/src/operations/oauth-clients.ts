@@ -28,6 +28,7 @@ const OAUTH_CLIENT_FIELDS = `
   activeConnections
   acceptedTermsVersion
   acceptedTermsCurrent
+  canAcceptTerms
 `;
 
 export const GET_MY_OAUTH_CLIENTS = gql`

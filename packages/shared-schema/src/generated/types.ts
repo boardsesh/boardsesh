@@ -8143,13 +8143,15 @@ export type NotificationType =
 /** An app a developer registered for the Boardsesh API. Never carries its secret. */
 export type OAuthClient = {
   __typename?: 'OAuthClient';
-  /** True when acceptedTermsVersion is the current developer terms. When false, acceptOAuthClientTerms accepts them. */
+  /** True when acceptedTermsVersion is the current developer terms or a later version (versions are ISO dates). */
   acceptedTermsCurrent: Scalars['Boolean']['output'];
   /** The developer terms version accepted for this app. Null for an app registered before terms were recorded. */
   acceptedTermsVersion?: Maybe<Scalars['String']['output']>;
   /** Climbers connected now. Deleting the app disconnects every one of them. */
   activeConnections: Scalars['Int']['output'];
   applicationType: OAuthClientApplicationType;
+  /** True when acceptOAuthClientTerms can record the current terms for this app: they are published, and Boardsesh does not manage the app's settings itself. False for a suspended app. */
+  canAcceptTerms: Scalars['Boolean']['output'];
   clientId: Scalars['ID']['output'];
   /** ISO 8601. */
   createdAt: Scalars['String']['output'];
@@ -21578,6 +21580,7 @@ export type OAuthClientResolvers<
   acceptedTermsVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   activeConnections?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   applicationType?: Resolver<ResolversTypes['OAuthClientApplicationType'], ParentType, ContextType>;
+  canAcceptTerms?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   clientId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   homepageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

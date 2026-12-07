@@ -28,6 +28,7 @@ const APP: OAuthClient = {
   activeConnections: 3,
   acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
   acceptedTermsCurrent: true,
+  canAcceptTerms: true,
 };
 
 describe('the register and edit form', () => {

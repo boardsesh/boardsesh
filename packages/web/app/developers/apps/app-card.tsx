@@ -1,5 +1,7 @@
 'use client';
 
+import { isDraftDeveloperTermsVersion, PARTNER_DEVELOPER_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
+import { SUPPORT_EMAIL } from '@boardsesh/developer-docs';
 import React, { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
@@ -31,6 +33,9 @@ type AppCardProps = {
   acceptingTerms: boolean;
   onCopyFailed: () => void;
 };
+
+/** While the current terms are a draft there is nothing to accept, so no app is asked to. */
+const TERMS_PUBLISHED = !isDraftDeveloperTermsVersion(PARTNER_DEVELOPER_TERMS_VERSION);
 
 function DetailRow({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -117,19 +122,27 @@ export default function AppCard({
           </Alert>
         ) : null}
 
-        {!suspended && !app.acceptedTermsCurrent ? (
+        {TERMS_PUBLISHED && !suspended && !app.acceptedTermsCurrent ? (
           <Alert severity="info">
             <AlertTitle>{t('app.terms.outdated.title')}</AlertTitle>
             {t('app.terms.outdated.body')}
+            {/* An app Boardsesh set up itself would only be refused, so it gets the address instead of the button. */}
+            {app.canAcceptTerms ? null : (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                {t('errors.appNotManaged', { email: SUPPORT_EMAIL })}
+              </Typography>
+            )}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 1.5 }}>
-              <Button
-                variant="contained"
-                onClick={() => onAcceptTerms(app)}
-                disabled={acceptingTerms}
-                sx={{ minHeight: 44 }}
-              >
-                {acceptingTerms ? t('app.terms.accepting') : t('app.terms.accept')}
-              </Button>
+              {app.canAcceptTerms ? (
+                <Button
+                  variant="contained"
+                  onClick={() => onAcceptTerms(app)}
+                  disabled={acceptingTerms}
+                  sx={{ minHeight: 44 }}
+                >
+                  {acceptingTerms ? t('app.terms.accepting') : t('app.terms.accept')}
+                </Button>
+              ) : null}
               <MuiLink component={LocaleLink} href="/developers/terms" target="_blank" rel="noopener" variant="body2">
                 {t('app.terms.read')}
               </MuiLink>

@@ -32,6 +32,23 @@ export function parseGymMcpMode(rawMode: string | undefined): GymMcpMode {
 export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-11-17';
 
 /**
+ * Terms the owner has not approved yet: a version ending in `-draft`. No app
+ * registers against them or accepts them, and the console asks for neither.
+ */
+export function isDraftDeveloperTermsVersion(termsVersion: string): boolean {
+  return termsVersion.endsWith('-draft');
+}
+
+/**
+ * Whether the terms an app accepted cover the current ones. Versions are ISO
+ * dates, so they compare as strings: the current version or a later one does
+ * (a later one is what an app keeps after a deployment rolls back).
+ */
+export function developerTermsVersionCovers(acceptedTermsVersion: string | null, currentTermsVersion: string): boolean {
+  return acceptedTermsVersion !== null && acceptedTermsVersion >= currentTermsVersion;
+}
+
+/**
  * Machine-readable `error` codes the consent routes answer with, beside a
  * readable `error_description`. The consent pages switch on these, never on
  * the text.

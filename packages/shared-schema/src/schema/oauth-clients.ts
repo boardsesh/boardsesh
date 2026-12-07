@@ -47,8 +47,10 @@ export const oauthClientsTypeDefs = /* GraphQL */ `
     activeConnections: Int!
     "The developer terms version accepted for this app. Null for an app registered before terms were recorded."
     acceptedTermsVersion: String
-    "True when acceptedTermsVersion is the current developer terms. When false, acceptOAuthClientTerms accepts them."
+    "True when acceptedTermsVersion is the current developer terms or a later version (versions are ISO dates)."
     acceptedTermsCurrent: Boolean!
+    "True when acceptOAuthClientTerms can record the current terms for this app: they are published, and Boardsesh does not manage the app's settings itself. False for a suspended app."
+    canAcceptTerms: Boolean!
   }
 
   "An app with a secret that is shown this once and can never be read again."

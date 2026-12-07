@@ -55,6 +55,7 @@ function app(overrides: Partial<OAuthClient> = {}): OAuthClient {
     activeConnections: 3,
     acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
     acceptedTermsCurrent: true,
+    canAcceptTerms: true,
     ...overrides,
   };
 }
@@ -170,6 +171,7 @@ describe('DeveloperAppsContent', () => {
             suspendedAt: '2026-11-20T09:00:00.000Z',
             acceptedTermsVersion: null,
             acceptedTermsCurrent: false,
+            canAcceptTerms: false,
           }),
         ],
       }),
@@ -181,6 +183,22 @@ describe('DeveloperAppsContent', () => {
     const suspended = within(screen.getByRole('listitem', { name: 'Paused Planner' }));
     expect(suspended.getByText('None accepted yet')).toBeTruthy();
     expect(suspended.queryByRole('button', { name: 'Accept current terms' })).toBeNull();
+  });
+
+  it('gives an app Boardsesh manages the support address instead of a button that would be refused', async () => {
+    serve({
+      MyOAuthClients: () => ({
+        myOAuthClients: [app({ acceptedTermsVersion: null, acceptedTermsCurrent: false, canAcceptTerms: false })],
+      }),
+    });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    expect(card.getByText('New developer terms')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Accept current terms' })).toBeNull();
+    expect(
+      card.getByText(/Boardsesh manages this app's settings, so they can't be changed here\. Write to /),
+    ).toBeTruthy();
+    expect(card.getByRole('link', { name: 'Read the terms (opens in a new tab)' })).toBeTruthy();
   });
 
   it("shows the server's reason when accepting is refused, and keeps the notice", async () => {

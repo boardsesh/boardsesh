@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { PARTNER_DEVELOPER_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  developerTermsVersionCovers,
+  isDraftDeveloperTermsVersion,
+  PARTNER_DEVELOPER_TERMS_VERSION,
+} from '@boardsesh/auth-protocol/partner-oauth';
 import { readPartnerAuthorityConfiguration } from '../configuration';
 import {
-  isDraftDeveloperTermsVersion,
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
   PARTNER_APP_NAME_DENYLIST,

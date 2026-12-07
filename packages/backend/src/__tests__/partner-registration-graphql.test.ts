@@ -633,11 +633,11 @@ describe('with PARTNER_OAUTH_MODE allowlist, in the real server', () => {
       await db.update(oauthAppPolicy).set({ termsVersion: '2026-01-01' }).where(eq(oauthAppPolicy.clientId, clientId));
 
       const listed = await server.graphql(
-        { query: `query { myOAuthClients { clientId acceptedTermsVersion acceptedTermsCurrent } }` },
+        { query: `query { myOAuthClients { clientId acceptedTermsVersion acceptedTermsCurrent canAcceptTerms } }` },
         { bearer },
       );
       expect(listed.body.data?.myOAuthClients).toEqual([
-        { clientId, acceptedTermsVersion: '2026-01-01', acceptedTermsCurrent: false },
+        { clientId, acceptedTermsVersion: '2026-01-01', acceptedTermsCurrent: false, canAcceptTerms: true },
       ]);
 
       const outdated = await server.graphql(

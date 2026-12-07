@@ -19,7 +19,11 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import type { WebSignInProof } from '@boardsesh/shared-schema';
-import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  developerTermsVersionCovers,
+  isDraftDeveloperTermsVersion,
+  PARTNER_SUPPORT_EMAIL,
+} from '@boardsesh/auth-protocol/partner-oauth';
 // Type only: the email owns the notice's shape, and never reaches into this folder.
 import type { PartnerAppChangeNotice, PartnerAppDetail } from '../../email/partner-app-emails';
 import { logger } from '../../utils/logger';
@@ -163,6 +167,20 @@ export function managedClientProblem(row: OAuthClientRow, developerId: string): 
   return null;
 }
 
+/**
+ * Whether the console may record terms for the app: the current terms are
+ * published, and the app has a policy row (where the terms live), fits the
+ * managed policy and is not suspended. `acceptTerms` refuses every other app.
+ */
+function termsAcceptable(
+  row: OAuthClientRow,
+  policy: OAuthAppPolicyRow | null | undefined,
+  currentTermsVersion: string,
+): boolean {
+  if (isDraftDeveloperTermsVersion(currentTermsVersion) || !policy || isSuspended(row, policy)) return false;
+  return row.userId !== null && managedClientProblem(row, row.userId) === null;
+}
+
 /** `currentTermsVersion` is the deployment's developer terms, which the app may not have accepted yet. */
 function toRecord(
   row: OAuthClientRow,
@@ -188,7 +206,8 @@ function toRecord(
     maxNewConnectionsPerDay: policy?.maxNewConnectionsPerDay ?? PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
     activeConnections,
     acceptedTermsVersion,
-    acceptedTermsCurrent: acceptedTermsVersion === currentTermsVersion,
+    acceptedTermsCurrent: developerTermsVersionCovers(acceptedTermsVersion, currentTermsVersion),
+    canAcceptTerms: termsAcceptable(row, policy, currentTermsVersion),
   };
 }
 
@@ -371,9 +390,11 @@ export interface PartnerRegistration {
   ): Promise<PartnerAppCredentials>;
   /**
    * Records that the developer accepted the current developer terms for an app
-   * registered under older ones (or none). Allowed whenever an edit is, and
-   * needs no recent sign-in. Accepting the version the app already has changes
-   * nothing, and keeps the time it was first accepted.
+   * registered under older ones (or none). Refused while the current terms are
+   * a draft, and for an app an edit is refused for (missing, suspended, or not
+   * the console's to manage), plus one with no policy row. Needs no recent
+   * sign-in. An app already on these terms or later ones is left as it is, so
+   * a newer version is never overwritten and the first acceptance time stays.
    */
   acceptTerms(
     database: PartnerDatabase,
@@ -695,16 +716,18 @@ export function createPartnerRegistration({
         // The lock a ban takes: a ban committed while this waited has suspended the app by now.
         await lockDeveloper(transaction, developerId);
         const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
-        // The terms live on the policy row, and an app without one is not the console's to manage.
-        if (!policy) {
+        // Refused as an edit is: an app the managed policy does not describe is
+        // Boardsesh's to change. So is one with no policy row, where the terms live.
+        if (!policy || managedClientProblem(row, developerId) !== null) {
           throw new PartnerRegistrationError(
             'app_not_managed',
             `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
           );
         }
         const activeConnections = await activeConnectionsOf(transaction, clientId);
-        // Already accepted: write nothing, so the record keeps when the developer first agreed.
-        if (policy.termsVersion === acceptedTermsVersion) {
+        // Already on these terms or later ones: write nothing, so a newer version
+        // is never overwritten and the record keeps when the developer first agreed.
+        if (developerTermsVersionCovers(policy.termsVersion, acceptedTermsVersion)) {
           return toRecord(row, policy, activeConnections, configuration.developerTermsVersion);
         }
         const now = new Date();

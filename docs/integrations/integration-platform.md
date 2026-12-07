@@ -1897,10 +1897,16 @@ again, and apps registered before this have both columns empty.
 
 **Accepting new terms for an existing app.** `OAuthClient.acceptedTermsVersion`
 is the version on the app's policy row (null when none was recorded) and
-`acceptedTermsCurrent` says whether it equals the deployment's current version.
-When it does not, the app's card on `/developers/apps` shows a "New developer
-terms" notice with a link to `/developers/terms` and an "Accept current terms"
-button. The button calls `acceptOAuthClientTerms(clientId, acceptedTermsVersion)`
+`acceptedTermsCurrent` says whether it is the deployment's current version or a
+later one. Versions are ISO dates, so they compare as strings
+(`developerTermsVersionCovers` in `@boardsesh/auth-protocol/partner-oauth`).
+When it is not current, the app's card on `/developers/apps` shows a "New
+developer terms" notice with a link to `/developers/terms` and an "Accept
+current terms" button. The notice is hidden while the shipped version is a
+draft, since there is nothing to accept. `OAuthClient.canAcceptTerms` is false
+for an app the console would refuse (a draft, a suspended app, no policy row,
+or an app the managed policy does not describe), and the card then names the
+support address instead of showing the button. The button calls `acceptOAuthClientTerms(clientId, acceptedTermsVersion)`
 with the shared constant, through the same entry steps as an edit: the mode,
 the account and its write limit, the developer ban, admission (`developer-console`
 in `allowlist`, the email proof in `open`) and the address limit. It needs no
@@ -1908,11 +1914,14 @@ recent sign-in and is not stopped by the registration pause. The backend
 (`acceptTerms` in `auth/partner/registration.ts`) refuses a draft current version
 (`TERMS_UNPUBLISHED`) and any other version (`INVALID_INPUT`, "Reload the page")
 before it touches the database, then takes the developer lock, refuses an app
-that is not the developer's (`NOT_FOUND`) or is suspended (`SUSPENDED`), and an
-app with no policy row (`APP_NOT_MANAGED`), never creating one. It writes
-`terms_version` and `terms_accepted_at` on the policy row. Accepting the version
-the app already has writes nothing, so `terms_accepted_at` keeps the first
-acceptance. No email goes out. A new terms version therefore needs every
+that is not the developer's (`NOT_FOUND`) or is suspended (`SUSPENDED`), and,
+as an edit does, an app the managed policy does not describe
+(`APP_NOT_MANAGED`), plus one with no policy row, never creating one. It writes
+`terms_version` and `terms_accepted_at` on the policy row, only while the row
+is not suspended, so a suspension that commits between the read and the write
+still refuses (`SUSPENDED`). An app already on the current version or a later
+one is left as it is, so a newer version is never overwritten and
+`terms_accepted_at` keeps the first acceptance. No email goes out. A new terms version therefore needs every
 existing app to accept it here: features that need the new terms check
 `terms_version`, and until the developer clicks, the app keeps its older
 acceptance. The route

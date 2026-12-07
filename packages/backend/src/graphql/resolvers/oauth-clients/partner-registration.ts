@@ -341,6 +341,7 @@ function toOAuthClient(record: PartnerAppRecord): OAuthClient {
     activeConnections: record.activeConnections,
     acceptedTermsVersion: record.acceptedTermsVersion,
     acceptedTermsCurrent: record.acceptedTermsCurrent,
+    canAcceptTerms: record.canAcceptTerms,
   };
 }
 
@@ -471,7 +472,9 @@ export const oauthClientMutations = {
       );
     }),
 
-  // Allowed whenever an edit is: no recent sign-in, and not stopped by the registration pause.
+  // The entry steps of an edit (`withRegistration` 'write', which the registration
+  // pause does not stop) and its refusals for an app the console does not manage.
+  // Unlike some edits, it never needs a recent sign-in.
   acceptOAuthClientTerms: (
     _: unknown,
     { clientId, acceptedTermsVersion }: { clientId: string; acceptedTermsVersion: string },
