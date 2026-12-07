@@ -101,7 +101,7 @@ Do not remove an existing www page before its matching docs page is live.
 the entry `soak: true`: `buildDocsRedirects()` then keeps every rule for it 307.
 Remove the flag 14 days after the production deployment, in its own PR.
 
-`/spraywalls` moved this way on 2026-12-03. It redirects to
+`/spraywalls` moved this way on 2026-12-08. It redirects to
 `/<lang>/help/spray-walls#how-it-works`, the guide that absorbed the landing
 page. The exact-match source leaves `/spraywalls/find` on www: that directory
 reads live walls from the database and cannot be a static docs page.

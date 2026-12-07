@@ -4662,7 +4662,7 @@ visibility again.
 The clean directory and its translated routes are indexable and in the static
 sitemap. Search, filter and pagination variants are `noindex, follow` and
 canonicalize to the clean directory. The setup page moved to the Docs guide on
-2026-12-03, and `/spraywalls` redirects there (`docs/operations/docs-site.md`).
+2026-12-08, and `/spraywalls` redirects there (`docs/operations/docs-site.md`).
 The `/boards` gallery says “Bring your own spray wall” and offers separate find
 and setup links.
 The [supported-board gallery guide](../web/boards-readability.md)
