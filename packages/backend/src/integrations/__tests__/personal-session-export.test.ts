@@ -3,12 +3,15 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getGradeLabel } from '@boardsesh/db/queries';
+import { deriveWorkoutStages, type SessionWorkoutPlan } from '@boardsesh/workout-summary';
 import {
+  boardClimbAliases,
   boardClimbs,
   boardSessions,
   boardseshTicks,
   gyms,
   resourcePrivacy,
+  sprayWalls,
   userBoards,
   userProfiles,
   users,
@@ -21,13 +24,21 @@ import {
   PersonalSessionExportError,
 } from '../personal-session-export';
 import { personalSessionCardSvg, renderPersonalSessionCard, sessionCardLayers } from '../session-card';
+import { buildCardWorkoutBlocks } from '../session-card-model';
+import { englishSessionT } from '../export-workout';
 
 const createdUsers: string[] = [];
 const createdClimbs: string[] = [];
 const createdSessions: string[] = [];
 const createdGyms: number[] = [];
+const createdSprayWallBoards: string[] = [];
+const createdAliases: string[] = [];
 
 afterEach(async () => {
+  if (createdSprayWallBoards.length)
+    await db.delete(sprayWalls).where(inArray(sprayWalls.boardUuid, createdSprayWallBoards.splice(0)));
+  if (createdAliases.length)
+    await db.delete(boardClimbAliases).where(inArray(boardClimbAliases.aliasUuid, createdAliases.splice(0)));
   if (createdSessions.length)
     await db.delete(boardSessions).where(inArray(boardSessions.id, createdSessions.splice(0)));
   if (createdGyms.length) await db.delete(gyms).where(inArray(gyms.id, createdGyms.splice(0)));
@@ -78,6 +89,7 @@ async function tick(
     status?: 'send' | 'flash' | 'attempt';
     attemptCount?: number;
     draftOwnerId?: string;
+    hiddenByCommunity?: boolean;
     climbUuid?: string;
     boardId?: number;
     climbedAt?: string;
@@ -101,7 +113,10 @@ async function tick(
   return climbUuid;
 }
 
-async function insertClimb(climbUuid: string, options: { name: string; draftOwnerId?: string }): Promise<void> {
+async function insertClimb(
+  climbUuid: string,
+  options: { name: string; draftOwnerId?: string; hiddenByCommunity?: boolean },
+): Promise<void> {
   createdClimbs.push(climbUuid);
   await db.insert(boardClimbs).values({
     boardType: 'kilter',
@@ -114,6 +129,7 @@ async function insertClimb(climbUuid: string, options: { name: string; draftOwne
     framesCount: 1,
     isDraft: !!options.draftOwnerId,
     isListed: true,
+    isHidden: options.hiddenByCommunity === true,
     edgeLeft: 0,
     edgeRight: 100,
     edgeBottom: 0,
@@ -123,7 +139,14 @@ async function insertClimb(climbUuid: string, options: { name: string; draftOwne
 
 async function board(
   ownerId: string,
-  options: { name: string; isPublic?: boolean; hideLocation?: boolean; gym?: { name: string; isPublic: boolean } },
+  options: {
+    name: string;
+    isPublic?: boolean;
+    hideLocation?: boolean;
+    gym?: { name: string; isPublic: boolean };
+    /** Attach a `spray_walls` row an admin hid. The board keeps the Kilter config so the tick helper fits it. */
+    hiddenSprayWall?: boolean;
+  },
 ): Promise<number> {
   let gymId: number | null = null;
   if (options.gym) {
@@ -150,7 +173,15 @@ async function board(
       hideLocation: options.hideLocation ?? false,
       gymId,
     })
-    .returning({ id: userBoards.id });
+    .returning({ id: userBoards.id, uuid: userBoards.uuid });
+  if (options.hiddenSprayWall) {
+    createdSprayWallBoards.push(row.uuid);
+    await db.insert(sprayWalls).values({
+      boardUuid: row.uuid,
+      layoutId: 900_000_000 + Math.floor(Math.random() * 90_000_000),
+      hiddenAt: new Date('2026-11-20T00:00:00Z'),
+    });
+  }
   return row.id;
 }
 
@@ -335,12 +366,13 @@ describe('personal session export', () => {
         boardType: 'kilter',
         totalSends: 1,
         totalAttempts: 1,
-        hardestClimb: { climbUuid: 'climb', climbName: '🧗'.repeat(180), grade: '6b/V4' },
+        hardestClimb: null,
         laps: [],
         healthKitWorkoutId: null,
       },
       null,
       { title: '🌋'.repeat(130), line: '🌄'.repeat(1250) },
+      { fields: {}, hardestClimb: { climbName: '🧗'.repeat(180), grade: '6b/V4' } },
     );
     expect(Array.from(snapshot.summary.hardestClimb!.name)).toHaveLength(160);
     expect(Array.from(snapshot.summary.workout!.title)).toHaveLength(120);
@@ -367,7 +399,112 @@ describe('personal session export', () => {
 
     expect(snapshot.summary.sends).toBe(2);
     expect(snapshot.summary.featured?.name).toBe('Published');
-    expect(JSON.stringify(snapshot.summary.featured)).not.toContain('My secret draft');
+    // The activity text is as public as the card: the hardest it names is the published one.
+    expect(snapshot.summary.hardestClimb?.name).toBe('Published');
+    expect(snapshot.activity.description).toContain('Hardest: Published');
+    expect(JSON.stringify(snapshot)).not.toContain('My secret draft');
+  });
+
+  it('never names a climb the community hid, on the board or in the activity text', async () => {
+    const owner = await climber();
+    const sessionId = await session(owner);
+    await tick(owner, sessionId, { name: 'Ordinary send', difficulty: 16 });
+    await tick(owner, sessionId, { name: 'Hidden by reports', difficulty: 24, hiddenByCommunity: true });
+
+    const snapshot = await loadPersonalSessionExport(sessionId, owner);
+
+    expect(snapshot.summary.sends).toBe(2);
+    expect(snapshot.summary.featured?.name).toBe('Ordinary send');
+    expect(snapshot.summary.hardestClimb?.name).toBe('Ordinary send');
+    expect(JSON.stringify(snapshot)).not.toContain('Hidden by reports');
+  });
+
+  it('names nothing for a spray wall an admin hid', async () => {
+    const owner = await climber();
+    const hiddenWall = await board(owner, {
+      name: 'Reported wall name',
+      gym: { name: 'Reported wall gym', isPublic: true },
+      hiddenSprayWall: true,
+    });
+    const sessionId = await session(owner);
+    await tick(owner, sessionId, { name: 'Wall send', difficulty: 18, boardId: hiddenWall });
+    const snapshot = await loadPersonalSessionExport(sessionId, owner);
+    expect(snapshot.summary.featured?.name).toBe('Wall send');
+    expect(snapshot.summary.board).toMatchObject({ boardName: null, gymName: null });
+    expect(JSON.stringify(snapshot)).not.toContain('Reported wall');
+
+    // With nothing featurable, the card falls back to the first tick's board, under the same rule.
+    const fallbackSession = await session(owner);
+    await tick(owner, fallbackSession, {
+      name: 'Reported climb',
+      difficulty: 18,
+      boardId: hiddenWall,
+      hiddenByCommunity: true,
+    });
+    const fallback = await loadPersonalSessionExport(fallbackSession, owner);
+    expect(fallback.summary.featured).toBeNull();
+    expect(fallback.summary.board).toMatchObject({ boardName: null, gymName: null });
+    expect(JSON.stringify(fallback)).not.toContain('Reported wall');
+  });
+
+  it('keeps a set of more than 24 planned reps loadable after save and reload', () => {
+    const plan: SessionWorkoutPlan = {
+      version: 1,
+      stages: [
+        {
+          id: 'long',
+          kind: 'fourByFour',
+          targetGrade: 18,
+          pacing: { mode: 'afterTick', restSeconds: 60, repsPerSet: 40 },
+          items: [{ queueItemUuid: 'q-long', climbUuid: 'long-climb', angle: 40 }],
+        },
+      ],
+    };
+    const ticks = Array.from({ length: 30 }, (_unused, index) => ({
+      uuid: `long-${index}`,
+      climbUuid: 'long-climb',
+      angle: 40,
+      status: 'send' as const,
+      climbedAt: `2026-11-01 06:${String(index).padStart(2, '0')}:00`,
+    }));
+    const workoutBlocks = buildCardWorkoutBlocks(
+      deriveWorkoutStages(plan, [], ticks),
+      () => 'V4',
+      new Map(),
+      englishSessionT,
+    );
+    const record = {
+      sessionId: 'long-sets',
+      createdByUserId: 'owner',
+      startedAt: '2026-11-01T05:30:00Z',
+      endedAt: '2026-11-01T06:30:00Z',
+      durationMinutes: 60,
+      boardType: 'kilter',
+      totalSends: 30,
+      totalAttempts: 30,
+      hardestClimb: null,
+      laps: [],
+      healthKitWorkoutId: null,
+    };
+    const snapshot = buildPersonalSessionExport(record, null, null, {
+      fields: { workoutBlocks, featured: null, board: null },
+      hardestClimb: null,
+    });
+    expect(parsePersonalSessionExportSnapshot(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+
+    // A snapshot the read would refuse fails here, where the export can still retry.
+    const tooLong = { ...workoutBlocks[0], repsPerSet: 40 };
+    let buildError: unknown;
+    try {
+      buildPersonalSessionExport(record, null, null, {
+        fields: { workoutBlocks: [tooLong], featured: null, board: null },
+        hardestClimb: null,
+      });
+    } catch (error) {
+      buildError = error;
+    }
+    expect(buildError).toBeInstanceOf(PersonalSessionExportError);
+    expect(buildError).toMatchObject({ retryable: true, message: 'Session export could not be prepared' });
   });
 
   it('calls a send harder than every earlier one a new high point, and a returning climb a project', async () => {
@@ -387,6 +524,41 @@ describe('personal session export', () => {
     expect((await loadPersonalSessionExport(projectSession, owner)).summary.featured).toMatchObject({
       reason: 'projectSent',
       name: 'Old project',
+      // Six tries last month, then the send.
+      tries: 7,
+    });
+
+    // A climb first logged under an alias uuid is the same project once merged.
+    const aliasUuid = randomUUID();
+    const canonical = randomUUID();
+    await insertClimb(canonical, { name: 'Merged project' });
+    createdAliases.push(aliasUuid);
+    await db
+      .insert(boardClimbAliases)
+      .values({ boardType: 'kilter', aliasUuid, canonicalUuid: canonical, source: 'backfill' });
+    await db.insert(boardseshTicks).values({
+      uuid: randomUUID(),
+      userId: owner,
+      sessionId: earlier,
+      boardType: 'kilter',
+      climbUuid: aliasUuid,
+      angle: 40,
+      status: 'attempt',
+      difficulty: 18,
+      attemptCount: 3,
+      climbedAt: '2026-10-01 06:20:00',
+    });
+    const mergedSession = await session(owner, false, new Date('2026-11-03T05:30:00Z'));
+    await tick(owner, mergedSession, {
+      name: 'Merged project',
+      difficulty: 18,
+      climbUuid: canonical,
+      climbedAt: '2026-11-03 06:00:00',
+    });
+    expect((await loadPersonalSessionExport(mergedSession, owner)).summary.featured).toMatchObject({
+      reason: 'projectSent',
+      name: 'Merged project',
+      tries: 4,
     });
 
     const bestSession = await session(owner, false, new Date('2026-11-02T05:30:00Z'));

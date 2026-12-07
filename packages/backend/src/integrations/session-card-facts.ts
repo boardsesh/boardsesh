@@ -3,9 +3,17 @@
 // post, and the history that makes a send a new high point or a project.
 // The rules live in `session-card-model.ts`; this file only reads.
 
-import { and, eq, inArray, isNotNull, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, max, ne, or, sql, sum } from 'drizzle-orm';
 import { resolveRenderBoard, supportsStaticBoardRender, type RenderBoardConfig } from '@boardsesh/board-config';
-import { boardClimbAliases, boardClimbs, boardSessions, boardseshTicks, gyms, userBoards } from '@boardsesh/db/schema';
+import {
+  boardClimbAliases,
+  boardClimbs,
+  boardSessions,
+  boardseshTicks,
+  gyms,
+  sprayWalls,
+  userBoards,
+} from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { scopedClimbCondition } from '../graphql/resolvers/shared/activity-privacy';
 import { fetchOwnerBoards, toTickBoardCandidate } from '../graphql/resolvers/shared/render-board';
@@ -13,6 +21,8 @@ import { notableClimbKey, type CardBoardRow, type NotableHistory } from './sessi
 
 export type CardTickFacts = {
   tickUuid: string;
+  /** The climb's canonical uuid, through `board_climb_aliases`; the tick's own uuid when it has no alias. */
+  canonicalClimbUuid: string;
   boardId: number | null;
   isMirror: boolean;
   featurable: boolean;
@@ -24,6 +34,9 @@ export type CardTickFacts = {
 };
 
 const SEND_STATUSES = ['send', 'flash'] as const;
+
+/** An admin hid the spray wall, or it was deleted: its board then says nothing on a public card. */
+const sprayWallHidden = sql<boolean>`coalesce(${isNotNull(sprayWalls.hiddenAt)} or ${isNotNull(sprayWalls.deletedAt)}, false)`;
 
 /** One row per exporter tick, keyed by uuid. Ticks outside `tickUuids` are never read. */
 export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<Map<string, CardTickFacts>> {
@@ -38,6 +51,7 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
   const rows = await db
     .select({
       tickUuid: boardseshTicks.uuid,
+      canonicalClimbUuid: sql<string>`COALESCE(${boardClimbAliases.canonicalUuid}, ${boardseshTicks.climbUuid})`,
       boardId: boardseshTicks.boardId,
       isMirror: boardseshTicks.isMirror,
       featurable: sql<boolean>`coalesce((${featurable}), false)`,
@@ -55,6 +69,7 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
       boardIsUnlisted: userBoards.isUnlisted,
       boardHideLocation: userBoards.hideLocation,
       boardDeletedAt: userBoards.deletedAt,
+      boardSprayWallHidden: sprayWallHidden,
       gymName: gyms.name,
       gymIsPublic: gyms.isPublic,
       gymIsListed: gyms.isListed,
@@ -76,6 +91,7 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
       ),
     )
     .leftJoin(userBoards, eq(boardseshTicks.boardId, userBoards.id))
+    .leftJoin(sprayWalls, eq(sprayWalls.boardUuid, userBoards.uuid))
     .leftJoin(gyms, eq(userBoards.gymId, gyms.id))
     .where(inArray(boardseshTicks.uuid, [...tickUuids]));
 
@@ -84,6 +100,7 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
       row.tickUuid,
       {
         tickUuid: row.tickUuid,
+        canonicalClimbUuid: row.canonicalClimbUuid,
         boardId: row.boardId,
         isMirror: row.isMirror === true,
         featurable: row.featurable === true,
@@ -108,6 +125,7 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
                 isUnlisted: row.boardIsUnlisted === true,
                 hideLocation: row.boardHideLocation === true,
                 deletedAt: row.boardDeletedAt,
+                sprayWallHidden: row.boardSprayWallHidden === true,
                 gym:
                   row.gymName !== null
                     ? {
@@ -127,8 +145,10 @@ export async function loadCardTickFacts(tickUuids: readonly string[]): Promise<M
 /**
  * The exporter's history before this session started: their hardest earlier
  * send per board type, and which of this session's climbs (at their angle)
- * they had tried, or sent, before. Ticks of this session never count, even
- * when their clock reads earlier than its start.
+ * they had tried, or sent, before, with how many tries. `climbUuids` are
+ * canonical; an earlier tick logged under an alias of one counts for it. Ticks
+ * of this session never count, even when their clock reads earlier than its
+ * start.
  */
 export async function loadNotableHistory(params: {
   userId: string;
@@ -143,6 +163,26 @@ export async function loadNotableHistory(params: {
     lt(boardseshTicks.climbedAt, startedAt),
     or(isNull(boardseshTicks.sessionId), ne(boardseshTicks.sessionId, sessionId)),
   );
+  const aliasRows =
+    climbUuids.length === 0
+      ? []
+      : await db
+          .select({ aliasUuid: boardClimbAliases.aliasUuid })
+          .from(boardClimbAliases)
+          .where(
+            and(
+              inArray(boardClimbAliases.canonicalUuid, [...climbUuids]),
+              inArray(boardClimbAliases.boardType, [...boardTypes]),
+            ),
+          );
+  const loggedUuids = [...new Set([...climbUuids, ...aliasRows.map((row) => row.aliasUuid)])];
+  const canonicalUuid = sql<string>`COALESCE(${boardClimbAliases.canonicalUuid}, ${boardseshTicks.climbUuid})`;
+  // The same try count as the card's own (`attemptUnits`): a flash is one try.
+  const tries = sql<number>`CASE ${boardseshTicks.status}
+    WHEN 'flash' THEN 1
+    WHEN 'send' THEN GREATEST(${boardseshTicks.attemptCount}, 1)
+    WHEN 'attempt' THEN GREATEST(${boardseshTicks.attemptCount}, 0)
+    ELSE 0 END`;
   const [bestRows, climbRows] = await Promise.all([
     boardTypes.length === 0
       ? Promise.resolve([])
@@ -162,13 +202,21 @@ export async function loadNotableHistory(params: {
       : db
           .select({
             boardType: boardseshTicks.boardType,
-            climbUuid: boardseshTicks.climbUuid,
+            climbUuid: canonicalUuid,
             angle: boardseshTicks.angle,
             sent: sql<boolean>`bool_or(${inArray(boardseshTicks.status, [...SEND_STATUSES])})`,
+            tries: sum(tries).mapWith(Number),
           })
           .from(boardseshTicks)
-          .where(and(earlier, inArray(boardseshTicks.climbUuid, [...climbUuids])))
-          .groupBy(boardseshTicks.boardType, boardseshTicks.climbUuid, boardseshTicks.angle),
+          .leftJoin(
+            boardClimbAliases,
+            and(
+              eq(boardseshTicks.climbUuid, boardClimbAliases.aliasUuid),
+              eq(boardseshTicks.boardType, boardClimbAliases.boardType),
+            ),
+          )
+          .where(and(earlier, inArray(boardseshTicks.climbUuid, loggedUuids)))
+          .groupBy(boardseshTicks.boardType, canonicalUuid, boardseshTicks.angle),
   ]);
   const priorBestDifficultyByBoardType = new Map<string, number>();
   for (const row of bestRows) {
@@ -176,12 +224,14 @@ export async function loadNotableHistory(params: {
   }
   const earlierTriedClimbs = new Set<string>();
   const earlierSentClimbs = new Set<string>();
+  const earlierTriesByClimb = new Map<string, number>();
   for (const row of climbRows) {
     const key = notableClimbKey(row);
     earlierTriedClimbs.add(key);
     if (row.sent) earlierSentClimbs.add(key);
+    earlierTriesByClimb.set(key, row.tries ?? 0);
   }
-  return { priorBestDifficultyByBoardType, earlierTriedClimbs, earlierSentClimbs };
+  return { priorBestDifficultyByBoardType, earlierTriedClimbs, earlierSentClimbs, earlierTriesByClimb };
 }
 
 /** The session's own board row, for a tick that carries no board of its own. */
@@ -208,12 +258,14 @@ export async function loadCardBoardRow(boardId: number): Promise<CardTickFacts['
       isUnlisted: userBoards.isUnlisted,
       hideLocation: userBoards.hideLocation,
       deletedAt: userBoards.deletedAt,
+      sprayWallHidden,
       gymName: gyms.name,
       gymIsPublic: gyms.isPublic,
       gymIsListed: gyms.isListed,
       gymDeletedAt: gyms.deletedAt,
     })
     .from(userBoards)
+    .leftJoin(sprayWalls, eq(sprayWalls.boardUuid, userBoards.uuid))
     .leftJoin(gyms, eq(userBoards.gymId, gyms.id))
     .where(eq(userBoards.id, boardId))
     .limit(1);
@@ -224,6 +276,7 @@ export async function loadCardBoardRow(boardId: number): Promise<CardTickFacts['
     layoutId: Number(board.layoutId),
     sizeId: Number(board.sizeId),
     setIds: board.setIds ?? '',
+    sprayWallHidden: board.sprayWallHidden === true,
     gym:
       gymName !== null
         ? { name: gymName, isPublic: gymIsPublic === true, isListed: gymIsListed === true, deletedAt: gymDeletedAt }

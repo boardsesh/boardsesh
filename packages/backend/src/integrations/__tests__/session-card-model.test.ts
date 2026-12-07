@@ -33,6 +33,7 @@ const noHistory: NotableHistory = {
   priorBestDifficultyByBoardType: new Map(),
   earlierTriedClimbs: new Set(),
   earlierSentClimbs: new Set(),
+  earlierTriesByClimb: new Map(),
 };
 
 describe('selectNotableAscent', () => {
@@ -43,6 +44,7 @@ describe('selectNotableAscent', () => {
       priorBestDifficultyByBoardType: new Map([['kilter', 19]]),
       earlierTriedClimbs: new Set([notableClimbKey(project)]),
       earlierSentClimbs: new Set(),
+      earlierTriesByClimb: new Map([[notableClimbKey(project), 4]]),
     };
     expect(selectNotableAscent([project, personalBest], history)).toMatchObject({
       reason: 'personalBest',
@@ -67,7 +69,7 @@ describe('selectNotableAscent', () => {
     expect(selectNotableAscent([tension], history)?.reason).toBe('hardest');
   });
 
-  it('features a project sent, with the tries it took this session, ahead of a harder repeat', () => {
+  it('features a project sent, with every try it took across sessions, ahead of a harder repeat', () => {
     const fallOne = tick({ climbUuid: 'project', status: 'attempt', attemptCount: 5, difficulty: 18 });
     const projectSend = tick({ climbUuid: 'project', attemptCount: 3, difficulty: 18 });
     const repeat = tick({ climbUuid: 'repeat', difficulty: 21 });
@@ -75,11 +77,15 @@ describe('selectNotableAscent', () => {
       priorBestDifficultyByBoardType: new Map([['kilter', 24]]),
       earlierTriedClimbs: new Set([notableClimbKey(projectSend), notableClimbKey(repeat)]),
       earlierSentClimbs: new Set([notableClimbKey(repeat)]),
+      earlierTriesByClimb: new Map([
+        [notableClimbKey(projectSend), 11],
+        [notableClimbKey(repeat), 2],
+      ]),
     };
     expect(selectNotableAscent([fallOne, projectSend, repeat], history)).toMatchObject({
       reason: 'projectSent',
       tick: { climbUuid: 'project' },
-      tries: 8,
+      tries: 19,
     });
   });
 
@@ -137,6 +143,7 @@ describe('publicBoardIdentity', () => {
     isUnlisted: false,
     hideLocation: false,
     deletedAt: null,
+    sprayWallHidden: false,
     gym,
   };
 
@@ -170,6 +177,17 @@ describe('publicBoardIdentity', () => {
     for (const variant of variants) {
       expect(publicBoardIdentity(variant, 'climber')).toEqual({ boardName: 'Startup Kilter Board', gymName: null });
     }
+  });
+
+  it('says nothing for a spray wall an admin hid, even to its owner', () => {
+    expect(publicBoardIdentity({ ...board, sprayWallHidden: true }, 'climber')).toEqual({
+      boardName: null,
+      gymName: null,
+    });
+    expect(publicBoardIdentity({ ...board, ownerId: 'climber', sprayWallHidden: true }, 'climber')).toEqual({
+      boardName: null,
+      gymName: null,
+    });
   });
 
   it('says nothing without a board row', () => {
@@ -236,6 +254,33 @@ describe('workout blocks', () => {
       { grade: 'V4', difficulty: 18, reps: ['send', 'attempt', 'send', 'unlogged'] },
       { grade: null, difficulty: null, reps: ['unlogged', 'unlogged', 'unlogged', 'unlogged'] },
     ]);
+  });
+
+  it('keeps at most 24 reps of a set that planned more, and still says the planned count', () => {
+    const longPlan: SessionWorkoutPlan = {
+      version: 1,
+      stages: [
+        {
+          id: 'long',
+          kind: 'fourByFour',
+          targetGrade: 18,
+          pacing: { mode: 'afterTick', restSeconds: 60, repsPerSet: 30 },
+          items: [{ queueItemUuid: 'q-l1', climbUuid: 'l1', angle: 40 }],
+        },
+      ],
+    };
+    const longTicks = Array.from({ length: 28 }, (_unused, index) => ({
+      uuid: `l-${index}`,
+      climbUuid: 'l1',
+      angle: 40,
+      status: 'send' as const,
+      climbedAt: `2026-12-05 10:${String(index).padStart(2, '0')}:00`,
+    }));
+    const longDerived = deriveWorkoutStages(longPlan, [], longTicks);
+    const [longBlock] = buildCardWorkoutBlocks(longDerived, () => 'V4', new Map(), englishSessionT);
+    expect(longBlock.repsPerSet).toBe(24);
+    for (const climb of longBlock.climbs) expect(climb.reps.length).toBeLessThanOrEqual(24);
+    expect(workoutPlaceOfTick(longDerived, [longBlock], 'l-3')).toMatch(/of 30 reps$/);
   });
 
   it('says where a tick sits in the workout', () => {

@@ -111,8 +111,9 @@ export type PersonalSessionExportSnapshot = {
 export class PersonalSessionExportError extends Error {
   readonly retryable: boolean;
 
-  constructor(message: string, retryable = false) {
-    super(message);
+  /** `message` reaches the client: keep it fixed, and put the underlying failure in `cause`. */
+  constructor(message: string, retryable = false, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'PersonalSessionExportError';
     this.retryable = retryable;
   }
@@ -230,6 +231,13 @@ export type SessionCardFields = Pick<
   'board' | 'featured' | 'workoutBlocks' | 'sendDots' | 'freeSends' | 'freeSendCount'
 >;
 
+/** What `buildPersonalSessionExport` needs from the card reads: the v2 fields and the public hardest send. */
+export type SessionCardBuild = {
+  fields: SessionCardFields;
+  /** The hardest send a public post may name (`publicHardestClimb`); null when none may be named. */
+  hardestClimb: { climbName: string; grade: string } | null;
+};
+
 const isSendStatus = (status: string) => status === 'send' || status === 'flash';
 
 function sendDotsOf(laps: readonly SessionHealthExportRecord['laps'][number][]): SessionCardSendDot[] {
@@ -253,7 +261,8 @@ export function selectSessionNotable(
 ): NotableAscent | null {
   const candidates: NotableTickCandidate[] = record.laps.map((lap) => ({
     tickUuid: lap.tickUuid,
-    climbUuid: lap.climbUuid,
+    // Canonical, so a climb logged under an alias meets its own history.
+    climbUuid: facts.get(lap.tickUuid)?.canonicalClimbUuid ?? lap.climbUuid,
     boardType: lap.boardType,
     angle: lap.angle ?? 0,
     status: lap.status,
@@ -264,6 +273,26 @@ export function selectSessionNotable(
   }));
   return selectNotableAscent(candidates, history);
 }
+
+/**
+ * The hardest send the activity text may name, from featurable ticks only: the
+ * same rule as the board, because the description is as public as the card.
+ * The climber's own draft or unlisted climb still counts in every total.
+ */
+export function publicHardestClimb(
+  record: SessionHealthExportRecord,
+  facts: ReadonlyMap<string, CardTickFacts>,
+): { climbName: string; grade: string } | null {
+  let hardest: SessionHealthExportRecord['laps'][number] | null = null;
+  for (const lap of record.laps) {
+    if (!isSendStatus(lap.status) || !lap.grade || facts.get(lap.tickUuid)?.featurable !== true) continue;
+    if (hardest === null || (lap.difficulty ?? -Infinity) > (hardest.difficulty ?? -Infinity)) hardest = lap;
+  }
+  return hardest && hardest.grade ? { climbName: hardest.climbName || 'Unknown climb', grade: hardest.grade } : null;
+}
+
+/** Holds are drawn whole or not at all: a frames string past the stored cap draws no board rather than part of a climb. */
+const MAX_CARD_FRAMES_LENGTH = 4000;
 
 export function composeSessionCard(params: {
   record: SessionHealthExportRecord;
@@ -284,9 +313,11 @@ export function composeSessionCard(params: {
   const tickBoard = lapForBoard ? facts.get(lapForBoard.tickUuid)?.board : null;
   const boardRow = tickBoard ?? (sessionBoard && sessionBoard.boardType === boardType ? sessionBoard : null);
   const identity = publicBoardIdentity(boardRow, climberId);
-  const configSource =
-    renderBoard ??
-    (boardRow ? { layoutId: boardRow.layoutId, sizeId: boardRow.sizeId, setIds: parseSetIds(boardRow.setIds) } : null);
+  // The words name the board the climber actually climbed; the art may sit on
+  // a bigger size of the same layout when that board can't draw the climb.
+  const configSource = boardRow
+    ? { layoutId: boardRow.layoutId, sizeId: boardRow.sizeId, setIds: parseSetIds(boardRow.setIds) }
+    : renderBoard;
   const boardKeys = new Set(
     record.laps.map((lap) => {
       const boardId = facts.get(lap.tickUuid)?.boardId;
@@ -295,14 +326,18 @@ export function composeSessionCard(params: {
   );
 
   const art =
-    featuredLap && featuredFacts?.frames && renderBoard && /^(p\d+r\d+)+$/.test(featuredFacts.frames)
+    featuredLap &&
+    featuredFacts?.frames &&
+    renderBoard &&
+    featuredFacts.frames.length <= MAX_CARD_FRAMES_LENGTH &&
+    /^(p\d+r\d+)+$/.test(featuredFacts.frames)
       ? {
           boardName: featuredLap.boardType,
           layoutId: renderBoard.layoutId,
           sizeId: renderBoard.sizeId,
           setIds: renderBoard.setIds.slice(0, 16),
           angle: featuredLap.angle ?? 0,
-          frames: featuredFacts.frames.slice(0, 4000),
+          frames: featuredFacts.frames,
           mirrored: featuredFacts.isMirror,
         }
       : null;
@@ -353,7 +388,7 @@ export function buildPersonalSessionExport(
   record: SessionHealthExportRecord,
   timezone: string | null,
   workout: ExportWorkout | null,
-  card: SessionCardFields | null = null,
+  card: SessionCardBuild | null = null,
 ): PersonalSessionExportSnapshot {
   if (!record.startedAt || !record.endedAt) throw new PersonalSessionExportError('Session timestamps are unavailable');
   const startedAtMs = new Date(record.startedAt).getTime();
@@ -378,8 +413,11 @@ export function buildPersonalSessionExport(
   const gradeDistribution = [...gradeCounts.values()]
     .sort((first, second) => first.difficulty - second.difficulty || first.grade.localeCompare(second.grade))
     .map(({ grade, count }) => ({ grade, count }));
-  const hardestClimb = record.hardestClimb
-    ? { name: exportText(record.hardestClimb.climbName), grade: exportText(record.hardestClimb.grade, 32) }
+  // Never `record.hardestClimb`: it can be the climber's own draft or unlisted
+  // climb, and this text is public. Without the card reads, name nothing.
+  const publicHardest = card?.hardestClimb ?? null;
+  const hardestClimb = publicHardest
+    ? { name: exportText(publicHardest.climbName), grade: exportText(publicHardest.grade, 32) }
     : null;
   const boardLabel = boardLabelFor(record);
   const safeWorkout = workout ? { title: exportText(workout.title, 120), line: exportText(workout.line, 1200) } : null;
@@ -394,7 +432,7 @@ export function buildPersonalSessionExport(
     hardestClimb,
     gradeDistribution,
     workout: safeWorkout,
-    ...card,
+    ...card?.fields,
   };
   // No "Logged with Boardsesh" line until Strava answers whether it may stay
   // (owner decision 2026-12-07; docs/integrations/strava-launch.md).
@@ -404,7 +442,7 @@ export function buildPersonalSessionExport(
     gradeDistribution.length ? gradeDistribution.map(({ grade, count }) => `${grade} ×${count}`).join(', ') : null,
     `${summary.sends} ${summary.sends === 1 ? 'send' : 'sends'} · ${summary.flashes} ${summary.flashes === 1 ? 'flash' : 'flashes'} · ${summary.attempts} total ${summary.attempts === 1 ? 'try' : 'tries'}`,
   ].filter((line): line is string => line !== null && line !== undefined);
-  return {
+  const snapshot: PersonalSessionExportSnapshot = {
     activity: {
       name: `${safeWorkout?.title ?? `${boardLabel} session`} — ${summary.sends} ${summary.sends === 1 ? 'send' : 'sends'}`,
       description: description.join('\n'),
@@ -413,6 +451,13 @@ export function buildPersonalSessionExport(
     },
     summary,
   };
+  // The stored snapshot must load again: check it against the same schema the
+  // read uses, here, where a failure can still retry, instead of on every read.
+  const parsed = personalSnapshotSchema.safeParse(snapshot);
+  if (!parsed.success) {
+    throw new PersonalSessionExportError('Session export could not be prepared', true, { cause: parsed.error });
+  }
+  return parsed.data;
 }
 
 /**
@@ -476,7 +521,7 @@ async function loadSessionCardFields(
   record: SessionHealthExportRecord,
   userId: string,
   workout: LoadedExportWorkout | null,
-): Promise<SessionCardFields> {
+): Promise<SessionCardBuild> {
   try {
     const facts = await loadCardTickFacts(record.laps.map((lap) => lap.tickUuid));
     const history: NotableHistory = record.startedAt
@@ -485,12 +530,15 @@ async function loadSessionCardFields(
           sessionId: record.sessionId,
           startedAt: record.startedAt,
           boardTypes: [...new Set(record.laps.map((lap) => lap.boardType))],
-          climbUuids: [...new Set(record.laps.map((lap) => lap.climbUuid))],
+          climbUuids: [
+            ...new Set(record.laps.map((lap) => facts.get(lap.tickUuid)?.canonicalClimbUuid ?? lap.climbUuid)),
+          ],
         })
       : {
           priorBestDifficultyByBoardType: new Map<string, number>(),
           earlierTriedClimbs: new Set<string>(),
           earlierSentClimbs: new Set<string>(),
+          earlierTriesByClimb: new Map<string, number>(),
         };
     const sessionBoardId = await loadSessionBoardId(record.sessionId);
     const sessionBoard = sessionBoardId === null ? null : await loadCardBoardRow(sessionBoardId);
@@ -498,11 +546,12 @@ async function loadSessionCardFields(
     const featuredFacts = notable ? facts.get(notable.tick.tickUuid) : undefined;
     const renderBoard =
       notable && featuredFacts ? await resolveCardRenderBoard(userId, notable.tick.boardType, featuredFacts) : null;
-    return composeSessionCard({ record, climberId: userId, facts, notable, workout, renderBoard, sessionBoard });
+    return {
+      fields: composeSessionCard({ record, climberId: userId, facts, notable, workout, renderBoard, sessionBoard }),
+      hardestClimb: publicHardestClimb(record, facts),
+    };
   } catch (error) {
-    throw new PersonalSessionExportError(
-      `Session card facts are unavailable: ${error instanceof Error ? error.message : String(error)}`,
-      true,
-    );
+    // A fixed message: the database's own text (SQL, column names) never reaches the client.
+    throw new PersonalSessionExportError('Session card facts are unavailable', true, { cause: error });
   }
 }

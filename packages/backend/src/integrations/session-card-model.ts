@@ -40,12 +40,17 @@ export type NotableHistory = {
   earlierTriedClimbs: ReadonlySet<string>;
   /** Of those, the ones they had already sent. A repeat is not a project. */
   earlierSentClimbs: ReadonlySet<string>;
+  /** Tries logged on each earlier-tried climb before this session, so a project's count is its whole story. */
+  earlierTriesByClimb: ReadonlyMap<string, number>;
 };
 
 export type NotableAscent = {
   reason: FeaturedReason;
   tick: NotableTickCandidate;
-  /** Tries on this climb in the session, up to and including the featured tick. */
+  /**
+   * Tries on this climb in the session, up to and including the featured tick.
+   * For a project sent, the tries from earlier sessions are added too.
+   */
   tries: number;
 };
 
@@ -134,7 +139,10 @@ export function selectNotableAscent(
       return history.earlierTriedClimbs.has(key) && !history.earlierSentClimbs.has(key);
     });
     const project = hardestOf(projects);
-    if (project) return { reason: 'projectSent', tick: project, tries: triesUpTo(project) };
+    if (project) {
+      const earlierTries = history.earlierTriesByClimb.get(notableClimbKey(project)) ?? 0;
+      return { reason: 'projectSent', tick: project, tries: earlierTries + triesUpTo(project) };
+    }
 
     const hardest = hardestOf(featurableSends)!;
     return { reason: hardest.status === 'flash' ? 'flash' : 'hardest', tick: hardest, tries: triesUpTo(hardest) };
@@ -177,6 +185,8 @@ export type CardBoardRow = {
   isUnlisted: boolean;
   hideLocation: boolean;
   deletedAt: Date | string | null;
+  /** A spray wall an admin hid, or deleted, from its `spray_walls` row. False for every other board. */
+  sprayWallHidden: boolean;
   gym: { name: string; isPublic: boolean; isListed: boolean; deletedAt: Date | string | null } | null;
 };
 
@@ -185,13 +195,14 @@ export type CardBoardRow = {
  * strangers can already find that board (public, listed, live) or it is the
  * climber's own; its gym only under the same rule, when the board does not
  * hide its location, and when the gym itself is public, listed and live.
+ * A spray wall an admin hid says nothing, even to its owner: the post is public.
  * Otherwise the card says just the configuration.
  */
 export function publicBoardIdentity(
   board: CardBoardRow | null,
   climberId: string,
 ): { boardName: string | null; gymName: string | null } {
-  if (!board) return { boardName: null, gymName: null };
+  if (!board || board.sprayWallHidden) return { boardName: null, gymName: null };
   const discoverable = board.isPublic && !board.isUnlisted && board.deletedAt === null;
   const owned = board.ownerId === climberId && board.deletedAt === null;
   if (!discoverable && !owned) return { boardName: null, gymName: null };
@@ -250,6 +261,12 @@ export function describeCardBoardConfig(
 
 // --- workout blocks ------------------------------------------------------
 
+/** One line of at most `maximum` code points, so a block always fits the stored snapshot's schema. */
+function cardText(input: string, maximum: number): string {
+  const characters = Array.from(input.replace(/\s+/g, ' ').trim());
+  return characters.length > maximum ? `${characters.slice(0, maximum - 1).join('')}…` : characters.join('');
+}
+
 export type CardRepMark = 'send' | 'flash' | 'attempt' | 'unlogged';
 
 export type CardWorkoutBlock = {
@@ -285,13 +302,20 @@ export function buildCardWorkoutBlocks(
   return derived.stages.slice(0, MAX_CARD_WORKOUT_BLOCKS).map((stage) => {
     const targetGrade = stage.targetGrade === undefined ? null : gradeOf(stage.targetGrade);
     const stageLike = { kind: stage.kind, repsPerSet: stage.repsPerSet ?? null };
-    const repsPerSet = isFourByFourStage(stageLike) ? stageLike.repsPerSet : null;
+    // A plan may ask for up to 100 reps a set; the card keeps the first 24.
+    const repsPerSet = isFourByFourStage(stageLike) ? Math.min(stageLike.repsPerSet, MAX_CARD_CLIMB_REPS) : null;
     const climbs = stage.climbs.map((climb) => {
       const difficulty =
         climb.tickUuids.map((uuid) => tickDifficulty.get(uuid) ?? null).find((value) => value !== null) ?? null;
       const logged: CardRepMark[] = [...climb.reps];
-      const planned = repsPerSet === null ? Math.max(1, logged.length) : plannedReps(climb, repsPerSet);
-      const reps = [...logged, ...Array<CardRepMark>(Math.max(0, planned - logged.length)).fill('unlogged')];
+      const planned = Math.min(
+        MAX_CARD_CLIMB_REPS,
+        repsPerSet === null ? Math.max(1, logged.length) : plannedReps(climb, repsPerSet),
+      );
+      const reps = [
+        ...logged.slice(0, MAX_CARD_CLIMB_REPS),
+        ...Array<CardRepMark>(Math.max(0, planned - logged.length)).fill('unlogged'),
+      ];
       return {
         grade: difficulty === null ? null : gradeOf(difficulty),
         difficulty,
@@ -299,14 +323,18 @@ export function buildCardWorkoutBlocks(
       };
     });
     if (repsPerSet !== null) {
-      for (let set = climbs.length; set < (stage.sets ?? climbs.length); set++) {
+      const plannedSets = Math.min(MAX_CARD_BLOCK_CLIMBS, stage.sets ?? climbs.length);
+      for (let set = climbs.length; set < plannedSets; set++) {
         climbs.push({ grade: null, difficulty: null, reps: Array<CardRepMark>(repsPerSet).fill('unlogged') });
       }
     }
     return {
       kind: stage.kind,
-      title: workoutBlockName({ kind: stage.kind, isCoolDown: stage.isCoolDown, targetGrade }, translate),
-      kindName: workoutKindName(stage.kind, translate, stage.isCoolDown),
+      title: cardText(
+        workoutBlockName({ kind: stage.kind, isCoolDown: stage.isCoolDown, targetGrade }, translate),
+        120,
+      ),
+      kindName: cardText(workoutKindName(stage.kind, translate, stage.isCoolDown), 64),
       targetGrade,
       isWarmUp: stage.kind === 'warmUp' && !stage.isCoolDown,
       isCoolDown: stage.isCoolDown,
@@ -332,7 +360,8 @@ export function workoutPlaceOfTick(
       if (!climb.tickUuids.includes(tickUuid)) continue;
       if (block.repsPerSet !== null) {
         const sent = climb.reps.filter((rep) => rep !== 'attempt').length;
-        const planned = plannedReps(climb, block.repsPerSet);
+        // The plan's own count in words; the drawn row stops at 24.
+        const planned = plannedReps(climb, stage.repsPerSet ?? block.repsPerSet);
         return `${block.kindName} set ${climbIndex + 1}, ${sent} of ${planned} reps`;
       }
       return `${block.kindName.toLowerCase()} climb ${climbIndex + 1} of ${stage.climbs.length}`;
