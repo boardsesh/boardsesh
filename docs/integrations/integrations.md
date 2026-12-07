@@ -69,7 +69,8 @@ proxies, and browser history. Instead:
 4. The provider redirects to `GET <backend>/integrations/:provider/callback`.
    The handler verifies the state (identity comes from it — no cookies),
    checks the granted scope (`activity:write`, entries trimmed), exchanges
-   the code server-side, encrypts tokens (`@boardsesh/crypto`), and upserts
+   the code server-side, encrypts tokens with `STRAVA_CREDENTIALS_SECRET`
+   (`encryptStravaCredential` in `@boardsesh/crypto`), and upserts
    `integration_credentials`.
 5. Every callback exit 302s to the deep link
    `com.boardsesh.app://integrations/<provider>?status=connected` or
@@ -375,10 +376,10 @@ they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 
 | Variable | Purpose / default |
 | --- | --- |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Registered application's credentials; server/worker only |
-| `BACKEND_PUBLIC_URL` | Public backend origin; callback domain must match Strava registration |
-| `AURORA_CREDENTIALS_SECRET` | Existing AES-GCM credential encryption key; required on backend and worker |
-| `NEXTAUTH_SECRET` | Existing OAuth handoff/state signing key source |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Registered application's credentials; backend and worker |
+| `STRAVA_CREDENTIALS_SECRET` | AES-GCM key for stored Strava tokens; backend and worker, same value on both. Must differ from `AURORA_CREDENTIALS_SECRET` and `MOONBOARD_CREDENTIALS_SECRET`, have no leading or trailing whitespace, and never be the public development value outside `NODE_ENV=development`; any of those closes the integration (`not_configured`) |
+| `BACKEND_PUBLIC_URL` | Public backend origin; callback domain must match Strava registration; backend only |
+| `NEXTAUTH_SECRET` | Existing OAuth handoff/state signing key source; backend only |
 | `STRAVA_INTEGRATION_ENABLED` | Exactly `true` to allow new connections and exports; default closed |
 | `STRAVA_ALLOWED_USER_IDS` | Comma-separated pilot user IDs; empty denies everyone; `*` only after review |
 | `STRAVA_ATHLETE_CAPACITY` | Actual dashboard capacity; defaults to 1; database-serialized admission |
@@ -387,9 +388,16 @@ they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 | `STRAVA_WEBHOOK_SUBSCRIPTION_ID` | Registered subscription's numeric ID |
 | `BATCH_FAMILIES_DISABLED` | Existing worker switch; neither new family may be disabled for launch |
 
-Both backend and `maintenance-delivery` need matching integration configuration
-and token encryption keys. The webhook verification fields are HTTP-backend-only.
-Do not copy production credentials into clients or this document.
+The backend needs every variable above. The `maintenance-delivery` worker needs
+only `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_CREDENTIALS_SECRET`,
+`STRAVA_INTEGRATION_ENABLED`, `STRAVA_ALLOWED_USER_IDS` and `STRAVA_EXPORTS_ENABLED`
+(`getIntegrationWorkerAvailability` in `integrations/availability.ts`). It does not
+need `AURORA_CREDENTIALS_SECRET`, `NEXTAUTH_SECRET` or `BACKEND_PUBLIC_URL`: those
+belong to Aurora sync and the OAuth handshake, which run elsewhere.
+`STRAVA_CREDENTIALS_SECRET` must match on backend and worker, or the worker cannot
+read tokens the backend stored. The allowlist and switches should match too. The
+webhook verification fields are HTTP-backend-only. Do not copy production
+credentials into clients or this document.
 
 1. Apply the additive database migration and worker grants using the normal
    migration role. Keep both Strava enable switches false.

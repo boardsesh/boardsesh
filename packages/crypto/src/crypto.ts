@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { deriveKey } from './key-derivation';
-import { getEncryptionSecret, getMoonBoardCredentialsSecret } from './env';
+import { getEncryptionSecret, getMoonBoardCredentialsSecret, getStravaCredentialsSecret } from './env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
@@ -101,6 +101,22 @@ export function encryptMoonBoardCredential(text: string): string {
  */
 export function decryptMoonBoardCredential(encryptedText: string): string {
   return decryptWithSecret(getMoonBoardCredentialsSecret(), encryptedText);
+}
+
+/**
+ * Encrypts a Strava OAuth token with `STRAVA_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing Strava secret throws.
+ */
+export function encryptStravaCredential(text: string): string {
+  return encryptWithSecret(getStravaCredentialsSecret(), text);
+}
+
+/**
+ * Decrypts a Strava OAuth token with `STRAVA_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing Strava secret throws.
+ */
+export function decryptStravaCredential(encryptedText: string): string {
+  return decryptWithSecret(getStravaCredentialsSecret(), encryptedText);
 }
 
 /**

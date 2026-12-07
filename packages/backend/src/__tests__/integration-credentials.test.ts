@@ -45,8 +45,8 @@ vi.mock('../db/client', () => {
 
 // Identity "encryption" so ciphertext comparisons stay readable in fixtures.
 vi.mock('@boardsesh/crypto', () => ({
-  encrypt: (value) => `enc:${value}`,
-  decrypt: (value) => value.replace(/^enc:/, ''),
+  encryptStravaCredential: (value) => `enc:${value}`,
+  decryptStravaCredential: (value) => value.replace(/^enc:/, ''),
 }));
 
 const refreshTokens = vi.fn();
