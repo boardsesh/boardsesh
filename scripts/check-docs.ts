@@ -120,7 +120,10 @@ function htmlAnchors(contents: string): Set<string> {
   return new Set([...contents.matchAll(/\b(?:id|name)\s*=\s*(["'])(.*?)\1/g)].map((match) => match[2]));
 }
 
-/** GitHub-style heading IDs, including duplicate-heading suffixes and explicit HTML IDs. */
+/**
+ * GitHub-style heading IDs, including duplicate-heading suffixes and explicit HTML IDs. A Fumadocs
+ * heading that ends in `[#id]` (the help pages under packages/docs) is served under that ID only.
+ */
 export function markdownAnchors(markdown: string): Set<string> {
   const source = withoutCodeBlocks(markdown);
   const anchors = new Set<string>();
@@ -135,6 +138,11 @@ export function markdownAnchors(markdown: string): Set<string> {
     }
   }
   for (const heading of headings) {
+    const explicit = /\s\[#([\w-]+)\]$/.exec(heading);
+    if (explicit) {
+      anchors.add(explicit[1]);
+      continue;
+    }
     const base = heading
       .replace(/<[^>]*>/g, '')
       .replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1')
