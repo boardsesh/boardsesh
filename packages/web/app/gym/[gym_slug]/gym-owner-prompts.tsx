@@ -15,7 +15,7 @@ export default function GymOwnerPrompts(props: Props) {
   const expectedViewerKey = useGymExpectedViewer();
   const [Runtime, setRuntime] = useState<React.ComponentType<Props> | null>(null);
   useEffect(() => {
-    // Application consumers already have their feature-flag provider.
+    // Keep the gym viewer checks while the staff interaction providers load.
     let mounted = true;
     setFailed(false);
     if (!props.canEdit) return;

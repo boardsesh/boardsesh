@@ -15,7 +15,7 @@ export default function GymPageManageButton(props: Props) {
   const expectedViewerKey = useGymExpectedViewer();
   const [Runtime, setRuntime] = useState<React.ComponentType<Props> | null>(null);
   useEffect(() => {
-    // Application consumers already have their feature-flag provider.
+    // Keep the gym viewer checks while the staff interaction providers load.
     let mounted = true;
     setFailed(false);
     if (expectedViewerKey !== undefined && session.status !== 'authenticated') return;

@@ -3,8 +3,7 @@
 // Client island: low-key owner CTAs on the public gym page. The server renders
 // this only for editors and passes the content-absence booleans it already
 // computed from the enriched gym, so the gating is decided server-side; the
-// island adds the kiosk-flag check (the manage console it links into is
-// flag-gated) and renders one small outlined card per missing piece.
+// island renders one small outlined card per missing piece.
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,8 +19,6 @@ import ScheduleOutlined from '@mui/icons-material/ScheduleOutlined';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import LocaleLink from '@/app/components/i18n/locale-link';
-import { useFeatureFlag } from '@/app/components/providers/feature-flags-provider';
-import { GYM_KIOSK_FLAG } from '@/app/flags';
 import { themeTokens } from '@/app/theme/theme-config';
 import { ownerPromptsToShow, OWNER_PROMPT_TAB, type OwnerPromptKey } from './gym-owner-prompts-logic';
 
@@ -93,13 +90,6 @@ export default function GymOwnerPrompts({
   hasBranding,
 }: GymOwnerPromptsProps) {
   const { t } = useTranslation('kiosk');
-  const kioskFlag = useFeatureFlag(GYM_KIOSK_FLAG);
-
-  // The prompts link into the manage console, which is gated until the feature
-  // ships broadly — hide them entirely while the flag is off.
-  if (!kioskFlag) {
-    return null;
-  }
 
   const prompts = ownerPromptsToShow({ canEdit, hasBoards, hasHours, hasDescription, hasKiosk, hasBranding });
   if (prompts.length === 0) {
