@@ -10674,6 +10674,7 @@ export type QueryInstagramBetaScanArgs = {
 
 /** Root query type for all read operations. */
 export type QueryIntegrationSessionPreviewArgs = {
+  format?: InputMaybe<SessionCardFormat>;
   sessionId: Scalars['ID']['input'];
 };
 
@@ -12191,6 +12192,12 @@ export type SessionBoardSerialChanged = {
   /** Most recently observed BLE board serial, or null when cleared/never set */
   lastConnectedBoardSerial?: Maybe<Scalars['String']['output']>;
 };
+
+/**
+ * Shape of the session card image. SQUARE (1080x1080) suits a Strava photo;
+ * STORY (1080x1920) fills a phone story.
+ */
+export type SessionCardFormat = 'SQUARE' | 'STORY';
 
 /** Current realtime connection state for a session participant. */
 export type SessionConnectionState = 'CONNECTED' | 'RECONNECTING';
@@ -16159,6 +16166,7 @@ export type ResolversTypes = ResolversObject<{
   Session: ResolverTypeWrapper<Session>;
   SessionBoardPathChanged: ResolverTypeWrapper<SessionBoardPathChanged>;
   SessionBoardSerialChanged: ResolverTypeWrapper<SessionBoardSerialChanged>;
+  SessionCardFormat: SessionCardFormat;
   SessionConnectionState: SessionConnectionState;
   SessionDetail: ResolverTypeWrapper<SessionDetail>;
   SessionDetailTick: ResolverTypeWrapper<SessionDetailTick>;
@@ -22596,7 +22604,7 @@ export type QueryResolvers<
     ResolversTypes['IntegrationSessionPreview'],
     ParentType,
     ContextType,
-    RequireFields<QueryIntegrationSessionPreviewArgs, 'sessionId'>
+    RequireFields<QueryIntegrationSessionPreviewArgs, 'format' | 'sessionId'>
   >;
   integrations?: Resolver<Array<ResolversTypes['IntegrationStatus']>, ParentType, ContextType>;
   isFollowing?: Resolver<

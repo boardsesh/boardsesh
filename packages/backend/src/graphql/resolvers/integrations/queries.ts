@@ -1,5 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import type { ConnectionContext, IntegrationStatus, IntegrationProvider } from '@boardsesh/shared-schema';
+import type {
+  ConnectionContext,
+  IntegrationStatus,
+  IntegrationProvider,
+  SessionCardFormat,
+} from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { integrationCredentials, integrationExports } from '@boardsesh/db/schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
@@ -12,7 +17,7 @@ import {
   requirePersonalSessionExportAccess,
   renderPersonalSessionCard,
 } from '../../../integrations/personal-session-export';
-import { SyncSessionToIntegrationSchema } from '../../../validation/schemas';
+import { IntegrationSessionPreviewSchema, SyncSessionToIntegrationSchema } from '../../../validation/schemas';
 
 export const integrationQueries = {
   sessionIntegrationExport: async (
@@ -26,10 +31,18 @@ export const integrationQueries = {
     return getSessionIntegrationExport(ctx.userId!, providerEnumToDb(provider), sessionId);
   },
 
-  integrationSessionPreview: async (_: unknown, args: { sessionId: string }, ctx: ConnectionContext) => {
+  integrationSessionPreview: async (
+    _: unknown,
+    args: { sessionId: string; format?: SessionCardFormat | null },
+    ctx: ConnectionContext,
+  ) => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'integrationSessionPreview');
-    const { sessionId } = validateInput(SyncSessionToIntegrationSchema, { ...args, provider: 'STRAVA' }, 'args');
+    const { sessionId, format } = validateInput(
+      IntegrationSessionPreviewSchema,
+      { sessionId: args.sessionId, format: args.format ?? undefined },
+      'args',
+    );
     // Always check current participation before serving a private saved card.
     await requirePersonalSessionExportAccess(sessionId, ctx.userId!);
     const [existing] = await db
@@ -49,7 +62,7 @@ export const integrationQueries = {
     return {
       name: snapshot.activity.name,
       description: snapshot.activity.description,
-      imageDataUrl: await renderPersonalSessionCard(snapshot),
+      imageDataUrl: await renderPersonalSessionCard(snapshot, format === 'STORY' ? 'story' : 'square'),
     };
   },
   /**

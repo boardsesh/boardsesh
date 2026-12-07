@@ -30,6 +30,8 @@ export type IntegrationExportResult = {
 
 export type IntegrationExportState = 'QUEUED' | 'UPLOADING' | 'SUCCEEDED' | 'FAILED' | 'UNCERTAIN' | 'CANCELLED';
 
+export type SessionCardFormat = 'SQUARE' | 'STORY';
+
 export type IntegrationSessionPreview = {
   name: string;
   description: string;

@@ -184,6 +184,9 @@
       "saveFailed": "Impossibile condividere la scheda. Riprova.",
       "loadFailed": "Impossibile preparare la scheda. Controlla che la session abbia finito di salvarsi.",
       "imageDescription": "Il riepilogo della tua session di arrampicata",
+      "format": "Formato della scheda",
+      "formatSquare": "Quadrato",
+      "formatStory": "Storia",
       "attachHelp": "Salva questa immagine nelle tue foto. In Strava, apri l’attività → Modifica attività → Aggiungi foto/video. La scheda non viene allegata automaticamente."
     },
     "stravaAlreadyShared": "Già condivisa su Strava"

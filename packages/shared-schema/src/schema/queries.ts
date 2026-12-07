@@ -1243,7 +1243,7 @@ export const queriesTypeDefs = /* GraphQL */ `
     "The caller's durable export result for a session; null before export."
     sessionIntegrationExport(provider: IntegrationProvider!, sessionId: ID!): IntegrationExportResult
     "A personal summary card for a finished recorded session. Requires session participation."
-    integrationSessionPreview(sessionId: ID!): IntegrationSessionPreview!
+    integrationSessionPreview(sessionId: ID!, format: SessionCardFormat = SQUARE): IntegrationSessionPreview!
 
     # ============================================
     # Offline Sync Pull Queries (Phase 2, require auth)

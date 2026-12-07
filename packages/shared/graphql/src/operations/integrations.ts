@@ -1,5 +1,10 @@
 import { gql } from 'graphql-request';
-import type { IntegrationProvider, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
+import type {
+  IntegrationProvider,
+  IntegrationStatus,
+  IntegrationExportResult,
+  SessionCardFormat,
+} from '@boardsesh/shared-schema';
 
 // ============================================
 // External Platform Integrations
@@ -116,8 +121,8 @@ export type GetSessionIntegrationExportResponse = {
 };
 
 export const GET_INTEGRATION_SESSION_PREVIEW = gql`
-  query GetIntegrationSessionPreview($sessionId: ID!) {
-    integrationSessionPreview(sessionId: $sessionId) {
+  query GetIntegrationSessionPreview($sessionId: ID!, $format: SessionCardFormat) {
+    integrationSessionPreview(sessionId: $sessionId, format: $format) {
       name
       description
       imageDataUrl
@@ -129,6 +134,11 @@ export type IntegrationSessionPreview = {
   name: string;
   description: string;
   imageDataUrl: string;
+};
+
+export type GetIntegrationSessionPreviewVariables = {
+  sessionId: string;
+  format?: SessionCardFormat;
 };
 
 export type GetIntegrationSessionPreviewResponse = {

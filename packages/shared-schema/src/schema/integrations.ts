@@ -61,6 +61,15 @@ export const integrationsTypeDefs = /* GraphQL */ `
     CANCELLED
   }
 
+  """
+  Shape of the session card image. SQUARE (1080x1080) suits a Strava photo;
+  STORY (1080x1920) fills a phone story.
+  """
+  enum SessionCardFormat {
+    SQUARE
+    STORY
+  }
+
   type IntegrationSessionPreview {
     name: String!
     description: String!

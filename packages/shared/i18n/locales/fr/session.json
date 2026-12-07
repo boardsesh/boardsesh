@@ -184,6 +184,9 @@
       "saveFailed": "Impossible de partager ta carte. Réessaie.",
       "loadFailed": "Impossible de préparer ta carte. Vérifie que ta session a fini de s’enregistrer.",
       "imageDescription": "Le résumé de ta session d’escalade",
+      "format": "Format de la carte",
+      "formatSquare": "Carré",
+      "formatStory": "Story",
       "attachHelp": "Enregistre cette image dans tes photos. Dans Strava, ouvre ton activité → Modifier l’activité → Ajouter des photos/vidéos. La carte n’est pas jointe automatiquement."
     },
     "stravaAlreadyShared": "Déjà partagé sur Strava"

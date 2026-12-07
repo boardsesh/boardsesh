@@ -17,8 +17,9 @@ import {
   type SyncSessionToIntegrationResponse,
   type GetSessionIntegrationExportResponse,
   type GetIntegrationSessionPreviewResponse,
+  type GetIntegrationSessionPreviewVariables,
 } from '@boardsesh/graphql/operations/integrations';
-import type { IntegrationProvider } from '@boardsesh/shared-schema';
+import type { IntegrationProvider, SessionCardFormat } from '@boardsesh/shared-schema';
 import { useAuth } from '../../../providers/auth-provider';
 import { track } from '../../analytics';
 import {
@@ -266,17 +267,18 @@ export function useSyncSessionToIntegration() {
 }
 
 /** Card bytes are private, transient UI state, never a persisted public URL. */
-export function useIntegrationSessionPreview(sessionId: string, enabled: boolean) {
+export function useIntegrationSessionPreview(sessionId: string, format: SessionCardFormat, enabled: boolean) {
   const { generation, isAuthenticated } = useIntegrationAccount();
   return useQuery({
-    queryKey: ['integrationSessionPreview', generation, sessionId],
+    queryKey: ['integrationSessionPreview', generation, sessionId, format],
     queryFn: async ({ signal }) => {
       requireCurrentAccount(generation);
       await assertSessionExportReady(sessionId);
       requireCurrentAccount(generation);
+      const variables: GetIntegrationSessionPreviewVariables = { sessionId, format };
       const response = await getHttpClient().request<GetIntegrationSessionPreviewResponse>({
         document: GET_INTEGRATION_SESSION_PREVIEW,
-        variables: { sessionId },
+        variables,
         signal,
       });
       requireCurrentAccount(generation);

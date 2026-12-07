@@ -67,12 +67,12 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymBySlug',
   'GetGymMembers',
   'GetGymPendingClaim',
+  'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
   // The library list with chips and Discover's Saved shelf (#8387): only the My playlists
   // "See all" and Discover, whose reads wait for its first focus, send it; no capture flow
   // focuses either (store shots are view stories, the smoke flow never opens Discover).
   'GetLibraryPlaylists',
   // ConsentGate skips account privacy synchronization in screenshot mode.
-  'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',
   'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.

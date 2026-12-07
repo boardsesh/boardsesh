@@ -184,6 +184,9 @@
       "saveFailed": "No se pudo compartir tu tarjeta. Inténtalo de nuevo.",
       "loadFailed": "No se pudo preparar tu tarjeta. Comprueba que tu sesión haya terminado de guardarse.",
       "imageDescription": "El resumen de tu sesión de escalada",
+      "format": "Formato de la tarjeta",
+      "formatSquare": "Cuadrada",
+      "formatStory": "Historia",
       "attachHelp": "Guarda esta imagen en tus fotos. En Strava, abre tu actividad → Editar actividad → Añadir fotos/vídeos. La tarjeta no se adjunta automáticamente."
     },
     "stravaAlreadyShared": "Ya se ha compartido en Strava"

@@ -11,10 +11,15 @@ const mocks = vi.hoisted(() => ({
   disconnect: vi.fn(),
   setAutoSync: vi.fn(),
   select: vi.fn(),
+  render: vi.fn(),
+  parseSnapshot: vi.fn(),
 }));
 vi.mock('../db/client', () => ({ db: { select: mocks.select } }));
 vi.mock('../integrations/personal-session-export', () => ({
   requirePersonalSessionExportAccess: mocks.access,
+  renderPersonalSessionCard: mocks.render,
+  parsePersonalSessionExportSnapshot: mocks.parseSnapshot,
+  loadPersonalSessionExport: vi.fn(),
   PersonalSessionExportError: class extends Error {
     constructor(
       message: string,
@@ -64,6 +69,37 @@ it.each(['integrations', 'sessionIntegrationExport', 'integrationSessionPreview'
     );
   },
 );
+describe('integrationSessionPreview', () => {
+  const snapshot = { activity: { name: 'Kilter session', description: '' } };
+  beforeEach(() => {
+    const limit = vi.fn().mockResolvedValue([{ snapshot }]);
+    mocks.select.mockReturnValue({ from: () => ({ where: () => ({ limit }) }) });
+    mocks.parseSnapshot.mockReturnValue(snapshot);
+    mocks.render.mockResolvedValue('data:image/png;base64,card');
+  });
+
+  it.each([
+    [undefined, 'square'],
+    [null, 'square'],
+    ['SQUARE', 'square'],
+    ['STORY', 'story'],
+  ] as const)('draws format %s as the %s card', async (format, drawn) => {
+    await integrationQueries.integrationSessionPreview(null, { sessionId: 'session-1', format }, ctx);
+    expect(mocks.render).toHaveBeenCalledWith(snapshot, drawn);
+  });
+
+  it('rejects an unknown format before reading the session', async () => {
+    await expect(
+      integrationQueries.integrationSessionPreview(
+        null,
+        { sessionId: 'session-1', format: 'POSTER' as unknown as 'STORY' },
+        ctx,
+      ),
+    ).rejects.toThrow();
+    expect(mocks.access).not.toHaveBeenCalled();
+  });
+});
+
 it.each([
   'createIntegrationOAuthHandoff',
   'disconnectIntegration',

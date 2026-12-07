@@ -155,7 +155,7 @@ describe('private durable Strava upload state', () => {
     client.setQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'), {
       sessionIntegrationExport: { ...result('SUCCEEDED'), externalActivityUrl: 'https://strava.com/activities/123' },
     });
-    client.setQueryData(['integrationSessionPreview', 1, 'session-1'], { imageDataUrl: 'private-card' });
+    client.setQueryData(['integrationSessionPreview', 1, 'session-1', 'SQUARE'], { imageDataUrl: 'private-card' });
     const rendered = renderHook(() => useDisconnectIntegration(), { wrapper });
     await act(() => rendered.result.current.mutateAsync({ provider: 'STRAVA' }));
     expect(client.getQueryData(['integrationStatuses', 1])).toEqual({
@@ -166,7 +166,7 @@ describe('private durable Strava upload state', () => {
     expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toMatchObject({
       sessionIntegrationExport: { state: 'SUCCEEDED', externalActivityId: null, externalActivityUrl: null },
     });
-    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1'])).toBeUndefined();
+    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1', 'SQUARE'])).toBeUndefined();
   });
   it('purges mounted activity links and card previews when a status refresh confirms revocation', async () => {
     mocks.request.mockResolvedValue({
@@ -178,13 +178,13 @@ describe('private durable Strava upload state', () => {
     client.setQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'), {
       sessionIntegrationExport: result('SUCCEEDED'),
     });
-    client.setQueryData(['integrationSessionPreview', 1, 'session-1'], { imageDataUrl: 'private-card' });
+    client.setQueryData(['integrationSessionPreview', 1, 'session-1', 'SQUARE'], { imageDataUrl: 'private-card' });
     const rendered = renderHook(() => useIntegrationStatuses(), { wrapper });
     await waitFor(() => expect(rendered.result.current.data?.[0].status).toBe('revoked'));
     expect(client.getQueryData(integrationExportQueryKey(1, 'STRAVA', 'session-1'))).toMatchObject({
       sessionIntegrationExport: { state: 'SUCCEEDED', externalActivityId: null },
     });
-    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1'])).toBeUndefined();
+    expect(client.getQueryData(['integrationSessionPreview', 1, 'session-1', 'SQUARE'])).toBeUndefined();
   });
   it('does not inherit another account’s automatic upload consent', async () => {
     mocks.request.mockResolvedValue({

@@ -184,6 +184,9 @@
       "saveFailed": "Deine Karte konnte nicht geteilt werden. Versuche es erneut.",
       "loadFailed": "Deine Karte konnte nicht erstellt werden. Prüfe, ob deine Session vollständig gespeichert wurde.",
       "imageDescription": "Die Zusammenfassung deiner Klettersession",
+      "format": "Kartenformat",
+      "formatSquare": "Quadrat",
+      "formatStory": "Story",
       "attachHelp": "Speichere dieses Bild in deinen Fotos. Öffne in Strava deine Aktivität → Aktivität bearbeiten → Fotos/Videos hinzufügen. Die Karte wird nicht automatisch angehängt."
     },
     "stravaAlreadyShared": "Bereits auf Strava geteilt"

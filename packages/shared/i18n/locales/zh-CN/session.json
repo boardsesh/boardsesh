@@ -185,6 +185,9 @@
       "saveFailed": "无法分享卡片。请重试。",
       "loadFailed": "无法生成卡片。请确认攀爬活动已保存完成。",
       "imageDescription": "你的个人攀爬活动总结",
+      "format": "卡片形状",
+      "formatSquare": "方形",
+      "formatStory": "快拍",
       "attachHelp": "将这张图片保存到照片中。在 Strava 中打开活动 → 编辑活动 → 添加照片/视频。卡片不会自动附加。"
     }
   },
