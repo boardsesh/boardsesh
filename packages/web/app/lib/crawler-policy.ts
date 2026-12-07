@@ -250,11 +250,16 @@ function withLocaleForms(paths: readonly string[]): string[] {
  *   The default-deny exists for crawl cost, and a sign-in or consent page is not
  *   where that cost is. www serves these pages under each locale prefix too, so
  *   they are exempt in every locale form.
+ * - `/integrations/strava/webhook` (ws) is called by Strava's servers: a GET
+ *   to confirm a webhook subscription, then event POSTs. Its user agent is not
+ *   ours to choose, and a 403 there makes Strava refuse the subscription. The
+ *   handler checks the verify token itself.
  */
 export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATHS: readonly string[] = [
   '/health',
   '/health/db',
   '/api/health',
+  '/integrations/strava/webhook',
   '/robots.txt',
   ...withLocaleForms(['/llms.txt', '/developers']),
 ];
