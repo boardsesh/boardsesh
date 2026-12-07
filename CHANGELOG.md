@@ -17,6 +17,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Drag Android Filters smoothly without the sheet jumping around. ([#8464](https://github.com/boardsesh/boardsesh/pull/8464))
+- Build plans: the logo upload now tells you the real limit, an SVG up to 2 MB. ([#8459](https://github.com/boardsesh/boardsesh/pull/8459))
 - An app workout link that has finished or been removed now says so instead of asking you to retry. ([#8363](https://github.com/boardsesh/boardsesh/pull/8363))
 
 ## 2026-12-06

@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-07T05:45:59.978Z",
+  "generatedAt": "2026-12-07T22:13:44.656Z",
   "entries": [
+    {
+      "prNumber": 8464,
+      "category": "fixed",
+      "title": "Drag Android Filters smoothly without the sheet jumping around.",
+      "mergedAt": "2026-12-07T21:59:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8464"
+    },
+    {
+      "prNumber": 8459,
+      "category": "fixed",
+      "title": "Build plans: the logo upload now tells you the real limit, an SVG up to 2 MB.",
+      "mergedAt": "2026-12-07T20:26:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8459"
+    },
     {
       "prNumber": 8386,
       "category": "improved",
