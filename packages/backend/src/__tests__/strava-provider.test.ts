@@ -132,7 +132,7 @@ describe('stravaProvider', () => {
 
       const result = await stravaProvider.uploadSessionActivity('access-token', {
         name: 'Kilter Board session — 3 sends',
-        description: 'Logged with Boardsesh',
+        description: 'Session notes',
         startDateLocal: '2026-06-11T10:00:00.000Z',
         elapsedSeconds: 3600,
       });
@@ -148,7 +148,7 @@ describe('stravaProvider', () => {
       expect(body.get('sport_type')).toBe('RockClimbing');
       expect(body.get('start_date_local')).toBe('2026-06-11T10:00:00.000Z');
       expect(body.get('elapsed_time')).toBe('3600');
-      expect(body.get('description')).toBe('Logged with Boardsesh');
+      expect(body.get('description')).toBe('Session notes');
       expect(body.get('trainer')).toBe('0');
       expect(body.get('commute')).toBe('0');
     });

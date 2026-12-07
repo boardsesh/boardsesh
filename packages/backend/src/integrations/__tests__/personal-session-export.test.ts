@@ -3,7 +3,16 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { getGradeLabel } from '@boardsesh/db/queries';
-import { boardClimbs, boardSessions, boardseshTicks, resourcePrivacy, userProfiles, users } from '@boardsesh/db/schema';
+import {
+  boardClimbs,
+  boardSessions,
+  boardseshTicks,
+  gyms,
+  resourcePrivacy,
+  userBoards,
+  userProfiles,
+  users,
+} from '@boardsesh/db/schema';
 import { db } from '../../db/client';
 import {
   buildPersonalSessionExport,
@@ -16,10 +25,12 @@ import { personalSessionCardSvg, renderPersonalSessionCard } from '../session-ca
 const createdUsers: string[] = [];
 const createdClimbs: string[] = [];
 const createdSessions: string[] = [];
+const createdGyms: number[] = [];
 
 afterEach(async () => {
   if (createdSessions.length)
     await db.delete(boardSessions).where(inArray(boardSessions.id, createdSessions.splice(0)));
+  if (createdGyms.length) await db.delete(gyms).where(inArray(gyms.id, createdGyms.splice(0)));
   if (createdUsers.length) await db.delete(users).where(inArray(users.id, createdUsers.splice(0)));
   if (createdClimbs.length) await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, createdClimbs.splice(0)));
 });
@@ -32,7 +43,11 @@ async function climber(isPrivate = false): Promise<string> {
   return userId;
 }
 
-async function session(ownerId: string, isPrivate = false): Promise<string> {
+async function session(
+  ownerId: string,
+  isPrivate = false,
+  startedAt = new Date('2026-11-01T05:30:00Z'),
+): Promise<string> {
   const sessionId = randomUUID();
   createdSessions.push(sessionId);
   await db.insert(boardSessions).values({
@@ -42,8 +57,8 @@ async function session(ownerId: string, isPrivate = false): Promise<string> {
     name: 'Private garage address',
     notes: 'Private crew recap',
     status: 'ended',
-    startedAt: new Date('2026-11-01T05:30:00Z'),
-    endedAt: new Date('2026-11-01T06:30:00Z'),
+    startedAt,
+    endedAt: new Date(startedAt.getTime() + 60 * 60 * 1000),
     timezone: 'America/New_York',
     origin: 'explicit',
     isPublic: !isPrivate,
@@ -63,9 +78,30 @@ async function tick(
     status?: 'send' | 'flash' | 'attempt';
     attemptCount?: number;
     draftOwnerId?: string;
+    climbUuid?: string;
+    boardId?: number;
+    climbedAt?: string;
   },
-): Promise<void> {
-  const climbUuid = randomUUID();
+): Promise<string> {
+  const climbUuid = options.climbUuid ?? randomUUID();
+  if (!options.climbUuid) await insertClimb(climbUuid, options);
+  await db.insert(boardseshTicks).values({
+    uuid: randomUUID(),
+    userId,
+    sessionId,
+    boardType: 'kilter',
+    climbUuid,
+    angle: 40,
+    status: options.status ?? 'send',
+    difficulty: options.difficulty,
+    attemptCount: options.attemptCount ?? 1,
+    climbedAt: options.climbedAt ?? '2026-11-01 06:00:00',
+    boardId: options.boardId,
+  });
+  return climbUuid;
+}
+
+async function insertClimb(climbUuid: string, options: { name: string; draftOwnerId?: string }): Promise<void> {
   createdClimbs.push(climbUuid);
   await db.insert(boardClimbs).values({
     boardType: 'kilter',
@@ -83,18 +119,39 @@ async function tick(
     edgeBottom: 0,
     edgeTop: 150,
   });
-  await db.insert(boardseshTicks).values({
-    uuid: randomUUID(),
-    userId,
-    sessionId,
-    boardType: 'kilter',
-    climbUuid,
-    angle: 40,
-    status: options.status ?? 'send',
-    difficulty: options.difficulty,
-    attemptCount: options.attemptCount ?? 1,
-    climbedAt: '2026-11-01 06:00:00',
-  });
+}
+
+async function board(
+  ownerId: string,
+  options: { name: string; isPublic?: boolean; hideLocation?: boolean; gym?: { name: string; isPublic: boolean } },
+): Promise<number> {
+  let gymId: number | null = null;
+  if (options.gym) {
+    const [gym] = await db
+      .insert(gyms)
+      .values({ uuid: randomUUID(), name: options.gym.name, ownerId, isPublic: options.gym.isPublic })
+      .returning({ id: gyms.id });
+    gymId = gym.id;
+    createdGyms.push(gym.id);
+  }
+  const [row] = await db
+    .insert(userBoards)
+    .values({
+      uuid: randomUUID(),
+      slug: `card-${randomUUID()}`,
+      ownerId,
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+      setIds: '1,20',
+      name: options.name,
+      locationName: 'Private street address',
+      isPublic: options.isPublic ?? true,
+      hideLocation: options.hideLocation ?? false,
+      gymId,
+    })
+    .returning({ id: userBoards.id });
+  return row.id;
 }
 
 describe('personal session export', () => {
@@ -122,6 +179,26 @@ describe('personal session export', () => {
     });
     expect(snapshot.activity.startDateLocal).toBe('2026-11-01T01:30:00');
     expect(snapshot.activity.description).toContain('8 total tries');
+    expect(snapshot.activity.description).not.toContain('Logged with Boardsesh');
+    expect(snapshot.summary.featured).toMatchObject({
+      reason: 'hardest',
+      name: 'My project',
+      grade: getGradeLabel(18, 'kilter'),
+      tries: 3,
+      workoutPlace: null,
+      art: { boardName: 'kilter', layoutId: 1, angle: 40, frames: 'p1r1', mirrored: false },
+    });
+    expect(snapshot.summary.board).toMatchObject({
+      boardType: 'kilter',
+      boardName: null,
+      gymName: null,
+      otherBoardCount: 0,
+    });
+    expect(snapshot.summary.board?.configLine).toMatch(/^Kilter · .* · 40°$/);
+    expect(snapshot.summary.sendDots).toEqual([
+      { grade: getGradeLabel(16, 'kilter'), flash: true },
+      { grade: getGradeLabel(18, 'kilter'), flash: false },
+    ]);
     expect(JSON.stringify(snapshot)).not.toContain('Crew hardest');
     expect(JSON.stringify(snapshot)).not.toContain(getGradeLabel(25, 'kilter'));
     expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
@@ -272,5 +349,111 @@ describe('personal session export', () => {
         summary: { ...savedSnapshot.summary, hardestClimb: { name: '🧗'.repeat(161), grade: '6b/V4' } },
       }),
     ).toThrow(PersonalSessionExportError);
+  });
+  it('never lights the exporter’s own draft, even when it is their hardest send', async () => {
+    const owner = await climber();
+    const sessionId = await session(owner);
+    await tick(owner, sessionId, { name: 'Published', difficulty: 16 });
+    await tick(owner, sessionId, { name: 'My secret draft', difficulty: 24, draftOwnerId: owner });
+
+    const snapshot = await loadPersonalSessionExport(sessionId, owner);
+
+    expect(snapshot.summary.sends).toBe(2);
+    expect(snapshot.summary.featured?.name).toBe('Published');
+    expect(JSON.stringify(snapshot.summary.featured)).not.toContain('My secret draft');
+  });
+
+  it('calls a send harder than every earlier one a new high point, and a returning climb a project', async () => {
+    const owner = await climber();
+    const earlier = await session(owner, false, new Date('2026-10-01T05:30:00Z'));
+    const projectClimb = await tick(owner, earlier, {
+      name: 'Old project',
+      difficulty: 18,
+      status: 'attempt',
+      attemptCount: 6,
+      climbedAt: '2026-10-01 06:00:00',
+    });
+    await tick(owner, earlier, { name: 'Old best', difficulty: 20, climbedAt: '2026-10-01 06:10:00' });
+
+    const projectSession = await session(owner);
+    await tick(owner, projectSession, { name: 'Old project', difficulty: 18, climbUuid: projectClimb });
+    expect((await loadPersonalSessionExport(projectSession, owner)).summary.featured).toMatchObject({
+      reason: 'projectSent',
+      name: 'Old project',
+    });
+
+    const bestSession = await session(owner, false, new Date('2026-11-02T05:30:00Z'));
+    await tick(owner, bestSession, { name: 'New best', difficulty: 22, climbedAt: '2026-11-02 06:00:00' });
+    expect((await loadPersonalSessionExport(bestSession, owner)).summary.featured).toMatchObject({
+      reason: 'personalBest',
+      name: 'New best',
+    });
+  });
+
+  it('names a public board and its public gym, but never a stranger’s private board or a private gym', async () => {
+    const owner = await climber();
+    const gymOwner = await climber();
+    const publicBoard = await board(gymOwner, {
+      name: 'Startup Kilter Board',
+      gym: { name: 'Startup Climbing Gym', isPublic: true },
+    });
+    const publicSession = await session(owner);
+    await tick(owner, publicSession, { name: 'Gym send', difficulty: 18, boardId: publicBoard });
+    const publicSnapshot = await loadPersonalSessionExport(publicSession, owner);
+    expect(publicSnapshot.summary.board).toMatchObject({
+      boardName: 'Startup Kilter Board',
+      gymName: 'Startup Climbing Gym',
+    });
+    expect(JSON.stringify(publicSnapshot)).not.toContain('Private street address');
+
+    const privateGymBoard = await board(gymOwner, {
+      name: 'Members Wall',
+      gym: { name: 'Secret Gym', isPublic: false },
+    });
+    const privateGymSession = await session(owner);
+    await tick(owner, privateGymSession, { name: 'Members send', difficulty: 18, boardId: privateGymBoard });
+    expect((await loadPersonalSessionExport(privateGymSession, owner)).summary.board).toMatchObject({
+      boardName: 'Members Wall',
+      gymName: null,
+    });
+
+    const strangersBoard = await board(gymOwner, { name: 'Garage of a stranger', isPublic: false });
+    const garageSession = await session(owner);
+    await tick(owner, garageSession, { name: 'Garage send', difficulty: 18, boardId: strangersBoard });
+    const garageSnapshot = await loadPersonalSessionExport(garageSession, owner);
+    expect(garageSnapshot.summary.board).toMatchObject({ boardName: null, gymName: null });
+    expect(JSON.stringify(garageSnapshot)).not.toContain('Garage of a stranger');
+
+    const ownGarage = await board(owner, { name: 'My garage', isPublic: false, hideLocation: true });
+    const ownSession = await session(owner);
+    await tick(owner, ownSession, { name: 'Home send', difficulty: 18, boardId: ownGarage });
+    expect((await loadPersonalSessionExport(ownSession, owner)).summary.board).toMatchObject({
+      boardName: 'My garage',
+      gymName: null,
+    });
+  });
+
+  it('still parses and draws a snapshot stored before the v2 card fields', async () => {
+    const owner = await climber();
+    const sessionId = await session(owner);
+    await tick(owner, sessionId, { name: 'Old snapshot climb', difficulty: 18 });
+    const snapshot = await loadPersonalSessionExport(sessionId, owner);
+    const v1Keys = [
+      'sessionId',
+      'boardLabel',
+      'startedAt',
+      'durationSeconds',
+      'sends',
+      'flashes',
+      'attempts',
+      'hardestClimb',
+      'gradeDistribution',
+      'workout',
+    ] as const;
+    const v1Summary = Object.fromEntries(v1Keys.map((key) => [key, snapshot.summary[key]]));
+    const stored = parsePersonalSessionExportSnapshot(JSON.parse(JSON.stringify({ ...snapshot, summary: v1Summary })));
+
+    expect(stored.summary.featured).toBeUndefined();
+    expect(personalSessionCardSvg(stored)).toContain('Old snapshot climb');
   });
 });

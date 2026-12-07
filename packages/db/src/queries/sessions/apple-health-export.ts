@@ -1,4 +1,5 @@
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { parseBoardPath } from '@boardsesh/board-config';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   boardClimbAliases,
@@ -53,9 +54,13 @@ export type GetSessionHealthExportParams = {
   tickVisibility?: SQL;
 };
 
-function boardTypeFromPath(boardPath: string | null | undefined): string {
-  const [boardType] = (boardPath ?? '').split('/');
-  return boardType || 'unknown';
+/**
+ * The board type a positional session path names (`/kilter/1/10/1,20/40`). A
+ * `/b/<slug>` path names a board, not its type, so it reads as unknown, as does
+ * anything the shared board-path parser rejects.
+ */
+export function sessionBoardTypeFromPath(boardPath: string | null | undefined): string {
+  return parseBoardPath(boardPath ?? '')?.boardName ?? 'unknown';
 }
 
 function attemptUnits(status: string, attemptCount: number): number {
@@ -166,7 +171,7 @@ export async function getSessionHealthExport(
     startedAt: dateToIso(session.startedAt),
     endedAt: dateToIso(session.endedAt),
     durationMinutes,
-    boardType: laps[0]?.boardType ?? boardTypeFromPath(session.boardPath),
+    boardType: laps[0]?.boardType ?? sessionBoardTypeFromPath(session.boardPath),
     totalSends,
     totalAttempts,
     hardestClimb: hardestTick

@@ -8,7 +8,28 @@ import { db } from '../db/client';
 import { sessionTickVisibleCondition } from '../graphql/resolvers/shared/activity-privacy';
 import { canAccessResource } from '../services/privacy';
 import { utcIsoToLocalWallClock } from '../utils/timezone';
-import { loadExportWorkout, type ExportWorkout } from './export-workout';
+import { loadExportWorkout, type ExportWorkout, type LoadedExportWorkout } from './export-workout';
+import {
+  loadCardBoardRow,
+  loadCardTickFacts,
+  loadNotableHistory,
+  loadSessionBoardId,
+  resolveCardRenderBoard,
+  type CardTickFacts,
+} from './session-card-facts';
+import {
+  MAX_CARD_BLOCK_CLIMBS,
+  MAX_CARD_CLIMB_REPS,
+  MAX_CARD_WORKOUT_BLOCKS,
+  describeCardBoardConfig,
+  publicBoardIdentity,
+  selectNotableAscent,
+  type CardWorkoutBlock,
+  type FeaturedReason,
+  type NotableAscent,
+  type NotableHistory,
+  type NotableTickCandidate,
+} from './session-card-model';
 import type { SessionActivityInput } from './types';
 
 export { renderPersonalSessionCard } from './session-card';
@@ -25,7 +46,60 @@ export type PersonalSessionExportSummary = {
   hardestClimb: { name: string; grade: string } | null;
   gradeDistribution: { grade: string; count: number }[];
   workout: ExportWorkout | null;
+  /**
+   * Card v2 fields. Optional so a snapshot stored before them still parses and
+   * still draws the first card layout: nothing is ever backfilled from the
+   * live session.
+   */
+  board?: SessionCardBoard | null;
+  featured?: SessionCardFeatured | null;
+  workoutBlocks?: CardWorkoutBlock[] | null;
+  /** Every send, easy to hard, as grade dots (no names). At most `MAX_CARD_SEND_DOTS`. */
+  sendDots?: SessionCardSendDot[];
+  /** Sends logged outside the workout, easy to hard, at most `MAX_CARD_SEND_DOTS`. */
+  freeSends?: SessionCardSendDot[];
+  /** How many sends were outside the workout, even past the dots kept. */
+  freeSendCount?: number;
 };
+
+/** The board the featured climb was on, in the words a public post may carry. */
+export type SessionCardBoard = {
+  boardType: string;
+  /** "Kilter · Original 12×12 · 40°". */
+  configLine: string;
+  /** `user_boards.name`, only under `publicBoardIdentity`'s rule. */
+  boardName: string | null;
+  gymName: string | null;
+  /** Other boards the climber logged on in this session. */
+  otherBoardCount: number;
+};
+
+/** The one climb the card draws: one board, one climb's holds. */
+export type SessionCardFeatured = {
+  reason: FeaturedReason;
+  name: string;
+  /** The logged grade label ("6b/V4"), or null when it has none. */
+  grade: string | null;
+  tries: number;
+  /** "4x4 set 3, 3 of 4 reps" when the climb was part of the workout. */
+  workoutPlace: string | null;
+  /** Ids, not pixels: re-rendered at preview time. Null draws no board. */
+  art: SessionCardArt | null;
+};
+
+export type SessionCardArt = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: number[];
+  angle: number;
+  frames: string;
+  mirrored: boolean;
+};
+
+export type SessionCardSendDot = { grade: string | null; flash: boolean };
+
+export const MAX_CARD_SEND_DOTS = 30;
 
 /** An immutable, JSON-safe export. No names, notes or identifiers from the crew. */
 export type PersonalSessionExportSnapshot = {
@@ -51,6 +125,54 @@ const boundedUnicodeText = (maximum: number) =>
     .string()
     .max(maximum * 2)
     .refine((text) => Array.from(text).length <= maximum);
+const repMarkSchema = z.enum(['send', 'flash', 'attempt', 'unlogged']);
+const sendDotSchema = z.object({ grade: boundedUnicodeText(32).nullable(), flash: z.boolean() });
+const cardBoardSchema = z.object({
+  boardType: z.string().min(1).max(32),
+  configLine: boundedUnicodeText(160),
+  boardName: boundedUnicodeText(120).nullable(),
+  gymName: boundedUnicodeText(160).nullable(),
+  otherBoardCount: nonNegativeCount.max(1000),
+});
+const cardFeaturedSchema = z.object({
+  reason: z.enum(['personalBest', 'projectSent', 'flash', 'hardest', 'projecting']),
+  name: boundedUnicodeText(160),
+  grade: boundedUnicodeText(32).nullable(),
+  tries: nonNegativeCount.max(100_000),
+  workoutPlace: boundedUnicodeText(120).nullable(),
+  art: z
+    .object({
+      boardName: z.string().min(1).max(32),
+      layoutId: z.number().int().nonnegative().max(1_000_000),
+      sizeId: z.number().int().nonnegative().max(1_000_000),
+      setIds: z.array(z.number().int().nonnegative().max(1_000_000)).max(16),
+      angle: z.number().int().min(-90).max(90),
+      frames: z
+        .string()
+        .max(4000)
+        .regex(/^(p\d+r\d+)*$/),
+      mirrored: z.boolean(),
+    })
+    .nullable(),
+});
+const cardWorkoutBlockSchema = z.object({
+  kind: z.string().min(1).max(64),
+  title: boundedUnicodeText(120),
+  kindName: boundedUnicodeText(64),
+  targetGrade: boundedUnicodeText(32).nullable(),
+  isWarmUp: z.boolean(),
+  isCoolDown: z.boolean(),
+  repsPerSet: z.number().int().positive().max(MAX_CARD_CLIMB_REPS).nullable(),
+  climbs: z
+    .array(
+      z.object({
+        grade: boundedUnicodeText(32).nullable(),
+        difficulty: z.number().int().nullable(),
+        reps: z.array(repMarkSchema).max(MAX_CARD_CLIMB_REPS),
+      }),
+    )
+    .max(MAX_CARD_BLOCK_CLIMBS),
+});
 const personalSnapshotSchema = z.object({
   activity: z.object({
     name: boundedUnicodeText(240).min(1),
@@ -69,6 +191,12 @@ const personalSnapshotSchema = z.object({
     hardestClimb: z.object({ name: boundedUnicodeText(160), grade: boundedUnicodeText(32) }).nullable(),
     gradeDistribution: z.array(z.object({ grade: boundedUnicodeText(32), count: nonNegativeCount })).max(128),
     workout: z.object({ title: boundedUnicodeText(120), line: boundedUnicodeText(1200) }).nullable(),
+    board: cardBoardSchema.nullable().optional(),
+    featured: cardFeaturedSchema.nullable().optional(),
+    workoutBlocks: z.array(cardWorkoutBlockSchema).max(MAX_CARD_WORKOUT_BLOCKS).nullable().optional(),
+    sendDots: z.array(sendDotSchema).max(MAX_CARD_SEND_DOTS).optional(),
+    freeSends: z.array(sendDotSchema).max(MAX_CARD_SEND_DOTS).optional(),
+    freeSendCount: nonNegativeCount.optional(),
   }),
 });
 
@@ -96,11 +224,136 @@ function boardLabelFor(record: SessionHealthExportRecord): string {
   return boardType && boardType !== 'unknown' ? formatBoardDisplayName(boardType) : 'Board';
 }
 
+/** The card v2 fields of a summary, as `composeSessionCard` returns them. */
+export type SessionCardFields = Pick<
+  PersonalSessionExportSummary,
+  'board' | 'featured' | 'workoutBlocks' | 'sendDots' | 'freeSends' | 'freeSendCount'
+>;
+
+const isSendStatus = (status: string) => status === 'send' || status === 'flash';
+
+function sendDotsOf(laps: readonly SessionHealthExportRecord['laps'][number][]): SessionCardSendDot[] {
+  return laps
+    .filter((lap) => isSendStatus(lap.status))
+    .map((lap, order) => ({ lap, order }))
+    .sort((first, second) => (first.lap.difficulty ?? -1) - (second.lap.difficulty ?? -1) || first.order - second.order)
+    .slice(0, MAX_CARD_SEND_DOTS)
+    .map(({ lap }) => ({ grade: lap.grade ? exportText(lap.grade, 32) : null, flash: lap.status === 'flash' }));
+}
+
+/**
+ * Everything the v2 card adds, from facts already read. Pure: the loader does
+ * the reads, this decides. The featured climb comes from `selectNotableAscent`
+ * over featurable ticks only, and the board words from `publicBoardIdentity`.
+ */
+export function selectSessionNotable(
+  record: SessionHealthExportRecord,
+  facts: ReadonlyMap<string, CardTickFacts>,
+  history: NotableHistory,
+): NotableAscent | null {
+  const candidates: NotableTickCandidate[] = record.laps.map((lap) => ({
+    tickUuid: lap.tickUuid,
+    climbUuid: lap.climbUuid,
+    boardType: lap.boardType,
+    angle: lap.angle ?? 0,
+    status: lap.status,
+    attemptCount: lap.attemptCount,
+    difficulty: lap.difficulty ?? null,
+    climbedAt: lap.climbedAt,
+    featurable: facts.get(lap.tickUuid)?.featurable === true,
+  }));
+  return selectNotableAscent(candidates, history);
+}
+
+export function composeSessionCard(params: {
+  record: SessionHealthExportRecord;
+  climberId: string;
+  facts: ReadonlyMap<string, CardTickFacts>;
+  notable: NotableAscent | null;
+  workout: LoadedExportWorkout | null;
+  /** Where the featured climb is drawn (`resolveCardRenderBoard`); null draws no board. */
+  renderBoard: { layoutId: number; sizeId: number; setIds: number[] } | null;
+  /** The session's own board, for a featured tick that carries none. */
+  sessionBoard: CardTickFacts['board'];
+}): SessionCardFields {
+  const { record, climberId, facts, notable, workout, renderBoard, sessionBoard } = params;
+  const featuredLap = notable ? record.laps.find((lap) => lap.tickUuid === notable.tick.tickUuid) : undefined;
+  const featuredFacts = featuredLap ? facts.get(featuredLap.tickUuid) : undefined;
+  const lapForBoard = featuredLap ?? record.laps[0];
+  const boardType = lapForBoard?.boardType ?? record.boardType;
+  const tickBoard = lapForBoard ? facts.get(lapForBoard.tickUuid)?.board : null;
+  const boardRow = tickBoard ?? (sessionBoard && sessionBoard.boardType === boardType ? sessionBoard : null);
+  const identity = publicBoardIdentity(boardRow, climberId);
+  const configSource =
+    renderBoard ??
+    (boardRow ? { layoutId: boardRow.layoutId, sizeId: boardRow.sizeId, setIds: parseSetIds(boardRow.setIds) } : null);
+  const boardKeys = new Set(
+    record.laps.map((lap) => {
+      const boardId = facts.get(lap.tickUuid)?.boardId;
+      return boardId !== null && boardId !== undefined ? `board:${boardId}` : `type:${lap.boardType}`;
+    }),
+  );
+
+  const art =
+    featuredLap && featuredFacts?.frames && renderBoard && /^(p\d+r\d+)+$/.test(featuredFacts.frames)
+      ? {
+          boardName: featuredLap.boardType,
+          layoutId: renderBoard.layoutId,
+          sizeId: renderBoard.sizeId,
+          setIds: renderBoard.setIds.slice(0, 16),
+          angle: featuredLap.angle ?? 0,
+          frames: featuredFacts.frames.slice(0, 4000),
+          mirrored: featuredFacts.isMirror,
+        }
+      : null;
+
+  const workoutTickUuids = workout ? new Set(workout.tickPlaces.keys()) : new Set<string>();
+  const freeSendLaps = record.laps.filter((lap) => isSendStatus(lap.status) && !workoutTickUuids.has(lap.tickUuid));
+
+  return {
+    board:
+      boardType && boardType !== 'unknown'
+        ? {
+            boardType,
+            configLine: exportText(describeCardBoardConfig(boardType, configSource, lapForBoard?.angle ?? null), 160),
+            boardName: identity.boardName ? exportText(identity.boardName, 120) : null,
+            gymName: identity.gymName ? exportText(identity.gymName, 160) : null,
+            otherBoardCount: Math.min(1000, Math.max(0, boardKeys.size - 1)),
+          }
+        : null,
+    featured:
+      notable && featuredLap
+        ? {
+            reason: notable.reason,
+            name: exportText(featuredLap.climbName || 'Unknown climb'),
+            grade: featuredLap.grade ? exportText(featuredLap.grade, 32) : null,
+            tries: notable.tries,
+            workoutPlace: workout?.tickPlaces.get(featuredLap.tickUuid)
+              ? exportText(workout.tickPlaces.get(featuredLap.tickUuid)!, 120)
+              : null,
+            art,
+          }
+        : null,
+    workoutBlocks: workout ? workout.blocks : null,
+    sendDots: sendDotsOf(record.laps),
+    freeSends: workout ? sendDotsOf(freeSendLaps) : [],
+    freeSendCount: workout ? freeSendLaps.length : 0,
+  };
+}
+
+function parseSetIds(csv: string): number[] {
+  return csv
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((setId) => Number.isInteger(setId) && setId > 0);
+}
+
 /** Shared personal Health facts become the text and card together, never a group summary. */
 export function buildPersonalSessionExport(
   record: SessionHealthExportRecord,
   timezone: string | null,
   workout: ExportWorkout | null,
+  card: SessionCardFields | null = null,
 ): PersonalSessionExportSnapshot {
   if (!record.startedAt || !record.endedAt) throw new PersonalSessionExportError('Session timestamps are unavailable');
   const startedAtMs = new Date(record.startedAt).getTime();
@@ -141,13 +394,15 @@ export function buildPersonalSessionExport(
     hardestClimb,
     gradeDistribution,
     workout: safeWorkout,
+    ...card,
   };
+  // No "Logged with Boardsesh" line until Strava answers whether it may stay
+  // (owner decision 2026-12-07; docs/integrations/strava-launch.md).
   const description = [
     safeWorkout?.line,
     hardestClimb ? `Hardest: ${hardestClimb.name} (${hardestClimb.grade})` : null,
     gradeDistribution.length ? gradeDistribution.map(({ grade, count }) => `${grade} ×${count}`).join(', ') : null,
     `${summary.sends} ${summary.sends === 1 ? 'send' : 'sends'} · ${summary.flashes} ${summary.flashes === 1 ? 'flash' : 'flashes'} · ${summary.attempts} total ${summary.attempts === 1 ? 'try' : 'tries'}`,
-    'Logged with Boardsesh',
   ].filter((line): line is string => line !== null && line !== undefined);
   return {
     activity: {
@@ -212,5 +467,42 @@ export async function loadPersonalSessionExport(
   // A workout is part of the exported result. If its read fails, retry before
   // creating the immutable snapshot rather than permanently losing its blocks.
   const workout = await loadExportWorkout(sessionId, userId);
-  return buildPersonalSessionExport(record, session.timezone, workout);
+  const card = await loadSessionCardFields(record, userId, workout);
+  return buildPersonalSessionExport(record, session.timezone, workout, card);
+}
+
+/** The reads behind `composeSessionCard`. A read failure retries the export like the workout's does. */
+async function loadSessionCardFields(
+  record: SessionHealthExportRecord,
+  userId: string,
+  workout: LoadedExportWorkout | null,
+): Promise<SessionCardFields> {
+  try {
+    const facts = await loadCardTickFacts(record.laps.map((lap) => lap.tickUuid));
+    const history: NotableHistory = record.startedAt
+      ? await loadNotableHistory({
+          userId,
+          sessionId: record.sessionId,
+          startedAt: record.startedAt,
+          boardTypes: [...new Set(record.laps.map((lap) => lap.boardType))],
+          climbUuids: [...new Set(record.laps.map((lap) => lap.climbUuid))],
+        })
+      : {
+          priorBestDifficultyByBoardType: new Map<string, number>(),
+          earlierTriedClimbs: new Set<string>(),
+          earlierSentClimbs: new Set<string>(),
+        };
+    const sessionBoardId = await loadSessionBoardId(record.sessionId);
+    const sessionBoard = sessionBoardId === null ? null : await loadCardBoardRow(sessionBoardId);
+    const notable = selectSessionNotable(record, facts, history);
+    const featuredFacts = notable ? facts.get(notable.tick.tickUuid) : undefined;
+    const renderBoard =
+      notable && featuredFacts ? await resolveCardRenderBoard(userId, notable.tick.boardType, featuredFacts) : null;
+    return composeSessionCard({ record, climberId: userId, facts, notable, workout, renderBoard, sessionBoard });
+  } catch (error) {
+    throw new PersonalSessionExportError(
+      `Session card facts are unavailable: ${error instanceof Error ? error.message : String(error)}`,
+      true,
+    );
+  }
 }
