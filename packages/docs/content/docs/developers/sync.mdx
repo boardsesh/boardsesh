@@ -5,6 +5,7 @@ description: "Download a full snapshot, commit changes and cursors together, and
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ Keep all private ticks private in your app too. A tick on someone else’s non-p
 Every imported session’s primary view must visibly credit Boardsesh. “Boardsesh” or “Recorded with Boardsesh” in a small footer or footnote is sufficient. A credit hidden inside an ellipsis menu is not sufficient.
 
 We also recommend an “Open in Boardsesh” action using the session’s url or appUrl. The action may live in an ellipsis menu and need not be primary. History links require the climber to sign in with an account that recorded or joined the session; they open read-only detail and never join a session. Keep the HTTPS fallback usable without the app.
+
+## Show images of the climbs a climber ticked [#images]
+
+GET /v1/logbook/images?tickIds=… returns an image URL for each of up to {CLIMB_IMAGE_MAX_TICKS} ticks, with its exact width and height so you can lay it out before it loads. Choose preset thumbnail (200 px wide), board (the board’s own width) or card (a 1200 × 630 share card with the climb’s name, grade and angle, always dark); format webp, png or jpeg; and theme light or dark. It needs logbook:read and counts as one request. A tick with no image says why: not_found for a tick that is not this climber’s, not_renderable for a draft, a Spraywall climb or a climb that left the catalog.
+
+The URL needs no token and works in an img tag on any site. It expires at expiresAt, between 24 and 48 hours after you asked; then it answers 410 url_expired and you ask again. It also answers 410 url_expired once Boardsesh retires the key that signed it. Store the tick id, never the URL, and use the URL exactly as sent. When a URL answers 404, the climb was withdrawn or your app can no longer show it: stop showing the image.
+
+Every image carries the Boardsesh credit. Show it as delivered: you may scale it, but do not crop, cover or remove the credit. Your app must accept the developer terms that cover climb images before the first call; until then the call answers 403 terms_required. Climb images are not switched on yet, and until they are, both routes answer 404.
 
 ## Keep reading [#related]
 

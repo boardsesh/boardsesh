@@ -2236,6 +2236,116 @@
           "type": "tick.moved"
         }
       },
+      "ClimbImage": {
+        "type": "object",
+        "properties": {
+          "tickId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tick this image is for.",
+            "example": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where to fetch the image, with no token. Put it in an `<img>` or fetch it from your server. Opaque: do not parse or build it.",
+            "example": "https://api.boardsesh.com/v1/images/i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ.webp"
+          },
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Image width in pixels.",
+            "example": 200
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Image height in pixels, the Boardsesh credit included.",
+            "example": 243
+          },
+          "contentType": {
+            "type": "string",
+            "x-extensible-enum": [
+              "image/webp",
+              "image/png",
+              "image/jpeg"
+            ],
+            "description": "The `Content-Type` the URL answers with. New values may be added.",
+            "example": "image/webp"
+          },
+          "theme": {
+            "type": "string",
+            "x-extensible-enum": [
+              "light",
+              "dark"
+            ],
+            "description": "The theme the image is drawn in: `dark` for every `card`, whatever was asked.",
+            "example": "light"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After this, or once the key that signed it is retired, the URL answers `410 url_expired`: mint a new one. Between 24 and 48 hours after you asked.",
+            "example": "2026-12-09T00:00:00Z"
+          }
+        },
+        "required": [
+          "tickId",
+          "url",
+          "width",
+          "height",
+          "contentType",
+          "theme",
+          "expiresAt"
+        ],
+        "additionalProperties": true,
+        "description": "An image of the climb a tick is on, as Boardsesh draws it, with the Boardsesh credit.",
+        "example": {
+          "tickId": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77",
+          "url": "https://api.boardsesh.com/v1/images/i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ.webp",
+          "width": 200,
+          "height": 243,
+          "contentType": "image/webp",
+          "theme": "light",
+          "expiresAt": "2026-12-09T00:00:00Z"
+        }
+      },
+      "UnavailableClimbImage": {
+        "type": "object",
+        "properties": {
+          "tickId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The tick asked for.",
+            "example": "9a1f7c3d-2b4e-4f6a-8c9d-1e2f3a4b5c6d"
+          },
+          "url": {
+            "type": "null",
+            "description": "No image for this tick."
+          },
+          "unavailable": {
+            "type": "string",
+            "x-extensible-enum": [
+              "not_found",
+              "not_renderable"
+            ],
+            "description": "`not_found`: no such tick for this climber. `not_renderable`: the climb is a draft, on a spray wall, no longer in the catalogue, or on a board Boardsesh cannot draw. New values may be added; treat an unknown one as `not_renderable`.",
+            "example": "not_renderable"
+          }
+        },
+        "required": [
+          "tickId",
+          "url",
+          "unavailable"
+        ],
+        "additionalProperties": true,
+        "description": "A tick with no image.",
+        "example": {
+          "tickId": "9a1f7c3d-2b4e-4f6a-8c9d-1e2f3a4b5c6d",
+          "url": null,
+          "unavailable": "not_renderable"
+        }
+      },
       "MeResponse": {
         "type": "object",
         "properties": {
@@ -2292,7 +2402,9 @@
               "workout_limit",
               "conflict",
               "payload_too_large",
-              "workout_daily_limit"
+              "workout_daily_limit",
+              "terms_required",
+              "url_expired"
             ],
             "description": "Machine-readable code. New codes may be added; branch on the HTTP status first.",
             "example": "invalid_cursor"
@@ -2383,6 +2495,47 @@
           ],
           "cursor": "c3.eyJraW5kIjo",
           "hasMore": false
+        }
+      },
+      "ClimbImagesResponse": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ClimbImage"
+                },
+                {
+                  "$ref": "#/components/schemas/UnavailableClimbImage"
+                }
+              ]
+            },
+            "description": "One entry per different tick id, in the order asked."
+          }
+        },
+        "required": [
+          "images"
+        ],
+        "additionalProperties": true,
+        "example": {
+          "images": [
+            {
+              "tickId": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77",
+              "url": "https://api.boardsesh.com/v1/images/i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ.webp",
+              "width": 200,
+              "height": 243,
+              "contentType": "image/webp",
+              "theme": "light",
+              "expiresAt": "2026-12-09T00:00:00Z"
+            },
+            {
+              "tickId": "9a1f7c3d-2b4e-4f6a-8c9d-1e2f3a4b5c6d",
+              "url": null,
+              "unavailable": "not_renderable"
+            }
+          ]
         }
       },
       "WorkoutCreated": {
@@ -2525,7 +2678,9 @@
               "workout_limit",
               "conflict",
               "payload_too_large",
-              "workout_daily_limit"
+              "workout_daily_limit",
+              "terms_required",
+              "url_expired"
             ],
             "description": "Machine-readable code. New codes may be added; branch on the HTTP status first.",
             "example": "invalid_cursor"
@@ -4520,6 +4675,667 @@
                 },
                 "required": true,
                 "description": "Seconds until the window resets."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying, when known."
+                },
+                "required": false,
+                "description": "Seconds to wait before retrying, when known."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/logbook/images": {
+      "get": {
+        "operationId": "getClimbImages",
+        "summary": "Get image URLs for the climbs of a climber's ticks",
+        "description": "One image URL per tick, for up to 50 ticks. Each image is the climb as Boardsesh draws it, with the Boardsesh credit, and its URL works without a token until `expiresAt`. Counts as one request against your limits. Your app must have accepted the developer terms that cover climb images; until it has, every call answers `403 terms_required`.",
+        "security": [
+          {
+            "boardseshOAuth": [
+              "logbook:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 3249,
+              "description": "Comma-separated tick ids, 1 to 50 different ones. A repeated id is answered once.",
+              "example": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77,9a1f7c3d-2b4e-4f6a-8c9d-1e2f3a4b5c6d"
+            },
+            "required": true,
+            "description": "Comma-separated tick ids, 1 to 50 different ones. A repeated id is answered once.",
+            "name": "tickIds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumbnail",
+                "board",
+                "card"
+              ],
+              "default": "thumbnail",
+              "description": "`thumbnail`: the board, 200 px wide. `board`: the board at full size. `card`: a 1200x630 share card with the climb name, grade and angle.",
+              "example": "thumbnail"
+            },
+            "required": false,
+            "description": "`thumbnail`: the board, 200 px wide. `board`: the board at full size. `card`: a 1200x630 share card with the climb name, grade and angle.",
+            "name": "preset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "webp",
+                "png",
+                "jpeg"
+              ],
+              "default": "webp",
+              "description": "Image format.",
+              "example": "webp"
+            },
+            "required": false,
+            "description": "Image format.",
+            "name": "format",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "default": "light",
+              "description": "The background behind the board. The `card` preset is always dark.",
+              "example": "light"
+            },
+            "required": false,
+            "description": "The background behind the board. The `card` preset is always dark.",
+            "name": "theme",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One entry per tick: an image, or why there is none.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimbImagesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a bad parameter, named in `field`.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_token`: the access token expired or was revoked. Refresh once and retry; on `invalid_grant`, stop and reconnect.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`insufficient_scope`: the token lacks `logbook:read`. `terms_required`: your app has not accepted the developer terms that cover climb images; accept them in the developer console.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: climb images are not available yet.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: over the limit. Wait for `Retry-After`.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying."
+                },
+                "required": true,
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "`server_error`: our fault. Retry with backoff.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying, when known."
+                },
+                "required": false,
+                "description": "Seconds to wait before retrying, when known."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/images/{token}.{ext}": {
+      "get": {
+        "operationId": "getClimbImage",
+        "summary": "Fetch a climb image",
+        "description": "The URL from `GET /v1/logbook/images`. Needs no token, so it works in an `<img>` on any site. `HEAD` answers the same headers without the body. A cached copy may be served for up to a day, never past `expiresAt`.",
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^i1\\.\\d{1,9}\\.[A-Za-z0-9_-]+$",
+              "description": "Opaque, from `url`.",
+              "example": "i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ"
+            },
+            "required": true,
+            "description": "Opaque, from `url`.",
+            "name": "token",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "webp",
+                "png",
+                "jpeg"
+              ],
+              "description": "The format asked for.",
+              "example": "webp"
+            },
+            "required": true,
+            "description": "The format asked for.",
+            "name": "ext",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "`public, max-age=N, s-maxage=N`: at most a day, never past `expiresAt`."
+                },
+                "required": true,
+                "description": "`public, max-age=N, s-maxage=N`: at most a day, never past `expiresAt`."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may show the image."
+                },
+                "required": true,
+                "description": "Any site may show the image."
+              }
+            },
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read the error."
+                },
+                "required": true,
+                "description": "Any site may read the error."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read the error."
+                },
+                "required": true,
+                "description": "Any site may read the error."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many image requests. Wait for `Retry-After`.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read the error."
+                },
+                "required": true,
+                "description": "Any site may read the error."
+              },
+              "RateLimit-Limit": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Request ceiling of the tightest limit that applies."
+                },
+                "required": true,
+                "description": "Request ceiling of the tightest limit that applies."
+              },
+              "RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Requests left in the current window."
+                },
+                "required": true,
+                "description": "Requests left in the current window."
+              },
+              "RateLimit-Reset": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds until the window resets."
+                },
+                "required": true,
+                "description": "Seconds until the window resets."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying."
+                },
+                "required": true,
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "`server_error`: our fault, or images are busy (`503` with `Retry-After`). Retry with backoff.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read the error."
+                },
+                "required": true,
+                "description": "Any site may read the error."
               },
               "Retry-After": {
                 "schema": {

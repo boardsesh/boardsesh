@@ -19,6 +19,7 @@ export type PublicApiRouteKind =
   | 'logbook-changes'
   | 'logbook-tick'
   | 'logbook-session'
+  | 'logbook-images'
   | 'openapi'
   | 'workouts-create'
   | 'workouts-list'
@@ -45,6 +46,7 @@ export const PUBLIC_API_ROUTES: readonly PublicApiRoute[] = [
   { method: 'GET', pathname: '/v1/me', kind: 'me' },
   { method: 'DELETE', pathname: '/v1/connection', kind: 'connection' },
   { method: 'GET', pathname: '/v1/logbook/changes', kind: 'logbook-changes' },
+  { method: 'GET', pathname: '/v1/logbook/images', kind: 'logbook-images' },
   { method: 'GET', pathname: '/v1/openapi.json', kind: 'openapi' },
   { method: 'POST', pathname: '/v1/workouts', kind: 'workouts-create' },
   { method: 'GET', pathname: '/v1/workouts', kind: 'workouts-list' },
@@ -82,6 +84,37 @@ export function matchPublicApiRoute(
   if (sessionMatch && method === 'GET')
     return { method, pathname, kind: 'logbook-session', sessionId: sessionMatch[1] };
   return tickId === undefined ? undefined : { ...TICK_ROUTE, tickId };
+}
+
+/** `/v1/images/{token}.{ext}`: one path segment, split at its last dot (the token holds dots of its own). */
+const CLIMB_IMAGE_PATH = /^\/v1\/images\/([^/]+)$/;
+
+/** A request for an image URL minted by `GET /v1/logbook/images`. Served with no bearer token. */
+export interface ClimbImageRequest {
+  method: 'GET' | 'HEAD' | 'OPTIONS';
+  /** Everything before the last dot. Opened and checked by the route. */
+  token: string;
+  /** Everything after the last dot; empty when there is none. */
+  ext: string;
+  /** Whether the request target carries a query string, which no minted URL has. */
+  hasQuery: boolean;
+}
+
+export function matchClimbImageRequest(
+  method: string | undefined,
+  requestTarget: string | undefined,
+): ClimbImageRequest | undefined {
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') return undefined;
+  const pathname = requestTargetPath(requestTarget);
+  const segment = CLIMB_IMAGE_PATH.exec(pathname)?.[1];
+  if (segment === undefined) return undefined;
+  const lastDot = segment.lastIndexOf('.');
+  return {
+    method,
+    token: lastDot === -1 ? segment : segment.slice(0, lastDot),
+    ext: lastDot === -1 ? '' : segment.slice(lastDot + 1),
+    hasQuery: requestTarget !== pathname,
+  };
 }
 
 /**

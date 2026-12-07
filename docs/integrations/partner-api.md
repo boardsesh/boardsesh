@@ -716,6 +716,109 @@ app can open it and `url` for the browser fallback. These links open the
 session's history, preserve the destination through sign-in and check the
 signed-in account's access. Do not construct an invite link or use `/join/`.
 
+### Climb images
+
+An image of the climb a tick is on, drawn the way the Boardsesh app draws it,
+with the Boardsesh credit on it. Use it to show a climber's ticks in your app.
+You ask by tick, never by climb, so the API cannot be used to page through the
+catalogue.
+
+Not switched on yet: until Boardsesh turns it on, both routes below answer
+`404 not_found`, as if they did not exist. Once it is on, your app must also
+have accepted the developer terms that cover climb images (see "The credit
+and the terms" below).
+
+```
+GET /v1/logbook/images?tickIds=0d6c4a2e-…,4b1e9f70-…&preset=thumbnail&format=webp&theme=light
+```
+
+Needs `logbook:read`. One call counts as one request against the API limits,
+whatever the number of ticks.
+
+| Parameter | Values |
+| --- | --- |
+| `tickIds` | 1 to 50 different tick ids, comma-separated. A repeated id is answered once |
+| `preset` | `thumbnail` (default), `board` or `card` |
+| `format` | `webp` (default), `png` or `jpeg` |
+| `theme` | `light` (default) or `dark`: the background behind the board |
+
+| Preset | Size | What it is |
+| --- | --- | --- |
+| `thumbnail` | 200 px wide; height follows the board, plus the credit band (a Kilter 12 x 12 with kickboard is 200 x 243) | The board and the climb's holds, for lists |
+| `board` | The board's own width (a Kilter 12 x 12 with kickboard is 1080 x 1235, a MoonBoard 650 x 1039) | The same, for a detail view |
+| `card` | 1200 x 630 | A share card: the board, the climb's name, its grade at the tick's angle, and the angle. Always dark, whatever `theme` says |
+
+```json
+{
+  "images": [
+    {
+      "tickId": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77",
+      "url": "https://api.boardsesh.com/v1/images/i1.7.q8ZkVbX2r9Lm….webp",
+      "width": 200,
+      "height": 243,
+      "contentType": "image/webp",
+      "theme": "light",
+      "expiresAt": "2026-12-09T00:00:00Z"
+    },
+    { "tickId": "4b1e9f70-…", "url": null, "unavailable": "not_renderable" }
+  ]
+}
+```
+
+One entry per different tick id, in the order you asked. `width` and `height`
+are the image's exact size, so you can lay it out before it loads. `theme` is
+the theme the image is drawn in: `dark` for every card.
+
+An entry with `url: null` says why there is no image:
+
+- `not_found`: no such tick for this climber. It was deleted, it is another
+  climber's, or the id is not a tick id. The two are never told apart.
+- `not_renderable`: the tick is real but its climb cannot be shown. The climb
+  is a draft (the climber's own drafts too: a draft is private until it is
+  published), it is on a spray wall (a climber's home wall, which is not in
+  the public catalogue), it has left the catalogue, or it is on a board
+  Boardsesh cannot draw, such as a Woods climb with no known size. These are
+  the same rules Boardsesh's public climb pages follow, so an image never
+  shows what a climb page would not. New reasons may be added; treat an
+  unknown one as `not_renderable`.
+
+**Fetching the image.** `GET` (or `HEAD`) the `url` with no token. It works in
+an `<img>` on any site: it answers `Access-Control-Allow-Origin: *` and
+`Cross-Origin-Resource-Policy: cross-origin`. Use the URL exactly as sent: do not change
+it, add a query string or build one yourself.
+
+**Expiry.** A URL works until `expiresAt`, the end of the next UTC day, so
+between 24 and 48 hours after you asked. After that it answers `410
+url_expired`, and so does a URL signed with a key Boardsesh has since retired
+(after a key rotation); mint a new one with `GET /v1/logbook/images`. Store the tick id, not the
+URL. The same image for the same app on the same day is the same URL, so your
+cache, the browser's and ours each keep one copy.
+
+**Caching.** An image answers `Cache-Control: public, max-age=N, s-maxage=N`,
+where N is the time the URL has left, never more than a day. Any cache may keep
+it that long. It is never marked `immutable`: the same URL can answer `404`
+later.
+
+**When an image stops.** The URL answers `404 not_found` once the climb is
+withdrawn or becomes a draft, or once your app is suspended, deleted or no
+longer meets the terms. A copy Boardsesh's own edge cache already holds can
+still be served until its cache time runs out, at most a day. Stop showing the
+image on a `404`. A `503` with `Retry-After` means images are busy being drawn;
+retry after that many seconds.
+
+#### The credit and the terms
+
+Every image carries the Boardsesh credit: a band under the board on
+`thumbnail` and `board`, and the Boardsesh wordmark and app icon on `card`.
+Show the image as delivered. You may scale it; do not crop, cover, recolour or
+remove the credit.
+
+Before the first image, your app must accept the developer terms dated
+2026-12-07 or later, the first with the "Climb images" section. An app
+registered before then accepts them in the developer console. Until it has,
+`GET /v1/logbook/images` answers `403 terms_required`, and image URLs already
+minted answer `404`.
+
 ## 4. Workouts
 
 Milestone 3. For training apps: hand the climber a planned board session,
@@ -1369,7 +1472,10 @@ failure does not count against your endpoint's failure streak.
 | Webhook deliveries in flight     | 1 per app, 2 across one developer's apps |
 | Webhook test and verification deliveries | 10 per app and 30 per developer each hour |
 | Workout bodies read at once (announced) | 8 per connected climber, 64 per app |
-| Heavy reads at once (announced): workout list and read, session read, logbook page | Per app, one running on each API server; per climber, 3 in flight; up to 64 per app wait 5 seconds |
+| Heavy reads at once (announced): workout list and read, session read, logbook page, image URLs | Per app, one running on each API server; per climber, 3 in flight; up to 64 per app wait 5 seconds |
+| Ticks per image URL request      | 50                                  |
+| Image URL fetches                | 600 per minute per client IP, counted when they reach Boardsesh (a copy from the Cloudflare cache is not) |
+| Images drawn                     | 60 per minute per app; an image already drawn, or being drawn for another request, costs nothing |
 
 A limit "per client IP" counts an IPv6 client as its /64. An app on Cloudflare
 Workers counts per Worker zone (the `CF-Worker` header Cloudflare adds), because
@@ -1378,7 +1484,9 @@ zones together share 10 times each per-IP limit. Failed token lookups on the API
 count per zone only.
 
 Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
-`RateLimit-Reset` for the tightest limit that applies. Over the limit returns
+`RateLimit-Reset` for the tightest limit that applies, except an image from an
+image URL: anyone may cache it, so it names no app's limit. An image URL's
+`429` does name its limit. Over the limit returns
 `429` with `Retry-After` in seconds. If your app genuinely needs more, ask the
 Boardsesh team.
 
@@ -1402,8 +1510,8 @@ slower lane; past 16, or when that lane is full too, the answer is `503` with
 Announced, not yet applied: Boardsesh counts the limits below now and the
 changelog will say before it starts refusing with them. Design for them today.
 
-- Heavy reads take turns per app: workout lists and reads, session reads and
-  logbook pages. On each API server one runs at a time for your app; the
+- Heavy reads take turns per app: workout lists and reads, session reads,
+  logbook pages and image URL requests. On each API server one runs at a time for your app; the
   others wait, handed out in turn across your climbers so one climber's burst
   never holds up the rest. Each climber may have 3 in flight (one running, two
   waiting), and your app 64 waiting, for at most 5 seconds each. Past that the
@@ -1435,10 +1543,12 @@ indices: `blocks.1.rounds` identifies `rounds` on the second block.
 | `400` | `invalid_cursor`      | A cursor this API did not issue                        |
 | `401` | `invalid_token`       | Expired, revoked, or unknown access token              |
 | `403` | `insufficient_scope`  | Token lacks the scope this call needs                  |
-| `404` | `not_found`           | No such tick or workout for this app and climber       |
+| `403` | `terms_required`      | Your app has not accepted the developer terms that cover climb images (section 3, "Climb images") |
+| `404` | `not_found`           | No such tick or workout for this app and climber; an image URL that is not one we sent, or whose climb or app can no longer be shown |
 | `409` | `conflict`            | Duplicate `externalRef`, or cancelling a started workout |
 | `409` | `workout_limit`       | This climber already has 20 unfinished workouts from your app |
 | `410` | `cursor_expired`      | Start a full sync (section 3)                          |
+| `410` | `url_expired`         | An image URL past its `expiresAt`, or signed with a key Boardsesh has retired. Mint a new one |
 | `413` | `payload_too_large`   | Body over 64 KB                                        |
 | `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields, a title or label made only of removed characters, and a stored workout over 48 KB (`field: "body"`) |
 | `422` | `idempotency_mismatch` | The same key was used with a different body within 24 hours |

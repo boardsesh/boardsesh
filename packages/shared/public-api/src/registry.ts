@@ -21,8 +21,15 @@ import {
   WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
 } from './workout-limits';
 import {
+  API_ORIGIN,
   ApiErrorResponseSchema,
   BoardTypeSchema,
+  CLIMB_IMAGE_MAX_TICKS,
+  ClimbImageParamsSchema,
+  ClimbImageSchema,
+  ClimbImagesQuerySchema,
+  ClimbImagesResponseSchema,
+  UnavailableClimbImageSchema,
   LogbookChangesQuerySchema,
   LogbookChangesResponseSchema,
   MeResponseSchema,
@@ -38,7 +45,7 @@ import {
   SessionParamsSchema,
 } from './schemas';
 
-export const API_ORIGIN = 'https://api.boardsesh.com';
+export { API_ORIGIN };
 const OAUTH_BASE_URL = `${API_ORIGIN}/api/auth/oauth2`;
 
 /** The name of the OAuth security scheme, as the routes refer to it. */
@@ -101,6 +108,28 @@ const SERVER_ERROR: ResponseConfig = {
   content: jsonContent(ApiErrorResponseSchema),
 };
 
+/** The image URL answers anyone, so it names no limit on success: its cached copies are shared. */
+const ImageHeadersSchema = z.object({
+  'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
+  'Cache-Control': z.string().openapi({
+    description: '`public, max-age=N, s-maxage=N`: at most a day, never past `expiresAt`.',
+  }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may show the image.' }),
+});
+const ImageErrorHeadersSchema = z.object({
+  'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read the error.' }),
+});
+const ImageRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend(RetryAfterHeadersSchema.shape);
+const ImageMaybeRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend({
+  'Retry-After': z.number().int().optional().openapi({ description: 'Seconds to wait before retrying, when known.' }),
+});
+const BINARY_SCHEMA = z.string().openapi({ type: 'string', format: 'binary' });
+
+function imageErrorResponse(description: string): ResponseConfig {
+  return { description, headers: ImageErrorHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
+}
+
 export function createPublicApiRegistry(): OpenAPIRegistry {
   const registry = new OpenAPIRegistry();
 
@@ -127,6 +156,8 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   registry.register('SessionChange', SessionChangeSchema);
   registry.register('SessionDeletedChange', SessionDeletedChangeSchema);
   registry.register('UnknownLogbookChange', UnknownLogbookChangeSchema);
+  registry.register('ClimbImage', ClimbImageSchema);
+  registry.register('UnavailableClimbImage', UnavailableClimbImageSchema);
 
   registry.registerPath({
     method: 'get',
@@ -212,6 +243,65 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       404: errorResponse('Session not found or not eligible for this climber.'),
       429: RATE_LIMITED,
       '5XX': SERVER_ERROR,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/logbook/images',
+    operationId: 'getClimbImages',
+    summary: "Get image URLs for the climbs of a climber's ticks",
+    description: `One image URL per tick, for up to ${CLIMB_IMAGE_MAX_TICKS} ticks. Each image is the climb as Boardsesh draws it, with the Boardsesh credit, and its URL works without a token until \`expiresAt\`. Counts as one request against your limits. Your app must have accepted the developer terms that cover climb images; until it has, every call answers \`403 terms_required\`.`,
+    security: requireScope('logbook:read'),
+    request: { query: ClimbImagesQuerySchema },
+    responses: {
+      200: successResponse('One entry per tick: an image, or why there is none.', ClimbImagesResponseSchema),
+      400: errorResponse('`invalid_request`: a bad parameter, named in `field`.'),
+      401: UNAUTHORIZED,
+      403: errorResponse(
+        '`insufficient_scope`: the token lacks `logbook:read`. `terms_required`: your app has not accepted the developer terms that cover climb images; accept them in the developer console.',
+      ),
+      404: errorResponse('`not_found`: climb images are not available yet.'),
+      429: RATE_LIMITED,
+      '5XX': SERVER_ERROR,
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/v1/images/{token}.{ext}',
+    operationId: 'getClimbImage',
+    summary: 'Fetch a climb image',
+    description:
+      'The URL from `GET /v1/logbook/images`. Needs no token, so it works in an `<img>` on any site. `HEAD` answers the same headers without the body. A cached copy may be served for up to a day, never past `expiresAt`.',
+    security: [],
+    request: { params: ClimbImageParamsSchema },
+    responses: {
+      200: {
+        description: 'The image.',
+        headers: ImageHeadersSchema,
+        content: {
+          'image/webp': { schema: BINARY_SCHEMA },
+          'image/png': { schema: BINARY_SCHEMA },
+          'image/jpeg': { schema: BINARY_SCHEMA },
+        },
+      },
+      404: imageErrorResponse(
+        '`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.',
+      ),
+      410: imageErrorResponse(
+        '`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.',
+      ),
+      429: {
+        description: '`rate_limited`: too many image requests. Wait for `Retry-After`.',
+        headers: ImageRetryAfterHeadersSchema,
+        content: jsonContent(ApiErrorResponseSchema),
+      },
+      '5XX': {
+        description: '`server_error`: our fault, or images are busy (`503` with `Retry-After`). Retry with backoff.',
+        headers: ImageMaybeRetryAfterHeadersSchema,
+        content: jsonContent(ApiErrorResponseSchema),
+      },
     },
   });
 

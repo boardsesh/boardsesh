@@ -2,6 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { getDefaultRenderBoard } from '@boardsesh/board-config';
 import { OG_FAMILY_ICON_PATH, resetOgFamilyIcon } from '@boardsesh/board-render/og-family';
 import { isWatermarkedImage, planPartnerBand, type PartnerImageTheme } from '@boardsesh/board-render/partner-watermark';
 
@@ -174,4 +175,49 @@ describe('renderPartnerImage', () => {
     expect(second.image).toBe(first.image);
     expect(first.image.contentType).toBe('image/jpeg');
   }, 30_000);
+});
+
+describe('partnerImageSize', () => {
+  const defaultBoard = (boardName: 'tension' | 'moonboard', layoutId: number) => {
+    const board = getDefaultRenderBoard(boardName, layoutId);
+    if (!board) throw new Error(`No default ${boardName} board for layout ${layoutId}`);
+    return { boardName, layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds };
+  };
+  // Boards of different shapes, so the rounding of the height is exercised on
+  // more than one aspect ratio, one of them mirrored.
+  const climbs = {
+    kilter,
+    tension: { ...defaultBoard('tension', 10), frames: 'p561r6p685r8p699r6p704r5', mirrored: true },
+    moonboard: { ...defaultBoard('moonboard', 2), frames: 'p50r42p82r43p107r43', mirrored: false },
+  };
+
+  it.each(
+    // `partner` loads in beforeAll, after the cases are collected, so the presets are spelled out.
+    (['kilter', 'tension', 'moonboard'] as const).flatMap((board) =>
+      (['thumbnail', 'board', 'card'] as const).map((preset) => [board, preset] as const),
+    ),
+  )(
+    'names the size of the %s %s image without drawing it',
+    async (board, preset) => {
+      const request = partner.buildPartnerRenderRequest(
+        { climb: climbs[board], card },
+        { preset, format: 'png', theme: 'light' },
+      );
+      const named = partner.partnerImageSize(request);
+      const { image } = await partner.renderPartnerImage(request);
+
+      expect(named).toEqual({ width: image.width, height: image.height });
+      const metadata = await sharp(image.bytes).metadata();
+      expect([metadata.width, metadata.height]).toEqual([named.width, named.height]);
+    },
+    30_000,
+  );
+
+  it('throws for a board config the renderer cannot draw', () => {
+    const request = partner.buildPartnerRenderRequest(
+      { climb: { ...kilter, sizeId: 999_999 }, card: null },
+      { preset: 'thumbnail', format: 'webp', theme: 'light' },
+    );
+    expect(() => partner.partnerImageSize(request)).toThrow();
+  });
 });

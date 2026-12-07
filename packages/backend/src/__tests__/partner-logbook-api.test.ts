@@ -1263,6 +1263,8 @@ describe('the logbook routes', () => {
         '/v1/logbook/changes',
         '/v1/logbook/ticks/{id}',
         '/v1/logbook/sessions/{id}',
+        '/v1/logbook/images',
+        '/v1/images/{token}.{ext}',
         '/v1/workouts',
         '/v1/workouts/{id}',
       ]);

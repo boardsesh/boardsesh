@@ -55,6 +55,8 @@ describe('developer MDX publication', () => {
         'TOKEN_EXCHANGE_PER_APP_AND_IP',
         'EARLY_ACCESS_LIVE_CLIMBERS',
         'EARLY_ACCESS_NEW_PER_DAY',
+        'IMAGE_FETCHES_PER_IP',
+        'IMAGE_RENDERS_PER_APP',
       ],
       webhooks: [
         'WEBHOOK_DEADLINE_SECONDS',
@@ -65,6 +67,7 @@ describe('developer MDX publication', () => {
         'WEBHOOK_OPEN_DELIVERIES_PER_APP',
       ],
       workouts: ['WORKOUTS_UNFINISHED_PER_CLIMBER', 'WORKOUT_RESULT_MAX_TICKS', 'WORKOUT_SPEC_MAX_BYTES'],
+      sync: ['CLIMB_IMAGE_MAX_TICKS'],
     };
     for (const [page, figures] of Object.entries(required)) {
       for (const language of languages) {

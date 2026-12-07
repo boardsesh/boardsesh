@@ -82,4 +82,10 @@ describe('developer docs numbers match the backend', () => {
     expect(settings).toContain(`Date.now() + ${page.WEBHOOK_SECRET_OVERLAP_HOURS} * 60 * 60 * 1000`);
     expect(workouts).toContain(`(unfinished?.total ?? 0) >= ${page.WORKOUTS_UNFINISHED_PER_CLIMBER}`);
   });
+
+  it('climb image limits', () => {
+    const images = source('handlers/public-api/images.ts');
+    expect(page.IMAGE_FETCHES_PER_IP).toBe(constant(images, 'CLIMB_IMAGE_REQUESTS_PER_ADDRESS'));
+    expect(page.IMAGE_RENDERS_PER_APP).toBe(constant(images, 'CLIMB_IMAGE_RENDERS_PER_APP'));
+  });
 });

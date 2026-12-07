@@ -5,6 +5,7 @@ description: "Scarica un’istantanea completa, salva modifiche e cursori insiem
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ Mantieni private le salite private. Sulla Spraywall non pubblica di un’altra p
 La vista principale di ogni sessione importata deve citare Boardsesh in modo visibile. Basta “Boardsesh” o “Registrato con Boardsesh” in un piccolo piè di pagina o in una nota. Una citazione nascosta in un menu con i tre puntini non basta.
 
 Consigliamo anche un’azione “Apri in Boardsesh” che usi url o appUrl della sessione. Può trovarsi in un menu con i tre puntini e non deve essere l’azione principale. I link della cronologia richiedono l’accesso con un account che ha registrato la sessione o vi ha partecipato; aprono il dettaglio in sola lettura e non fanno mai partecipare a una sessione. Mantieni utilizzabile l’alternativa HTTPS senza l’app.
+
+## Mostra le immagini dei blocchi registrati [#images]
+
+GET /v1/logbook/images?tickIds=… restituisce un URL di immagine per ciascun tick, fino a {CLIMB_IMAGE_MAX_TICKS}, con larghezza e altezza esatte, così puoi impaginarla prima che si carichi. Scegli preset thumbnail (largo 200 px), board (la larghezza propria del pannello) o card (una scheda da condividere di 1200 × 630 con nome, grado e inclinazione del blocco, sempre scura); format webp, png o jpeg; e theme light o dark. Richiede logbook:read e conta come una richiesta. Un tick senza immagine indica il motivo: not_found per un tick che non è di questa persona, not_renderable per una bozza, un blocco su Spraywall o un blocco uscito dal catalogo.
+
+L’URL non richiede token e funziona in un tag img su qualsiasi sito. Scade a expiresAt, tra 24 e 48 ore dopo la richiesta; poi risponde 410 url_expired e ne chiedi uno nuovo. Risponde 410 url_expired anche quando Boardsesh ritira la chiave che lo ha firmato. Salva l’id del tick, mai l’URL, e usa l’URL esattamente come arriva. Se un URL risponde 404, il blocco è stato ritirato o la tua app non può più mostrarlo: smetti di mostrare l’immagine.
+
+Ogni immagine porta la citazione di Boardsesh. Mostrala come arriva: puoi ridimensionarla, ma non ritagliarla, coprirla o togliere la citazione. La tua app deve accettare i termini per sviluppatori che coprono le immagini dei blocchi prima della prima chiamata; fino ad allora la chiamata risponde 403 terms_required. Le immagini dei blocchi non sono ancora attive e, finché non lo saranno, entrambi i percorsi rispondono 404.
 
 ## Continua a leggere [#related]
 

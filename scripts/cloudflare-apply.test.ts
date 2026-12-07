@@ -70,6 +70,8 @@ import {
   WWW_HTML_CACHE_ROOT_SEGMENTS,
   WWW_HTML_CACHE_RULE_DESCRIPTION,
   WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
+  PARTNER_IMAGES_CACHE_EXPRESSION,
+  PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
   WWW_MARKETING_HTML_CACHE_EXPRESSION,
   WWW_RAILWAY_CNAME_TARGET,
   WS_HOSTNAME,
@@ -860,12 +862,14 @@ describe('api.boardsesh.com (#6981)', () => {
     ).toContain('content railway-verify=stale');
   });
 
-  it('is named by no managed rule but the partner API flood rules, on any plan', () => {
+  it('is named by no managed rule but the partner API flood rules and the image cache rule, on any plan', () => {
     const phases: readonly ManagedRulePhase[] = MANAGED_RULE_PHASES;
     const managedRules = phases.flatMap((phase) => phase.selectDesired(declaredCloudflareState));
     expect(
       managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME)).map((rule) => rule.description),
     ).toEqual([
+      // Only the bearer-free image URLs are cached; every other API host path answers no-store.
+      PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
       ...(exemptionDeclared ? [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION] : []),
       PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
     ]);
@@ -3436,6 +3440,25 @@ describe('isAuthorizationError', () => {
     expect(isAuthorizationError(new FakeCfError(403))).toBe(false);
     expect(isAuthorizationError(new Error('403'))).toBe(false);
     expect(isAuthorizationError(null)).toBe(false);
+  });
+});
+
+describe('partner climb image cache rule', () => {
+  const rule = desired.cacheRules.find((candidate) => candidate.description === PARTNER_IMAGES_CACHE_RULE_DESCRIPTION);
+
+  it('caches only the bearer-free image URLs on the API host, as the origin says', () => {
+    expect(PARTNER_IMAGES_CACHE_EXPRESSION).toBe(
+      `(http.host eq "${BACKEND_API_HOSTNAME}" and starts_with(http.request.uri.path, "/v1/images/"))`,
+    );
+    expect(rule?.expression).toBe(PARTNER_IMAGES_CACHE_EXPRESSION);
+    expect(rule?.enabled).toBe(true);
+    // The origin sends `public, max-age=N, s-maxage=N` on an image and
+    // `no-store` on every error, so honouring it caches the first only.
+    expect(rule?.action_parameters).toEqual({
+      cache: true,
+      edge_ttl: { mode: 'bypass_by_default' },
+      browser_ttl: { mode: 'respect_origin' },
+    });
   });
 });
 

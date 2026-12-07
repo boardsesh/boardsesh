@@ -5,6 +5,7 @@ description: "Descarga una instantánea completa, guarda cambios y cursores junt
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ Mantén privadas las salidas privadas. En el Spraywall no público de otra perso
 La vista principal de cada sesión importada debe mostrar un reconocimiento visible a Boardsesh. Basta con “Boardsesh” o “Registrado con Boardsesh” en un pequeño pie o una nota al pie. No basta con ocultarlo en un menú de puntos suspensivos.
 
 También recomendamos una acción “Abrir en Boardsesh” que use url o appUrl de la sesión. Puede estar en un menú de puntos suspensivos y no tiene que ser la acción principal. Los enlaces del historial requieren iniciar sesión con una cuenta que haya registrado la sesión o se haya unido a ella; abren el detalle de solo lectura y nunca unen al usuario a una sesión. Mantén utilizable la alternativa HTTPS sin la aplicación.
+
+## Muestra imágenes de los bloques que registró un escalador [#images]
+
+GET /v1/logbook/images?tickIds=… devuelve una URL de imagen por cada entrada tick, hasta {CLIMB_IMAGE_MAX_TICKS}, con su ancho y alto exactos para que puedas maquetarla antes de que cargue. Elige preset thumbnail (200 px de ancho), board (el ancho propio del plafón) o card (una tarjeta para compartir de 1200 × 630 con el nombre, el grado y el ángulo del bloque, siempre oscura); format webp, png o jpeg; y theme light o dark. Requiere logbook:read y cuenta como una petición. Una entrada sin imagen indica el motivo: not_found si la entrada no es de este escalador, not_renderable si es un borrador, un bloque de Spraywall o un bloque que salió del catálogo.
+
+La URL no necesita token y funciona en una etiqueta img de cualquier sitio. Caduca en expiresAt, entre 24 y 48 horas después de pedirla; a partir de ahí responde 410 url_expired y debes pedir otra. También responde 410 url_expired cuando Boardsesh retira la clave que la firmó. Guarda el id de la entrada, nunca la URL, y usa la URL tal como llega. Si una URL responde 404, el bloque se retiró o tu aplicación ya no puede mostrarlo: deja de mostrar la imagen.
+
+Cada imagen lleva el reconocimiento a Boardsesh. Muéstrala tal como llega: puedes cambiar su tamaño, pero no la recortes, no la tapes ni quites el reconocimiento. Tu aplicación debe aceptar las condiciones para desarrolladores que cubren las imágenes de bloques antes de la primera llamada; hasta entonces, la llamada responde 403 terms_required. Las imágenes de bloques aún no están activadas y, hasta que lo estén, ambas rutas responden 404.
 
 ## Sigue leyendo [#related]
 

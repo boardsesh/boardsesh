@@ -3,6 +3,8 @@ import type { BoardName } from '@boardsesh/board-constants';
 import {
   BoundedLru,
   MAX_CARD_NAME_CODEPOINTS,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
   isValidFramesString,
   normalizeOgCardText,
 } from '@boardsesh/board-render';
@@ -19,6 +21,7 @@ import {
   encodeWatermarked,
   encodeWatermarkedCard,
   isWatermarkedImage,
+  partnerBandHeight,
   type PartnerImageFormat,
   type PartnerImageTheme,
   type WatermarkedImage,
@@ -26,6 +29,7 @@ import {
 import {
   PARTNER_RENDER_RETRY_AFTER_SECONDS,
   PartnerRenderQueueSaturatedError,
+  prepareRender,
   renderBoardPlane,
   renderOgFamilyArtLayers,
   runOnPartnerRenderLane,
@@ -138,6 +142,8 @@ const partnerImageCache = new BoundedLru<WatermarkedImage>({
   sizeOf: (image) => image.bytes.length,
 });
 const partnerRendersInFlight = new Map<string, Promise<WatermarkedImage>>();
+/** Callers waiting on a render another caller started (`coalesced`). */
+let partnerRendersJoined = 0;
 
 /** The request for one preset of a resolved climb. Throws for a card whose words were not read. */
 export function buildPartnerRenderRequest(
@@ -221,6 +227,15 @@ export function peekPartnerImage(request: PartnerRenderRequest): WatermarkedImag
 }
 
 /**
+ * Whether this image is being drawn right now. A `renderPartnerImage` call made
+ * in the same synchronous step joins that render (`coalesced`) instead of
+ * drawing it again, so a caller can count it as free, like a hit.
+ */
+export function isPartnerImageInFlight(request: PartnerRenderRequest): boolean {
+  return partnerRendersInFlight.has(buildPartnerImageCacheKey(request));
+}
+
+/**
  * Render one partner image, or serve it from the partner cache.
  *
  * Callers run their gates first: the climb must be one a partner may see
@@ -235,7 +250,14 @@ export async function renderPartnerImage(request: PartnerRenderRequest): Promise
   const cached = partnerImageCache.get(key);
   if (cached) return { image: cached, cache: 'hit' };
   const alreadyRendering = partnerRendersInFlight.get(key);
-  if (alreadyRendering) return { image: await alreadyRendering, cache: 'coalesced' };
+  if (alreadyRendering) {
+    partnerRendersJoined += 1;
+    try {
+      return { image: await alreadyRendering, cache: 'coalesced' };
+    } finally {
+      partnerRendersJoined -= 1;
+    }
+  }
 
   // Throws synchronously when the lane is full, before anything is remembered.
   const rendering = runOnPartnerRenderLane(() => drawPartnerImage(request))
@@ -294,11 +316,55 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
   return encodeWatermarked(plane.rgba, { width: plane.width, height: plane.height, theme, format });
 }
 
-export function getPartnerRenderStats(): { cacheBytes: number; cacheMaxBytes: number; inFlight: number } {
+/**
+ * The pixel size `renderPartnerImage` delivers for this request, worked out
+ * without drawing, so the image API can name it before anything is rendered.
+ *
+ * A card is always the share card's 1200x630. A board is the renderer's own
+ * size plus the credit band: the width from the render config, the height as
+ * the Rust renderer rounds it (`output_size` in
+ * packages/board-renderer/core/src/renderer.rs), which works in 32-bit floats,
+ * so `Math.fround` repeats each step. partner-render.test.ts checks this
+ * against real renders.
+ *
+ * @throws when the board config cannot be drawn, as the render itself would.
+ */
+export function partnerImageSize(request: PartnerRenderRequest): { width: number; height: number } {
+  if (request.preset === 'card') return { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT };
+  const { climb } = request;
+  const { config } = prepareRender(
+    {
+      boardName: climb.boardName,
+      layoutId: climb.layoutId,
+      sizeId: climb.sizeId,
+      setIds: canonicalSetIds(climb.setIds),
+      frames: climb.frames,
+      format: 'png',
+      renderMode: 'aura',
+      thumbnail: request.preset === 'thumbnail',
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: false,
+    },
+    { mirrored: climb.mirrored },
+  );
+  const width = config.output_width;
+  const scaled = Math.fround(Math.fround(width) * Math.fround(config.board_height));
+  const boardHeight = Math.round(Math.fround(scaled / Math.fround(config.board_width)));
+  return { width, height: boardHeight + partnerBandHeight(width) };
+}
+
+export function getPartnerRenderStats(): {
+  cacheBytes: number;
+  cacheMaxBytes: number;
+  inFlight: number;
+  joined: number;
+} {
   return {
     cacheBytes: partnerImageCache.byteSize,
     cacheMaxBytes: PARTNER_IMAGE_CACHE_MAX_BYTES,
     inFlight: partnerRendersInFlight.size,
+    joined: partnerRendersJoined,
   };
 }
 

@@ -5,6 +5,7 @@ description: "下载完整快照，将变化与游标一起提交，并在过期
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ import { DeveloperAccess } from '@/components/developer-access';
 每场导入活动的主视图都必须清楚注明 Boardsesh 来源。在较小的页脚或脚注中显示“Boardsesh”或“使用 Boardsesh 记录”即可。仅在省略号菜单中显示来源标注不符合要求。
 
 我们也建议提供“在 Boardsesh 中打开”操作，使用活动的 url 或 appUrl。此操作可以放在省略号菜单中，无需作为主要操作。打开历史活动链接时，用户必须使用记录或参与过该活动的账号登录；链接只打开只读详情，绝不会加入活动。请确保未安装应用时仍可使用 HTTPS 备用链接。
+
+## 显示攀岩者记录过的线路图片 [#images]
+
+GET /v1/logbook/images?tickIds=… 为最多 {CLIMB_IMAGE_MAX_TICKS} 条 tick 记录各返回一个图片 URL，并附带准确的宽度和高度，方便你在图片加载前完成布局。可选择 preset：thumbnail（宽 200 px）、board（训练板本身的宽度）或 card（1200 × 630 的分享卡片，含线路名称、难度和角度，始终为深色）；format：webp、png 或 jpeg；theme：light 或 dark。此接口需要 logbook:read，计为一次请求。没有图片的记录会说明原因：not_found 表示该记录不属于此攀岩者；not_renderable 表示线路为草稿、属于喷点墙，或已从线路目录中移除。
+
+该 URL 无需令牌，可在任何网站的 img 标签中使用。它在 expiresAt 过期，即请求后 24 到 48 小时之间；之后会返回 410 url_expired，请重新请求。Boardsesh 停用签名该 URL 的密钥后，它同样返回 410 url_expired。请保存记录 id，而不是 URL，并按原样使用收到的 URL。如果 URL 返回 404，说明线路已被撤下或你的应用已无权显示它：请停止显示该图片。
+
+每张图片都带有 Boardsesh 来源标注。请按原样显示：可以缩放，但不得裁剪、遮挡或移除来源标注。你的应用必须在首次调用前接受涵盖线路图片的开发者条款；在此之前，调用会返回 403 terms_required。线路图片尚未开放，开放前两个路由都返回 404。
 
 ## 继续阅读 [#related]
 

@@ -18,7 +18,7 @@ import {
 
 export const GUIDE_SECTIONS = {
   auth: ['registration', 'authorize', 'credentials', 'disconnect'],
-  sync: ['snapshot', 'changes', 'sessions', 'recovery', 'poll', 'attribution'],
+  sync: ['snapshot', 'changes', 'sessions', 'recovery', 'poll', 'attribution', 'images'],
   errors: ['status', 'limits', 'versions'],
   webhooks: ['setup', 'verify', 'events', 'request', 'signature', 'respond', 'retries', 'failing', 'change', 'fair'],
   workouts: ['create', 'launch', 'lifecycle', 'duplicates', 'results', 'limits', 'retention'],

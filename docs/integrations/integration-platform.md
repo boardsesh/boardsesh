@@ -60,7 +60,7 @@ the scopes the climber saw on the consent screen.
 
 | Scope | Grants | Milestone |
 | --- | --- | --- |
-| `logbook:read` | Every tick the climber has logged on any board: date, climb, board type and layout, angle, status, attempts, grades, stars, their comment. Includes ticks whose Boardsesh audience is "only me" | 1 |
+| `logbook:read` | Every tick the climber has logged on any board: date, climb, board type and layout, angle, status, attempts, grades, stars, their comment. Includes ticks whose Boardsesh audience is "only me". Also an image of each tick's climb with the Boardsesh credit (`GET /v1/logbook/images`, behind the `partner-climb-images` flag and the image terms) | 1; images later |
 | `sessions:read` | Together with `logbook:read`, completed non-permanent sessions, private recaps, recorded duration and the climber's full completed workouts, including workouts supplied by other partners | Session sync |
 | `profile:read` | The climber's display name and avatar URL | 1 |
 | `workouts:write` | Create and cancel planned workouts for the climber | 3 |
@@ -3016,6 +3016,7 @@ Three kinds of data, three answers:
 | --- | --- | --- |
 | The climber's own activity | Ticks, their grades, stars, comments, completed sessions and workout plans/results | Yes, with their consent, scoped; full session/workout sharing requires `sessions:read` |
 | Metadata needed to read it | Climb id, name, community grade, board type and layout | Yes, attached to a tick or an authorized completed workout plan, with spray-wall privacy redaction |
+| An image of a ticked climb | The board with the climb's holds lit, or the share card with its name, grade and angle, always with the Boardsesh credit | Yes, per tick, only for a climb `/api/v1` would serve: never a draft (the climber's own included), a spray wall climb or a climb that left the catalogue. The image URL carries no climber, tick or token, only the climb, the board, the look, the app and the last day it works |
 | Catalogs and community data | Hold positions, full climb lists, setter lists, stats, other climbers' ticks, beta videos | No. Catalogs are already public as nightly snapshots; the API is not a second, authenticated way to scrape them |
 
 What LEGAL.md implies:
@@ -3106,6 +3107,20 @@ What LEGAL.md implies:
   partner apps are on.
 - **Trademarks**: the docs say "Kilter", "Tension", "MoonBoard" only to name
   board types, never to suggest the API is an official channel for them.
+- **Climb images** ([partner-api.md, "Climb images"](partner-api.md#climb-images)).
+  An app asks by tick, so the image API is no way to walk the catalogue, and it
+  draws a climb only where `/api/v1` and the public climb pages would show it.
+  That is stricter than the tick metadata above: a tick on a draft or someone
+  else's non-public spray wall still carries its climb's id and name, but gets
+  no image. Every image carries the Boardsesh credit (the band, or the card's
+  wordmark and icon), which the developer terms say an app must not crop or
+  cover. No app gets an image until the terms that say so are published and
+  accepted: `PARTNER_IMAGE_TERMS_VERSION` in `@boardsesh/auth-protocol` is
+  `2026-12-07`, the version the owner approved that day, and every app that
+  has not accepted it answers
+  `403 terms_required` meanwhile. An image URL is public once minted: anyone
+  holding it sees the climb, never the climber, until it expires (at most
+  48 hours) or the climb or app stops passing the checks.
 
 ---
 
@@ -3129,10 +3144,14 @@ What LEGAL.md implies:
 | Request body | 64 KB | |
 | Heavy `/v1` reads in flight | 1 running per app per instance; 3 in flight per connection; 64 waiting per app for at most 5 seconds, rotated across connections | `<clientId>` and connection in `appAdmission`, after the bearer lookup; refused only under `PARTNER_API_LIMITS_MODE=enforce` |
 | New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber (every status, cancelled and expired included), live idempotency receipts per app. `429 workout_daily_limit`: the per-climber limit in `observe` and `enforce` (owner decision, 2026-12-07), the per-app limit only under `PARTNER_API_LIMITS_MODE=enforce`; `off` lifts both |
+| Ticks per image URL request | 50 | `GET /v1/logbook/images` counts once against the API limits above, and takes a heavy-read turn |
+| Image URL fetches | 600/min per client IP | `<ip>` under `image-request-ip` (IPv6 /64, Worker zone plus the shared ceiling), charged before the token is opened. Edge cache hits never reach it |
+| Images drawn | 60/min per app | `<clientId>` (from the image token) under `image-render-app`, charged only when the image is neither in the partner render cache nor being drawn (a request that joins a render under way is free) |
 
 `429` carries `Retry-After` (seconds) and `RateLimit-Limit`,
 `RateLimit-Remaining`, `RateLimit-Reset` on every response so a well-written
-client never sees a 429. Limits use `checkRateLimitRedis`, which falls back to
+client never sees a 429. The one exception is a `200` from an image URL: it is
+cached publicly, so it names no app's limit. Limits use `checkRateLimitRedis`, which falls back to
 per-instance memory when Redis is down: still a limit, just a looser one.
 Higher per-app limits are stored on the application-owned app policy. The owner
 raises them there; there is no request form in the console.

@@ -97,6 +97,15 @@ export const DOCS_PAGES_CNAME_TARGET = 'boardsesh-docs.pages.dev';
 /** Retained Tigris DNS target for rollback; absent from the desired DNS records. */
 export const ASSETS_CNAME_TARGET = 'boardsesh-static-assets.t3.tigrisbucket.io';
 
+/**
+ * Partner climb image URLs on the API host (`GET /v1/images/{token}.{ext}`,
+ * docs/integrations/partner-api.md "Climb images"). Served with no bearer and
+ * `Cache-Control: public, max-age=N, s-maxage=N`, N at most a day and never
+ * past the URL's expiry; every error is `no-store`. The path is repeated in
+ * packages/backend/src/handlers/public-api/http.ts (no workspace imports here).
+ */
+export const PARTNER_IMAGES_PATH_PREFIX = '/v1/images/';
+
 /** Path prefix whose responses are immutable (`Cache-Control: … immutable`, 1y) and safe to edge-cache. */
 export const OG_PATH_PREFIX = '/og/';
 
@@ -200,6 +209,10 @@ export const BACKEND_BOARD_RENDER_CACHE_RULE_DESCRIPTION =
 
 /** Marker for the www list/climb-view HTML cache rule. Never rename without migrating the live rule. */
 export const WWW_HTML_CACHE_RULE_DESCRIPTION = 'boardsesh:www-html-edge-cache (managed by scripts/cloudflare-apply.ts)';
+
+/** Marker for the partner climb image cache rule on the API host. Never rename without migrating the live rule. */
+export const PARTNER_IMAGES_CACHE_RULE_DESCRIPTION =
+  'boardsesh:partner-images-edge-cache (managed by scripts/cloudflare-apply.ts)';
 
 /** Marketing has a separate rule so the board prefix expression stays below 4096 bytes. Never rename. */
 export const WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION =
@@ -704,6 +717,12 @@ export const OG_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and starts_wi
 export const BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WWW_HOSTNAME}" and starts_with(http.request.uri.path, "${BOARD_RENDER_PATH_PREFIX}"))`;
 
 /** Canonical and released Live Activity Railway renders; adjacent REST and GraphQL routes stay dynamic. */
+/**
+ * Only the image URLs: everything else on the API host carries a bearer token
+ * and answers `no-store`, and must never be cached at the edge.
+ */
+export const PARTNER_IMAGES_CACHE_EXPRESSION = `(http.host eq "${API_HOSTNAME}" and starts_with(http.request.uri.path, "${PARTNER_IMAGES_PATH_PREFIX}"))`;
+
 export const BACKEND_BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and (http.request.uri.path eq "${BACKEND_BOARD_RENDER_PATH}" or http.request.uri.path eq "${BOARD_RENDER_PATH_PREFIX}"))`;
 
 /**
@@ -1895,6 +1914,22 @@ export const declaredCloudflareState: CloudflareDesiredState = {
     {
       description: WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
       expression: WWW_MARKETING_HTML_CACHE_EXPRESSION,
+      action: 'set_cache_settings',
+      action_parameters: {
+        cache: true,
+        edge_ttl: { mode: 'bypass_by_default' },
+        browser_ttl: { mode: 'respect_origin' },
+      },
+      enabled: true,
+    },
+    {
+      // Partner climb images. An image is cached for what its URL has left, at
+      // most a day; errors send `no-store`, so bypass_by_default keeps them out.
+      // A withdrawn climb or a suspended app therefore stops being served from
+      // the edge within a day. This is the tenth cache rule, the Free plan's
+      // last; a new one needs a rule merged or the zone on Pro.
+      description: PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
       action: 'set_cache_settings',
       action_parameters: {
         cache: true,
