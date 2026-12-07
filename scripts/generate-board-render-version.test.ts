@@ -1,31 +1,45 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { PARTNER_RENDER_VERSION } from '../packages/shared/board-render/src/generated/partner-render-version';
 import { BOARD_RENDER_VERSION } from '../packages/shared/board-render/src/generated/render-version';
 import {
   BOARD_ART_GEOMETRY_ROOT,
   checkBoardRenderVersion,
+  checkPartnerRenderVersion,
   computeBoardRenderVersion,
+  computePartnerRenderVersion,
+  GENERATED_PARTNER_VERSION_FILE,
   GENERATED_VERSION_FILE,
   OPAQUE_RENDER_INPUTS,
+  PARTNER_BADGE_ROOT,
+  PARTNER_RENDER_INPUTS,
+  partnerRenderVersionModuleSource,
   renderVersionModuleSource,
 } from './generate-board-render-version';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
+const scratchRoots: string[] = [];
+afterAll(() => {
+  for (const scratchRoot of scratchRoots) rmSync(scratchRoot, { recursive: true, force: true });
+});
+
 /**
- * A throwaway tree carrying the real opaque inputs and one stand-in traced-art
- * shard. It has no board photos, so its version legitimately differs from the
+ * A throwaway tree carrying the real opaque inputs, the partner inputs and
+ * badges, and one stand-in traced-art shard. It has no board photos, so its version legitimately differs from the
  * repo's — these tests are about which inputs reach the digest, not the value.
  */
 function scratchTree({ geometryShard }: { geometryShard: string | null }): string {
   const scratchRoot = mkdtempSync(path.join(tmpdir(), 'board-render-version-'));
-  for (const relativePath of OPAQUE_RENDER_INPUTS) {
+  scratchRoots.push(scratchRoot);
+  for (const relativePath of [...OPAQUE_RENDER_INPUTS, ...PARTNER_RENDER_INPUTS]) {
     const target = path.join(scratchRoot, relativePath);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, readFileSync(path.join(REPO_ROOT, relativePath)));
   }
+  cpSync(path.join(REPO_ROOT, PARTNER_BADGE_ROOT), path.join(scratchRoot, PARTNER_BADGE_ROOT), { recursive: true });
   if (geometryShard !== null) {
     const shardTarget = path.join(scratchRoot, BOARD_ART_GEOMETRY_ROOT, 'kilter', '1-10.cjs');
     mkdirSync(path.dirname(shardTarget), { recursive: true });
@@ -33,6 +47,17 @@ function scratchTree({ geometryShard }: { geometryShard: string | null }): strin
   }
   return scratchRoot;
 }
+
+/** Append bytes to one file of a scratch tree, the smallest edit that changes its hash. */
+function touch(scratchRoot: string, relativePath: string): void {
+  const target = path.join(scratchRoot, relativePath);
+  writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from('\nchanged-render-input')]));
+}
+
+/** The committed badge files, repo-relative. */
+const PARTNER_BADGE_FILES = readdirSync(path.join(REPO_ROOT, PARTNER_BADGE_ROOT))
+  .sort()
+  .map((fileName) => `${PARTNER_BADGE_ROOT}/${fileName}`);
 
 describe('computeBoardRenderVersion', () => {
   it('is stable across two runs over the same tree', () => {
@@ -179,6 +204,79 @@ describe('checkBoardRenderVersion', () => {
     // The scratch tree has no board photos, so its version legitimately differs
     // from the repo's — what matters is that the check compares the committed
     // text against the recomputed one instead of agreeing with itself.
+    expect(drift?.committedSource).toContain('000000000000');
+    expect(drift?.expectedSource).not.toBe(drift?.committedSource);
+  });
+});
+
+describe('PARTNER_RENDER_VERSION', () => {
+  it('matches the committed constant', () => {
+    expect(PARTNER_RENDER_VERSION).toBe(computePartnerRenderVersion(REPO_ROOT));
+  });
+
+  it('reproduces the committed file byte-for-byte, with no imports', () => {
+    const committed = readFileSync(path.join(REPO_ROOT, GENERATED_PARTNER_VERSION_FILE), 'utf8');
+    expect(partnerRenderVersionModuleSource(PARTNER_RENDER_VERSION)).toBe(committed);
+    expect(committed).not.toMatch(/^\s*import\s/m);
+  });
+
+  it('reports no drift for the committed tree', () => {
+    expect(checkPartnerRenderVersion(REPO_ROOT).drift).toBeNull();
+  });
+
+  it('hashes the four committed badges', () => {
+    expect(PARTNER_BADGE_FILES.map((filePath) => path.basename(filePath))).toEqual([
+      'full-dark.png',
+      'full-light.png',
+      'thumbnail-dark.png',
+      'thumbnail-light.png',
+    ]);
+  });
+
+  it('keeps the partner inputs out of BOARD_RENDER_VERSION', () => {
+    // A badge edit must never turn over every public board image URL.
+    for (const partnerInput of [...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES]) {
+      expect(OPAQUE_RENDER_INPUTS).not.toContain(partnerInput);
+    }
+    expect(PARTNER_BADGE_ROOT.startsWith(BOARD_ART_GEOMETRY_ROOT)).toBe(false);
+  });
+
+  it.each([...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES])(
+    'moves when %s changes, and BOARD_RENDER_VERSION does not',
+    (relativePath) => {
+      const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+      const boardBefore = computeBoardRenderVersion(scratchRoot);
+      const partnerBefore = computePartnerRenderVersion(scratchRoot, boardBefore);
+      touch(scratchRoot, relativePath);
+      const boardAfter = computeBoardRenderVersion(scratchRoot);
+      expect(boardAfter).toBe(boardBefore);
+      expect(computePartnerRenderVersion(scratchRoot, boardAfter)).not.toBe(partnerBefore);
+    },
+  );
+
+  it('moves with BOARD_RENDER_VERSION', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const boardBefore = computeBoardRenderVersion(scratchRoot);
+    const partnerBefore = computePartnerRenderVersion(scratchRoot, boardBefore);
+    touch(scratchRoot, 'packages/shared/board-render/src/pipeline.ts');
+    const boardAfter = computeBoardRenderVersion(scratchRoot);
+    expect(boardAfter).not.toBe(boardBefore);
+    expect(computePartnerRenderVersion(scratchRoot, boardAfter)).not.toBe(partnerBefore);
+  });
+
+  it('names the badge directory when the badges are gone', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    rmSync(path.join(scratchRoot, PARTNER_BADGE_ROOT), { recursive: true });
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_ROOT);
+  });
+
+  it('reports drift when the committed constant is stale', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const generatedTarget = path.join(scratchRoot, GENERATED_PARTNER_VERSION_FILE);
+    mkdirSync(path.dirname(generatedTarget), { recursive: true });
+    writeFileSync(generatedTarget, partnerRenderVersionModuleSource('000000000000'));
+
+    const { drift } = checkPartnerRenderVersion(scratchRoot);
     expect(drift?.committedSource).toContain('000000000000');
     expect(drift?.expectedSource).not.toBe(drift?.committedSource);
   });

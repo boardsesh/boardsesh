@@ -181,6 +181,7 @@
     "__tests__/pr-test-plan-workflow.test.ts",
     "__tests__/pr-labels.test.ts",
     "generate-board-art-geometry.ts",
+    "generate-partner-badges.ts",
     "outline-overrides-merge.ts",
     "outline-overrides-merge.test.ts",
     "canonical-outlines.ts",
