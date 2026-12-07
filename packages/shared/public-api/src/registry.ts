@@ -21,6 +21,7 @@ import {
   WORKOUTS_PER_CONNECTION_SLOT_PER_DAY,
 } from './workout-limits';
 import {
+  API_ORIGIN,
   ApiErrorResponseSchema,
   BoardTypeSchema,
   CLIMB_IMAGE_MAX_TICKS,
@@ -44,7 +45,7 @@ import {
   SessionParamsSchema,
 } from './schemas';
 
-export const API_ORIGIN = 'https://api.boardsesh.com';
+export { API_ORIGIN };
 const OAUTH_BASE_URL = `${API_ORIGIN}/api/auth/oauth2`;
 
 /** The name of the OAuth security scheme, as the routes refer to it. */

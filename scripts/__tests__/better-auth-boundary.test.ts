@@ -119,6 +119,10 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   ],
   'packages/backend/src/graphql/resolvers/sessions/session-workouts.ts': ['type ../../../auth/partner/tables'],
   'packages/backend/src/handlers/public-api/workouts.ts': ['type ../../auth/partner/bearer'],
+  // Climb images: the image token takes the keyring's secret type, and the image
+  // routes take the mode type the router hands them. Neither loads anything.
+  'packages/backend/src/handlers/public-api/image-token.ts': ['type ../../auth/partner/configuration'],
+  'packages/backend/src/handlers/public-api/images.ts': ['type ../../auth/partner/mode'],
   // Workout retention never scrubs while the partner API is held or off.
   'packages/backend/src/services/app-workout-maintenance.ts': ['../auth/partner/mode', 'type ../auth/partner/tables'],
   'packages/backend/src/services/public-api/workout-lifecycle.ts': [

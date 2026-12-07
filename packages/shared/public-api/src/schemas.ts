@@ -14,6 +14,9 @@ import { WorkoutBlockSchema } from './workout-blocks';
 
 extendZodWithOpenApi(z);
 
+/** The host every /v1 route and image URL is served from. */
+export const API_ORIGIN = 'https://api.boardsesh.com';
+
 /**
  * A string whose set of values can grow on v1. A response is validated against
  * today's values, so adding one is a reviewed change to this file. The published
@@ -482,7 +485,7 @@ export const CLIMB_IMAGE_UNAVAILABLE_REASONS = ['not_found', 'not_renderable'] a
 const CLIMB_IMAGE_TOKEN_EXAMPLE = 'i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ';
 const CLIMB_IMAGE_EXAMPLE = {
   tickId: TICK_EXAMPLE.id,
-  url: `https://api.boardsesh.com/v1/images/${CLIMB_IMAGE_TOKEN_EXAMPLE}.webp`,
+  url: `${API_ORIGIN}/v1/images/${CLIMB_IMAGE_TOKEN_EXAMPLE}.webp`,
   width: 200,
   height: 243,
   contentType: 'image/webp',
