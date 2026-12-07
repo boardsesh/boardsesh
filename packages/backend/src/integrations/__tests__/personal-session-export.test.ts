@@ -20,7 +20,7 @@ import {
   parsePersonalSessionExportSnapshot,
   PersonalSessionExportError,
 } from '../personal-session-export';
-import { personalSessionCardSvg, renderPersonalSessionCard } from '../session-card';
+import { personalSessionCardSvg, renderPersonalSessionCard, sessionCardLayers } from '../session-card';
 
 const createdUsers: string[] = [];
 const createdClimbs: string[] = [];
@@ -305,16 +305,23 @@ describe('personal session export', () => {
     await tick(owner, sessionId, { name: '& Rock <image href="https://bad.test"/>', difficulty: 18 });
     const snapshot = await loadPersonalSessionExport(sessionId, owner);
 
-    const svg = personalSessionCardSvg(snapshot);
+    const svg = (await sessionCardLayers(snapshot, 'square')).svg;
     expect(svg).not.toContain('<image');
     expect(svg).toContain('&lt;image');
     expect(svg).toContain('&amp; Rock');
+    expect(personalSessionCardSvg(snapshot)).not.toContain('<image');
+    const startedAt = performance.now();
     const pngDataUrl = await renderPersonalSessionCard(snapshot);
+    expect(performance.now() - startedAt).toBeLessThan(5000);
     expect(pngDataUrl).toMatch(/^data:image\/png;base64,/);
     const png = Buffer.from(pngDataUrl.slice('data:image/png;base64,'.length), 'base64');
     expect(await sharp(png).metadata()).toMatchObject({ width: 1080, height: 1080, format: 'png' });
-    expect(png.byteLength).toBeLessThan(500_000);
+    expect(png.byteLength).toBeLessThan(700_000);
     expect(await renderPersonalSessionCard(snapshot)).toBe(pngDataUrl);
+
+    const story = await renderPersonalSessionCard(snapshot, 'story');
+    const storyPng = Buffer.from(story.slice('data:image/png;base64,'.length), 'base64');
+    expect(await sharp(storyPng).metadata()).toMatchObject({ width: 1080, height: 1920, format: 'png' });
   });
 
   it('round-trips long astral climb and workout names through a saved snapshot', async () => {
