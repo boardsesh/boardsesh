@@ -1,0 +1,122 @@
+---
+title: "Associe les prises à tes LED"
+description: "Décode la chaîne frames d'un bloc, lis les codes de rôle des prises de chaque board, gère les blocs en miroir et trouve la position de chaque prise sur un Spraywall ou une board Kilter, Tension ou MoonBoard."
+---
+
+Chaque bloc du flux en direct d'une board nomme ses prises dans une seule chaîne `frames`. Cette page montre comment la transformer en prises allumées sur ton projecteur ou ta rampe de LED. Pour obtenir le flux lui-même, commence par [Allume des blocs sur ton propre matériel](/fr/help/wall-devices).
+
+## Lis les prises [#frames]
+
+Une chaîne `frames` est une liste de jetons `p<holdId>r<roleCode>` sans séparateur, par exemple `p1083r1p1121r2p1200r3p1370r4`.
+
+- `holdId` est l'identifiant de prise de la board. Sur un Spraywall, c'est l'`id` dans `sprayWallRenderData.holds`.
+- `roleCode` dit à quoi sert la prise, et dépend de la board. Le `boardType` retourné par `controllerBoards` te dit quelle ligne utiliser.
+
+### Codes de rôle [#roles]
+
+| Board | Départ | Main | Arrivée | Pied |
+| --- | --- | --- | --- | --- |
+| Spraywall | 1 | 2 | 3 | 4 |
+| Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
+| Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43, et 36 à 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
+| MoonBoard | 42 | 43 | 44 | aucun |
+
+Les codes Kilter 36 à 41 sont des prises de main de couleur seule, sans départ ni arrivée.
+
+### Blocs à plusieurs frames [#several-frames]
+
+Environ 1 bloc du catalogue sur 1 000 a plusieurs frames, séparées par des virgules. Une frame après la première qui commence par `"` modifie la frame précédente, où `x<holdId>` éteint une prise. Une frame après la première sans le `"` redonne tout l'ensemble des prises allumées.
+
+Pour une image fixe, allume chaque prise qu'allume une frame quelconque, le rôle de la dernière frame l'emportant. Les apps Boardsesh et son contrôleur ESP32 font de même.
+
+### Blocs en miroir [#mirrored]
+
+Le miroir échange chaque prise contre sa partenaire de l'autre côté de la board. Parmi les boards de cette page, seule Tension le fait, sur tous les layouts sauf le layout 11. Kilter, MoonBoard et les Spraywalls n'ont jamais de miroir : ignore donc `mirrored` pour elles.
+
+Sur une board Tension, quand `mirrored` vaut `true`, remplace chaque `holdId` par sa partenaire miroir avant de chercher les positions. La chaîne `frames` elle-même est toujours le bloc non miroir.
+
+## Trouve chaque prise sur le mur [#coordinates]
+
+### Spraywalls [#spray-coordinates]
+
+Lance ceci sur le socket de l'appareil, avec sa clé, en utilisant l'`uuid` du mur retourné par `controllerBoards`.
+
+```graphql title="Les prises d'un Spraywall"
+query Holds($uuid: ID!) {
+  sprayWallRenderData(uuid: $uuid) {
+    versionNumber
+    boardWidth
+    boardHeight
+    homography
+    holds { id cx cy r outline }
+    photo { url width height expiresAt }
+  }
+}
+```
+
+- Omets `version` pour obtenir les prises publiées. Une clé ne voit jamais les versions brouillon. Un mur sans rien de publié (le propriétaire est encore en train de marquer les prises) retourne `null`, tout comme un mur supprimé.
+- Un mur masqué par un modérateur reste lisible par la clé de son propriétaire, comme pour le propriétaire.
+- `cx`, `cy` et `r` sont dans le repère canonique du mur : un rectangle de `boardWidth` × `boardHeight` pixels, fixé à partir de la première photo du mur. Il n'y a aucune unité réelle.
+- `outline`, quand il est présent, est la forme de la prise : un anneau fermé `[x0, y0, x1, y1, ...]` en unités du rayon propre de la prise, relatif à son centre. Null veut dire un cercle.
+- `homography` est une matrice 3×3 en ordre ligne par ligne (neuf nombres) qui va des pixels de la photo au repère canonique. Il te la faut pour dessiner par-dessus `photo` : projette les points canoniques par son inverse.
+- `photo.url` est un lien signé qui expire à `photo.expiresAt`. Ne le stocke jamais.
+
+Pour projeter sur le mur, calibre une homographie du repère canonique vers l'espace de ton projecteur :
+
+- Si le propriétaire a épinglé les quatre coins du mur en l'ajoutant, les coins du repère sont ceux du mur. Associe-les aux coins du mur tels que ton projecteur les voit.
+- Si `homography` est null ou l'identité (`1, 0, 0, 0, 1, 0, 0, 0, 1`), aucun coin n'a été épinglé et le repère est toute la photo. Calibre sur des points que tu retrouves à la fois sur le mur et sur la photo.
+
+Mets les prises en cache par `uuid` de mur et `versionNumber`. Quand le propriétaire modifie les prises, une nouvelle version est publiée. Les identifiants de prises d'un bloc restent valides d'une version à l'autre, mais une prise retirée n'est plus dans `holds` : saute donc les identifiants introuvables. Quand un bloc nomme une prise que tu n'as pas, relis `sprayWallRenderData`.
+
+### Kilter, Tension et MoonBoard [#board-coordinates]
+
+Ces boards ont un petit fichier de géométrie binaire. Aucune clé n'est nécessaire.
+
+```txt title="Positions des prises d'un Kilter Homewall 10x12"
+https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8&size_id=25&set_ids=26,27,28,29&kind=geometry
+```
+
+| Paramètre | Valeur |
+| --- | --- |
+| `board_name` | `kilter`, `tension` ou `moonboard` |
+| `layout_id`, `size_id` | `layoutId` et `sizeId` de `controllerBoards` |
+| `set_ids` | `setIds` de `controllerBoards`, séparés par des virgules, 16 au plus |
+| `kind` | `geometry` pour le fichier ci-dessous, ou `image` pour l'image de la board correspondante en JPEG |
+| `v` | Facultatif. Le SHA-256 du fichier en hexadécimal minuscule, pris dans son `ETag` sans les guillemets. |
+
+L'`ETag` de la réponse contient le SHA-256 du fichier. Ajoute `&v=<ce hash>` et la réponse peut être mise en cache pour toujours. Si le fichier a changé depuis, le serveur répond `409`. Sans `v`, elle peut être mise en cache une heure, et `If-None-Match` obtient un `304`.
+
+Le fichier est en little-endian, format `BSGM` version 1 :
+
+| Décalage | Taille | Champ |
+| --- | --- | --- |
+| 0 | 4 | ASCII `BSGM` |
+| 4 | 2 | Version du format, `1` |
+| 6 | 2 | `count`, le nombre de positions |
+| 8 | 2 | Largeur de l'image en pixels |
+| 10 | 2 | Hauteur de l'image en pixels |
+| 12 + 8 × i | 2 | Position de la LED |
+| 12 + 8 × i + 2 | 2 | x, pixels depuis la gauche |
+| 12 + 8 × i + 4 | 2 | y, pixels depuis le haut |
+| 12 + 8 × i + 6 | 2 | Rayon en pixels |
+
+Les entrées sont triées par position de LED. Deux limites comptent pour un projecteur :
+
+- L'espace en pixels est petit : le grand côté fait 330 px au plus. Suffisant pour viser sur un mur, grossier pour placer un point avec précision.
+- Les entrées sont indexées par position de LED, l'ordre des LED sur le ruban de la board, pas par l'identifiant de prise de `frames`.
+
+Mets la géométrie en cache par nom de board, layout, taille et sets de prises. Les autres types de board que `controllerBoards` peut lister n'ont pas de téléchargement de positions de prises.
+
+### Des identifiants de prises aux positions de LED [#led-positions]
+
+Le fichier de géométrie n'a pas d'identifiants de prises : il te faut donc une table qui associe chaque `holdId` de `frames` à sa position de LED. Prends-la dans le code source de Boardsesh, ouvert sous licence Apache 2.0 sur [github.com/boardsesh/boardsesh](https://github.com/boardsesh/boardsesh) :
+
+- `getLedPlacements` associe les identifiants de prises Kilter et Tension aux positions de LED.
+- `getMoonboardSerialPosition` fait de même pour la MoonBoard.
+- `getBoardDetails` donne la position de chaque prise Kilter et Tension sur l'image pleine taille de la board, indexée par identifiant de prise, avec sa partenaire miroir. C'est une résolution plus fine que le fichier de géométrie.
+
+## Et ensuite [#next]
+
+- [Allume des blocs sur ton propre matériel](/fr/help/wall-devices)
+- [Configure ton Spraywall](/fr/help/spray-walls)
+- [Plans de construction pour un mur à la maison](/fr/help/build-plans)

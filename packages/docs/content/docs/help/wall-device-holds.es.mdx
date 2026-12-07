@@ -1,0 +1,122 @@
+---
+title: "Asigna las presas a tus LED"
+description: "Decodifica la cadena frames de un bloque, lee los códigos de rol de presa de cada plafón, gestiona bloques en espejo y encuentra la posición de cada presa en un Spraywall o en un plafón Kilter, Tension o MoonBoard."
+---
+
+Cada bloque del feed en vivo de un plafón nombra sus presas en una sola cadena `frames`. Esta página te enseña a convertir esa cadena en presas encendidas en tu proyector o tus LED. Para conseguir el feed en sí, empieza por [Enciende bloques con tu propio hardware](/es/help/wall-devices).
+
+## Lee las presas [#frames]
+
+Una cadena `frames` es una lista de tokens `p<holdId>r<roleCode>` sin separador, por ejemplo `p1083r1p1121r2p1200r3p1370r4`.
+
+- `holdId` es el id de presa del plafón. En un Spraywall es el `id` de `sprayWallRenderData.holds`.
+- `roleCode` dice para qué sirve la presa, y depende del plafón. El `boardType` de `controllerBoards` te dice qué fila usar.
+
+### Códigos de rol [#roles]
+
+| Plafón | Inicio | Mano | Final | Pie |
+| --- | --- | --- | --- | --- |
+| Spraywall | 1 | 2 | 3 | 4 |
+| Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
+| Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43, y de 36 a 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
+| MoonBoard | 42 | 43 | 44 | ninguno |
+
+Los códigos 36 a 41 de Kilter son presas de mano solo de color, sin inicio ni final.
+
+### Bloques con varios frames [#several-frames]
+
+Más o menos 1 de cada 1000 bloques del catálogo tiene varios frames, separados por comas. Un frame posterior al primero que empieza por `"` modifica el frame anterior, donde `x<holdId>` apaga una presa. Un frame posterior al primero sin `"` repite el conjunto completo de presas encendidas.
+
+Para una imagen fija, enciende toda presa que encienda cualquier frame, y que gane el rol del último frame. Las apps de Boardsesh y su controlador ESP32 hacen lo mismo.
+
+### Bloques en espejo [#mirrored]
+
+El espejo cambia cada presa por su pareja al otro lado del plafón. De los plafones de esta página, solo Tension hace espejo, en todos los layouts salvo el 11. Kilter, MoonBoard y los Spraywalls nunca lo hacen, así que ahí ignora `mirrored`.
+
+En un plafón Tension, cuando `mirrored` es `true`, sustituye cada `holdId` por su pareja en espejo antes de buscar posiciones. La cadena `frames` en sí es siempre el bloque sin espejo.
+
+## Encuentra cada presa en el muro [#coordinates]
+
+### Spraywalls [#spray-coordinates]
+
+Ejecuta esto en el socket del dispositivo, con su clave, usando el `uuid` del muro de `controllerBoards`.
+
+```graphql title="Las presas de un Spraywall"
+query Holds($uuid: ID!) {
+  sprayWallRenderData(uuid: $uuid) {
+    versionNumber
+    boardWidth
+    boardHeight
+    homography
+    holds { id cx cy r outline }
+    photo { url width height expiresAt }
+  }
+}
+```
+
+- Omite `version` para obtener las presas publicadas. Una clave nunca ve versiones en borrador. Un muro sin nada publicado todavía (el dueño sigue marcando presas) devuelve `null`, y también un muro eliminado.
+- Un muro que un moderador ha ocultado sigue siendo legible con la clave de su dueño, igual que para el dueño.
+- `cx`, `cy` y `r` están en el marco canónico del muro: un rectángulo de `boardWidth` × `boardHeight` píxeles, fijado a partir de la primera foto del muro. No hay unidades del mundo real.
+- `outline`, cuando existe, es la forma de la presa: un anillo cerrado `[x0, y0, x1, y1, ...]` en unidades del radio de la propia presa, relativo a su centro. Null significa un círculo.
+- `homography` es una matriz 3×3 por filas (nueve números) de los píxeles de la foto al marco canónico. La necesitas para dibujar encima de `photo`: pasa los puntos canónicos por su inversa.
+- `photo.url` es un enlace firmado que caduca en `photo.expiresAt`. No lo guardes nunca.
+
+Para proyectar sobre el muro, calibra una homografía del marco canónico al espacio de tu proyector:
+
+- Si el dueño fijó las cuatro esquinas del muro al añadirlo, las esquinas del marco son las esquinas del muro. Asígnalas a las esquinas del muro como las ve tu proyector.
+- Si `homography` es null o la identidad (`1, 0, 0, 0, 1, 0, 0, 0, 1`), no se fijaron esquinas y el marco es la foto entera. Calibra con puntos que puedas encontrar tanto en el muro como en la foto.
+
+Guarda las presas en caché por `uuid` del muro y `versionNumber`. Cuando el dueño edita presas, se publica una versión nueva. Los ids de presa de un bloque siguen valiendo entre versiones, pero una presa eliminada ya no está en `holds`, así que salta los ids que no encuentres. Si un bloque nombra una presa que no tienes, vuelve a consultar `sprayWallRenderData`.
+
+### Kilter, Tension y MoonBoard [#board-coordinates]
+
+Estos plafones tienen un pequeño archivo de geometría binario. No hace falta clave.
+
+```txt title="Posiciones de las presas de un Kilter Homewall 10x12"
+https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8&size_id=25&set_ids=26,27,28,29&kind=geometry
+```
+
+| Parámetro | Valor |
+| --- | --- |
+| `board_name` | `kilter`, `tension` o `moonboard` |
+| `layout_id`, `size_id` | `layoutId` y `sizeId` de `controllerBoards` |
+| `set_ids` | `setIds` de `controllerBoards`, separados por comas, 16 como máximo |
+| `kind` | `geometry` para el archivo de abajo, o `image` para la imagen del plafón en JPEG |
+| `v` | Opcional. El SHA-256 del archivo en hexadecimal minúsculas, del `ETag` sin las comillas. |
+
+El `ETag` de la respuesta contiene el SHA-256 del archivo. Añade `&v=<ese hash>` y la respuesta se puede guardar en caché para siempre. Si el archivo ha cambiado desde entonces, el servidor responde `409`. Sin `v` se puede guardar una hora, y `If-None-Match` recibe un `304`.
+
+El archivo es little-endian, formato `BSGM` versión 1:
+
+| Offset | Tamaño | Campo |
+| --- | --- | --- |
+| 0 | 4 | ASCII `BSGM` |
+| 4 | 2 | Versión del formato, `1` |
+| 6 | 2 | `count`, el número de posiciones |
+| 8 | 2 | Ancho de la imagen en píxeles |
+| 10 | 2 | Alto de la imagen en píxeles |
+| 12 + 8 × i | 2 | Posición del LED |
+| 12 + 8 × i + 2 | 2 | x, píxeles desde la izquierda |
+| 12 + 8 × i + 4 | 2 | y, píxeles desde arriba |
+| 12 + 8 × i + 6 | 2 | Radio en píxeles |
+
+Las entradas van ordenadas por posición de LED. Dos límites importan para un proyector:
+
+- El espacio de píxeles es pequeño: el lado largo mide como mucho 330 px. Basta para apuntar a un muro, pero es tosco para colocar un punto con precisión.
+- Las entradas se indexan por posición de LED, el orden de los LED en la tira del plafón, no por el id de presa de `frames`.
+
+Guarda la geometría en caché por nombre de plafón, layout, tamaño y sets de presas. Otros tipos de plafón que `controllerBoards` pueda listar no tienen descarga de posiciones de presas.
+
+### De ids de presa a posiciones de LED [#led-positions]
+
+El archivo de geometría no tiene ids de presa, así que necesitas un mapa de cada `holdId` de `frames` a su posición de LED. Sácalo del código fuente de Boardsesh, que es abierto con licencia Apache 2.0 en [github.com/boardsesh/boardsesh](https://github.com/boardsesh/boardsesh):
+
+- `getLedPlacements` asigna los ids de presa de Kilter y Tension a posiciones de LED.
+- `getMoonboardSerialPosition` hace lo mismo para MoonBoard.
+- `getBoardDetails` da la posición de cada presa de Kilter y Tension en la imagen del plafón a tamaño completo, indexada por id de presa, con su pareja en espejo. Tiene más resolución que el archivo de geometría.
+
+## Sigue [#next]
+
+- [Enciende bloques con tu propio hardware](/es/help/wall-devices)
+- [Monta tu Spraywall](/es/help/spray-walls)
+- [Planos de construcción para un muro de casa](/es/help/build-plans)

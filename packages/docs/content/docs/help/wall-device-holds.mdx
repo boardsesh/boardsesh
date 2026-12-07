@@ -1,0 +1,122 @@
+---
+title: "Map holds to your LEDs"
+description: "Decode a climb's frames string, read each board's hold role codes, handle mirrored climbs and find every hold's position on a spray wall or a Kilter, Tension or MoonBoard board."
+---
+
+Each climb on a board's live feed names its holds in one `frames` string. This page shows how to turn that string into lit holds on your projector or LED rig. To get the feed itself, start with [Light climbs on your own hardware](/en/help/wall-devices).
+
+## Read the holds [#frames]
+
+A `frames` string is a list of `p<holdId>r<roleCode>` tokens with no separator, for example `p1083r1p1121r2p1200r3p1370r4`.
+
+- `holdId` is the board's hold id. On a spray wall it is the `id` in `sprayWallRenderData.holds`.
+- `roleCode` says what the hold is for, and depends on the board. The `boardType` from `controllerBoards` tells you which row to use.
+
+### Role codes [#roles]
+
+| Board | Start | Hand | Finish | Foot |
+| --- | --- | --- | --- | --- |
+| Spray wall | 1 | 2 | 3 | 4 |
+| Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
+| Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43, and 36 to 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
+| MoonBoard | 42 | 43 | 44 | none |
+
+Kilter codes 36 to 41 are colour-only hand holds with no start or finish.
+
+### Climbs with several frames [#several-frames]
+
+About 1 in 1,000 catalogue climbs has several frames, separated by commas. A frame after the first that starts with `"` changes the frame before it, where `x<holdId>` turns a hold off. A frame after the first without the `"` restates the whole set of lit holds.
+
+For a still picture, light every hold that any frame lights, with the last frame's role winning. The Boardsesh apps and its ESP32 controller do the same.
+
+### Mirrored climbs [#mirrored]
+
+Mirroring swaps each hold for its partner on the other side of the board. Of the boards on this page, only Tension mirrors, on every layout except layout 11. Kilter, MoonBoard and spray walls never mirror, so ignore `mirrored` there.
+
+On a Tension board, when `mirrored` is `true`, replace every `holdId` with its mirror partner before you look up positions. The `frames` string itself is always the unmirrored climb.
+
+## Find each hold on the wall [#coordinates]
+
+### Spray walls [#spray-coordinates]
+
+Run this on the device's socket, with its key, using the wall's `uuid` from `controllerBoards`.
+
+```graphql title="A spray wall's holds"
+query Holds($uuid: ID!) {
+  sprayWallRenderData(uuid: $uuid) {
+    versionNumber
+    boardWidth
+    boardHeight
+    homography
+    holds { id cx cy r outline }
+    photo { url width height expiresAt }
+  }
+}
+```
+
+- Leave out `version` to get the published holds. A key never sees draft versions. A wall with nothing published yet (the owner is still marking holds) returns `null`, and so does a deleted wall.
+- A wall a moderator has hidden stays readable by its owner's key, as it does for the owner.
+- `cx`, `cy` and `r` are in the wall's canonical frame: a `boardWidth` × `boardHeight` rectangle in pixels, set from the first photo of the wall. There are no real-world units.
+- `outline`, when present, is the hold's shape: a closed ring `[x0, y0, x1, y1, ...]` in units of the hold's own radius, relative to its centre. Null means a circle.
+- `homography` is a row-major 3×3 matrix (nine numbers) from the photo's pixels to the canonical frame. You need it to draw on top of `photo`: map canonical points through its inverse.
+- `photo.url` is a signed link that expires at `photo.expiresAt`. Never store it.
+
+To project onto the wall, calibrate one homography from the canonical frame to your projector's space:
+
+- If the owner pinned the wall's four corners when adding it, the frame's corners are the wall's corners. Map them to the wall's corners as your projector sees them.
+- If `homography` is null or the identity (`1, 0, 0, 0, 1, 0, 0, 0, 1`), no corners were pinned and the frame is the whole photo. Calibrate against points you can find both on the wall and in the photo.
+
+Cache the holds per wall `uuid` and `versionNumber`. When the owner edits holds, a new version is published. Hold ids in a climb stay valid across versions, but a removed hold is no longer in `holds`, so skip ids you can't find. When a climb names a hold you don't have, fetch `sprayWallRenderData` again.
+
+### Kilter, Tension and MoonBoard [#board-coordinates]
+
+These boards have a small binary geometry file. No key is needed.
+
+```txt title="Hold positions for a 10x12 Kilter Homewall"
+https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8&size_id=25&set_ids=26,27,28,29&kind=geometry
+```
+
+| Parameter | Value |
+| --- | --- |
+| `board_name` | `kilter`, `tension` or `moonboard` |
+| `layout_id`, `size_id` | `layoutId` and `sizeId` from `controllerBoards` |
+| `set_ids` | `setIds` from `controllerBoards`, comma-separated, at most 16 |
+| `kind` | `geometry` for the file below, or `image` for the matching board picture as a JPEG |
+| `v` | Optional. The file's SHA-256 in lowercase hex, from its `ETag` without the quotes. |
+
+The response's `ETag` holds the file's SHA-256. Add `&v=<that hash>` and the response can be cached forever. If the file has changed since, the server answers `409`. Without `v` it can be cached for an hour, and `If-None-Match` gets a `304`.
+
+The file is little-endian, format `BSGM` version 1:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | ASCII `BSGM` |
+| 4 | 2 | Format version, `1` |
+| 6 | 2 | `count`, the number of positions |
+| 8 | 2 | Image width in pixels |
+| 10 | 2 | Image height in pixels |
+| 12 + 8 × i | 2 | LED position |
+| 12 + 8 × i + 2 | 2 | x, pixels from the left |
+| 12 + 8 × i + 4 | 2 | y, pixels from the top |
+| 12 + 8 × i + 6 | 2 | Radius in pixels |
+
+Entries are sorted by LED position. Two limits matter for a projector:
+
+- The pixel space is small: the long side is at most 330 px. Fine for a target on a wall, coarse for precise spot placement.
+- Entries are keyed by LED position, the order of the LEDs on the board's strip, not by the hold id in `frames`.
+
+Cache geometry per board name, layout, size and hold sets. Other board types that `controllerBoards` may list have no hold-position download.
+
+### Hold ids to LED positions [#led-positions]
+
+The geometry file has no hold ids, so you need a map from each `holdId` in `frames` to its LED position. Take it from the Boardsesh source code, which is open under the Apache 2.0 licence at [github.com/boardsesh/boardsesh](https://github.com/boardsesh/boardsesh):
+
+- `getLedPlacements` maps Kilter and Tension hold ids to LED positions.
+- `getMoonboardSerialPosition` does the same for MoonBoard.
+- `getBoardDetails` gives each Kilter and Tension hold's position on the full-size board picture, keyed by hold id, with its mirror partner. That is higher resolution than the geometry file.
+
+## Keep going [#next]
+
+- [Light climbs on your own hardware](/en/help/wall-devices)
+- [Set up your spray wall](/en/help/spray-walls)
+- [Build plans for a home wall](/en/help/build-plans)

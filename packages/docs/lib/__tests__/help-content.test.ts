@@ -17,6 +17,9 @@ const PAGE_SLUGS = [
   'help/add-a-board',
   'help/claim-your-gym',
   'help/gym-boards',
+  'help/build-plans',
+  'help/wall-devices',
+  'help/wall-device-holds',
   'faq',
 ] as const;
 

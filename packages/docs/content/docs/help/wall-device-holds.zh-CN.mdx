@@ -1,0 +1,122 @@
+---
+title: "把岩点对应到你的 LED"
+description: "解码线路的 frames 字符串，读取每种训练板的岩点角色代码，处理镜像线路，并找到喷点墙或 Kilter、Tension、MoonBoard 训练板上每个岩点的位置。"
+---
+
+训练板实时数据流中的每条线路，都用一个 `frames` 字符串写明它的岩点。本页介绍如何把这个字符串变成投影仪或 LED 灯带上点亮的岩点。要先获取数据流本身，请从[在你自己的硬件上点亮线路](/zh-CN/help/wall-devices)开始。
+
+## 读取岩点 [#frames]
+
+`frames` 字符串由一连串 `p<holdId>r<roleCode>` 标记组成，中间没有分隔符，例如 `p1083r1p1121r2p1200r3p1370r4`。
+
+- `holdId` 是训练板的岩点 ID。喷点墙上，它是 `sprayWallRenderData.holds` 里的 `id`。
+- `roleCode` 表示岩点的用途，因训练板而异。用 `controllerBoards` 返回的 `boardType` 来确定该看哪一行。
+
+### 角色代码 [#roles]
+
+| 训练板 | 起点 | 手点 | 终点 | 脚点 |
+| --- | --- | --- | --- | --- |
+| 喷点墙 | 1 | 2 | 3 | 4 |
+| Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
+| Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43，以及 36 到 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
+| MoonBoard | 42 | 43 | 44 | 无 |
+
+Kilter 的代码 36 到 41 是只有颜色的手点，没有起点或终点含义。
+
+### 有多个 frame 的线路 [#several-frames]
+
+大约每 1,000 条目录线路里有 1 条包含多个 frame，用逗号分隔。第一个之后、以 `"` 开头的 frame 表示对前一个 frame 的修改，其中 `x<holdId>` 表示关闭该岩点。第一个之后、不以 `"` 开头的 frame，则重新给出完整的点亮岩点集合。
+
+如果只需要一张静态图，就点亮任何 frame 点亮过的每个岩点，角色以最后一个 frame 为准。Boardsesh 应用和它的 ESP32 控制器都是这样处理的。
+
+### 镜像线路 [#mirrored]
+
+镜像会把每个岩点换成训练板另一侧与它对称的岩点。本页涉及的训练板中，只有 Tension 会镜像，除布局 11 之外的所有布局都会。Kilter、MoonBoard 和喷点墙从不镜像，因此在它们上面请忽略 `mirrored`。
+
+在 Tension 训练板上，当 `mirrored` 为 `true` 时，查找位置之前，要把每个 `holdId` 替换成它的镜像对应点。`frames` 字符串本身始终是未镜像的线路。
+
+## 找到岩墙上的每个岩点 [#coordinates]
+
+### 喷点墙 [#spray-coordinates]
+
+在设备的 socket 上，用它的密钥，以及 `controllerBoards` 返回的岩墙 `uuid` 运行下面的查询。
+
+```graphql title="喷点墙的岩点"
+query Holds($uuid: ID!) {
+  sprayWallRenderData(uuid: $uuid) {
+    versionNumber
+    boardWidth
+    boardHeight
+    homography
+    holds { id cx cy r outline }
+    photo { url width height expiresAt }
+  }
+}
+```
+
+- 不传 `version` 就得到已发布的岩点。密钥永远看不到草稿版本。还没有发布任何内容的岩墙（所有者仍在标记岩点）会返回 `null`，已删除的岩墙也一样。
+- 被管理员隐藏的岩墙，所有者的密钥仍然可以读取，和所有者本人一样。
+- `cx`、`cy` 和 `r` 使用岩墙的标准坐标系：一个 `boardWidth` × `boardHeight` 像素的矩形，依据这面墙的第一张照片确定。没有真实世界的单位。
+- `outline`（如果有）是岩点的形状：一个封闭的环 `[x0, y0, x1, y1, ...]`，以岩点自身半径为单位，相对于它的中心。为 null 表示圆形。
+- `homography` 是按行排列的 3×3 矩阵（九个数字），把照片像素映射到标准坐标系。要在 `photo` 上叠加绘制，需要用到它：把标准坐标点通过它的逆矩阵映射回去。
+- `photo.url` 是一个带签名的链接，在 `photo.expiresAt` 过期。不要保存它。
+
+要向岩墙投影，请标定一个从标准坐标系到投影仪空间的单应矩阵：
+
+- 如果所有者添加岩墙时标出了墙的四个角，标准坐标系的四角就是岩墙的四角。把它们映射到投影仪看到的岩墙四角。
+- 如果 `homography` 为 null 或单位矩阵（`1, 0, 0, 0, 1, 0, 0, 0, 1`），说明没有标角点，坐标系就是整张照片。请用岩墙上和照片里都能找到的点来标定。
+
+按每面墙的 `uuid` 和 `versionNumber` 缓存岩点。所有者编辑岩点时会发布新版本。线路里的岩点 ID 在各版本间保持有效，但被移除的岩点不再出现在 `holds` 里，所以找不到的 ID 请跳过。当线路用到你没有的岩点时，请重新获取 `sprayWallRenderData`。
+
+### Kilter、Tension 和 MoonBoard [#board-coordinates]
+
+这些训练板有一个很小的二进制几何文件，不需要密钥。
+
+```txt title="10x12 Kilter Homewall 的岩点位置"
+https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8&size_id=25&set_ids=26,27,28,29&kind=geometry
+```
+
+| 参数 | 值 |
+| --- | --- |
+| `board_name` | `kilter`、`tension` 或 `moonboard` |
+| `layout_id`、`size_id` | `controllerBoards` 返回的 `layoutId` 和 `sizeId` |
+| `set_ids` | `controllerBoards` 返回的 `setIds`，以逗号分隔，最多 16 个 |
+| `kind` | `geometry` 表示下面的文件，`image` 表示对应训练板图片（JPEG） |
+| `v` | 可选。文件的 SHA-256（小写十六进制），取自去掉引号的 `ETag`。 |
+
+响应的 `ETag` 就是文件的 SHA-256。加上 `&v=<那个哈希>`，响应就可以永久缓存。如果文件此后发生了变化，服务器会返回 `409`。不带 `v` 时可以缓存一小时，带 `If-None-Match` 会得到 `304`。
+
+文件采用小端序，格式为 `BSGM` 版本 1：
+
+| 偏移量 | 大小 | 字段 |
+| --- | --- | --- |
+| 0 | 4 | ASCII `BSGM` |
+| 4 | 2 | 格式版本，`1` |
+| 6 | 2 | `count`，位置的数量 |
+| 8 | 2 | 图片宽度（像素） |
+| 10 | 2 | 图片高度（像素） |
+| 12 + 8 × i | 2 | LED 位置 |
+| 12 + 8 × i + 2 | 2 | x，距左边的像素数 |
+| 12 + 8 × i + 4 | 2 | y，距顶边的像素数 |
+| 12 + 8 × i + 6 | 2 | 半径（像素） |
+
+条目按 LED 位置排序。对投影仪来说，有两点限制要注意：
+
+- 像素空间很小：长边最多 330 像素。对岩墙上的目标标记够用，但对精确的光点定位偏粗。
+- 条目以 LED 位置为键，也就是训练板灯带上 LED 的顺序，而不是 `frames` 里的岩点 ID。
+
+按训练板名称、布局、尺寸和岩点套装缓存几何文件。`controllerBoards` 可能列出的其他训练板类型，没有岩点位置下载。
+
+### 从岩点 ID 到 LED 位置 [#led-positions]
+
+几何文件里没有岩点 ID，所以你需要一张从 `frames` 里每个 `holdId` 到它 LED 位置的对照表。请从 Boardsesh 源代码里获取，源代码以 Apache 2.0 许可开源，地址是 [github.com/boardsesh/boardsesh](https://github.com/boardsesh/boardsesh)：
+
+- `getLedPlacements` 把 Kilter 和 Tension 的岩点 ID 对应到 LED 位置。
+- `getMoonboardSerialPosition` 对 MoonBoard 做同样的事。
+- `getBoardDetails` 给出 Kilter 和 Tension 每个岩点在完整尺寸训练板图片上的位置，以岩点 ID 为键，并带有它的镜像对应点。它的分辨率比几何文件更高。
+
+## 继续了解 [#next]
+
+- [在你自己的硬件上点亮线路](/zh-CN/help/wall-devices)
+- [设置你的喷点墙](/zh-CN/help/spray-walls)
+- [家用岩墙的建造图纸](/zh-CN/help/build-plans)

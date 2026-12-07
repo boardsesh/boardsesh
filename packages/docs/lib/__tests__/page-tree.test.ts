@@ -65,6 +65,9 @@ const CURRENT_PATHS = [
   'help/add-a-board',
   'help/claim-your-gym',
   'help/gym-boards',
+  'help/build-plans',
+  'help/wall-devices',
+  'help/wall-device-holds',
   'faq',
   'developers',
   'developers/auth',
@@ -141,25 +144,30 @@ describe('docs sidebar tabs', () => {
       '---',
       '[help/(board-owners)]',
       '[help/(gyms)]',
+      '[help/(builders)]',
     ]);
   });
 
-  it.each(DOCS_LANGUAGES)('%s groups owner pages in collapsed, translated folders with flat URLs', (language) => {
-    const help = folder(tree(language).children, 'help');
-    const english = folder(tree('en').children, 'help');
-    const groups: Array<[string, string[]]> = [
-      ['help/(board-owners)', ['help/add-a-board', 'help/spray-walls']],
-      ['help/(gyms)', ['help/claim-your-gym', 'help/gym-boards']],
-    ];
-    for (const [group, pages] of groups) {
-      const node = folder(help.children, group);
-      expect(node.defaultOpen, group).toBe(false);
-      expect(node.index, group).toBeUndefined();
-      expect(pageUrls(node.children).map((url) => localPath(url, language))).toEqual(pages);
-      expect(typeof node.name === 'string' && node.name.length > 0).toBe(true);
-      if (language !== 'en') expect(node.name).not.toBe(folder(english.children, group).name);
-    }
-  });
+  it.each(DOCS_LANGUAGES)(
+    '%s groups owner and builder pages in collapsed, translated folders with flat URLs',
+    (language) => {
+      const help = folder(tree(language).children, 'help');
+      const english = folder(tree('en').children, 'help');
+      const groups: Array<[string, string[]]> = [
+        ['help/(board-owners)', ['help/add-a-board', 'help/spray-walls']],
+        ['help/(gyms)', ['help/claim-your-gym', 'help/gym-boards']],
+        ['help/(builders)', ['help/build-plans', 'help/wall-devices', 'help/wall-device-holds']],
+      ];
+      for (const [group, pages] of groups) {
+        const node = folder(help.children, group);
+        expect(node.defaultOpen, group).toBe(false);
+        expect(node.index, group).toBeUndefined();
+        expect(pageUrls(node.children).map((url) => localPath(url, language))).toEqual(pages);
+        expect(typeof node.name === 'string' && node.name.length > 0).toBe(true);
+        if (language !== 'en') expect(node.name).not.toBe(folder(english.children, group).name);
+      }
+    },
+  );
 
   it.each(DOCS_LANGUAGES)('%s lists the guides, then the API reference, under Developers', (language) => {
     const developers = folder(tree(language).children, 'developers');
