@@ -15,7 +15,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max, ne, not, sql, type SQL } from 'drizzle-orm';
 import { getBoardCapabilities, toBoardName } from '@boardsesh/board-config';
 import { gradeBandToDifficultyIds } from '@boardsesh/board-constants/grade-conversion';
-import { playlistBoardScopeConditions, unavailableQuantumClimbCondition, withSerialPlan } from '@boardsesh/db/queries';
+import { playlistBoardScopeConditions, unavailableCatalogClimbCondition, withSerialPlan } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { fitKey, rankNewBenchmarks, type DifficultyBand, type NewBenchmarkCandidate } from '@boardsesh/new-benchmarks';
 import type { Climb, ConnectionContext } from '@boardsesh/shared-schema';
@@ -234,7 +234,7 @@ async function readFitCandidates(board: ShelfBoard): Promise<NewBenchmarkCandida
         eq(climbs.isListed, true),
         eq(climbs.isDraft, false),
         eq(climbs.isHidden, false),
-        not(unavailableQuantumClimbCondition()),
+        not(unavailableCatalogClimbCondition()),
       ),
     )
     .orderBy(desc(marks.firstMarkedAt), asc(marks.climbUuid), asc(marks.angle))
