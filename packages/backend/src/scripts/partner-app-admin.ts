@@ -8,6 +8,7 @@
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>"
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
+ *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts verify-email --user-id <id> --actor <your user id> --reason "<kept in the audit>" [--email <address the dry run reported>]
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts revoke-user --user-id <id>
  *   vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --client-id <id> --publisher "<shown to climbers>"
  *
@@ -23,6 +24,13 @@
  *              account's id, even after that account was deleted, or the id of
  *              a new account with the banned address; the report lists every
  *              ban row it lifts.
+ * verify-email Marks a developer's current account email as verified for the
+ *              developer console, on your word instead of the emailed link: the
+ *              proof row a confirmed link leaves, plus an audit row. It binds to
+ *              the address the account has now, so a later email change undoes
+ *              it. Sends no email; refused for a banned developer. The dry run
+ *              names the address; --apply needs it back as --email, exactly,
+ *              and is refused if the account's address changed since.
  * revoke-user  Ends every partner connection a climber has, through
  *              public.partner_revoke_user(): generations bumped, connections
  *              revoked, and every token, consent, ancestor, pending code, grant,
@@ -33,9 +41,10 @@
  *              publishers were recorded, or one whose publisher must be
  *              corrected. Works on a suspended app too.
  *
- * suspend, unsuspend, ban and unban are `auth/partner/moderation.ts`, the same
- * functions the admin page (/admin/partner-apps) calls. The page is the primary
- * path and emails the developer; this command line is the fallback and does not.
+ * suspend, unsuspend, ban, unban and verify-email are `auth/partner/moderation.ts`,
+ * the same functions the admin page (/admin/partner-apps) calls. The page is the
+ * primary path and emails the developer; this command line is the fallback and
+ * does not.
  *
  * Connects with DATABASE_URL. partner_revoke_user is SECURITY INVOKER, so the
  * login needs UPDATE on users (it locks the climber's row FOR NO KEY UPDATE) and
@@ -70,6 +79,7 @@ import {
   suspendPartnerApp,
   unbanPartnerDeveloper,
   unsuspendPartnerApp,
+  verifyPartnerDeveloperEmail,
   type PartnerModerationDatabase,
 } from '../auth/partner/moderation';
 import { PartnerRegistrationError, validatePartnerPublisherName } from '../auth/partner/registration-rules';
@@ -86,6 +96,7 @@ export const PARTNER_ADMIN_USAGE = `Usage:
   partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<text for the audit>" [--apply]
   partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<text the developer sees on each app>" [--apply]
   partner-app-admin.ts unban --user-id <banned id, deleted or not, or a new account with its address> --actor <your user id> --reason "<text for the audit>" [--apply]
+  partner-app-admin.ts verify-email --user-id <developer id> --actor <your user id> --reason "<text for the audit>" [--email <address the dry run reported> --apply]
   partner-app-admin.ts revoke-user --user-id <id> [--apply]
   partner-app-admin.ts set-publisher --client-id <id> --publisher "<text climbers see>" [--apply]
 Without --apply nothing is written.`;
@@ -102,6 +113,7 @@ type Moderation = { actorUserId: string; reason: string; apply: boolean };
 export type PartnerAdminCommand =
   | ({ command: 'suspend' | 'unsuspend'; clientId: string } & Moderation)
   | ({ command: 'ban' | 'unban'; userId: string } & Moderation)
+  | ({ command: 'verify-email'; userId: string; email: string | null } & Moderation)
   | { command: 'revoke-user'; userId: string; apply: boolean }
   | { command: 'set-publisher'; clientId: string; publisherName: string; apply: boolean };
 
@@ -110,9 +122,13 @@ const FLAGS_BY_COMMAND = {
   unsuspend: ['--client-id', '--actor', '--reason'],
   ban: ['--user-id', '--actor', '--reason'],
   unban: ['--user-id', '--actor', '--reason'],
+  'verify-email': ['--user-id', '--actor', '--reason', '--email'],
   'revoke-user': ['--user-id'],
   'set-publisher': ['--client-id', '--publisher'],
 } as const;
+
+/** Flags a dry run may leave out. verify-email's `--email` is required with `--apply`. */
+const OPTIONAL_FLAGS: readonly string[] = ['--email'];
 
 const COMMANDS = Object.keys(FLAGS_BY_COMMAND) as ReadonlyArray<keyof typeof FLAGS_BY_COMMAND>;
 
@@ -162,7 +178,9 @@ export function parsePartnerAdminArguments(argv: readonly string[]): PartnerAdmi
     index += 1;
   }
   for (const flag of allowed) {
-    if (!values.has(flag)) throw new PartnerAdminUsageError(`${command} needs ${flag}.`);
+    if (!values.has(flag) && !OPTIONAL_FLAGS.includes(flag)) {
+      throw new PartnerAdminUsageError(`${command} needs ${flag}.`);
+    }
   }
   if (command === 'revoke-user') {
     return { command, userId: singleId(values.get('--user-id') as string, '--user-id'), apply };
@@ -181,6 +199,15 @@ export function parsePartnerAdminArguments(argv: readonly string[]): PartnerAdmi
     reason: moderationReason(values.get('--reason') as string, command),
     apply,
   };
+  if (command === 'verify-email') {
+    const email = values.get('--email') ?? null;
+    if (apply && email === null) {
+      throw new PartnerAdminUsageError(
+        'verify-email --apply needs --email: the address the dry run reported, exactly as shown.',
+      );
+    }
+    return { command, userId: singleId(values.get('--user-id') as string, '--user-id'), email, ...moderation };
+  }
   if (command === 'ban' || command === 'unban') {
     return { command, userId: singleId(values.get('--user-id') as string, '--user-id'), ...moderation };
   }
@@ -327,6 +354,12 @@ export function runPartnerAdminCommand(database: PartnerAdminDatabase, command: 
       return banPartnerDeveloper(database, { ...command, developerUserId: command.userId });
     case 'unban':
       return unbanPartnerDeveloper(database, { ...command, developerUserId: command.userId });
+    case 'verify-email':
+      return verifyPartnerDeveloperEmail(database, {
+        ...command,
+        developerUserId: command.userId,
+        email: command.email ?? undefined,
+      });
     case 'set-publisher':
       return setPartnerAppPublisher(database, command);
     default:

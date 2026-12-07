@@ -671,6 +671,8 @@
     "boardseshApp": "Boardsesh 应用",
     "suspended": "已停用",
     "banned": "开发者已被封禁",
+    "emailVerified": "邮箱已验证",
+    "emailNotVerified": "邮箱未验证",
     "reason": "原因：{{reason}}",
     "suspendedBy": "由 {{name}} 于 {{date}} 停用",
     "bannedBy": "由 {{name}} 于 {{date}} 封禁",
@@ -680,8 +682,9 @@
     "unsuspendAction": "恢复应用",
     "banAction": "封禁开发者",
     "unbanAction": "解除封禁",
+    "verifyEmailAction": "标记邮箱为已验证",
     "unsuspendNeedsUnban": "请先解除对开发者的封禁，再恢复此应用。",
-    "signInAgainBody": "停用应用或封禁开发者需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
+    "signInAgainBody": "停用应用、封禁开发者或验证开发者邮箱需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
     "moderation": {
       "suspend": {
         "title": "停用 {{name}}？",
@@ -711,6 +714,14 @@
         "confirm": "解除封禁",
         "done": "{{name}} 可以重新使用开发者管理台，其应用仍处于停用状态。"
       },
+      "verifyEmail": {
+        "title": "将 {{name}} 的邮箱标记为已验证？",
+        "body": "{{email}} 将在开发者管理台中视为已验证，效果等同于对方打开了确认链接。只对你认识的开发者这样做。如果对方之后更换邮箱，需要重新验证新邮箱。不会发送邮件。",
+        "reasonHelp": "只记入审计日志。请写明你是如何认识这位开发者的。",
+        "confirm": "标记为已验证",
+        "done": "{{name}} 的邮箱已验证，现在可以使用开发者管理台。",
+        "unchanged": "{{name}} 的邮箱已经验证过，没有变化。"
+      },
       "reason": "原因",
       "confirmName": "输入 {{name}} 以确认",
       "confirmNameHelp": "这是 Boardsesh 自己的应用。停用后，所有使用它的攀岩者都会受影响。",
@@ -723,6 +734,9 @@
         "invalid": "请检查原因：1 到 500 个字符。留言最多 1000 个字符。",
         "generic": "无法保存，请重试。",
         "developerBanned": "该开发者已被封禁。请先解除封禁，再恢复应用。",
+        "verifyEmailBanned": "该开发者已被封禁。请先解除封禁，再验证邮箱。",
+        "emailUndeliverable": "此账号的邮箱无法接收邮件，因此无法验证。",
+        "emailChanged": "页面加载后，该开发者的邮箱已更改。请刷新页面，核对新邮箱后再验证。",
         "rateLimited": "操作过于频繁，请等一分钟后重试。",
         "targetIsAdmin": "无法封禁管理员。请先移除管理员角色。"
       }
@@ -737,6 +751,7 @@
       "unsuspended": "由 {{actor}} 恢复",
       "developerBanned": "开发者由 {{actor}} 封禁",
       "developerUnbanned": "由 {{actor}} 解除封禁",
+      "developerEmailVerified": "由 {{actor}} 验证开发者邮箱",
       "limitsChanged": "由 {{actor}} 修改上限：活跃 {{previousActive}} → {{active}}，每 24 小时新增 {{previousDaily}} → {{daily}}",
       "whenWithReason": "{{date}} · {{reason}}"
     }

@@ -16,7 +16,11 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { AdminPartnerApp, AdminPartnerDeveloperModerationResult } from '@boardsesh/shared-schema';
+import type {
+  AdminPartnerApp,
+  AdminPartnerDeveloperEmailResult,
+  AdminPartnerDeveloperModerationResult,
+} from '@boardsesh/shared-schema';
 import {
   ADMIN_PARTNER_APPS,
   BAN_PARTNER_DEVELOPER,
@@ -24,6 +28,7 @@ import {
   UNBAN_PARTNER_DEVELOPER,
   UNSUSPEND_PARTNER_APP,
   UPDATE_PARTNER_APP_LIMITS,
+  VERIFY_PARTNER_DEVELOPER_EMAIL,
   type AdminPartnerAppsQueryResponse,
   type AdminPartnerAppsQueryVariables,
   type BanPartnerDeveloperMutationResponse,
@@ -36,6 +41,8 @@ import {
   type UnsuspendPartnerAppMutationVariables,
   type UpdatePartnerAppLimitsMutationResponse,
   type UpdatePartnerAppLimitsMutationVariables,
+  type VerifyPartnerDeveloperEmailMutationResponse,
+  type VerifyPartnerDeveloperEmailMutationVariables,
 } from '@boardsesh/graphql/operations';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
 import SignInAgainDialog from '@/app/developers/apps/sign-in-again-dialog';
@@ -185,6 +192,13 @@ function PartnerAppRow({
             <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>
               {app.ownerEmail}
             </Typography>
+            {/* The developer console's own email proof, which open mode requires; never the legacy stamp. */}
+            <Chip
+              size="small"
+              variant="outlined"
+              color={app.ownerEmailVerified ? 'success' : 'default'}
+              label={t(app.ownerEmailVerified ? 'partnerApps.emailVerified' : 'partnerApps.emailNotVerified')}
+            />
             {app.ownerBan && (
               <>
                 <Chip size="small" variant="outlined" color="error" label={t('partnerApps.banned')} />
@@ -203,6 +217,17 @@ function PartnerAppRow({
                   </Typography>
                 )}
               </>
+            )}
+            {/* A banned developer is refused (the server refuses too): unban first. With no
+                address listed there is nothing the admin could check, so the action is off. */}
+            {!app.ownerEmailVerified && !app.ownerBan && (
+              <Button
+                variant="outlined"
+                disabled={!app.ownerEmail}
+                onClick={() => onModerate({ action: 'verifyEmail', app })}
+              >
+                {t('partnerApps.verifyEmailAction')}
+              </Button>
             )}
             {/* A global admin cannot be banned (the server refuses too): their apps are Boardsesh's own. */}
             {!app.ownerIsAdmin && (
@@ -362,6 +387,18 @@ export default function PartnerAppsPanel() {
     );
   }, []);
 
+  /** Every row of that developer takes the proof state; the server read it after the change. */
+  const applyDeveloperEmailResult = useCallback((result: AdminPartnerDeveloperEmailResult) => {
+    const byClient = new Map(result.apps.map((app) => [app.clientId, app]));
+    setApps((previous) =>
+      previous.map(
+        (candidate) =>
+          byClient.get(candidate.clientId) ??
+          (candidate.ownerUserId === result.developerUserId ? { ...candidate, ownerEmailVerified: true } : candidate),
+      ),
+    );
+  }, []);
+
   /** Sends one moderation and applies the result; resolves with whether anything changed. */
   const sendModeration = async (
     target: ModerationTarget,
@@ -408,6 +445,18 @@ export default function PartnerAppsPanel() {
         changed = unbanPartnerDeveloper.changed;
         break;
       }
+      case 'verifyEmail': {
+        // The address the dialog showed: the server refuses if the account's address is no longer it.
+        const email = target.app.ownerEmail;
+        if (!email) throw new Error('No address to verify');
+        const { verifyPartnerDeveloperEmail } = await client.request<
+          VerifyPartnerDeveloperEmailMutationResponse,
+          VerifyPartnerDeveloperEmailMutationVariables
+        >(VERIFY_PARTNER_DEVELOPER_EMAIL, { input: { developerUserId: target.app.ownerUserId, email, reason } });
+        applyDeveloperEmailResult(verifyPartnerDeveloperEmail);
+        changed = verifyPartnerDeveloperEmail.changed;
+        break;
+      }
     }
     return changed;
   };
@@ -419,8 +468,8 @@ export default function PartnerAppsPanel() {
     try {
       changed = await sendModeration(target, input);
     } catch (error) {
-      // Suspend and ban need a sign-in from the last few minutes: the console's
-      // dialog sends the admin through sign-in and back here.
+      // Suspend, ban and verify email need a sign-in from the last few minutes:
+      // the console's dialog sends the admin through sign-in and back here.
       if (classifyConsoleError(error).kind !== 'sign-in-again') throw error;
       setModerating(null);
       setSignInAgain(true);
@@ -428,7 +477,13 @@ export default function PartnerAppsPanel() {
     }
     setModerating(null);
     setHistoryVersion((previous) => previous + 1);
-    if (!changed) setModerationNotice(t('partnerApps.moderation.unchanged'));
+    if (target.action === 'verifyEmail') {
+      setModerationNotice(
+        t(changed ? 'partnerApps.moderation.verifyEmail.done' : 'partnerApps.moderation.verifyEmail.unchanged', {
+          name,
+        }),
+      );
+    } else if (!changed) setModerationNotice(t('partnerApps.moderation.unchanged'));
     else if (target.action === 'suspend') setModerationNotice(t('partnerApps.moderation.suspend.done', { name }));
     else if (target.action === 'unsuspend') setModerationNotice(t('partnerApps.moderation.unsuspend.done', { name }));
     else if (target.action === 'ban') setModerationNotice(t('partnerApps.moderation.ban.done', { name }));
@@ -527,6 +582,7 @@ export default function PartnerAppsPanel() {
               ? appLabel(moderating.app)
               : developerLabel(moderating.app)
           }
+          email={moderating.app.ownerEmail ?? ''}
           // Suspending one of Boardsesh's own apps stops it for everyone: type its name first.
           confirmName={
             moderating.action === 'suspend' && moderating.app.ownerIsAdmin ? appLabel(moderating.app) : undefined

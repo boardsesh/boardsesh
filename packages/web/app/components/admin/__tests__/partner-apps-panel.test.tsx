@@ -24,6 +24,7 @@ vi.mock('@boardsesh/graphql/operations', () => ({
   UNSUSPEND_PARTNER_APP: 'UNSUSPEND',
   BAN_PARTNER_DEVELOPER: 'BAN',
   UNBAN_PARTNER_DEVELOPER: 'UNBAN',
+  VERIFY_PARTNER_DEVELOPER_EMAIL: 'VERIFY',
 }));
 
 const app: AdminPartnerApp = {
@@ -40,6 +41,7 @@ const app: AdminPartnerApp = {
   suspendedByName: null,
   ownerBan: null,
   ownerIsAdmin: false,
+  ownerEmailVerified: true,
   homepageUrl: 'https://planner.example.invalid',
   createdAt: '2026-11-17T12:00:00.000Z',
   activeConnections: 12,
@@ -390,6 +392,179 @@ describe('suspending and banning from the directory', () => {
   });
 });
 
+describe("vouching for a developer's email", () => {
+  const unverifiedApp: AdminPartnerApp = { ...app, ownerEmailVerified: false };
+  const unverifiedOther: AdminPartnerApp = { ...unverifiedApp, clientId: 'app-other', name: 'Hang Timer' };
+
+  it('shows the proof state, names the address, sends it with the reason, and marks every row of that developer', async () => {
+    serve({
+      DIRECTORY: () => ({
+        adminPartnerApps: { apps: [unverifiedApp, unverifiedOther], totalCount: 2, hasMore: false },
+      }),
+      VERIFY: () => ({
+        verifyPartnerDeveloperEmail: {
+          changed: true,
+          developerUserId: 'developer',
+          apps: [{ ...unverifiedApp, ownerEmailVerified: true }],
+        },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Hang Timer');
+    expect(screen.getAllByText('Email not verified')).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mark email as verified' })[0]);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText("Mark Developer's email as verified?")).toBeTruthy();
+    expect(
+      within(dialog).getByText(/^developer@example\.invalid becomes verified for the developer console/),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(/No email is sent\.$/)).toBeTruthy();
+    // Nothing is emailed, so there is no message to the developer.
+    expect(within(dialog).queryByLabelText('Message to the developer (optional)')).toBeNull();
+    const confirm = within(dialog).getByRole('button', { name: 'Mark as verified' });
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: ' Onboarded in person ' } });
+    fireEvent.click(confirm);
+
+    await waitFor(() =>
+      expect(requestsFor('VERIFY')).toEqual([
+        // The address the dialog named, so the server can refuse if it changed since.
+        { input: { developerUserId: 'developer', email: 'developer@example.invalid', reason: 'Onboarded in person' } },
+      ]),
+    );
+    expect(await screen.findByText("Developer's email is verified. They can use the developer console.")).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The second row was not in the result, and takes the state from the developer id.
+    expect(screen.getAllByText('Email verified')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Mark email as verified' })).toBeNull();
+  });
+
+  it('says so when the email was verified already', async () => {
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [unverifiedApp], totalCount: 1, hasMore: false } }),
+      VERIFY: () => ({
+        verifyPartnerDeveloperEmail: {
+          changed: false,
+          developerUserId: 'developer',
+          apps: [{ ...unverifiedApp, ownerEmailVerified: true }],
+        },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark email as verified' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Onboarded in person' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+    expect(await screen.findByText("Developer's email was already verified. Nothing changed.")).toBeTruthy();
+    expect(screen.getByText('Email verified')).toBeTruthy();
+  });
+
+  it('offers no vouch for a banned developer, and explains the refusals the server can still give', async () => {
+    const bannedRow = { ...unverifiedApp, clientId: 'app-banned', name: 'Spam App', ownerBan: ban };
+    let refusalReason = 'DEVELOPER_BANNED';
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [bannedRow, unverifiedOther], totalCount: 2, hasMore: false } }),
+      VERIFY: () => {
+        throw refusal(refusalReason === 'DEVELOPER_BANNED' ? 'CONFLICT' : 'BAD_USER_INPUT', refusalReason);
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Spam App');
+    // One button: the banned row has none.
+    expect(screen.getAllByRole('button', { name: 'Mark email as verified' })).toHaveLength(1);
+
+    // Banned in the meantime, in another tab.
+    fireEvent.click(screen.getByRole('button', { name: 'Mark email as verified' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Onboarded in person' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+    expect(
+      await within(dialog).findByText('The developer is banned. Unban them before you verify their email.'),
+    ).toBeTruthy();
+
+    refusalReason = 'EMAIL_UNDELIVERABLE';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+    expect(
+      await within(dialog).findByText("This account's email can't receive mail, so it can't be verified."),
+    ).toBeTruthy();
+
+    // The developer changed address after the page loaded.
+    refusalReason = 'EMAIL_CHANGED';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+    expect(
+      await within(dialog).findByText(
+        "This developer's email changed since the page loaded. Reload the page and check the new address before you verify it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Email not verified')).toHaveLength(2);
+  });
+
+  it('turns the action off when no address is listed, so a user id is never shown as one', async () => {
+    serve({
+      DIRECTORY: () => ({
+        adminPartnerApps: { apps: [{ ...unverifiedApp, ownerEmail: null }], totalCount: 1, hasMore: false },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    const action = screen.getByRole('button', { name: 'Mark email as verified' });
+    expect(action.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(action);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requestsFor('VERIFY')).toEqual([]);
+  });
+
+  it('sends the admin through sign-in and back when the sign-in is too old', async () => {
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [unverifiedApp], totalCount: 1, hasMore: false } }),
+      VERIFY: () => {
+        throw refusal('FORBIDDEN', PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED);
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark email as verified' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Onboarded in person' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+
+    const signIn = await screen.findByRole('dialog', { name: 'Sign in again to make this change' });
+    expect(within(signIn).getByText(/verifying a developer's email needs a sign-in/)).toBeTruthy();
+    expect(within(signIn).getByRole('link', { name: 'Sign in again' })).toBeTruthy();
+    expect(screen.queryByText("Mark Developer's email as verified?")).toBeNull();
+    expect(screen.getByText('Email not verified')).toBeTruthy();
+  });
+
+  it('lists a vouch in the history', async () => {
+    serve({
+      DIRECTORY: () => directory,
+      HISTORY: () => ({
+        adminPartnerAppHistory: [
+          {
+            id: 'email:1',
+            action: 'DEVELOPER_EMAIL_VERIFIED',
+            actorUserId: 'admin',
+            actorName: 'Ana Admin',
+            reason: 'Onboarded in person',
+            createdAt: '2026-12-07T08:00:00.000Z',
+            previousMaxActiveConnections: null,
+            previousMaxNewConnectionsPerDay: null,
+            maxActiveConnections: null,
+            maxNewConnectionsPerDay: null,
+          } satisfies AdminPartnerAppHistoryEntry,
+        ],
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Moderation history for Training Planner' }));
+    expect(await screen.findByText('Developer email verified by Ana Admin')).toBeTruthy();
+    expect(screen.getByText(/· Onboarded in person$/)).toBeTruthy();
+  });
+});
+
 describe('Boardsesh apps, fresh sign-ins and other refusals', () => {
   it("labels an admin-owned app, offers no ban, and asks for the app's name before suspending it", async () => {
     const ownApp = { ...app, clientId: 'boardsesh-training', name: 'Boardsesh Training', ownerIsAdmin: true };
@@ -431,7 +606,7 @@ describe('Boardsesh apps, fresh sign-ins and other refusals', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
 
     const signIn = await screen.findByRole('dialog', { name: 'Sign in again to make this change' });
-    expect(within(signIn).getByText(/Suspending an app or banning a developer needs a sign-in/)).toBeTruthy();
+    expect(within(signIn).getByText(/^Suspending an app, banning a developer or verifying/)).toBeTruthy();
     const link = within(signIn).getByRole('link', { name: 'Sign in again' });
     const callback = new URL(link.getAttribute('href') ?? '', 'https://www.example.test').searchParams.get(
       'callbackUrl',

@@ -7,6 +7,7 @@ import {
   partnerAppSuspensionAudit,
   partnerDeveloperBans,
   partnerDeveloperEmails,
+  partnerDeveloperEmailVouches,
   users,
 } from '@boardsesh/db/schema/auth';
 import { partnerAppCapAudit } from '@boardsesh/db/schema/app';
@@ -16,6 +17,7 @@ import type {
   AdminPartnerAppHistoryEntry,
   AdminPartnerAppModerationResult,
   AdminPartnerDeveloperBan,
+  AdminPartnerDeveloperEmailResult,
   AdminPartnerDeveloperModerationResult,
   ConnectionContext,
 } from '@boardsesh/shared-schema';
@@ -29,6 +31,7 @@ import {
   suspendPartnerApp,
   unbanPartnerDeveloper,
   unsuspendPartnerApp,
+  verifyPartnerDeveloperEmail,
   type PartnerAppAdminReport,
   type PartnerLiftedBan,
   type PartnerModerationRefusal,
@@ -49,19 +52,20 @@ import { readBansInForce, readDirectoryApps } from './admin-partner-apps';
 
 /**
  * The global-admin moderation operations behind the admin partner apps page:
- * suspend and unsuspend one app, ban and unban one developer, and an app's
- * moderation history. Each mutation is the same service function the admin
+ * suspend and unsuspend one app, ban and unban one developer, mark one
+ * developer's email as verified, and an app's moderation history. Each mutation is the same service function the admin
  * command line runs (`auth/partner/moderation.ts`), with `apply` always on and
  * the signed-in admin as the actor, so the page and the command line can never
  * disagree on what a suspension or a ban does.
  *
  * Access is the cap mutation's: `requireAdmin` with no board, so only a global
  * admin, and a per-operation rate limit. The service checks the actor's global
- * admin role again inside its transaction. Suspend and ban, the two that take
- * something away, also need the admin's own www sign-in from the last five
- * minutes (`requireRecentSignIn`, the developer console's rule for redirect,
- * secret and delete changes), so a native app token or a WebSocket call cannot
- * make them. Unsuspend and unban do not: putting things back must stay quick.
+ * admin role again inside its transaction. Suspend and ban, which take something
+ * away, and verify email, which grants an account the developer console, also
+ * need the admin's own www sign-in from the last five minutes
+ * (`requireRecentSignIn`, the developer console's rule for redirect, secret and
+ * delete changes), so a native app token or a WebSocket call cannot make them.
+ * Unsuspend and unban do not.
  *
  * Suspend, unsuspend and a new ban email the developer once committed, at a
  * verified address only, at most five an hour per developer, and never wait for
@@ -123,6 +127,10 @@ export const UnbanPartnerDeveloperInputSchema = z.object({
   developerUserId: developerIdField,
   reason: reasonField,
 });
+export const VerifyPartnerDeveloperEmailInputSchema = UnbanPartnerDeveloperInputSchema.extend({
+  // Compared exactly with the account's address, so it is not trimmed or folded.
+  email: z.string().min(1).max(320),
+});
 
 const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   invalid_input: 'BAD_USER_INPUT',
@@ -130,9 +138,13 @@ const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   account_not_found: 'NOT_FOUND',
   // `requireAdmin` already let the caller in, so this means the role went away between the two reads.
   actor_not_admin: 'FORBIDDEN',
-  // Unsuspend while the owner is banned: the page asks for the unban first.
+  // Unsuspend or verify email while the developer is banned: the page asks for the unban first.
   developer_banned: 'CONFLICT',
-  // A ban keeps an address digest keyed by PARTNER_OAUTH_SECRETS; without it the backend cannot ban.
+  // Verify email for an address no email could reach (a confirmed link needs one too).
+  email_undeliverable: 'BAD_USER_INPUT',
+  // Verify email after the account's address changed under the admin's page: reload and check again.
+  email_changed: 'CONFLICT',
+  // A ban and a verified email keep an address digest keyed by PARTNER_OAUTH_SECRETS; without it neither can happen.
   keyring_unavailable: 'SERVICE_UNAVAILABLE',
   // Global admins (the acting admin included) cannot be banned: their apps are Boardsesh's own.
   target_is_admin: 'FORBIDDEN',
@@ -329,6 +341,16 @@ function historyEntry(
   } satisfies HistoryEntry;
 }
 
+/** The admin-verified emails of the owner's account, newest first. */
+function ownerEmailVouches(ownerUserId: string) {
+  return db
+    .select()
+    .from(partnerDeveloperEmailVouches)
+    .where(eq(partnerDeveloperEmailVouches.userId, ownerUserId))
+    .orderBy(desc(partnerDeveloperEmailVouches.createdAt), desc(partnerDeveloperEmailVouches.id))
+    .limit(HISTORY_LIMIT);
+}
+
 /**
  * The owner's bans, lifted ones included: those made against the account and,
  * like the console's ban check, those whose address digest matches its current
@@ -352,7 +374,7 @@ async function ownerBans(ownerUserId: string) {
 
 async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryEntry[]> {
   const ownerUserId = await appOwner(clientId);
-  const [suspensions, limitChanges, bans] = await Promise.all([
+  const [suspensions, limitChanges, bans, vouches] = await Promise.all([
     db
       .select()
       .from(partnerAppSuspensionAudit)
@@ -366,6 +388,7 @@ async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryE
       .orderBy(desc(partnerAppCapAudit.createdAt), desc(partnerAppCapAudit.id))
       .limit(HISTORY_LIMIT),
     ownerUserId ? ownerBans(ownerUserId) : Promise.resolve([]),
+    ownerUserId ? ownerEmailVouches(ownerUserId) : Promise.resolve([]),
   ]);
 
   const entries: HistoryEntry[] = [
@@ -410,6 +433,15 @@ async function readAppHistory(clientId: string): Promise<AdminPartnerAppHistoryE
           ]
         : []),
     ]),
+    ...vouches.map((row) =>
+      historyEntry({
+        id: `email:${row.id}`,
+        action: 'DEVELOPER_EMAIL_VERIFIED',
+        actorUserId: row.actorUserId,
+        reason: row.reason,
+        createdAt: row.createdAt,
+      }),
+    ),
   ];
   const newest = entries
     .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime())
@@ -527,5 +559,25 @@ export const adminPartnerModerationMutations = {
       unbanPartnerDeveloper(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
     );
     return developerResult(developerUserId, report.applied, report.liftedBans);
+  },
+
+  verifyPartnerDeveloperEmail: async (
+    _: unknown,
+    { input }: { input: unknown },
+    ctx: ConnectionContext,
+  ): Promise<AdminPartnerDeveloperEmailResult> => {
+    await requireAdmin(ctx);
+    await applyRateLimit(ctx, 10, 'verifyPartnerDeveloperEmail');
+    const { developerUserId, reason, email } = validateInput(VerifyPartnerDeveloperEmailInputSchema, input, 'input');
+    await requireAdminRecentSignIn(ctx, adminId(ctx));
+    // No email: the developer asked the owner for this, and the console shows it at once.
+    const report = await moderate(() =>
+      verifyPartnerDeveloperEmail(db, { developerUserId, actorUserId: adminId(ctx), reason, email, apply: true }),
+    );
+    const apps = await readDirectoryApps(
+      db,
+      or(eq(oauthAppPolicy.ownerUserId, developerUserId), eq(oauthClient.userId, developerUserId)),
+    );
+    return { changed: report.applied, developerUserId, apps };
   },
 };

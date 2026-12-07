@@ -125,6 +125,10 @@ const partnerDeveloperEmailSendsSchema = readFileSync(
   new URL('../../../db/drizzle/0359_partner_developer_email_sends.sql', import.meta.url),
   'utf8',
 );
+const partnerDeveloperEmailVouchesSchema = readFileSync(
+  new URL('../../../db/drizzle/0366_partner_developer_email_vouches.sql', import.meta.url),
+  'utf8',
+);
 const partnerRedirectOriginIndexSchema = readFileSync(
   new URL('../../../db/drizzle/0360_partner_redirect_origin_index.sql', import.meta.url),
   'utf8',
@@ -2773,6 +2777,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerAppRegistrationsBackfill}
   DROP TABLE IF EXISTS partner_developer_email_sends;
   ${partnerDeveloperEmailSendsSchema}
+  DROP TABLE IF EXISTS partner_developer_email_vouches;
+  ${partnerDeveloperEmailVouchesSchema}
   DROP INDEX IF EXISTS oauth_client_https_redirect_origins_idx;
   ${partnerRedirectOriginIndexSchema}
   DROP TABLE IF EXISTS app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, partner_webhook_endpoint_state, oauth_client_webhooks;

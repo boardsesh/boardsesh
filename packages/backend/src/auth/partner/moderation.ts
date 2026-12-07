@@ -7,21 +7,27 @@ import {
   oauthConnections,
   partnerAppSuspensionAudit,
   partnerDeveloperBans,
+  partnerDeveloperEmailVouches,
   users,
+  type PartnerDeveloperEmailPreviousProof,
 } from '@boardsesh/db/schema/auth';
 import type { Database } from '../../db/client';
+import { deliverableEmailSchema } from '../../email/email-service';
 import type { PartnerSecret } from './configuration';
 import {
+  isPartnerDeveloperBanned,
   partnerBanEmailDigest,
   partnerBanEmailDigestCandidates,
   partnerBanKeyringFromEnvironment,
 } from './developer-ban';
 import { lockDeveloper } from './developer-change';
+import { vouchPartnerDeveloperEmail } from './developer-email';
 
 /**
  * Partner moderation: suspend and unsuspend one app, ban and unban one
- * developer (docs/integrations/integration-platform.md, "Pausing registration
- * and banning a developer"). The admin command line
+ * developer, and mark one developer's email as verified
+ * (docs/integrations/integration-platform.md, "Pausing registration and
+ * banning a developer"). The admin command line
  * (`scripts/partner-app-admin.ts`) and the admin page's GraphQL operations
  * (`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`) both call
  * these, so the two cannot disagree on what a suspension or a ban does.
@@ -51,9 +57,16 @@ export type PartnerModerationRefusal =
   | 'account_not_found'
   /** The actor exists but does not hold the global admin role. */
   | 'actor_not_admin'
-  /** Unsuspend refused: a ban is in force on the app's owner. Lift the ban first. */
+  /**
+   * Unsuspend refused: a ban is in force on the app's owner. Verify email
+   * refused: a ban is in force on the account. Lift the ban first.
+   */
   | 'developer_banned'
-  /** A ban needs `PARTNER_OAUTH_SECRETS` to record the account's address digest. */
+  /** Verify email refused: the account's address is not one an email could reach. */
+  | 'email_undeliverable'
+  /** Verify email refused: the account's address is no longer the one the admin checked. */
+  | 'email_changed'
+  /** A ban and a verified email need `PARTNER_OAUTH_SECRETS` to record the account's address digest. */
   | 'keyring_unavailable'
   /** Ban refused: the account holds the global admin role (the acting admin included). */
   | 'target_is_admin';
@@ -622,6 +635,139 @@ export async function unbanPartnerDeveloper(
         name: app.name,
         suspended: app.disabled === true || Boolean(app.policy?.suspendedAt),
       })),
+    };
+  });
+}
+
+export interface PartnerDeveloperEmailReport {
+  command: 'verify-email';
+  applied: boolean;
+  developerUserId: string;
+  actorUserId: string;
+  /** The account's current address: the one the proof is bound to. */
+  email: string;
+  /** The address was proven already, by the emailed link or an earlier vouch, so there was nothing to do. */
+  alreadyVerified: boolean;
+  /** What the proof held before. Null when it was verified already. */
+  previousProof: PartnerDeveloperEmailPreviousProof | null;
+  /** A link mailed earlier had not expired yet. The vouch voids it (or would). */
+  voidsLiveLink: boolean;
+  /** False when the address was verified already: nothing is written, not even an audit row. */
+  changes: boolean;
+}
+
+/**
+ * Marks one developer's current account email as verified for the developer
+ * console, on an admin's word instead of the emailed link: for developers the
+ * owner onboarded in person, so `open` mode does not lock them out. In one
+ * transaction it writes the proof row exactly as a confirmed link leaves it
+ * (`vouchPartnerDeveloperEmail`, which voids any link still outstanding) and an
+ * audit row in `partner_developer_email_vouches`: the admin, the account, the
+ * reason, what the proof held before, and a keyed digest of the address.
+ *
+ * The proof binds to the address the account has now, read FOR SHARE, so an
+ * email change cannot slip in between: a later email change voids it, as it
+ * voids a confirmed link. `email` is the address the admin checked (the admin
+ * page shows it in the confirm dialog, the dry run reports it), required with
+ * `apply`: when the account's address no longer equals it exactly, the vouch is
+ * refused with `email_changed`, so an admin never vouches for an address they
+ * did not see. It sends no email, and neither the proof email's send caps nor
+ * the `developer-registration` pause apply. Already verified for the current
+ * address: `changes` is false and nothing is written.
+ *
+ * Refused with `developer_banned` while a ban covers the account (by id or by
+ * address), `email_undeliverable` for an address no email could reach (a
+ * confirmed link needs one too), and `keyring_unavailable` without
+ * `PARTNER_OAUTH_SECRETS`. Takes the developer's registration lock first, the
+ * one a ban takes, so a ban and a vouch never interleave.
+ */
+export async function verifyPartnerDeveloperEmail(
+  database: PartnerModerationDatabase,
+  input: {
+    developerUserId: string;
+    actorUserId: string;
+    reason: string;
+    apply: boolean;
+    /** The address the admin checked. Required with `apply`; a dry run without it reports the current one. */
+    email?: string;
+    /** Defaults to `PARTNER_OAUTH_SECRETS`. Keys the address digest the audit keeps and the ban lookup. */
+    keyring?: readonly PartnerSecret[];
+  },
+): Promise<PartnerDeveloperEmailReport> {
+  const developerUserId = requireId(input.developerUserId, 'The developer');
+  const actorUserId = requireId(input.actorUserId, 'The actor');
+  const reason = partnerModerationReason(input.reason);
+  const { apply, email: checkedEmail } = input;
+  if (checkedEmail !== undefined && (typeof checkedEmail !== 'string' || checkedEmail.length === 0)) {
+    throw new PartnerModerationError('invalid_input', 'The checked email must be the address you were shown.');
+  }
+  if (apply && checkedEmail === undefined) {
+    throw new PartnerModerationError(
+      'invalid_input',
+      'Name the address you checked: a vouch only applies to the address you saw.',
+    );
+  }
+  const keyring = input.keyring ?? partnerBanKeyringFromEnvironment();
+  if (!keyring || keyring.length === 0) {
+    throw new PartnerModerationError(
+      'keyring_unavailable',
+      'PARTNER_OAUTH_SECRETS is needed to record the verified address. Run this where the backend runs.',
+    );
+  }
+  return inPartnerAdminTransaction(database, apply, async (transaction) => {
+    if (apply) await lockDeveloper(transaction, developerUserId);
+    await requireAdminActor(transaction, actorUserId);
+    const developerQuery = transaction.select({ email: users.email }).from(users).where(eq(users.id, developerUserId));
+    // The address the proof binds to: an email change waits until this commits.
+    const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
+    if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    // Exact, as the proof's own match is: a case-only change is a different address to vouch for.
+    if (checkedEmail !== undefined && developer.email !== checkedEmail) {
+      throw new PartnerModerationError(
+        'email_changed',
+        `Account ${developerUserId}'s email changed since you checked it. Reload, check the new address, and try again.`,
+      );
+    }
+    if (await isPartnerDeveloperBanned(transaction, developerUserId, keyring)) {
+      throw new PartnerModerationError(
+        'developer_banned',
+        `Account ${developerUserId} is banned from the developer console. Lift the ban first.`,
+      );
+    }
+    if (!deliverableEmailSchema.safeParse(developer.email).success) {
+      throw new PartnerModerationError(
+        'email_undeliverable',
+        `Account ${developerUserId} has no address an email could reach, so there is nothing to verify.`,
+      );
+    }
+    const now = new Date();
+    const state = await vouchPartnerDeveloperEmail(transaction, {
+      userId: developerUserId,
+      email: developer.email,
+      apply,
+      now,
+    });
+    const changes = !state.alreadyVerified;
+    if (apply && !state.alreadyVerified) {
+      await transaction.insert(partnerDeveloperEmailVouches).values({
+        userId: developerUserId,
+        emailDigest: partnerBanEmailDigest(developer.email, keyring),
+        previousProof: state.previousProof,
+        actorUserId,
+        reason,
+        createdAt: now,
+      });
+    }
+    return {
+      command: 'verify-email',
+      applied: apply && changes,
+      developerUserId,
+      actorUserId,
+      email: developer.email,
+      alreadyVerified: state.alreadyVerified,
+      previousProof: state.alreadyVerified ? null : state.previousProof,
+      voidsLiveLink: !state.alreadyVerified && state.liveLink,
+      changes,
     };
   });
 }

@@ -280,6 +280,8 @@ export type AdminPartnerApp = {
   /** The ban in force on the owner's account, or null. */
   ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner proved their current account email for the developer console, by the emailed link or an admin's word. Open mode admits only such an account; the legacy email_verified stamp does not count. */
+  ownerEmailVerified: Scalars['Boolean']['output'];
   /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
   ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
@@ -302,12 +304,13 @@ export type AdminPartnerAppConnection = {
 
 export type AdminPartnerAppHistoryAction =
   | 'DEVELOPER_BANNED'
+  | 'DEVELOPER_EMAIL_VERIFIED'
   | 'DEVELOPER_UNBANNED'
   | 'LIMITS_CHANGED'
   | 'SUSPENDED'
   | 'UNSUSPENDED';
 
-/** One moderation record for an app: its suspensions, its limit changes and its owner's bans. */
+/** One moderation record for an app: its suspensions, its limit changes, and its owner's bans and admin-verified emails. */
 export type AdminPartnerAppHistoryEntry = {
   __typename?: 'AdminPartnerAppHistoryEntry';
   action: AdminPartnerAppHistoryAction;
@@ -348,6 +351,15 @@ export type AdminPartnerDeveloperBan = {
   /** The ban was made against another account with this account's address (a deleted account's ban that carries over). */
   matchedByAddress: Scalars['Boolean']['output'];
   reason: Scalars['String']['output'];
+};
+
+export type AdminPartnerDeveloperEmailResult = {
+  __typename?: 'AdminPartnerDeveloperEmailResult';
+  /** The developer's apps in the directory, after the change. */
+  apps: Array<AdminPartnerApp>;
+  /** False when the developer's current email was verified already: nothing was written. */
+  changed: Scalars['Boolean']['output'];
+  developerUserId: Scalars['ID']['output'];
 };
 
 export type AdminPartnerDeveloperModerationResult = {
@@ -6775,6 +6787,8 @@ export type Mutation = {
    * out to the generator, not a cacheable read. Requires authentication.
    */
   validateCncArtwork: CncArtworkValidation;
+  /** Global admins only. Marks the developer's current account email as verified, as the emailed link would. */
+  verifyPartnerDeveloperEmail: AdminPartnerDeveloperEmailResult;
   /** Vote on an entity. Same value toggles (removes vote). */
   vote: VoteSummary;
   /** Vote on an open proposal. */
@@ -7888,6 +7902,11 @@ export type MutationUpsertSprayWallHoldsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationValidateCncArtworkArgs = {
   config: CncBoardConfigInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationVerifyPartnerDeveloperEmailArgs = {
+  input: VerifyPartnerDeveloperEmailInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -15398,6 +15417,15 @@ export type UserSearchResult = {
   user: PublicUserProfile;
 };
 
+export type VerifyPartnerDeveloperEmailInput = {
+  /** The app owner whose current account email is marked as verified. */
+  developerUserId: Scalars['ID']['input'];
+  /** The address the admin checked, exactly as shown. Refused with EMAIL_CHANGED when the account's address differs. */
+  email: Scalars['String']['input'];
+  /** Kept in the audit only. The developer is not emailed. */
+  reason: Scalars['String']['input'];
+};
+
 /** Input for voting on an entity. */
 export type VoteInput = {
   /** Entity ID to vote on */
@@ -15641,6 +15669,7 @@ export type ResolversTypes = ResolversObject<{
   AdminPartnerAppModerationResult: ResolverTypeWrapper<AdminPartnerAppModerationResult>;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
   AdminPartnerDeveloperBan: ResolverTypeWrapper<AdminPartnerDeveloperBan>;
+  AdminPartnerDeveloperEmailResult: ResolverTypeWrapper<AdminPartnerDeveloperEmailResult>;
   AdminPartnerDeveloperModerationResult: ResolverTypeWrapper<AdminPartnerDeveloperModerationResult>;
   AllUserPlaylistsResult: ResolverTypeWrapper<AllUserPlaylistsResult>;
   AnalyticsConsent: ResolverTypeWrapper<AnalyticsConsent>;
@@ -16351,6 +16380,7 @@ export type ResolversTypes = ResolversObject<{
   UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: ResolverTypeWrapper<UserSearchConnection>;
   UserSearchResult: ResolverTypeWrapper<UserSearchResult>;
+  VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
   VoteSummary: ResolverTypeWrapper<VoteSummary>;
@@ -16384,6 +16414,7 @@ export type ResolversParentTypes = ResolversObject<{
   AdminPartnerAppModerationResult: AdminPartnerAppModerationResult;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
   AdminPartnerDeveloperBan: AdminPartnerDeveloperBan;
+  AdminPartnerDeveloperEmailResult: AdminPartnerDeveloperEmailResult;
   AdminPartnerDeveloperModerationResult: AdminPartnerDeveloperModerationResult;
   AllUserPlaylistsResult: AllUserPlaylistsResult;
   AnalyticsConsent: AnalyticsConsent;
@@ -16991,6 +17022,7 @@ export type ResolversParentTypes = ResolversObject<{
   UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: UserSearchConnection;
   UserSearchResult: UserSearchResult;
+  VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
   VoteSummary: VoteSummary;
@@ -17149,6 +17181,7 @@ export type AdminPartnerAppResolvers<
   newConnectionsLast24Hours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   ownerBan?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
   ownerEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ownerEmailVerified?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   ownerIsAdmin?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   ownerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -17210,6 +17243,17 @@ export type AdminPartnerDeveloperBanResolvers<
   bannedUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   matchedByAddress?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperEmailResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperEmailResult'] =
+    ResolversParentTypes['AdminPartnerDeveloperEmailResult'],
+> = ResolversObject<{
+  apps?: Resolver<Array<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  developerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -21384,6 +21428,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationValidateCncArtworkArgs, 'config'>
   >;
+  verifyPartnerDeveloperEmail?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperEmailResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationVerifyPartnerDeveloperEmailArgs, 'input'>
+  >;
   vote?: Resolver<ResolversTypes['VoteSummary'], ParentType, ContextType, RequireFields<MutationVoteArgs, 'input'>>;
   voteOnProposal?: Resolver<
     ResolversTypes['Proposal'],
@@ -25126,6 +25176,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AdminPartnerAppHistoryEntry?: AdminPartnerAppHistoryEntryResolvers<ContextType>;
   AdminPartnerAppModerationResult?: AdminPartnerAppModerationResultResolvers<ContextType>;
   AdminPartnerDeveloperBan?: AdminPartnerDeveloperBanResolvers<ContextType>;
+  AdminPartnerDeveloperEmailResult?: AdminPartnerDeveloperEmailResultResolvers<ContextType>;
   AdminPartnerDeveloperModerationResult?: AdminPartnerDeveloperModerationResultResolvers<ContextType>;
   AllUserPlaylistsResult?: AllUserPlaylistsResultResolvers<ContextType>;
   AnalyticsConsent?: AnalyticsConsentResolvers<ContextType>;

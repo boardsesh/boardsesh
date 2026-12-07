@@ -73,7 +73,7 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
     '../../../auth/partner/mode',
     '../../../auth/partner/registration-rules',
   ],
-  // The admin page's suspend, unsuspend, ban and unban: plain SQL, whatever the mode,
+  // The admin page's suspend, unsuspend, ban, unban and verify email: plain SQL, whatever the mode,
   // and the console's recent-sign-in rule for suspend and ban.
   'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-moderation.ts': [
     '../../../auth/partner/developer-ban',
@@ -81,15 +81,20 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
     '../../../auth/partner/moderation',
     '../../../auth/partner/registration-rules',
   ],
-  // The admin app directory reads bans the console's way: by account, or by the address digest.
-  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-apps.ts': ['../../../auth/partner/developer-ban'],
+  // The admin app directory reads bans the console's way: by account, or by the address digest,
+  // and each owner's email proof with the console's own predicate (developer-email is plain
+  // Drizzle, already reached by the moderation resolver through developer-change).
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-apps.ts': [
+    '../../../auth/partner/developer-ban',
+    '../../../auth/partner/developer-email',
+  ],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
   // Its gym MCP step, which deletes unconnected metadata clients in plain SQL and
   // borrows only the sweep's busy-error check and database type.
   'packages/backend/src/services/gym-mcp-client-retention.ts': ['../auth/partner/retention'],
   // The ops script: set-publisher applies registration's own name rules, and
-  // suspend, unsuspend, ban and unban are the moderation service (plain SQL).
+  // suspend, unsuspend, ban, unban and verify-email are the moderation service (plain SQL).
   'packages/backend/src/scripts/partner-app-admin.ts': [
     '../auth/partner/moderation',
     '../auth/partner/registration-rules',
@@ -169,8 +174,9 @@ const PARTNER_ENTRY_TARGETS: Readonly<Record<string, readonly string[]>> = {
   'developer-email.ts': ['./registration-rules'],
   'locks.ts': [],
   'mode.ts': [],
-  // Suspend, unsuspend, ban and unban: plain SQL under the developer's registration lock.
-  'moderation.ts': ['./developer-ban', './developer-change'],
+  // Suspend, unsuspend, ban, unban and verify email: plain SQL under the developer's
+  // registration lock. developer-email was already reachable through developer-change.
+  'moderation.ts': ['./developer-ban', './developer-change', './developer-email'],
   // The name rules: pure tables, no Better Auth and no database.
   'name-lookalike-table.ts': [],
   'name-lookalikes.ts': ['./name-lookalike-table'],

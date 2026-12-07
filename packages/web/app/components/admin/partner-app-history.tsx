@@ -34,6 +34,8 @@ function useEntryLabel() {
         return t('partnerApps.history.developerBanned', { actor });
       case 'DEVELOPER_UNBANNED':
         return t('partnerApps.history.developerUnbanned', { actor });
+      case 'DEVELOPER_EMAIL_VERIFIED':
+        return t('partnerApps.history.developerEmailVerified', { actor });
       case 'LIMITS_CHANGED':
         return t('partnerApps.history.limitsChanged', {
           actor,

@@ -671,6 +671,8 @@
     "boardseshApp": "App Boardsesh",
     "suspended": "Suspendue",
     "banned": "Développeur banni",
+    "emailVerified": "Adresse e-mail vérifiée",
+    "emailNotVerified": "Adresse e-mail non vérifiée",
     "reason": "Raison : {{reason}}",
     "suspendedBy": "Suspendue par {{name}} le {{date}}",
     "bannedBy": "Banni par {{name}} le {{date}}",
@@ -680,8 +682,9 @@
     "unsuspendAction": "Réactiver l’app",
     "banAction": "Bannir le développeur",
     "unbanAction": "Lever le bannissement",
+    "verifyEmailAction": "Marquer l’adresse comme vérifiée",
     "unsuspendNeedsUnban": "Levez le bannissement du développeur avant de réactiver cette app.",
-    "signInAgainBody": "Pour suspendre une app ou bannir un développeur, il faut une connexion de moins de {{minutes}} minutes. Ainsi, personne d’autre ayant accès à votre session ne peut le faire.",
+    "signInAgainBody": "Pour suspendre une app, bannir un développeur ou marquer son adresse e-mail comme vérifiée, il faut une connexion de moins de {{minutes}} minutes. Ainsi, personne d’autre ayant accès à votre session ne peut le faire.",
     "moderation": {
       "suspend": {
         "title": "Suspendre {{name}} ?",
@@ -711,6 +714,14 @@
         "confirm": "Lever le bannissement",
         "done": "{{name}} peut de nouveau utiliser la console développeur. Ses apps restent suspendues."
       },
+      "verifyEmail": {
+        "title": "Marquer l’adresse e-mail de {{name}} comme vérifiée ?",
+        "body": "{{email}} devient vérifiée pour la console développeur, comme si le lien de confirmation avait été ouvert. Ne le faites que pour un développeur que vous connaissez. S’il change d’adresse plus tard, il devra vérifier la nouvelle. Aucun e-mail n’est envoyé.",
+        "reasonHelp": "Conservée uniquement dans le journal. Indiquez comment vous connaissez ce développeur.",
+        "confirm": "Marquer comme vérifiée",
+        "done": "L’adresse e-mail de {{name}} est vérifiée. La console développeur lui est ouverte.",
+        "unchanged": "L’adresse e-mail de {{name}} était déjà vérifiée. Rien n’a changé."
+      },
       "reason": "Raison",
       "confirmName": "Saisissez {{name}} pour confirmer",
       "confirmNameHelp": "C’est une app de Boardsesh. La suspendre l’arrête pour tous les grimpeurs qui l’utilisent.",
@@ -723,6 +734,9 @@
         "invalid": "Vérifiez la raison : de 1 à 500 caractères. Le message peut en compter jusqu’à 1000.",
         "generic": "Impossible d’enregistrer. Réessayez.",
         "developerBanned": "Le développeur est banni. Levez d’abord le bannissement, puis réactivez l’app.",
+        "verifyEmailBanned": "Le développeur est banni. Levez le bannissement avant de vérifier son adresse e-mail.",
+        "emailUndeliverable": "L’adresse e-mail de ce compte ne peut pas recevoir de messages, elle ne peut donc pas être vérifiée.",
+        "emailChanged": "L’adresse e-mail de ce développeur a changé depuis le chargement de la page. Rechargez la page et contrôlez la nouvelle adresse avant de la marquer comme vérifiée.",
         "rateLimited": "Trop de modifications d’affilée. Attendez une minute, puis réessayez.",
         "targetIsAdmin": "Impossible de bannir un administrateur. Retirez d’abord le rôle d’administrateur."
       }
@@ -737,6 +751,7 @@
       "unsuspended": "Réactivée par {{actor}}",
       "developerBanned": "Développeur banni par {{actor}}",
       "developerUnbanned": "Bannissement levé par {{actor}}",
+      "developerEmailVerified": "Adresse e-mail du développeur vérifiée par {{actor}}",
       "limitsChanged": "Limites modifiées par {{actor}} : {{previousActive}} → {{active}} actives, {{previousDaily}} → {{daily}} nouvelles par 24 heures",
       "whenWithReason": "{{date}} · {{reason}}"
     }
