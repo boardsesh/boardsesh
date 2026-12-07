@@ -32,7 +32,7 @@ La tua parete non ha il Bluetooth? Il proprietario del pannello, o chiunque poss
 
 <Steps>
 <Step>Tocca il tuo avatar, poi Cambia pannello.</Step>
-<Step>Tocca ⋯ sul pannello, poi Modifica pannello. Su una Spraywall dice Modifica la Spraywall.</Step>
+<Step>Tocca ⋯ sul pannello, poi Modifica il pannello. Su una Spraywall dice Modifica la Spraywall.</Step>
 <Step>Apri Altre opzioni.</Step>
 <Step>Sotto Luci, attiva Illuminato da un dispositivo a parete. Tranne che su una Spraywall, Il pannello ha luci LED deve essere attivo perché compaia.</Step>
 </Steps>
@@ -68,7 +68,7 @@ Non inviare un header `Origin`. Il server accetta una connessione senza header e
 
 ### Controlla il tuo user agent [#user-agent]
 
-Aprire il socket è una GET HTTP. Boardsesh rifiuta una GET il cui user agent dichiara di essere automazione, con un semplice HTTP 403, prima di leggere la tua chiave. Queste parole, ovunque nello user agent e in qualsiasi maiuscola o minuscola, lo fanno scattare: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La stessa regola vale per il download delle posizioni delle prese.
+Aprire il socket è una GET HTTP. Boardsesh rifiuta una GET il cui user agent dichiara di essere automazione, con un semplice HTTP 403, prima di leggere la tua chiave. Queste parole, ovunque nello user agent e in qualsiasi maiuscola o minuscola, lo fanno scattare: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La stessa regola vale per il download delle posizioni delle prese. La risposta 403 porta l'header `Server: cloudflare`.
 
 Il pacchetto `ws` di Node non invia nessuno user agent, quindi passa. `websockets` di Python ne invia uno come `Python/3.12 websockets/13.1`, che viene rifiutato.
 
@@ -196,7 +196,8 @@ query MyBoards {
 ```
 
 - Restituisce ogni pannello di cui è proprietario il titolare della chiave, compresi quelli privati.
-- I pannelli eliminati e le Spraywall archiviate (la vecchia parete dopo un reset) sono esclusi. Lo sono anche i pannelli che il proprietario segue soltanto o a cui è stato invitato.
+- I pannelli eliminati e le Spraywall archiviate (la vecchia Spraywall dopo un reset) sono esclusi. Lo sono anche i pannelli che il proprietario segue soltanto o a cui è stato invitato.
+- Reimpostare una Spraywall crea una nuova Spraywall con un nuovo `boardId` e un nuovo `uuid`, e archivia la vecchia appena la nuova viene pubblicata. Niente nel feed della vecchia Spraywall rimanda alla nuova. Esegui questa query a ogni avvio del dispositivo e, se il `boardId` salvato non c'è più, chiedi al proprietario di scegliere di nuovo. La nuova Spraywall mantiene il nome della vecchia.
 - Funziona solo su un socket connesso con una chiave del controller valida. Qualsiasi altro caso ottiene `UNAUTHENTICATED`, e lo stesso vale per una chiave eliminata, anche su un socket già aperto.
 - Le app non mostrano il `boardId` numerico di un pannello, quindi questa query è il modo in cui un dispositivo lo ottiene.
 
@@ -246,7 +247,7 @@ Quando non c'è più niente da ascoltare, graphql-ws chiude il socket, quindi il
 ## Resta connesso [#stay-connected]
 
 - Riconnettiti con backoff. Riprova per sempre, partendo da circa 1 secondo e raddoppiando fino a circa un minuto, con jitter. graphql-ws si reiscrive da solo dopo una riconnessione; un client che non lo fa deve iscriversi di nuovo. In ogni caso, recupera di nuovo `boardRecentClimbs`.
-- Rispondi ai ping. Il server fa ping a ogni socket ogni 30 secondi e chiude quello che salta un pong. Il pacchetto `ws` di Node risponde per te.
+- Rispondi ai ping. Il server fa ping a ogni socket ogni 12 secondi e chiude quello che non ha risposto con un pong entro 12 secondi. Il pacchetto `ws` di Node risponde per te.
 - Rispetta i limiti. Una chiave non ha fatto l'accesso, quindi i suoi limiti contano per indirizzo IP pubblico, condiviso con ogni client senza accesso dietro quell'indirizzo. Ognuno di questi consente 60 al minuto: iscriversi a `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` e `/render/controller-preview`.
 - Oltre un limite, GraphQL risponde con il codice `RATE_LIMITED` e `extensions.retryAfterSeconds`, e il download risponde `429` con `Retry-After`. Aspetta quel tempo.
 - Tieni una sola subscription di lunga durata per pannello. Non reiscriverti a intervalli.

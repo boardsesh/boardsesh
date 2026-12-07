@@ -254,12 +254,12 @@
       "upload": {
         "button": "Importer un logo",
         "busy": "Import en cours…",
-        "help": "SVG, jusqu’à 5 Mo. Convertis d’abord les traits en contours : on découpe le tracé lui-même, pas autour.",
+        "help": "SVG, jusqu’à 2 Mo. Convertis d’abord les traits en contours : on découpe le tracé lui-même, pas autour.",
         "signIn": "Connecte-toi pour importer un logo.",
         "previewAlt": "Ton logo importé",
         "stored": "Ton logo importé",
         "errors": {
-          "tooLarge": "Ce fichier est trop lourd. 5 Mo au maximum.",
+          "tooLarge": "Ce fichier est trop lourd. 2 Mo au maximum.",
           "noFile": "Aucun fichier n’est arrivé. Choisis ton logo et relance l’import.",
           "unsupportedType": "On n’a pas pu le lire comme un dessin. Réexporte-le en SVG simple.",
           "unsafeDrawing": "Ce dessin fait quelque chose qu’on ne découpera pas : un script, une police liée, une image externe. Réexporte-le en SVG simple.",

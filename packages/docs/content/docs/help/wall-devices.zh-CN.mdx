@@ -37,7 +37,7 @@ GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随
 <Step>在灯光下，打开由墙上设备点亮。除喷点墙外，必须先打开训练板装有 LED 灯，这个开关才会出现。</Step>
 </Steps>
 
-这块训练板上的攀岩者就可以点击取得岩壁控制权，不用再连接蓝牙，他们放上去的每条线路都会到达你的设备。关闭了训练板装有 LED 灯的训练板，用法相同。
+这块训练板上的攀岩者就可以点击取得岩壁控制权，不用再连接蓝牙，他们放上去的每条线路都会到达你的设备。训练板装有 LED 灯开关处于关闭状态时，用法也一样。
 
 ## 获取控制器密钥 [#key]
 
@@ -68,7 +68,7 @@ GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随
 
 ### 检查你的 User-Agent [#user-agent]
 
-打开 socket 就是一次 HTTP GET。如果 GET 请求的 User-Agent 表明它是自动化程序，Boardsesh 会在读取你的密钥之前，直接返回 HTTP 403。User-Agent 中只要出现下面这些词（不区分大小写）就会触发：`bot`、`crawler`、`spider`、`scraper`、`headless`、`python`、`go-http-client`、`java/`、`libwww`、`wget/`、`curl/`、`scrapy`、`httpclient`。下载岩点位置的请求适用同样的规则。
+打开 socket 就是一次 HTTP GET。如果 GET 请求的 User-Agent 表明它是自动化程序，Boardsesh 会在读取你的密钥之前，直接返回 HTTP 403。User-Agent 中只要出现下面这些词（不区分大小写）就会触发：`bot`、`crawler`、`spider`、`scraper`、`headless`、`python`、`go-http-client`、`java/`、`libwww`、`wget/`、`curl/`、`scrapy`、`httpclient`。下载岩点位置的请求适用同样的规则。这个 403 响应带有 `Server: cloudflare` 头。
 
 Node 的 `ws` 不发送 User-Agent，所以能通过。Python 的 `websockets` 会发送类似 `Python/3.12 websockets/13.1` 的内容，会被拒绝。
 
@@ -197,6 +197,7 @@ query MyBoards {
 
 - 它会返回密钥所有者拥有的每块训练板，包括私密的。
 - 已删除的训练板和已归档的喷点墙（重置后的旧墙）不在其中。所有者只是关注或受邀使用的训练板也不在其中。
+- 重置喷点墙会生成一面新的喷点墙，带有新的 `boardId` 和 `uuid`；新喷点墙发布后，旧的会被归档。旧喷点墙的数据流里没有任何内容指向新的。每次设备启动时都运行这个查询，如果保存的 `boardId` 不在结果里，请所有者重新选择。新喷点墙沿用旧喷点墙的名称。
 - 只有用有效控制器密钥连接的 socket 才能使用。其他情况会得到 `UNAUTHENTICATED`，密钥已删除时也一样，即使 socket 仍然打开。
 - 应用里不会显示训练板的数字 `boardId`，所以设备要靠这个查询拿到它。
 
@@ -246,7 +247,7 @@ query MyBoards {
 ## 保持连接 [#stay-connected]
 
 - 用退避策略重连。无限重试，从大约 1 秒开始，翻倍增长到约一分钟，并加入随机抖动。graphql-ws 在重连后会自动重新订阅；不会自动订阅的客户端必须重新订阅。无论哪种情况，都要重新获取 `boardRecentClimbs`。
-- 回应 ping。服务器每 30 秒向每个 socket 发送 ping，漏掉 pong 的 socket 会被断开。Node 的 `ws` 会自动回应。
+- 回应 ping。服务器每 12 秒向每个 socket 发送 ping，12 秒内没有回应 pong 的 socket 会被断开。Node 的 `ws` 会自动回应。
 - 遵守限额。密钥没有登录，所以它的限额按公网 IP 地址计算，与该地址后所有未登录客户端共享。以下每一项每分钟允许 60 次：订阅 `boardNowPlaying`、`controllerBoards`、`boardRecentClimbs`、`sprayWallRenderData` 和 `/render/controller-preview`。
 - 超出限额时，GraphQL 会返回代码 `RATE_LIMITED` 和 `extensions.retryAfterSeconds`，下载请求会返回 `429` 和 `Retry-After`。请等待那么长时间。
 - 每块训练板只保持一个长期订阅。不要定时重新订阅。

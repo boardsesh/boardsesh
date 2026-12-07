@@ -56,7 +56,7 @@ query Holds($uuid: ID!) {
 
 - Leave out `version` to get the published holds. A key never sees draft versions. A wall with nothing published yet (the owner is still marking holds) returns `null`, and so does a deleted wall.
 - A wall a moderator has hidden stays readable by its owner's key, as it does for the owner.
-- `cx`, `cy` and `r` are in the wall's canonical frame: a `boardWidth` × `boardHeight` rectangle in pixels, set from the first photo of the wall. There are no real-world units.
+- `cx`, `cy` and `r` are in the wall's canonical frame: a `boardWidth` × `boardHeight` rectangle in pixels, set from the first photo of the wall, with the origin at the top left and y pointing down. There are no real-world units.
 - `outline`, when present, is the hold's shape: a closed ring `[x0, y0, x1, y1, ...]` in units of the hold's own radius, relative to its centre. Null means a circle.
 - `homography` is a row-major 3×3 matrix (nine numbers) from the photo's pixels to the canonical frame. You need it to draw on top of `photo`: map canonical points through its inverse.
 - `photo.url` is a signed link that expires at `photo.expiresAt`. Never store it.
@@ -64,7 +64,7 @@ query Holds($uuid: ID!) {
 To project onto the wall, calibrate one homography from the canonical frame to your projector's space:
 
 - If the owner pinned the wall's four corners when adding it, the frame's corners are the wall's corners. Map them to the wall's corners as your projector sees them.
-- If `homography` is null or the identity (`1, 0, 0, 0, 1, 0, 0, 0, 1`), no corners were pinned and the frame is the whole photo. Calibrate against points you can find both on the wall and in the photo.
+- If `homography` is the identity (`1, 0, 0, 0, 1, 0, 0, 0, 1`), this photo has no usable corners and the frame is the whole photo. Calibrate against points you can find both on the wall and in the photo.
 
 Cache the holds per wall `uuid` and `versionNumber`. When the owner edits holds, a new version is published. Hold ids in a climb stay valid across versions, but a removed hold is no longer in `holds`, so skip ids you can't find. When a climb names a hold you don't have, fetch `sprayWallRenderData` again.
 

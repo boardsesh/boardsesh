@@ -1,6 +1,6 @@
 ---
 title: "Ordne Griffe deinen LEDs zu"
-description: "Dekodier den frames-String eines Boulders, lies die Griff-Rollencodes jedes Boards, geh mit gespiegelten Boulders um und finde die Position jedes Griffs an einer Spraywall oder einem Kilter-, Tension- oder MoonBoard-Board."
+description: "Dekodier den frames-String eines Boulders, lies die Griff-Rollencodes jedes Boards, geh mit gespiegelten Bouldern um und finde die Position jedes Griffs an einer Spraywall oder einem Kilter-, Tension- oder MoonBoard-Board."
 ---
 
 Jeder Boulder im Live-Feed eines Boards nennt seine Griffe in einem `frames`-String. Diese Seite zeigt, wie du aus diesem String leuchtende Griffe an deinem Projektor oder LED-Rig machst. Den Feed selbst bekommst du mit [Beleuchte Boulder mit eigener Hardware](/de/help/wall-devices).
@@ -39,7 +39,7 @@ Ist bei einem Tension-Board `mirrored` gleich `true`, ersetz jede `holdId` durch
 
 ### Spraywalls [#spray-coordinates]
 
-Führ das auf dem Socket des Geräts aus, mit seinem Key, und nimm die `uuid` der Wand aus `controllerBoards`.
+Führ das auf dem Socket des Geräts aus, mit seinem Key, und nimm die `uuid` der Spraywall aus `controllerBoards`.
 
 ```graphql title="Die Griffe einer Spraywall"
 query Holds($uuid: ID!) {
@@ -54,19 +54,19 @@ query Holds($uuid: ID!) {
 }
 ```
 
-- Lass `version` weg, um die veröffentlichten Griffe zu bekommen. Ein Key sieht nie Entwurfsversionen. Eine Wand, von der noch nichts veröffentlicht ist (die Besitzer*in markiert noch Griffe), liefert `null`, ebenso eine gelöschte Wand.
-- Eine Wand, die eine Moderator*in ausgeblendet hat, bleibt für den Key der Besitzer*in lesbar, genau wie für sie selbst.
-- `cx`, `cy` und `r` liegen im kanonischen Rahmen der Wand: ein Rechteck von `boardWidth` × `boardHeight` Pixeln, festgelegt am ersten Foto der Wand. Es gibt keine realen Einheiten.
+- Lass `version` weg, um die veröffentlichten Griffe zu bekommen. Ein Key sieht nie Entwurfsversionen. Eine Spraywall, von der noch nichts veröffentlicht ist (die Besitzer\*in markiert noch Griffe), liefert `null`, ebenso eine gelöschte Spraywall.
+- Eine Spraywall, die eine Moderator\*in ausgeblendet hat, bleibt für den Key der Besitzer\*in lesbar, genau wie für sie selbst.
+- `cx`, `cy` und `r` liegen im kanonischen Rahmen der Spraywall: ein Rechteck von `boardWidth` × `boardHeight` Pixeln, festgelegt am ersten Foto der Spraywall, mit dem Ursprung oben links und der y-Achse nach unten. Es gibt keine realen Einheiten.
 - `outline` ist, wenn vorhanden, die Form des Griffs: ein geschlossener Ring `[x0, y0, x1, y1, ...]` in Einheiten des Radius des Griffs, relativ zu seiner Mitte. Null heißt Kreis.
 - `homography` ist eine zeilenweise 3×3-Matrix (neun Zahlen) von den Pixeln des Fotos in den kanonischen Rahmen. Du brauchst sie, um auf `photo` zu zeichnen: Bilde kanonische Punkte durch ihre Inverse ab.
 - `photo.url` ist ein signierter Link, der bei `photo.expiresAt` abläuft. Speicher ihn nie.
 
-Um auf die Wand zu projizieren, kalibrier eine Homographie vom kanonischen Rahmen in den Raum deines Projektors:
+Um auf die Spraywall zu projizieren, kalibrier eine Homographie vom kanonischen Rahmen in den Raum deines Projektors:
 
-- Hat die Besitzer*in beim Hinzufügen die vier Ecken der Wand festgesetzt, sind die Ecken des Rahmens die Ecken der Wand. Bilde sie auf die Ecken der Wand ab, wie dein Projektor sie sieht.
-- Ist `homography` null oder die Identität (`1, 0, 0, 0, 1, 0, 0, 0, 1`), wurden keine Ecken festgesetzt und der Rahmen ist das ganze Foto. Kalibrier gegen Punkte, die du an der Wand und im Foto findest.
+- Hat die Besitzer\*in beim Hinzufügen die vier Ecken der Spraywall festgesetzt, sind die Ecken des Rahmens die Ecken der Spraywall. Bilde sie auf diese Ecken ab, wie dein Projektor sie sieht.
+- Ist `homography` die Identität (`1, 0, 0, 0, 1, 0, 0, 0, 1`), hat dieses Foto keine brauchbaren Ecken und der Rahmen ist das ganze Foto. Kalibrier gegen Punkte, die du an der Spraywall und im Foto findest.
 
-Cache die Griffe pro Wand-`uuid` und `versionNumber`. Bearbeitet die Besitzer*in Griffe, wird eine neue Version veröffentlicht. Griff-IDs in einem Boulder bleiben über Versionen gültig, aber ein entfernter Griff steht nicht mehr in `holds`, also überspring IDs, die du nicht findest. Nennt ein Boulder einen Griff, den du nicht hast, hol `sprayWallRenderData` erneut.
+Cache die Griffe pro Spraywall-`uuid` und `versionNumber`. Bearbeitet die Besitzer\*in Griffe, wird eine neue Version veröffentlicht. Griff-IDs in einem Boulder bleiben über Versionen gültig, aber ein entfernter Griff steht nicht mehr in `holds`, also überspring IDs, die du nicht findest. Nennt ein Boulder einen Griff, den du nicht hast, hol `sprayWallRenderData` erneut.
 
 ### Kilter, Tension und MoonBoard [#board-coordinates]
 

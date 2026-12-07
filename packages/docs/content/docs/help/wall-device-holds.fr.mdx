@@ -39,7 +39,7 @@ Sur une board Tension, quand `mirrored` vaut `true`, remplace chaque `holdId` pa
 
 ### Spraywalls [#spray-coordinates]
 
-Lance ceci sur le socket de l'appareil, avec sa clé, en utilisant l'`uuid` du mur retourné par `controllerBoards`.
+Lance ceci sur le socket de l'appareil, avec sa clé, en utilisant l'`uuid` du Spraywall retourné par `controllerBoards`.
 
 ```graphql title="Les prises d'un Spraywall"
 query Holds($uuid: ID!) {
@@ -54,19 +54,19 @@ query Holds($uuid: ID!) {
 }
 ```
 
-- Omets `version` pour obtenir les prises publiées. Une clé ne voit jamais les versions brouillon. Un mur sans rien de publié (le propriétaire est encore en train de marquer les prises) retourne `null`, tout comme un mur supprimé.
-- Un mur masqué par un modérateur reste lisible par la clé de son propriétaire, comme pour le propriétaire.
-- `cx`, `cy` et `r` sont dans le repère canonique du mur : un rectangle de `boardWidth` × `boardHeight` pixels, fixé à partir de la première photo du mur. Il n'y a aucune unité réelle.
+- Omets `version` pour obtenir les prises publiées. Une clé ne voit jamais les versions brouillon. Un Spraywall sans rien de publié (le propriétaire est encore en train de marquer les prises) retourne `null`, tout comme un Spraywall supprimé.
+- Un Spraywall masqué par un modérateur reste lisible par la clé de son propriétaire, comme pour le propriétaire.
+- `cx`, `cy` et `r` sont dans le repère canonique du Spraywall : un rectangle de `boardWidth` × `boardHeight` pixels, fixé à partir de la première photo du Spraywall, avec l'origine en haut à gauche et l'axe y vers le bas. Il n'y a aucune unité réelle.
 - `outline`, quand il est présent, est la forme de la prise : un anneau fermé `[x0, y0, x1, y1, ...]` en unités du rayon propre de la prise, relatif à son centre. Null veut dire un cercle.
 - `homography` est une matrice 3×3 en ordre ligne par ligne (neuf nombres) qui va des pixels de la photo au repère canonique. Il te la faut pour dessiner par-dessus `photo` : projette les points canoniques par son inverse.
 - `photo.url` est un lien signé qui expire à `photo.expiresAt`. Ne le stocke jamais.
 
-Pour projeter sur le mur, calibre une homographie du repère canonique vers l'espace de ton projecteur :
+Pour projeter sur le Spraywall, calibre une homographie du repère canonique vers l'espace de ton projecteur :
 
-- Si le propriétaire a épinglé les quatre coins du mur en l'ajoutant, les coins du repère sont ceux du mur. Associe-les aux coins du mur tels que ton projecteur les voit.
-- Si `homography` est null ou l'identité (`1, 0, 0, 0, 1, 0, 0, 0, 1`), aucun coin n'a été épinglé et le repère est toute la photo. Calibre sur des points que tu retrouves à la fois sur le mur et sur la photo.
+- Si le propriétaire a épinglé les quatre coins du Spraywall en l'ajoutant, les coins du repère sont ceux du Spraywall. Associe-les à ces coins tels que ton projecteur les voit.
+- Si `homography` est l'identité (`1, 0, 0, 0, 1, 0, 0, 0, 1`), cette photo n'a pas de coins exploitables et le repère est toute la photo. Calibre sur des points que tu retrouves à la fois sur le Spraywall et sur la photo.
 
-Mets les prises en cache par `uuid` de mur et `versionNumber`. Quand le propriétaire modifie les prises, une nouvelle version est publiée. Les identifiants de prises d'un bloc restent valides d'une version à l'autre, mais une prise retirée n'est plus dans `holds` : saute donc les identifiants introuvables. Quand un bloc nomme une prise que tu n'as pas, relis `sprayWallRenderData`.
+Mets les prises en cache par `uuid` de Spraywall et `versionNumber`. Quand le propriétaire modifie les prises, une nouvelle version est publiée. Les identifiants de prises d'un bloc restent valides d'une version à l'autre, mais une prise retirée n'est plus dans `holds` : saute donc les identifiants introuvables. Quand un bloc nomme une prise que tu n'as pas, relis `sprayWallRenderData`.
 
 ### Kilter, Tension et MoonBoard [#board-coordinates]
 

@@ -39,7 +39,7 @@ En un plafón Tension, cuando `mirrored` es `true`, sustituye cada `holdId` por 
 
 ### Spraywalls [#spray-coordinates]
 
-Ejecuta esto en el socket del dispositivo, con su clave, usando el `uuid` del muro de `controllerBoards`.
+Ejecuta esto en el socket del dispositivo, con su clave, usando el `uuid` del Spraywall de `controllerBoards`.
 
 ```graphql title="Las presas de un Spraywall"
 query Holds($uuid: ID!) {
@@ -54,19 +54,19 @@ query Holds($uuid: ID!) {
 }
 ```
 
-- Omite `version` para obtener las presas publicadas. Una clave nunca ve versiones en borrador. Un muro sin nada publicado todavía (el dueño sigue marcando presas) devuelve `null`, y también un muro eliminado.
-- Un muro que un moderador ha ocultado sigue siendo legible con la clave de su dueño, igual que para el dueño.
-- `cx`, `cy` y `r` están en el marco canónico del muro: un rectángulo de `boardWidth` × `boardHeight` píxeles, fijado a partir de la primera foto del muro. No hay unidades del mundo real.
+- Omite `version` para obtener las presas publicadas. Una clave nunca ve versiones en borrador. Un Spraywall sin nada publicado todavía (el dueño sigue marcando presas) devuelve `null`, y también un Spraywall eliminado.
+- Un Spraywall que un moderador ha ocultado sigue siendo legible con la clave de su dueño, igual que para el dueño.
+- `cx`, `cy` y `r` están en el marco canónico del Spraywall: un rectángulo de `boardWidth` × `boardHeight` píxeles, fijado a partir de la primera foto del Spraywall, con el origen arriba a la izquierda y el eje y hacia abajo. No hay unidades del mundo real.
 - `outline`, cuando existe, es la forma de la presa: un anillo cerrado `[x0, y0, x1, y1, ...]` en unidades del radio de la propia presa, relativo a su centro. Null significa un círculo.
 - `homography` es una matriz 3×3 por filas (nueve números) de los píxeles de la foto al marco canónico. La necesitas para dibujar encima de `photo`: pasa los puntos canónicos por su inversa.
 - `photo.url` es un enlace firmado que caduca en `photo.expiresAt`. No lo guardes nunca.
 
-Para proyectar sobre el muro, calibra una homografía del marco canónico al espacio de tu proyector:
+Para proyectar sobre el Spraywall, calibra una homografía del marco canónico al espacio de tu proyector:
 
-- Si el dueño fijó las cuatro esquinas del muro al añadirlo, las esquinas del marco son las esquinas del muro. Asígnalas a las esquinas del muro como las ve tu proyector.
-- Si `homography` es null o la identidad (`1, 0, 0, 0, 1, 0, 0, 0, 1`), no se fijaron esquinas y el marco es la foto entera. Calibra con puntos que puedas encontrar tanto en el muro como en la foto.
+- Si el dueño fijó las cuatro esquinas del Spraywall al añadirlo, las esquinas del marco son las esquinas del Spraywall. Asígnalas a esas esquinas tal como las ve tu proyector.
+- Si `homography` es la identidad (`1, 0, 0, 0, 1, 0, 0, 0, 1`), esta foto no tiene esquinas útiles y el marco es la foto entera. Calibra con puntos que puedas encontrar tanto en el Spraywall como en la foto.
 
-Guarda las presas en caché por `uuid` del muro y `versionNumber`. Cuando el dueño edita presas, se publica una versión nueva. Los ids de presa de un bloque siguen valiendo entre versiones, pero una presa eliminada ya no está en `holds`, así que salta los ids que no encuentres. Si un bloque nombra una presa que no tienes, vuelve a consultar `sprayWallRenderData`.
+Guarda las presas en caché por `uuid` del Spraywall y `versionNumber`. Cuando el dueño edita presas, se publica una versión nueva. Los ids de presa de un bloque siguen valiendo entre versiones, pero una presa eliminada ya no está en `holds`, así que salta los ids que no encuentres. Si un bloque nombra una presa que no tienes, vuelve a consultar `sprayWallRenderData`.
 
 ### Kilter, Tension y MoonBoard [#board-coordinates]
 

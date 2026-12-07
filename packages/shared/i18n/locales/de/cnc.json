@@ -254,12 +254,12 @@
       "upload": {
         "button": "Logo hochladen",
         "busy": "Wird hochgeladen…",
-        "help": "SVG, bis 5 MB. Wandle Striche vorher in Konturen um — wir fräsen den Pfad selbst, nicht darum herum.",
+        "help": "SVG, bis 2 MB. Wandle Striche vorher in Konturen um — wir fräsen den Pfad selbst, nicht darum herum.",
         "signIn": "Melde dich an, um ein Logo hochzuladen.",
         "previewAlt": "Dein hochgeladenes Logo",
         "stored": "Dein hochgeladenes Logo",
         "errors": {
-          "tooLarge": "Die Datei ist zu groß. Mehr als 5 MB geht nicht.",
+          "tooLarge": "Die Datei ist zu groß. Mehr als 2 MB geht nicht.",
           "noFile": "Es ist keine Datei angekommen. Wähle dein Logo noch einmal aus und lade es hoch.",
           "unsupportedType": "Das konnten wir nicht als Zeichnung lesen. Exportiere es noch einmal als einfaches SVG.",
           "unsafeDrawing": "Diese Zeichnung macht etwas, das wir nicht fräsen: ein Skript, eine verlinkte Schrift, ein externes Bild. Exportiere sie noch einmal als einfaches SVG.",
