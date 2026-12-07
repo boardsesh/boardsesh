@@ -57,6 +57,59 @@ function makeEnv(opts: {
   };
 }
 
+describe('the shipped Android reentrant gesture-cancellation guard', () => {
+  const gestureRule = REAL_RULES.find((rule) => rule.package === 'react-native-gesture-handler')!;
+  const guard = `if (state == STATE_END || state == STATE_CANCELLED || state == STATE_FAILED) {
+        return
+      }`;
+  const source = `
+      cancelPointers()
+
+      // Boardsesh #8427
+      ${guard}
+    }
+    val oldState = state
+`;
+
+  function checkSource(installedSource: string) {
+    return checkPatchesApplied(
+      [gestureRule],
+      makeEnv({
+        patchedDependencies: { [gestureRule.patchedKey]: `patches/${gestureRule.patchedKey}.patch` },
+        versions: { 'react-native-gesture-handler': '3.3.0' },
+        files: { [`react-native-gesture-handler::${gestureRule.file}`]: installedSource },
+      }),
+    );
+  }
+
+  it('keeps the nested terminal transition before the outer transition resumes', () => {
+    expect(checkSource(source).errors).toEqual([]);
+  });
+
+  it.each(['STATE_END', 'STATE_CANCELLED', 'STATE_FAILED'])(
+    'rejects losing protection for the nested %s outcome',
+    (terminalState) => {
+      expect(checkSource(source.replace(`state == ${terminalState}`, 'false')).errors).not.toEqual([]);
+    },
+  );
+
+  it('rejects a marker without the return guard', () => {
+    expect(checkSource(source.replace(guard, '')).errors).not.toEqual([]);
+  });
+
+  it('rejects checking terminal state before synchronous pointer cancellation', () => {
+    const unsafeSource = `private fun cancelPointers() {}\n${source}`
+      .replace(guard, '')
+      .replace('      cancelPointers()', `${guard}\n      cancelPointers()`);
+    expect(checkSource(unsafeSource).errors).toContainEqual(expect.stringContaining('must appear before'));
+  });
+
+  it('rejects running the guard only after overwriting the state', () => {
+    const unsafeSource = source.replace(guard, '').replace('val oldState = state', `val oldState = state\n${guard}`);
+    expect(checkSource(unsafeSource).errors).toContainEqual(expect.stringContaining('must appear before'));
+  });
+});
+
 describe('the shipped expo-sqlite lifetime guards', () => {
   const sqliteKey = 'expo-sqlite@58.0.18';
   const sqliteRules = REAL_RULES.filter((rule) => rule.package === 'expo-sqlite');

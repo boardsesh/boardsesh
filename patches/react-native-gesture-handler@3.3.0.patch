@@ -1,0 +1,16 @@
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+--- a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+@@ -610,6 +610,12 @@
+       (newState == STATE_END || newState == STATE_CANCELLED || newState == STATE_FAILED)
+     ) {
+       cancelPointers()
++
++      // Boardsesh #8427: a synchronous cancellation callback can finish the
++      // gesture and clear its orchestrator. The nested transition owns cleanup.
++      if (state == STATE_END || state == STATE_CANCELLED || state == STATE_FAILED) {
++        return
++      }
+     }
+ 
+     val oldState = state
