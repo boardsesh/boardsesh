@@ -32,7 +32,7 @@ a production rollout or a physical-device result.
 | [Board merge tombstones and serial-board dedupe](board-merge-tombstones.md) | `board-merge-tombstones.md` |
 | [Embedded Architecture](embedded-architecture.md) | `embedded-architecture.md` |
 | [Spray wall LED setup (MVP)](spray-wall-led.md) | `spray-wall-led.md` |
-| [Wall devices: lighting Boardsesh climbs from your own hardware](wall-devices.md) | `wall-devices.md` |
+| [Wall devices: maintainer notes](wall-devices.md) | `wall-devices.md` |
 | [WLED Bluetooth for Spraywalls](wled-bluetooth.md) | `wled-bluetooth.md` |
 | [Woods climb rules and authoring](woods-climb-rules.md) | `woods-climb-rules.md` |
 | [MoonBoard Bluetooth interoperability audit](moonboard-bluetooth-audit-2026-11-20.md) | `moonboard-bluetooth-audit-2026-11-20.md` |

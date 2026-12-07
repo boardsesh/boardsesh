@@ -1,0 +1,122 @@
+---
+title: "Ordne Griffe deinen LEDs zu"
+description: "Dekodier den frames-String eines Boulders, lies die Griff-Rollencodes jedes Boards, geh mit gespiegelten Boulders um und finde die Position jedes Griffs an einer Spraywall oder einem Kilter-, Tension- oder MoonBoard-Board."
+---
+
+Jeder Boulder im Live-Feed eines Boards nennt seine Griffe in einem `frames`-String. Diese Seite zeigt, wie du aus diesem String leuchtende Griffe an deinem Projektor oder LED-Rig machst. Den Feed selbst bekommst du mit [Beleuchte Boulder mit eigener Hardware](/de/help/wall-devices).
+
+## Lies die Griffe [#frames]
+
+Ein `frames`-String ist eine Liste von `p<holdId>r<roleCode>`-Tokens ohne Trennzeichen, zum Beispiel `p1083r1p1121r2p1200r3p1370r4`.
+
+- `holdId` ist die Griff-ID des Boards. Bei einer Spraywall ist es die `id` in `sprayWallRenderData.holds`.
+- `roleCode` sagt, wofür der Griff da ist, und hängt vom Board ab. Der `boardType` aus `controllerBoards` sagt dir, welche Zeile gilt.
+
+### Rollencodes [#roles]
+
+| Board | Start | Hand | Ziel | Fuß |
+| --- | --- | --- | --- | --- |
+| Spraywall | 1 | 2 | 3 | 4 |
+| Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
+| Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43 und 36 bis 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
+| MoonBoard | 42 | 43 | 44 | keine |
+
+Die Kilter-Codes 36 bis 41 sind Handgriffe nur mit Farbe, ohne Start oder Ziel.
+
+### Boulder mit mehreren Frames [#several-frames]
+
+Etwa 1 von 1.000 Katalog-Bouldern hat mehrere Frames, durch Kommas getrennt. Ein Frame nach dem ersten, der mit `"` beginnt, ändert den Frame davor, wobei `x<holdId>` einen Griff ausschaltet. Ein Frame nach dem ersten ohne `"` gibt die gesamte Menge leuchtender Griffe neu an.
+
+Für ein Standbild lässt du jeden Griff leuchten, den irgendein Frame beleuchtet, wobei die Rolle des letzten Frames gewinnt. Die Boardsesh-Apps und der ESP32-Controller machen es genauso.
+
+### Gespiegelte Boulder [#mirrored]
+
+Beim Spiegeln wird jeder Griff durch sein Gegenstück auf der anderen Seite des Boards ersetzt. Von den Boards auf dieser Seite spiegelt nur Tension, und zwar bei jedem Layout außer Layout 11. Kilter, MoonBoard und Spraywalls spiegeln nie, ignorier `mirrored` dort also.
+
+Ist bei einem Tension-Board `mirrored` gleich `true`, ersetz jede `holdId` durch ihr Spiegelgegenstück, bevor du Positionen nachschlägst. Der `frames`-String selbst ist immer der ungespiegelte Boulder.
+
+## Finde jeden Griff an der Wand [#coordinates]
+
+### Spraywalls [#spray-coordinates]
+
+Führ das auf dem Socket des Geräts aus, mit seinem Key, und nimm die `uuid` der Wand aus `controllerBoards`.
+
+```graphql title="Die Griffe einer Spraywall"
+query Holds($uuid: ID!) {
+  sprayWallRenderData(uuid: $uuid) {
+    versionNumber
+    boardWidth
+    boardHeight
+    homography
+    holds { id cx cy r outline }
+    photo { url width height expiresAt }
+  }
+}
+```
+
+- Lass `version` weg, um die veröffentlichten Griffe zu bekommen. Ein Key sieht nie Entwurfsversionen. Eine Wand, von der noch nichts veröffentlicht ist (die Besitzer*in markiert noch Griffe), liefert `null`, ebenso eine gelöschte Wand.
+- Eine Wand, die eine Moderator*in ausgeblendet hat, bleibt für den Key der Besitzer*in lesbar, genau wie für sie selbst.
+- `cx`, `cy` und `r` liegen im kanonischen Rahmen der Wand: ein Rechteck von `boardWidth` × `boardHeight` Pixeln, festgelegt am ersten Foto der Wand. Es gibt keine realen Einheiten.
+- `outline` ist, wenn vorhanden, die Form des Griffs: ein geschlossener Ring `[x0, y0, x1, y1, ...]` in Einheiten des Radius des Griffs, relativ zu seiner Mitte. Null heißt Kreis.
+- `homography` ist eine zeilenweise 3×3-Matrix (neun Zahlen) von den Pixeln des Fotos in den kanonischen Rahmen. Du brauchst sie, um auf `photo` zu zeichnen: Bilde kanonische Punkte durch ihre Inverse ab.
+- `photo.url` ist ein signierter Link, der bei `photo.expiresAt` abläuft. Speicher ihn nie.
+
+Um auf die Wand zu projizieren, kalibrier eine Homographie vom kanonischen Rahmen in den Raum deines Projektors:
+
+- Hat die Besitzer*in beim Hinzufügen die vier Ecken der Wand festgesetzt, sind die Ecken des Rahmens die Ecken der Wand. Bilde sie auf die Ecken der Wand ab, wie dein Projektor sie sieht.
+- Ist `homography` null oder die Identität (`1, 0, 0, 0, 1, 0, 0, 0, 1`), wurden keine Ecken festgesetzt und der Rahmen ist das ganze Foto. Kalibrier gegen Punkte, die du an der Wand und im Foto findest.
+
+Cache die Griffe pro Wand-`uuid` und `versionNumber`. Bearbeitet die Besitzer*in Griffe, wird eine neue Version veröffentlicht. Griff-IDs in einem Boulder bleiben über Versionen gültig, aber ein entfernter Griff steht nicht mehr in `holds`, also überspring IDs, die du nicht findest. Nennt ein Boulder einen Griff, den du nicht hast, hol `sprayWallRenderData` erneut.
+
+### Kilter, Tension und MoonBoard [#board-coordinates]
+
+Diese Boards haben eine kleine binäre Geometriedatei. Es ist kein Key nötig.
+
+```txt title="Griffpositionen für eine Kilter Homewall 10x12"
+https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8&size_id=25&set_ids=26,27,28,29&kind=geometry
+```
+
+| Parameter | Wert |
+| --- | --- |
+| `board_name` | `kilter`, `tension` oder `moonboard` |
+| `layout_id`, `size_id` | `layoutId` und `sizeId` aus `controllerBoards` |
+| `set_ids` | `setIds` aus `controllerBoards`, kommagetrennt, höchstens 16 |
+| `kind` | `geometry` für die Datei unten, oder `image` für das passende Board-Bild als JPEG |
+| `v` | Optional. Der SHA-256 der Datei in Kleinbuchstaben-Hex, aus ihrem `ETag` ohne die Anführungszeichen. |
+
+Der `ETag` der Antwort enthält den SHA-256 der Datei. Hängst du `&v=<dieser Hash>` an, kann die Antwort für immer gecacht werden. Hat sich die Datei seitdem geändert, antwortet der Server mit `409`. Ohne `v` kann sie eine Stunde gecacht werden, und `If-None-Match` bekommt ein `304`.
+
+Die Datei ist Little-Endian, Format `BSGM` Version 1:
+
+| Offset | Größe | Feld |
+| --- | --- | --- |
+| 0 | 4 | ASCII `BSGM` |
+| 4 | 2 | Formatversion, `1` |
+| 6 | 2 | `count`, die Anzahl der Positionen |
+| 8 | 2 | Bildbreite in Pixeln |
+| 10 | 2 | Bildhöhe in Pixeln |
+| 12 + 8 × i | 2 | LED-Position |
+| 12 + 8 × i + 2 | 2 | x, Pixel von links |
+| 12 + 8 × i + 4 | 2 | y, Pixel von oben |
+| 12 + 8 × i + 6 | 2 | Radius in Pixeln |
+
+Die Einträge sind nach LED-Position sortiert. Für einen Projektor sind zwei Grenzen wichtig:
+
+- Der Pixelraum ist klein: Die lange Seite hat höchstens 330 px. Das reicht für ein Ziel an einer Wand, ist aber grob für eine genaue Platzierung.
+- Die Einträge sind nach LED-Position geordnet, der Reihenfolge der LEDs auf dem Streifen des Boards, nicht nach der Griff-ID in `frames`.
+
+Cache die Geometrie pro Board-Name, Layout, Größe und Griff-Sets. Andere Board-Typen, die `controllerBoards` liefern kann, haben keinen Download für Griffpositionen.
+
+### Von Griff-IDs zu LED-Positionen [#led-positions]
+
+Die Geometriedatei enthält keine Griff-IDs, also brauchst du eine Zuordnung von jeder `holdId` in `frames` zu ihrer LED-Position. Nimm sie aus dem Boardsesh-Quellcode, der unter der Apache-2.0-Lizenz offen liegt auf [github.com/boardsesh/boardsesh](https://github.com/boardsesh/boardsesh):
+
+- `getLedPlacements` ordnet Griff-IDs bei Kilter und Tension LED-Positionen zu.
+- `getMoonboardSerialPosition` macht dasselbe für MoonBoard.
+- `getBoardDetails` liefert die Position jedes Kilter- und Tension-Griffs auf dem Board-Bild in voller Größe, nach Griff-ID, mit seinem Spiegelgegenstück. Das ist höher aufgelöst als die Geometriedatei.
+
+## Weiter geht's [#next]
+
+- [Beleuchte Boulder mit eigener Hardware](/de/help/wall-devices)
+- [Richte deine Spraywall ein](/de/help/spray-walls)
+- [Baupläne für eine Wand zu Hause](/de/help/build-plans)

@@ -1,0 +1,9 @@
+{
+  "title": "训练板制作者",
+  "defaultOpen": false,
+  "pages": [
+    "../build-plans",
+    "../wall-devices",
+    "../wall-device-holds"
+  ]
+}

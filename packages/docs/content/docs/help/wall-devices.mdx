@@ -1,0 +1,261 @@
+---
+title: "Light climbs on your own hardware"
+description: "Build a laser projector, LED rig or display that shows the climb on a Boardsesh board: get a controller key, connect, follow the board's live feed and stay connected."
+---
+
+This guide is for people building a device that shows the climb a climber has put on their wall, such as a laser projector, a custom LED rig or a display. The device connects to Boardsesh over a WebSocket and follows one board's live feed. To turn each climb into lit holds, read [Map holds to your LEDs](/en/help/wall-device-holds) next.
+
+## What a device can use [#contract]
+
+A device talks to two endpoints:
+
+- `wss://ws.boardsesh.com/graphql` for the live feed and the queries below.
+- `https://ws.boardsesh.com/render/controller-preview` for hold positions on Kilter, Tension and MoonBoard boards.
+
+Build only on these operations:
+
+| Operation | What it gives you |
+| --- | --- |
+| `controllerBoards` | The boards the key's owner owns, for your setup screen. |
+| `boardNowPlaying` | A live stream of what goes on one board's wall. |
+| `boardRecentClimbs` | The climbs lit on that board lately, to start from. |
+| `sprayWallRenderData` | A spray wall's holds and photo. See [Spray walls](/en/help/wall-device-holds#spray-coordinates). |
+| `/render/controller-preview` | Hold positions for a Kilter, Tension or MoonBoard setup. See [Kilter, Tension and MoonBoard](/en/help/wall-device-holds#board-coordinates). |
+
+The rest of the GraphQL schema is internal to the Boardsesh apps and can change without notice, so don't build on it.
+
+## Where the climbs come from [#source]
+
+A climb reaches the feed when someone puts it on the wall in the Boardsesh app. A phone connected to the board over Bluetooth reports each climb it lights.
+
+No Bluetooth on your wall? The board's owner, or anyone who can edit the board, turns this on in the app:
+
+<Steps>
+<Step>Tap your avatar, then Change board.</Step>
+<Step>Tap ⋯ on the board, then Edit board. On a spray wall it reads Edit Spraywall.</Step>
+<Step>Open More options.</Step>
+<Step>Under Lights, turn on Lit by a wall device. Except on a spray wall, Board has LED lights must be on for it to show.</Step>
+</Steps>
+
+Climbers on that board then tap Take the wall instead of connecting, and each climb they put up reaches your device. A board with Board has LED lights switched off works the same way.
+
+## Get a controller key [#key]
+
+The device never signs in as a person. It uses a controller key that the board's owner makes on the website.
+
+<Steps>
+<Step>Sign in at [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
+<Step>Under ESP32 Controllers, tap Add Controller.</Step>
+<Step>For Board Type, pick Kilter, Tension or Spraywall.</Step>
+<Step>Tap Register Controller, then Copy API Key.</Step>
+</Steps>
+
+- The key is shown once. If you lose it, tap Delete Controller, then Yes, delete, and register a new one.
+- Board Type doesn't limit the key. Spraywall asks for nothing else. Kilter and Tension ask for a Layout, Size and Hold Sets, and any valid choice works. The board the device follows comes from the board id it subscribes to.
+- The key belongs to the account that made it. On that account's own boards it reads what the owner reads, private spray walls included. Any other board reads as it would for a signed-out visitor, even one the owner follows or reaches through a gym.
+- The key cannot log climbs, edit a board or read the owner's account.
+- Treat it like a password. Delete Controller in Settings revokes it. A socket that is already open loses the owner's boards within 30 seconds. A new socket with that key still connects, but only as a signed-out visitor.
+
+## Connect [#connect]
+
+| Setting | Value |
+| --- | --- |
+| URL | `wss://ws.boardsesh.com/graphql` |
+| Subprotocol | `graphql-transport-ws` (the graphql-ws protocol) |
+| Connection params | `{ "controllerApiKey": "<your key>" }` |
+
+Don't send an `Origin` header. The server accepts a connection with none and refuses origins it doesn't know. Node's `ws` package sends none.
+
+### Check your user agent [#user-agent]
+
+Opening the socket is an HTTP GET. Boardsesh refuses a GET whose user agent says it is automation, with a plain HTTP 403, before your key is read. These words anywhere in the user agent, in any case, trigger it: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. The same rule covers the hold-position download.
+
+Node's `ws` sends no user agent, so it gets through. Python's `websockets` sends one like `Python/3.12 websockets/13.1`, which is refused.
+
+- Best: send a user agent that names your device and contains none of those words, such as `myprojector/1.0`.
+- If your library adds one you can't remove, put your device's name first, such as `myprojector/1.0 Python/3.12 websockets/13.1`, and ask us to allow your device name. Email support@boardsesh.com with the name and the full user agent your device sends.
+
+### A bad key still connects [#bad-key]
+
+A wrong or deleted key does not fail the connection. Neither does a server error while the key is checked. You get a working socket that reads as a signed-out visitor: `controllerBoards` answers `UNAUTHENTICATED`, a private board answers `Board not found`, and public boards keep working.
+
+The socket stays that way until it reconnects. Treat either answer as a reason to connect again, with backoff.
+
+### A working client [#example]
+
+A short Node example with graphql-ws 6 and `ws`. It follows one wall, catches up after every connect and retries when the server ends the feed.
+
+```js title="Follow one wall (Node)"
+import { createClient } from 'graphql-ws';
+import WebSocket from 'ws';
+
+// From controllerBoards (see Find the board).
+const BOARD = { boardId: 1234, boardUuid: 'the-board-uuid' };
+
+const NOW_PLAYING = /* GraphQL */ `
+  subscription NowPlaying($boardId: Int!, $boardUuid: ID) {
+    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid) {
+      __typename
+      ... on BoardClimbSet {
+        climb { climbUuid name grade frames angle mirrored seq sentAt }
+      }
+      ... on BoardClimbCleared { clearedAt seq climbUuid }
+    }
+  }
+`;
+
+const RECENT = /* GraphQL */ `
+  query Recent($boardId: Int!, $boardUuid: ID) {
+    boardRecentClimbs(boardId: $boardId, boardUuid: $boardUuid) {
+      climbUuid name grade frames angle mirrored seq sentAt
+    }
+  }
+`;
+
+const client = createClient({
+  url: 'wss://ws.boardsesh.com/graphql',
+  webSocketImpl: WebSocket,
+  connectionParams: { controllerApiKey: process.env.BOARDSESH_CONTROLLER_KEY },
+  retryAttempts: Infinity,
+  // 1 s, 2 s, 4 s ... capped at 60 s, with jitter.
+  retryWait: async (retries) => {
+    const base = Math.min(60_000, 1_000 * 2 ** retries);
+    await new Promise((resolve) => setTimeout(resolve, base / 2 + Math.random() * (base / 2)));
+  },
+  shouldRetry: () => true,
+  // After every connect and reconnect, read what is already on the wall.
+  on: { connected: () => catchUp().catch(console.error) },
+});
+
+let lastSeq = 0;
+
+function show(seq, climb) {
+  if (seq <= lastSeq) return; // stale or duplicate
+  lastSeq = seq;
+  if (climb?.frames) light(climb); // your code: see Map holds to your LEDs
+  else clearWall(); // your code
+}
+
+async function catchUp() {
+  for await (const { data } of client.iterate({ query: RECENT, variables: BOARD })) {
+    const newest = data?.boardRecentClimbs?.[0];
+    if (newest) show(newest.seq, newest);
+    return;
+  }
+}
+
+function followWall() {
+  // retryAttempts covers a dropped socket. When the server ends this
+  // subscription, nothing retries it for you.
+  const tryAgainSoon = () => setTimeout(followWall, 30_000);
+  client.subscribe(
+    { query: NOW_PLAYING, variables: BOARD },
+    {
+      next: ({ data, errors }) => {
+        if (errors) return console.error(errors);
+        const event = data.boardNowPlaying;
+        if (event.__typename === 'BoardClimbSet') show(event.climb.seq, event.climb);
+        if (event.__typename === 'BoardClimbCleared') show(event.seq, null);
+        // Other event types arrive with only __typename. Ignore them.
+      },
+      error: (error) => {
+        console.error('subscription failed', error);
+        tryAgainSoon();
+      },
+      complete: () => {
+        console.warn('server ended the feed');
+        tryAgainSoon();
+      },
+    },
+  );
+}
+
+followWall();
+```
+
+One socket runs the subscription and the queries, so the device needs no second connection.
+
+## Find the board [#find-board]
+
+The device lists its owner's boards itself, so nobody has to copy an id. Run this in your setup screen once the socket is connected, show the names, and let the owner pick one.
+
+```graphql title="The owner's boards"
+query MyBoards {
+  controllerBoards {
+    boardId
+    uuid
+    name
+    boardType
+    layoutId
+    sizeId
+    setIds
+    angle
+    hasLeds
+  }
+}
+```
+
+- It returns every board the key's owner owns, private ones included.
+- Deleted boards and archived spray walls (the old wall after a reset) are left out. So are boards the owner only follows or was invited to.
+- It works only on a socket connected with a valid controller key. Anything else gets `UNAUTHENTICATED`, and so does a key that was deleted, even on an open socket.
+- The apps don't show a board's numeric `boardId`, so this query is how a device gets it.
+
+Store the chosen board's `boardId` and `uuid`, and send both to `boardNowPlaying` and `boardRecentClimbs`. A spray wall has `boardType: "spray"`, and its `uuid` is the key for `sprayWallRenderData`. For any other board, `boardType`, `layoutId`, `sizeId` and `setIds` are what the [hold-position download](/en/help/wall-device-holds#board-coordinates) needs. `setIds` is a comma-separated string.
+
+## Follow the wall [#follow]
+
+`boardNowPlaying` streams a union, `BoardPresenceEvent`. Each event carries `seq`, a per-board counter that only goes up and is shared by every event kind. Use it to order events and drop duplicates. It does not step by exactly one.
+
+A device needs two events:
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `BoardClimbSet` | Someone put a climb on the wall. | `climb`, with `seq` inside it |
+| `BoardClimbCleared` | The phone driving the wall turned off all its lights. | `clearedAt`, `seq`, `climbUuid` (null when unknown) |
+
+The union has other members, for stats, who holds the wall, history and more. Select only what you use: an event type you didn't select arrives with only `__typename`. A phone disconnecting does not clear the wall. The last climb stays lit until a new `BoardClimbSet` or a `BoardClimbCleared`.
+
+### The climb [#climb]
+
+| Field | Meaning |
+| --- | --- |
+| `climbUuid` | The climb. |
+| `name`, `grade`, `gradeColor`, `setter` | Display fields. Null when the key may not see the climb, such as someone else's draft. |
+| `frames` | The holds. See [Read the holds](/en/help/wall-device-holds#frames). Null when the key may not see the climb: there is nothing to draw, so treat it like a clear. |
+| `angle` | Board angle in degrees. Null means unknown; 0 is a real angle. |
+| `mirrored` | `true` when the climb was lit mirrored. Null means the sender didn't say; treat it as not mirrored. See [Mirrored climbs](/en/help/wall-device-holds#mirrored). |
+| `queueItemUuid` | The queue entry that lit it, if any. |
+| `source` | `boardsesh`, or missing, for a climb put up in Boardsesh. Another value means another app lit it. |
+| `sentByUserId`, `sentByDisplayName`, `sentByAvatarUrl` | Who lit it. A key is not signed in, so these follow each climber's privacy settings for a signed-out viewer, and are often null. |
+| `sentAt` | ISO 8601, server time. |
+| `seq` | Ordering, as above. |
+
+### When you subscribe [#on-subscribe]
+
+The subscription does not replay the climb already on the wall. Right after you subscribe it sends one thing at most: a `BoardClimbCleared`, if the wall was cleared and nothing has been lit since. After that, live events only.
+
+To show the current climb straight away, read `boardRecentClimbs(boardId, boardUuid)` with the same key and arguments. It returns up to 50 climbs lit through Boardsesh in the past seven days, newest first. The newest is on the wall unless a later `BoardClimbCleared` says otherwise. Subscribe, then fetch, and apply both in `seq` order, so a climb set in between isn't lost. The example above fetches after every connect.
+
+### When the feed ends [#feed-ends]
+
+- `Board not found` (code `NOT_FOUND`) means the key may not read this board, or the board doesn't exist. Check the `boardId` against `controllerBoards`: the board may have been deleted. The socket may also be signed out (see [A bad key still connects](#bad-key)), so connect again before you decide.
+- If the key loses access while subscribed, for example when the board changes owner, the feed ends at the next event. It ends with `Board not found` or with no error at all (`complete`). Don't reconnect in a tight loop. Wait, then try again with backoff.
+
+With nothing left to listen to, graphql-ws closes the socket, so the retry opens a new one and the key is checked again. If your client keeps its socket open, close it yourself first.
+
+## Stay connected [#stay-connected]
+
+- Reconnect with backoff. Retry forever, starting near 1 second and doubling to about a minute, with jitter. graphql-ws resubscribes on its own after a reconnect; a client that doesn't must subscribe again. Either way, fetch `boardRecentClimbs` again.
+- Answer pings. The server pings every socket every 30 seconds and drops one that misses a pong. Node's `ws` answers for you.
+- Keep to the limits. A key is not signed in, so its limits count per public IP address, shared with every signed-out client behind that address. Each of these allows 60 a minute: subscribing to `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` and `/render/controller-preview`.
+- Over a limit, GraphQL answers with code `RATE_LIMITED` and `extensions.retryAfterSeconds`, and the download answers `429` with `Retry-After`. Wait that long.
+- Hold one long-lived subscription per board. Don't resubscribe on a timer.
+- Poll only as a fallback. If the socket can't stay up, polling `boardRecentClimbs` every 10 to 30 seconds works, but it is slower and counts against the same limit.
+- The server rejects documents nested deeper than 10 levels. The documents here are well within that.
+
+## Keep going [#next]
+
+- [Map holds to your LEDs](/en/help/wall-device-holds)
+- [Set up your spray wall](/en/help/spray-walls)
+- [Put a climb on your board](/en/help/board-and-bluetooth)
+- [Build plans for a home wall](/en/help/build-plans)

@@ -117,7 +117,7 @@ Ad-hoc edits and direct feature requests don't trigger this workflow. If the use
 - `docs/integrations/local-training-mcp.md` — local training MCP installation, OAuth, SQLite sync, workouts, and release workflow.
 
 - `docs/qa/local-board-qa.md` — local-only connected-phone/ESP32 board driving, presence/history and shared-session QA, setup, recovery and evidence limits.
-- `docs/boards/wall-devices.md` — for external device builders (laser projectors, custom LEDs): get a controller key, subscribe to `boardNowPlaying`, decode frames, fetch hold coordinates, and stay connected.
+- `docs/boards/wall-devices.md` — maintainer notes behind the public wall-device guide (help/wall-devices): how a controller key reads, the user-agent allowlist procedure, and what the public contract leaves out on purpose.
 
 Read relevant `docs/` before working on the matching area; update docs when the system changes.
 

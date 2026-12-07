@@ -1,0 +1,261 @@
+---
+title: "Illumina i blocchi sul tuo hardware"
+description: "Costruisci un proiettore laser, un impianto LED o un display che mostra il blocco su un pannello Boardsesh: ottieni una chiave del controller, connettiti, segui il feed in tempo reale del pannello e resta connesso."
+---
+
+Questa guida è per chi costruisce un dispositivo che mostra il blocco che un climber ha messo sulla sua parete, come un proiettore laser, un impianto LED personalizzato o un display. Il dispositivo si connette a Boardsesh con un WebSocket e segue il feed in tempo reale di un solo pannello. Per trasformare ogni blocco in prese illuminate, leggi poi [Collega le prese ai tuoi LED](/it/help/wall-device-holds).
+
+## Cosa può usare un dispositivo [#contract]
+
+Un dispositivo parla con due endpoint:
+
+- `wss://ws.boardsesh.com/graphql` per il feed in tempo reale e le query qui sotto.
+- `https://ws.boardsesh.com/render/controller-preview` per le posizioni delle prese sui pannelli Kilter, Tension e MoonBoard.
+
+Costruisci solo su queste operazioni:
+
+| Operazione | Cosa ti dà |
+| --- | --- |
+| `controllerBoards` | I pannelli di cui è proprietario il titolare della chiave, per la tua schermata di configurazione. |
+| `boardNowPlaying` | Un flusso in tempo reale di ciò che succede sulla parete di un pannello. |
+| `boardRecentClimbs` | I blocchi illuminati da poco su quel pannello, da cui partire. |
+| `sprayWallRenderData` | Le prese e la foto di una Spraywall. Vedi [Spraywall](/it/help/wall-device-holds#spray-coordinates). |
+| `/render/controller-preview` | Le posizioni delle prese per una configurazione Kilter, Tension o MoonBoard. Vedi [Kilter, Tension e MoonBoard](/it/help/wall-device-holds#board-coordinates). |
+
+Il resto dello schema GraphQL è interno alle app Boardsesh e può cambiare senza preavviso, quindi non costruirci sopra.
+
+## Da dove arrivano i blocchi [#source]
+
+Un blocco arriva nel feed quando qualcuno lo illumina sulla parete nell'app Boardsesh. Un telefono connesso al pannello via Bluetooth segnala ogni blocco che accende.
+
+La tua parete non ha il Bluetooth? Il proprietario del pannello, o chiunque possa modificarlo, attiva questa opzione nell'app:
+
+<Steps>
+<Step>Tocca il tuo avatar, poi Cambia pannello.</Step>
+<Step>Tocca ⋯ sul pannello, poi Modifica pannello. Su una Spraywall dice Modifica la Spraywall.</Step>
+<Step>Apri Altre opzioni.</Step>
+<Step>Sotto Luci, attiva Illuminato da un dispositivo a parete. Tranne che su una Spraywall, Il pannello ha luci LED deve essere attivo perché compaia.</Step>
+</Steps>
+
+I climber di quel pannello toccano allora Prendi il pannello invece di connettersi, e ogni blocco che mettono arriva al tuo dispositivo. Un pannello con Il pannello ha luci LED disattivato funziona allo stesso modo.
+
+## Ottieni una chiave del controller [#key]
+
+Il dispositivo non accede mai come persona. Usa una chiave del controller che il proprietario del pannello crea sul sito.
+
+<Steps>
+<Step>Accedi su [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
+<Step>Sotto Controller ESP32, tocca Aggiungi controller.</Step>
+<Step>In Tipo di pannello, scegli Kilter, Tension o Spraywall.</Step>
+<Step>Tocca Registra controller, poi Copia chiave API.</Step>
+</Steps>
+
+- La chiave si vede una volta sola. Se la perdi, tocca Elimina controller, poi Sì, elimina, e registrane una nuova.
+- Tipo di pannello non limita la chiave. Spraywall non chiede altro. Kilter e Tension chiedono Layout, Dimensione e Set di prese, e va bene qualsiasi scelta valida. Il pannello che il dispositivo segue dipende dall'id del pannello a cui si iscrive.
+- La chiave appartiene all'account che l'ha creata. Sui pannelli di quell'account legge ciò che legge il proprietario, comprese le Spraywall private. Qualsiasi altro pannello si legge come lo vedrebbe un visitatore senza accesso, anche se il proprietario lo segue o ci arriva tramite una palestra.
+- La chiave non può registrare blocchi, modificare un pannello né leggere l'account del proprietario.
+- Trattala come una password. Elimina controller nelle Impostazioni la revoca. Un socket già aperto perde i pannelli del proprietario entro 30 secondi. Un nuovo socket con quella chiave si connette ancora, ma solo come visitatore senza accesso.
+
+## Connettiti [#connect]
+
+| Impostazione | Valore |
+| --- | --- |
+| URL | `wss://ws.boardsesh.com/graphql` |
+| Sottoprotocollo | `graphql-transport-ws` (il protocollo graphql-ws) |
+| Parametri di connessione | `{ "controllerApiKey": "<your key>" }` |
+
+Non inviare un header `Origin`. Il server accetta una connessione senza header e rifiuta le origini che non conosce. Il pacchetto `ws` di Node non ne invia nessuno.
+
+### Controlla il tuo user agent [#user-agent]
+
+Aprire il socket è una GET HTTP. Boardsesh rifiuta una GET il cui user agent dichiara di essere automazione, con un semplice HTTP 403, prima di leggere la tua chiave. Queste parole, ovunque nello user agent e in qualsiasi maiuscola o minuscola, lo fanno scattare: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La stessa regola vale per il download delle posizioni delle prese.
+
+Il pacchetto `ws` di Node non invia nessuno user agent, quindi passa. `websockets` di Python ne invia uno come `Python/3.12 websockets/13.1`, che viene rifiutato.
+
+- Meglio: invia uno user agent che nomina il tuo dispositivo e non contiene nessuna di quelle parole, come `myprojector/1.0`.
+- Se la tua libreria ne aggiunge uno che non puoi togliere, metti prima il nome del tuo dispositivo, come `myprojector/1.0 Python/3.12 websockets/13.1`, e chiedici di consentire il nome del tuo dispositivo. Scrivi a support@boardsesh.com con il nome e lo user agent completo che il tuo dispositivo invia.
+
+### Una chiave sbagliata si connette comunque [#bad-key]
+
+Una chiave sbagliata o eliminata non fa fallire la connessione. Nemmeno un errore del server durante il controllo della chiave. Ottieni un socket funzionante che si legge come visitatore senza accesso: `controllerBoards` risponde `UNAUTHENTICATED`, un pannello privato risponde `Board not found` e i pannelli pubblici continuano a funzionare.
+
+Il socket resta così finché non si riconnette. Considera entrambe le risposte un motivo per connetterti di nuovo, con backoff.
+
+### Un client funzionante [#example]
+
+Un breve esempio Node con graphql-ws 6 e `ws`. Segue una parete, si aggiorna dopo ogni connessione e riprova quando il server chiude il feed.
+
+```js title="Segui una parete (Node)"
+import { createClient } from 'graphql-ws';
+import WebSocket from 'ws';
+
+// Da controllerBoards (vedi Trova il pannello).
+const BOARD = { boardId: 1234, boardUuid: 'the-board-uuid' };
+
+const NOW_PLAYING = /* GraphQL */ `
+  subscription NowPlaying($boardId: Int!, $boardUuid: ID) {
+    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid) {
+      __typename
+      ... on BoardClimbSet {
+        climb { climbUuid name grade frames angle mirrored seq sentAt }
+      }
+      ... on BoardClimbCleared { clearedAt seq climbUuid }
+    }
+  }
+`;
+
+const RECENT = /* GraphQL */ `
+  query Recent($boardId: Int!, $boardUuid: ID) {
+    boardRecentClimbs(boardId: $boardId, boardUuid: $boardUuid) {
+      climbUuid name grade frames angle mirrored seq sentAt
+    }
+  }
+`;
+
+const client = createClient({
+  url: 'wss://ws.boardsesh.com/graphql',
+  webSocketImpl: WebSocket,
+  connectionParams: { controllerApiKey: process.env.BOARDSESH_CONTROLLER_KEY },
+  retryAttempts: Infinity,
+  // 1 s, 2 s, 4 s ... fino a un massimo di 60 s, con jitter.
+  retryWait: async (retries) => {
+    const base = Math.min(60_000, 1_000 * 2 ** retries);
+    await new Promise((resolve) => setTimeout(resolve, base / 2 + Math.random() * (base / 2)));
+  },
+  shouldRetry: () => true,
+  // Dopo ogni connessione e riconnessione, leggi cosa c'è già sulla parete.
+  on: { connected: () => catchUp().catch(console.error) },
+});
+
+let lastSeq = 0;
+
+function show(seq, climb) {
+  if (seq <= lastSeq) return; // vecchio o duplicato
+  lastSeq = seq;
+  if (climb?.frames) light(climb); // il tuo codice: vedi Collega le prese ai tuoi LED
+  else clearWall(); // il tuo codice
+}
+
+async function catchUp() {
+  for await (const { data } of client.iterate({ query: RECENT, variables: BOARD })) {
+    const newest = data?.boardRecentClimbs?.[0];
+    if (newest) show(newest.seq, newest);
+    return;
+  }
+}
+
+function followWall() {
+  // retryAttempts copre un socket caduto. Quando il server chiude questa
+  // subscription, nessuno la riprova al posto tuo.
+  const tryAgainSoon = () => setTimeout(followWall, 30_000);
+  client.subscribe(
+    { query: NOW_PLAYING, variables: BOARD },
+    {
+      next: ({ data, errors }) => {
+        if (errors) return console.error(errors);
+        const event = data.boardNowPlaying;
+        if (event.__typename === 'BoardClimbSet') show(event.climb.seq, event.climb);
+        if (event.__typename === 'BoardClimbCleared') show(event.seq, null);
+        // Gli altri tipi di evento arrivano con il solo __typename. Ignorali.
+      },
+      error: (error) => {
+        console.error('subscription failed', error);
+        tryAgainSoon();
+      },
+      complete: () => {
+        console.warn('server ended the feed');
+        tryAgainSoon();
+      },
+    },
+  );
+}
+
+followWall();
+```
+
+Un solo socket esegue la subscription e le query, quindi il dispositivo non ha bisogno di una seconda connessione.
+
+## Trova il pannello [#find-board]
+
+Il dispositivo elenca da sé i pannelli del suo proprietario, quindi nessuno deve copiare un id. Esegui questa query nella tua schermata di configurazione una volta connesso il socket, mostra i nomi e lascia scegliere al proprietario.
+
+```graphql title="I pannelli del proprietario"
+query MyBoards {
+  controllerBoards {
+    boardId
+    uuid
+    name
+    boardType
+    layoutId
+    sizeId
+    setIds
+    angle
+    hasLeds
+  }
+}
+```
+
+- Restituisce ogni pannello di cui è proprietario il titolare della chiave, compresi quelli privati.
+- I pannelli eliminati e le Spraywall archiviate (la vecchia parete dopo un reset) sono esclusi. Lo sono anche i pannelli che il proprietario segue soltanto o a cui è stato invitato.
+- Funziona solo su un socket connesso con una chiave del controller valida. Qualsiasi altro caso ottiene `UNAUTHENTICATED`, e lo stesso vale per una chiave eliminata, anche su un socket già aperto.
+- Le app non mostrano il `boardId` numerico di un pannello, quindi questa query è il modo in cui un dispositivo lo ottiene.
+
+Salva il `boardId` e l'`uuid` del pannello scelto, e invia entrambi a `boardNowPlaying` e `boardRecentClimbs`. Una Spraywall ha `boardType: "spray"`, e il suo `uuid` è la chiave per `sprayWallRenderData`. Per qualsiasi altro pannello, servono `boardType`, `layoutId`, `sizeId` e `setIds` per il [download delle posizioni delle prese](/it/help/wall-device-holds#board-coordinates). `setIds` è una stringa separata da virgole.
+
+## Segui la parete [#follow]
+
+`boardNowPlaying` trasmette un'unione, `BoardPresenceEvent`. Ogni evento porta `seq`, un contatore per pannello che sale soltanto ed è condiviso da ogni tipo di evento. Usalo per ordinare gli eventi e scartare i duplicati. Non avanza di esattamente uno.
+
+Un dispositivo ha bisogno di due eventi:
+
+| Evento | Quando | Campi |
+| --- | --- | --- |
+| `BoardClimbSet` | Qualcuno ha messo un blocco sulla parete. | `climb`, con `seq` al suo interno |
+| `BoardClimbCleared` | Il telefono che guida la parete ha spento tutte le luci. | `clearedAt`, `seq`, `climbUuid` (null quando non è noto) |
+
+L'unione ha altri membri, per statistiche, chi tiene la parete, cronologia e altro. Seleziona solo ciò che usi: un tipo di evento che non hai selezionato arriva con il solo `__typename`. Un telefono che si disconnette non cancella la parete. L'ultimo blocco resta illuminato finché non arriva un nuovo `BoardClimbSet` o un `BoardClimbCleared`.
+
+### Il blocco [#climb]
+
+| Campo | Significato |
+| --- | --- |
+| `climbUuid` | Il blocco. |
+| `name`, `grade`, `gradeColor`, `setter` | Campi da mostrare. Null quando la chiave non può vedere il blocco, per esempio la bozza di qualcun altro. |
+| `frames` | Le prese. Vedi [Leggi le prese](/it/help/wall-device-holds#frames). Null quando la chiave non può vedere il blocco: non c'è niente da disegnare, quindi trattalo come un azzeramento. |
+| `angle` | Inclinazione del pannello in gradi. Null vuol dire sconosciuta; 0 è un'inclinazione vera. |
+| `mirrored` | `true` quando il blocco è stato illuminato in specchio. Null vuol dire che chi l'ha inviato non l'ha detto; trattalo come non specchiato. Vedi [Blocchi specchiati](/it/help/wall-device-holds#mirrored). |
+| `queueItemUuid` | La voce della coda che l'ha illuminato, se c'è. |
+| `source` | `boardsesh`, oppure assente, per un blocco messo in Boardsesh. Un altro valore vuol dire che l'ha illuminato un'altra app. |
+| `sentByUserId`, `sentByDisplayName`, `sentByAvatarUrl` | Chi l'ha illuminato. Una chiave non ha fatto l'accesso, quindi questi campi seguono le impostazioni di privacy di ogni climber per un visitatore senza accesso, e spesso sono null. |
+| `sentAt` | ISO 8601, ora del server. |
+| `seq` | Ordinamento, come sopra. |
+
+### Quando ti iscrivi [#on-subscribe]
+
+La subscription non rimanda il blocco già sulla parete. Subito dopo l'iscrizione invia al massimo una cosa: un `BoardClimbCleared`, se la parete è stata azzerata e da allora non si è illuminato niente. Dopo, solo eventi in tempo reale.
+
+Per mostrare subito il blocco attuale, leggi `boardRecentClimbs(boardId, boardUuid)` con la stessa chiave e gli stessi argomenti. Restituisce fino a 50 blocchi illuminati tramite Boardsesh negli ultimi sette giorni, dal più recente. Il più recente è sulla parete, a meno che un `BoardClimbCleared` successivo dica altro. Iscriviti, poi recupera, e applica entrambi in ordine di `seq`, così un blocco impostato nel frattempo non va perso. L'esempio qui sopra recupera dopo ogni connessione.
+
+### Quando il feed finisce [#feed-ends]
+
+- `Board not found` (codice `NOT_FOUND`) vuol dire che la chiave non può leggere questo pannello, oppure che il pannello non esiste. Controlla il `boardId` con `controllerBoards`: il pannello potrebbe essere stato eliminato. Il socket potrebbe anche essere senza accesso (vedi [Una chiave sbagliata si connette comunque](#bad-key)), quindi connettiti di nuovo prima di decidere.
+- Se la chiave perde l'accesso mentre sei iscritto, per esempio quando il pannello cambia proprietario, il feed finisce all'evento successivo. Finisce con `Board not found` oppure senza nessun errore (`complete`). Non riconnetterti in un ciclo stretto. Aspetta, poi riprova con backoff.
+
+Quando non c'è più niente da ascoltare, graphql-ws chiude il socket, quindi il nuovo tentativo apre un socket nuovo e la chiave viene controllata di nuovo. Se il tuo client tiene aperto il socket, chiudilo tu prima.
+
+## Resta connesso [#stay-connected]
+
+- Riconnettiti con backoff. Riprova per sempre, partendo da circa 1 secondo e raddoppiando fino a circa un minuto, con jitter. graphql-ws si reiscrive da solo dopo una riconnessione; un client che non lo fa deve iscriversi di nuovo. In ogni caso, recupera di nuovo `boardRecentClimbs`.
+- Rispondi ai ping. Il server fa ping a ogni socket ogni 30 secondi e chiude quello che salta un pong. Il pacchetto `ws` di Node risponde per te.
+- Rispetta i limiti. Una chiave non ha fatto l'accesso, quindi i suoi limiti contano per indirizzo IP pubblico, condiviso con ogni client senza accesso dietro quell'indirizzo. Ognuno di questi consente 60 al minuto: iscriversi a `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` e `/render/controller-preview`.
+- Oltre un limite, GraphQL risponde con il codice `RATE_LIMITED` e `extensions.retryAfterSeconds`, e il download risponde `429` con `Retry-After`. Aspetta quel tempo.
+- Tieni una sola subscription di lunga durata per pannello. Non reiscriverti a intervalli.
+- Fai polling solo come ripiego. Se il socket non riesce a restare attivo, fare polling di `boardRecentClimbs` ogni 10-30 secondi funziona, ma è più lento e conta nello stesso limite.
+- Il server rifiuta i documenti annidati oltre 10 livelli. I documenti qui sono ben dentro questo limite.
+
+## Continua [#next]
+
+- [Collega le prese ai tuoi LED](/it/help/wall-device-holds)
+- [Prepara la tua Spraywall](/it/help/spray-walls)
+- [Metti un blocco sul tuo pannello](/it/help/board-and-bluetooth)
+- [Progetti di costruzione per una parete di casa](/it/help/build-plans)
