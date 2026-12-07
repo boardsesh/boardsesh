@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-06T22:41:04.455Z",
+  "generatedAt": "2026-12-07T00:02:34.631Z",
   "entries": [
+    {
+      "prNumber": 8360,
+      "category": "fixed",
+      "title": "Developer webhooks: new and changed endpoints start receiving events after they answer a signed verification, and each app gets a fair share of delivery time.",
+      "mergedAt": "2026-12-06T23:56:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8360"
+    },
     {
       "prNumber": 8402,
       "category": "new",

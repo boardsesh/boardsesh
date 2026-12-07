@@ -28,6 +28,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Developer webhooks: new and changed endpoints start receiving events after they answer a signed verification, and each app gets a fair share of delivery time. ([#8360](https://github.com/boardsesh/boardsesh/pull/8360))
 - Playlist links your friends send now open straight in the app on Android. ([#8389](https://github.com/boardsesh/boardsesh/pull/8389))
 - New playlists start public so climbers on your board can find them (followers only if your account is private). Change it right under the name before you create it. ([#8390](https://github.com/boardsesh/boardsesh/pull/8390))
 - Signing in now shows your playlists on Discover and Home straight away. ([#8404](https://github.com/boardsesh/boardsesh/pull/8404))
