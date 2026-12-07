@@ -4,7 +4,6 @@
   "testedAppSource": "4b41371cf75848efe6c382302056ebaa67279f20",
   "baselineSource": "f4d12c848e7eca71cf1b612228d732458422fc36",
   "formatCommit": "4c7dc2974ce2c3fbb28183c4c5ab895fb4aa8c37",
-  "initialRejectedReport": "aura-device-verification-initial.json",
   "censusReport": "aura-atlas-census.json",
   "primary": {
     "iphone": {

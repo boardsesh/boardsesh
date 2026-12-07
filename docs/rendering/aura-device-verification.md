@@ -33,7 +33,7 @@ The baseline uses viewport-sized fields; the replacement uses full native fields
 
 ## Regression found and corrected
 
-The [initial candidate was rejected](aura-device-verification-initial.md): its qualified Pixel FrameTimeline run increased app deadline misses from 10.93% to 31.98% and app-frame P95 from 24.41 to 79.74 ms. Its iPhone request-ready GPU samples also increased. Missing Android photos and the iPhone allocation rejection are preserved separately from accepted measurements.
+The initial candidate was rejected: its qualified Pixel FrameTimeline run increased app deadline misses from 10.93% to 31.98% and app-frame P95 from 24.41 to 79.74 ms. Its iPhone request-ready GPU samples also increased. Missing Android photos and the iPhone allocation rejection from that run were kept out of the accepted measurements.
 
 The replacement computes an immutable active stamp-layer mask once per scene, including later paint passes and annotations. Existing uniform space carries the selected mask; the shader skips entire empty layers. Pixel math, painting order, field resolution, format, the 224-byte descriptor and 144-byte uniform layout are unchanged. No extra geometry preparation is introduced.
 
