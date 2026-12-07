@@ -16,6 +16,8 @@ import {
 import {
   ApiErrorResponseSchema,
   BoardTypeSchema,
+  ClimbImageSchema,
+  ClimbImagesResponseSchema,
   GradeSchema,
   LogbookChangesResponseSchema,
   MeResponseSchema,
@@ -24,6 +26,7 @@ import {
   TickDeletedChangeSchema,
   TickSchema,
   TickStatusSchema,
+  UnavailableClimbImageSchema,
   UnknownLogbookChangeSchema,
   PartnerSessionSchema,
   SessionChangeSchema,
@@ -48,6 +51,9 @@ const committedJson = JSON.stringify(committedDocument);
 const everyOperation = Object.entries(paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([method, operation]) => ({ path, method, operation })),
 );
+/** Served with no token and cached at the edge, so it names no per-app limit. */
+const IMAGE_BYTES_PATH = '/v1/images/{token}.{ext}';
+const authenticatedOperations = everyOperation.filter(({ path }) => path !== IMAGE_BYTES_PATH);
 
 describe('the committed OpenAPI document', () => {
   it('matches what the schemas generate', () => {
@@ -70,6 +76,8 @@ describe('the OpenAPI routes', () => {
       'get /v1/logbook/changes',
       'get /v1/logbook/ticks/{id}',
       'get /v1/logbook/sessions/{id}',
+      'get /v1/logbook/images',
+      'get /v1/images/{token}.{ext}',
       'post /v1/workouts',
       'get /v1/workouts',
       'get /v1/workouts/{id}',
@@ -83,6 +91,8 @@ describe('the OpenAPI routes', () => {
     ['/v1/logbook/changes', 'get', ['200', '400', '401', '403', '410', '429', '5XX']],
     ['/v1/logbook/ticks/{id}', 'get', ['200', '401', '403', '404', '429', '5XX']],
     ['/v1/logbook/sessions/{id}', 'get', ['200', '401', '403', '404', '429', '5XX']],
+    ['/v1/logbook/images', 'get', ['200', '400', '401', '403', '404', '429', '5XX']],
+    [IMAGE_BYTES_PATH, 'get', ['200', '404', '410', '429', '5XX']],
   ])('documents the responses of %s %s', (path, method, statuses) => {
     expect(Object.keys(paths[path][method].responses).sort()).toEqual([...statuses].sort());
   });
@@ -93,8 +103,38 @@ describe('the OpenAPI routes', () => {
     ['/v1/logbook/changes', 'get', ['logbook:read']],
     ['/v1/logbook/ticks/{id}', 'get', ['logbook:read']],
     ['/v1/logbook/sessions/{id}', 'get', ['logbook:read', 'sessions:read']],
+    ['/v1/logbook/images', 'get', ['logbook:read']],
   ])('requires the right scope on %s %s', (path, method, scopes) => {
     expect(paths[path][method].security).toEqual([{ boardseshOAuth: scopes }]);
+  });
+
+  it('serves image bytes with no token, in each format', () => {
+    const operation = paths[IMAGE_BYTES_PATH].get;
+
+    expect(operation.security).toEqual([]);
+    expect(Object.keys(operation.responses['200'].content as Record<string, unknown>)).toEqual([
+      'image/webp',
+      'image/png',
+      'image/jpeg',
+    ]);
+  });
+
+  it.each(Object.entries(paths[IMAGE_BYTES_PATH].get.responses))(
+    'sends the request id and CORS header from the image URL on %s',
+    (_status, response) => {
+      expect(Object.keys(response.headers ?? {})).toEqual(
+        expect.arrayContaining(['Boardsesh-Request-Id', 'Access-Control-Allow-Origin']),
+      );
+    },
+  );
+
+  it('names the shared cache lifetime on an image and Retry-After when it refuses', () => {
+    const { responses } = paths[IMAGE_BYTES_PATH].get;
+
+    expect(responses['200'].headers?.['Cache-Control']?.required).toBe(true);
+    expect(responses['200'].headers).not.toHaveProperty('RateLimit-Limit');
+    expect(responses['429'].headers?.['Retry-After']?.required).toBe(true);
+    expect(responses['5XX'].headers?.['Retry-After']?.required).toBe(false);
   });
 
   it('disconnect has no body', () => {
@@ -107,7 +147,7 @@ describe('the OpenAPI routes', () => {
   });
 
   it.each(
-    everyOperation.flatMap(({ path, operation }) =>
+    authenticatedOperations.flatMap(({ path, operation }) =>
       Object.entries(operation.responses).map(([status, response]) => ({ path, status, response })),
     ),
   )('sends the request id and rate limit headers from $path on $status', ({ response }) => {
@@ -128,6 +168,8 @@ describe('the OpenAPI schemas', () => {
   const schemasByComponent: Record<string, z.ZodType> = {
     ApiError: ApiErrorResponseSchema,
     BoardType: BoardTypeSchema,
+    ClimbImage: ClimbImageSchema,
+    ClimbImagesResponse: ClimbImagesResponseSchema,
     Grade: GradeSchema,
     LogbookChangesResponse: LogbookChangesResponseSchema,
     MeResponse: MeResponseSchema,
@@ -136,6 +178,7 @@ describe('the OpenAPI schemas', () => {
     TickClimb: TickClimbSchema,
     TickDeletedChange: TickDeletedChangeSchema,
     TickStatus: TickStatusSchema,
+    UnavailableClimbImage: UnavailableClimbImageSchema,
     UnknownLogbookChange: UnknownLogbookChangeSchema,
     PartnerSession: PartnerSessionSchema,
     SessionChange: SessionChangeSchema,
@@ -188,6 +231,16 @@ describe('the OpenAPI schemas', () => {
       { $ref: '#/components/schemas/SessionChange' },
       { $ref: '#/components/schemas/SessionDeletedChange' },
       { $ref: '#/components/schemas/UnknownLogbookChange' },
+    ]);
+  });
+
+  it('keeps the image entries open, with no closed union', () => {
+    const images = (components.ClimbImagesResponse.properties as Record<string, { items: Component }>).images;
+
+    expect(images.items).not.toHaveProperty('oneOf');
+    expect(images.items.anyOf).toEqual([
+      { $ref: '#/components/schemas/ClimbImage' },
+      { $ref: '#/components/schemas/UnavailableClimbImage' },
     ]);
   });
 

@@ -463,6 +463,136 @@ export const TickParamsSchema = z.object({
 });
 export type TickParams = z.infer<typeof TickParamsSchema>;
 
+/** Ticks one `GET /v1/logbook/images` may name, after repeats are collapsed. */
+export const CLIMB_IMAGE_MAX_TICKS = 50;
+/** Longest tick id the image route reads. Ids are uuids; anything longer names no tick. */
+export const CLIMB_IMAGE_TICK_ID_MAX_LENGTH = 64;
+/** Room for the most ticks at the longest id, with their commas. */
+export const CLIMB_IMAGE_TICK_IDS_MAX_LENGTH = CLIMB_IMAGE_MAX_TICKS * (CLIMB_IMAGE_TICK_ID_MAX_LENGTH + 1) - 1;
+
+export const CLIMB_IMAGE_PRESETS = ['thumbnail', 'board', 'card'] as const;
+export type ClimbImagePreset = (typeof CLIMB_IMAGE_PRESETS)[number];
+export const CLIMB_IMAGE_FORMATS = ['webp', 'png', 'jpeg'] as const;
+export type ClimbImageFormat = (typeof CLIMB_IMAGE_FORMATS)[number];
+export const CLIMB_IMAGE_THEMES = ['light', 'dark'] as const;
+export type ClimbImageTheme = (typeof CLIMB_IMAGE_THEMES)[number];
+export const CLIMB_IMAGE_CONTENT_TYPES = ['image/webp', 'image/png', 'image/jpeg'] as const;
+export const CLIMB_IMAGE_UNAVAILABLE_REASONS = ['not_found', 'not_renderable'] as const;
+
+const CLIMB_IMAGE_TOKEN_EXAMPLE = 'i1.7.q8ZkVbX2r9LmPw4TnYc3HdA6sJfE1uGk0oRtBy5xNiQ';
+const CLIMB_IMAGE_EXAMPLE = {
+  tickId: TICK_EXAMPLE.id,
+  url: `https://api.boardsesh.com/v1/images/${CLIMB_IMAGE_TOKEN_EXAMPLE}.webp`,
+  width: 200,
+  height: 243,
+  contentType: 'image/webp',
+  theme: 'light',
+  expiresAt: '2026-12-09T00:00:00Z',
+};
+const UNAVAILABLE_CLIMB_IMAGE_EXAMPLE = {
+  tickId: TICK_DELETED_EXAMPLE.id,
+  url: null,
+  unavailable: 'not_renderable',
+};
+
+export const ClimbImagesQuerySchema = z.object({
+  tickIds: z
+    .string()
+    .min(1)
+    .max(CLIMB_IMAGE_TICK_IDS_MAX_LENGTH)
+    .openapi({
+      description: `Comma-separated tick ids, 1 to ${CLIMB_IMAGE_MAX_TICKS} different ones. A repeated id is answered once.`,
+      example: `${TICK_EXAMPLE.id},${TICK_DELETED_EXAMPLE.id}`,
+    }),
+  preset: z.enum(CLIMB_IMAGE_PRESETS).default('thumbnail').openapi({
+    description:
+      '`thumbnail`: the board, 200 px wide. `board`: the board at full size. `card`: a 1200x630 share card with the climb name, grade and angle.',
+    example: 'thumbnail',
+  }),
+  format: z.enum(CLIMB_IMAGE_FORMATS).default('webp').openapi({ description: 'Image format.', example: 'webp' }),
+  theme: z.enum(CLIMB_IMAGE_THEMES).default('light').openapi({
+    description: 'The background behind the board. The `card` preset is always dark.',
+    example: 'light',
+  }),
+});
+export type ClimbImagesQuery = z.infer<typeof ClimbImagesQuerySchema>;
+
+export const ClimbImageSchema = z
+  .strictObject({
+    tickId: z
+      .string()
+      .min(1)
+      .openapi({ description: 'The tick this image is for.', example: CLIMB_IMAGE_EXAMPLE.tickId }),
+    url: z.httpUrl().openapi({
+      description:
+        'Where to fetch the image, with no token. Put it in an `<img>` or fetch it from your server. Opaque: do not parse or build it.',
+      example: CLIMB_IMAGE_EXAMPLE.url,
+    }),
+    width: z.number().int().positive().openapi({ description: 'Image width in pixels.', example: 200 }),
+    height: z.number().int().positive().openapi({
+      description: 'Image height in pixels, the Boardsesh credit included.',
+      example: 243,
+    }),
+    contentType: extensibleEnum(CLIMB_IMAGE_CONTENT_TYPES, {
+      description: 'The `Content-Type` the URL answers with. New values may be added.',
+      example: 'image/webp',
+    }),
+    theme: extensibleEnum(CLIMB_IMAGE_THEMES, {
+      description: 'The theme the image is drawn in: `dark` for every `card`, whatever was asked.',
+      example: 'light',
+    }),
+    expiresAt: utcTimestamp(
+      'After this the URL answers `410 url_expired`. Ask again for a new one. Between 24 and 48 hours after you asked.',
+      CLIMB_IMAGE_EXAMPLE.expiresAt,
+    ),
+  })
+  .openapi('ClimbImage', {
+    additionalProperties: true,
+    description: 'An image of the climb a tick is on, as Boardsesh draws it, with the Boardsesh credit.',
+    example: CLIMB_IMAGE_EXAMPLE,
+  });
+export type ClimbImage = z.infer<typeof ClimbImageSchema>;
+
+export const UnavailableClimbImageSchema = z
+  .strictObject({
+    tickId: z
+      .string()
+      .min(1)
+      .openapi({ description: 'The tick asked for.', example: UNAVAILABLE_CLIMB_IMAGE_EXAMPLE.tickId }),
+    url: z.null().openapi({ description: 'No image for this tick.' }),
+    unavailable: extensibleEnum(CLIMB_IMAGE_UNAVAILABLE_REASONS, {
+      description:
+        '`not_found`: no such tick for this climber. `not_renderable`: the climb is a draft, on a spray wall, no longer in the catalogue, or on a board Boardsesh cannot draw. New values may be added; treat an unknown one as `not_renderable`.',
+      example: 'not_renderable',
+    }),
+  })
+  .openapi('UnavailableClimbImage', {
+    additionalProperties: true,
+    description: 'A tick with no image.',
+    example: UNAVAILABLE_CLIMB_IMAGE_EXAMPLE,
+  });
+export type UnavailableClimbImage = z.infer<typeof UnavailableClimbImageSchema>;
+
+export const ClimbImagesResponseSchema = z
+  .strictObject({
+    images: z.array(z.union([ClimbImageSchema, UnavailableClimbImageSchema])).openapi({
+      description: 'One entry per different tick id, in the order asked.',
+    }),
+  })
+  .openapi('ClimbImagesResponse', {
+    additionalProperties: true,
+    example: { images: [CLIMB_IMAGE_EXAMPLE, UNAVAILABLE_CLIMB_IMAGE_EXAMPLE] },
+  });
+export type ClimbImagesResponse = z.infer<typeof ClimbImagesResponseSchema>;
+
+export const ClimbImageParamsSchema = z.object({
+  token: z
+    .string()
+    .regex(/^i1\.\d{1,9}\.[A-Za-z0-9_-]+$/)
+    .openapi({ description: 'Opaque, from `url`.', example: CLIMB_IMAGE_TOKEN_EXAMPLE }),
+  ext: z.enum(CLIMB_IMAGE_FORMATS).openapi({ description: 'The format asked for.', example: 'webp' }),
+});
+
 export const MeResponseSchema = z
   .strictObject({
     // No hyphen in the pattern: internal user ids are UUIDs, so `usr_<users.id>`
@@ -512,6 +642,8 @@ export const API_ERROR_CODES = [
   'conflict',
   'payload_too_large',
   'workout_daily_limit',
+  'terms_required',
+  'url_expired',
 ] as const;
 
 export const ApiErrorResponseSchema = z

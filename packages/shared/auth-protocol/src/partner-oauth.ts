@@ -30,6 +30,29 @@ export function parseGymMcpMode(rawMode: string | undefined): GymMcpMode {
 export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-11-17';
 
 /**
+ * The developer terms an app must have accepted before the climb image API
+ * (`GET /v1/logbook/images` and the image URLs it mints) serves it: the first
+ * version whose text has the "Climb images" section. An app whose accepted
+ * `oauth_app_policy.terms_version` is this date or later passes; dates compare
+ * as ISO `YYYY-MM-DD` strings.
+ *
+ * Null until the owner approves that text. While it is null every app gets
+ * `403 terms_required`, so no image leaves the API under terms that do not
+ * mention it. On approval, set it to the version the console then asks apps
+ * to accept (the same date as `PARTNER_DEVELOPER_TERMS_VERSION`).
+ */
+export const PARTNER_IMAGE_TERMS_VERSION: string | null = null;
+
+/**
+ * The backend's whole-service switch for the climb image API
+ * (`services/partner-climb-images-flag.ts`). Off, both image routes answer
+ * `404 not_found` as if they did not exist. Here, like
+ * `PARTNER_REGISTRATION_FLAG`, so the partner e2e stack can force it by name
+ * without importing backend code.
+ */
+export const PARTNER_CLIMB_IMAGES_FLAG = 'partner-climb-images';
+
+/**
  * Machine-readable `error` codes the consent routes answer with, beside a
  * readable `error_description`. The consent pages switch on these, never on
  * the text.
