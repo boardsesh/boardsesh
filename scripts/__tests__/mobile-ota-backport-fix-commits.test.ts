@@ -123,7 +123,8 @@ function runStep(fixCommits: string, sourceSha = '', apply = true, version = '1.
   const applied = spawnSync('bash', ['-c', applyStep], {
     cwd: runner,
     encoding: 'utf8',
-    env: { ...environment, FIX_COMMITS: resolvedFixes ?? '' },
+    // Mirrors the step's env block, which always sets OMIT_DOCS.
+    env: { ...environment, FIX_COMMITS: resolvedFixes ?? '', OMIT_DOCS: 'false' },
   });
   return { ...applied, stdout: validation.stdout + applied.stdout, stderr: validation.stderr + applied.stderr };
 }
