@@ -830,6 +830,15 @@ export const boardClimbStats = pgTable(
     // Leading board_type: every syncClimbStats pull filters on it before walking
     // the (updated_at, sync_seq) cursor, so a per-board pull is one range scan.
     syncCursorIdx: index('board_climb_stats_sync_cursor_idx').on(table.boardType, table.updatedAt, table.syncSeq),
+    // The real benchmarks only (realBenchmarkCondition's rule, written out: the
+    // schema cannot import the query layer). The nightly new-benchmarks diff
+    // reads every board's marks through it instead of scanning the table. Built
+    // CONCURRENTLY out of band in production; see the migration's header.
+    realBenchmarkIdx: index('board_climb_stats_real_benchmark_idx')
+      .on(table.boardType, table.climbUuid, table.angle)
+      .where(
+        sql`${table.benchmarkDifficulty} IS NOT NULL AND ${table.benchmarkDifficulty} > 0 AND ${table.benchmarkDifficulty} <> 'NaN'::double precision`,
+      ),
     // Note: the ascents/quality covering indexes are created in custom migrations
     // (0068/0121, and the v2 climb_uuid-as-key variants in 0122) with DESC NULLS LAST
     // + INCLUDE columns that Drizzle can't express.

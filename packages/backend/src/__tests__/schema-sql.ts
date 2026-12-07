@@ -323,6 +323,11 @@ const climbPopularitySchema = readFileSync(
   new URL('../../../db/drizzle/0242_climb_popularity.sql', import.meta.url),
   'utf8',
 );
+// The new-benchmarks ledger and the board_climb_stats real-benchmark index.
+const benchmarkMarksSchema = readFileSync(
+  new URL('../../../db/drizzle/0367_new_benchmark_marks.sql', import.meta.url),
+  'utf8',
+);
 const playlistGradeSummariesSchema = readFileSync(
   new URL('../../../db/drizzle/0264_playlist_grade_summaries.sql', import.meta.url),
   'utf8',
@@ -2823,4 +2828,6 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   DROP TABLE IF EXISTS gym_directory_repair_audit;
   ${gymDirectoryRepairAuditSchema};
   ${gymDirectoryRepairActorRetentionSchema};
+  DROP TABLE IF EXISTS board_benchmark_marks;
+  ${benchmarkMarksSchema};
 `;
