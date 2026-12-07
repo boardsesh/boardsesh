@@ -42,7 +42,7 @@ anyone typing them over.
 | Know when a session finished | Poll `started` workouts, or the `workout.completed` webhook | 3 (poll), 4 (webhook) |
 | Climber can stop it | Connected apps or `DELETE /v1/connection` | 1 |
 
-Sequence gets something useful at milestone 1, before workouts exist: every
+Sequence got something useful at milestone 1, before workouts existed: every
 board tick a connected climber logs lands in their Sequence logbook. That is
 most of "the grades and sends show up without typing them over"; workouts add
 the link back to the planned session.
@@ -170,7 +170,8 @@ notice:
 ### Open with Sequence
 
 - Do they want `workout.completed` pushed at all, or is polling when the
-  climber opens Sequence enough? (Milestone 4 waits on someone asking.)
+  climber opens Sequence enough? Both work: the webhook shipped with
+  milestone 4.
 - Can they pass the climber's grade scale on the workout so the Boardsesh card
   leads with it?
 - Do they want Boardsesh ticks that were not part of any workout (the logbook
@@ -203,7 +204,8 @@ DivePeaks asked for needs a bespoke endpoint.
 
 - Server-side token exchange (confidential app) or only in the browser
   (public app)? Both work; it decides whether they get a client secret.
-- Is 15-minute polling fresh enough until webhooks exist?
+- Is 15-minute polling fresh enough, or do they want the `logbook.changed`
+  webhook that shipped with milestone 4?
 - Do they also import board climbing from elsewhere (Kilter's own app, a
   watch)? If so they need to de-duplicate, and a `source` field on the tick
   would help; it is an open question in the platform doc.

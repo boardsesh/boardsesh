@@ -28,7 +28,11 @@ Password authentication retains its existing read/compare/issuance boundaries. T
 
 Other credential/account writers remain independent, including web registration, recovery and set-password, NextAuth adapter mutations and verification callbacks, native social linking, account deletion, system-principal jobs and fixture scripts. These two adopted native paths do not establish a sole database writer or fence stale deployments.
 
+Status (2026-12-07): later BA-03 slices adopted most of these writers. Web registration, recovery, verification and set-password each have a `backend-staging` selector that sends the write through the backend; their `legacy` mode still writes directly. Native social linking and account deletion now take the shared writer gate in legacy mode. The [writer gate classification](better-auth-writer-inventory.md#writer-gate-classification) (swept 2026-11-16) is the current list.
+
 ## Next BA-03 slices
+
+Status (2026-12-07): the code for slices 1 to 4 is on main (migrations `0291` to `0294` and the staged web adapters). The production database writer fence from slice 2 and the slice 5 rollback rehearsal on a restored database are still activation gates in the owner runbook [#7430](https://github.com/boardsesh/boardsesh/issues/7430).
 
 1. **Build an unmounted reservation and mutation foundation.** Add generated Drizzle tables for unique normalized-email reservation keys, explicit blocked collision state, and durable mutation generation/cutoff/outbox records. Keep ambiguous existing groups occupied without selecting an owner. Mutation and revocation intent must commit together; deletion must not cascade away their security evidence. Do not activate these tables as a new identity authority.
 2. **Establish the complete normalized projection and writer boundary.** Use the exact shared JavaScript normalizer for every existing identity key; do not assume SQL `LOWER(BTRIM(...))` has identical Unicode/whitespace semantics. Reconcile a final rescan under the reviewed database writer fence. An unfenced snapshot misses delayed old writes. Account for `PUBLIC`, memberships, ownership, grant options, alternate routines, new objects, deletion cascades, jobs and system principals. Retained read permission also leaves an old stateless token issuer capable of issuing credentials; table DML revocation alone is not the full issuer fence.

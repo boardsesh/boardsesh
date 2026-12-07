@@ -17,7 +17,7 @@ This document describes the _what_ (the conceptual entity graph and how everythi
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                           USERS                                         │
-│  [IMPLEMENTED] NextAuth users + userProfiles + auroraCredentials        │
+│  [IMPLEMENTED] users + userProfiles + auroraCredentials                 │
 └──┬───────┬───────┬───────┬───────┬───────┬───────┬──────────────────────┘
    │       │       │       │       │       │       │
    │ follows       │  owns │  owns │ member│follows│ participates
@@ -56,19 +56,19 @@ This document describes the _what_ (the conceptual entity graph and how everythi
 | User    | User       | follows               | `user_follows`                                                | [IMPLEMENTED] |
 | User    | Board      | owns                  | `user_boards.owner_id`                                        | [IMPLEMENTED] |
 | User    | Board      | follows               | `board_follows`                                               | [IMPLEMENTED] |
-| User    | Gym        | owns                  | `gyms.owner_id`                                               | [PLANNED]     |
-| User    | Gym        | member of (with role) | `gym_members`                                                 | [PLANNED]     |
-| User    | Gym        | follows               | `gym_follows`                                                 | [PLANNED]     |
+| User    | Gym        | owns                  | `gyms.owner_id`                                               | [IMPLEMENTED] |
+| User    | Gym        | member of (with role) | `gym_members`                                                 | [IMPLEMENTED] |
+| User    | Gym        | follows               | `gym_follows`                                                 | [IMPLEMENTED] |
 | User    | Session    | participates in       | `board_session_clients`                                       | [IMPLEMENTED] |
 | User    | Session    | created               | `board_sessions.created_by_user_id`                           | [IMPLEMENTED] |
-| Board   | Gym        | belongs to            | `user_boards.gym_id`                                          | [PLANNED]     |
+| Board   | Gym        | belongs to            | `user_boards.gym_id`                                          | [IMPLEMENTED] |
 | Board   | Session    | hosts                 | `board_sessions.board_id`                                     | [IMPLEMENTED] |
 | Board   | Controller | controlled by         | config matching (`boardName`, `layoutId`, `sizeId`, `setIds`) | [IMPLEMENTED] |
 | Board   | Followers  | has followers         | `board_follows`                                               | [IMPLEMENTED] |
 | Session | Queue      | has                   | `board_session_queues.session_id`                             | [IMPLEMENTED] |
-| Session | Boards     | spans (multi-board)   | `session_boards` junction                                     | [PLANNED]     |
+| Session | Boards     | spans (multi-board)   | `session_boards` junction                                     | [IMPLEMENTED] |
 | Session | Ticks      | tracks ascents        | `boardsesh_ticks.session_id`                                  | [IMPLEMENTED] |
-| Gym     | Boards     | contains              | `user_boards.gym_id`                                          | [PLANNED]     |
+| Gym     | Boards     | contains              | `user_boards.gym_id`                                          | [IMPLEMENTED] |
 
 ---
 
@@ -76,7 +76,7 @@ This document describes the _what_ (the conceptual entity graph and how everythi
 
 ### Users [IMPLEMENTED]
 
-Users are NextAuth-managed accounts with optional Aurora (Kilter/Tension) credential linkage and social profiles.
+Users are accounts with optional Aurora (Kilter/Tension) credential linkage and social profiles. The `users`, `accounts` and `sessions` tables are the NextAuth adapter tables; the Better Auth epic ([#6975](https://github.com/boardsesh/boardsesh/issues/6975)) is moving the auth authority to the backend, and its own tables live beside these in `packages/db/src/schema/auth/`.
 
 **Core tables:**
 
@@ -87,7 +87,7 @@ Users are NextAuth-managed accounts with optional Aurora (Kilter/Tension) creden
 | `sessions`            | NextAuth session tokens                         | `packages/db/src/schema/auth/users.ts`       |
 | `user_credentials`    | Email/password auth (password hashes)           | `packages/db/src/schema/auth/credentials.ts` |
 | `user_profiles`       | Display name, avatar URL, Instagram URL         | `packages/db/src/schema/auth/credentials.ts` |
-| `user_board_mappings` | Links NextAuth users to Aurora board user IDs   | `packages/db/src/schema/auth/mappings.ts`    |
+| `user_board_mappings` | Links users to Aurora board user IDs            | `packages/db/src/schema/auth/mappings.ts`    |
 | `aurora_credentials`  | Encrypted Aurora API credentials per board type | `packages/db/src/schema/auth/mappings.ts`    |
 
 **Properties** (from `users` + `user_profiles`):
@@ -110,9 +110,9 @@ Users are NextAuth-managed accounts with optional Aurora (Kilter/Tension) creden
 | Followed by other users  | `user_follows` reverse                      | [IMPLEMENTED] |
 | Owns boards              | `user_boards.owner_id`                      | [IMPLEMENTED] |
 | Follows boards           | `board_follows`                             | [IMPLEMENTED] |
-| Owns gyms                | `gyms.owner_id`                             | [PLANNED]     |
-| Member of gyms           | `gym_members`                               | [PLANNED]     |
-| Follows gyms             | `gym_follows`                               | [PLANNED]     |
+| Owns gyms                | `gyms.owner_id`                             | [IMPLEMENTED] |
+| Member of gyms           | `gym_members`                               | [IMPLEMENTED] |
+| Follows gyms             | `gym_follows`                               | [IMPLEMENTED] |
 | Participates in sessions | `board_session_clients`                     | [IMPLEMENTED] |
 | Creates sessions         | `board_sessions.created_by_user_id`         | [IMPLEMENTED] |
 | Logs ascents             | `boardsesh_ticks.user_id`                   | [IMPLEMENTED] |
@@ -123,27 +123,27 @@ Users are NextAuth-managed accounts with optional Aurora (Kilter/Tension) creden
 
 ---
 
-### Gyms [PLANNED]
+### Gyms [IMPLEMENTED]
 
-A gym represents a physical climbing location that contains one or more boards. Home wall users get an auto-created gym when they create their first board. Commercial gyms can have multiple boards and member management.
+A gym represents a physical climbing location that contains one or more boards. Commercial gyms can have multiple boards and member management.
 
-**Planned tables:** no schema written yet.
+**Tables** in `packages/db/src/schema/app/gyms.ts`:
 
 | Table         | Purpose                                                          |
 | ------------- | ---------------------------------------------------------------- |
 | `gyms`        | Gym entity (name, slug, owner, address, coordinates, visibility) |
-| `gym_members` | Junction table: users ↔ gyms with role (admin, member)           |
+| `gym_members` | Junction table: users ↔ gyms with role (admin, editor, member)   |
 | `gym_follows` | Junction table: users follow gyms                                |
 
-**Properties** (planned `gyms` table):
+**Core properties** (`gyms` table; the schema also holds website, listing, opening hours, kiosk branding, merge and sync-freeze columns):
 
 | Property        | Type               | Notes                |
 | --------------- | ------------------ | -------------------- |
 | `id`            | `bigserial`        | PK                   |
 | `uuid`          | `text`             | Unique               |
 | `name`          | `text`             | NOT NULL             |
-| `slug`          | `text`             | Unique, URL-friendly |
-| `owner_id`      | `text`             | FK → users.id        |
+| `slug`          | `text`             | Unique among live gyms, URL-friendly |
+| `owner_id`      | `text`             | FK → users.id, CASCADE |
 | `address`       | `text`             | Nullable             |
 | `contact_email` | `text`             | Nullable             |
 | `contact_phone` | `text`             | Nullable             |
@@ -158,14 +158,11 @@ A gym represents a physical climbing location that contains one or more boards. 
 | Relationship    | Mechanism                             | Notes                       |
 | --------------- | ------------------------------------- | --------------------------- |
 | Owned by 1 user | `gyms.owner_id` FK → users            | Owner has full control      |
-| Has members     | `gym_members` (user_id, gym_id, role) | Roles: admin, member        |
+| Has members     | `gym_members` (user_id, gym_id, role) | Roles: admin, editor, member |
 | Has followers   | `gym_follows` (user_id, gym_id)       | Public gyms can be followed |
 | Contains boards | `user_boards.gym_id` FK → gyms        | 1:many                      |
 
-**Auto-creation UX:**
-
-- Creating a board when user has no gym → auto-creates a gym and links the board
-- Creating a board when user has 1+ gym → prompts "Add to existing gym?" or "Create new gym"
+**Gym on board create:** `createBoard` links the gym the climber picked. Without one, `resolveAutoGymForBoard` (`packages/backend/src/graphql/resolvers/social/gym-matching.ts`) uses the board's location name and coordinates to attach it to one matching gym, create a new gym, or leave it unlinked.
 
 ---
 
@@ -198,11 +195,12 @@ A board represents a specific physical board installation — a climbing wall wi
 | `updated_at`    | `timestamp`        | DEFAULT now()                            |
 | `deleted_at`    | `timestamp`        | Nullable, soft delete                    |
 
+`gym_id` (`bigint`, FK → gyms.id, ON DELETE SET NULL) links a board to its gym.
+
 **Planned additions:**
 
 | Property   | Type                     | Notes                               | Milestone |
 | ---------- | ------------------------ | ----------------------------------- | --------- |
-| `gym_id`   | `bigint`                 | FK → gyms.id, ON DELETE SET NULL    | M10       |
 | `location` | `geography(Point, 4326)` | PostGIS column for proximity search | M8        |
 
 **Relationships:**
@@ -210,7 +208,7 @@ A board represents a specific physical board installation — a climbing wall wi
 | Relationship     | Mechanism                                        | Status        |
 | ---------------- | ------------------------------------------------ | ------------- |
 | Owned by 1 user  | `user_boards.owner_id`                           | [IMPLEMENTED] |
-| Belongs to 1 gym | `user_boards.gym_id` FK → gyms                   | [PLANNED]     |
+| Belongs to 1 gym | `user_boards.gym_id` FK → gyms                   | [IMPLEMENTED] |
 | Has followers    | `board_follows`                                  | [IMPLEMENTED] |
 | Has sessions     | `board_sessions.board_id` FK → user_boards       | [IMPLEMENTED] |
 | Has controller   | `esp32_controllers` config matching              | [IMPLEMENTED] |
@@ -284,7 +282,7 @@ shape only.
 
 ---
 
-### Sessions [IMPLEMENTED, enhancements PLANNED]
+### Sessions [IMPLEMENTED]
 
 A session represents a climbing session on one or more boards — the real-time party mode where users share a queue and take turns. Sessions are ephemeral by default but can be made permanent.
 
@@ -305,17 +303,14 @@ A session represents a climbing session on one or more boards — the real-time 
 | `created_by_user_id` | `text`             | FK → users.id, SET NULL                                                 |
 | `name`               | `text`             | Nullable, display name                                                  |
 | `board_id`           | `bigint`           | FK → user_boards.id, SET NULL                                           |
+| `goal`               | `text`             | Nullable, session goal text                                             |
+| `is_public`          | `boolean`          | DEFAULT true                                                            |
+| `started_at`         | `timestamp`        | Nullable, explicit start time                                           |
+| `ended_at`           | `timestamp`        | Nullable, explicit or auto end time                                     |
+| `is_permanent`       | `boolean`          | DEFAULT false, exempt from auto-end                                     |
+| `color`              | `text`             | Nullable, hex color for multi-session display                           |
 
-**Planned additions:**
-
-| Property       | Type        | Notes                                         | Milestone |
-| -------------- | ----------- | --------------------------------------------- | --------- |
-| `goal`         | `text`      | Nullable, session goal text                   | M11       |
-| `is_public`    | `boolean`   | DEFAULT true                                  | M11       |
-| `started_at`   | `timestamp` | Nullable, explicit start time                 | M11       |
-| `ended_at`     | `timestamp` | Nullable, explicit or auto end time           | M11       |
-| `is_permanent` | `boolean`   | DEFAULT false, exempt from auto-end           | M11       |
-| `color`        | `text`      | Nullable, hex color for multi-session display | M11       |
+The table also carries `notes`, `timezone`, `origin`, `anchor_tick_id`, `user_edited` and `export_id`; see the schema file.
 
 **Related tables:**
 
@@ -323,7 +318,7 @@ A session represents a climbing session on one or more boards — the real-time 
 | ----------------------- | ------------------------------------------------------------------- | ------------- |
 | `board_session_clients` | Tracks connected users (id, sessionId, username, isLeader)          | [IMPLEMENTED] |
 | `board_session_queues`  | Queue state (items JSONB, currentClimbQueueItem, version, sequence) | [IMPLEMENTED] |
-| `session_boards`        | Junction for multi-board sessions (sessionId, boardId)              | [PLANNED]     |
+| `session_boards`        | Junction for multi-board sessions (sessionId, boardId)              | [IMPLEMENTED] |
 
 **Relationships:**
 
@@ -333,7 +328,7 @@ A session represents a climbing session on one or more boards — the real-time 
 | Has participants   | `board_session_clients`                       | [IMPLEMENTED] |
 | Has 1 queue        | `board_session_queues` (1:1 via sessionId PK) | [IMPLEMENTED] |
 | On 1 board         | `board_sessions.board_id` FK → user_boards    | [IMPLEMENTED] |
-| On multiple boards | `session_boards` junction                     | [PLANNED]     |
+| On multiple boards | `session_boards` junction                     | [IMPLEMENTED] |
 | Has ascents        | `boardsesh_ticks.session_id`                  | [IMPLEMENTED] |
 
 **Session lifecycle:**
@@ -548,7 +543,8 @@ The polymorphic social system (comments, votes, notifications) is built on a sha
 | `comment`        | Comment (for voting)      | comment `uuid`                 | [IMPLEMENTED] |
 | `proposal`       | Community proposal        | proposal `uuid`                | [IMPLEMENTED] |
 | `board`          | Board entity              | board `uuid`                   | [IMPLEMENTED] |
-| `gym`            | Gym entity                | gym `uuid`                     | [PLANNED]     |
+| `gym`            | Gym entity                | gym `uuid`                     | [IMPLEMENTED] |
+| `session`        | Climbing session          | session `id`                   | [IMPLEMENTED] |
 
 **Social tables:**
 
@@ -618,17 +614,17 @@ Used for entities where deletion should preserve referential integrity:
 
 - `user_boards` — preserves FK references from ticks/sessions
 - `comments` — deleted comments show "[deleted]" if they have replies
-- `gyms` [PLANNED] — preserves board associations
+- `gyms` — preserves board associations
 
 Hard delete is used for lightweight toggles:
 
-- `user_follows`, `board_follows`, `gym_follows` [PLANNED] — trivially recreatable
+- `user_follows`, `board_follows`, `gym_follows` — trivially recreatable
 - `votes`, `proposal_votes` — toggled on/off by design
 - `notifications` — pruned by 90-day retention policy
 
 ### Aurora Integration
 
-Users link their Aurora (Kilter/Tension) accounts via `aurora_credentials`. The mapping between NextAuth users and Aurora board users is tracked in `user_board_mappings`. Ascents logged in Boardsesh are synced to Aurora via background jobs.
+Users link their Aurora (Kilter/Tension) accounts via `aurora_credentials`. The mapping between Boardsesh users and Aurora board users is tracked in `user_board_mappings`. Ascents logged in Boardsesh are synced to Aurora via background jobs.
 
 ### Real-Time Infrastructure
 

@@ -20,15 +20,22 @@ embedded/
 │   ├── led-controller/            # FastLED abstraction for WS2812B LEDs
 │   ├── lilygo-display/            # LilyGo T-Display-S3 driver (170x320)
 │   ├── log-buffer/                # Ring buffer logger (2KB)
+│   ├── moonboard-protocol/        # MoonBoard BLE ASCII protocol decoder
+│   ├── moonboard-uart-ble/        # BLE GATT server for MoonBoard UART payloads
 │   ├── nordic-uart-ble/           # BLE GATT server (Nordic UART Service)
+│   ├── thumbnail-client/          # Fetches backend board-render thumbnails
+│   ├── waveshare-amoled-display/  # Waveshare 2.16" AMOLED driver (480x480)
 │   ├── waveshare-display/         # Waveshare 7" touch driver (480x800)
 │   └── wifi-utils/                # WiFi manager with AP mode & auto-reconnect
 ├── projects/
-│   └── board-controller/          # Main firmware project
-│       ├── src/
-│       │   ├── main.cpp           # Entry point & state machine
-│       │   └── config/            # Board-specific defaults
-│       └── platformio.ini         # Build environments & variants
+│   ├── board-controller/          # Main firmware project
+│   │   ├── src/
+│   │   │   ├── main.cpp           # Entry point & state machine
+│   │   │   ├── gym_fixture.cpp    # Entry point for the QA gym fixture targets
+│   │   │   ├── gym/               # QA gym fixture modules
+│   │   │   └── config/            # Board-specific defaults
+│   │   └── platformio.ini         # Build environments & variants
+│   └── moonboard-dev-server/      # MoonBoard development firmware
 ├── test/                          # Native unit tests (no hardware)
 │   ├── lib/mocks/                 # Hardware API mocks (Arduino, BLE, WiFi, etc.)
 │   └── test_*/                    # Test suites per library
@@ -49,9 +56,14 @@ The project uses PlatformIO with multiple build environments defined in `embedde
 | `tdisplay-s3`      | LilyGo T-Display-S3     | 170x320 LCD | Yes       | No          |
 | `waveshare-7inch`  | Waveshare 7" Touch LCD  | 480x800 RGB | Yes       | Yes         |
 | `waveshare-amoled-216` | Waveshare 2.16" AMOLED | 480x480 AMOLED | Yes | Yes |
+| `waveshare-amoled-gym` | Waveshare 2.16" AMOLED (QA gym fixture) | 480x480 AMOLED | No | Yes |
+| `waveshare-amoled-gym-proof` | Same as `waveshare-amoled-gym`, with synthetic radio identities | 480x480 AMOLED | No | Yes |
 | `esp32dev`         | Original ESP32 (legacy) | No          | No        | No          |
+| `gledopto-c015`    | GLEDOPTO GL-C-015WL-D (classic ESP32) | No | No | No |
 
-Feature flags are controlled via build defines: `ENABLE_BLE_PROXY`, `ENABLE_DISPLAY`, `ENABLE_WAVESHARE_DISPLAY`, `ENABLE_WAVESHARE_AMOLED_DISPLAY`, `ENABLE_BOARD_IMAGE`.
+Feature flags are controlled via build defines: `ENABLE_BLE_PROXY`, `ENABLE_DISPLAY`, `ENABLE_WAVESHARE_DISPLAY`, `ENABLE_WAVESHARE_AMOLED_DISPLAY`, `ENABLE_BOARD_IMAGE`, `ENABLE_GYM_FIXTURE`, `GYM_FIXTURE_BLE_PROOF`.
+
+The two gym targets build only `gym_fixture.cpp` and their own library set, so the controller and proxy sources stay out of them. [`embedded/README.md`](../../embedded/README.md) covers the gym fixture and the GLEDOPTO wiring.
 
 The AMOLED environment's current platform requires pioarduino Core 6.2 or newer.
 System PlatformIO 6.1.19 rejects it with `IncompatiblePlatform`.

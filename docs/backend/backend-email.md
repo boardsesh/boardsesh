@@ -1,14 +1,44 @@
 # Backend email (SMTP)
 
 The `packages/backend` service sends transactional email through a small
-Nodemailer module (`src/email/email-service.ts`). Today it powers the gym
+Nodemailer module (`src/email/email-service.ts`). It powers the gym
 ownership-claim flow:
 
 - **Claim verification** — the link a claimant clicks to prove control of an
   email at the gym's website domain (transfers ownership on click).
 - **Admin notification** — a heads-up to the review inbox when a claim needs a
   human (no verifiable domain on file).
-- **Approval / ownership-lost** notices to the claimant and the displaced owner.
+- **Approval, denial, expiry, revoke and ownership-lost** notices to the
+  claimant and the displaced owner. Revoke is sent after an admin's
+  `revertGymClaim` commits.
+
+The same module sends the gym directory's admin mail:
+
+- **Duplicate gym report** — `reportGymDuplicate` tells the admin inbox that two
+  listings look like the same gym (`src/graphql/resolvers/social/gym-reports.ts`).
+- **Admin daily digest** — the directory-report sweep mails one summary of
+  queued reports, self-approved claims and changed setups, and skips the mail
+  when every section is empty (`src/services/directory-report-sweep.ts`; see
+  [directory-reports.md](../product/directory-reports.md#the-sweep-and-the-daily-digest)).
+
+CNC build packs send three mails from `src/email/cnc-emails.ts` (see
+[cnc-packs.md](../product/cnc-packs.md)):
+
+- **Order received** to the buyer, from the Stripe webhook
+  (`src/handlers/cnc-stripe-webhook.ts`).
+- **Pack ready** to the buyer and **pack failed** to the admin inbox, from
+  `src/services/cnc/generation-completion.ts`.
+
+Partner developers and the climbers who connect their apps get these:
+
+- **Developer email verification** — the console's confirm link
+  (`src/email/partner-developer-email.ts`, sent from partner registration).
+- **App connected** — a notice to the climber when an app connects to their
+  account. A durable notice worker sends it and retries on failure
+  (`src/services/partner-connection-notices.ts`).
+- **Webhook paused** — a notice to the developer when an app's webhook has
+  failed for three days (`src/email/partner-webhooks.ts`, sent by the webhook
+  worker in `src/services/partner-webhooks/`).
 
 It also sends the partner developer console's change email
 (`src/email/partner-app-emails.ts`, #7598): the developer hears when an app is
@@ -16,6 +46,10 @@ registered on their account, or one of their apps' redirect URIs change, its
 client secret is replaced or it is deleted. Same transport, same best-effort rule,
 sent after the change commits and only to a verified address; see
 [integration-platform.md](../integrations/integration-platform.md), "The change email".
+The same file sends the moderation email (`sendPartnerModerationEmail`, called from
+`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`): the developer hears
+when a global admin suspends or unsuspends one of their apps or bans their
+account. It is best-effort too, and a failed send never undoes the moderation.
 
 An admin can approve a queued claim after a handover has already given the gym
 to that claimant. That approval closes the old queue entry but does not transfer
@@ -27,9 +61,15 @@ keep the original gym UUID when duplicate gyms are merged, so source-gym history
 does not become a transfer on the canonical gym.
 
 The transporter is lazy: importing the module never opens an SMTP connection, and
-nothing is sent until a claim actually fires. Notification emails are best-effort
+nothing is sent until a mail actually fires. Notification emails are best-effort
 (a send failure is logged, never thrown) so a flaky mailer can't roll back an
-ownership transfer or strand a queued claim.
+ownership transfer or strand a queued claim. The two partner mails that must
+arrive throw instead: the developer verification fails the request, and the
+app-connected notice is retried by its worker.
+
+Account verification and password-reset mail is not sent from here. The backend
+plans it (`src/auth/current-store/email-verification.ts`) and the web service
+sends it through `@boardsesh/email`; see [OAuth setup](../auth/oauth-setup.md).
 
 ## Environment variables
 
@@ -43,9 +83,12 @@ Set these on the **backend** service (Railway or any `docker run`):
 | `SMTP_PORT`          | no       | `465`                                         | `465` = TLS-on-connect; `587` = STARTTLS.                                                           |
 | `SMTP_SECURE`        | no       | derived from port                             | `true`/`false` override. When unset, `secure` is `true` only for port `465`. Set `false` for `587`. |
 | `EMAIL_FROM`         | no       | falls back to `SMTP_USER`                     | From address on outbound mail.                                                                      |
-| `ADMIN_EMAIL`        | no       | `admin@boardsesh.com`                         | Where claim-review notifications go. **Must route to a real inbox.**                                |
+| `ADMIN_EMAIL`        | no       | `admin@boardsesh.com`                         | Claim-review, duplicate-gym, digest and CNC failure mail. **Must route to a real inbox.**           |
 | `BACKEND_PUBLIC_URL` | no       | `https://ws.boardsesh.com`                    | Public backend origin; builds the claim verify link (`/api/gym-claims/verify`).                     |
 | `WEB_PUBLIC_URL`     | no       | `BOARDSESH_URL` → `https://www.boardsesh.com` | Public web origin; builds the `/admin/gym-claims` review link.                                      |
+
+`BACKEND_PUBLIC_URL` and `WEB_PUBLIC_URL` are read in `src/utils/public-urls.ts`;
+`email-service` re-exports them for the mail modules.
 
 ### Port / `secure` pairing
 

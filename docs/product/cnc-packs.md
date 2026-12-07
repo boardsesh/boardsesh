@@ -988,44 +988,36 @@ is a write cost paid for a guess.
 ## Launch
 
 PostHog `cnc-packs` is the sole rollout control for the storefront and new
-generation. Use its existing account targeting for a restricted rollout, or
-turn it on for everyone when ready. No additional CNC release environment
-variables or account allowlist are required. Owner licence/printed-plan approval
-was recorded on 2026-11-14; do not repeat that approval request. Free generation
-has no live-Checkout or CNC-price cutover, and the previous GST-dependent sales
-launch plan is superseded.
+generation. It has served 100% of visitors since the free non-commercial release
+on 2026-11-26 (#8263), and the homepage links to `/build-plans`. No additional
+CNC release environment variables or account allowlist are required. Owner
+licence/printed-plan approval was recorded on 2026-11-14; do not repeat that
+approval request. Free generation has no live-Checkout or CNC-price cutover, and
+the previous GST-dependent sales launch plan is superseded.
 
-Before a later public release:
+While the gate stays in place:
 
-1. Verify a complete free personal non-commercial pack with
-   the pinned pg-boss workers, private R2 uploads, owner-only downloads and
-   monitoring. Preserve `FINGERPRINT_SECRET`, `CNC_DOWNLOAD_TOKEN_SECRET`, stored
-   historical orders and the webhook configuration required to reconcile them.
-2. Confirm the private generator's full-pack `LICENCE.txt` and `README_CNC.txt`
-   match the approved free terms. The earlier generator pin
-   `6c6a11d7c6dc6ba42c4ab69d06a2344a29366586` emitted unconditional DRAFT wording;
-   prepare and independently review any required generator update, then verify
-   the complete output. Preview `NOT FOR MANUFACTURE` remains required.
-3. Deploy web and backend changes while retaining the existing PostHog
-   targeting. Verify personal packs generate with no Stripe secret, no card
-   entry and no donation.
-   Confirm commercial API requests are rejected and point to
-   partnerships@boardsesh.com. Existing historical paid orders and refunds must remain intact.
-4. For the separate launch, widen PostHog `cnc-packs` to everyone. The final
-   licence wording is already served. Keep `noindex` and the empty sitemap during
-   the initial rollout. No live verification charge is required.
-5. For an incident, switch off `cnc-packs` to close the storefront and block
-   new backend creation, then use the homelab durable-pause/rollback runbook.
-   Preserve orders, artifacts, secrets and schema; the final licence remains
-   available independently.
+- Both public build-plan routes stay `noindex` and the `build-plans` sitemap shard
+  stays empty. Turning the flag on does not make them indexable.
+- Preserve `FINGERPRINT_SECRET`, `CNC_DOWNLOAD_TOKEN_SECRET`, stored historical
+  orders and the webhook configuration required to reconcile them. Existing
+  historical paid orders and refunds must remain intact.
+- Preview `NOT FOR MANUFACTURE` remains required.
+- Open check: confirm the private generator's full-pack `LICENCE.txt` and
+  `README_CNC.txt` match the approved free terms. The earlier generator pin
+  `6c6a11d7c6dc6ba42c4ab69d06a2344a29366586` emitted unconditional DRAFT
+  wording, and no record shows a complete pack was checked since.
+- For an incident, switch off `cnc-packs` to close the storefront and block
+  new backend creation, then use the homelab durable-pause/rollback runbook.
+  Preserve orders, artifacts, secrets and schema; the final licence remains
+  available independently.
 
-Once the public flag has been stable at 100%, a separate PR can retire the gate
-under `docs/operations/feature-flags.md`. That later work removes `requireCncPacksFlag()`
+The next step is retiring the gate, in its own PR, under
+`docs/operations/feature-flags.md`. That work removes `requireCncPacksFlag()`
 and its `notFound()` from the public build-plan routes, retires `CNC_PACKS_FLAG`,
 adds indexable metadata and sitemap entries for `/build-plans` and
 `/build-plans/licence`, and archives the PostHog flag. Orders remain noindex
-utility pages. This preparation does none of that and adds no further lawyer or
-printed-plan approval step.
+utility pages. It adds no further lawyer or printed-plan approval step.
 
 ### Follow-ups, not built
 

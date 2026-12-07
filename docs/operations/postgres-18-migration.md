@@ -1,9 +1,18 @@
 # PostgreSQL 16 to 18.6 Migration and Availability Runbook
 
-This is the proposed one-way Railway PostgreSQL upgrade procedure and PG18
-artifact contract. The producer PR does not activate PG18 in Compose, existing
-CI consumers, development setup, or production deploys. Those changes belong
-to the digest-pinning consumer PR.
+The PG18 artifact contract, the production role contract, and the record of
+the one-way PostgreSQL 16 to 18.6 upgrade.
+
+**Status:** done. Production cut over to the Railway `PostGIS - PG18` service on
+2026-09-20 and has run PostgreSQL 18.6 with PostGIS 3.6.4 from the digest-pinned
+image since (`postgres-dr-architecture.md`). Compose, CI and the Railway primary
+use the digests pinned in `docs/operations/postgres-image-digests.json`.
+The sections from [Build the PG18 candidate](#build-the-pg18-candidate) to
+[Traffic switch and rollback boundary](#traffic-switch-and-rollback-boundary)
+are the procedure that cutover followed. They stay because
+`scripts/postgres-logical-replication.sh` and the audit scripts implement it, and
+[database portability](database-portability.md) uses it as the gate for any
+future logical move. They are not pending work.
 
 ## Decision and boundaries
 
@@ -169,8 +178,9 @@ validated; never move PG16 files into the PG18 directory.
 
 ### 1. Prove the target provides every PostGIS capability the source uses
 
-The target artifact is PostGIS 3.6.4. Production reports `3.7.0dev`, because the
-Railway service tracks the mutable `postgis/postgis:16-master` tag.
+The target artifact is PostGIS 3.6.4. The PG16 production source reported
+`3.7.0dev`, because that Railway service tracked the mutable
+`postgis/postgis:16-master` tag.
 
 This gate used to require the two recorded versions to be equal. That could not
 be satisfied and could not be waived. PGDG publishes no stable 3.7 for
@@ -925,18 +935,21 @@ EXCLUDE_SCHEMAS='neon_auth neon_control_plane' \
 
 ## Availability follow-ups after PG18 is stable
 
-Do these sequentially so each change has an isolated failure domain:
+The first two follow-ups shipped in September 2026: the asynchronous homelab
+physical standby (streaming since 2026-09-25, slot capped at 16 GiB, manual
+promotion only) and the encrypted daily `pg_dump` plus separately pinned WAL-G
+backups to Unraid. Both are described in
+[`postgres-dr-architecture.md`](postgres-dr-architecture.md), which also lists
+the gates that still block promotion. Backup retention and a recorded isolated
+PITR/logical restore drill are still open: the ansible DR runbook
+(`BOARDSESH_POSTGRES_DR.md`, "Recovery readiness") keeps retention disabled until
+that restore is proven.
 
-1. Only after the 72-hour PG18 acceptance window, PG16 subscription teardown,
-   and a successful PG18 restore drill, seed one asynchronous PG18 physical
-   standby in the homelab from the exact same database image digest. Cap its
-   physical slot and alert on lag/WAL retention. Promotion is manual and requires
-   proof the Railway primary is fenced; there is no automatic failover or
-   split-brain tolerance.
-2. Add daily logical backups to the homelab/Unraid target with retention and
-   scheduled restore drills. Add separately pinned WAL-G only after the simpler
-   backup path is proven; PostgreSQL `archive_command` must spool locally so
-   Unraid/network failures cannot block PostgreSQL or standby replay.
-3. Add PgBouncer only if connection metrics justify it, in a separate change.
-4. Revisit offline snapshot offload only after implementing and testing the
-   primary cutoff/flush-LSN barrier described above.
+Still open, each in its own change:
+
+1. Add PgBouncer only if connection metrics justify it. It is parked; see
+   "PgBouncer: parked" in [`db-connectivity.md`](db-connectivity.md).
+2. Revisit offline snapshot offload only after implementing and testing the
+   primary cutoff/flush-LSN barrier described above. Until then the export
+   reads the primary (`docs/data/board-snapshots.md`, "Why the primary, never a
+   replica").

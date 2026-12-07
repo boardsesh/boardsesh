@@ -15,176 +15,45 @@ Boardsesh is a monorepo with three deployable services:
 
 | Service                          | Production          | Branch Deploys                                        |
 | -------------------------------- | ------------------- | ----------------------------------------------------- |
-| **Web** (`packages/web`)         | Railway container (`ghcr.io/boardsesh/boardsesh-web:production`); Vercel until the DNS flip, see `docs/operations/production-deploy.md` | Docker container at `{PRID}.preview.boardsesh.com`    |
+| **Web** (`packages/web`)         | Railway container (`ghcr.io/boardsesh/boardsesh-web:production`), see `docs/operations/production-deploy.md` | Docker container at `{PRID}.preview.boardsesh.com`    |
 | **Backend** (`packages/backend`) | Railway (Node.js)   | Docker container at `{PRID}.ws.preview.boardsesh.com` |
 | **Database** (`packages/db`)     | Railway PostgreSQL  | `boardsesh-dev-db` Docker image (per PR)              |
 
-### Vercel project settings (production)
+### Production deploys
 
-The web project deploys from `packages/web`, not the repo root. Two dashboard settings under **Settings → Build & Deployment** are hard prerequisites — `packages/web/vercel.json` does nothing without them (and `vercel.json` is strict JSON, so this can't be a comment in the file):
-
-1. **Root Directory = `packages/web`.** This is how Vercel finds `next` (it lives only in `packages/web/package.json`, not the root). Without it the build fails with `No Next.js version detected`.
-2. **"Include source files outside of the Root Directory in the Build Step" = on.** The build reaches outside `packages/web`: `pnpm-lock.yaml` and `pnpm-workspace.yaml` live at the repo root (and without the workspace file pnpm cannot resolve the `workspace:*` dependencies), and Next transpiles sibling workspace packages from source. With the toggle off, Vercel clones only `packages/web` and the install regenerates or rejects the lockfile.
-
-Vercel's build image cannot be relied on to honour `packageManager`, so `packages/web/vercel.json` pins the package manager itself: `npx --yes pnpm@11.22.0 install --frozen-lockfile`. Bump that version in lockstep with the root `packageManager` field.
-
-Keep the larger build machine — the install builds `sharp` plus the Expo/React Native native tree and OOMs on the default size.
-
-## Production deploys (GitHub Actions)
-
-Production deploys run through a single workflow, `.github/workflows/production-deploy.yml`, on push to `main` (or `workflow_dispatch`). Vercel's native git auto-deploy is off (`git.deploymentEnabled: false` in `packages/web/vercel.json`), so Actions is the only production deployer.
-
-Flow: `detect-changes` decides what changed, `build-web` and `build-backend`
-build in parallel (web still produces a Vercel prebuilt output alongside the
-GHCR image), the gated `migrate` job runs `db:migrate`, then the deploy jobs
-run — web to Vercel and/or the Railway `web` container depending on
-`WEB_DEPLOY_TARGETS`, backend to Railway. See `docs/operations/production-deploy.md` for
-the full flow, the web deploy targets table, and the Discord notifications.
-
-Required GitHub config — these live in the **`Production` GitHub environment** (Settings → Environments), not as repo-level secrets. Every job that reads them declares `environment: Production`; jobs that don't (`detect-changes`, `build-backend`, which uses only the automatic `GITHUB_TOKEN`) are left out. Environment-scoped secrets only resolve for jobs that opt in via `environment:` — without it they expand to empty strings and the run fails (401 from Vercel, empty `DATABASE_URL`, etc.).
-
-The workflow keeps one deploy running at a time with `cancel-in-progress: false`, but GitHub still retains only one **pending** run per concurrency group. A third push replaces and cancels the older pending run. Change detection therefore cannot use only `github.event.before`: it queries the latest successful Production Deploy run and diffs that run's commit against the current SHA, so the surviving run absorbs every canceled intermediate push. "Latest" means the highest run id among successful `main` runs in the plain 100-run listing. The `status=` and `branch=` filters go through GitHub's search index, and on 2026-11-03 that index twice put a months-old success first, so two deploys diffed against June and September and rebuilt everything. Manual dispatches, an unavailable Actions API response, a missing baseline, or a baseline that is not an ancestor all fall back to building every target.
-
-- **Secrets/Variables:** the production database is Railway PostgreSQL, not Neon (`docs/operations/database-portability.md` covers that earlier move). See `docs/operations/production-deploy.md` for the current list of required Production-environment secrets and variables, including the web-specific ones added for the Railway cut-over.
-
-Because the `Production` environment is gated to `main` and `release/next` (the mobile release train), a `workflow_dispatch` dry run from any other branch can't resolve these secrets (the environment-scoped jobs are blocked by the deployment-branch rule). Dry-run from `main`, or temporarily add the branch to the environment's allowed deployment branches.
-
-Railway runs from the prebuilt image, not its own build — keep `railway.toml` free of a `[build]` block and point the service Source at `ghcr.io/boardsesh/boardsesh-daemon:production`.
-
-The homelab staging-backend deploy job is commented out in the workflow until the self-hosted runner is healthy.
-
-### Instant Rollback interaction
-
-When someone uses Vercel **Instant Rollback**, production is pinned to a previous deployment and Vercel disables production-domain auto-assignment. The pipeline handles this by **deploying without promoting** rather than failing:
-
-- **`check-rollback`** reads `lastRollbackTarget` on the Vercel project (`GET /v9/projects/{id}`) and outputs `active=true/false`. It fails closed — if the project API can't be read at all, the run is blocked.
-- **When a rollback is active**, the run still builds and migrates, but:
-  - `deploy-web` runs `vercel deploy --prebuilt --prod --skip-domain` — the production deployment is created and uploaded but _not_ assigned to the production domain, so the rolled-back deployment keeps serving traffic.
-  - `deploy-production-backend` pushes the image to GHCR (`:production`, `:sha-<short>`) but **skips the Railway redeploy** (Railway has no "deploy without promote"). The image is ready to redeploy once the rollback is cleared.
-  - `notify-no-promote` posts to Discord with the staged web URL and the GHCR image, plus instructions: clear the rollback (revert the offending commit and re-promote), then promote the staged web deployment and redeploy the backend.
-- **Migrations only move forward; Instant Rollback never reverts the DB.** The `migrate` job runs `db:migrate` forward and Instant Rollback rolls back _only the web deployment_. A rolled-back web build therefore runs against the already-migrated schema, so **production migrations must stay backward-compatible (expand/contract)** — never drop or rename a column in the same release that depends on it gone. (This also keeps the staged-but-not-promoted release DB-ready for a clean promotion later.)
+Production is outside this plan. `.github/workflows/production-deploy.yml` ships
+web and backend to Railway, the only web deployer; Vercel deploys nothing
+(`git.deploymentEnabled: false` in `packages/web/vercel.json`). The flow, the
+required Production-environment configuration and the rollback runbook live in
+[production-deploy.md](production-deploy.md). A rollback reverts the running
+image, never the database, so the previous code serves the migrated schema and
+every migration must stay backward-compatible (see
+[Migrations stay backward-compatible](production-deploy.md#migrations-stay-backward-compatible)).
 
 ### What Broke
 
 Branch deploys stopped working after migrating from Vercel Postgres (which was a managed Neon account under Vercel) to a direct Neon paid account. Specifically:
 
 1. **Neon branching integration is broken** - The Vercel-Neon integration that automatically created database branches per preview deployment no longer functions. Neon support has not resolved this.
-2. **Migrations are skipped on preview** - `packages/web/vercel.json` explicitly skips migrations for preview deploys:
+2. **Migrations were skipped on preview** - `packages/web/vercel.json` skipped migrations for preview deploys:
    ```json
    "buildCommand": "if [ \"$VERCEL_ENV\" != \"preview\" ]; then npm run db:migrate; fi && npm run build --workspace=@boardsesh/web"
    ```
 3. **No backend branching** - No automatic branch deploy mechanism tied to Vercel previews. Preview frontends either point to the production backend or have no backend at all.
 4. **`NEXT_PUBLIC_WS_URL` is not set for preview** - Preview deployments don't know where to find a backend, so party mode is non-functional.
 
+Vercel previews have since stopped altogether: Vercel deploys nothing now, so
+the homelab plan below is the only full-stack preview path.
+
 ### What Still Works
 
-- Vercel still creates preview deployments for every PR (frontend builds succeed)
-- The backend CORS handler already allows Vercel preview origins (`packages/backend/src/handlers/cors.ts:4`):
+- The backend CORS handler already allows branch-deploy frontends (`PREVIEW_ORIGIN_REGEX` in `packages/backend/src/handlers/cors.ts`):
   ```ts
-  const VERCEL_PREVIEW_REGEX = /^https:\/\/boardsesh-[a-z0-9]+-marcodejonghs-projects\.vercel\.app$/;
+  const PREVIEW_ORIGIN_REGEX = /^https:\/\/\d+\.preview\.boardsesh\.com$/;
   ```
 - The join handler already uses a `backendUrl` query param pattern (`packages/backend/src/handlers/join.ts:56`)
 - GitHub Actions CI runs on PRs (typecheck, lint, tests)
 - The `boardsesh-dev-db` Docker image contains all board data (seeded from the nightly board snapshots) and is republished by a manual dispatch of `postgres-image-publisher.yml`
-
----
-
-## Phase 1: Quick Win - Frontend-Only Branch Deploys
-
-**Effort: ~1-2 days | Impact: Preview deploys become functional for frontend-only changes**
-
-### 1.1 Re-enable Migrations on Preview
-
-Drizzle migrations are idempotent - running them against the development database is safe. The current skip was a workaround for the broken Neon branching (to avoid running migrations against a non-existent branch DB). Since branch deploys use the pre-built `boardsesh-dev-db` Docker image (not the production database), migrations should run unconditionally.
-
-**Change in `packages/web/vercel.json`:**
-
-```json
-{
-  "buildCommand": "npm run db:migrate && npm run build --workspace=@boardsesh/web"
-}
-```
-
-> **Note:** Migrations run against the development database Docker image, not production. There is no risk of destructive SQL affecting production data.
-
-### 1.2 Set `NEXT_PUBLIC_WS_URL` for Preview Scope
-
-In Vercel project settings, add `NEXT_PUBLIC_WS_URL` with Environment scope set to **Preview**:
-
-```
-NEXT_PUBLIC_WS_URL=wss://backend-production.up.railway.app/graphql
-```
-
-This points all preview deployments at the production backend. Party mode, sessions, and real-time features will work against production data.
-
-**Files affected:**
-
-- `packages/web/app/components/connection-manager/connection-settings-context.tsx:9` - reads `NEXT_PUBLIC_WS_URL`
-- `packages/web/app/lib/graphql/client.ts:10-11` - converts WS URL to HTTP for GraphQL queries
-
-### 1.3 Change Detection Workflow
-
-Create `.github/workflows/branch-deploy.yml` using `dorny/paths-filter` to label PRs and conditionally trigger jobs based on what changed:
-
-```yaml
-name: Branch Deploy
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-jobs:
-  detect-changes:
-    runs-on: ubuntu-latest
-    outputs:
-      web: ${{ steps.filter.outputs.web }}
-      backend: ${{ steps.filter.outputs.backend }}
-      db: ${{ steps.filter.outputs.db }}
-      shared: ${{ steps.filter.outputs.shared }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            web:
-              - 'packages/web/**'
-              - 'packages/shared-schema/**'
-            backend:
-              - 'packages/backend/**'
-              - 'packages/shared-schema/**'
-            db:
-              - 'packages/db/src/schema/**'
-              - 'packages/db/drizzle/**'
-            shared:
-              - 'packages/shared-schema/**'
-
-  # Phase 1: Just report what changed
-  # Phase 2: Trigger backend/db branch deploys conditionally
-  report:
-    needs: detect-changes
-    runs-on: ubuntu-latest
-    steps:
-      - name: Comment on PR
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const changes = [];
-            if ('${{ needs.detect-changes.outputs.web }}' === 'true') changes.push('web');
-            if ('${{ needs.detect-changes.outputs.backend }}' === 'true') changes.push('backend');
-            if ('${{ needs.detect-changes.outputs.db }}' === 'true') changes.push('db');
-            if ('${{ needs.detect-changes.outputs.shared }}' === 'true') changes.push('shared-schema');
-            // Add labels, post comments, etc.
-```
-
-### Phase 1 Result
-
-After Phase 1, every Vercel preview deployment:
-
-- Runs migrations (safe, idempotent)
-- Connects to the production backend for party mode
-- Has full functionality for testing frontend changes
-- CI reports which packages were modified
 
 ---
 
@@ -1104,7 +973,7 @@ jobs:
 
 ### 2.11 CORS
 
-Already handled — `VERCEL_PREVIEW_REGEX` in `packages/backend/src/handlers/cors.ts` matches all Vercel preview URLs. Additionally, the backend CORS handler should be updated to allow `*.preview.boardsesh.com` origins for branch deploy frontends.
+Already handled — `PREVIEW_ORIGIN_REGEX` in `packages/backend/src/handlers/cors.ts` allows `{N}.preview.boardsesh.com` origins for branch deploy frontends.
 
 ### 2.12 Resource Limits & Capacity
 
@@ -1272,7 +1141,7 @@ What changed → what gets deployed:
 | `packages/moonboard-sync` |    Yes     |    Yes    |      Yes       | Manual CLI is not run automatically |
 | Multiple packages         |    Yes     |    Yes    |      Yes       | Full stack always deployed together |
 
-**Implementation:** The `dorny/paths-filter` step from Phase 1 (Section 1.3) drives this matrix. The build-images job builds both web and backend images. The deploy job invokes the Ansible playbook on a self-hosted runner.
+**Implementation:** The `detect-changes` job in `branch-deploy.yml` drives this matrix. The build-images job builds both web and backend images. The deploy job invokes the Ansible playbook on a self-hosted runner.
 
 ---
 
@@ -1320,14 +1189,6 @@ What changed → what gets deployed:
 
 ## Cost & Complexity Analysis
 
-### Phase 1 (Frontend-Only)
-
-| Item                   | Cost                        | Complexity                                      |
-| ---------------------- | --------------------------- | ----------------------------------------------- |
-| Vercel preview deploys | Free (included in plan)     | Minimal - one `packages/web/vercel.json` change |
-| GitHub Actions minutes | Free tier (~2000 min/month) | Low - simple workflow                           |
-| **Total**              | **$0/month**                | **~1-2 days**                                   |
-
 ### Phase 2 (Full-Stack on Homelab)
 
 | Item                                             | Cost                   | Complexity                         |
@@ -1360,12 +1221,6 @@ What changed → what gets deployed:
 
 ## Risks & Mitigations
 
-### Phase 1
-
-| Risk                                                        | Likelihood | Impact | Mitigation                                                                                        |
-| ----------------------------------------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------- |
-| Preview deploys create stale sessions on production backend | Low        | Low    | Sessions auto-expire via TTL (existing `autoEndInterval` in `packages/backend/src/server.ts:294`) |
-
 ### Phase 2
 
 | Risk                              | Likelihood | Impact | Mitigation                                                                      |
@@ -1394,13 +1249,6 @@ What changed → what gets deployed:
 ---
 
 ## Implementation Checklist
-
-### Phase 1: Frontend-Only Previews
-
-- [ ] Re-enable migrations in `packages/web/vercel.json` build command
-- [ ] Set `NEXT_PUBLIC_WS_URL` in Vercel Preview environment scope
-- [ ] Create change detection workflow (`.github/workflows/branch-deploy.yml`)
-- [ ] Verify preview deployments connect to production backend
 
 ### Phase 2a: Infrastructure Setup (Ansible)
 
@@ -1432,7 +1280,7 @@ What changed → what gets deployed:
 - [ ] Create `.github/workflows/branch-deploy.yml` (build images + Ansible deploy)
 - [ ] Create `.github/workflows/branch-deploy-cleanup.yml` (Ansible cleanup + GHCR image delete)
 - [ ] Create `.github/workflows/branch-deploy-sweep.yml` (Ansible sweep)
-- [ ] Update CORS handler to allow `*.preview.boardsesh.com` origins
+- [x] Update CORS handler to allow `*.preview.boardsesh.com` origins
 
 ### Phase 2d: Validation
 
@@ -1505,12 +1353,12 @@ Backend-affecting paths are defined in two places that must stay in sync:
 
 ### Workflows
 
-| Workflow                    | Trigger                   | Purpose                                                                            |
-| --------------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
-| `branch-deploy.yml`         | PR open/sync              | Detects changes, builds web (always) + backend (if needed), deploys                |
-| `production-deploy.yml`     | Push to main / dispatch   | Builds web + backend, gated migrate, deploys prod web (Vercel) + backend (Railway) |
-| `branch-deploy-cleanup.yml` | PR close                  | Removes per-PR containers (backend may not exist for FE-only)                      |
-| `branch-deploy-sweep.yml`   | Daily 3am UTC + main push | Cleans stale containers, prunes images (7-day TTL)                                 |
+| Workflow                    | Trigger                                             | Purpose                                                                   |
+| --------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `branch-deploy.yml`         | PR open/sync (disabled; dispatch only)              | Detects changes, builds web (always) + backend (if needed), deploys       |
+| `production-deploy.yml`     | Push to main / dispatch                             | Builds web + backend, gated migrate, deploys prod web + backend (Railway) |
+| `branch-deploy-cleanup.yml` | PR close (disabled; dispatch only)                  | Removes per-PR containers (backend may not exist for FE-only)             |
+| `branch-deploy-sweep.yml`   | Daily 3am UTC + main push (disabled; dispatch only) | Cleans stale containers, prunes images (7-day TTL)                        |
 
 ---
 
@@ -1523,7 +1371,7 @@ Backend-affecting paths are defined in two places that must stay in sync:
 | `docs/operations/branch-deploys.md`                      | This document                                                                 |
 | `Dockerfile.web`                              | New — standalone Next.js web container                                        |
 | `packages/web/app/lib/backend-url.ts`         | Runtime WS URL resolver (prerequisite: update pattern + wire into call sites) |
-| `packages/backend/src/handlers/cors.ts`       | CORS config (needs update for `*.preview.boardsesh.com`)                      |
+| `packages/backend/src/handlers/cors.ts`       | CORS config (`PREVIEW_ORIGIN_REGEX` allows `{N}.preview.boardsesh.com`)       |
 | `packages/backend/src/handlers/join.ts`       | Existing `backendUrl` query param pattern                                     |
 | `packages/backend/src/handlers/sync.ts`       | User sync cron endpoint                                                       |
 | `packages/backend/src/server.ts`              | All backend HTTP routes, session cleanup                                      |
@@ -1533,7 +1381,7 @@ Backend-affecting paths are defined in two places that must stay in sync:
 | `packages/location-sync/`                     | Shared public `gyms` / `user_boards` location writer                          |
 | `packages/moonboard-sync/`                    | MoonBoard public location sync CLI                                            |
 | `packages/scheduler/`                         | Cron jobs moved off Vercel — see `docs/backend/scheduler.md`                          |
-| `packages/web/vercel.json`                    | Build command (migration skip), remaining Vercel cron definitions             |
+| `packages/web/vercel.json`                    | Git deploys off, no crons; Vercel deploys nothing                             |
 | `.github/workflows/branch-deploy.yml`         | Build images + trigger Ansible deploy on PR open/sync                         |
 | `.github/workflows/branch-deploy-cleanup.yml` | Trigger Ansible cleanup + GHCR delete on PR close                             |
 | `.github/workflows/branch-deploy-sweep.yml`   | Trigger Ansible sweep on push to main / daily                                 |

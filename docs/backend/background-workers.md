@@ -120,7 +120,7 @@ or a new transaction guarantee. Compound backend adoption remains separate
 because fixed-owner user locks must be ordered with every content-transfer and
 legacy location writer.
 
-See [the identity contract and qualification](../auth/better-auth-batch-system-users.md)
+See [the identity contract](../auth/better-auth-batch-system-users.md)
 before any rollout. No production mode/grant change is authorized by this note.
 
 ### A new worker image can start before the migrator has run

@@ -289,13 +289,9 @@ does not restore registration. See [registration-family availability](better-aut
 ### D. First-party clients (BA-05, BA-06)
 
 1. Native and watch (BA-06): code is on main (#7447, #7450, #7463, #7464). Open: installed original-key watch, queued ticks, hardware and FIT QA, downgrade.
-2. Web and Expo web (BA-05): [#7596](https://github.com/boardsesh/boardsesh/issues/7596) builds one session cookie and one mode switch. That switch does not exist yet. Until it does, do not set any row in section 5.
-3. First password and provider link, unlink and switching: backend modes can go on after step C. www's link, unlink and reauthentication routes and the forced re-sign-in page `/auth/reauthenticate` exist since B5e1 (dark); the Settings page and the first-password page come with B5e2. Before turning them on, run the owner checks against real Google and Apple in [the design doc](./better-auth-browser-session.md#link-unlink-and-reauthentication-on-www-b5e1).
+2. Web and Expo web (BA-05): [#7596](https://github.com/boardsesh/boardsesh/issues/7596) builds one session cookie and one mode switch, `AUTH_BROWSER_SESSION_MODE` (section 4). Its code is on main and its cutover blocker lists are empty since #7880; it stays `legacy` until the owner steps in the design doc's "Status" are done. Never set any row in section 5.
+3. First password and provider link, unlink and switching: backend modes can go on after step C. www's link, unlink and reauthentication routes and the forced re-sign-in page `/auth/reauthenticate` exist since B5e1, and the Settings page and the first-password page since B5e2 (all dark until the browser mode is `better-auth`). Before turning them on, run the owner checks against real Google and Apple in [the design doc](./better-auth-browser-session.md#link-unlink-and-reauthentication-on-www-b5e1).
 
 ### E. Retire NextAuth (BA-10)
 
-No switch. Remove NextAuth only after the legacy cookie has been kept for 30 days after the cutover (owner decision 23), rollback has been rehearsed against a restored database, and the installed-client compatibility API (native, Garmin) is kept. #6984 stays open until then.
-
-## Pending on open PRs (not on main)
-
-- #7647: CI ratchet on new next-auth imports (BA-10).
+No switch. Remove NextAuth only after the legacy cookie has been kept for 30 days after the cutover (owner decision 23), rollback has been rehearsed against a restored database, and the installed-client compatibility API (native, Garmin) is kept. #6984 stays open until then. Until removal, a ratchet (#7647, `scripts/__tests__/next-auth-import-ratchet.test.ts`) fails CI when a file outside its allowlist references `next-auth`; the list may only shrink.

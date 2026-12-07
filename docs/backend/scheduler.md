@@ -246,13 +246,12 @@ with `Content-Type: application/json` and `Authorization: Bearer $CRON_SECRET`:
 {"query":"mutation { refreshGymActivityStats(force: true) { gymCount previousGymCount scanDurationMs writeDurationMs durationMs timestamp } }"}
 ```
 
-**Why 15 minutes and not 300 seconds.** Both weekly routes still export
-`maxDuration = 300`. That number was never a measurement — it is Vercel's Pro
-ceiling, the largest value the platform accepts. A container has no such
-ceiling, so the scheduler grants the headroom the work actually wanted. While
-web still serves from Vercel the route's own limit bites first and the scheduler
-just observes the 504; once web moves to Railway the export goes inert and the
-scheduler's `timeoutMs` becomes the only bound.
+**Why 15 minutes and not 300 seconds.** `profile-percentiles` and
+`refresh-sitemap-climbs` still export `maxDuration = 300`. That number was never
+a measurement — it is Vercel's Pro ceiling, the largest value the platform
+accepts. A container has no such ceiling, so the scheduler grants the headroom
+the work actually wanted. Web serves from Railway now, where the export is
+inert, so the scheduler's `timeoutMs` is the only bound.
 
 `packages/web/vercel.json` itself stays until the Phase 4 scrub; it is not
 deleted now that the last cron has left it.
@@ -329,7 +328,7 @@ Dockerfile, no new workflow.
    — the same shape `Dockerfile.sync` documents for the sync daemons. The image
    ships Node and `tsx`; it has no `vp`, and nothing in this repo runs on Bun.
 4. **Variables**:
-   - `CRON_SECRET` — same value as the Vercel project env var.
+   - `CRON_SECRET` — same value as the web and backend services.
    - `BOARDSESH_WEB_URL=https://www.boardsesh.com`
    - `PORT=8080` (or let Railway inject its own `PORT`).
    - `SENTRY_DSN` — the web server DSN, for the `refresh-sitemap-climbs` cron monitor.
@@ -338,26 +337,14 @@ Dockerfile, no new workflow.
    leader election in this slice. If it ever needs more than one, `DaemonLease`
    in `packages/sync-runtime` is the existing Postgres-backed tool.
 
-## Cutover order (matters)
+## Cutover from Vercel (done)
 
-Do it in this order, or the job silently stops running:
+#4654 moved every cron off Vercel, and Railway is now the only web deployer, so
+no second scheduler is left to overlap with. `registry.test.ts` keeps
+`packages/web/vercel.json` free of a `crons` key.
 
-1. Deploy the Railway service with the env above.
-2. Shell into it (or use a one-off run) and confirm a manual trigger works
-   against production:
-   `node --import tsx packages/scheduler/src/cli/index.ts run cleanup`
-   It must print the route's JSON and exit 0. **This is the step that catches a
-   Vercel WAF / bot rule blocking Railway egress IPs** — nothing local can.
-3. Only then merge the PR that drops the entry from `packages/web/vercel.json`.
-
-Between steps 1 and 3 both schedulers may fire the job. That is safe for every
-job: `cleanup` deletes rows older than a fixed age in deadline-bounded batches,
-`profile-percentiles`
-is an idempotent recompute-and-upsert, and `refresh-sitemap-climbs` declines the
-second writer on its advisory lock.
-
-Merging before the Railway service runs the new image pauses the job instead.
-Consequences, in order of how long you can ignore them:
+A job that stops running pauses rather than fails. Consequences, in order of
+how long you can ignore them:
 
 - `cleanup` — 180-day feed-item and 90-day notification retention pauses.
   Delete-by-age, so it catches up on its next run. Harmless for weeks.
@@ -367,9 +354,9 @@ Consequences, in order of how long you can ignore them:
   store on the next crawl, so this one degrades to "slower to notice new climbs"
   rather than to a broken sitemap.
 
-None of these are data loss, but `/health/jobs` will (correctly) go 503 with
-each one `overdue`, and the `refresh-sitemap-climbs` Sentry monitor raises a
-missed-occurrence issue — the signal to finish the cutover.
+None of these are data loss. While the scheduler is up, `/health/jobs` goes 503
+with the missed job `overdue`; the `refresh-sitemap-climbs` Sentry monitor raises
+a missed-occurrence issue either way.
 
 ## Sentry cron monitors (#1876)
 
@@ -477,7 +464,8 @@ its clock is sane.
 
 **A job is failing.** `lastError` carries the HTTP status and a truncated body.
 401 → the two `CRON_SECRET`s have drifted apart. 403 with an HTML body → a
-Vercel WAF/bot rule is blocking Railway egress. 5xx → the route itself; look at
+WAF or bot rule in front of web (Cloudflare) is blocking the scheduler's egress.
+5xx → the route itself; look at
 the web logs. A 502 or 503 is retried once after 2s before it counts as a
 failure (a deploy swap or a cold instance clears in seconds); 504 is not, since
 the request reached the route and retrying would stack a second run on the

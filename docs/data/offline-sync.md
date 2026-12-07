@@ -51,21 +51,21 @@ Reviewed by two Opus agents (1 dealbreaker, 4 serious risks):
 3. **Missing `updated_at` columns.** 8 of the syncable tables lack the `updated_at` column that sync pull queries depend on.
 4. **`toggleFavorite` is a toggle, not idempotent.** Incompatible with sync push (a retry would invert the state).
 
-### expo-sqlite + custom mutation queue — recommended
+### expo-sqlite + custom mutation queue — chosen
 
-The original plan from the mobile app plan's Phase 5 (doc since retired). After evaluating all alternatives, this is the best fit for Boardsesh's data model.
+The original plan from the mobile app plan's Phase 5 (doc since retired). After evaluating all alternatives, it was the best fit for Boardsesh's data model, and it is what shipped.
 
-**Why it wins:**
+**Why it won:**
 
 | Concern             | expo-sqlite + mutation queue                                                                                                                        |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Climb search        | Full SQL with JOINs, proper column indexes, < 100ms                                                                                                 |
 | Infrastructure cost | $0 — client-only, uses existing GraphQL API                                                                                                         |
 | Snapshot bootstrap  | Plain SQLite artifacts. No internal metadata, no LSN alignment, no RxDB format. Download, ATTACH, import scoped rows.                               |
-| Backend changes     | Sync pull queries (10 resolvers) + `sync_deletions` table + idempotent mutations                                                                    |
+| Backend changes     | Sync pull queries (listed in `sync-table-manifest.md`) + `sync_deletions` table + idempotent mutations                                              |
 | Delete handling     | `sync_deletions` table + triggers. Existing queries untouched.                                                                                      |
 | Maintenance risk    | `expo-sqlite` is a first-party Expo module. Guaranteed New Architecture support.                                                                    |
-| Custom code         | Mutation queue (~800-1200 lines including error handling, retry logic, cache invalidation), sync pull client (~200 lines). Well-understood pattern. |
+| Custom code         | Mutation queue and sync pull client in `@boardsesh/offline-sync`. Well-understood pattern.                                                          |
 
 ## Architecture
 
@@ -167,7 +167,7 @@ CREATE INDEX idx_stats_difficulty ON board_climb_stats (board_type, angle, displ
 
 ## Mutation queue — offline writes
 
-A FIFO queue for offline mutations. Estimated ~800-1200 lines of production-quality code including: queue infrastructure, per-entity handlers, error classification, retry limits, dead letter handling, TanStack Query cache invalidation, network/foreground listeners, and concurrent drain protection.
+A FIFO queue for offline mutations. It covers queue infrastructure, per-entity handlers, error classification, retry limits, dead letter handling, TanStack Query cache invalidation, network/foreground listeners, and concurrent drain protection.
 
 ### Why an outbox, not dirty flags on the data tables
 
@@ -433,7 +433,9 @@ LIMIT 500
 
 This guarantees no rows are skipped regardless of timestamp collisions. For tables with composite PKs (like `board_climb_stats`), a sequential `sync_seq` column (bigserial) is added as the cursor's second component instead of `id`.
 
-### Pull queries (new GraphQL resolvers on the backend)
+### Pull queries
+
+The sketch below shows the cursor pattern. It is not the full list: [`sync-table-manifest.md`](sync-table-manifest.md) also has `syncClimbGrades` and `syncSprayWalls`, and the per-board `layoutId` / `sizeId` arguments.
 
 ```graphql
 type SyncCursor {
@@ -923,52 +925,22 @@ re-download. `pending_mutations` is never touched either: unsynced local writes 
 the server. Both numbers live in one place, `packages/shared/offline-sync/src/sync/retention.ts`, which
 the backend prune job imports. See `sync/deletions-coverage.ts` for the invariant.
 
-## Backend changes needed
+## Backend support
 
-### Prerequisites (database migrations)
+The backend half shipped in [`0144_offline_sync_backend.sql`](../../packages/db/drizzle/0144_offline_sync_backend.sql)
+and [`0146_offline_sync_followups.sql`](../../packages/db/drizzle/0146_offline_sync_followups.sql):
+`updated_at` columns with a `BEFORE UPDATE` trigger on every synced table (so raw-SQL writers such as
+`recomputeClimbStats` stamp it too), a `sync_seq` cursor column on `board_climb_stats`, the
+`sync_deletions` table with its per-table trigger functions, an optional client-supplied `uuid` on
+`saveTick` and `createPlaylist`, and the idempotent `addFavorite` / `removeFavorite` pair that replaces
+`toggleFavorite` in the sync path. `board_climb_aliases` is still not synced, so a duplicate Kilter uuid
+that only resolves through an alias reads as empty with no signal.
 
-1. **`updated_at` columns on 8 tables.** Each needs a `TIMESTAMP DEFAULT NOW()` column, a `BEFORE UPDATE` trigger to auto-set it on every write, and a backfill of existing rows.
+### Sync resolvers
 
-   Tables and their writers:
-
-   | Table                | Writers                                                                             | Backfill from                         |
-   | -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
-   | `user_favorites`     | `toggleFavorite` mutation only                                                      | `created_at`                          |
-   | `user_follows`       | `followUser`/`unfollowUser` only                                                    | `created_at`                          |
-   | `setter_follows`     | `followSetter`/`unfollowSetter` only                                                | `created_at`                          |
-   | `playlist_follows`   | `followPlaylist`/`unfollowPlaylist` only                                            | `created_at`                          |
-   | `user_playlist_pins` | `pinPlaylist`/`unpinPlaylist` only                                                  | `created_at`                          |
-   | `playlist_climbs`    | `addClimbToPlaylist` + FK cascade                                                   | `added_at`                            |
-   | `board_climbs`       | Aurora sync, Kilter sync, climb mutations                                           | `created_at` (text → timestamp parse) |
-   | `board_climb_stats`  | Aurora sync, Kilter sync, `recomputeClimbStats` (3 concurrent writers with raw SQL) | `NOW()`                               |
-
-   The `BEFORE UPDATE` trigger ensures all writers (including raw SQL) set `updated_at` automatically:
-
-   ```sql
-   CREATE FUNCTION set_updated_at() RETURNS TRIGGER AS $$
-   BEGIN
-     NEW.updated_at = NOW();
-     RETURN NEW;
-   END; $$ LANGUAGE plpgsql;
-
-   CREATE TRIGGER trg_set_updated_at BEFORE UPDATE ON board_climb_stats
-     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-   -- Repeat for all 8 tables
-   ```
-
-2. **`sync_seq` bigserial on `board_climb_stats`.** This table has a composite PK `(board_type, climb_uuid, angle)` with no sequential column. The composite cursor needs a sequential component. Add `sync_seq BIGSERIAL` and index it alongside `updated_at`.
-
-3. **`sync_deletions` table** with per-table trigger functions (5 variants: uuid+user_id, id+user_id, id+follower_id, playlist_climb ownership lookup, composite PK for stats).
-
-4. **Idempotent mutations.** `saveTick` and `createPlaylist` accept an optional client-supplied `uuid` field. When provided, use it instead of server-generated UUID. Add `ON CONFLICT (uuid) DO NOTHING` to the insert. Existing web callers that don't send a UUID continue to work unchanged (server generates one).
-
-5. **New `addFavorite` / `removeFavorite` mutations.** Replace `toggleFavorite` in the sync path. `addFavorite` uses `INSERT ... ON CONFLICT DO NOTHING` (idempotent). `removeFavorite` uses `DELETE ... WHERE` (idempotent — deleting nonexistent row is a no-op). The web app can keep using `toggleFavorite` or migrate to the new pair.
-
-6. **`board_climb_aliases` sync.** Add `board_climb_aliases` to the synced tables so the mobile app can resolve duplicate Kilter UUIDs to canonical climb UUIDs.
-
-### New GraphQL resolvers (10)
-
-`syncTicks`, `syncPlaylists`, `syncPlaylistClimbs`, `syncFavorites`, `syncUserFollows`, `syncSetterFollows`, `syncPlaylistFollows`, `syncClimbs`, `syncClimbStats`, `syncDeletions` — each returns records using the composite cursor `(updated_at, id/sync_seq)`, scoped by user for user data, by `board_type` for reference data.
+[`sync-table-manifest.md`](sync-table-manifest.md) owns the resolver list and each table's cursor, scope,
+seq column and document shape. Every resolver pages with the composite cursor `(updated_at, id/sync_seq)`,
+scoped by user for user data and by board for reference data.
 
 ## React integration
 
@@ -1662,26 +1634,6 @@ Supporting tiles, in the order they answer questions about it:
    property also covers backend outages and Offline mode since #4862). The loosest
    possible read of "did anyone use the app with no network", and the sanity
    check on the three above.
-
-## Performance targets
-
-| Metric                   | Target                | Notes                                     |
-| ------------------------ | --------------------- | ----------------------------------------- |
-| Climb search (local SQL) | < 100ms p95           | Full SQL with JOINs, covering indexes     |
-| Tick write (offline)     | < 10ms                | SQLite INSERT + mutation queue entry      |
-| Incremental sync         | < 2s typical          | GraphQL pull, paginated, composite cursor |
-| App launch (downloaded board)  | < 1s to first content | Database already populated                |
-| Memory (idle)            | < 5MB for SQLite      | On disk, not in memory                    |
-
-## Risks
-
-| Risk                                                      | Likelihood | Impact | Mitigation                                                                                                 |
-| --------------------------------------------------------- | ---------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| Mutation queue complexity higher than estimated           | Certain    | Medium | Budget 800-1200 lines. Well-understood pattern, no architectural risk.                                     |
-| `updated_at` on multi-writer tables (`board_climb_stats`) | Certain    | Low    | Postgres `BEFORE UPDATE` trigger handles all writers transparently, including raw SQL.                     |
-| Schema migration drift (Postgres vs on-device SQLite)     | Medium     | Medium | On-device migration system runs on app startup. Snapshot export DDL must match the local schema.         |
-| Dead-letter mutations accumulate                          | Low        | Low    | UI indicator + user action (retry/discard). Telemetry to track frequency.                                  |
-| Sync pull misses data                                     | Low        | Low    | Composite cursor `(updated_at, sync_seq)` eliminates timestamp collision bugs.                             |
 
 ## Verification
 

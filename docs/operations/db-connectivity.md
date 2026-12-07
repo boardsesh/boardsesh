@@ -1038,7 +1038,7 @@ legitimately run longer than 30 s.
   `wait-on http-get://localhost:8080/health` in
   `.github/workflows/e2e-tests.yml` (lines 336 and 584), by the dev orchestrator
   (`scripts/dev-orchestrator.ts:424`) and by the branch-deploy compose
-  healthcheck (`docs/operations/branch-deploys.md:442`). Gating it on Postgres would strand
+  healthcheck (`docs/operations/branch-deploys.md`, "2.5 Docker Compose Template"). Gating it on Postgres would strand
   all three on a blip, and party sessions over WebSocket keep working without
   the database.
 - **`GET /health/db`** — 503 when Postgres does not answer. This is the
