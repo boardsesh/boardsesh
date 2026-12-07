@@ -789,11 +789,14 @@ inside the 64 KB body. A larger one answers `422 invalid_block` with
 
 Your app may create 50 workouts for one climber in any 24 hours, and across
 all its climbers 2,000 or 8 per climber it may have connected at once,
-whichever is more. Boardsesh counts against these limits now; the changelog
-will say before it starts refusing past them. Then `POST` answers
-`429 workout_daily_limit` with `Retry-After` (seconds until the oldest counted
-workout is a day old) and `RateLimit-Limit` naming the limit it hit. A replayed
-`Idempotency-Key` returns the original workout and never counts.
+whichever is more. Past 50 for one climber, `POST` answers
+`429 workout_daily_limit` now. The app-wide limit is counted now, and the
+changelog will say before it starts refusing past it with the same answer.
+That answer carries `Retry-After` (seconds until the oldest counted workout is
+a day old) and `RateLimit-Limit` naming the limit it hit. A replayed
+`Idempotency-Key` returns the original workout, even at the limit, and never
+counts. A refused request stores nothing, so the same key works once the
+window frees.
 
 ### Blocks
 
@@ -1343,7 +1346,8 @@ failure does not count against your endpoint's failure streak.
 | Logbook page size (`limit`)      | 200 maximum, default 100            |
 | Workout page size (`limit`)      | 100 maximum, default 50; a page ends early once its results hold 10,000 ticks or took 2 seconds |
 | Unfinished workouts per climber  | 20 per app                          |
-| New workouts (announced, not yet refused) | 50 per climber; per app 2,000 or 8 per climber it may connect, whichever is more; in any 24 hours |
+| New workouts per climber         | 50 per app in any 24 hours          |
+| New workouts per app (announced, not yet refused) | 2,000 or 8 per climber it may connect, whichever is more, in any 24 hours |
 | Stored workout                   | 48 KB of UTF-8 JSON                 |
 | Ticks in one workout's results or one session's workout | 2,000      |
 | Workout ticks in one logbook page or session read | 20,000             |
@@ -1399,7 +1403,8 @@ changelog will say before it starts refusing with them. Design for them today.
   once) and 64 per app; past that, `503` with `Retry-After`. A body gets 1
   second plus 1 second per 16 KiB it carries, never more than 5 seconds; a
   2 KB workout has a little over a second.
-- The daily workout limits above, answered `429 workout_daily_limit`.
+- The app-wide daily workout limit above, answered `429 workout_daily_limit`.
+  The per-climber limit (50 a day) already refuses.
 
 Every response carries `Boardsesh-Request-Id`. Quote it when something looks
 wrong.
@@ -1427,7 +1432,7 @@ indices: `blocks.1.rounds` identifies `rounds` on the second block.
 | `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields, a title or label made only of removed characters, and a stored workout over 48 KB (`field: "body"`) |
 | `422` | `idempotency_mismatch` | The same key was used with a different body within 24 hours |
 | `429` | `rate_limited`        | See limits                                             |
-| `429` | `workout_daily_limit` | Announced: your app created its daily share of workouts for this climber or in all (see limits). Wait for `Retry-After` |
+| `429` | `workout_daily_limit` | Your app created 50 workouts for this climber in 24 hours, or (announced, not yet refused) its daily share in all (see limits). Wait for `Retry-After` |
 | `5xx` | `server_error`        | Our fault. Retry with backoff                          |
 
 If your app is suspended or deleted, the token endpoint answers

@@ -21,7 +21,7 @@ import {
 } from '@boardsesh/public-api';
 import { appWorkouts, appWorkoutRequests, boardSessions, boardSessionParticipants } from '@boardsesh/db/schema';
 import { oauthAppPolicy, oauthClient } from '@boardsesh/db/schema/auth';
-import { observePartnerLimit, readPartnerApiLimitsMode, type PartnerApiLimitName } from './limits-mode';
+import { observePartnerLimit, readPartnerApiLimitsMode } from './limits-mode';
 import { findPartnerApiPrincipal, type PartnerApiPrincipal } from '../../auth/partner/bearer';
 import { PARTNER_RESOURCE } from '../../auth/partner/configuration';
 import { lockPartnerConnection } from '../../auth/partner/locks';
@@ -121,8 +121,17 @@ export async function appWorkoutsPerDay(transaction: PartnerDatabase, clientId: 
  * Counted under the connection lock, so one climber's creations are exact.
  * The app-wide count uses the 24-hour idempotency receipts: one per creation,
  * indexed by app, and pruned once a day old, so the read stays as small as the
- * limit. Creations racing on different climbers can pass it by a few. Applied
- * as `PARTNER_API_LIMITS_MODE` says: counted and logged in `observe`.
+ * limit. Creations racing on different climbers can pass it by a few.
+ *
+ * The per-climber limit refuses in `observe` and `enforce` alike (owner
+ * decision, 2026-12-07): a working integration never makes
+ * {@link WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in a day. `PARTNER_API_LIMITS_MODE=off` still turns it off, as the
+ * escape hatch. The app-wide limit follows the mode: counted and logged in
+ * `observe`, refused in `enforce`.
+ *
+ * Runs after the idempotency replay and inside the create's transaction, so a
+ * replayed key still answers with its original workout at the cap, and a
+ * refusal leaves no receipt behind to replay or to count toward the app.
  */
 async function enforceDailyWorkoutLimits(
   transaction: PartnerDatabase,
@@ -131,10 +140,6 @@ async function enforceDailyWorkoutLimits(
 ): Promise<void> {
   const limitsMode = readPartnerApiLimitsMode();
   if (limitsMode === 'off') return;
-  const refuse = (refusal: AppWorkoutDailyLimit, name: PartnerApiLimitName, created: number) => {
-    if (limitsMode === 'enforce') throw refusal;
-    observePartnerLimit(principal.clientId, name, { created, allowed: refusal.limit });
-  };
   const [climberDay] = await transaction
     .select({ total: count(), oldest: min(appWorkouts.createdAt) })
     .from(appWorkouts)
@@ -145,16 +150,11 @@ async function enforceDailyWorkoutLimits(
         gt(appWorkouts.createdAt, new Date(now.getTime() - DAY_MS)),
       ),
     );
-  const createdForClimber = climberDay?.total ?? 0;
-  if (createdForClimber >= WORKOUTS_PER_CLIMBER_PER_DAY)
-    refuse(
-      new AppWorkoutDailyLimit(
-        WORKOUTS_PER_CLIMBER_PER_DAY,
-        secondsUntilWindowFrees(climberDay?.oldest ?? null, now),
-        `This app already created ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for this climber in the last 24 hours.`,
-      ),
-      'workouts_per_climber_per_day',
-      createdForClimber,
+  if ((climberDay?.total ?? 0) >= WORKOUTS_PER_CLIMBER_PER_DAY)
+    throw new AppWorkoutDailyLimit(
+      WORKOUTS_PER_CLIMBER_PER_DAY,
+      secondsUntilWindowFrees(climberDay?.oldest ?? null, now),
+      `This app already created ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for this climber in the last 24 hours.`,
     );
   const [appDay] = await transaction
     .select({ total: count(), firstExpiry: min(appWorkoutRequests.expiresAt) })
@@ -164,18 +164,20 @@ async function enforceDailyWorkoutLimits(
   // The floor needs no policy read; only an app at or past it reads its cap.
   if (createdForApp < WORKOUTS_PER_APP_PER_DAY) return;
   const appLimit = await appWorkoutsPerDay(transaction, principal.clientId);
-  if (createdForApp >= appLimit) {
-    const firstExpiry = appDay?.firstExpiry ?? null;
-    refuse(
-      new AppWorkoutDailyLimit(
-        appLimit,
-        secondsUntilWindowFrees(firstExpiry ? new Date(firstExpiry.getTime() - DAY_MS) : null, now),
-        `This app already created ${appLimit.toLocaleString('en-US')} workouts in the last 24 hours.`,
-      ),
-      'workouts_per_app_per_day',
-      createdForApp,
-    );
+  if (createdForApp < appLimit) return;
+  if (limitsMode === 'observe') {
+    observePartnerLimit(principal.clientId, 'workouts_per_app_per_day', {
+      created: createdForApp,
+      allowed: appLimit,
+    });
+    return;
   }
+  const firstExpiry = appDay?.firstExpiry ?? null;
+  throw new AppWorkoutDailyLimit(
+    appLimit,
+    secondsUntilWindowFrees(firstExpiry ? new Date(firstExpiry.getTime() - DAY_MS) : null, now),
+    `This app already created ${appLimit.toLocaleString('en-US')} workouts in the last 24 hours.`,
+  );
 }
 
 export function workoutExpiresAt(spec: CreateWorkout, now: Date): Date {

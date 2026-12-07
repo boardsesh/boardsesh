@@ -191,8 +191,13 @@ receipts, one per creation, by the `(client_id, …)` primary key: that read
 stays as small as the limit, where `app_workouts` keeps every finished
 workout. The policy is read only once an app reaches the 2,000 floor. Creations
 for different climbers of one app can race past it by a few. A replayed key
-returns before either count. `PARTNER_API_LIMITS_MODE` decides what happens
-past a limit (below).
+returns before either count, so it still answers with its original workout
+when the climber is at 50. A refusal rolls back the whole create, so it leaves
+no idempotency receipt: the key is not replayed as a refusal, and it never
+counts toward the app's total. The per-climber limit refuses in `observe` and
+`enforce` alike (owner decision, 2026-12-07): a working integration never
+reaches it. `PARTNER_API_LIMITS_MODE` decides what happens past the per-app
+limit, and `off` lifts both (below).
 
 Before storing, display text (title, notes, block labels and instructions)
 loses control characters and the bidi embedding, override and isolate
@@ -229,10 +234,12 @@ their text and results.
 governs the refusals added for open registration: both daily creation
 limits, the per-app and per-connection heavy-read turns, the per-app and
 per-connection body slots and the size-scaled body deadline. In `observe`
-every count runs, nothing is refused or delayed, and what `enforce` would have
+every count runs and nothing is refused or delayed except the per-climber
+daily creation limit, which refuses as in `enforce`. What `enforce` would have
 refused is logged as `Partner API limit would refuse` with the app's client id,
 the limit's name and the counts, at most once a minute per app and limit
-(`services/public-api/limits-mode.ts`). `observe` records nothing for the
+(`services/public-api/limits-mode.ts`). `off` counts nothing, the per-climber
+limit included: it is the escape hatch if that limit ever misfires. `observe` records nothing for the
 busy-refusal alert. Under `enforce`, a refused heavy-read turn or body slot is
 counted there as `app_share`, which never pages: it is the app's own limit,
 like `metadata_rate_limited`. A `/v1` permit that does not come free after a
