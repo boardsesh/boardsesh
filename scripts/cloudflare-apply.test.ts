@@ -1608,6 +1608,7 @@ describe('automation default-deny (allow-list model)', () => {
       '/health',
       '/health/db',
       '/api/health',
+      '/integrations/strava/webhook',
       '/robots.txt',
       '/developers',
       ...localeSegments.map((localeSegment) => `/${localeSegment}/developers`),
