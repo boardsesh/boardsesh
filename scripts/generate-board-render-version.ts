@@ -46,10 +46,10 @@
  * -------------------------
  * The same run writes `PARTNER_RENDER_VERSION`, the cache version for climb images
  * served to partner apps. It hashes `BOARD_RENDER_VERSION` plus the partner credit
- * band (`partner-watermark.ts` and its badge PNGs), so a board change moves both
- * versions and a badge change moves only the partner one. The partner inputs stay
- * out of `OPAQUE_RENDER_INPUTS` on purpose: a badge edit must not turn over every
- * public board image URL.
+ * band (`partner-watermark.ts`, the badge manifest and each badge PNG it lists),
+ * so a board change moves both versions and a badge change moves only the
+ * partner one. The partner inputs stay out of `OPAQUE_RENDER_INPUTS` on purpose:
+ * a badge edit must not turn over every public board image URL.
  */
 
 import { createHash } from 'node:crypto';
@@ -148,11 +148,15 @@ export const BOARD_ART_GEOMETRY_UNRENDERED = ['shards.web.ts'];
  */
 export const PARTNER_RENDER_INPUTS: readonly string[] = ['packages/shared/board-render/src/partner-watermark.ts'];
 
-/**
- * The committed credit-band badges, hashed as a directory like the traced art, so
- * a badge added beside the four can't slip in unhashed.
- */
+/** The committed credit-band badges and their manifest. */
 export const PARTNER_BADGE_ROOT = 'packages/shared/board-render/assets/partner-badge';
+
+/**
+ * The badges' manifest (written by `vp run generate:partner-badges`). The version
+ * hashes it and exactly the badge files it lists, never a directory walk, so an
+ * untracked file such as `.DS_Store` beside the badges cannot move the version.
+ */
+export const PARTNER_BADGE_MANIFEST = `${PARTNER_BADGE_ROOT}/manifest.json`;
 
 /** Board photos live in web's public tree; the backend gets a copy of the same files. */
 const PUBLIC_IMAGE_ROOT = 'packages/web/public';
@@ -298,14 +302,38 @@ export function computePartnerRenderVersion(
     }
     versionHash.update(`file:${relativePath}=${hashFile(absolutePath)}\n`);
   }
-  const badgeRoot = path.join(repoRoot, PARTNER_BADGE_ROOT);
-  if (!existsSync(badgeRoot) || listFilesRecursively(badgeRoot).length === 0) {
+  const manifestPath = path.join(repoRoot, PARTNER_BADGE_MANIFEST);
+  if (!existsSync(manifestPath)) {
     throw new Error(
-      `partner render version input is missing: ${PARTNER_BADGE_ROOT}. Run \`vp run generate:partner-badges\`.`,
+      `partner render version input is missing: ${PARTNER_BADGE_MANIFEST}. Run \`vp run generate:partner-badges\`.`,
     );
   }
-  versionHash.update(`badges:${PARTNER_BADGE_ROOT}=${hashDirectory(badgeRoot)}\n`);
+  versionHash.update(`file:${PARTNER_BADGE_MANIFEST}=${hashFile(manifestPath)}\n`);
+  for (const badgeFile of listPartnerBadgeFiles(repoRoot)) {
+    const badgePath = path.join(repoRoot, PARTNER_BADGE_ROOT, badgeFile);
+    if (!existsSync(badgePath)) {
+      throw new Error(
+        `partner render version input is missing: ${PARTNER_BADGE_ROOT}/${badgeFile}, listed in ` +
+          `${PARTNER_BADGE_MANIFEST}. Run \`vp run generate:partner-badges\`.`,
+      );
+    }
+    versionHash.update(`file:${PARTNER_BADGE_ROOT}/${badgeFile}=${hashFile(badgePath)}\n`);
+  }
   return versionHash.digest('hex').slice(0, BOARD_RENDER_VERSION_LENGTH);
+}
+
+/** The badge file names the manifest lists, sorted. Throws if the manifest lists none. */
+export function listPartnerBadgeFiles(repoRoot: string): string[] {
+  const manifest: unknown = JSON.parse(readFileSync(path.join(repoRoot, PARTNER_BADGE_MANIFEST), 'utf8'));
+  const badges =
+    typeof manifest === 'object' && manifest !== null && 'badges' in manifest ? manifest.badges : undefined;
+  const badgeFiles = typeof badges === 'object' && badges !== null ? Object.keys(badges).sort() : [];
+  if (badgeFiles.length === 0 || badgeFiles.some((badgeFile) => badgeFile !== path.basename(badgeFile))) {
+    throw new Error(
+      `${PARTNER_BADGE_MANIFEST} must list badge files by bare name. Run \`vp run generate:partner-badges\`.`,
+    );
+  }
+  return badgeFiles;
 }
 
 /** The exact text of the generated partner module, prettier-clean for the same reason. */

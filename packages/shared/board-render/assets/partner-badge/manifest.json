@@ -1,0 +1,64 @@
+{
+  "generator": "scripts/generate-partner-badges.ts",
+  "iconSource": {
+    "path": "packages/web/app/icon.png",
+    "sha256": "1b08c8998458466de87799bbf5f24270c2aed634f49569924487e0e45bda9f22"
+  },
+  "spec": {
+    "tiers": {
+      "full": {
+        "bandHeight": 130,
+        "iconSize": 78,
+        "capHeight": 42,
+        "gap": 26
+      },
+      "thumbnail": {
+        "bandHeight": 26,
+        "iconSize": 18,
+        "capHeight": 10,
+        "gap": 6
+      }
+    },
+    "iconCornerRatio": 0.22,
+    "fieldColors": {
+      "light": "#FFFFFF",
+      "dark": "#181225"
+    },
+    "wordmarkColors": {
+      "light": "#64748B",
+      "dark": "#8791A3"
+    },
+    "wordmark": {
+      "text": "BOARDSESH",
+      "capHeightEm": 0.714,
+      "letterSpacingPerPoint": 112.5
+    },
+    "font": {
+      "family": "Noto Sans Bold",
+      "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf",
+      "sha256": "1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913"
+    }
+  },
+  "badges": {
+    "full-light.png": {
+      "sha256": "30c49fc344d21f686978f62e58a38137de413d94c80595add21d882aea3bff6a",
+      "width": 482,
+      "height": 78
+    },
+    "full-dark.png": {
+      "sha256": "b8a758281551261ddc7ce8fa4c77006126188aaef0fc1923ede0b89abf0244c2",
+      "width": 482,
+      "height": 78
+    },
+    "thumbnail-light.png": {
+      "sha256": "5b6e1a9192f4d7466e20036f140150dc86a8df586242b5886d591b9b857df978",
+      "width": 115,
+      "height": 18
+    },
+    "thumbnail-dark.png": {
+      "sha256": "7e42f766cd6401aaa979af44556a1c07fe7a87cb858bc25c70adce19006c9007",
+      "width": 115,
+      "height": 18
+    }
+  }
+}

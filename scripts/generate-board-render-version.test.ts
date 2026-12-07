@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,9 @@ import {
   computePartnerRenderVersion,
   GENERATED_PARTNER_VERSION_FILE,
   GENERATED_VERSION_FILE,
+  listPartnerBadgeFiles,
   OPAQUE_RENDER_INPUTS,
+  PARTNER_BADGE_MANIFEST,
   PARTNER_BADGE_ROOT,
   PARTNER_RENDER_INPUTS,
   partnerRenderVersionModuleSource,
@@ -26,20 +28,26 @@ afterAll(() => {
   for (const scratchRoot of scratchRoots) rmSync(scratchRoot, { recursive: true, force: true });
 });
 
+/** The badge manifest and the badge files it lists, repo-relative. */
+const PARTNER_BADGE_FILES = [
+  PARTNER_BADGE_MANIFEST,
+  ...listPartnerBadgeFiles(REPO_ROOT).map((fileName) => `${PARTNER_BADGE_ROOT}/${fileName}`),
+];
+
 /**
- * A throwaway tree carrying the real opaque inputs, the partner inputs and
- * badges, and one stand-in traced-art shard. It has no board photos, so its version legitimately differs from the
- * repo's — these tests are about which inputs reach the digest, not the value.
+ * A throwaway tree carrying the real opaque inputs, the partner inputs, the
+ * badge manifest and its badges, and one stand-in traced-art shard. It has no
+ * board photos, so its version legitimately differs from the repo's — these
+ * tests are about which inputs reach the digest, not the value.
  */
 function scratchTree({ geometryShard }: { geometryShard: string | null }): string {
   const scratchRoot = mkdtempSync(path.join(tmpdir(), 'board-render-version-'));
   scratchRoots.push(scratchRoot);
-  for (const relativePath of [...OPAQUE_RENDER_INPUTS, ...PARTNER_RENDER_INPUTS]) {
+  for (const relativePath of [...OPAQUE_RENDER_INPUTS, ...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES]) {
     const target = path.join(scratchRoot, relativePath);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, readFileSync(path.join(REPO_ROOT, relativePath)));
   }
-  cpSync(path.join(REPO_ROOT, PARTNER_BADGE_ROOT), path.join(scratchRoot, PARTNER_BADGE_ROOT), { recursive: true });
   if (geometryShard !== null) {
     const shardTarget = path.join(scratchRoot, BOARD_ART_GEOMETRY_ROOT, 'kilter', '1-10.cjs');
     mkdirSync(path.dirname(shardTarget), { recursive: true });
@@ -48,16 +56,15 @@ function scratchTree({ geometryShard }: { geometryShard: string | null }): strin
   return scratchRoot;
 }
 
-/** Append bytes to one file of a scratch tree, the smallest edit that changes its hash. */
+/**
+ * Append bytes to one file of a scratch tree, the smallest edit that changes its
+ * hash. JSON gets trailing whitespace so the manifest still parses.
+ */
 function touch(scratchRoot: string, relativePath: string): void {
   const target = path.join(scratchRoot, relativePath);
-  writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from('\nchanged-render-input')]));
+  const suffix = relativePath.endsWith('.json') ? '\n ' : '\nchanged-render-input';
+  writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from(suffix)]));
 }
-
-/** The committed badge files, repo-relative. */
-const PARTNER_BADGE_FILES = readdirSync(path.join(REPO_ROOT, PARTNER_BADGE_ROOT))
-  .sort()
-  .map((fileName) => `${PARTNER_BADGE_ROOT}/${fileName}`);
 
 describe('computeBoardRenderVersion', () => {
   it('is stable across two runs over the same tree', () => {
@@ -224,13 +231,21 @@ describe('PARTNER_RENDER_VERSION', () => {
     expect(checkPartnerRenderVersion(REPO_ROOT).drift).toBeNull();
   });
 
-  it('hashes the four committed badges', () => {
-    expect(PARTNER_BADGE_FILES.map((filePath) => path.basename(filePath))).toEqual([
+  it('hashes the four badges the manifest lists', () => {
+    expect(listPartnerBadgeFiles(REPO_ROOT)).toEqual([
       'full-dark.png',
       'full-light.png',
       'thumbnail-dark.png',
       'thumbnail-light.png',
     ]);
+  });
+
+  it('ignores a file beside the badges that the manifest does not list', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const before = computePartnerRenderVersion(scratchRoot, 'abcdef123456');
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, '.DS_Store'), 'finder metadata');
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, 'full-dark-old.png'), 'a stray badge');
+    expect(computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toBe(before);
   });
 
   it('keeps the partner inputs out of BOARD_RENDER_VERSION', () => {
@@ -264,10 +279,24 @@ describe('PARTNER_RENDER_VERSION', () => {
     expect(computePartnerRenderVersion(scratchRoot, boardAfter)).not.toBe(partnerBefore);
   });
 
-  it('names the badge directory when the badges are gone', () => {
+  it('names the manifest when the badges are gone', () => {
     const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
     rmSync(path.join(scratchRoot, PARTNER_BADGE_ROOT), { recursive: true });
-    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_ROOT);
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_MANIFEST);
+  });
+
+  it('names a listed badge that is missing', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    rmSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, 'thumbnail-light.png'));
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(
+      `${PARTNER_BADGE_ROOT}/thumbnail-light.png`,
+    );
+  });
+
+  it('refuses a manifest that lists no badges', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_MANIFEST), JSON.stringify({ badges: {} }));
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_MANIFEST);
   });
 
   it('reports drift when the committed constant is stale', () => {

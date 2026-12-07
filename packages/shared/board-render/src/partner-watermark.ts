@@ -1,6 +1,10 @@
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import sharp from 'sharp';
+import { z } from 'zod';
+import { PARTNER_BADGE_DIRECTORY, partnerBadgeDirectory } from './partner-badge-directory';
 
 /**
  * The Boardsesh credit on climb images served to partner apps.
@@ -8,15 +12,20 @@ import sharp from 'sharp';
  * A partner image is the climb as Boardsesh renders it, with a credit band
  * added below it: an opaque strip in the field colour, the app icon and the
  * word BOARDSESH at its bottom right, laid out like the share cards' wordmark
- * (`og-family.ts`). The band only adds rows. It is never drawn over the climb,
- * whose pixels are byte-identical to the same render flattened onto the field
- * without a band. The output is always opaque.
+ * (`og-family.ts`). The band only adds rows and is never drawn over the climb.
+ * Before encoding, and in PNG output, the climb's rows are byte-identical to
+ * the same render flattened onto the field without a band. WebP and JPEG are
+ * lossy and code the image in blocks, so their encoders can shift a few values
+ * in the climb rows nearest the band. The output is always opaque.
  *
  * The band has two tiers, chosen by the delivered width:
- *   - 480 px or wider: the band is 6% of the width (65 px at 1080) and the
- *     letters are about a third of it (21 px at 1080).
- *   - Narrower: the band is 13% of the width, at least 24 px, with 10 px letters
- *     and an 18 px icon at every width.
+ *   - 480 px or wider: the band is 6% of the width (65 px at 1080), never under
+ *     32 px (so every width up to 533 px gets 32), and the letters are about a
+ *     third of it (21 px at 1080).
+ *   - Narrower: the band is 13% of the width (26 px at 200), held between 24 and
+ *     32 px, with 10 px letters and an 18 px icon at every width.
+ * The 32 px seam is what keeps the band from shrinking as the width grows: the
+ * thumbnail band stops at 32 px and the full band starts there.
  *
  * WHY PRE-RENDERED BADGES
  * -----------------------
@@ -27,24 +36,30 @@ import sharp from 'sharp';
  * The full-tier badge is drawn at twice the 1080 band and scaled to each band
  * once per process; the thumbnail badge is drawn at the size it is served at.
  *
- * A badge that cannot be loaded throws. Unlike the share card's icon, which is
- * dropped with a warning (`og-family.ts`), a partner image without its credit
- * must never be served or cached.
+ * `assets/partner-badge/manifest.json` records what the badges were drawn
+ * from (`PARTNER_BADGE_SPEC`, the app icon's hash, the font's hash) and the
+ * SHA-256 of each PNG. A badge that is missing, or whose bytes or spec differ
+ * from the manifest, throws. Unlike the share card's icon, which is dropped
+ * with a warning (`og-family.ts`), a partner image without its credit must
+ * never be served or cached.
  *
  * REGENERATING THE BADGES
  * -----------------------
- *   vp run generate:partner-badges                  # pinned Noto Sans Bold, downloaded and checked
- *   vp run generate:partner-badges -- --font <ttf>  # a local NotoSans-Bold.ttf instead
- *   vp run generate:board-render-version            # then move PARTNER_RENDER_VERSION
+ *   vp run generate:partner-badges         # draw the PNGs and write the manifest
+ *   vp run generate:board-render-version   # then move PARTNER_RENDER_VERSION
  *
- * The generator (`scripts/generate-partner-badges.ts`) reads the recipe below
- * and the app icon at `packages/web/app/icon.png`. This file and the badges are
- * hashed into `PARTNER_RENDER_VERSION` and kept out of `BOARD_RENDER_VERSION`,
- * so a badge edit moves partner image URLs and no public one.
+ * The generator (`scripts/generate-partner-badges.ts`) draws from
+ * `PARTNER_BADGE_SPEC` and the app icon at `packages/web/app/icon.png`, with the
+ * pinned Noto Sans Bold it downloads and checks. This file, the manifest and
+ * the badges are hashed into `PARTNER_RENDER_VERSION` and kept out of
+ * `BOARD_RENDER_VERSION`, so a badge edit moves partner image URLs and no
+ * public one.
  *
  * The card preset has no band. A share-family card already carries the
  * BOARDSESH wordmark that `og-family.ts` draws, and that wordmark is its credit.
  */
+
+export { PARTNER_BADGE_DIRECTORY };
 
 export type PartnerImageTheme = 'light' | 'dark';
 export type PartnerImageFormat = 'webp' | 'png' | 'jpeg';
@@ -74,9 +89,10 @@ export const PARTNER_WORDMARK_COLORS: Readonly<Record<PartnerImageTheme, string>
 export const PARTNER_FULL_TIER_MIN_WIDTH = 480;
 
 const FULL_BAND_WIDTH_RATIO = 0.06;
-const FULL_BAND_MIN_HEIGHT = 32;
 const THUMBNAIL_BAND_WIDTH_RATIO = 0.13;
 const THUMBNAIL_BAND_MIN_HEIGHT = 24;
+/** The thumbnail band's ceiling and the full band's floor; see the module comment. */
+const TIER_SEAM_BAND_HEIGHT = 32;
 /** The badge's right margin, as a share of the band height. */
 const BADGE_RIGHT_MARGIN_RATIO = 0.45;
 /** A hairline in wordmark ink across the band's top rows, so the band reads as part of the frame. */
@@ -86,12 +102,11 @@ const HAIRLINE_OPACITY = 0.18;
 /**
  * What the generator draws for each tier: an icon of `iconSize`, then `gap`,
  * then the wordmark with letters `capHeight` tall, centred on the icon. The
- * lockup is exactly `iconSize` tall, which the loader checks against each
- * committed PNG.
+ * lockup is exactly `iconSize` tall.
  *
  * `bandHeight` is the band the badge is drawn for. The full badge is drawn for
- * a 130 px band (twice the 1080-wide one) and scaled to each real band, so it
- * is only ever shrunk; the thumbnail badge is served at its drawn size.
+ * a 130 px band (twice the 1080-wide one) and scaled to each real band; the
+ * thumbnail badge is served at its drawn size.
  */
 export type PartnerBadgeRecipe = {
   bandHeight: number;
@@ -105,16 +120,60 @@ export const PARTNER_BADGE_RECIPES: Readonly<Record<PartnerBadgeTier, PartnerBad
   thumbnail: { bandHeight: 26, iconSize: 18, capHeight: 10, gap: 6 },
 };
 
-/** The icon's corner radius as a share of its size, the same as on the share cards. */
-export const PARTNER_BADGE_ICON_CORNER_RATIO = 0.22;
+export type PartnerBadgeSpec = {
+  tiers: Readonly<Record<PartnerBadgeTier, PartnerBadgeRecipe>>;
+  /** The icon's corner radius as a share of its size, the same as on the share cards. */
+  iconCornerRatio: number;
+  fieldColors: Readonly<Record<PartnerImageTheme, string>>;
+  wordmarkColors: Readonly<Record<PartnerImageTheme, string>>;
+  wordmark: {
+    text: string;
+    /** Noto Sans cap height as a share of the em, used to size the letters by their cap height. */
+    capHeightEm: number;
+    /**
+     * Tracking in Pango units (1/1024 pt) per point of type size. The share cards
+     * set their 16 pt wordmark with `letter_spacing="1800"` (`og-family.ts`).
+     */
+    letterSpacingPerPoint: number;
+  };
+  /** Noto Sans Bold v2.015 (hinted TTF) from the Noto project's site repository, at a fixed commit. */
+  font: { family: string; url: string; sha256: string };
+};
 
 /**
- * The committed badges, resolved from this file rather than the working
- * directory so tests, scripts and the backend container all find the same
- * files. The service Docker context copies the whole package directory, so
- * the badges ship with the source that reads them.
+ * Everything the badges are drawn from. The generator copies it into the
+ * manifest, and the loader refuses badges whose manifest disagrees with it, so
+ * a change here without regenerating is an error rather than a stale credit.
  */
-export const PARTNER_BADGE_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), '../assets/partner-badge');
+export const PARTNER_BADGE_SPEC: PartnerBadgeSpec = {
+  tiers: PARTNER_BADGE_RECIPES,
+  iconCornerRatio: 0.22,
+  fieldColors: PARTNER_IMAGE_FIELD_COLORS,
+  wordmarkColors: PARTNER_WORDMARK_COLORS,
+  wordmark: { text: 'BOARDSESH', capHeightEm: 0.714, letterSpacingPerPoint: 1800 / 16 },
+  font: {
+    family: 'Noto Sans Bold',
+    url: 'https://raw.githubusercontent.com/notofonts/notofonts.github.io/265bd13935d6ceead9fd47043e435612dccb7efa/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf',
+    sha256: '1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913',
+  },
+};
+
+/** The manifest's file name inside `PARTNER_BADGE_DIRECTORY`. */
+export const PARTNER_BADGE_MANIFEST_FILE = 'manifest.json';
+
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const partnerBadgeManifestSchema = z.object({
+  generator: z.string(),
+  iconSource: z.object({ path: z.string(), sha256: sha256Schema }),
+  spec: z.unknown(),
+  badges: z.record(
+    z.string(),
+    z.object({ sha256: sha256Schema, width: z.number().int().positive(), height: z.number().int().positive() }),
+  ),
+});
+
+export type PartnerBadgeManifest = z.infer<typeof partnerBadgeManifestSchema>;
 
 export function partnerBadgeFileName(tier: PartnerBadgeTier, theme: PartnerImageTheme): string {
   return `${tier}-${theme}.png`;
@@ -124,11 +183,15 @@ export function partnerBadgeTier(width: number): PartnerBadgeTier {
   return width >= PARTNER_FULL_TIER_MIN_WIDTH ? 'full' : 'thumbnail';
 }
 
-/** Height of the band added below an image `width` pixels wide. */
+/** Height of the band added below an image `width` pixels wide. Never shrinks as the width grows. */
 export function partnerBandHeight(width: number): number {
-  return partnerBadgeTier(width) === 'full'
-    ? Math.max(FULL_BAND_MIN_HEIGHT, Math.round(width * FULL_BAND_WIDTH_RATIO))
-    : Math.max(THUMBNAIL_BAND_MIN_HEIGHT, Math.round(width * THUMBNAIL_BAND_WIDTH_RATIO));
+  if (partnerBadgeTier(width) === 'full') {
+    return Math.max(TIER_SEAM_BAND_HEIGHT, Math.round(width * FULL_BAND_WIDTH_RATIO));
+  }
+  return Math.min(
+    TIER_SEAM_BAND_HEIGHT,
+    Math.max(THUMBNAIL_BAND_MIN_HEIGHT, Math.round(width * THUMBNAIL_BAND_WIDTH_RATIO)),
+  );
 }
 
 /** Where the band and its badge land for one delivered width. `badgeTop` is from the band's top edge. */
@@ -142,12 +205,16 @@ export type PartnerBandPlan = {
   badgeHeight: number;
 };
 
-/** Badge pixels: opaque RGB, already flattened onto the theme's field. */
+// --- badge loading ----------------------------------------------------------
+
+/** Badge pixels: opaque RGB, as drawn onto the theme's field. */
 type BadgePixels = { pixels: Buffer; width: number; height: number };
 
 const BADGE_CHANNELS = 3;
+const REGENERATE_HINT = 'Run `vp run generate:partner-badges`.';
 
-let badgeDirectory = PARTNER_BADGE_DIRECTORY;
+/** The committed manifest, read once per process. A failed read is not remembered. */
+let manifestLoad: Promise<PartnerBadgeManifest> | undefined;
 /** The four committed badges, decoded once per process. A failed load is not remembered. */
 const sourceBadges = new Map<string, Promise<BadgePixels>>();
 /**
@@ -157,23 +224,17 @@ const sourceBadges = new Map<string, Promise<BadgePixels>>();
 const scaledBadges = new Map<string, Promise<BadgePixels>>();
 const MAX_SCALED_BADGES = 32;
 
-/**
- * Test seam: forget every decoded badge and read them from `directory` next
- * time, so a test can make a load fail and then put the real files back.
- */
-export function resetPartnerWatermarkBadges(directory: string = PARTNER_BADGE_DIRECTORY): void {
-  badgeDirectory = directory;
-  sourceBadges.clear();
-  scaledBadges.clear();
+function sha256(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
 }
 
 /** Remember a pending load under `key`, and forget it again if it fails so the next request retries. */
-function rememberUnlessRejected(
-  cache: Map<string, Promise<BadgePixels>>,
+function rememberUnlessRejected<Value>(
+  cache: Map<string, Promise<Value>>,
   key: string,
-  pending: Promise<BadgePixels>,
-): Promise<BadgePixels> {
-  const guarded: Promise<BadgePixels> = pending.catch((error: unknown) => {
+  pending: Promise<Value>,
+): Promise<Value> {
+  const guarded: Promise<Value> = pending.catch((error: unknown) => {
     if (cache.get(key) === guarded) cache.delete(key);
     throw error;
   });
@@ -181,33 +242,75 @@ function rememberUnlessRejected(
   return guarded;
 }
 
-async function decodeSourceBadge(tier: PartnerBadgeTier, theme: PartnerImageTheme): Promise<BadgePixels> {
-  const badgePath = join(badgeDirectory, partnerBadgeFileName(tier, theme));
-  let decoded: { data: Buffer; info: sharp.OutputInfo };
+/**
+ * Read and check the committed manifest. Always from `PARTNER_BADGE_DIRECTORY`,
+ * whatever directory the badge PNGs are read from.
+ */
+async function readBadgeManifest(): Promise<PartnerBadgeManifest> {
+  const manifestPath = join(PARTNER_BADGE_DIRECTORY, PARTNER_BADGE_MANIFEST_FILE);
+  let manifest: PartnerBadgeManifest;
   try {
-    decoded = await sharp(badgePath)
-      .flatten({ background: PARTNER_IMAGE_FIELD_COLORS[theme] })
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+    manifest = partnerBadgeManifestSchema.parse(JSON.parse(await readFile(manifestPath, 'utf8')));
+  } catch (error) {
+    throw new Error(`Partner badge manifest ${manifestPath} could not be read. ${REGENERATE_HINT}`, { cause: error });
+  }
+  if (!isDeepStrictEqual(manifest.spec, PARTNER_BADGE_SPEC)) {
+    throw new Error(
+      `The partner badges were drawn from a different PARTNER_BADGE_SPEC than this code holds. ${REGENERATE_HINT}`,
+    );
+  }
+  return manifest;
+}
+
+function loadBadgeManifest(): Promise<PartnerBadgeManifest> {
+  manifestLoad ??= readBadgeManifest().catch((error: unknown) => {
+    manifestLoad = undefined;
+    throw error;
+  });
+  return manifestLoad;
+}
+
+async function decodeSourceBadge(
+  directory: string,
+  tier: PartnerBadgeTier,
+  theme: PartnerImageTheme,
+): Promise<BadgePixels> {
+  const manifest = await loadBadgeManifest();
+  const fileName = partnerBadgeFileName(tier, theme);
+  const badgePath = join(directory, fileName);
+  const expected = manifest.badges[fileName];
+  if (!expected) throw new Error(`The partner badge manifest has no entry for ${fileName}. ${REGENERATE_HINT}`);
+
+  let badgeBytes: Buffer;
+  try {
+    badgeBytes = await readFile(badgePath);
   } catch (error) {
     throw new Error(`Partner watermark badge ${badgePath} could not be loaded`, { cause: error });
   }
+  if (sha256(badgeBytes) !== expected.sha256) {
+    throw new Error(`Partner watermark badge ${badgePath} does not match its manifest entry. ${REGENERATE_HINT}`);
+  }
+
+  const decoded = await sharp(badgeBytes).raw().toBuffer({ resolveWithObject: true });
   const { iconSize } = PARTNER_BADGE_RECIPES[tier];
-  if (decoded.info.channels !== BADGE_CHANNELS || decoded.info.height !== iconSize) {
+  if (
+    decoded.info.channels !== BADGE_CHANNELS ||
+    decoded.info.width !== expected.width ||
+    decoded.info.height !== expected.height ||
+    decoded.info.height !== iconSize
+  ) {
     throw new Error(
       `Partner watermark badge ${badgePath} is ${decoded.info.width}x${decoded.info.height} with ` +
-        `${decoded.info.channels} channels; the ${tier} recipe draws it ${iconSize} px tall in RGB. ` +
-        'Run `vp run generate:partner-badges`.',
+        `${decoded.info.channels} channels; the ${tier} recipe draws it ${iconSize} px tall in RGB. ${REGENERATE_HINT}`,
     );
   }
   return { pixels: decoded.data, width: decoded.info.width, height: decoded.info.height };
 }
 
 function loadSourceBadge(tier: PartnerBadgeTier, theme: PartnerImageTheme): Promise<BadgePixels> {
-  const key = `${tier}:${theme}`;
-  const cached = sourceBadges.get(key);
-  if (cached) return cached;
-  return rememberUnlessRejected(sourceBadges, key, decodeSourceBadge(tier, theme));
+  const directory = partnerBadgeDirectory();
+  const key = `${directory}|${tier}:${theme}`;
+  return sourceBadges.get(key) ?? rememberUnlessRejected(sourceBadges, key, decodeSourceBadge(directory, tier, theme));
 }
 
 async function scaleBadge(source: BadgePixels, scale: number): Promise<BadgePixels> {
@@ -225,7 +328,7 @@ async function scaleBadge(source: BadgePixels, scale: number): Promise<BadgePixe
 
 function loadBadgeForBand(tier: PartnerBadgeTier, theme: PartnerImageTheme, bandHeight: number): Promise<BadgePixels> {
   if (tier === 'thumbnail') return loadSourceBadge(tier, theme);
-  const key = `${theme}:${bandHeight}`;
+  const key = `${partnerBadgeDirectory()}|${theme}:${bandHeight}`;
   const cached = scaledBadges.get(key);
   if (cached) return cached;
   const scaled = rememberUnlessRejected(
@@ -281,13 +384,17 @@ export async function planPartnerBand(width: number, theme: PartnerImageTheme): 
 
 // --- the branded result ----------------------------------------------------
 
-/** Module-private: only `encodeWatermarked` can put this key on an object. */
-const WATERMARKED: unique symbol = Symbol('WatermarkedImage');
+/** Type-only and module-private, so no other module can name the brand. */
+declare const watermarkedBrand: unique symbol;
 
 /**
  * Encoded image bytes that carry the Boardsesh credit band. Only
  * `encodeWatermarked` constructs one, so a function that takes a
  * `WatermarkedImage` cannot be handed bare render bytes.
+ *
+ * The brand is nominal at compile time only: a spread copy still has this type.
+ * `isWatermarkedImage` is the runtime check, and it accepts only the exact
+ * objects `encodeWatermarked` returned.
  */
 export type WatermarkedImage = {
   readonly bytes: Buffer;
@@ -297,11 +404,14 @@ export type WatermarkedImage = {
   readonly height: number;
   readonly bandHeight: number;
   readonly contentType: 'image/webp' | 'image/png' | 'image/jpeg';
-  readonly [WATERMARKED]: true;
+  readonly [watermarkedBrand]: true;
 };
 
+/** Every result `encodeWatermarked` has issued and nothing else. Frozen, so none can be edited after the fact. */
+const issuedImages = new WeakSet<object>();
+
 export function isWatermarkedImage(value: unknown): value is WatermarkedImage {
-  return typeof value === 'object' && value !== null && (value as { [WATERMARKED]?: unknown })[WATERMARKED] === true;
+  return typeof value === 'object' && value !== null && issuedImages.has(value);
 }
 
 // --- encode ---------------------------------------------------------------
@@ -379,8 +489,8 @@ export async function encodeWatermarked(
   const { plan, badge } = await prepareBand(width, theme);
   const field = PARTNER_IMAGE_FIELD_COLORS[theme];
   // flatten -> extend -> composite -> removeAlpha is also sharp's own order.
-  // The composites only touch rows below `height`, so the climb's rows are the
-  // flattened render, byte for byte.
+  // The composites only touch rows below `height`, so before encoding the
+  // climb's rows are the flattened render, byte for byte.
   const image = sharp(rawRgba, { raw: { width, height, channels: 4 } })
     .flatten({ background: field })
     .extend({ bottom: plan.bandHeight, background: field })
@@ -408,12 +518,13 @@ export async function encodeWatermarked(
     .removeAlpha();
 
   const bytes = await encodeAs(image, format).toBuffer();
-  return Object.freeze({
+  const watermarked = Object.freeze({
     bytes,
     width,
     height: height + plan.bandHeight,
     bandHeight: plan.bandHeight,
     contentType: CONTENT_TYPES[format],
-    [WATERMARKED]: true as const,
-  });
+  }) as WatermarkedImage;
+  issuedImages.add(watermarked);
+  return watermarked;
 }
