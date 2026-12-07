@@ -1,4 +1,5 @@
 {
-  "title": "Référence de l’API pour applications",
+  "title": "Référence REST pour applications",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }

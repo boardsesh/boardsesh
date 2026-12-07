@@ -1,4 +1,6 @@
 {
   "title": "公开线路 API 参考",
+  "description": "无需账户即可读取公开线路数据",
+  "root": true,
   "pages": ["index", "rest", "partner", "graphql"]
 }

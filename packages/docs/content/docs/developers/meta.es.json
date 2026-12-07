@@ -1,4 +1,17 @@
 {
-  "title": "Resumen para desarrolladores",
-  "pages": ["index", "auth", "sync", "webhooks", "workouts", "errors", "reference", "changelog"]
+  "title": "Desarrolladores",
+  "description": "Conecta una app al logbook de un escalador, con la referencia de la API",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---Referencia de la API---",
+    "...../api"
+  ]
 }

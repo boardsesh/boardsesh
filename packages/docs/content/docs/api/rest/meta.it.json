@@ -1,4 +1,5 @@
 {
   "title": "Riferimento REST pubblico",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }

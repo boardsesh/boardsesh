@@ -1,4 +1,16 @@
 {
   "title": "Hilfe",
-  "pages": ["index", "board-and-bluetooth", "finding-climbs", "logbook", "sessions", "spray-walls"]
+  "description": "Anleitungen zum Klettern mit der Boardsesh-App",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Kletterer*innen---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "spray-walls",
+    "../faq"
+  ]
 }

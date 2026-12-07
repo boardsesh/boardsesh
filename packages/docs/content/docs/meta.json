@@ -1,4 +1,4 @@
 {
   "title": "Boardsesh Docs",
-  "pages": ["---Help---", "...help", "faq", "---Developers---", "...developers", "---API reference---", "...api"]
+  "pages": ["help", "developers", "api"]
 }

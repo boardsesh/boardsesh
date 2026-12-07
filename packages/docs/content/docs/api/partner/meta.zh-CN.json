@@ -1,4 +1,5 @@
 {
-  "title": "Boardsesh 合作应用 API 参考",
+  "title": "合作应用 REST 参考",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }

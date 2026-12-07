@@ -1,4 +1,6 @@
 {
   "title": "Riferimento dell’API pubblica dei blocchi",
+  "description": "Leggi i dati pubblici dei blocchi, senza account",
+  "root": true,
   "pages": ["index", "rest", "partner", "graphql"]
 }

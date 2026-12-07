@@ -1,12 +1,4 @@
 {
   "title": "Documentación de Boardsesh",
-  "pages": [
-    "---Ayuda---",
-    "...help",
-    "faq",
-    "---Desarrolladores---",
-    "...developers",
-    "---Referencia de la API---",
-    "...api"
-  ]
+  "pages": ["help", "developers", "api"]
 }

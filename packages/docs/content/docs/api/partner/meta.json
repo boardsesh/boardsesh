@@ -1,4 +1,5 @@
 {
-  "title": "Boardsesh partner API reference",
+  "title": "Partner REST reference",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }
