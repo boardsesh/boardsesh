@@ -325,7 +325,7 @@ const climbPopularitySchema = readFileSync(
 );
 // The new-benchmarks ledger and the board_climb_stats real-benchmark index.
 const benchmarkMarksSchema = readFileSync(
-  new URL('../../../db/drizzle/0354_new_benchmark_marks.sql', import.meta.url),
+  new URL('../../../db/drizzle/0364_new_benchmark_marks.sql', import.meta.url),
   'utf8',
 );
 const playlistGradeSummariesSchema = readFileSync(
