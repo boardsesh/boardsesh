@@ -9,6 +9,14 @@
   },
   {
     "name": "@babel/code-frame",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/code-frame",
     "version": "7.29.7",
     "license": "MIT",
     "repository": "https://github.com/babel/babel",
@@ -26,6 +34,14 @@
   {
     "name": "@babel/core",
     "version": "7.29.7",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/generator",
+    "version": "7.29.17",
     "license": "MIT",
     "repository": "https://github.com/babel/babel",
     "publisher": "The Babel Team",
@@ -78,6 +94,14 @@
     "repository": "https://github.com/babel/babel-polyfills",
     "publisher": null,
     "licenseText": "MIT License\n\nCopyright (c) 2014-present Nicolò Ribaudo and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/helper-globals",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
   },
   {
     "name": "@babel/helper-globals",
@@ -153,7 +177,23 @@
   },
   {
     "name": "@babel/helper-string-parser",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/helper-string-parser",
     "version": "7.29.7",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/helper-validator-identifier",
+    "version": "7.29.17",
     "license": "MIT",
     "repository": "https://github.com/babel/babel",
     "publisher": "The Babel Team",
@@ -190,6 +230,14 @@
     "repository": "https://github.com/babel/babel",
     "publisher": "The Babel Team",
     "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\nCopyright (c) 2014-present, Facebook, Inc. (ONLY ./src/helpers/regenerator* files)\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/parser",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "Copyright (C) 2012-2014 by various contributors (see AUTHORS)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE."
   },
   {
     "name": "@babel/parser",
@@ -569,6 +617,14 @@
   },
   {
     "name": "@babel/template",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/template",
     "version": "7.29.7",
     "license": "MIT",
     "repository": "https://github.com/babel/babel",
@@ -577,7 +633,23 @@
   },
   {
     "name": "@babel/traverse",
+    "version": "7.29.17",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/traverse",
     "version": "7.29.8",
+    "license": "MIT",
+    "repository": "https://github.com/babel/babel",
+    "publisher": "The Babel Team",
+    "licenseText": "MIT License\n\nCopyright (c) 2014-present Sebastian McKenzie and other contributors\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "name": "@babel/types",
+    "version": "7.29.17",
     "license": "MIT",
     "repository": "https://github.com/babel/babel",
     "publisher": "The Babel Team",
@@ -609,7 +681,7 @@
   },
   {
     "name": "@expo/cli",
-    "version": "58.1.22",
+    "version": "58.1.23",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -745,7 +817,7 @@
   },
   {
     "name": "@expo/metro",
-    "version": "58.0.0",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo-metro",
     "publisher": "Expo",
@@ -753,7 +825,7 @@
   },
   {
     "name": "@expo/metro-config",
-    "version": "58.0.24",
+    "version": "58.0.25",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -761,7 +833,7 @@
   },
   {
     "name": "@expo/metro-file-map",
-    "version": "58.0.7",
+    "version": "58.0.8",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -769,7 +841,7 @@
   },
   {
     "name": "@expo/metro-runtime",
-    "version": "58.0.17",
+    "version": "58.0.18",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -825,7 +897,7 @@
   },
   {
     "name": "@expo/router-server",
-    "version": "58.0.24",
+    "version": "58.0.25",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -865,7 +937,7 @@
   },
   {
     "name": "@expo/ui",
-    "version": "58.0.30",
+    "version": "58.1.0",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -1001,7 +1073,7 @@
   },
   {
     "name": "@radix-ui/primitive",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1009,7 +1081,7 @@
   },
   {
     "name": "@radix-ui/react-collection",
-    "version": "1.1.15",
+    "version": "1.2.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1025,7 +1097,7 @@
   },
   {
     "name": "@radix-ui/react-context",
-    "version": "1.2.2",
+    "version": "1.3.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1033,7 +1105,7 @@
   },
   {
     "name": "@radix-ui/react-direction",
-    "version": "1.1.4",
+    "version": "1.2.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1049,7 +1121,7 @@
   },
   {
     "name": "@radix-ui/react-presence",
-    "version": "1.1.10",
+    "version": "1.1.11",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1057,7 +1129,7 @@
   },
   {
     "name": "@radix-ui/react-primitive",
-    "version": "2.1.10",
+    "version": "2.2.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1065,7 +1137,7 @@
   },
   {
     "name": "@radix-ui/react-roving-focus",
-    "version": "1.1.19",
+    "version": "1.2.1",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1073,7 +1145,7 @@
   },
   {
     "name": "@radix-ui/react-slot",
-    "version": "1.3.3",
+    "version": "1.5.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1081,7 +1153,7 @@
   },
   {
     "name": "@radix-ui/react-tabs",
-    "version": "1.1.21",
+    "version": "1.2.1",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1089,7 +1161,7 @@
   },
   {
     "name": "@radix-ui/react-use-callback-ref",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1097,7 +1169,7 @@
   },
   {
     "name": "@radix-ui/react-use-controllable-state",
-    "version": "1.2.6",
+    "version": "1.3.0",
     "license": "MIT",
     "repository": "https://github.com/radix-ui/primitives",
     "publisher": null,
@@ -1440,6 +1512,46 @@
     "licenseText": "MIT License\n\nCopyright (c) 2021-present Tanner Linsley\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
   },
   {
+    "name": "@types/babel__core",
+    "version": "7.20.5",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
+    "name": "@types/babel__generator",
+    "version": "7.27.0",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
+    "name": "@types/babel__template",
+    "version": "7.4.4",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
+    "name": "@types/babel__traverse",
+    "version": "7.28.0",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
+    "name": "@types/connect",
+    "version": "3.4.38",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
     "name": "@types/estree",
     "version": "1.0.9",
     "license": "MIT",
@@ -1506,6 +1618,22 @@
   {
     "name": "@types/react-test-renderer",
     "version": "19.1.0",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE"
+  },
+  {
+    "name": "@types/source-map",
+    "version": "0.5.2",
+    "license": "MIT",
+    "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
+    "publisher": null,
+    "licenseText": "MIT License\r\n\r\n    Copyright (c) Microsoft Corporation. All rights reserved.\r\n\r\n    Permission is hereby granted, free of charge, to any person obtaining a copy\r\n    of this software and associated documentation files (the \"Software\"), to deal\r\n    in the Software without restriction, including without limitation the rights\r\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\r\n    copies of the Software, and to permit persons to whom the Software is\r\n    furnished to do so, subject to the following conditions:\r\n\r\n    The above copyright notice and this permission notice shall be included in all\r\n    copies or substantial portions of the Software.\r\n\r\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\r\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\r\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\r\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\r\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\r\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\r\n    SOFTWARE"
+  },
+  {
+    "name": "@types/ws",
+    "version": "7.4.7",
     "license": "MIT",
     "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped",
     "publisher": null,
@@ -1729,7 +1857,7 @@
   },
   {
     "name": "acorn",
-    "version": "8.18.0",
+    "version": "8.19.0",
     "license": "MIT",
     "repository": "https://github.com/acornjs/acorn",
     "publisher": null,
@@ -1937,7 +2065,7 @@
   },
   {
     "name": "babel-preset-expo",
-    "version": "58.0.27",
+    "version": "58.0.28",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -2649,7 +2777,7 @@
   },
   {
     "name": "expo",
-    "version": "58.1.0",
+    "version": "58.1.1",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "Expo",
@@ -2785,7 +2913,7 @@
   },
   {
     "name": "expo-file-system",
-    "version": "58.0.15",
+    "version": "58.0.16",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2889,7 +3017,7 @@
   },
   {
     "name": "expo-location",
-    "version": "58.0.23",
+    "version": "58.0.24",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2929,7 +3057,7 @@
   },
   {
     "name": "expo-modules-core",
-    "version": "58.2.0",
+    "version": "58.2.1",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2953,7 +3081,7 @@
   },
   {
     "name": "expo-notifications",
-    "version": "58.1.10",
+    "version": "58.1.11",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2969,7 +3097,7 @@
   },
   {
     "name": "expo-router",
-    "version": "58.0.33",
+    "version": "58.0.34",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": "650 Industries, Inc.",
@@ -2985,7 +3113,7 @@
   },
   {
     "name": "expo-server",
-    "version": "58.1.0",
+    "version": "58.1.1",
     "license": "MIT",
     "repository": "https://github.com/expo/expo",
     "publisher": null,
@@ -3200,6 +3328,14 @@
     "licenseText": "# flow-estree\n\nFlow types for the Flow-ESTree spec produced by the flow parser"
   },
   {
+    "name": "flow-estree",
+    "version": "0.340.0",
+    "license": "MIT",
+    "repository": "https://github.com/meta/flow",
+    "publisher": "Flow Team",
+    "licenseText": "# flow-estree\n\nFlow types for the Flow-ESTree spec produced by the flow parser"
+  },
+  {
     "name": "flow-parser",
     "version": "0.327.0",
     "license": "MIT",
@@ -3214,6 +3350,14 @@
     "repository": "https://github.com/facebook/flow",
     "publisher": "Flow Team",
     "licenseText": "# flow-parser\n\nA JavaScript parser built from the Flow's parser compiled to WebAssembly. Can parse ES6, Flow, and JSX syntax.\n\n## What is Flow\n\nSee [flow.org](https://flow.org/). The code for the Flow parser [lives on GitHub](https://github.com/facebook/flow/tree/master/src/parser).\n\n## What is the Flow Parser\n\nThe Flow Parser is a JavaScript parser for Flow syntax. It produces an AST that conforms to the [ESTree spec](https://github.com/estree/estree).\n\n## API\nThe Flow parser exposes a single `parse(code, [options])` function, where `code` is the source code to parse as a string, and `options` is an optional object that may contain the following properties:\n- **babel**: `boolean`, defaults to `false`. If `true`, output an AST conforming to Babel's AST format. If `false`, output an AST conforming to the ESTree AST format.\n- **allowReturnOutsideFunction**: `boolean`, defaults to `false`. If `true`, do not error on return statements found outside functions.\n- **assertOperator**: `boolean`, defaults to `false`. If `true`, enable Flow's postfix non-null assertion syntax (`value!`).\n- **flow**: `\"all\"` or `\"detect\"`, defaults to `\"detect\"`. If `\"detect\"`, only parse syntax as Flow syntax where it is ambiguous whether it is a Flow feature or regular JavaScript when the `@flow` pragma is present in the file. Otherwise if `\"all\"`, always parse ambiguous syntax as Flow syntax regardless of the presence of an `@flow` pragma. For example `foo<T>(x)` in a file without an `@flow` pragma will be parsed as two comparisons if set to `\"detect\"`, otherwise if set to `\"all\"` or the `@flow` pragma is included it will be parsed as a call expression with a type argument.\n- **enableExperimentalComponentSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow component syntax.\n- **enableExperimentalFlowMatchSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow match syntax.\n- **enableExperimentalFlowRecordSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow record syntax.\n- **reactRuntimeTarget**: `\"18\"` or `\"19\"`, defaults to `\"18\"`. Controls how component `ref` parameters are lowered when `babel` is `true`. React 18 treats `ref` as a separate parameter; React 19 treats it as a regular prop.\n- **sourceFilename**: `string`, defaults to `null`. The filename corresponding to the code that is to be parsed. If non-null, the filename will be added to all source locations in the output AST.\n- **sourceType**: `\"module\"`, `\"script\"`, or `\"unambiguous\"` (default). If `\"unambiguous\"`, source type will be automatically detected and set to `\"module\"` if any ES6 imports or exports are present in the code, otherwise source type will be set to `\"script\"`.\n- **throwOnParseErrors**: `boolean`, defaults to `true`. If `true`, throw a `SyntaxError` for the first parse error. If `false`, return the partial AST with parse errors in the root node's `errors` property.\n- **tokens**: `boolean`, defaults to `false`. If `true`, add all tokens to a `tokens` property on the root node.\n- **transformOptions**: `object`. Options to be supplied to relevant transforms.\n  - `TransformEnumSyntax`\n    - `enable`: `boolean` - Whether to enable the transform. By default, `false`.\n    - `getRuntime` (optional): `() => Expression` - The expression which should be a reference to the Flow Enums runtime. By default, is `require('flow-enums-runtime')`.\n\n## Babel plugin\n\nFlow parser plugin for [Babel](https://babeljs.io/). This plugin switches Babel to use `flow-parser` instead of the `@babel/parser`. The Flow parser uses Rust compiled to WASM for full Flow syntax support.\n\n### Install\n\nUsing npm:\n\n```sh\nnpm install --save-dev flow-parser\n```\n\nor using yarn:\n\n```sh\nyarn add flow-parser --dev\n```\n\n### Usage\n\nThe plugin can be enabled via:\n\n```\n// babel.config.json\n{\n  \"plugins\": [\"flow-parser/babel-plugin\"]\n}\n```\n\nIf parser options need to be provide you can do so via the `parserOpts` config:\n\n```\n// babel.config.json\n{\n  \"plugins\": [\"flow-parser/babel-plugin\"],\n  \"parserOpts\": {\n    \"allowReturnOutsideFunction\": true\n  }\n}\n```"
+  },
+  {
+    "name": "flow-parser",
+    "version": "0.340.0",
+    "license": "MIT",
+    "repository": "https://github.com/meta/flow",
+    "publisher": "Flow Team",
+    "licenseText": "# flow-parser\n\nA JavaScript parser built from the Flow's parser compiled to WebAssembly. Can parse ES6, Flow, and JSX syntax.\n\n## What is Flow\n\nSee [flow.org](https://flow.org/). The code for the Flow parser [lives on GitHub](https://github.com/meta/flow/tree/master/src/parser).\n\n## What is the Flow Parser\n\nThe Flow Parser is a JavaScript parser for Flow syntax. It produces an AST that conforms to the [ESTree spec](https://github.com/estree/estree).\n\n## API\nThe Flow parser exposes a single `parse(code, [options])` function, where `code` is the source code to parse as a string, and `options` is an optional object that may contain the following properties:\n- **babel**: `boolean`, defaults to `false`. If `true`, output an AST conforming to Babel's AST format. If `false`, output an AST conforming to the ESTree AST format.\n- **allowReturnOutsideFunction**: `boolean`, defaults to `false`. If `true`, do not error on return statements found outside functions.\n- **flow**: `\"all\"` or `\"detect\"`, defaults to `\"detect\"`. If `\"detect\"`, only parse syntax as Flow syntax where it is ambiguous whether it is a Flow feature or regular JavaScript when the `@flow` pragma is present in the file. Otherwise if `\"all\"`, always parse ambiguous syntax as Flow syntax regardless of the presence of an `@flow` pragma. For example `foo<T>(x)` in a file without an `@flow` pragma will be parsed as two comparisons if set to `\"detect\"`, otherwise if set to `\"all\"` or the `@flow` pragma is included it will be parsed as a call expression with a type argument.\n- **enableExperimentalComponentSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow component syntax.\n- **enableExperimentalFlowMatchSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow match syntax.\n- **enableExperimentalFlowRecordSyntax**: `boolean`, defaults to `true`. Controls parsing of Flow record syntax.\n- **reactRuntimeTarget**: `\"18\"` or `\"19\"`, defaults to `\"18\"`. Controls how component `ref` parameters are lowered when `babel` is `true`. React 18 treats `ref` as a separate parameter; React 19 treats it as a regular prop.\n- **sourceFilename**: `string`, defaults to `null`. The filename corresponding to the code that is to be parsed. If non-null, the filename will be added to all source locations in the output AST.\n- **sourceType**: `\"module\"`, `\"script\"`, or `\"unambiguous\"` (default). If unspecified or `\"unambiguous\"`, a `sourceFilename` ending in `.mjs` or `.mts` selects `\"module\"`. Otherwise, source type is detected from value imports and exports, falling back to `\"script\"`. An explicit `\"module\"` or `\"script\"` takes precedence over the filename.\n- **throwOnParseErrors**: `boolean`, defaults to `true`. If `true`, throw a `SyntaxError` for the first parse error. If `false`, return the partial AST with parse errors in the root node's `errors` property.\n- **tokens**: `boolean`, defaults to `false`. If `true`, add all tokens to a `tokens` property on the root node.\n- **transformOptions**: `object`. Options to be supplied to relevant transforms.\n  - `TransformEnumSyntax`\n    - `enable`: `boolean` - Whether to enable the transform. By default, `false`.\n    - `getRuntime` (optional): `() => Expression` - The expression which should be a reference to the Flow Enums runtime. By default, is `require('flow-enums-runtime')`.\n\n## Babel plugin\n\nFlow parser plugin for [Babel](https://babeljs.io/). This plugin switches Babel to use `flow-parser` instead of the `@babel/parser`. The Flow parser uses Rust compiled to WASM for full Flow syntax support.\n\n### Install\n\nUsing npm:\n\n```sh\nnpm install --save-dev flow-parser\n```\n\nor using yarn:\n\n```sh\nyarn add flow-parser --dev\n```\n\n### Usage\n\nThe plugin can be enabled via:\n\n```\n// babel.config.json\n{\n  \"plugins\": [\"flow-parser/babel-plugin\"]\n}\n```\n\nIf parser options need to be provide you can do so via the `parserOpts` config:\n\n```\n// babel.config.json\n{\n  \"plugins\": [\"flow-parser/babel-plugin\"],\n  \"parserOpts\": {\n    \"allowReturnOutsideFunction\": true\n  }\n}\n```"
   },
   {
     "name": "fresh",
@@ -3752,8 +3896,24 @@
     "licenseText": "# Metro\n\n🚇 The JavaScript bundler for React Native.\n\n- **🚅 Fast**: We aim for sub-second reload cycles, fast startup and quick bundling speeds.\n- **⚖️ Scalable**: Works with thousands of modules in a single application.\n- **⚛️ Integrated**: Supports every React Native project out of the box.\n\nThis project was previously part of the [react-native](https://github.com/facebook/react-native) repository. In this smaller repository it is easier for the team working on Metro to respond to both issues and pull requests. See [react-native#13976](https://github.com/facebook/react-native/issues/13976) for the initial announcement."
   },
   {
+    "name": "metro",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# Metro\n\n🚇 The JavaScript bundler for React Native.\n\n- **🚅 Fast**: We aim for sub-second reload cycles, fast startup and quick bundling speeds.\n- **⚖️ Scalable**: Works with thousands of modules in a single application.\n- **⚛️ Integrated**: Supports every React Native project out of the box.\n\nThis project was previously part of the [react-native](https://github.com/facebook/react-native) repository. In this smaller repository it is easier for the team working on Metro to respond to both issues and pull requests. See [react-native#13976](https://github.com/facebook/react-native/issues/13976) for the initial announcement."
+  },
+  {
     "name": "metro-babel-transformer",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-babel-transformer",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3768,8 +3928,24 @@
     "licenseText": null
   },
   {
+    "name": "metro-cache",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
     "name": "metro-cache-key",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-cache-key",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3784,8 +3960,24 @@
     "licenseText": "# Metro Config\n\n🚇 Config resolver and transformer for [Metro](https://metrobundler.dev/)."
   },
   {
+    "name": "metro-config",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# Metro Config\n\n🚇 Config resolver and transformer for [Metro](https://metrobundler.dev/)."
+  },
+  {
     "name": "metro-core",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# Metro\n\n🚇 This package contains core files for [Metro](https://metrobundler.dev/).\n\n(TODO)"
+  },
+  {
+    "name": "metro-core",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3800,8 +3992,24 @@
     "licenseText": "# \\[Experimental\\] Metro File Map\n\n🚇 File system crawling, watching and mapping for [Metro](https://metrobundler.dev/).\n\nOriginally a fork of [`jest-haste-map`](https://github.com/facebook/jest/tree/main/packages/jest-haste-map).\n\nThis entire package should be considered \"experimental\" for the time being -\nthe API is considered internal and changes will not be semver-breaking.\n\nIf you need to rely on `metro-file-map` APIs directly please\n[raise an issue](https://github.com/react/metro/issues/new) to discuss your\nuse case."
   },
   {
+    "name": "metro-file-map",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# \\[Experimental\\] Metro File Map\n\n🚇 File system crawling, watching and mapping for [Metro](https://metrobundler.dev/).\n\nOriginally a fork of [`jest-haste-map`](https://github.com/facebook/jest/tree/main/packages/jest-haste-map).\n\nThis entire package should be considered \"experimental\" for the time being -\nthe API is considered internal and changes will not be semver-breaking.\n\nIf you need to rely on `metro-file-map` APIs directly please\n[raise an issue](https://github.com/react/metro/issues/new) to discuss your\nuse case."
+  },
+  {
     "name": "metro-minify-terser",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-minify-terser",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3816,8 +4024,24 @@
     "licenseText": "# metro-resolver\n\n🚇 [Metro](https://metrobundler.dev/) resolution logic"
   },
   {
+    "name": "metro-resolver",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# metro-resolver\n\n🚇 [Metro](https://metrobundler.dev/) resolution logic"
+  },
+  {
     "name": "metro-runtime",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-runtime",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3832,8 +4056,24 @@
     "licenseText": "# Metro\n\n🚇 The source map generator for [Metro](https://metrobundler.dev/).\n\n(TODO)"
   },
   {
+    "name": "metro-source-map",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# Metro\n\n🚇 The source map generator for [Metro](https://metrobundler.dev/).\n\n(TODO)"
+  },
+  {
     "name": "metro-symbolicate",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-symbolicate",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -3848,8 +4088,24 @@
     "licenseText": null
   },
   {
+    "name": "metro-transform-plugins",
+    "version": "0.88.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
     "name": "metro-transform-worker",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": null
+  },
+  {
+    "name": "metro-transform-worker",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
@@ -4041,7 +4297,7 @@
   },
   {
     "name": "noxcturnal",
-    "version": "0.1.14",
+    "version": "0.2.2",
     "license": "MIT",
     "repository": "https://github.com/expo/noxcturnal",
     "publisher": null,
@@ -4074,6 +4330,14 @@
   {
     "name": "ob1",
     "version": "0.87.1",
+    "license": "MIT",
+    "repository": "https://github.com/react/metro",
+    "publisher": null,
+    "licenseText": "# ob1\n\nA small library for working with 0- and 1-based offsets in a type-checked way."
+  },
+  {
+    "name": "ob1",
+    "version": "0.88.1",
     "license": "MIT",
     "repository": "https://github.com/react/metro",
     "publisher": null,
