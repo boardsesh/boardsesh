@@ -40,4 +40,16 @@ start background work merely because the player opened. Log through the shared
 save/update/delete tick hooks; see [logbook](19-logbook.md) and
 [ascents and attempts](../../data/ascents-and-attempts.md).
 
-The website renders public climb detail separately; see [climb detail](07-climb-detail.md).
+These detail sections live under `packages/mobile/src/components/play-drawer/`.
+The selected climb's board and angle must stay tied to its content when the
+active wall differs.
+
+The website renders public climb detail separately. The tuple routes under
+`packages/web/app/[board_name]/` and canonical slug routes under
+`packages/web/app/b/` render public content and offer an app handoff; they do not
+mount an interactive climbing provider, web tick form or web BLE controls. Public
+content and metadata must be useful before hydration, and private or unavailable
+content must not become indexable through an alternate detail URL. See
+[web architecture](../../web/web-reposition.md) for route compatibility,
+[web board images](../../rendering/wasm-worker-rendering.md) for server-rendered
+artwork and [climb OG images](../../web/og-climb.md) for share previews.

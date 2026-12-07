@@ -10,6 +10,14 @@ The web landing page (`/`) is marketing only since W-16 (#4435). This page cover
 
 **Signed out:** a "Sign in to see your feed" placard comes before any section. Native redirects to login before Home renders, so this is mostly the browser app.
 
+### The crew feed
+
+The crew feed lives in Home; there is no standalone Feed tab. `packages/mobile/src/components/feed/` supplies the top chrome, scope title and feed cards, and Home's FlashList virtualizes the feed. Loading, offline, failed reads and an empty feed stay distinct states.
+
+- Profile session history is `SessionsTab` in `packages/mobile/src/components/you/`. It is separate from the Home crew feed.
+- Moderation is the root `/moderation` task, not a Proposals tab. Comment threads open their own entity sheets, and notification navigation follows [notifications](17-notifications.md).
+- See [mobile performance](../react-native-performance.md) for virtualized rows and pagination, and [privacy](../../product/privacy.md) for who may read another climber's activity.
+
 ### Sections
 
 Six sections. The climber shows or hides each one and orders the first five. The feed stays last because it scrolls forever.

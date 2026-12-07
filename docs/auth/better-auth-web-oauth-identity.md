@@ -3,7 +3,7 @@
 This implements another default-off part of [BA-03 #6977](https://github.com/boardsesh/boardsesh/issues/6977)
 in [epic #6975](https://github.com/boardsesh/boardsesh/issues/6975). It follows
 the [configured-provider proof](better-auth-app-router-oauth.md) and
-[publication boundary investigation](better-auth-session-publication.md).
+[publication boundary investigation](better-auth-browser-cookie-order.md#nextauth-server-reads-and-rolling-renewal).
 The accepted direction remains [better-auth-migration.md](better-auth-migration.md).
 
 This note records the implemented scope, qualification and decisions before

@@ -18,7 +18,7 @@ retaining these policies and all activation gates.
 
 No current user-facing first-party provider unlink or email-change endpoint was found. The NextAuth adapter still exposes those mutation methods, so they remain in the fence inventory. Aurora board-account linking is a different credential domain.
 
-This slice adopts native Apple/Google account resolution and creation using its existing transaction and token issuer, with no new schema or session-revocation consumer. Recovery issuance/consumption should follow as a coherent UID/purpose/key/generation-bound pair with atomic cutoff/outbox intent. Authenticated set/change and deletion then need authenticated-actor/continuation and validator adoption before any revocation-safe activation claim. One RPC per NextAuth adapter method remains insufficient: its create-user/profile/link ordering is not one transaction, as the [public-handler proof](better-auth-nextauth-public-handler-proof.md) records.
+This slice adopts native Apple/Google account resolution and creation using its existing transaction and token issuer, with no new schema or session-revocation consumer. Recovery issuance/consumption should follow as a coherent UID/purpose/key/generation-bound pair with atomic cutoff/outbox intent. Authenticated set/change and deletion then need authenticated-actor/continuation and validator adoption before any revocation-safe activation claim. One RPC per NextAuth adapter method remains insufficient: its create-user/profile/link ordering is not one transaction, as the [public-handler proof](better-auth-app-router-oauth.md#pages-handler-predecessor) records.
 
 ## Configuration and installed contract
 

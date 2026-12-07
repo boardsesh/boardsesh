@@ -145,3 +145,23 @@ Set-id normalisation is intentionally mirrored in `@boardsesh/shared-schema`
 (`normalizeSetIdsForCompare`) because board-config depends on shared-schema; the parity
 test in `packages/db/src/queries/boards/__tests__/serial-dedupe.test.ts` fails if the
 two ever disagree.
+
+### Clone-board repair CLI (report-only)
+
+`packages/backend/src/scripts/merge-clone-boards.ts` reports the clone boards
+that the old serial fallback minted before the selection-wins fix. It supports
+report-only discovery with `--backfill-serials` and `--merge --report <csv>`.
+Any `--apply` request fails before any database write. Discovery may read the
+database and write the requested CSV report; it never connects to Redis. No
+production correction or cache reset is authorised.
+
+Its legacy writer predates the current board privacy policy, the board-row then
+serial lock order, canonical merge tombstones and reference handling. Serial
+backfills and clone merges both stay disabled until those contracts are
+integrated and independently reviewed. Moving private history onto a public gym
+board needs an explicit policy decision.
+
+`packages/backend/src/__tests__/merge-clone-boards.test.ts` covers the exported
+legacy algorithm helpers against disposable fixtures. Passing it shows isolated
+behaviour only, not safety against the current production schema or concurrent
+writers.

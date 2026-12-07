@@ -97,6 +97,31 @@ A `?error=...` query param on the callback (for example `session_missing` or `to
 - **Lifetime:** 7 days
 - **Header:** `{ "alg": "HS256", "typ": "JWT" }`
 
+#### Clock tolerance
+
+`handleNativeAuthExchange` in `packages/backend/src/handlers/native-auth.ts`
+signs the token with `jose.SignJWT`. `setIssuedAt()` and the relative
+`setExpirationTime('7d')` read the clock separately, so a signed `exp - iat` can
+be 604,801 seconds when a second boundary falls between them, and more after a
+process pause. The response's `expiresAt` is a third `Date.now()` read and does
+not stand in for the signed expiry.
+
+`validateMobileJwt` in `packages/backend/src/middleware/auth.ts` checks issuer,
+audience and signature with `clockTolerance: 60`. Released apps depend on that
+grace. A stricter check (an exact seven-day span, no future `iat`, no expiry
+grace) would reject tokens the live validator accepts today.
+
+`packages/backend/src/__tests__/native-jwt-clock.test.ts` runs the real handler
+and validator with the real signer; only the database, CORS, Redis and logger
+are replaced, and fake timers move the clock. It pins three cases:
+
+1. Tokens whose `iat` and expiry reads are 0, 1, 60 and 61 seconds apart all validate.
+2. A producer node 1 or 60 seconds ahead of the validator validates.
+3. A token keeps its original expiry, validates until 60 seconds after it, and
+   is rejected from that instant.
+
+Run it with `vp test run --project backend native-jwt-clock --reporter=agent`.
+
 ### Refresh token
 
 - Opaque 256-bit hex string (`crypto.randomBytes(32).toString('hex')`)

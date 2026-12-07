@@ -99,7 +99,48 @@ Filled appearances (`fill` and `glow-fill`) use PNG. Three rounds of stamp fixes
 
 Rust hands manifest and pixel allocations to native separately, removing the explicit full-payload concatenation from the production transfer. Both platforms serialize preparation and count atlas, LUT and scene buffers through their retained GPU lifetime, including mounted views and submitted work, against the existing 128 MiB budget. Driver internals and OS drawable pools are not a process-memory bound. Rejected allocations keep the PNG path.
 
-The reference 499-hold atlas falls from 120,143,120 to 56,822,920 pixel bytes (114.58 to 54.19 MiB). All 51 full-resolution configurations pass the requested-buffer size census; the largest is 59.25 MiB before its small LUT and scene descriptors. See [the catalogue census](aura-atlas-census.md) for per-configuration measurements and evidence limits. These host measurements do not establish physical-device peak memory or visible-ready latency.
+The reference 499-hold atlas falls from 120,143,120 to 56,822,920 pixel bytes (114.58 to 54.19 MiB). All 51 full-resolution configurations pass the requested-buffer size census; the largest is 59.25 MiB before its small LUT and scene descriptors. See [the catalogue census](#full-atlas-catalogue-results) for per-configuration measurements and evidence limits. These host measurements do not establish physical-device peak memory or visible-ready latency.
+
+#### Full-atlas catalogue results
+
+All 51 catalogue layout/size configurations pass the host size census at native resolution, with every catalogue hold kept and the 128 MiB aggregate native GPU admission budget unchanged. Every set available for a layout/size takes part; selected sets assemble their own holds, outline cap and LED covers. The complete 51-row report is [aura-atlas-census.json](aura-atlas-census.json). It measures requested static buffers, not driver allocation, peak process memory or phone performance.
+
+| Family | Configurations | Largest requested static GPU MiB | Largest compressed geometry MiB |
+| --- | ---: | ---: | ---: |
+| Kilter | 16 | 54.19 | 14.21 |
+| Tension | 15 | 53.60 | 15.71 |
+| Decoy | 3 | 51.40 | 15.01 |
+| Touchstone | 1 | 40.14 | 10.06 |
+| Grasshopper | 5 | 59.25 | 15.84 |
+| SoiLL | 2 | 30.67 | 8.31 |
+| MoonBoard | 7 | 18.08 | 3.63 |
+| Woods | 2 | 18.26 | 2.84 |
+
+The Kilter Homewall reference (layout 8, size 25, 499 holds, 1080 × 1504) drops 52.70% of its atlas bytes, below the 60 MiB target; with the LUT it requests 56,823,948 static GPU bytes, and its padding still fits the 135% editing pulse. The largest requested static allocation is 62,130,596 bytes (59.25 MiB), on Grasshopper layout 1, size 5. The original expanded default manifest peaked at 3,299,653 bytes, on Kilter layout 1, size 28, below the 4 MiB CPU-manifest limit. The tallest native output is 2093 pixels, on Tension layout 9, size 5, against a checked limit of 2304. No configuration is reduced in resolution.
+
+An independent host check kept every third hold and rebuilt each selected field from the full-set prebuild. Default and Outline treatments both matched local preparation exactly: 51 configurations, 5,733 fields per treatment, zero differing fields. That proves selected-set field equivalence for those subsets, not native GPU pixel parity across themes, mirrored views, auxiliary roles or animation frames.
+
+#### What the census byte counts include
+
+`atlasBytes` is immutable pixel storage: exact packed distance/coverage fields, nontransparent cropped cover/fill/outline/glyph stamps, and annotations. `assembledGpuBytes = atlasBytes + 257 × 4` adds the float falloff LUT. This is requested static buffer storage. Allocation rounding, comparison textures and active-hold descriptor buffers are excluded. Native admission separately accounts for application-owned resources retained by caches, mounted views and in-flight work. OS drawables, driver-internal staging and resources outside this renderer are not covered by its 128 MiB budget. Each dynamic active contribution requests a 224-byte descriptor. `manifestBytes` counts CPU-side UTF-8 JSON separately.
+
+The USB iPhone 13 Pro allocates 56,836,096 bytes for the reference's 56,822,920-byte pixel-buffer request; the heap estimate alone misses that VM-page rounding. Native Metal admission therefore rounds reservations to both the heap alignment and the OS page size, keeps the actual-allocation check and leaves the 128 MiB ceiling unchanged. This is buffer accounting, not total process memory.
+
+The independently compressed geometry artifacts total 447,141,340 bytes (426.43 MiB) across the catalogue. Phones keep a bounded subset under the 256 MiB download ceiling, so this total is not reserved phone storage. Each artifact was generated twice and matched exactly. The shipped CDN manifest stays empty until storage and public-CDN byte verification succeed; host artifacts are not evidence of publication.
+
+#### Role-alias metadata
+
+The full-resolution Kilter 8/25 glyph appearance once produced 4,971,077 bytes of atlas metadata, over the 4 MiB CPU decoding limit while still inside the GPU budget. Equivalent role codes already shared stamp pixels and a canonical visual identity, so atlas v2 now stores repeated role metadata as a small reference too. The alias keeps its own state code for frame lookup and the canonical identity for shared holds and editing animations. Swift and Kotlin accept only references to an earlier full canonical role within the same hold; malformed, chained, forward, self and cross-hold references fail decoding. The producer and readers ship together in the native binary, and existing expanded v2 rows stay readable.
+
+The [role-alias census](aura-role-alias-census.json) covers 84 distinct configurations: all 51 catalogue defaults, the 18 previously oversized supported samples, eight family representatives, seven auxiliary-marker fixtures and the Decoy foot-glyph regression. Across 535,355 role rows, expanded metadata, pixel buffers, dimensions, payload lengths and LUT bytes match exactly, and the Swift and Kotlin readers produce the same 224-byte descriptors as an independent reference, including mirrors, editing membership, auxiliary markers and later stamp passes. The formerly rejected manifest falls to 2,114,008 bytes; the largest falls from 8,484,425 to 3,484,023 bytes, and all 84 fit under 4 MiB. Pixel storage, shader code, the 224-byte hold descriptor, the 144-byte uniforms, resolution and pixel-error tolerance are unchanged. All 51 geometry files are byte-identical before and after when generated from the same frozen configuration, so the geometry codec and content hashes need no revision.
+
+#### Reproduce the census
+
+1. Run `vp exec node --import tsx scripts/gpu-atlas-census.ts --out /tmp/boardsesh-aura-census`. Candidate mode validates 51 configurations, native dimensions, all holds, the 4 MiB manifest cap and the 128 MiB requested static-buffer cap; it records every failure and exits unsuccessfully when any check fails.
+2. Add `--configs-only` to export the 51 input configurations without preparing atlases. Add `--baseline` when collecting an older renderer's unsupported-configuration results; baseline reports keep errors and never claim a passing candidate census.
+3. Run `vp exec cargo run --release --manifest-path packages/board-renderer/core/Cargo.toml --example prepare_gpu_geometry -- <config.json> <output.aura>` to generate geometry from an exported configuration. Compare two runs before publishing. Generated binaries stay build artifacts.
+
+#### Android renderer
 
 The Android renderer uses a transparent `TextureView` and an OpenGL ES 3.1 compositor. It keeps the shared player/editor API, the wall swap and directional reveal, and the 135% edit-glow reach. The outer React Native view owns zoom, clipping and mirroring. The shared feature flag now controls both live boards and the stationary carousel.
 
