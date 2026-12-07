@@ -70,8 +70,9 @@ import {
   WWW_HTML_CACHE_ROOT_SEGMENTS,
   WWW_HTML_CACHE_RULE_DESCRIPTION,
   WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
+  LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+  OG_CACHE_EXPRESSION,
   PARTNER_IMAGES_CACHE_EXPRESSION,
-  PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
   WWW_MARKETING_HTML_CACHE_EXPRESSION,
   WWW_RAILWAY_CNAME_TARGET,
   WS_HOSTNAME,
@@ -869,7 +870,7 @@ describe('api.boardsesh.com (#6981)', () => {
       managedRules.filter((rule) => rule.expression.includes(API_HOSTNAME)).map((rule) => rule.description),
     ).toEqual([
       // Only the bearer-free image URLs are cached; every other API host path answers no-store.
-      PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      CACHE_RULE_DESCRIPTION,
       ...(exemptionDeclared ? [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION] : []),
       PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
     ]);
@@ -2826,6 +2827,65 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     // check would have written it.
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
+
+  it('makes no write when a cache update would exceed the live plan quota', async () => {
+    const plan = CLOUDFLARE_ZONE_PLAN;
+    const limit = ZONE_PLAN_RULE_QUOTAS[plan].cacheRules;
+    const otherRules = Array.from({ length: limit - desired.cacheRules.length + 1 }, (_, index) =>
+      foreignRule(`dashboard-cache-${index}`),
+    );
+    const liveCachePhase = Response.json({
+      success: true,
+      result: { id: 'cache-ruleset', rules: [...matchingLiveRules(desired.cacheRules.slice(1)), ...otherRules] },
+    });
+    const requests = stubCloudflareApi(dnsResponses(liveVercelApexDnsRecord()), undefined, undefined, {
+      [`GET ${phaseEntrypoint(CACHE_RULE_PHASE)}`]: liveCachePhase,
+    });
+
+    await expect(runCloudflareApply(['--apply'])).rejects.toThrowError(
+      `${CACHE_RULE_PHASE} would hold ${limit + 1} cache rules (${otherRules.length} not managed here, ` +
+        `${desired.cacheRules.length} declared), but the ${plan} plan allows ${limit}. Nothing was written.`,
+    );
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+
+  it('replaces an already-deployed standalone image rule in the same cache phase write on a paid zone', async () => {
+    const cacheRules = matchingLiveRules(desired.cacheRules);
+    const shareCard = { ...cacheRules[0], expression: OG_CACHE_EXPRESSION };
+    const standalone = {
+      ...shareCard,
+      id: 'legacy-partner-image',
+      description: LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
+    };
+    const dashboardRule = foreignRule('dashboard-cache');
+    const entrypoint = phaseEntrypoint(CACHE_RULE_PHASE);
+    const requests = stubCloudflareApi(
+      dnsResponses(liveApexDnsRecord()),
+      undefined,
+      undefined,
+      {
+        [`GET ${entrypoint}`]: Response.json({
+          success: true,
+          result: { id: 'cache-ruleset', rules: [shareCard, ...cacheRules.slice(1), standalone, dashboardRule] },
+        }),
+      },
+      'pro',
+    );
+
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    const writes = requests.filter((request) => request.method === 'PUT' && request.pathname === entrypoint);
+    expect(writes).toHaveLength(1);
+    const writtenRules = writes[0].body?.rules;
+    expect(writtenRules).toHaveLength(cacheRules.length + 1);
+    expect(writtenRules).toContainEqual(
+      expect.objectContaining({ id: shareCard.id, expression: ogCacheRule.expression }),
+    );
+    expect(writtenRules).toContainEqual(
+      expect.objectContaining({ id: dashboardRule.id, expression: dashboardRule.expression }),
+    );
+    expect(writtenRules).not.toContainEqual(expect.objectContaining({ id: standalone.id }));
+  });
 });
 
 describe('www list + climb-view HTML cache rule (#4652)', () => {
@@ -3443,22 +3503,55 @@ describe('isAuthorizationError', () => {
   });
 });
 
-describe('partner climb image cache rule', () => {
-  const rule = desired.cacheRules.find((candidate) => candidate.description === PARTNER_IMAGES_CACHE_RULE_DESCRIPTION);
-
-  it('caches only the bearer-free image URLs on the API host, as the origin says', () => {
+describe('share-card and partner climb image cache rule', () => {
+  it('caches share cards and bearer-free climb image URLs according to their origin headers', () => {
     expect(PARTNER_IMAGES_CACHE_EXPRESSION).toBe(
       `(http.host eq "${BACKEND_API_HOSTNAME}" and starts_with(http.request.uri.path, "/v1/images/"))`,
     );
-    expect(rule?.expression).toBe(PARTNER_IMAGES_CACHE_EXPRESSION);
-    expect(rule?.enabled).toBe(true);
+    expect(OG_CACHE_EXPRESSION).toBe(`(http.host eq "${WS_HOSTNAME}" and starts_with(http.request.uri.path, "/og/"))`);
+    expect(ogCacheRule.expression).toBe(`(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION})`);
+    expect(ogCacheRule.enabled).toBe(true);
     // The origin sends `public, max-age=N, s-maxage=N` on an image and
     // `no-store` on every error, so honouring it caches the first only.
-    expect(rule?.action_parameters).toEqual({
+    expect(ogCacheRule.action_parameters).toEqual({
       cache: true,
       edge_ttl: { mode: 'bypass_by_default' },
       browser_ttl: { mode: 'respect_origin' },
     });
+  });
+
+  it('updates the existing share-card rule and keeps the dashboard rule within the Free plan quota', () => {
+    const dashboardRule = foreignRule('dashboard-cache');
+    const live = inSyncLiveState();
+    const cacheRules = live.rules['cache-rule'].map((rule) =>
+      rule.description === CACHE_RULE_DESCRIPTION ? { ...rule, expression: OG_CACHE_EXPRESSION } : rule,
+    );
+    const liveRules = [...cacheRules, dashboardRule];
+    const production = { ...live, rules: { ...live.rules, 'cache-rule': liveRules } };
+    expect(ruleQuotaProblems(desired, production, 'free')).toEqual([]);
+
+    const { rules, changed } = upsertCacheRule(liveRules, desired.cacheRules);
+    expect(changed).toBe(true);
+    expect(rules).toHaveLength(liveRules.length);
+    expect(rules[0]).toMatchObject({ id: cacheRules[0].id, expression: ogCacheRule.expression });
+    expect(rules.at(-1)).toBe(dashboardRule);
+  });
+
+  it('plans retirement alone when the combined rule is already live', () => {
+    const liveRules = matchingLiveRules(desired.cacheRules);
+    const standalone = {
+      ...liveRules[0],
+      id: 'legacy-partner-image',
+      description: LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
+    };
+    const duplicateRules = [...liveRules, standalone];
+    expect(diffManagedRules(duplicateRules, desired.cacheRules, 'cache-rule')).toEqual([
+      expect.objectContaining({ summary: expect.stringContaining('will remove standalone rule') }),
+    ]);
+    const merged = upsertCacheRule(duplicateRules, desired.cacheRules);
+    expect(diffManagedRules(merged.rules, desired.cacheRules, 'cache-rule')).toEqual([]);
+    expect(upsertCacheRule(duplicateRules, desired.cacheRules.slice(1)).rules).toContain(standalone);
   });
 });
 
@@ -3835,9 +3928,17 @@ describe('zone plan gate', () => {
   it('fits every plan’s rule quotas', () => {
     for (const plan of ZONE_PLANS) {
       const { desired: planState } = resolveCloudflareStateForPlan(declaredCloudflareState, plan, MINIMUM_PLAN_BY_RULE);
+      expect(planState.cacheRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].cacheRules);
       expect(planState.wafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].customRules);
       expect(planState.rateLimitRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[plan].rateLimitRules);
     }
+  });
+
+  it('refuses more declared cache rules than the zone plan allows', () => {
+    const cacheRules = Array.from({ length: 11 }, (_, index) => ({ ...ogCacheRule, description: `cache-${index}` }));
+    expect(() =>
+      resolveCloudflareStateForPlan({ ...declaredCloudflareState, cacheRules }, 'free', MINIMUM_PLAN_BY_RULE),
+    ).toThrowError(/11 cache rules declared for the free plan, which allows 10/);
   });
 
   it('refuses a declared state the plan has no room for, before any API call', () => {

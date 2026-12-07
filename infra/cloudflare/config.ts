@@ -191,13 +191,13 @@ export const BOARD_RENDER_PATH_PREFIX = '/api/internal/board-render';
 export const BACKEND_BOARD_RENDER_PATH = '/render/board';
 
 /**
- * Stable marker identifying the one cache rule this tool owns. The apply script
- * finds our rule by this exact description and upserts only it, leaving every other
- * rule in the cache phase untouched. Never change it without a migration — a new
- * value orphans the old rule (the tool would create a second rule and leave the
- * first behind).
+ * Stable marker for the share-card and partner-image cache rule. Keep the
+ * original marker so the apply script updates the live rule in place.
  */
 export const CACHE_RULE_DESCRIPTION = 'boardsesh:og-edge-cache (managed by scripts/cloudflare-apply.ts)';
+/** Previous standalone rule replaced by the shared cache rule in the same phase write. */
+export const LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION =
+  'boardsesh:partner-images-edge-cache (managed by scripts/cloudflare-apply.ts)';
 
 /** Marker for the www board-render cache rule. Same never-rename contract as above. */
 export const BOARD_RENDER_CACHE_RULE_DESCRIPTION =
@@ -209,10 +209,6 @@ export const BACKEND_BOARD_RENDER_CACHE_RULE_DESCRIPTION =
 
 /** Marker for the www list/climb-view HTML cache rule. Never rename without migrating the live rule. */
 export const WWW_HTML_CACHE_RULE_DESCRIPTION = 'boardsesh:www-html-edge-cache (managed by scripts/cloudflare-apply.ts)';
-
-/** Marker for the partner climb image cache rule on the API host. Never rename without migrating the live rule. */
-export const PARTNER_IMAGES_CACHE_RULE_DESCRIPTION =
-  'boardsesh:partner-images-edge-cache (managed by scripts/cloudflare-apply.ts)';
 
 /** Marketing has a separate rule so the board prefix expression stays below 4096 bytes. Never rename. */
 export const WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION =
@@ -596,19 +592,22 @@ export const ZONE_PLANS = ['free', 'pro', 'business', 'enterprise'] as const;
 export type ZonePlan = (typeof ZONE_PLANS)[number];
 
 /**
- * How many rules each plan lets a zone hold in the two phases where we can run
+ * How many rules each plan lets a zone hold in the phases where we can run
  * out. Our rules and any added in the dashboard count together: the declared
  * rules are checked at load time, and `cf:apply` checks the live phases
  * (`ruleQuotaProblems` in ./plan) before its first write. From
- * Cloudflare's availability tables, read 2026-12-02:
+ * Cloudflare's availability tables:
+ * https://developers.cloudflare.com/cache/how-to/cache-rules/ ("Availability"),
  * https://developers.cloudflare.com/waf/custom-rules/ ("Number of rules") and
  * https://developers.cloudflare.com/waf/rate-limiting-rules/ ("Availability").
  */
-export const ZONE_PLAN_RULE_QUOTAS: Readonly<Record<ZonePlan, { customRules: number; rateLimitRules: number }>> = {
-  free: { customRules: 5, rateLimitRules: 1 },
-  pro: { customRules: 20, rateLimitRules: 2 },
-  business: { customRules: 100, rateLimitRules: 5 },
-  enterprise: { customRules: 1000, rateLimitRules: 100 },
+export const ZONE_PLAN_RULE_QUOTAS: Readonly<
+  Record<ZonePlan, { cacheRules: number; customRules: number; rateLimitRules: number }>
+> = {
+  free: { cacheRules: 10, customRules: 5, rateLimitRules: 1 },
+  pro: { cacheRules: 25, customRules: 20, rateLimitRules: 2 },
+  business: { cacheRules: 50, customRules: 100, rateLimitRules: 5 },
+  enterprise: { cacheRules: 300, customRules: 1000, rateLimitRules: 100 },
 };
 
 /**
@@ -695,6 +694,12 @@ export function resolveCloudflareStateForPlan(
   };
 
   const quota = ZONE_PLAN_RULE_QUOTAS[plan];
+  if (desired.cacheRules.length > quota.cacheRules) {
+    throw new Error(
+      `${desired.cacheRules.length} cache rules declared for the ${plan} plan, which allows ${quota.cacheRules}. ` +
+        'Fold the new one into an existing rule.',
+    );
+  }
   if (desired.wafRules.length > quota.customRules) {
     throw new Error(
       `${desired.wafRules.length} WAF custom rules declared for the ${plan} plan, which allows ${quota.customRules}. ` +
@@ -716,13 +721,14 @@ export const OG_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and starts_wi
 /** Board-image renders on www. Host-scoped so a future origin on another hostname can't inherit it silently. */
 export const BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WWW_HOSTNAME}" and starts_with(http.request.uri.path, "${BOARD_RENDER_PATH_PREFIX}"))`;
 
-/** Canonical and released Live Activity Railway renders; adjacent REST and GraphQL routes stay dynamic. */
 /**
  * Only the image URLs: everything else on the API host carries a bearer token
  * and answers `no-store`, and must never be cached at the edge.
  */
 export const PARTNER_IMAGES_CACHE_EXPRESSION = `(http.host eq "${API_HOSTNAME}" and starts_with(http.request.uri.path, "${PARTNER_IMAGES_PATH_PREFIX}"))`;
+export const OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION = `(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION})`;
 
+/** Canonical and released Live Activity Railway renders; adjacent REST and GraphQL routes stay dynamic. */
 export const BACKEND_BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and (http.request.uri.path eq "${BACKEND_BOARD_RENDER_PATH}" or http.request.uri.path eq "${BOARD_RENDER_PATH_PREFIX}"))`;
 
 /**
@@ -1804,7 +1810,9 @@ export const declaredCloudflareState: CloudflareDesiredState = {
   cacheRules: [
     {
       description: CACHE_RULE_DESCRIPTION,
-      expression: OG_CACHE_EXPRESSION,
+      // Both paths honor the origin's cache headers. Sharing the existing
+      // slot leaves room for the live dashboard rule on the Free plan.
+      expression: OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
       action: 'set_cache_settings',
       action_parameters: {
         cache: true,
@@ -1914,22 +1922,6 @@ export const declaredCloudflareState: CloudflareDesiredState = {
     {
       description: WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
       expression: WWW_MARKETING_HTML_CACHE_EXPRESSION,
-      action: 'set_cache_settings',
-      action_parameters: {
-        cache: true,
-        edge_ttl: { mode: 'bypass_by_default' },
-        browser_ttl: { mode: 'respect_origin' },
-      },
-      enabled: true,
-    },
-    {
-      // Partner climb images. An image is cached for what its URL has left, at
-      // most a day; errors send `no-store`, so bypass_by_default keeps them out.
-      // A withdrawn climb or a suspended app therefore stops being served from
-      // the edge within a day. This is the tenth cache rule, the Free plan's
-      // last; a new one needs a rule merged or the zone on Pro.
-      description: PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
-      expression: PARTNER_IMAGES_CACHE_EXPRESSION,
       action: 'set_cache_settings',
       action_parameters: {
         cache: true,
