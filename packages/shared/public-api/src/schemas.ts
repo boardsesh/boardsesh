@@ -542,7 +542,7 @@ export const ClimbImageSchema = z
       example: 'light',
     }),
     expiresAt: utcTimestamp(
-      'After this the URL answers `410 url_expired`. Ask again for a new one. Between 24 and 48 hours after you asked.',
+      'After this, or once the key that signed it is retired, the URL answers `410 url_expired`: mint a new one. Between 24 and 48 hours after you asked.',
       CLIMB_IMAGE_EXAMPLE.expiresAt,
     ),
   })

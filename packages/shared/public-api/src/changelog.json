@@ -2,10 +2,10 @@
   "entries": [
     {
       "date": "2026-12-07",
-      "documentSha256": "5e66a5dd6e1b13c538abe6e462896913492f7eebecfa4c978fdd3091e78a8186",
+      "documentSha256": "1d05b3108d8b7b54bad5ce9f98fe47b2a69dcf97b985ba9c99088d2b92f702c4",
       "changes": [
         "Add GET /v1/logbook/images (logbook:read): one image URL per tick for up to 50 ticks, with exact width, height and contentType, or an unavailable entry with reason not_found or not_renderable. Choose preset thumbnail, board or card; format webp, png or jpeg; theme light or dark (a card is always dark). It counts as one request and takes a heavy-read turn.",
-        "Add GET /v1/images/{token}.{ext}: the image bytes, with no token needed, CORS open to any site and a public Cache-Control that ends when the URL does. A URL works until expiresAt, between 24 and 48 hours after it was issued, then answers 410 url_expired; a URL for a withdrawn climb or an app that can no longer show it answers 404. Image URLs take 600 fetches per minute per client IP, and Boardsesh draws 60 new images per minute per app; an image already drawn is free. Image responses carry no RateLimit headers.",
+        "Add GET /v1/images/{token}.{ext}: the image bytes, with no token needed, CORS open to any site and a public Cache-Control that ends when the URL does. A URL works until expiresAt, between 24 and 48 hours after it was issued; past that, or once the key that signed it is retired, it answers 410 url_expired and you mint a new one; a URL for a withdrawn climb or an app that can no longer show it answers 404. Image URLs take 600 fetches per minute per client IP, and Boardsesh draws 60 new images per minute per app; an image already drawn is free. Image responses carry no RateLimit headers.",
         "Add the error codes terms_required (403, the app has not accepted the developer terms that cover climb images) and url_expired (410). Every image carries the Boardsesh credit and must be shown without cropping or covering it. Climb images are not switched on yet; until they are, both routes answer 404."
       ]
     },

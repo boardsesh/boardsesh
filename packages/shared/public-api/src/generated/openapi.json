@@ -2285,7 +2285,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "After this the URL answers `410 url_expired`. Ask again for a new one. Between 24 and 48 hours after you asked.",
+            "description": "After this, or once the key that signed it is retired, the URL answers `410 url_expired`: mint a new one. Between 24 and 48 hours after you asked.",
             "example": "2026-12-09T00:00:00Z"
           }
         },
@@ -5222,7 +5222,7 @@
             }
           },
           "410": {
-            "description": "`url_expired`: past `expiresAt`. Ask `GET /v1/logbook/images` for a new URL.",
+            "description": "`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.",
             "headers": {
               "Boardsesh-Request-Id": {
                 "schema": {

@@ -288,7 +288,9 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       404: imageErrorResponse(
         '`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.',
       ),
-      410: imageErrorResponse('`url_expired`: past `expiresAt`. Ask `GET /v1/logbook/images` for a new URL.'),
+      410: imageErrorResponse(
+        '`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.',
+      ),
       429: {
         description: '`rate_limited`: too many image requests. Wait for `Retry-After`.',
         headers: ImageRetryAfterHeadersSchema,
