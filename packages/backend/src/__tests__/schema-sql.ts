@@ -150,7 +150,7 @@ const partnerReconcileFairnessSchema = readFileSync(
   'utf8',
 );
 const stravaReleaseSchema = readFileSync(
-  new URL('../../../db/drizzle/0364_strava_release_readiness.sql', import.meta.url),
+  new URL('../../../db/drizzle/0365_strava_release_readiness.sql', import.meta.url),
   'utf8',
 );
 // Reuse the existing generated account table and FK for actual social writes.

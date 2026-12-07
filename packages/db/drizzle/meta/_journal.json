@@ -2556,6 +2556,13 @@
       "when": 1796601566834,
       "tag": "0364_partner_workout_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1796607438970,
+      "tag": "0365_strava_release_readiness",
+      "breakpoints": true
     }
   ]
 }
