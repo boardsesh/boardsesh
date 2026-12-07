@@ -3059,7 +3059,8 @@ What LEGAL.md implies:
   wordmark and icon), which the developer terms say an app must not crop or
   cover. No app gets an image until the terms that say so are published and
   accepted: `PARTNER_IMAGE_TERMS_VERSION` in `@boardsesh/auth-protocol` is
-  `null` until the owner approves that text, and every app answers
+  `2026-12-07`, the version the owner approved that day, and every app that
+  has not accepted it answers
   `403 terms_required` meanwhile. An image URL is public once minted: anyone
   holding it sees the climb, never the climber, until it expires (at most
   48 hours) or the climb or app stops passing the checks.

@@ -36,12 +36,13 @@ export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-11-17';
  * `oauth_app_policy.terms_version` is this date or later passes; dates compare
  * as ISO `YYYY-MM-DD` strings.
  *
- * Null until the owner approves that text. While it is null every app gets
+ * The owner approved that text on 2026-12-07, the date
+ * `PARTNER_DEVELOPER_TERMS_VERSION` moves to when #8441 ships. Until an app
+ * has accepted it (at registration, or in the console), the app gets
  * `403 terms_required`, so no image leaves the API under terms that do not
- * mention it. On approval, set it to the version the console then asks apps
- * to accept (the same date as `PARTNER_DEVELOPER_TERMS_VERSION`).
+ * mention it. `null` would refuse every app.
  */
-export const PARTNER_IMAGE_TERMS_VERSION: string | null = null;
+export const PARTNER_IMAGE_TERMS_VERSION: string | null = '2026-12-07';
 
 /**
  * The backend's whole-service switch for the climb image API

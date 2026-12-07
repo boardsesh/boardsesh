@@ -805,11 +805,11 @@ Every image carries the Boardsesh credit: a band under the board on
 Show the image as delivered. You may scale it; do not crop, cover, recolour or
 remove the credit.
 
-Before the first image, your app must accept the version of the developer
-terms that has the "Climb images" section, in the developer console. Until it
-has, `GET /v1/logbook/images` answers `403 terms_required`, and image URLs
-already minted answer `404`. Boardsesh has not published that version yet, so
-today every app gets `403 terms_required`.
+Before the first image, your app must accept the developer terms dated
+2026-12-07 or later, the first with the "Climb images" section. An app
+registered before then accepts them in the developer console. Until it has,
+`GET /v1/logbook/images` answers `403 terms_required`, and image URLs already
+minted answer `404`.
 
 ## 4. Workouts
 

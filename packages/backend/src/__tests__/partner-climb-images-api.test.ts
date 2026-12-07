@@ -13,6 +13,7 @@ import {
   type ClimbImage,
   type ClimbImagesResponse,
 } from '@boardsesh/public-api';
+import { PARTNER_IMAGE_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
 import * as schema from '@boardsesh/db/schema';
 import { oauthAppPolicy, oauthClient } from '@boardsesh/db/schema/auth';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../auth/partner/authority';
@@ -351,10 +352,16 @@ describe('the climb image routes', () => {
       expect(response.headers['www-authenticate']).toContain('scope="logbook:read"');
     });
 
-    it('refuses every app with terms_required while no terms version is set', async () => {
+    it('uses the shipped image terms version: older terms refused, that version served', async () => {
+      // `app` accepted 2026-11-17, before the "Climb images" section existed.
       const response = await defaultTermsHost.send('GET', imagesPath({ tickIds: ticks.kilter }), { token: app.token });
-
       errorOf(response, 403, 'terms_required');
+
+      expect(PARTNER_IMAGE_TERMS_VERSION).not.toBeNull();
+      const current = await createImageApp(PARTNER_IMAGE_TERMS_VERSION);
+      expect(
+        imagesOf(await defaultTermsHost.send('GET', imagesPath({ tickIds: ticks.kilter }), { token: current.token })),
+      ).toHaveLength(1);
     });
 
     it('refuses an app whose accepted terms are older than the required version, or none', async () => {
