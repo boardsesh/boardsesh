@@ -140,7 +140,7 @@ The [role-alias census](aura-role-alias-census.json) covers 84 distinct configur
 2. Add `--configs-only` to export the 51 input configurations without preparing atlases. Add `--baseline` when collecting an older renderer's unsupported-configuration results; baseline reports keep errors and never claim a passing candidate census.
 3. Run `vp exec cargo run --release --manifest-path packages/board-renderer/core/Cargo.toml --example prepare_gpu_geometry -- <config.json> <output.aura>` to generate geometry from an exported configuration. Compare two runs before publishing. Generated binaries stay build artifacts.
 
-#### Android renderer
+### Android renderer
 
 The Android renderer uses a transparent `TextureView` and an OpenGL ES 3.1 compositor. It keeps the shared player/editor API, the wall swap and directional reveal, and the 135% edit-glow reach. The outer React Native view owns zoom, clipping and mirroring. The shared feature flag now controls both live boards and the stationary carousel.
 

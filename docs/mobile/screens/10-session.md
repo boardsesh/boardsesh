@@ -31,10 +31,12 @@ driverless interaction is not the mobile specification.
 
 A board or account switch must not let stale realtime events, delayed identity
 resolution or an old transport callback mutate a replacement binding. Read the
-WebSocket architecture below before changing room membership, sequencing,
+[WebSocket architecture](../../backend/websocket-implementation.md) before changing room membership, sequencing,
 reconnection or delivery, and follow
 [the current-climb compatibility design](../../product/current-climb-outside-queue.md)
 when changing queue events that released clients or the Live Activity consume.
+
+## Routes and related contracts
 
 Historical session detail routes are shared by Home and Profile stacks, while
 `app/join/[sessionId].tsx` handles incoming app invitations. The website preserves
