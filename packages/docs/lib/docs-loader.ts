@@ -13,7 +13,18 @@ const OVERVIEW_LABELS: Record<string, string> = {
   it: 'Panoramica',
   'zh-CN': '概览',
 };
-const OVERVIEW_PAGE = /^(help|developers|api|api\/rest|api\/partner)\/index(\.[\w-]+)?\.mdx?$/;
+const OVERVIEW_PAGE = /^(help|developers|api\/rest|api\/partner)\/index(\.[\w-]+)?\.mdx?$/;
+/** The API landing page sits in the Developers tab under "API reference", below the
+ * developer overview, so a second "Overview" row would be ambiguous. It compares the APIs. */
+const API_HUB_LABELS: Record<string, string> = {
+  en: 'Which API to use',
+  es: 'Qué API usar',
+  fr: 'Quelle API utiliser',
+  de: 'Welche API du brauchst',
+  it: 'Quale API usare',
+  'zh-CN': '选择哪个 API',
+};
+const API_HUB_PAGE = /^api\/index(\.[\w-]+)?\.mdx?$/;
 /** Generated operation titles end in "(GET /v1/me)"; the sidebar shows a method badge instead. */
 const OPERATION_SUFFIX = /\s*\((GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE) [^)]+\)$/;
 
@@ -21,6 +32,9 @@ function sidebarLabel(this: { locale?: string }, node: Item, filePath?: string):
   if (!filePath) return node;
   if (OVERVIEW_PAGE.test(filePath)) {
     return { ...node, name: OVERVIEW_LABELS[this.locale ?? 'en'] ?? OVERVIEW_LABELS.en };
+  }
+  if (API_HUB_PAGE.test(filePath)) {
+    return { ...node, name: API_HUB_LABELS[this.locale ?? 'en'] ?? API_HUB_LABELS.en };
   }
   const method = typeof node.name === 'string' ? OPERATION_SUFFIX.exec(node.name)?.[1] : undefined;
   if (!method || typeof node.name !== 'string') return node;

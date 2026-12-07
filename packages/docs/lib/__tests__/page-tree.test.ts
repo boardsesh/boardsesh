@@ -164,6 +164,17 @@ describe('docs sidebar tabs', () => {
     }
   });
 
+  it.each(DOCS_LANGUAGES)('%s gives every row in a tab its own label', (language) => {
+    // Two "Overview" rows (developers and api) once sat in the same Developers list.
+    for (const tab of ['help', 'developers']) {
+      const names = folder(tree(language).children, tab)
+        .children.filter((node) => node.type !== 'separator')
+        .map((node) => node.name);
+      expect(names.every((name) => typeof name === 'string')).toBe(true);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
   it.each(DOCS_LANGUAGES)('%s keeps developer and API pages out of the Help tab', (language) => {
     const { children } = tree(language);
     const help = pageUrls(folder(children, 'help').children);
