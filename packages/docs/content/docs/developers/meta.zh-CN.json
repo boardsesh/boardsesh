@@ -1,4 +1,4 @@
 {
   "title": "开发者概览",
-  "pages": ["index", "auth", "sync", "errors", "reference", "changelog"]
+  "pages": ["index", "auth", "sync", "webhooks", "workouts", "errors", "reference", "changelog"]
 }

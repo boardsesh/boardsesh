@@ -17,7 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - 先完整下载一次日志，之后仅获取变化。修改通常会在一秒内出现。
 - 申请相应权限后，可读取显示名称和头像。
 - 攀岩者可随时在“设置 › 已连接应用”中断开连接。之后你的下次请求会失败，请删除已存储内容。
-- 为攀岩者创建训练，并读取你的应用所创建训练的结果。可选的 Webhook 会告诉你何时同步，或攀岩者何时断开连接。[合作伙伴 API 参考](/zh-CN/developers/reference)列出了各路由。
+- 为攀岩者创建训练，并读取你的应用所创建训练的结果。[训练指南](/zh-CN/developers/workouts)介绍了具体做法。
+- 可选的 Webhook 会告诉你何时同步，或攀岩者何时断开连接。[Webhook 指南](/zh-CN/developers/webhooks)介绍了设置和签名。[合作伙伴 API 参考](/zh-CN/developers/reference)只列出 REST 路由：Webhook 由 Boardsesh 发送给你，因此不在 OpenAPI 文档中。
 - 完整同步攀爬活动和训练需要 sessions:read 权限。不包含攀爬方法视频和训练板控制。
 
 ## 使用流程 [#steps]
@@ -88,7 +89,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 错误以 JSON 返回，包含 error、message 和 requestId。先按 HTTP 状态分支处理；之后可能增加新错误码。
 
-- `401 invalid_token`: 访问令牌已过期或被撤销。刷新一次后重试；若刷新失败，请让攀岩者重新连接。
+- `401 invalid_token`: 访问令牌已过期或被撤销。刷新一次后重试；若刷新失败，请让攀岩者重新连接。若刷新因网络故障而中断，无法确认请求是否送达，请不要重发：第一次请求可能已用掉你的刷新令牌，请让攀岩者重新连接。
 - `403 insufficient_scope`: 令牌未包含此调用所需权限。
 - `410 cursor_expired`: 游标过旧或已失效。请不带游标重新完整下载。
 - `429 rate_limited`: 超出限制，请等待 Retry-After 所示秒数。
@@ -106,6 +107,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 - [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
 - [同步完整攀爬日志](/zh-CN/developers/sync)
+- [在攀岩者数据变化时收到通知](/zh-CN/developers/webhooks)
+- [创建训练并读取结果](/zh-CN/developers/workouts)
 - [处理 API 故障与限制](/zh-CN/developers/errors)
 - [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
 - [Boardsesh API 更新日志](/zh-CN/developers/changelog)

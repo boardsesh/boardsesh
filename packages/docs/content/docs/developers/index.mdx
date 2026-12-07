@@ -17,7 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Download the whole logbook once, then fetch only what changed. A change usually shows up within a second.
 - Read their display name and avatar, if you ask for that scope.
 - The climber can disconnect your app at any time in Settings, Connected apps. Your next call then fails, and you delete what you stored.
-- Create workouts for the climber and read the results of the ones your app made. Optional webhooks tell you when to sync or when a climber disconnects. The [partner API reference](/en/developers/reference) lists the routes.
+- Create workouts for the climber and read the results of the ones your app made. The [workouts guide](/en/developers/workouts) shows how.
+- Optional webhooks tell you when to sync or when a climber disconnects. The [webhooks guide](/en/developers/webhooks) covers setup and signatures. The [partner API reference](/en/developers/reference) lists the REST routes only: Boardsesh sends webhooks to you, so they are not in the OpenAPI document.
 - Full session and workout sync needs sessions:read. Beta videos and board control are not included.
 
 ## How it works [#steps]
@@ -88,7 +89,7 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 
 Errors are JSON with error, message and requestId. Branch on the HTTP status first; new codes can appear.
 
-- `401 invalid_token`: The access token expired or was revoked. Refresh once and retry. If the refresh fails, ask the climber to reconnect.
+- `401 invalid_token`: The access token expired or was revoked. Refresh once and retry. If the refresh fails, ask the climber to reconnect. If a refresh ends in a network failure and you cannot tell whether it arrived, do not send it again: the first one may have used up your refresh token, so ask the climber to reconnect.
 - `403 insufficient_scope`: The token doesn't carry the scope this call needs.
 - `410 cursor_expired`: The cursor is too old or no longer valid. Start a full download without a cursor.
 - `429 rate_limited`: Over a limit. Wait for the seconds in Retry-After.
@@ -106,6 +107,8 @@ The OpenAPI 3.1 description of every route:
 
 - [Connect a climber with OAuth](/en/developers/auth)
 - [Keep a complete logbook in sync](/en/developers/sync)
+- [Get told when a climber's data changes](/en/developers/webhooks)
+- [Create workouts and read results](/en/developers/workouts)
 - [Handle API failures and limits](/en/developers/errors)
 - [Boardsesh partner API reference](/en/developers/reference)
 - [Boardsesh API changelog](/en/developers/changelog)

@@ -4,7 +4,7 @@ description: "了解何时刷新、重建日志、等待或请攀岩者重新连
 ---
 
 
-import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
 import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -15,7 +15,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 先按 HTTP 状态处理 [#status]
 
-400 表示请求或游标格式错误。401 invalid_token 表示刷新一次后重试；刷新时的 invalid_grant 表示需要重新连接。403 insufficient_scope 表示需取得对应权限的授权。404 会隐藏属于其他应用或攀岩者的资源。409 表示冲突，包括复用 externalRef 或取消已开始训练。410 cursor_expired 表示需完整替换同步。413 表示正文超过 64 KB；422 表示验证失败或幂等不匹配。
+400 invalid_request 或 invalid_cursor 表示请求格式错误：正文不是 JSON、内容类型错误、缺少或格式错误的 Idempotency-Key、查询值不合法，或游标并非 Boardsesh 签发。401 invalid_token 表示刷新一次后重试；刷新时的 invalid_grant 表示需要重新连接。若刷新因网络故障而中断且结果未知，请不要重发，应重新连接。403 insufficient_scope 表示需取得对应权限的授权。404 会隐藏属于其他应用或攀岩者的资源。409 表示冲突：复用 externalRef（conflict，正文中附带已有训练）、同一攀岩者已有 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成训练（workout_limit），或取消已开始的训练。410 cursor_expired 表示需完整替换同步。413 表示正文超过 64 KB；422 invalid_block 表示训练正文可解析但违反规则，field 指出第一个问题，其中包括保存后超过 {WORKOUT_SPEC_MAX_BYTES / 1024} KB 的训练。422 idempotency_mismatch 表示同一个 Idempotency-Key 被用于不同的正文。
 
 429 和 5xx 可重试。遵守 Retry-After，并使用有上限的指数退避。网络故障不能证明授权被撤销。v1 可能增加错误码和字段，请兼容未知项。错误包含 error、message 和 requestId；验证错误可能增加 field。OAuth 使用 error 和 error_description。
 

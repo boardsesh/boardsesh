@@ -17,7 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Scaricare tutto il diario una volta e poi chiedere solo ciò che è cambiato. Una modifica di solito compare entro un secondo.
 - Leggere il suo nome visualizzato e il suo avatar, se chiedi quello scope.
 - Il climber può scollegare la tua app in qualsiasi momento da Impostazioni, App collegate. La tua chiamata successiva fallisce e tu cancelli quello che avevi salvato.
-- Creare allenamenti per il climber e leggere i risultati di quelli creati dalla tua app. I webhook facoltativi ti dicono quando sincronizzare o quando qualcuno si scollega. Il [riferimento dell’API partner](/it/developers/reference) elenca le route.
+- Creare allenamenti per il climber e leggere i risultati di quelli creati dalla tua app. La [guida agli allenamenti](/it/developers/workouts) spiega come.
+- I webhook facoltativi ti dicono quando sincronizzare o quando un climber si scollega. La [guida ai webhook](/it/developers/webhooks) descrive configurazione e firme. Il [riferimento dell’API partner](/it/developers/reference) elenca solo le route REST: Boardsesh invia i webhook a te, quindi non compaiono nel documento OpenAPI.
 - La sincronizzazione completa di sessioni e allenamenti richiede sessions:read. Non include video di beta né il controllo del pannello.
 
 ## Come funziona [#steps]
@@ -88,7 +89,7 @@ Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni ris
 
 Gli errori sono JSON con error, message e requestId. Decidi prima dallo stato HTTP; possono comparire codici nuovi.
 
-- `401 invalid_token`: L'access token è scaduto o è stato revocato. Rinnova una volta e riprova. Se il rinnovo fallisce, chiedi al climber di ricollegarsi.
+- `401 invalid_token`: L'access token è scaduto o è stato revocato. Rinnova una volta e riprova. Se il rinnovo fallisce, chiedi al climber di ricollegarsi. Se un rinnovo finisce con un errore di rete e non sai se è arrivato, non inviarlo di nuovo: il primo potrebbe aver consumato il tuo refresh token, quindi chiedi al climber di ricollegarsi.
 - `403 insufficient_scope`: Il token non ha lo scope che questa chiamata richiede.
 - `410 cursor_expired`: Il cursore è troppo vecchio o non più valido. Avvia un download completo senza cursore.
 - `429 rate_limited`: Hai superato un limite. Aspetta i secondi indicati da Retry-After.
@@ -106,6 +107,8 @@ La descrizione OpenAPI 3.1 di ogni route:
 
 - [Collega un account con OAuth](/it/developers/auth)
 - [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Scopri quando cambiano i dati di un climber](/it/developers/webhooks)
+- [Crea allenamenti e leggi i risultati](/it/developers/workouts)
 - [Gestisci errori e limiti dell’API](/it/developers/errors)
 - [Riferimento API Boardsesh per le app](/it/developers/reference)
 - [Cronologia API Boardsesh](/it/developers/changelog)

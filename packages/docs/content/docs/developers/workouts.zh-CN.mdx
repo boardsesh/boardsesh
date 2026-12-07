@@ -1,0 +1,115 @@
+---
+title: "创建训练并读取结果"
+description: "向攀岩者发送计划好的训练，在 Boardsesh 中打开，并读回他们完成的内容。"
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { FINISHED_WORKOUT_RETENTION_DAYS, WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](/developers/workouts.md)
+
+训练是你的应用交给攀岩者的一次计划好的训练板练习。他们在 Boardsesh 中打开、攀爬，然后你读回他们完成的内容。你只能看到你的应用为持有该令牌的攀岩者创建的训练。
+
+申请 `workouts:write` 以创建和取消训练，申请 `workouts:read` 以读取训练，再加上 `offline_access` 以获得刷新令牌。参见[通过 OAuth 连接攀岩者](/zh-CN/developers/auth)。
+
+## 创建训练 [#create]
+
+POST /v1/workouts 需要 workouts:write，以及内容为 UUID 的 `Idempotency-Key` 请求头。发送最大 64 KB 的 JSON 正文。
+
+<CodeSample id="workoutCreate" title={"创建训练"} />
+
+- `externalRef`: 你为这次训练使用的 ID，1 到 200 个字符。必填。
+- `title`: 显示在训练卡片上，最多 80 个字符。必填。
+- `scheduledFor`: 日期，例如 2026-09-18，最多提前 90 天。仅用于显示：攀岩者可在训练过期前的任何一天打开它。
+- `notes`: 教练备注，最多 2,000 个字符。
+- `preferredBoard`: 作为提示的训练板类型和角度。攀岩者可以选择任意训练板。
+- `blocks`: 1 到 12 个训练块，按顺序进行。训练块类型及其字段见[合作伙伴 API 参考](/zh-CN/api/partner)。
+
+响应为 201，包含训练的 id、状态、链接和过期时间。每个训练块会说明它是在 Boardsesh 中原生运行，还是作为自由格式说明。
+
+不是 JSON 的正文、缺少或格式错误的 Idempotency-Key 以及错误的内容类型，都会返回 `400 invalid_request`。可解析但违反规则的正文返回 `422 invalid_block`，`field` 指出第一个问题。
+
+<CodeSample id="workoutInvalid" title={"违反规则的正文"} />
+
+## 在 Boardsesh 中打开 [#launch]
+
+响应包含两个链接。请在计划好的训练上放一个“在 Boardsesh 中打开”按钮。
+
+- `appUrl` 直接打开 Boardsesh 应用：com.boardsesh.app://w/{"{id}"}。已安装应用时优先尝试。在 iOS 上，请将 com.boardsesh.app 加入 LSApplicationQueriesSchemes，并先检查 canOpenURL。
+- `launchUrl` 是位于 https://www.boardsesh.com/w/{"{id}"} 的网页。未安装应用时，请在浏览器中打开。它会显示你的应用名称，并链接到应用商店。它不显示训练的标题、训练块或备注。
+
+攀岩者会在“记录”标签页顶部看到你的应用名称和训练标题，选择训练板后点击开始。若他们登录的 Boardsesh 账号与连接你应用的账号不同，Boardsesh 会提示切换账号。此时 GET 会显示 `openedByMismatch: true`，你可以请他们重新连接。
+
+## 了解生命周期 [#lifecycle]
+
+- `created`: 你已创建。还没有人打开过。
+- `opened`: 攀岩者已在应用中打开。
+- `started`: 他们点击了开始。已有一场攀爬活动在针对它进行。
+- `completed`: 他们点击了结束。结果已附上。
+- `auto_closed`: 他们停止攀爬，却没有点击结束。闲置一小时后，Boardsesh 关闭了该活动。结果已附上，截止到最后一条记录。
+- `cancelled`: 你已取消。
+- `expired`: 在 `expiresAt` 之前没有人开始。
+- `revoked`: 攀岩者在其完成前断开了你的应用。已完成的训练保留其状态。
+
+对不认识的状态，请视为未完成。v1 上可能出现新的状态。
+
+`expiresAt` 取创建后 7 天与计划日结束时间两者中较晚的一个：即 scheduledFor 当天 00:00 UTC 再加两天。打开训练不会延长它。已开始的训练不会过期。未开始的训练最长保留 92 天。
+
+要取消，请使用 workouts:write 调用 DELETE /v1/workouts/{"{id}"}。训练处于 created 或 opened 时返回 204，开始后返回 409。
+
+一个应用可为同一位攀岩者保留 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成的训练（created、opened 或 started）。再次创建会返回 `409 workout_limit`。请取消或完成一些，或等待它们过期。
+
+## 重试与重复 [#duplicates]
+
+`externalRef` 在每位攀岩者和每个应用内是唯一的。用已存在的值再创建一个训练，会返回 `409 conflict`，已有的训练位于 `existing` 中。决定下一步之前，先读取它的状态。若计划有变，请取消旧训练，并用新的 externalRef 创建新训练。取消并不会释放旧的引用。
+
+<CodeSample id="workoutConflict" title={"被复用的 externalRef"} />
+
+`Idempotency-Key` 让响应丢失后的重试变得安全。24 小时内发送相同的键和相同的正文，你会得到原始响应，不会产生第二个训练，也不计入你的每日限制。相同的键搭配不同的正文返回 `422 idempotency_mismatch`。攀岩者重新连接你的应用后，键不再重放。
+
+## 读取结果 [#results]
+
+GET /v1/workouts/{"{id}"} 需要 workouts:read，返回训练及其当前状态。GET /v1/workouts 列出它们，可选 externalRef、limit（1 到 100，默认 50）和 cursor。请根据 hasMore 翻页，而不要看页面是否较短。
+
+只有状态为 `completed` 或 `auto_closed` 时才会有结果。Boardsesh 在你请求时才计算结果，所以在攀岩者同步了迟到的离线记录后，请重新读取。有两种方式知道何时读取：
+
+- 订阅 workout.completed [Webhook](/zh-CN/developers/webhooks)。它包含 workoutId。
+- 轮询。在攀岩者打开你的应用时检查已开始的训练，并清扫所有超过一天的已开始训练。
+
+<CodeSample id="workoutResult" title={"已完成的训练"} />
+
+结果只包含该训练的 tick 条目，按时间顺序排列，每条带有它被记录到的训练块（`blockIndex`，或 null）。原生 4x4 训练块还会报告轮次进度。
+
+结果最多包含 {new Intl.NumberFormat('zh-CN').format(WORKOUT_RESULT_MAX_TICKS)} 个 tick 条目。超出时，已完成的训练在 GET 和列表中都会带有 `resultsOmitted: "too_large"`，而不是 `results`。绝不会给出被截短的列表。对任何你不认识的 resultsOmitted 值，处理方式相同：已完成，结果不可用。
+
+## 限制 [#limits]
+
+- 在任意 24 小时内，你的应用可为同一位攀岩者创建 {WORKOUTS_PER_CLIMBER_PER_DAY} 个训练。
+- 对所有攀岩者合计，你的应用在 24 小时内可创建 {new Intl.NumberFormat('zh-CN').format(WORKOUTS_PER_APP_PER_DAY)} 个，或按它可能同时连接的每位攀岩者 {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} 个计算，取较大者。
+- 超出限制时，POST 返回 `429 workout_daily_limit`。Retry-After 表示距离最早被计数的训练满一天还有多少秒，RateLimit-Limit 指明限制值。Boardsesh 现在只计数，并会在开始拒绝之前在[更新日志](/zh-CN/developers/changelog)中公布。
+- 保存的训练最大为 {WORKOUT_SPEC_MAX_BYTES / 1024} KB 的 UTF-8 JSON。更大的会返回 `422 invalid_block`，并带 `field: "body"`。标题和备注存储时不含控制字符，并采用 Unicode NFC。
+- 请求正文超过 64 KB 时返回 413。
+- 每位攀岩者 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成的训练，如上所述。
+
+## Boardsesh 保留什么 [#retention]
+
+未实际进行就停止的训练（已取消、已过期，或在开始前被撤销）可能在停止 {FINISHED_WORKOUT_RETENTION_DAYS} 天后丢失其文字。这些文字指备注以及每个训练块的标签、说明和 externalRef。id、状态、标题、日程和训练的 externalRef 会保留。GET 和列表仍会响应，externalRef 也仍被占用。
+
+已开始的训练绝不会被修改，因此其结果始终可读取。
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [在攀岩者数据变化时收到通知](/zh-CN/developers/webhooks)
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh 合作应用 API 参考](/zh-CN/developers/reference)
+- [开发者概览](/zh-CN/developers)

@@ -17,7 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Télécharger tout le carnet une fois, puis ne récupérer que ce qui a changé. Un changement apparaît en général en moins d'une seconde.
 - Lire son nom affiché et son avatar, si tu demandes ce scope.
 - Le grimpeur peut déconnecter ton app à tout moment dans Réglages, Apps connectées. Ton prochain appel échoue alors, et tu supprimes ce que tu avais stocké.
-- Créer des entraînements pour le grimpeur et lire les résultats de ceux créés par ton app. Des webhooks facultatifs te disent quand synchroniser ou quand un grimpeur se déconnecte. La [référence de l’API partenaire](/fr/developers/reference) liste les routes.
+- Créer des entraînements pour le grimpeur et lire les résultats de ceux créés par ton app. Le [guide des entraînements](/fr/developers/workouts) explique comment.
+- Des webhooks facultatifs te disent quand synchroniser ou quand un grimpeur se déconnecte. Le [guide des webhooks](/fr/developers/webhooks) couvre la configuration et les signatures. La [référence de l’API partenaire](/fr/developers/reference) liste seulement les routes REST : Boardsesh envoie les webhooks vers toi, ils ne figurent donc pas dans le document OpenAPI.
 - La synchronisation complète des séances et entraînements nécessite sessions:read. Les vidéos de beta et le contrôle de la board sont exclus.
 
 ## Comment ça marche [#steps]
@@ -88,7 +89,7 @@ Lis ensuite le carnet. La première fois, omets cursor et suis le curseur de cha
 
 Les erreurs sont du JSON avec error, message et requestId. Décide d'abord d'après le statut HTTP ; de nouveaux codes peuvent apparaître.
 
-- `401 invalid_token`: L'access token a expiré ou a été révoqué. Renouvelle une fois et réessaie. Si le renouvellement échoue, demande au grimpeur de se reconnecter.
+- `401 invalid_token`: L'access token a expiré ou a été révoqué. Renouvelle une fois et réessaie. Si le renouvellement échoue, demande au grimpeur de se reconnecter. Si un renouvellement se termine par une panne réseau et que tu ne sais pas s’il est arrivé, ne le renvoie pas : le premier a peut-être consommé ton refresh token, demande donc au grimpeur de se reconnecter.
 - `403 insufficient_scope`: Le token ne porte pas le scope que cet appel exige.
 - `410 cursor_expired`: Le curseur est trop ancien ou n'est plus valide. Relance un téléchargement complet sans curseur.
 - `429 rate_limited`: Une limite est dépassée. Attends le nombre de secondes de Retry-After.
@@ -106,6 +107,8 @@ La description OpenAPI 3.1 de chaque route :
 
 - [Connecte un compte avec OAuth](/fr/developers/auth)
 - [Synchronise le carnet complet](/fr/developers/sync)
+- [Sois prévenu quand les données d’un grimpeur changent](/fr/developers/webhooks)
+- [Crée des entraînements et lis les résultats](/fr/developers/workouts)
 - [Gère les erreurs et limites de l’API](/fr/developers/errors)
 - [Référence de l’API pour applications](/fr/developers/reference)
 - [Historique de l’API Boardsesh](/fr/developers/changelog)

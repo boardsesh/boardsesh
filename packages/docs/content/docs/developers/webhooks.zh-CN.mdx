@@ -1,0 +1,122 @@
+---
+title: "在攀岩者数据变化时收到通知"
+description: "设置 Webhook，校验签名，在 5 秒内响应，并处理重试和重复投递。"
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WEBHOOK_DEADLINE_SECONDS, WEBHOOK_EVENT_MAX_AGE_HOURS, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_OPEN_DELIVERIES_PER_APP, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_SLOW_SECONDS, WEBHOOK_SWITCH_OFF_HOURS, WEBHOOK_TESTS_PER_APP_PER_HOUR, WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](/developers/webhooks.md)
+
+Webhook 是可选的，没有它，轮询也能完整工作。Webhook 会告诉你的服务器有内容发生了变化，这样你可以在需要时同步，而不必按定时器同步。事件本身不含攀爬数据：请用攀岩者的令牌读取变化内容。
+
+## 在管理台设置端点 [#setup]
+
+你在开发者管理台 https://www.boardsesh.com/developers/apps 中设置 Webhook。没有用于创建或修改的 API。每个应用有一个 Webhook：一个 URL，以及一到三个事件。
+
+- URL 必须是公开的 HTTPS，端口 443，最长 2,048 个字符，不含用户名、密码或片段。
+- 保存时，主机必须解析到公网地址。私有地址、回环地址和链路本地地址会被拒绝。若主机无法解析，保存会失败，并显示唯一一条消息：“This webhook host does not resolve to a public HTTPS address right now”。
+- 绝不跟随重定向。3xx 响应算作投递失败。
+- 首次保存时只显示一次签名密钥。请存入你的接收端。之后可在管理台轮换。轮换后的 {WEBHOOK_SECRET_OVERLAP_HOURS} 小时内，每个请求通常带有两个 v1 签名，每个密钥一个；此期间结束前，你不能再次轮换。
+
+## 通过验证投递启用 [#verify]
+
+已保存的 URL 在通过验证前不会收到任何内容。无需回传挑战值。
+
+1. 在管理台中点击发送验证投递。
+2. Boardsesh 发送一个已签名的 webhook.verification 事件，其用户为 usr_test。
+3. 在 {WEBHOOK_DEADLINE_SECONDS} 秒内返回任意 2xx。随后立即开始投递。
+
+任何其他响应都会让 Webhook 保持关闭。修好接收端后再发送一次。发送测试投递会向已启用的 Webhook 发送一个已签名的 webhook.test 事件。对不认识的事件类型，返回 2xx 并不做任何处理。
+
+验证和测试投递只尝试一次，绝不重试，也不计入 Webhook 被关闭的统计。一个应用每小时可发送 {WEBHOOK_TESTS_PER_APP_PER_HOUR} 次，同一开发者的所有应用合计每小时 {WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR} 次。
+
+Webhook 等待验证期间，其 logbook.changed 和 workout.completed 事件会被保留，验证通过后发出，除非先达到 {WEBHOOK_EVENT_MAX_AGE_HOURS} 小时上限。connection.revoked 事件不会保留。无论如何，对于已撤销的连接，你的下一次 API 调用都会返回 401。
+
+## 选择事件 [#events]
+
+- `logbook.changed`: 该攀岩者的日志发生了变化。每位攀岩者每分钟最多一次。请运行你的同步。需要 logbook:read 权限。
+- `workout.completed`: 你的应用创建的训练已结束，或闲置一小时后被关闭。请调用 GET /v1/workouts/{"{workoutId}"}。需要 workouts:read 权限。
+- `connection.revoked`: 该攀岩者的一个连接已被撤销。它可能比重新连接更早，所以删除任何内容之前，请先检查你当前的凭证。
+- `webhook.verification` 和 `webhook.test`: 管理台检查，如上所述。它们不包含真实攀岩者。
+
+v1 上可能出现新的事件类型。忽略不认识的类型，并返回 2xx。
+
+断开连接后，只会继续发送 connection.revoked。事件可能乱序到达，有时还会重复。
+
+对于 connection.revoked，迟到的事件不得抹掉较新的连接。请用你持有的访问令牌调用 GET /v1/me，遇到 401 时通过你常规的单攀岩者刷新流程刷新一次。若成功，则连接仍有效，无需清理。只有在刷新返回 invalid_grant，或刷新后再次出现 401 时，才删除该攀岩者的已存储数据。网络错误、429 或 5xx 不能证明任何事。
+
+## 读取请求 [#request]
+
+每次投递都是带 JSON 正文和三个请求头的 POST。
+
+<CodeSample id="webhookRequest" title={"一次 Webhook 投递"} />
+
+- `Boardsesh-Event`: 事件类型。
+- `Boardsesh-Delivery-Id`: 该次投递的唯一 UUID。同一次投递的重试会发送相同的值。
+- `Boardsesh-Signature`: `t=<unix seconds>,v1=<hex>`。密钥轮换期间会有第二个 `v1=` 条目。
+
+正文包含 id、type、occurredAt 和 user。workout.completed 还包含 workoutId。id 以 evt_ 开头，每次重试都保持不变：用它来去除重复。user 是 GET /v1/me 返回的 ID，重新连接后保持不变。
+
+## 校验签名 [#signature]
+
+签名是对文本 `<t>.<raw body>` 计算的十六进制 HMAC-SHA256，密钥为你的 Webhook 密钥。请对收到的原始字节签名，不要对重新序列化的副本签名。使用恒定时间比较。拒绝时间戳早于五分钟的请求。只要任一 v1 条目匹配就接受请求，这样轮换不会丢失投递。
+
+<CodeSample id="webhookVerify" title={"校验签名的接收端"} />
+
+对未通过校验的请求返回 401。Boardsesh 不会重试 401，且这次失败的投递会计入下文所述的连续失败。
+
+## 快速响应，稍后处理 [#respond]
+
+Boardsesh 总共等待 {WEBHOOK_DEADLINE_SECONDS} 秒来接收你的响应头，包括 DNS、连接和 TLS。超过后，该次尝试算作超时。超过 {WEBHOOK_SLOW_SECONDS} 秒才返回的 2xx 会被视为已投递，但会计入暂停统计（见下文）。先保存事件，返回 2xx，之后再处理。返回空正文的 200 或 204 就足够了。
+
+事件可能到达两次，例如你的响应在返回途中丢失；事件也可能乱序到达。处理前先存下每个事件 id，跳过已见过的事件，并让你的同步读取当前状态，而不要依赖事件顺序。
+
+## 重试与重复 [#retries]
+
+- `2xx`: 已投递。
+- `410 Gone`: 端点已关闭。在你于管理台重新启用之前，不会再发送任何内容。
+- `408`、`429`、任何 `5xx`、超时或连接错误: 以指数退避重试。首次重试约在 2 分钟后，之后等待时间翻倍，并带抖动。九次重试跨越约 17 到 26 小时。
+- 带 Retry-After 的 `429` 或 `503`: 下一次尝试至少等待该时长，最长一小时，且发往你 URL 的其他所有投递也会等待。
+- 任何其他 `4xx` 或 `3xx`: Boardsesh 立即放弃该次投递。
+
+一次投递最多尝试 {WEBHOOK_MAX_ATTEMPTS} 次。无论在等待还是重试中，logbook.changed 或 workout.completed 事件在发生 {WEBHOOK_EVENT_MAX_AGE_HOURS} 小时后都会被丢弃。connection.revoked 绝不会因过期而丢弃。事件所指向的一切仍可通过 API 读取，所以你的下一次同步或 GET /v1/workouts 会把它们补上。
+
+同一攀岩者有多个 logbook.changed 事件等待发送时，Boardsesh 只发送最早的一个。无论如何，你的同步都会读到每一处变化。
+
+## 端点持续失败时 [#failing]
+
+当一次连续失败跨越 {WEBHOOK_SWITCH_OFF_HOURS} 小时或更久时，Boardsesh 会关闭 Webhook 并给你发邮件：即从第一次失败尝试到最近一次的时间，期间没有任何 2xx。失败的尝试包括超时、连接错误、被拒绝的地址，或任何非 2xx 的状态。任何 2xx，无论多慢，都会结束这一连续失败。一个糟糕的小时后接着安静的几天，绝不会让 Webhook 被关闭。
+
+测试和验证投递、因过期而丢弃的投递以及 Boardsesh 自身的签名故障都不计入。若 Boardsesh 无法打开你的签名密钥，它不会发送任何未签名的内容。它会按上述计划重试，然后将该投递标记为失败，原因为 signing_unavailable。
+
+410 会立即关闭 Webhook。重新启用时需要新的验证，其 2xx 会开始一次干净的统计。
+
+## 更改 URL [#change]
+
+更改 URL 以及重新启用 Webhook（包括被 Boardsesh 关闭之后）时，你需要再次验证。保存任何更改都会取消仍在等待发送或重试的投递。仅更改事件列表则保持 Webhook 开启，无需重新验证。
+
+## 公平投递限制 [#fair]
+
+一个缓慢的端点不应拖慢其他开发者，因此投递会被限速。这些限制先在不延迟任何内容的情况下测量，然后再强制执行。开始强制执行前，[API 更新日志](/zh-CN/developers/changelog)会提前说明。这两步都不会改变重试计划。
+
+- 发往你应用的投递一次一个。同一开发者的各应用最多同时发送两个。
+- 每个应用有 60 秒的等待你响应的预算，每分钟补充 30 秒。响应时间为 200 毫秒的端点永远不会接近这一预算。
+- 超时、408、429 或 5xx，或慢于 {WEBHOOK_SLOW_SECONDS} 秒的 2xx 会增加一次违规。一次快速的 2xx 会减去一次，且每 10 分钟没有新增违规就免除一次。累计五次违规时，你的投递暂停 1 分钟，然后 Boardsesh 发送一个。若该次失败，下一次暂停 2 分钟，然后 4 分钟，依此翻倍，最长一小时。被搁置的投递保留其已尝试次数。
+- 一个应用最多有 {WEBHOOK_OPEN_DELIVERIES_PER_APP} 个投递处于进行中或等待重试。较新的事件在 Boardsesh 等待，待你的端点赶上后再发出。
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [创建训练并读取结果](/zh-CN/developers/workouts)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [开发者概览](/zh-CN/developers)

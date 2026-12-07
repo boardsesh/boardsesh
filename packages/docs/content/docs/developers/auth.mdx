@@ -14,7 +14,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## Register your app [#registration]
 
-Sign in at /developers/apps and verify your email for developer access. Register a public native app for a command-line tool, mobile app or desktop app; register a public web app for a browser, or a confidential app when your server exchanges the code. Keep the secret on that server.
+Sign in at /developers/apps and verify your email for developer access. You register and edit apps only in the developer console. There is no registration API, and dynamic client registration is switched off. Register a public native app for a command-line tool, mobile app or desktop app; register a public web app for a browser, or a confidential app when your server exchanges the code. Keep the secret on that server.
 
 Register the exact redirect URI. A native app may use http://127.0.0.1:8765/oauth/boardsesh or http://[::1]:8765/oauth/boardsesh; the loopback port is ignored when matching. https URLs and private-use schemes with a dot and no host (com.example.app:/oauth/boardsesh, one slash) are allowed. localhost, wildcards, fragments, Boardsesh hosts and Boardsesh schemes are refused. Each account can register {new Intl.NumberFormat('en-US').format(APPS_PER_DEVELOPER)} apps, with {new Intl.NumberFormat('en-US').format(REDIRECT_URIS_PER_APP)} redirects per app. Default connection limits are {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_LIVE_CLIMBERS)} active climbers and {new Intl.NumberFormat('en-US').format(EARLY_ACCESS_NEW_PER_DAY)} new connections in any 24 hours. Ask support@boardsesh.com about higher limits.
 
@@ -22,19 +22,39 @@ Register the exact redirect URI. A native app may use http://127.0.0.1:8765/oaut
 
 Discover endpoints from https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. The issuer is https://api.boardsesh.com/api/auth and the resource is exactly https://api.boardsesh.com/v1. Send that resource when authorizing, exchanging and refreshing.
 
-Generate a random PKCE verifier and S256 challenge, plus at least 128 random bits for state. Ask for logbook:read and offline_access; add profile:read only for the name and avatar. Open the authorize URL in a system browser. On return, verify state and iss before exchanging the code. Codes last {new Intl.NumberFormat('en-US').format(CODE_SECONDS)} seconds and work once. Restart authorization if an exchange has an uncertain outcome.
+Generate a random PKCE verifier and S256 challenge, plus at least 128 random bits for state. Ask for logbook:read and offline_access; add profile:read only for the name and avatar. Open the authorize URL in a system browser. On return, verify state and iss before exchanging the code. The iss value must equal exactly https://api.boardsesh.com/api/auth. Codes last {new Intl.NumberFormat('en-US').format(CODE_SECONDS)} seconds and work once. Restart authorization if an exchange has an uncertain outcome.
 
 <CodeSample id="authAuthorize" title={"Authorize in the system browser"} />
+
+The scope parameter is a space-separated list. Ask for more only when you need it. These two lines show the extra scopes for session sync and for workouts:
+
+<CodeSample id="scopes" title={"Request session and workout scopes"} />
 
 ## Store each rotated token before using it [#credentials]
 
 Access tokens last {ACCESS_TOKEN_SECONDS / 3600} hour and refresh tokens {new Intl.NumberFormat('en-US').format(REFRESH_TOKEN_DAYS)} days. Every refresh replaces the refresh token. Serialize refreshes for a climber and durably store the new pair before using the access token. Replaying a consumed refresh token invalidates its family. Never retry a refresh after a network failure whose outcome is unknown; reconnect instead.
 
+To refresh, post grant_type=refresh_token, the refresh_token, your client_id and the resource to the token endpoint:
+
+<CodeSample id="refresh" title={"Refresh request"} />
+
+A confidential app also authenticates with the method it registered. Never switch methods per request. The same method applies to revoke:
+
+<CodeSample id="clientAuth" title={"Client authentication"} />
+
+A public app registers none and sends only client_id.
+
 A 401 means refresh once and retry. invalid_grant means reconnect, then stop calling with that credential. Keep the authentication method registered by the app: none, client_secret_post or client_secret_basic. Browser clients use registered https redirect origins for CORS; do not store credentials in browser preferences.
 
 ## Disconnect the whole connection [#disconnect]
 
-DELETE /v1/connection needs no extra scope. A 204 confirms disconnect; remove stored credentials and the climber’s copy unless they asked you to keep it. A 401 alone does not prove an earlier DELETE succeeded. Refresh once and retry; if credentials are unusable, ask the climber to check Connected apps in Boardsesh. Revoking one token through the OAuth revoke endpoint does not disconnect every credential family. Password changes and account deletion also disconnect apps.
+DELETE /v1/connection needs no extra scope. A 204 confirms disconnect; remove stored credentials and the climber’s copy unless they asked you to keep it. A 401 alone does not prove an earlier DELETE succeeded. Refresh once and retry; if credentials are unusable, ask the climber to check Connected apps in Boardsesh. Revoking one token through the OAuth revoke endpoint does not disconnect every credential family.
+
+Use the revoke endpoint to throw away a credential you no longer need, for example when your own sign-out should drop one token. POST https://api.boardsesh.com/api/auth/oauth2/revoke with token and client_id, plus your client authentication. Revoking an access token ends only that token. Revoking a refresh token ends it and the access tokens it issued, not other token families. An unknown or already invalid token still answers 200. Use DELETE /v1/connection when the climber chooses Disconnect in your app: it ends every credential for that climber and moves their unfinished workouts to revoked.
+
+<CodeSample id="revoke" title={"Revoke a token"} />
+
+Password changes and account deletion also disconnect apps.
 
 ## Keep reading [#related]
 

@@ -1,0 +1,122 @@
+---
+title: "Scopri quando cambiano i dati di un climber"
+description: "Configura un webhook, controlla la firma, rispondi entro 5 secondi e gestisci tentativi e consegne duplicate."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WEBHOOK_DEADLINE_SECONDS, WEBHOOK_EVENT_MAX_AGE_HOURS, WEBHOOK_MAX_ATTEMPTS, WEBHOOK_OPEN_DELIVERIES_PER_APP, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_SLOW_SECONDS, WEBHOOK_SWITCH_OFF_HOURS, WEBHOOK_TESTS_PER_APP_PER_HOUR, WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"La registrazione è su invito. Scrivi a support@boardsesh.com per richiedere l’accesso."} />
+
+[Leggi in Markdown](/developers/webhooks.md)
+
+I webhook sono facoltativi. Tutto funziona anche con il polling. Un webhook avvisa il tuo server che qualcosa è cambiato, così sincronizzi quando serve invece che a intervalli fissi. Un evento non contiene dati di arrampicata: leggi cosa è cambiato con il token del climber.
+
+## Configura un endpoint nella console [#setup]
+
+Configuri un webhook nella console per sviluppatori su https://www.boardsesh.com/developers/apps. Non esiste un’API per crearlo o modificarlo. Ogni app ha un solo webhook: un URL e da uno a tre eventi.
+
+- L’URL è HTTPS pubblico sulla porta 443, lungo al massimo 2.048 caratteri, senza nome utente, password o frammento.
+- L’host deve risolversi in indirizzi pubblici quando salvi. Gli indirizzi privati, loopback e link-local vengono rifiutati. Se l’host non si risolve, il salvataggio fallisce con un solo messaggio: "This webhook host does not resolve to a public HTTPS address right now".
+- I reindirizzamenti non vengono mai seguiti. Una risposta 3xx conta come consegna fallita.
+- Il primo salvataggio mostra il segreto di firma una sola volta. Conservalo nel tuo ricevitore. Puoi ruotarlo più tardi dalla console. Per {WEBHOOK_SECRET_OVERLAP_HOURS} ore dopo una rotazione ogni richiesta porta normalmente due firme v1, una per segreto, e non puoi ruotare di nuovo finché quella finestra non finisce.
+
+## Attivalo con una consegna di verifica [#verify]
+
+Un URL salvato non riceve nulla finché non supera la verifica. Non c’è nessuna sfida da restituire.
+
+1. Nella console, premi Send verification delivery.
+2. Boardsesh invia un evento firmato webhook.verification. Il suo utente è usr_test.
+3. Rispondi con un qualsiasi 2xx entro {WEBHOOK_DEADLINE_SECONDS} secondi. Le consegne iniziano subito.
+
+Qualsiasi altra risposta lascia il webhook spento. Correggi il ricevitore e inviane un’altra. Send test delivery invia un evento firmato webhook.test a un webhook attivo. Rispondi con un 2xx a qualsiasi tipo di evento che non conosci e non fare nulla.
+
+Le consegne di verifica e di prova hanno un solo tentativo e non vengono mai ripetute. Non contano mai per lo spegnimento del webhook. Un’app può inviarne {WEBHOOK_TESTS_PER_APP_PER_HOUR} all’ora, e tutte le app di uno sviluppatore {WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR} all’ora.
+
+Mentre un webhook aspetta la verifica, i suoi eventi logbook.changed e workout.completed vengono conservati e partono quando la supera, a meno che raggiungano prima il limite di {WEBHOOK_EVENT_MAX_AGE_HOURS} ore. Gli eventi connection.revoked non vengono conservati. In ogni caso la tua prossima chiamata API risponde 401 per una connessione revocata.
+
+## Scegli i tuoi eventi [#events]
+
+- `logbook.changed`: Il diario di questo climber è cambiato. Al massimo uno al minuto per climber. Avvia la sincronizzazione. Richiede lo scope logbook:read.
+- `workout.completed`: Un allenamento creato dalla tua app è finito o è stato chiuso dopo un’ora senza attività. Chiama GET /v1/workouts/{"{workoutId}"}. Richiede lo scope workouts:read.
+- `connection.revoked`: Una connessione di questo climber è stata revocata. Può essere più vecchia di una riconnessione, quindi controlla le tue credenziali attuali prima di cancellare qualcosa.
+- `webhook.verification` e `webhook.test`: Controlli della console, descritti sopra. Non riguardano nessun climber reale.
+
+Nuovi tipi di evento possono comparire su v1. Ignora un tipo che non conosci e rispondi con un 2xx.
+
+Dopo una disconnessione, connection.revoked è l’unico evento ancora inviato. Gli eventi arrivano fuori ordine e a volte due volte.
+
+Per connection.revoked, un evento in ritardo non deve cancellare una connessione più recente. Chiama GET /v1/me con l’access token che hai e rinnova una volta su un 401, tramite il tuo normale percorso di rinnovo per climber. Se funziona, la connessione è attuale e non c’è nulla da ripulire. Elimina i dati salvati del climber solo dopo che il rinnovo risponde invalid_grant o che un secondo 401 segue un rinnovo. Un errore di rete, un 429 o un 5xx non dimostrano nulla.
+
+## Leggi la richiesta [#request]
+
+Ogni consegna è un POST con un corpo JSON e tre header.
+
+<CodeSample id="webhookRequest" title={"Una consegna webhook"} />
+
+- `Boardsesh-Event`: Il tipo di evento.
+- `Boardsesh-Delivery-Id`: Un UUID per la consegna. I tentativi della stessa consegna inviano lo stesso valore.
+- `Boardsesh-Signature`: `t=<unix seconds>,v1=<hex>`. Durante una rotazione del segreto c’è una seconda voce `v1=`.
+
+Il corpo contiene id, type, occurredAt e user. workout.completed porta anche workoutId. L’id inizia con evt_ e resta lo stesso a ogni tentativo: è la tua chiave per scartare i duplicati. user è l’id restituito da GET /v1/me e resta lo stesso dopo le riconnessioni.
+
+## Controlla la firma [#signature]
+
+La firma è un HMAC-SHA256 esadecimale sul testo `<t>.<raw body>`, con il tuo segreto del webhook come chiave. Firma i byte grezzi che hai ricevuto, non una copia riserializzata. Confronta in tempo costante. Rifiuta un timestamp più vecchio di cinque minuti. Accetta la richiesta se una qualsiasi voce v1 corrisponde, così una rotazione non perde consegne.
+
+<CodeSample id="webhookVerify" title={"Un ricevitore che controlla la firma"} />
+
+Rispondi con un 401 a una richiesta che non supera il controllo. Boardsesh non ripete un 401, e la consegna fallita conta per la serie di errori descritta più sotto.
+
+## Rispondi subito, lavora dopo [#respond]
+
+Boardsesh aspetta {WEBHOOK_DEADLINE_SECONDS} secondi in tutto gli header della tua risposta: DNS, connessione e TLS compresi. Dopo, il tentativo conta come timeout. Un 2xx che richiede più di {WEBHOOK_SLOW_SECONDS} secondi viene consegnato, ma conta per una pausa (vedi sotto). Salva l’evento, rispondi 2xx e fai il lavoro dopo. Basta un 200 o un 204 con corpo vuoto.
+
+Un evento può arrivare due volte, per esempio quando la tua risposta si è persa nel ritorno, e gli eventi possono arrivare fuori ordine. Salva l’id di ogni evento prima di agire, salta quelli che hai già visto e lascia che la tua sincronizzazione legga lo stato attuale invece di fidarsi dell’ordine degli eventi.
+
+## Tentativi e duplicati [#retries]
+
+- `2xx`: Consegnato.
+- `410 Gone`: L’endpoint è spento. Non viene inviato più nulla finché non lo riattivi nella console.
+- `408`, `429`, qualsiasi `5xx`, un timeout o un errore di connessione: Ripetuto con attese esponenziali. Il primo tentativo successivo arriva dopo circa 2 minuti, poi l’attesa raddoppia, con jitter. Nove ripetizioni coprono circa 17-26 ore.
+- `429` o `503` con Retry-After: Il tentativo successivo aspetta almeno quel tempo, fino a un’ora, e aspetta anche ogni altra consegna al tuo URL.
+- Qualsiasi altro `4xx` o `3xx`: Boardsesh rinuncia subito a quella consegna.
+
+Una consegna ha al massimo {WEBHOOK_MAX_ATTEMPTS} tentativi. Un evento logbook.changed o workout.completed viene scartato {WEBHOOK_EVENT_MAX_AGE_HOURS} ore dopo che è avvenuto, sia che aspetti sia che venga ripetuto. connection.revoked non viene mai scartato per età. Tutto ciò a cui un evento puntava resta leggibile tramite l’API, quindi la tua prossima sincronizzazione o GET /v1/workouts lo recupera.
+
+Mentre più eventi logbook.changed per un climber aspettano di essere inviati, Boardsesh invia solo il più vecchio. La tua sincronizzazione legge comunque ogni modifica.
+
+## Quando un endpoint continua a fallire [#failing]
+
+Boardsesh spegne un webhook e ti scrive quando una serie di errori copre {WEBHOOK_SWITCH_OFF_HOURS} ore o più: il tempo dal primo tentativo fallito all’ultimo, senza nessun 2xx in mezzo. Un tentativo fallito è un timeout, un errore di connessione, un indirizzo rifiutato o qualsiasi stato diverso da 2xx. Qualsiasi 2xx, per quanto lento, chiude la serie. Un’ora cattiva seguita da giorni tranquilli non spegne mai un webhook.
+
+Le consegne di prova e di verifica, quelle scartate per età e i problemi di firma di Boardsesh non contano mai. Se Boardsesh non riesce ad aprire il tuo segreto di firma, non invia nulla senza firma. Riprova con la pianificazione sopra, poi segna la consegna come fallita con signing_unavailable.
+
+Un 410 spegne subito il webhook. Riattivarlo richiede una nuova verifica, e il suo 2xx inizia una serie pulita.
+
+## Cambia l’URL [#change]
+
+Verifichi di nuovo quando cambi l’URL e quando riattivi il webhook, anche dopo che Boardsesh l’ha spento. Salvare qualsiasi modifica annulla le consegne ancora in attesa di essere inviate o ripetute. Cambiare solo l’elenco degli eventi lascia il webhook attivo e non richiede una nuova verifica.
+
+## Limiti di consegna equi [#fair]
+
+Un endpoint lento non deve rallentare gli altri sviluppatori, quindi le consegne sono dosate. Questi limiti prima vengono misurati senza ritardare nulla, poi applicati. La [cronologia dell’API](/it/developers/changelog) avvisa prima che l’applicazione inizi. Nessuno dei due passaggi cambia la pianificazione dei tentativi.
+
+- Le consegne alla tua app partono una alla volta. Le app di uno sviluppatore ne inviano al massimo due insieme.
+- Ogni app ha un budget di 60 secondi di attesa per le tue risposte, che si ricarica di 30 secondi al minuto. Un endpoint che risponde in 200 ms non ci si avvicina mai.
+- Un timeout, un 408, 429 o 5xx, o un 2xx più lento di {WEBHOOK_SLOW_SECONDS} secondi aggiunge un punto di penalità. Un 2xx veloce ne toglie uno, e uno viene perdonato ogni 10 minuti senza un nuovo errore. A cinque punti le tue consegne si fermano per 1 minuto, poi Boardsesh ne invia una. Se fallisce, la pausa successiva è di 2 minuti, poi 4, raddoppiando fino a un’ora. Una consegna trattenuta mantiene i suoi tentativi.
+- Un’app ha al massimo {WEBHOOK_OPEN_DELIVERIES_PER_APP} consegne in corso o in attesa di ripetizione. Gli eventi più recenti aspettano su Boardsesh e partono man mano che il tuo endpoint recupera.
+
+## Continua a leggere [#related]
+
+<a href={OPENAPI_URL}>Scarica OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Scarica l’esempio di sincronizzazione</a>
+
+- [Crea allenamenti e leggi i risultati](/it/developers/workouts)
+- [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Gestisci errori e limiti dell’API](/it/developers/errors)
+- [Cronologia API Boardsesh](/it/developers/changelog)
+- [Panoramica sviluppatori](/it/developers)

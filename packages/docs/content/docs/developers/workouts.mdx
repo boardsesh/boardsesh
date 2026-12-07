@@ -1,0 +1,115 @@
+---
+title: "Create workouts and read results"
+description: "Send a planned session to a climber, open it in Boardsesh and read back what they did."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { FINISHED_WORKOUT_RETENTION_DAYS, WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} />
+
+[Read as Markdown](/developers/workouts.md)
+
+A workout is a planned board session your app hands to a climber. They open it in Boardsesh, climb it, and you read back what they did. You only ever see workouts your app created for the climber on the bearer token.
+
+Ask for `workouts:write` to create and cancel workouts and `workouts:read` to read them, plus `offline_access` for a refresh token. See [Connect a climber with OAuth](/en/developers/auth).
+
+## Create a workout [#create]
+
+POST /v1/workouts needs workouts:write and an `Idempotency-Key` header holding a UUID. Send a JSON body of at most 64 KB.
+
+<CodeSample id="workoutCreate" title={"Create a workout"} />
+
+- `externalRef`: Your id for this session, 1 to 200 characters. Required.
+- `title`: Shown on the workout card, up to 80 characters. Required.
+- `scheduledFor`: A date such as 2026-09-18, at most 90 days ahead. Display only: the climber can open the workout on any day before it expires.
+- `notes`: Coach's notes, up to 2,000 characters.
+- `preferredBoard`: A board type and angle as a hint. The climber can pick any board.
+- `blocks`: 1 to 12 blocks, run in order. The block types and their fields are in the [partner API reference](/en/api/partner).
+
+The answer is 201 with the workout's id, status, links and expiry. Each block says whether it runs natively in Boardsesh or as freeform instructions.
+
+A body that is not JSON, a missing or malformed Idempotency-Key and a wrong content type answer `400 invalid_request`. A body that parses but breaks a rule answers `422 invalid_block` with `field` naming the first problem.
+
+<CodeSample id="workoutInvalid" title={"A body that breaks a rule"} />
+
+## Open it in Boardsesh [#launch]
+
+The response carries two links. Put an Open in Boardsesh button on the planned session.
+
+- `appUrl` opens the Boardsesh app directly: com.boardsesh.app://w/{"{id}"}. Try it first when the app is installed. On iOS add com.boardsesh.app to LSApplicationQueriesSchemes and check canOpenURL first.
+- `launchUrl` is a web page at https://www.boardsesh.com/w/{"{id}"}. Open it in the browser when the app is not installed. It shows your app's name and links to the app stores. It does not show the workout's title, blocks or notes.
+
+The climber sees your app's name and the workout title at the top of the Record tab, picks a board and presses Start. If they are signed in as a different Boardsesh account than the one that connected your app, Boardsesh offers to switch accounts. GET then shows `openedByMismatch: true`, so you can ask them to reconnect.
+
+## Follow the lifecycle [#lifecycle]
+
+- `created`: You made it. Nobody has opened it.
+- `opened`: The climber opened it in the app.
+- `started`: They pressed Start. A session is running against it.
+- `completed`: They pressed End. Results are attached.
+- `auto_closed`: They stopped climbing and never pressed End. Boardsesh closed the session after an hour without activity. Results are attached and run up to the last tick.
+- `cancelled`: You cancelled it.
+- `expired`: Nobody started it before `expiresAt`.
+- `revoked`: The climber disconnected your app before it finished. Finished workouts keep their status.
+
+Treat a status you do not know as unfinished. New ones can appear on v1.
+
+`expiresAt` is the later of 7 days after creation and the end of the scheduled day: scheduledFor at 00:00 UTC plus two days. Opening the workout does not extend it. A started workout does not expire. An unstarted workout lives at most 92 days.
+
+To cancel, call DELETE /v1/workouts/{"{id}"} with workouts:write. It answers 204 while the workout is created or opened, and 409 once it has started.
+
+One app can hold {WORKOUTS_UNFINISHED_PER_CLIMBER} unfinished workouts (created, opened or started) for one climber. The next create answers `409 workout_limit`. Cancel or finish some, or wait for them to expire.
+
+## Retries and duplicates [#duplicates]
+
+`externalRef` is unique per climber and app. Create a second workout with one that exists and you get `409 conflict`, with the existing workout in `existing`. Read its status before you decide what to do. If the plan changed, cancel the old workout and create a new one with a new externalRef. Cancelling does not free the old reference.
+
+<CodeSample id="workoutConflict" title={"A reused externalRef"} />
+
+`Idempotency-Key` makes a retry safe after a lost response. Send the same key and the same body within 24 hours and you get the original response back, with no second workout and no count against your daily limits. The same key with another body answers `422 idempotency_mismatch`. A key is not replayed after the climber reconnects your app.
+
+## Read the results [#results]
+
+GET /v1/workouts/{"{id}"} needs workouts:read and returns the workout and its current status. GET /v1/workouts lists them, with optional externalRef, limit (1 to 100, default 50) and cursor. Page on hasMore, not on a short page.
+
+Results appear only when the status is `completed` or `auto_closed`. Boardsesh works them out when you ask, so read them again after the climber syncs a late offline tick. There are two ways to know when to read:
+
+- Subscribe to the workout.completed [webhook](/en/developers/webhooks). It carries the workoutId.
+- Poll. Check started workouts when the climber opens your app, and sweep any started workout older than a day.
+
+<CodeSample id="workoutResult" title={"A finished workout"} />
+
+Results hold only that workout's ticks, in time order, each with the block it was logged on (`blockIndex`, or null). Native 4x4 blocks also report round progress.
+
+Results hold at most {new Intl.NumberFormat('en-US').format(WORKOUT_RESULT_MAX_TICKS)} ticks. A finished workout past that comes with `resultsOmitted: "too_large"` instead of `results`, in GET and in the list. It never comes with a shortened list. Treat any resultsOmitted value you do not know the same way: finished, results unavailable.
+
+## Limits [#limits]
+
+- Your app can create {WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours.
+- Across all climbers, your app can create {new Intl.NumberFormat('en-US').format(WORKOUTS_PER_APP_PER_DAY)} in 24 hours, or {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} for each climber it may have connected at once, whichever is more.
+- Past a limit, POST answers `429 workout_daily_limit`. Retry-After says how many seconds until the oldest counted workout is a day old, and RateLimit-Limit names the limit. Boardsesh counts these limits now and announces in the [changelog](/en/developers/changelog) before it starts refusing.
+- A stored workout is at most {WORKOUT_SPEC_MAX_BYTES / 1024} KB of UTF-8 JSON. A larger one answers `422 invalid_block` with `field: "body"`. Titles and notes are stored without control characters and in Unicode NFC.
+- A request body over 64 KB answers 413.
+- {WORKOUTS_UNFINISHED_PER_CLIMBER} unfinished workouts per climber, as above.
+
+## What Boardsesh keeps [#retention]
+
+A workout that stopped without running (cancelled, expired, or revoked before it started) may lose its text {FINISHED_WORKOUT_RETENTION_DAYS} days after it stopped. That text is its notes and each block's label, instructions and externalRef. The id, status, title, schedule and workout externalRef stay. GET and the list still answer, and the externalRef stays taken.
+
+A workout that started is never changed, so its results stay readable.
+
+## Keep reading [#related]
+
+<a href={OPENAPI_URL}>Download OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Download the logbook-sync example</a>
+
+- [Get told when a climber's data changes](/en/developers/webhooks)
+- [Connect a climber with OAuth](/en/developers/auth)
+- [Handle API failures and limits](/en/developers/errors)
+- [Boardsesh partner API reference](/en/developers/reference)
+- [Developer overview](/en/developers)

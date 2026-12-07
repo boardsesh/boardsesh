@@ -1,4 +1,4 @@
 {
   "title": "Resumen para desarrolladores",
-  "pages": ["index", "auth", "sync", "errors", "reference", "changelog"]
+  "pages": ["index", "auth", "sync", "webhooks", "workouts", "errors", "reference", "changelog"]
 }

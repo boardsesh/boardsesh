@@ -1,0 +1,115 @@
+---
+title: "Crea entrenamientos y lee los resultados"
+description: "Envía una sesión planificada a un escalador, ábrela en Boardsesh y lee lo que hizo."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { FINISHED_WORKOUT_RETENTION_DAYS, WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"El registro es por invitación. Escribe a support@boardsesh.com para solicitar acceso."} />
+
+[Leer en Markdown](/developers/workouts.md)
+
+Un entrenamiento es una sesión planificada en el plafón que tu app entrega a un escalador. Lo abre en Boardsesh, lo escala y tú lees lo que hizo. Solo ves los entrenamientos que tu app creó para el escalador del bearer token.
+
+Pide `workouts:write` para crear y cancelar entrenamientos y `workouts:read` para leerlos, además de `offline_access` para obtener un refresh token. Consulta [Conecta a un escalador con OAuth](/es/developers/auth).
+
+## Crea un entrenamiento [#create]
+
+POST /v1/workouts requiere workouts:write y una cabecera `Idempotency-Key` con un UUID. Envía un cuerpo JSON de 64 KB como máximo.
+
+<CodeSample id="workoutCreate" title={"Crea un entrenamiento"} />
+
+- `externalRef`: Tu id para esta sesión, de 1 a 200 caracteres. Obligatorio.
+- `title`: Se muestra en la tarjeta del entrenamiento, hasta 80 caracteres. Obligatorio.
+- `scheduledFor`: Una fecha como 2026-09-18, hasta 90 días por delante. Solo se muestra: el escalador puede abrir el entrenamiento cualquier día antes de que caduque.
+- `notes`: Notas del entrenador, hasta 2.000 caracteres.
+- `preferredBoard`: Un tipo de plafón y un ángulo como sugerencia. El escalador puede elegir cualquier plafón.
+- `blocks`: De 1 a 12 bloques, que se ejecutan en orden. Los tipos de bloque y sus campos están en la [referencia de la API de socios](/es/api/partner).
+
+La respuesta es un 201 con el id del entrenamiento, su estado, sus enlaces y su caducidad. Cada bloque indica si se ejecuta de forma nativa en Boardsesh o como instrucciones libres.
+
+Un cuerpo que no es JSON, un Idempotency-Key ausente o mal formado y un tipo de contenido incorrecto responden `400 invalid_request`. Un cuerpo que se interpreta pero incumple una regla responde `422 invalid_block`, con `field` que nombra el primer problema.
+
+<CodeSample id="workoutInvalid" title={"Un cuerpo que incumple una regla"} />
+
+## Ábrelo en Boardsesh [#launch]
+
+La respuesta lleva dos enlaces. Pon un botón Abrir en Boardsesh en la sesión planificada.
+
+- `appUrl` abre la app de Boardsesh directamente: com.boardsesh.app://w/{"{id}"}. Pruébalo primero cuando la app esté instalada. En iOS añade com.boardsesh.app a LSApplicationQueriesSchemes y comprueba canOpenURL antes.
+- `launchUrl` es una página web en https://www.boardsesh.com/w/{"{id}"}. Ábrela en el navegador cuando la app no esté instalada. Muestra el nombre de tu app y enlaces a las tiendas de apps. No muestra el título, los bloques ni las notas del entrenamiento.
+
+El escalador ve el nombre de tu app y el título del entrenamiento arriba en la pestaña Registrar, elige un plafón y pulsa Empezar. Si inició sesión con una cuenta de Boardsesh distinta de la que conectó tu app, Boardsesh le ofrece cambiar de cuenta. Entonces GET muestra `openedByMismatch: true`, para que puedas pedirle que vuelva a conectar.
+
+## Sigue el ciclo de vida [#lifecycle]
+
+- `created`: Lo creaste tú. Nadie lo ha abierto.
+- `opened`: El escalador lo abrió en la app.
+- `started`: Pulsó Empezar. Hay una sesión en marcha sobre él.
+- `completed`: Pulsó Terminar. Los resultados están adjuntos.
+- `auto_closed`: Dejó de escalar y nunca pulsó Terminar. Boardsesh cerró la sesión tras una hora sin actividad. Los resultados están adjuntos y llegan hasta el último tick.
+- `cancelled`: Lo cancelaste tú.
+- `expired`: Nadie lo empezó antes de `expiresAt`.
+- `revoked`: El escalador desconectó tu app antes de que terminara. Los entrenamientos terminados conservan su estado.
+
+Trata un estado que no conozcas como no terminado. Pueden aparecer nuevos en v1.
+
+`expiresAt` es el más tardío entre 7 días después de la creación y el final del día programado: scheduledFor a las 00:00 UTC más dos días. Abrir el entrenamiento no lo amplía. Un entrenamiento iniciado no caduca. Uno sin iniciar vive 92 días como máximo.
+
+Para cancelar, llama a DELETE /v1/workouts/{"{id}"} con workouts:write. Responde 204 mientras el entrenamiento está created u opened, y 409 una vez iniciado.
+
+Una app puede tener {WORKOUTS_UNFINISHED_PER_CLIMBER} entrenamientos sin terminar (created, opened o started) para un mismo escalador. La siguiente creación responde `409 workout_limit`. Cancela o termina algunos, o espera a que caduquen.
+
+## Reintentos y duplicados [#duplicates]
+
+`externalRef` es único por escalador y app. Si creas un segundo entrenamiento con uno que ya existe, recibes `409 conflict`, con el entrenamiento existente en `existing`. Lee su estado antes de decidir qué hacer. Si el plan cambió, cancela el entrenamiento anterior y crea uno nuevo con otro externalRef. Cancelar no libera la referencia anterior.
+
+<CodeSample id="workoutConflict" title={"Un externalRef reutilizado"} />
+
+`Idempotency-Key` hace seguro un reintento tras una respuesta perdida. Envía la misma clave y el mismo cuerpo en 24 horas y recibes la respuesta original, sin un segundo entrenamiento y sin contar para tus límites diarios. La misma clave con otro cuerpo responde `422 idempotency_mismatch`. Una clave no se reproduce después de que el escalador reconecte tu app.
+
+## Lee los resultados [#results]
+
+GET /v1/workouts/{"{id}"} requiere workouts:read y devuelve el entrenamiento y su estado actual. GET /v1/workouts los lista, con externalRef, limit (de 1 a 100, 50 por defecto) y cursor opcionales. Pagina según hasMore, no según una página corta.
+
+Los resultados aparecen solo cuando el estado es `completed` o `auto_closed`. Boardsesh los calcula cuando los pides, así que léelos de nuevo después de que el escalador sincronice un tick sin conexión que llegó tarde. Hay dos formas de saber cuándo leer:
+
+- Suscríbete al [webhook](/es/developers/webhooks) workout.completed. Lleva el workoutId.
+- Sondea. Revisa los entrenamientos iniciados cuando el escalador abra tu app y repasa cualquier entrenamiento iniciado con más de un día.
+
+<CodeSample id="workoutResult" title={"Un entrenamiento terminado"} />
+
+Los resultados incluyen solo los ticks de ese entrenamiento, en orden cronológico, cada uno con el bloque en el que se registró (`blockIndex`, o null). Los bloques nativos 4x4 también informan del progreso por rondas.
+
+Los resultados contienen como máximo {new Intl.NumberFormat('es').format(WORKOUT_RESULT_MAX_TICKS)} ticks. Un entrenamiento terminado que supere ese número llega con `resultsOmitted: "too_large"` en lugar de `results`, tanto en GET como en la lista. Nunca llega con una lista recortada. Trata cualquier valor de resultsOmitted que no conozcas de la misma forma: terminado, resultados no disponibles.
+
+## Límites [#limits]
+
+- Tu app puede crear {WORKOUTS_PER_CLIMBER_PER_DAY} entrenamientos para un escalador en cualquier periodo de 24 horas.
+- Entre todos los escaladores, tu app puede crear {new Intl.NumberFormat('es').format(WORKOUTS_PER_APP_PER_DAY)} en 24 horas, o {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} por cada escalador que pueda tener conectado a la vez, lo que sea mayor.
+- Al superar un límite, POST responde `429 workout_daily_limit`. Retry-After indica cuántos segundos faltan para que el entrenamiento contado más antiguo cumpla un día, y RateLimit-Limit nombra el límite. Boardsesh cuenta estos límites ya y avisa en el [historial de cambios](/es/developers/changelog) antes de empezar a rechazar.
+- Un entrenamiento guardado ocupa como máximo {WORKOUT_SPEC_MAX_BYTES / 1024} KB de JSON en UTF-8. Uno mayor responde `422 invalid_block` con `field: "body"`. Los títulos y las notas se guardan sin caracteres de control y en Unicode NFC.
+- Un cuerpo de petición de más de 64 KB responde 413.
+- {WORKOUTS_UNFINISHED_PER_CLIMBER} entrenamientos sin terminar por escalador, como se indicó arriba.
+
+## Qué conserva Boardsesh [#retention]
+
+Un entrenamiento que se detuvo sin llegar a ejecutarse (cancelado, caducado o revocado antes de empezar) puede perder su texto {FINISHED_WORKOUT_RETENTION_DAYS} días después de detenerse. Ese texto son sus notas y la etiqueta, las instrucciones y el externalRef de cada bloque. El id, el estado, el título, la programación y el externalRef del entrenamiento se conservan. GET y la lista siguen respondiendo, y el externalRef sigue ocupado.
+
+Un entrenamiento que se inició nunca se modifica, así que sus resultados siguen legibles.
+
+## Sigue leyendo [#related]
+
+<a href={OPENAPI_URL}>Descargar OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Descargar el ejemplo de sincronización</a>
+
+- [Recibe avisos cuando cambian los datos de un escalador](/es/developers/webhooks)
+- [Conecta a un escalador con OAuth](/es/developers/auth)
+- [Gestiona errores y límites de la API](/es/developers/errors)
+- [Referencia de la API para aplicaciones](/es/developers/reference)
+- [Resumen para desarrolladores](/es/developers)

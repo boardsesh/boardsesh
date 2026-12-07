@@ -4,7 +4,7 @@ description: "Distingue cuándo renovar, reconstruir el diario, esperar o volver
 ---
 
 
-import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
 import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
@@ -15,7 +15,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## Comprueba primero el estado HTTP [#status]
 
-400 indica una petición o cursor incorrectos. Ante 401 invalid_token, renueva una vez; invalid_grant al renovar exige volver a conectar. 403 insufficient_scope requiere autorizar ese alcance. 404 oculta recursos de otras aplicaciones o escaladores. 409 indica conflicto, como externalRef repetido o cancelar un entrenamiento iniciado. 410 cursor_expired exige sincronización completa. 413 indica más de 64 KB; 422, validación o discrepancia de idempotencia.
+400 invalid_request o invalid_cursor indica una petición mal formada: un cuerpo que no es JSON, un tipo de contenido incorrecto, un Idempotency-Key ausente o mal formado, un valor de consulta erróneo o un cursor que Boardsesh no emitió. Ante 401 invalid_token, renueva una vez y repite; invalid_grant al renovar exige volver a conectar. Si una renovación termina en un fallo de red con resultado desconocido, no la envíes otra vez: vuelve a conectar. 403 insufficient_scope requiere autorizar ese permiso. 404 oculta recursos de otra aplicación o de otro escalador. 409 indica un conflicto: un externalRef repetido (conflict, con el entrenamiento existente en el cuerpo), {WORKOUTS_UNFINISHED_PER_CLIMBER} entrenamientos sin terminar para un escalador (workout_limit) o cancelar un entrenamiento iniciado. 410 cursor_expired exige una sincronización de reemplazo completa. 413 indica un cuerpo de más de 64 KB; 422 invalid_block indica un cuerpo de entrenamiento que se interpreta pero incumple una regla, con field que nombra el primer problema; incluye un entrenamiento guardado de más de {WORKOUT_SPEC_MAX_BYTES / 1024} KB. 422 idempotency_mismatch indica que el Idempotency-Key se usó con otro cuerpo.
 
 Reintenta 429 y 5xx respetando Retry-After y con esperas exponenciales limitadas. Un fallo de red no demuestra revocación. Tolera nuevos códigos y campos en v1. Los errores llevan error, message y requestId; la validación puede añadir field. OAuth usa error y error_description.
 

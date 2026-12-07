@@ -14,7 +14,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## Registra tu aplicación [#registration]
 
-Inicia sesión en /developers/apps y verifica tu correo de desarrollador. Usa una aplicación pública nativa para herramientas de terminal, móviles o escritorio; pública web para el navegador; confidencial cuando tu servidor intercambia el código. Guarda el secreto solo en ese servidor.
+Inicia sesión en /developers/apps y verifica tu correo de desarrollador. Registras y editas aplicaciones solo en la consola de desarrolladores. No hay API de registro y el registro dinámico de clientes está desactivado. Usa una aplicación pública nativa para herramientas de terminal, móviles o escritorio; pública web para el navegador; confidencial cuando tu servidor intercambia el código. Guarda el secreto solo en ese servidor.
 
 Registra la URI de retorno exacta. Las aplicaciones nativas admiten http://127.0.0.1:8765/oauth/boardsesh y http://[::1]:8765/oauth/boardsesh; el puerto de bucle local no se compara. Se permiten https y esquemas privados con un punto y sin host (com.example.app:/oauth/boardsesh, con una sola barra). Se rechazan localhost, comodines, fragmentos y los dominios y esquemas de Boardsesh. Máximo: {new Intl.NumberFormat('es').format(APPS_PER_DEVELOPER)} aplicaciones por cuenta y {new Intl.NumberFormat('es').format(REDIRECT_URIS_PER_APP)} retornos por aplicación. Límites iniciales: {new Intl.NumberFormat('es').format(EARLY_ACCESS_LIVE_CLIMBERS)} escaladores conectados y {new Intl.NumberFormat('es').format(EARLY_ACCESS_NEW_PER_DAY)} conexiones nuevas en 24 horas. Para ampliarlos, escribe a support@boardsesh.com.
 
@@ -22,19 +22,39 @@ Registra la URI de retorno exacta. Las aplicaciones nativas admiten http://127.0
 
 Descubre los endpoints en https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. El emisor es https://api.boardsesh.com/api/auth y el recurso es exactamente https://api.boardsesh.com/v1. Incluye resource al autorizar, intercambiar y renovar.
 
-Genera un verificador PKCE aleatorio, su desafío S256 y al menos 128 bits aleatorios para state. Solicita logbook:read y offline_access; añade profile:read solo para el nombre y avatar. Abre la autorización en el navegador del sistema. Comprueba state e iss antes del intercambio. Los códigos duran {new Intl.NumberFormat('es').format(CODE_SECONDS)} segundos y se usan una vez. Si no conoces el resultado del intercambio, reinicia la autorización.
+Genera un verificador PKCE aleatorio, su desafío S256 y al menos 128 bits aleatorios para state. Solicita logbook:read y offline_access; añade profile:read solo para el nombre y avatar. Abre la autorización en el navegador del sistema. Al volver, verifica state y comprueba que iss sea exactamente https://api.boardsesh.com/api/auth antes de intercambiar el código. Los códigos duran {new Intl.NumberFormat('es').format(CODE_SECONDS)} segundos y se usan una vez. Si no conoces el resultado del intercambio, reinicia la autorización.
 
 <CodeSample id="authAuthorize" title={"Autoriza en el navegador del sistema"} />
+
+El parámetro scope es una lista separada por espacios. Pide más permisos solo cuando los necesites. Estas dos líneas muestran los permisos adicionales para sincronizar sesiones y para entrenamientos:
+
+<CodeSample id="scopes" title={"Solicita los permisos de sesiones y entrenamientos"} />
 
 ## Guarda cada token rotado antes de usarlo [#credentials]
 
 Los tokens de acceso duran {ACCESS_TOKEN_SECONDS / 3600} hora; los de renovación, {new Intl.NumberFormat('es').format(REFRESH_TOKEN_DAYS)} días. Cada renovación sustituye el token anterior. Serializa las renovaciones por escalador y guarda el nuevo par de forma duradera antes de usarlo. Reutilizar un token consumido invalida su familia. Si falla la red y no conoces el resultado de la renovación, vuelve a conectar; no repitas ese token.
 
+Para renovar, envía al endpoint de tokens grant_type=refresh_token, el refresh_token, tu client_id y resource:
+
+<CodeSample id="refresh" title={"Solicitud de renovación"} />
+
+Una app confidencial también se autentica con el método que registró. Nunca cambies de método entre peticiones. El mismo método vale para revocar:
+
+<CodeSample id="clientAuth" title={"Autenticación del cliente"} />
+
+Una app pública no registra ninguno y envía solo client_id.
+
 Ante un 401, renueva una vez y repite la petición. invalid_grant requiere volver a conectar y dejar de usar esa credencial. Conserva el método registrado: none, client_secret_post o client_secret_basic. CORS admite los orígenes https de retorno registrados. No guardes credenciales en las preferencias del navegador.
 
 ## Desconecta la conexión completa [#disconnect]
 
-DELETE /v1/connection no necesita otro alcance. Un 204 confirma la desconexión: elimina las credenciales y la copia del escalador, salvo que te haya pedido conservarla. Un 401 no confirma un DELETE anterior. Renueva una vez y repite; si las credenciales ya no sirven, pide que compruebe Aplicaciones conectadas en Boardsesh. Revocar un token OAuth no desconecta todas las familias. Cambiar la contraseña o eliminar la cuenta también desconecta aplicaciones.
+DELETE /v1/connection no necesita otro alcance. Un 204 confirma la desconexión: elimina las credenciales y la copia del escalador, salvo que te haya pedido conservarla. Un 401 no confirma un DELETE anterior. Renueva una vez y repite; si las credenciales ya no sirven, pide que compruebe Aplicaciones conectadas en Boardsesh. Revocar un token con el endpoint de revocación de OAuth no desconecta todas las familias de credenciales.
+
+Usa el endpoint de revocación para descartar una credencial que ya no necesitas, por ejemplo cuando tu propio cierre de sesión debe eliminar un token. Haz POST a https://api.boardsesh.com/api/auth/oauth2/revoke con token y client_id, además de la autenticación de tu cliente. Revocar un access token termina solo ese token. Revocar un refresh token termina ese token y los access tokens que emitió, no otras familias de tokens. Un token desconocido o ya inválido sigue respondiendo 200. Usa DELETE /v1/connection cuando el escalador elija Desconectar en tu app: termina todas las credenciales de ese escalador y pasa sus entrenamientos sin terminar a revoked.
+
+<CodeSample id="revoke" title={"Revoca un token"} />
+
+Cambiar la contraseña o eliminar la cuenta también desconecta aplicaciones.
 
 ## Sigue leyendo [#related]
 

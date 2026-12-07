@@ -17,7 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Descargar el logbook entero una vez y después pedir solo lo que cambió. Un cambio suele aparecer en menos de un segundo.
 - Leer su nombre visible y su avatar, si pides ese permiso.
 - El escalador puede desconectar tu app en cualquier momento en Ajustes, Apps conectadas. Tu siguiente llamada falla y borras lo que guardaste.
-- Crear entrenamientos para el escalador y leer los resultados de los que creó tu app. Los webhooks opcionales te avisan cuándo sincronizar o cuándo alguien desconecta. La [referencia de la API de socios](/es/developers/reference) lista las rutas.
+- Crear entrenamientos para el escalador y leer los resultados de los que creó tu app. La [guía de entrenamientos](/es/developers/workouts) explica cómo.
+- Los webhooks opcionales te avisan cuándo sincronizar o cuándo un escalador desconecta. La [guía de webhooks](/es/developers/webhooks) cubre la configuración y las firmas. La [referencia de la API de socios](/es/developers/reference) lista solo las rutas REST: Boardsesh envía los webhooks a tu servidor, así que no aparecen en el documento OpenAPI.
 - La sincronización completa de sesiones y entrenamientos requiere sessions:read. No incluye vídeos de beta ni el control del plafón.
 
 ## Cómo funciona [#steps]
@@ -88,7 +89,7 @@ Después lee el logbook. La primera vez omite cursor y sigue el cursor de cada r
 
 Los errores son JSON con error, message y requestId. Decide primero por el estado HTTP; pueden aparecer códigos nuevos.
 
-- `401 invalid_token`: El access token caducó o fue revocado. Renueva una vez y reintenta. Si la renovación falla, pide al escalador que reconecte.
+- `401 invalid_token`: El access token caducó o fue revocado. Renueva una vez y reintenta. Si la renovación falla, pide al escalador que reconecte. Si una renovación termina en un fallo de red y no sabes si llegó, no la envíes otra vez: la primera pudo gastar tu refresh token, así que pide al escalador que reconecte.
 - `403 insufficient_scope`: El token no incluye el permiso que necesita esta llamada.
 - `410 cursor_expired`: El cursor es demasiado antiguo o ya no es válido. Empieza una descarga completa sin cursor.
 - `429 rate_limited`: Superaste un límite. Espera los segundos que indica Retry-After.
@@ -106,6 +107,8 @@ La descripción OpenAPI 3.1 de cada ruta:
 
 - [Conecta a un escalador con OAuth](/es/developers/auth)
 - [Mantén sincronizado el diario completo](/es/developers/sync)
+- [Recibe avisos cuando cambian los datos de un escalador](/es/developers/webhooks)
+- [Crea entrenamientos y lee los resultados](/es/developers/workouts)
 - [Gestiona errores y límites de la API](/es/developers/errors)
 - [Referencia de la API para aplicaciones](/es/developers/reference)
 - [Historial de la API de Boardsesh](/es/developers/changelog)
