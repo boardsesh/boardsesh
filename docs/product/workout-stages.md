@@ -1,5 +1,7 @@
 # Workout stages
 
+> Published for climbers as [help/workouts](https://docs.boardsesh.com/en/help/workouts) (`packages/docs/content/docs/help/workouts*.mdx`, six locales). Update that page when the workout flow changes.
+
 How the mobile app knows that a queued climb is part of a workout, and which part:
 "Warm-up · 2 of 5" in the player's top bar, and the "Your workout" card on the session screen.
 Issue [#5379](https://github.com/boardsesh/boardsesh/issues/5379), part of epic
@@ -806,8 +808,10 @@ stage's grade (`defaultMidSessionBlock`).
   each row once, under the row's own queue item, a 4x4's sets included. The queue's
   500-climb cap applies, and a climb it cuts gets no stage. "Add to session" queues a 4x4
   block the same way.
-- **Arming.** Start and "Add to session" turn the rest timer on for a timed block (see
-  "Pacing").
+- **Arming.** Start only queues. The climber's **Start workout** tap, on the timer pill or the
+  Your workout card (`useStartWorkout`), arms the rest timer for a timed block. "Add to session"
+  arms only the added block, and never while the workout still waits for Start workout (see
+  "Pacing" › Arming).
 - **Analytics.** `SessionQueueGenerated.savedCount` counts the climbs queued, one per 4x4
   set. `failedCount` counts the planned slots with no climb, and is never negative.
 

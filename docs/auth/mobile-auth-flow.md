@@ -1,5 +1,7 @@
 # Mobile Auth Flow
 
+> Published for climbers as [help/account](https://docs.boardsesh.com/en/help/account) (`packages/docs/content/docs/help/account*.mdx`, six locales). Update that page when sign-in, password reset or account switching changes.
+
 This guide describes the current authentication system. The accepted replacement
 and its compatibility requirements are in [Better Auth migration](better-auth-migration.md);
 that migration is planned, not yet deployed.

@@ -128,7 +128,10 @@ describe('docs sidebar tabs', () => {
       'help/finding-climbs',
       'help/logbook',
       'help/sessions',
+      'help/workouts',
       'help/spray-walls',
+      'help/account',
+      'help/privacy',
       'faq',
     ]);
   });

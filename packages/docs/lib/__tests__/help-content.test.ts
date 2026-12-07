@@ -11,6 +11,9 @@ const PAGE_SLUGS = [
   'help/logbook',
   'help/sessions',
   'help/spray-walls',
+  'help/workouts',
+  'help/account',
+  'help/privacy',
   'faq',
 ] as const;
 
@@ -150,9 +153,12 @@ describe('help glossary', () => {
     de: /Spraywand|Spraywände|Spraywänden|Spray[ -]+Walls?\b|\b(?:Sendungen|gesendet)\b/i,
     it: /\binviare\s+(?:un|il)\s+blocco\b|\b(?:muro|parete)\s+(?:di\s+)?spray\b/i,
   };
+  // A <UiLabel> quotes an app button verbatim from the catalog (French "Envoyer" on an email form is
+  // not a send), so the glossary governs everything around it, not the label itself.
+  const ownProse = (markdown: string) => prose(markdown.replace(/<UiLabel>[^<]*<\/UiLabel>/g, ''));
   it.each(Object.entries(bannedTerms))('%s prose follows the climbing glossary', (language, banned) => {
     for (const slug of PAGE_SLUGS) {
-      expect(prose(content(slug, language)), `${language}/${slug}`).not.toMatch(banned);
+      expect(ownProse(content(slug, language)), `${language}/${slug}`).not.toMatch(banned);
     }
   });
 });
