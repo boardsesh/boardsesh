@@ -232,7 +232,7 @@ private func postAppContextDestroysOnce() {
 }
 `;
 
-  function checkSource(installedSource: string, version = '58.2.0') {
+  function checkSource(installedSource: string, version = '58.2.1') {
     return checkPatchesApplied(
       [coreRule],
       makeEnv({
@@ -280,7 +280,7 @@ describe('the shipped Expo async-function Swift compiler guard', () => {
       [coreRule],
       makeEnv({
         patchedDependencies: { [coreRule.patchedKey]: `patches/${coreRule.patchedKey}.patch` },
-        versions: { 'expo-modules-core': '58.2.0' },
+        versions: { 'expo-modules-core': '58.2.1' },
         files: { [`expo-modules-core::${coreRule.file}`]: installedSource },
       }),
     );
@@ -1786,7 +1786,7 @@ describe('checkExpoUiAndroidPatchesBuildFromSource', () => {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/LazyRowView.kt',
     sentinels: [],
-    patchedKey: '@expo/ui@58.0.30',
+    patchedKey: '@expo/ui@58.1.0',
   };
   const published: AndroidModuleConfig = { android: { publication: { repository: 'local-maven-repo' } } };
 

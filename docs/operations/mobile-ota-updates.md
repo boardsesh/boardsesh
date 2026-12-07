@@ -257,11 +257,19 @@ install, since the device couldn't verify the manifest came from us.
 
 ## Expo SDK 58 native upgrade
 
-The 2.8.1 release train uses Expo 58.1.0, React Native 0.88.1 and React 19.3.0.
-The December refresh follows Expo 58.1.0's bundled version map and keeps every
-Expo dependency exact-pinned. Modules Core advances to 58.2.0, Router to
-58.0.33, UI to 58.0.30, Observe to 58.1.0, and fingerprint to 0.22.0. The root
-Expo CLI stays aligned at 58.1.22. SQLite remains on 58.0.18.
+The 2.8.1 release train uses Expo 58.1.1, React Native 0.88.1 and React 19.3.0.
+The December refresh follows Expo 58.1.1's bundled version map and keeps every
+Expo dependency exact-pinned. Modules Core advances to 58.2.1, Router to
+58.0.34, UI to 58.1.0, Observe to 58.1.0, and fingerprint to 0.22.0. The root
+Expo CLI stays aligned at 58.1.23. SQLite remains on 58.0.18.
+
+The SDK 58 patch refresh also pins File System to 58.0.16, Location to 58.0.24
+and Notifications to 58.1.11. UI and Modules Core retain the local source patches
+and source-build requirements. Expo 58.1.1 updates Metro to 0.88.1, so validate
+both native exports and the isolated browser export against the custom resolver.
+Notifications now reports `Notification.date` in milliseconds on iOS, matching
+Android; the app routes notifications by identifier and payload and does not
+convert that timestamp. Check notification taps on both cold and warm launches.
 
 The existing Expo exclusions allow Reanimated 4.8.0 with Worklets 0.14.0,
 and Sentry 8.37.0. Reanimated's published compatibility map supports
@@ -282,7 +290,7 @@ native binaries before receiving bundles for these fingerprints. On fresh native
 builds, check sheet rotation and tab safe areas, Android layout animations,
 SQLite close/reopen, cold/warm app launch, and crash symbolication.
 
-Refresh references: [Expo 58.1.0 bundled versions](https://unpkg.com/expo@58.1.0/bundledNativeModules.json),
+Refresh references: [Expo 58.1.1 bundled versions](https://unpkg.com/expo@58.1.1/bundledNativeModules.json),
 [Reanimated 4.8.0](https://github.com/software-mansion/react-native-reanimated/releases/tag/4.8.0),
 [Worklets 0.14.0](https://github.com/software-mansion/react-native-reanimated/releases/tag/worklets-0.14.0),
 and [fingerprint 0.22.0 changelog](https://github.com/expo/expo/blob/sdk-58/packages/@expo/fingerprint/CHANGELOG.md).
@@ -508,7 +516,7 @@ crash-reported unhandled rejection.
 
 Rule: any imperative native call that could be OTA-ahead of the native binary must be guarded (a
 `.catch` / capability probe / `requireOptionalNativeModule` null-check) so it degrades to a no-op
-instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.0.30.patch`.
+instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.1.0.patch`.
 
 ### Invariant: an OTA can't claim a manifest flag the binary lacks
 
