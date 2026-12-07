@@ -22,7 +22,72 @@ cd fastlane && bundle exec fastlane ios next_build_number
 cd fastlane && bundle exec fastlane android next_version_code
 ```
 
-## Pending release — 2.8.2
+## Pending release — 2.8.3
+
+The next patch is **2.8.3**. `packages/mobile/app.config.ts` supplies the marketing
+version for both stores; each selected binary must report 2.8.3. The stores
+accepted 2.8.2, recorded by `release/ios-v2.8.2-1f21bcc3e573` (source
+`9017dfe212da2a72eb56fb7b134179b5bf11aff7`) and
+`release/android-v2.8.2-0d9a6e9eee6c` (source
+`50ff078224364f26893fa7a71a7ede26e80550ac`).
+
+The patch copy was checked against `main` at
+`aa3869be647586642f8588d8a4deac2c128a16ab` on 7 December 2026. Its headline is
+playlist discovery, epic [#8387](https://github.com/boardsesh/boardsesh/issues/8387):
+
+| Climber-visible change | Platforms | Merged evidence |
+| --- | --- | --- |
+| Discover shows playlists for your board, widens to all boards, and puts your playlists and a Boardsesh pick up top | iOS, Android | [#8392](https://github.com/boardsesh/boardsesh/pull/8392), [#8393](https://github.com/boardsesh/boardsesh/pull/8393), [#8395](https://github.com/boardsesh/boardsesh/pull/8395), [#8403](https://github.com/boardsesh/boardsesh/pull/8403) |
+| Search playlists and climbers on every board | iOS, Android | [#8398](https://github.com/boardsesh/boardsesh/pull/8398), [#8401](https://github.com/boardsesh/boardsesh/pull/8401), [#8402](https://github.com/boardsesh/boardsesh/pull/8402) |
+| Save other climbers' playlists and see who made them | iOS, Android | [#8391](https://github.com/boardsesh/boardsesh/pull/8391), [#8394](https://github.com/boardsesh/boardsesh/pull/8394) |
+| Share any playlist with a message that says what's in it; new playlists start public | iOS, Android | [#8397](https://github.com/boardsesh/boardsesh/pull/8397), [#8390](https://github.com/boardsesh/boardsesh/pull/8390) |
+| Boardsesh-made playlists for MoonBoard and more boards | iOS, Android | [#8396](https://github.com/boardsesh/boardsesh/pull/8396) |
+| Shared playlist links open in the app | Android | [#8389](https://github.com/boardsesh/boardsesh/pull/8389) |
+
+Apple notes are in all seven `metadata/<locale>/release_notes.txt` files. Play
+notes are in all six `metadata/android/<locale>/changelogs/default.txt` files;
+only they mention playlist links opening in the app. The Spraywall LED strip
+editor ([#7780](https://github.com/boardsesh/boardsesh/pull/7780)) and the iOS
+WLED hotspot fix ([#8329](https://github.com/boardsesh/boardsesh/pull/8329)) ship
+in 2.8.3 but stay out of the notes, which keep to five playlist bullets.
+
+**Check which binary carries the playlist work.** iOS 2.8.3 build 3 and Android
+versionCode 2002019 were uploaded from `9810081e9e81bb4a803e1e4c3e022b3f8ab75162`.
+That source has #8389, #8390, #8391, #8393, #8396 and #8404, but not #8394,
+#8395, #8397, #8398, #8401, #8402 or #8403. Those JavaScript changes reach a
+2.8.3 binary by OTA after launch. For an embedded bundle that matches every
+note, dispatch the native workflows from `main` with `force_native=true` and
+`source_sha` blank after these notes merge. Android reads each locale's
+changelog when uploading the AAB; `android metadata` does not update a release's
+What's New.
+
+1. Merge these notes, then confirm successful 2.8.3 uploads, exact build tags and
+   source SHAs.
+2. Refresh Apple screenshots with `mobile-screenshots-ios.yml` on `main`, using
+   `flow=app-store`, `gate=full`, `devices=common`, `fixtures=replay` and
+   `upload=true`. Inspect the upload result and contact sheets. The default
+   locale set excludes Chinese; use a separate `locales=zh-CN` upload when
+   refreshing that language.
+3. Upload Apple notes only to the editable 2.8.3 version with the guarded lane
+   below. Read its result: no editable version means the lane skips.
+4. Audit the exact builds, localized notes and screenshots before public review.
+   Follow the [store release runbook](../docs/operations/mobile-store-release.md)
+   for Android production and the release owner's final App Store Connect click.
+
+```bash
+vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+cd fastlane
+bundle exec fastlane ios metadata expected_version:2.8.3
+```
+
+Apple permits 4,000 characters per release note; Play permits 500. Merging notes,
+uploading screenshots and preparing drafts do not prove the app is submitted.
+Record actual build identities and store readiness separately from this copy.
+
+## Archived release preparation — 2.8.2
+
+The following records the 2.8.2 preparation. Its version-specific build and upload
+instructions are historical; use the 2.8.3 section above for the current patch.
 
 The next patch is **2.8.2**. `packages/mobile/app.config.ts` supplies the marketing
 version for both stores; each selected binary must report 2.8.2. Apple already
@@ -82,7 +147,7 @@ Record actual build identities and store readiness separately from this copy.
 ## Archived release preparation — 2.8.0
 
 The following records the 2.8.0 preparation. Its version-specific build and upload
-instructions are historical; use the 2.8.2 section above for the current patch.
+instructions are historical; use the 2.8.3 section above for the current patch.
 
 The next feature release is **2.8.0**, replacing the unreleased 2.7.1 target.
 `packages/mobile/app.config.ts` is the marketing-version source for both stores;
