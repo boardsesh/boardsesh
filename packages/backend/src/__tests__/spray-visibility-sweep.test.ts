@@ -586,6 +586,10 @@ function scannableSentinels(argumentValues: Record<string, unknown>): Sentinel[]
  * improvement, not a rule change.
  */
 const NOT_APPLICABLE: Record<string, string> = {
+  // --- public-by-design readers ----------------------------------------------
+  'Query.integrationSessionPreview':
+    'the Strava card and its activity text are posted publicly, so they name only climbs a signed-out reader could open; a private-wall climb is counted, never named, even to its owner (publicHardestClimb, selectNotableAscent)',
+
   // --- readers scoped to another board type entirely ---------------------------
   'Query.boardShareLink':
     'home boards only: a spray wall has no share link (it keeps its own ?wall= link), so the owner gets null too, and a non-owner is refused before the board type is read',
@@ -1441,11 +1445,13 @@ describe('the spray-wall visibility sweep', () => {
         errorMessages: [],
         data: {
           integrationSessionPreview: {
-            description: expect.stringContaining(CLIMB_NAME),
+            // Counted, but never named: the activity text is public.
+            description: expect.stringContaining('1 send'),
             imageDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
           },
         },
       });
+      expect(findSentinels(preview.owner.data, sentinels)).toEqual([]);
       expect(preview.stranger.data).toBeNull();
       expect(preview.stranger.errorMessages).toContain('Session not found or access denied');
       expect(preview.anonymous.data).toBeNull();
