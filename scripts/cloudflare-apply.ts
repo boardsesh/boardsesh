@@ -20,9 +20,9 @@
  *     than a record-type change.
  *   - Redirect: one rule in the http_request_dynamic_redirect phase sending the
  *     apex to www with a 301, preserving path and query.
- *   - Cache: one rule in the http_request_cache_settings phase that makes
- *     ws.boardsesh.com/og/* eligible for cache and respects the origin TTL. Any OTHER
- *     rule already in that phase is preserved verbatim.
+ *   - Cache: declares the rules in the http_request_cache_settings phase,
+ *     including share cards and partner images that honor origin cache headers.
+ *     Dashboard rules are preserved and count toward the live plan's quota.
  *   - SSL: asserts the zone SSL/TLS mode is `strict` (Full (strict)). If the zone-wide
  *     mode is weaker it is REPORTED, never silently changed — the setting affects every
  *     hostname on the zone. Pass --allow-zone-ssl to opt into setting it.
@@ -88,7 +88,7 @@ const CF_API_BASE = 'https://api.cloudflare.com/client/v4';
 const TOKEN_SCOPES = [
   'Zone.Zone Read             — resolve the zone id by name + read zone list and the zone plan',
   'Zone.DNS Edit              — manage DNS records + read zone CNAME-flattening settings',
-  'Zone.Cache Rules Edit      — create/update the /og/ cache rule',
+  'Zone.Cache Rules Edit      — create/update the managed cache rules',
   'Zone.Zone WAF Edit         — create/update crawler rules and the climb-view and partner API rate-limit rules\n                               (http_request_firewall_custom and http_ratelimit phases)',
   'Zone.Single Redirect Edit  — create/update the apex → www redirect (http_request_dynamic_redirect phase)',
   'Zone.Transform Rules Edit  — create/update the Observe country request-header rule and assets CORS\n                               response-header rule (request/response transform phases)',

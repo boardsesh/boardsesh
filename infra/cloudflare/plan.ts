@@ -7,10 +7,13 @@
 // lives in scripts/cloudflare-apply.ts.
 
 import {
+  CACHE_RULE_DESCRIPTION,
   CACHE_RULE_PHASE,
   COMPRESSION_RULE_PHASE,
   CONFIGURATION_RULE_PHASE,
   DYNAMIC_REDIRECT_RULE_PHASE,
+  LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
+  OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
   RATE_LIMIT_RULE_PHASE,
   REQUEST_HEADER_RULE_PHASE,
   RESPONSE_HEADER_RULE_PHASE,
@@ -370,6 +373,7 @@ export function checkZonePlan(
 export function ruleQuotaProblems(desired: CloudflareDesiredState, live: LiveState, plan: ZonePlan): string[] {
   const quota = ZONE_PLAN_RULE_QUOTAS[plan];
   const cappedPhases = [
+    { resource: 'cache-rule', rules: desired.cacheRules, limit: quota.cacheRules, label: 'cache rules' },
     { resource: 'waf-rule', rules: desired.wafRules, limit: quota.customRules, label: 'WAF custom rules' },
     {
       resource: 'rate-limit-rule',
@@ -387,7 +391,9 @@ export function ruleQuotaProblems(desired: CloudflareDesiredState, live: LiveSta
     problems.push(
       `${phase} would hold ${merged.length} ${label} (${merged.length - rules.length} not managed here, ` +
         `${rules.length} declared), but the ${plan} plan allows ${limit}. Nothing was written. Remove a rule ` +
-        'in the dashboard, fold one into another, or gate one in MINIMUM_PLAN_BY_RULE.',
+        (resource === 'cache-rule'
+          ? 'in the dashboard or fold compatible cache rules together.'
+          : 'in the dashboard, fold one into another, or gate one in MINIMUM_PLAN_BY_RULE.'),
     );
   }
   return problems;
@@ -479,8 +485,10 @@ function sameRule(liveRule: RulesetRule | undefined, nextRule: RulesetRule): boo
 export interface CacheRuleUpsertResult {
   /** The rules array to PUT back. Foreign rules keep their order and every field verbatim. */
   rules: RulesetRule[];
-  /** Whether our rule was created or updated (false = already in the desired state). */
+  /** Whether the phase needs a write. */
   changed: boolean;
+  /** Owned rules replaced in the same phase write. */
+  retired: RulesetRule[];
 }
 
 /**
@@ -511,9 +519,21 @@ export function upsertCacheRule(
   const desired = Array.isArray(desiredRules) ? desiredRules : [desiredRules];
   const managedDescriptions = new Set(desired.map((rule) => rule.description));
   const isManaged = (rule: RulesetRule) => rule.description !== undefined && managedDescriptions.has(rule.description);
+  const foldsPartnerImages =
+    !managedDescriptions.has(LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION) &&
+    desired.some(
+      (rule) =>
+        rule.action === 'set_cache_settings' &&
+        rule.description === CACHE_RULE_DESCRIPTION &&
+        rule.expression === OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
+    );
+  const retired = foldsPartnerImages
+    ? existingRules.filter((rule) => rule.description === LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION)
+    : [];
+  const retainedRules = retired.length > 0 ? existingRules.filter((rule) => !retired.includes(rule)) : existingRules;
 
   const idByDescription = new Map<string, string>();
-  for (const rule of existingRules) {
+  for (const rule of retainedRules) {
     if (isManaged(rule) && rule.id) idByDescription.set(rule.description as string, rule.id);
   }
 
@@ -522,18 +542,18 @@ export function upsertCacheRule(
     return existingId ? { id: existingId, ...rule } : { ...rule };
   });
 
-  const foreignRules = existingRules.filter((rule) => !isManaged(rule));
-  const firstManagedIndex = existingRules.findIndex(isManaged);
+  const foreignRules = retainedRules.filter((rule) => !isManaged(rule));
+  const firstManagedIndex = retainedRules.findIndex(isManaged);
   const insertAt =
     firstManagedIndex === -1
       ? foreignRules.length
-      : existingRules.slice(0, firstManagedIndex).filter((rule) => !isManaged(rule)).length;
+      : retainedRules.slice(0, firstManagedIndex).filter((rule) => !isManaged(rule)).length;
 
   const rules = [...foreignRules.slice(0, insertAt), ...managedBlock, ...foreignRules.slice(insertAt)];
   const changed =
     rules.length !== existingRules.length || rules.some((rule, index) => !sameRule(existingRules[index], rule));
 
-  return { rules: changed ? rules : existingRules, changed };
+  return { rules: changed ? rules : existingRules, changed, retired };
 }
 
 /** Render Cloudflare's special automatic-TTL value without mislabelling future explicit TTLs. */
@@ -614,12 +634,12 @@ export function diffManagedRules(
   desiredRules: readonly ManagedRuleDesired[],
   resource: ManagedRuleResource,
 ): PlannedChange[] {
-  const { changed } = upsertCacheRule(existingRules, [...desiredRules]);
+  const { changed, retired } = upsertCacheRule(existingRules, [...desiredRules]);
   if (!changed) return [];
 
   const managedDescriptions = new Set(desiredRules.map((rule) => rule.description));
   const foreignCount = existingRules.filter(
-    (rule) => rule.description === undefined || !managedDescriptions.has(rule.description),
+    (rule) => !retired.includes(rule) && (rule.description === undefined || !managedDescriptions.has(rule.description)),
   ).length;
   const { label } = resolveRulePhase(resource);
 
@@ -633,6 +653,13 @@ export function diffManagedRules(
         ? `${label} "${desiredRule.description}" differs from desired — will update`
         : `${label} "${desiredRule.description}" missing — will create`,
       detail: `${desiredRule.action}: ${desiredRule.expression}`,
+    });
+  }
+  for (const retiredRule of retired) {
+    changes.push({
+      resource,
+      summary: `${label} "${retiredRule.description}" replaced by "${CACHE_RULE_DESCRIPTION}" — will remove standalone rule`,
+      detail: `${retiredRule.action}: ${retiredRule.expression}`,
     });
   }
 

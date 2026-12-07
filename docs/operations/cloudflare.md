@@ -512,8 +512,8 @@ curl -si https://api.boardsesh.com/graphql | head -1     # expect 404
 
 ### Partner climb image cache rule
 
-`boardsesh:partner-images-edge-cache` (`http_request_cache_settings`) makes `api.boardsesh.com/v1/images/*` cache
-eligible. Those are the climb image URLs `GET /v1/logbook/images` mints
+The `boardsesh:og-edge-cache` rule (`http_request_cache_settings`) matches share cards on `ws.boardsesh.com`
+and `api.boardsesh.com/v1/images/*`. The latter are the climb image URLs `GET /v1/logbook/images` mints
 ([partner-api.md, "Climb images"](../integrations/partner-api.md#climb-images)). They carry no bearer token, and the
 same image for the same app on the same day is the same URL. The rule has `edge_ttl: bypass_by_default` and
 `browser_ttl: respect_origin`, so the origin decides:
@@ -527,8 +527,10 @@ A withdrawn climb or a suspended app therefore stops being served from the edge 
 purge `https://api.boardsesh.com/v1/images/` by prefix in the dashboard. Nothing else on the API host is cache
 eligible; `scripts/cloudflare-apply.test.ts` checks that no other managed rule names the host.
 
-This is the zone's tenth cache rule, the last one the Free plan allows. Another cache rule needs two merged into one,
-or the zone on Pro.
+The two paths share one rule because they use identical cache settings. This keeps the nine managed rules and the
+dashboard rule within the Free plan's ten slots. If the standalone partner-image rule was already created,
+`cf:apply` replaces it in the same phase write that ensures the shared rule is active. The preflight counts the
+resulting rules against the live plan before any writes.
 
 Verify once the `partner-climb-images` flag is on (take a URL from a real mint response):
 
@@ -620,7 +622,7 @@ client in [partner-api.md](../integrations/partner-api.md) falls back to exponen
    `curl -sS -o /dev/null -w '%{http_code}\n' https://api.boardsesh.com/health` prints `200`.
 
 `cf:apply` stops before its first write in two cases. The first is `CLOUDFLARE_ZONE_PLAN` naming a dearer plan than
-the zone is on. The second is a capped phase (custom rules, rate-limit rules) that would exceed the live plan's quota
+the zone is on. The second is a capped phase (cache, custom, or rate-limit rules) that would exceed the live plan's quota
 once dashboard rules are counted with ours. Phases are written one at a time, so failing later would leave the zone
 half converged.
 
