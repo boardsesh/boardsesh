@@ -2196,6 +2196,11 @@ the latest Android build.
    hash and the publish receipt or source-map Debug ID. This preserves intervening fixes instead
    of replacing them with the older embedded source. The SHA must already be on main and descend
    from the approved anchor. Without `source_sha`, the frozen release anchor remains the baseline.
+   If an older release uses a different documentation layout, set `omit_docs=true` to omit
+   only Markdown files under `docs/` from every fix. Code and configuration still use Git
+   three-way application and any code conflict aborts. Root Markdown and non-Markdown files
+   under `docs/` are retained. The option defaults off and does not change either fingerprint
+   check or the reviewed-main requirement. Each replay records the original fix SHA.
 3. It verifies the baseline's full native runtime against the approved anchor before applying any
    fixes. An explicit source requires the anchor's full native fingerprint trailer; legacy anchors
    without a trailer can use only their own frozen source, whose resolved full hash must match the
