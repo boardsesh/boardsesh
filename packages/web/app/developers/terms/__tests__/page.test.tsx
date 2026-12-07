@@ -59,7 +59,10 @@ describe('developer terms page', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
     expect(screen.getByText(/including a draft or an unlisted climb someone else set/)).toBeTruthy();
-    expect(screen.getByText(/Don’t crop, cover, blur or remove the mark/)).toBeTruthy();
+    expect(screen.getByText(/don’t crop, cover, blur or remove the mark/)).toBeTruthy();
+    expect(screen.getByText(/the words “Climb data from Boardsesh” with each image/)).toBeTruthy();
+    expect(screen.getByText(/A feed that is public by default is not sharing\./)).toBeTruthy();
+    expect(screen.getByText(/stop showing the copies your app or service hosts or serves/)).toBeTruthy();
     expect(screen.getByText(/Don’t use Boardsesh’s other image addresses/)).toBeTruthy();
     expect(screen.getByText(/The console asks you to accept it\./)).toBeTruthy();
     // Every line resolved to catalog text: no key printed in its place.

@@ -3065,17 +3065,23 @@ What LEGAL.md implies:
   use data only for what the climber connected the app for; no sale, rental,
   advertising or data brokering; the climb details a tick carries, including
   someone else's draft or unlisted climb, are for the climber's own logbook and
-  are never re-published or collected into a list, except in a climb image the
-  climber shares; delete on disconnect or
+  are never re-published or collected into a list, except in the climb image
+  of a tick the climber shares; delete on disconnect or
   request; a privacy policy; secrets kept safe and leaks reported within 72
   hours; rate limits and scopes respected; no catalog copying; climb images
-  (from the partner image API) shown whole with the Boardsesh mark, never
-  cropped, covered, blurred or redrawn without it; climb images fetched only
-  from the image API, never from Boardsesh's other image addresses
-  (`/render/board`, `/og/*`); a climb image shown to other people only when the
-  climber shares that tick, and never collected into a list, gallery or
-  catalogue of climbs; an image fetched again after its expiry and dropped once
-  the API stops returning it; compatibility
+  (from the partner image API) shown whole, the Boardsesh mark never cropped,
+  covered, blurred or removed; a climb image an app draws itself from Boardsesh
+  data (API or nightly snapshots) shown with the Boardsesh mark or the words
+  "Climb data from Boardsesh"; climb images fetched only from the image API,
+  never from Boardsesh's other image addresses (`/render/board`, `/og/*`); a
+  climb image shown to other people only when the climber shares that tick,
+  which means choosing to share each tick with an action in the app such as a
+  share button (a feed public by default is not sharing); the images shown to
+  other people never collected into a list, gallery or catalogue of climbs,
+  while a climber's own logbook may show their climb images; an image fetched
+  again after its expiry, and the copies the app hosts or serves dropped once
+  the API stops returning it (copies the climber already shared elsewhere are
+  out of the app's reach); compatibility
   wording, not endorsement ("Works with Boardsesh"), and board brands only to
   name boards; and Boardsesh may suspend or delete an app that breaks them, and
   may change the API and the terms. Some API features need the current version
