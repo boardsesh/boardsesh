@@ -1,6 +1,6 @@
 {
   "title": "Hilfe",
-  "description": "Anleitungen für Kletterer*innen, Board-Besitzer*innen, Hallen und Bauer*innen",
+  "description": "Anleitungen für Kletterer*innen, Board-Besitzer*innen, Hallen und Board-Bauer*innen",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -14,7 +14,7 @@
     "account",
     "privacy",
     "../faq",
-    "---Besitzer*innen und Bauer*innen---",
+    "---Besitzer*innen und Board-Bauer*innen---",
     "(board-owners)",
     "(gyms)"
   ]
