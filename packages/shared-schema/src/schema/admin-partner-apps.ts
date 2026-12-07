@@ -32,6 +32,8 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     ownerBan: AdminPartnerDeveloperBan
     "The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned."
     ownerIsAdmin: Boolean!
+    "The owner proved their current account email for the developer console, by the emailed link or an admin's word. Open mode admits only such an account; the legacy email_verified stamp does not count."
+    ownerEmailVerified: Boolean!
     activeConnections: Int!
     newConnectionsLast24Hours: Int!
     maxActiveConnections: Int!
@@ -50,9 +52,10 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     LIMITS_CHANGED
     DEVELOPER_BANNED
     DEVELOPER_UNBANNED
+    DEVELOPER_EMAIL_VERIFIED
   }
 
-  "One moderation record for an app: its suspensions, its limit changes and its owner's bans."
+  "One moderation record for an app: its suspensions, its limit changes, and its owner's bans and admin-verified emails."
   type AdminPartnerAppHistoryEntry {
     id: ID!
     action: AdminPartnerAppHistoryAction!
@@ -82,6 +85,14 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     ban: AdminPartnerDeveloperBan
     "Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban."
     liftedBans: [AdminPartnerDeveloperBan!]!
+    "The developer's apps in the directory, after the change."
+    apps: [AdminPartnerApp!]!
+  }
+
+  type AdminPartnerDeveloperEmailResult {
+    "False when the developer's current email was verified already: nothing was written."
+    changed: Boolean!
+    developerUserId: ID!
     "The developer's apps in the directory, after the change."
     apps: [AdminPartnerApp!]!
   }
@@ -128,6 +139,13 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     reason: String!
   }
 
+  input VerifyPartnerDeveloperEmailInput {
+    "The app owner whose current account email is marked as verified."
+    developerUserId: ID!
+    "Kept in the audit only. The developer is not emailed."
+    reason: String!
+  }
+
   extend type Query {
     adminPartnerApps(input: AdminPartnerAppsInput): AdminPartnerAppConnection!
     "Newest first, at most 50 records."
@@ -140,5 +158,7 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
     unsuspendPartnerApp(input: UnsuspendPartnerAppInput!): AdminPartnerAppModerationResult!
     banPartnerDeveloper(input: BanPartnerDeveloperInput!): AdminPartnerDeveloperModerationResult!
     unbanPartnerDeveloper(input: UnbanPartnerDeveloperInput!): AdminPartnerDeveloperModerationResult!
+    "Global admins only. Marks the developer's current account email as verified, as the emailed link would."
+    verifyPartnerDeveloperEmail(input: VerifyPartnerDeveloperEmailInput!): AdminPartnerDeveloperEmailResult!
   }
 `;

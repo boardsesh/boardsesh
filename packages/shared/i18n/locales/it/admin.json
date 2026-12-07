@@ -671,6 +671,8 @@
     "boardseshApp": "App di Boardsesh",
     "suspended": "Sospesa",
     "banned": "Sviluppatore escluso",
+    "emailVerified": "Email verificata",
+    "emailNotVerified": "Email non verificata",
     "reason": "Motivo: {{reason}}",
     "suspendedBy": "Sospesa da {{name}} il {{date}}",
     "bannedBy": "Escluso da {{name}} il {{date}}",
@@ -680,6 +682,7 @@
     "unsuspendAction": "Riattiva app",
     "banAction": "Escludi sviluppatore",
     "unbanAction": "Revoca esclusione",
+    "verifyEmailAction": "Segna email come verificata",
     "unsuspendNeedsUnban": "Revoca l’esclusione dello sviluppatore prima di riattivare questa app.",
     "signInAgainBody": "Per sospendere un’app o escludere uno sviluppatore serve un accesso degli ultimi {{minutes}} minuti. Così nessun altro che ha la tua sessione può farlo.",
     "moderation": {
@@ -711,6 +714,14 @@
         "confirm": "Revoca esclusione",
         "done": "{{name}} può di nuovo usare la console sviluppatore. Le sue app restano sospese."
       },
+      "verifyEmail": {
+        "title": "Segnare come verificata l’email di {{name}}?",
+        "body": "{{email}} risulterà verificata per la console sviluppatore, come se avesse aperto il link di conferma. Fallo solo per sviluppatori che conosci. Se in seguito cambia email, dovrà verificare quella nuova. Non viene inviata nessuna email.",
+        "reasonHelp": "Resta solo nel registro. Scrivi come conosci questo sviluppatore.",
+        "confirm": "Segna come verificata",
+        "done": "L’email di {{name}} è verificata. Ora può usare la console sviluppatore.",
+        "unchanged": "L’email di {{name}} era già verificata. Nessuna modifica."
+      },
       "reason": "Motivo",
       "confirmName": "Scrivi {{name}} per confermare",
       "confirmNameHelp": "È una delle app di Boardsesh. Sospenderla la ferma per tutti i climber che la usano.",
@@ -723,6 +734,8 @@
         "invalid": "Controlla il motivo: da 1 a 500 caratteri. Il messaggio può averne fino a 1000.",
         "generic": "Impossibile salvare. Riprova.",
         "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app.",
+        "verifyEmailBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi verifica la sua email.",
+        "emailUndeliverable": "L’email di questo account non può ricevere messaggi, quindi non si può verificare.",
         "rateLimited": "Troppe modifiche di fila. Aspetta un minuto e riprova.",
         "targetIsAdmin": "Gli amministratori non possono essere esclusi. Togli prima il ruolo di amministratore."
       }
@@ -737,6 +750,7 @@
       "unsuspended": "Riattivata da {{actor}}",
       "developerBanned": "Sviluppatore escluso da {{actor}}",
       "developerUnbanned": "Esclusione revocata da {{actor}}",
+      "developerEmailVerified": "Email sviluppatore verificata da {{actor}}",
       "limitsChanged": "Limiti modificati da {{actor}}: {{previousActive}} → {{active}} attive, {{previousDaily}} → {{daily}} nuove ogni 24 ore",
       "whenWithReason": "{{date}} · {{reason}}"
     }

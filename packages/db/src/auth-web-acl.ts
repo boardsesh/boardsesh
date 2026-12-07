@@ -19,6 +19,7 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_developer_bans',
   'partner_app_registrations',
   'partner_app_suspension_audit',
+  'partner_developer_email_vouches',
   'app_workouts',
   'app_workout_requests',
   'oauth_client_webhooks',

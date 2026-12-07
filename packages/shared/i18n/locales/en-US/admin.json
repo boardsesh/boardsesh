@@ -671,6 +671,8 @@
     "boardseshApp": "Boardsesh app",
     "suspended": "Suspended",
     "banned": "Developer banned",
+    "emailVerified": "Email verified",
+    "emailNotVerified": "Email not verified",
     "reason": "Reason: {{reason}}",
     "suspendedBy": "Suspended by {{name}} on {{date}}",
     "bannedBy": "Banned by {{name}} on {{date}}",
@@ -680,6 +682,7 @@
     "unsuspendAction": "Unsuspend app",
     "banAction": "Ban developer",
     "unbanAction": "Unban developer",
+    "verifyEmailAction": "Mark email as verified",
     "unsuspendNeedsUnban": "Unban the developer before you unsuspend this app.",
     "signInAgainBody": "Suspending an app or banning a developer needs a sign-in from the last {{minutes}} minutes. That way, nobody else holding your session can do it.",
     "moderation": {
@@ -711,6 +714,14 @@
         "confirm": "Unban developer",
         "done": "{{name}} can use the developer console again. Their apps are still suspended."
       },
+      "verifyEmail": {
+        "title": "Mark {{name}}'s email as verified?",
+        "body": "{{email}} becomes verified for the developer console, as if they had opened the confirmation link. Only do this for a developer you know. If they change their email later, they need to verify the new one. No email is sent.",
+        "reasonHelp": "Kept in the audit only. Say how you know this developer.",
+        "confirm": "Mark as verified",
+        "done": "{{name}}'s email is verified. They can use the developer console.",
+        "unchanged": "{{name}}'s email was already verified. Nothing changed."
+      },
       "reason": "Reason",
       "confirmName": "Type {{name}} to confirm",
       "confirmNameHelp": "This is one of Boardsesh's own apps. Suspending it stops it for every climber who uses it.",
@@ -723,6 +734,8 @@
         "invalid": "Check the reason: 1 to 500 characters. The message can be up to 1000.",
         "generic": "Couldn't save that. Try again.",
         "developerBanned": "The developer is banned. Unban them first, then unsuspend the app.",
+        "verifyEmailBanned": "The developer is banned. Unban them before you verify their email.",
+        "emailUndeliverable": "This account's email can't receive mail, so it can't be verified.",
         "rateLimited": "Too many changes in a row. Wait a minute, then try again.",
         "targetIsAdmin": "Admins can't be banned. Remove the admin role first."
       }
@@ -737,6 +750,7 @@
       "unsuspended": "Unsuspended by {{actor}}",
       "developerBanned": "Developer banned by {{actor}}",
       "developerUnbanned": "Developer unbanned by {{actor}}",
+      "developerEmailVerified": "Developer email verified by {{actor}}",
       "limitsChanged": "Limits changed by {{actor}}: {{previousActive}} → {{active}} active, {{previousDaily}} → {{daily}} new per 24 hours",
       "whenWithReason": "{{date}} · {{reason}}"
     }

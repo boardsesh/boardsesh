@@ -97,3 +97,44 @@ export const partnerAppSuspensionAudit = pgTable(
     check('partner_app_suspension_audit_action', sql`${table.action} IN ('suspend', 'unsuspend')`),
   ],
 );
+
+/**
+ * What the developer's email proof held before an admin vouched for it:
+ * `none` (never asked), `requested` (a link was sent to this same address and
+ * never confirmed) or `other_address` (the last proof or link was for an
+ * address the account no longer has).
+ */
+export const PARTNER_DEVELOPER_EMAIL_PREVIOUS_PROOFS = ['none', 'requested', 'other_address'] as const;
+export type PartnerDeveloperEmailPreviousProof = (typeof PARTNER_DEVELOPER_EMAIL_PREVIOUS_PROOFS)[number];
+
+/**
+ * Every time an admin marked a developer's email as verified in place of the
+ * emailed link (`verifyPartnerDeveloperEmail` in the backend's
+ * `auth/partner/moderation.ts`): who, for which account, why, and what the
+ * proof held before. A vouch for an address already proven writes nothing, so
+ * every row is a change.
+ *
+ * No foreign keys, like the other audit tables: the row outlives the admin and
+ * the developer's account. So it keeps the vouched address only as the keyed
+ * digest a ban keeps (`pb1.<keyring version>.<hex>`, `developer-ban.ts`), never
+ * the address itself.
+ */
+export const partnerDeveloperEmailVouches = pgTable(
+  'partner_developer_email_vouches',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id').notNull(),
+    emailDigest: text('email_digest').notNull(),
+    previousProof: text('previous_proof').$type<PartnerDeveloperEmailPreviousProof>().notNull(),
+    actorUserId: text('actor_user_id').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('partner_developer_email_vouches_user_history_idx').on(table.userId, table.createdAt),
+    check(
+      'partner_developer_email_vouches_previous_proof',
+      sql`${table.previousProof} IN ('none', 'requested', 'other_address')`,
+    ),
+  ],
+);

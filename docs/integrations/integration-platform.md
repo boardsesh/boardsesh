@@ -3228,7 +3228,9 @@ the developer email proof (`withRegistration` calls
 `hasVerifiedPartnerDeveloperEmail`), so their console operations answer
 `EMAIL_NOT_VERIFIED` until they confirm the link. Their apps keep serving
 climbers. Production had 0 completed proofs on 2026-12-02 (read-only replica
-check), so tell the existing developers before the flip.
+check), so tell the existing developers before the flip, or vouch for the ones
+you onboarded in person ([Mark email as
+verified](#pausing-registration-and-banning-a-developer)).
 
 Each service reads its own variable, so there is no atomic switch. Run the
 commands one at a time and wait for each deploy to finish before the next:
@@ -3379,6 +3381,17 @@ matching addresses whose ban was made under it; their account ids still match.
 only the staged first-party auth modes need it, so production may not have it
 yet. `ban` refuses with `keyring_unavailable` when the keyring is missing.
 
+**Vouch for a developer's email.** For a developer the owner knows, Mark email
+as verified on `/admin/partner-apps` (or `verify-email --user-id <id> --actor
+<your user id> --reason "<how you know them>"`, dry run first) records the
+account's current address as proven, exactly as if they had opened the link: no
+email is sent, the send limits and the registration pause do not apply, any
+link still outstanding stops working, and a later address change needs a new
+proof. It is refused for a banned developer, a verified address is a no-op that
+writes nothing, and each vouch writes a row to `partner_developer_email_vouches`
+(admin, reason, the address digest, never the address), shown in the app's
+history.
+
 **Delete-and-recreate.** The 10-app cap counts apps that exist, so registration
 also counts `partner_app_registrations`, one row per app ever registered,
 written in the registration's transaction and kept when the app is deleted: at
@@ -3398,14 +3411,16 @@ calls and the admin page calls:
 | `unsuspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Brings it back with its tokens; the reason goes to the audit. Refused while the owner is banned |
 | `banPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account | Records the ban with its address digest and suspends every app it owns |
 | `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account id, live or deleted | Lifts every ban in force on that id or on its address (`liftedBans`); apps stay suspended |
+| `verifyPartnerDeveloperEmail(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one live account | Records its current address as a proven developer email; refused while banned |
 
 Each runs in one READ COMMITTED transaction (read-only without `apply`) and
 throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or
 over-500-character reason, a malformed id), `account_not_found`, `app_not_found`,
 `actor_not_admin` (the actor lacks the global admin role), `developer_banned`
-(unsuspend while the owner is banned), `keyring_unavailable` (ban without
-`PARTNER_OAUTH_SECRETS`) or `target_is_admin` (ban of the acting admin or any
-global admin, dry run included). The admin page's mutations call them with
+(unsuspend or verify email while the developer is banned), `keyring_unavailable`
+(ban or verify email without `PARTNER_OAUTH_SECRETS`), `email_undeliverable`
+(verify email for an address that can't receive mail) or `target_is_admin` (ban
+of the acting admin or any global admin, dry run included). The admin page's mutations call them with
 `apply` on ([admin commands](#admin-commands)).
 
 ### The switch-on day
@@ -3453,7 +3468,7 @@ What must be true before `PARTNER_OAUTH_MODE=open`. State on 2026-12-04:
 | `developer-registration` PostHog flag (#8355; it fails closed in `open`) | Owner step: create it at 100% before the flip or nobody can register |
 | Cloudflare flood rule | Declared and merged (#8353), held back until the zone is on Pro (USD 20 to 25 a month). Not a stage D gate: the backend's per-address and per-app limits are the launch protection |
 | Fixes from the 2026-12-02 security review | In progress, one PR each, listed below |
-| Tell existing developers to confirm their email proof | Owner step, before the flip |
+| Tell existing developers to confirm their email proof, or mark it verified on `/admin/partner-apps` for those onboarded in person | Owner step, before the flip |
 | Phone consent matrix and the `hold` rehearsal (stage A steps 3 and 4) | Owner step, not recorded |
 | Mode flip, backend then web ([order](#turning-it-on-and-off)) | Owner step |
 | Docs-site `DEVELOPER_DOCS_PUBLICATION` to `open` | PR #8369, merges after the mode switch |

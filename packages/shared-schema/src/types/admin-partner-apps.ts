@@ -23,6 +23,7 @@ export interface AdminPartnerApp {
   suspendedByName: string | null;
   ownerBan: AdminPartnerDeveloperBan | null;
   ownerIsAdmin: boolean;
+  ownerEmailVerified: boolean;
   activeConnections: number;
   newConnectionsLast24Hours: number;
   maxActiveConnections: number;
@@ -52,7 +53,8 @@ export type AdminPartnerAppHistoryAction =
   | 'UNSUSPENDED'
   | 'LIMITS_CHANGED'
   | 'DEVELOPER_BANNED'
-  | 'DEVELOPER_UNBANNED';
+  | 'DEVELOPER_UNBANNED'
+  | 'DEVELOPER_EMAIL_VERIFIED';
 
 export interface AdminPartnerAppHistoryEntry {
   id: string;
@@ -80,6 +82,12 @@ export interface AdminPartnerDeveloperModerationResult {
   apps: AdminPartnerApp[];
 }
 
+export interface AdminPartnerDeveloperEmailResult {
+  changed: boolean;
+  developerUserId: string;
+  apps: AdminPartnerApp[];
+}
+
 export interface SuspendPartnerAppInput {
   clientId: string;
   reason: string;
@@ -98,3 +106,5 @@ export interface UnbanPartnerDeveloperInput {
   developerUserId: string;
   reason: string;
 }
+
+export type VerifyPartnerDeveloperEmailInput = UnbanPartnerDeveloperInput;

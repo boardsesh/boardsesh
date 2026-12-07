@@ -671,6 +671,8 @@
     "boardseshApp": "Boardsesh-App",
     "suspended": "Gesperrt",
     "banned": "Entwickler*in ausgeschlossen",
+    "emailVerified": "E-Mail bestätigt",
+    "emailNotVerified": "E-Mail nicht bestätigt",
     "reason": "Grund: {{reason}}",
     "suspendedBy": "Gesperrt von {{name}} am {{date}}",
     "bannedBy": "Ausgeschlossen von {{name}} am {{date}}",
@@ -680,6 +682,7 @@
     "unsuspendAction": "Sperre aufheben",
     "banAction": "Entwickler*in ausschließen",
     "unbanAction": "Ausschluss aufheben",
+    "verifyEmailAction": "E-Mail als bestätigt markieren",
     "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
     "signInAgainBody": "Eine App sperren oder Entwickler*innen ausschließen geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
     "moderation": {
@@ -711,6 +714,14 @@
         "confirm": "Ausschluss aufheben",
         "done": "{{name}} kann die Entwicklerkonsole wieder nutzen. Die Apps sind weiter gesperrt."
       },
+      "verifyEmail": {
+        "title": "E-Mail von {{name}} als bestätigt markieren?",
+        "body": "{{email}} gilt dann für die Entwicklerkonsole als bestätigt, als wäre der Bestätigungslink geöffnet worden. Mach das nur für Entwickler*innen, die du kennst. Ändert die Person später ihre E-Mail, muss sie die neue bestätigen. Es wird keine E-Mail verschickt.",
+        "reasonHelp": "Wird nur im Protokoll gespeichert. Schreib, woher du die Entwickler*in kennst.",
+        "confirm": "Als bestätigt markieren",
+        "done": "Die E-Mail von {{name}} ist bestätigt. Die Entwicklerkonsole steht jetzt offen.",
+        "unchanged": "Die E-Mail von {{name}} war schon bestätigt. Nichts geändert."
+      },
       "reason": "Grund",
       "confirmName": "Gib {{name}} zur Bestätigung ein",
       "confirmNameHelp": "Das ist eine eigene App von Boardsesh. Eine Sperre stoppt sie für alle Kletterer*innen, die sie nutzen.",
@@ -723,6 +734,8 @@
         "invalid": "Prüf den Grund: 1 bis 500 Zeichen. Die Nachricht darf bis zu 1000 Zeichen haben.",
         "generic": "Das konnte nicht gespeichert werden. Versuch es erneut.",
         "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App.",
+        "verifyEmailBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann bestätige die E-Mail.",
+        "emailUndeliverable": "An die E-Mail-Adresse dieses Kontos kann keine Mail zugestellt werden, daher lässt sie sich nicht bestätigen.",
         "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute und versuch es dann erneut.",
         "targetIsAdmin": "Admins können nicht ausgeschlossen werden. Entzieh zuerst die Admin-Rolle."
       }
@@ -737,6 +750,7 @@
       "unsuspended": "Sperre aufgehoben von {{actor}}",
       "developerBanned": "Entwickler*in ausgeschlossen von {{actor}}",
       "developerUnbanned": "Ausschluss aufgehoben von {{actor}}",
+      "developerEmailVerified": "Entwickler-E-Mail bestätigt von {{actor}}",
       "limitsChanged": "Limits geändert von {{actor}}: {{previousActive}} → {{active}} aktiv, {{previousDaily}} → {{daily}} neu pro 24 Stunden",
       "whenWithReason": "{{date}} · {{reason}}"
     }

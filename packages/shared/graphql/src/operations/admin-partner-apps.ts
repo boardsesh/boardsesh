@@ -5,17 +5,19 @@ import type {
   AdminPartnerAppHistoryEntry,
   AdminPartnerAppModerationResult,
   AdminPartnerAppsInput,
+  AdminPartnerDeveloperEmailResult,
   AdminPartnerDeveloperModerationResult,
   BanPartnerDeveloperInput,
   SuspendPartnerAppInput,
   UnbanPartnerDeveloperInput,
   UnsuspendPartnerAppInput,
   UpdatePartnerAppLimitsInput,
+  VerifyPartnerDeveloperEmailInput,
 } from '@boardsesh/shared-schema';
 
 const ADMIN_PARTNER_APP_FIELDS = `
   clientId name publisherName ownerUserId ownerName ownerEmail homepageUrl createdAt disabled suspendedAt suspensionReason
-  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress } ownerIsAdmin
+  suspendedByUserId suspendedByName ownerBan { reason bannedAt bannedByUserId bannedByName bannedUserId matchedByAddress } ownerIsAdmin ownerEmailVerified
   activeConnections newConnectionsLast24Hours maxActiveConnections maxNewConnectionsPerDay
 `;
 
@@ -86,6 +88,15 @@ export const UNBAN_PARTNER_DEVELOPER = gql`
   }
 `;
 
+export const VERIFY_PARTNER_DEVELOPER_EMAIL = gql`
+  mutation VerifyPartnerDeveloperEmail($input: VerifyPartnerDeveloperEmailInput!) {
+    verifyPartnerDeveloperEmail(input: $input) {
+      changed developerUserId
+      apps { ${ADMIN_PARTNER_APP_FIELDS} }
+    }
+  }
+`;
+
 export type AdminPartnerAppsQueryVariables = { input?: AdminPartnerAppsInput };
 export type AdminPartnerAppsQueryResponse = { adminPartnerApps: AdminPartnerAppConnection };
 export type AdminPartnerAppHistoryQueryVariables = { clientId: string };
@@ -100,3 +111,7 @@ export type BanPartnerDeveloperMutationVariables = { input: BanPartnerDeveloperI
 export type BanPartnerDeveloperMutationResponse = { banPartnerDeveloper: AdminPartnerDeveloperModerationResult };
 export type UnbanPartnerDeveloperMutationVariables = { input: UnbanPartnerDeveloperInput };
 export type UnbanPartnerDeveloperMutationResponse = { unbanPartnerDeveloper: AdminPartnerDeveloperModerationResult };
+export type VerifyPartnerDeveloperEmailMutationVariables = { input: VerifyPartnerDeveloperEmailInput };
+export type VerifyPartnerDeveloperEmailMutationResponse = {
+  verifyPartnerDeveloperEmail: AdminPartnerDeveloperEmailResult;
+};

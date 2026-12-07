@@ -1,7 +1,12 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { and, eq, gt, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, lt, sql, type SQL } from 'drizzle-orm';
 import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
-import { users, partnerDeveloperEmails, partnerDeveloperEmailSends } from '@boardsesh/db/schema/auth';
+import {
+  users,
+  partnerDeveloperEmails,
+  partnerDeveloperEmailSends,
+  type PartnerDeveloperEmailPreviousProof,
+} from '@boardsesh/db/schema/auth';
 import { normalizeAccountEmail } from '../normalize-email';
 import { deliverableEmailSchema } from '../../email/email-service';
 import { logger } from '../../utils/logger';
@@ -196,6 +201,83 @@ export async function hasVerifiedPartnerDeveloperEmail(database: PartnerDatabase
     .innerJoin(users, and(eq(users.id, partnerDeveloperEmails.userId), eq(users.email, partnerDeveloperEmails.email)))
     .where(and(eq(users.id, userId), isNotNull(partnerDeveloperEmails.verifiedAt)));
   return Boolean(proof);
+}
+
+/**
+ * `hasVerifiedPartnerDeveloperEmail` for many accounts at once, with the same
+ * join: the ones among `userIds` whose proof is for their exact current email.
+ * The admin page shows it beside each app's owner.
+ */
+export async function readVerifiedPartnerDeveloperEmails(
+  database: Pick<PartnerDatabase, 'select'>,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const proofs = await database
+    .select({ userId: partnerDeveloperEmails.userId })
+    .from(partnerDeveloperEmails)
+    .innerJoin(users, and(eq(users.id, partnerDeveloperEmails.userId), eq(users.email, partnerDeveloperEmails.email)))
+    .where(and(inArray(users.id, [...userIds]), isNotNull(partnerDeveloperEmails.verifiedAt)));
+  return new Set(proofs.map((proof) => proof.userId));
+}
+
+/** What a vouch found: the address proven already, or what the proof held before. */
+export type PartnerDeveloperEmailVouchState =
+  | { alreadyVerified: true }
+  | { alreadyVerified: false; previousProof: PartnerDeveloperEmailPreviousProof; liveLink: boolean };
+
+/**
+ * The proof row an admin's vouch leaves (`verifyPartnerDeveloperEmail` in
+ * `moderation.ts`), for a developer the owner knows in person: exactly what a
+ * confirmed link leaves. `email` is the account's current address, `verified_at`
+ * is now, and there is no token. So `hasVerifiedPartnerDeveloperEmail` reads a
+ * vouch and a confirmed link alike, and a later email change voids either.
+ *
+ * A link still outstanding is voided with it. The row holds one token, bound to
+ * the address it was mailed to, and that may be an address the account no
+ * longer has: left in place beside the vouched address, it would confirm an
+ * address its email never reached.
+ *
+ * The caller holds the account's `users` row FOR SHARE and passes the address it
+ * read under that lock. This takes the account lock `requestPartnerDeveloperEmail`
+ * takes, so a request in flight finishes first (its link is then voided) or
+ * waits and then answers `already_verified`. It sends nothing and writes no send
+ * row, so the send caps neither count it nor stop it. Without `apply` it only
+ * reads, and takes no lock.
+ */
+export async function vouchPartnerDeveloperEmail(
+  transaction: Pick<PartnerDatabase, 'execute' | 'select' | 'insert'>,
+  { userId, email, apply, now }: { userId: string; email: string; apply: boolean; now: Date },
+): Promise<PartnerDeveloperEmailVouchState> {
+  if (apply) {
+    await transaction.execute(sql`select pg_advisory_xact_lock(${ACCOUNT_LOCK_NAMESPACE}, hashtext(${userId}))`);
+  }
+  const query = transaction
+    .select({
+      email: partnerDeveloperEmails.email,
+      tokenHash: partnerDeveloperEmails.tokenHash,
+      expiresAt: partnerDeveloperEmails.expiresAt,
+      verifiedAt: partnerDeveloperEmails.verifiedAt,
+    })
+    .from(partnerDeveloperEmails)
+    .where(eq(partnerDeveloperEmails.userId, userId));
+  const [previous] = apply ? await query.for('update') : await query;
+  if (previous?.email === email && previous.verifiedAt) return { alreadyVerified: true };
+  const previousProof: PartnerDeveloperEmailPreviousProof = !previous
+    ? 'none'
+    : previous.email === email
+      ? 'requested'
+      : 'other_address';
+  const liveLink = Boolean(previous?.tokenHash && previous.expiresAt && previous.expiresAt > now);
+  if (apply) {
+    const proof = { email, tokenHash: null, expiresAt: null, verifiedAt: now };
+    await transaction
+      .insert(partnerDeveloperEmails)
+      // `requested_at` dates the last email asked for; a vouch keeps it, so the resend minute is untouched.
+      .values({ userId, ...proof, requestedAt: now })
+      .onConflictDoUpdate({ target: partnerDeveloperEmails.userId, set: proof });
+  }
+  return { alreadyVerified: false, previousProof, liveLink };
 }
 
 export async function readPartnerDeveloperEmailStatus(

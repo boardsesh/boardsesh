@@ -5,13 +5,23 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { executeFirstRow } from '@boardsesh/db/client';
 import { communityRoles } from '@boardsesh/db/schema';
-import { oauthAppPolicy, oauthClient, partnerAppSuspensionAudit } from '@boardsesh/db/schema/auth';
+import {
+  oauthAppPolicy,
+  oauthClient,
+  partnerAppSuspensionAudit,
+  partnerDeveloperEmails,
+  partnerDeveloperEmailVouches,
+  users,
+} from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
+import { hasVerifiedPartnerDeveloperEmail } from '../auth/partner/developer-email';
 import {
   PartnerModerationError,
   suspendPartnerApp as suspendApp,
   unsuspendPartnerApp as unsuspendApp,
+  verifyPartnerDeveloperEmail,
 } from '../auth/partner/moderation';
+import type { PartnerDatabase } from '../auth/partner/tables';
 import {
   parsePartnerAdminArguments,
   PartnerAdminUsageError,
@@ -73,6 +83,16 @@ describe('partner-app-admin arguments', () => {
       ['unban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Appeal upheld'],
       { command: 'unban', userId: 'user-1', actorUserId: 'admin-1', reason: 'Appeal upheld', apply: false },
     ],
+    [
+      ['verify-email', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', ' Onboarded in person '],
+      {
+        command: 'verify-email',
+        userId: 'user-1',
+        actorUserId: 'admin-1',
+        reason: 'Onboarded in person',
+        apply: false,
+      },
+    ],
     [['revoke-user', '--user-id', 'user-1', '--apply'], { command: 'revoke-user', userId: 'user-1', apply: true }],
     [
       ['set-publisher', '--client-id', 'abc', '--publisher', '  Crimp   Labs '],
@@ -95,6 +115,9 @@ describe('partner-app-admin arguments', () => {
     [['ban', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Spam'], /does not take --client-id/],
     [['unban', '--user-id', 'user-1', '--actor', 'admin 1', '--reason', 'Appeal'], /exactly one id/],
     [['unban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'x'.repeat(501)], /--reason must be/],
+    [['verify-email', '--user-id', 'user-1', '--actor', 'admin-1'], /needs --reason/],
+    [['verify-email', '--user-id', 'a,b', '--actor', 'admin-1', '--reason', 'Known'], /exactly one id/],
+    [['verify-email', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Known'], /does not take --client-id/],
     [['revoke-user'], /needs --user-id/],
     [['revoke-user', '--user-id'], /needs a value/],
     [['revoke-user', '--user-id', '--apply'], /needs a value/],
@@ -290,6 +313,62 @@ describe('set-publisher', () => {
       /no policy row/,
     );
     expect(await publisherOf(clientId)).toBeUndefined();
+  });
+});
+
+describe('verify-email', () => {
+  const keyring = [{ version: 1, value: 'partner-admin-test-keyring-never-deployed-0123456789' }];
+
+  it('names the address in a dry run that writes nothing, then writes the proof and the audit with --apply', async () => {
+    const developer = await createUser('developer');
+    const email = `${developer}@${developer}.example.com`;
+    await db.update(users).set({ email }).where(eq(users.id, developer));
+    const command = parsePartnerAdminArguments([
+      'verify-email',
+      '--user-id',
+      developer,
+      '--actor',
+      adminId,
+      '--reason',
+      'Onboarded in person',
+    ]);
+    if (command.command !== 'verify-email') throw new Error('Expected verify-email.');
+    // The keyring would come from PARTNER_OAUTH_SECRETS where the backend runs.
+    const run = (apply: boolean) =>
+      verifyPartnerDeveloperEmail(db, { ...command, developerUserId: command.userId, apply, keyring });
+
+    expect(await run(false)).toEqual({
+      command: 'verify-email',
+      applied: false,
+      developerUserId: developer,
+      actorUserId: adminId,
+      email,
+      alreadyVerified: false,
+      previousProof: 'none',
+      voidsLiveLink: false,
+      changes: true,
+    });
+    expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, developer))).toBe(0);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(0);
+
+    expect(await run(true)).toMatchObject({ applied: true, changes: true, email });
+    expect(await hasVerifiedPartnerDeveloperEmail(db as unknown as PartnerDatabase, developer)).toBe(true);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(1);
+    expect(await run(true)).toMatchObject({ applied: false, changes: false, alreadyVerified: true });
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(1);
+  });
+
+  it('refuses without the keyring, before it reads anything', async () => {
+    const developer = await createUser('developer');
+    await expect(
+      verifyPartnerDeveloperEmail(db, {
+        developerUserId: developer,
+        actorUserId: adminId,
+        reason: 'Onboarded in person',
+        apply: true,
+        keyring: [],
+      }),
+    ).rejects.toMatchObject({ reason: 'keyring_unavailable' });
   });
 });
 

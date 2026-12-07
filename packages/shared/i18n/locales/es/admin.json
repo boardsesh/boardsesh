@@ -671,6 +671,8 @@
     "boardseshApp": "App de Boardsesh",
     "suspended": "Suspendida",
     "banned": "Desarrollador vetado",
+    "emailVerified": "Correo verificado",
+    "emailNotVerified": "Correo sin verificar",
     "reason": "Motivo: {{reason}}",
     "suspendedBy": "Suspendida por {{name}} el {{date}}",
     "bannedBy": "Vetado por {{name}} el {{date}}",
@@ -680,6 +682,7 @@
     "unsuspendAction": "Reactivar app",
     "banAction": "Vetar desarrollador",
     "unbanAction": "Levantar veto",
+    "verifyEmailAction": "Marcar correo como verificado",
     "unsuspendNeedsUnban": "Levanta el veto al desarrollador antes de reactivar esta app.",
     "signInAgainBody": "Para suspender una app o vetar a un desarrollador necesitas haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más con tu sesión puede hacerlo.",
     "moderation": {
@@ -711,6 +714,14 @@
         "confirm": "Levantar veto",
         "done": "{{name}} puede volver a usar la consola de desarrollador. Sus apps siguen suspendidas."
       },
+      "verifyEmail": {
+        "title": "¿Marcar como verificado el correo de {{name}}?",
+        "body": "{{email}} queda verificado para la consola de desarrollador, como si hubiera abierto el enlace de confirmación. Hazlo solo con desarrolladores que conozcas. Si más adelante cambia su correo, tendrá que verificar el nuevo. No se envía ningún correo.",
+        "reasonHelp": "Solo se guarda en el registro. Indica de qué conoces a este desarrollador.",
+        "confirm": "Marcar como verificado",
+        "done": "El correo de {{name}} está verificado. Ya puede usar la consola de desarrollador.",
+        "unchanged": "El correo de {{name}} ya estaba verificado. No ha cambiado nada."
+      },
       "reason": "Motivo",
       "confirmName": "Escribe {{name}} para confirmar",
       "confirmNameHelp": "Es una de las apps propias de Boardsesh. Suspenderla la detiene para todos los escaladores que la usan.",
@@ -723,6 +734,8 @@
         "invalid": "Revisa el motivo: de 1 a 500 caracteres. El mensaje puede tener hasta 1000.",
         "generic": "No se ha podido guardar. Inténtalo de nuevo.",
         "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app.",
+        "verifyEmailBanned": "El desarrollador está vetado. Levanta el veto antes de verificar su correo.",
+        "emailUndeliverable": "El correo de esta cuenta no puede recibir mensajes, así que no se puede verificar.",
         "rateLimited": "Demasiados cambios seguidos. Espera un minuto y vuelve a intentarlo.",
         "targetIsAdmin": "No se puede vetar a un administrador. Quítale primero el rol de administrador."
       }
@@ -737,6 +750,7 @@
       "unsuspended": "Reactivada por {{actor}}",
       "developerBanned": "Desarrollador vetado por {{actor}}",
       "developerUnbanned": "Veto levantado por {{actor}}",
+      "developerEmailVerified": "Correo de desarrollador verificado por {{actor}}",
       "limitsChanged": "Límites cambiados por {{actor}}: {{previousActive}} → {{active}} activas, {{previousDaily}} → {{daily}} nuevas cada 24 horas",
       "whenWithReason": "{{date}} · {{reason}}"
     }

@@ -277,6 +277,8 @@ export type AdminPartnerApp = {
   /** The ban in force on the owner's account, or null. */
   ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner proved their current account email for the developer console, by the emailed link or an admin's word. Open mode admits only such an account; the legacy email_verified stamp does not count. */
+  ownerEmailVerified: Scalars['Boolean']['output'];
   /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
   ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
@@ -299,12 +301,13 @@ export type AdminPartnerAppConnection = {
 
 export type AdminPartnerAppHistoryAction =
   | 'DEVELOPER_BANNED'
+  | 'DEVELOPER_EMAIL_VERIFIED'
   | 'DEVELOPER_UNBANNED'
   | 'LIMITS_CHANGED'
   | 'SUSPENDED'
   | 'UNSUSPENDED';
 
-/** One moderation record for an app: its suspensions, its limit changes and its owner's bans. */
+/** One moderation record for an app: its suspensions, its limit changes, and its owner's bans and admin-verified emails. */
 export type AdminPartnerAppHistoryEntry = {
   __typename?: 'AdminPartnerAppHistoryEntry';
   action: AdminPartnerAppHistoryAction;
@@ -345,6 +348,15 @@ export type AdminPartnerDeveloperBan = {
   /** The ban was made against another account with this account's address (a deleted account's ban that carries over). */
   matchedByAddress: Scalars['Boolean']['output'];
   reason: Scalars['String']['output'];
+};
+
+export type AdminPartnerDeveloperEmailResult = {
+  __typename?: 'AdminPartnerDeveloperEmailResult';
+  /** The developer's apps in the directory, after the change. */
+  apps: Array<AdminPartnerApp>;
+  /** False when the developer's current email was verified already: nothing was written. */
+  changed: Scalars['Boolean']['output'];
+  developerUserId: Scalars['ID']['output'];
 };
 
 export type AdminPartnerDeveloperModerationResult = {
@@ -6772,6 +6784,8 @@ export type Mutation = {
    * out to the generator, not a cacheable read. Requires authentication.
    */
   validateCncArtwork: CncArtworkValidation;
+  /** Global admins only. Marks the developer's current account email as verified, as the emailed link would. */
+  verifyPartnerDeveloperEmail: AdminPartnerDeveloperEmailResult;
   /** Vote on an entity. Same value toggles (removes vote). */
   vote: VoteSummary;
   /** Vote on an open proposal. */
@@ -7885,6 +7899,11 @@ export type MutationUpsertSprayWallHoldsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationValidateCncArtworkArgs = {
   config: CncBoardConfigInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationVerifyPartnerDeveloperEmailArgs = {
+  input: VerifyPartnerDeveloperEmailInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -15393,6 +15412,13 @@ export type UserSearchResult = {
   recentAscentCount: Scalars['Int']['output'];
   /** The matching user profile */
   user: PublicUserProfile;
+};
+
+export type VerifyPartnerDeveloperEmailInput = {
+  /** The app owner whose current account email is marked as verified. */
+  developerUserId: Scalars['ID']['input'];
+  /** Kept in the audit only. The developer is not emailed. */
+  reason: Scalars['String']['input'];
 };
 
 /** Input for voting on an entity. */

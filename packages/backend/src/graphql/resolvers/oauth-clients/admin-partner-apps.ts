@@ -18,6 +18,7 @@ import type {
   ConnectionContext,
 } from '@boardsesh/shared-schema';
 import { partnerBanEmailDigestCandidates, partnerBanKeyringFromEnvironment } from '../../../auth/partner/developer-ban';
+import { readVerifiedPartnerDeveloperEmails } from '../../../auth/partner/developer-email';
 import { db } from '../../../db/client';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
@@ -177,7 +178,7 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
   // Approval-only connections have no connectedAt and never count. A revoked
   // connection still counts toward the same rolling-day admission limit.
   const ownerIds = [...new Set(rows.map((app) => app.ownerUserId))];
-  const [activeCounts, recentCounts, suspensions, bans, adminOwners] = await Promise.all([
+  const [activeCounts, recentCounts, suspensions, bans, adminOwners, verifiedOwners] = await Promise.all([
     database
       .select({ clientId: oauthConnections.clientId, connections: count() })
       .from(oauthConnections)
@@ -208,6 +209,7 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
       })),
     ),
     globalAdmins(database, ownerIds),
+    readVerifiedPartnerDeveloperEmails(database, ownerIds),
   ]);
   const activeByClient = new Map(activeCounts.map((row) => [row.clientId, row.connections]));
   const recentByClient = new Map(recentCounts.map((row) => [row.clientId, row.connections]));
@@ -223,6 +225,7 @@ async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Dat
       suspendedByName: suspension?.actorName ?? null,
       ownerBan: bans.get(app.ownerUserId) ?? null,
       ownerIsAdmin: adminOwners.has(app.ownerUserId),
+      ownerEmailVerified: verifiedOwners.has(app.ownerUserId),
       activeConnections: activeByClient.get(app.clientId) ?? 0,
       newConnectionsLast24Hours: recentByClient.get(app.clientId) ?? 0,
     };

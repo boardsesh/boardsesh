@@ -17,18 +17,20 @@ export const MODERATION_REASON_MAX_LENGTH = 500;
 /** Matches `PARTNER_DEVELOPER_MESSAGE_MAX_LENGTH` in the backend. */
 export const DEVELOPER_MESSAGE_MAX_LENGTH = 1000;
 
-export type PartnerModerationAction = 'suspend' | 'unsuspend' | 'ban' | 'unban';
+export type PartnerModerationAction = 'suspend' | 'unsuspend' | 'ban' | 'unban' | 'verifyEmail';
 
 export interface PartnerModerationInput {
   reason: string;
-  /** Null when the admin left it empty, and always for an unban, which sends no email. */
+  /** Null when the admin left it empty, and always for an unban or a verified email, which send no email. */
   developerMessage: string | null;
 }
 
 interface PartnerModerationDialogProps {
   action: PartnerModerationAction;
-  /** The app's name for suspend and unsuspend, the developer's for ban and unban. */
+  /** The app's name for suspend and unsuspend, the developer's for ban, unban and verify email. */
   subject: string;
+  /** Verify email: the developer's address as listed, which the dialog names. */
+  email?: string;
   /** When set, the admin types exactly this (one of Boardsesh's own apps) before confirming. */
   confirmName?: string;
   onCancel: () => void;
@@ -45,7 +47,7 @@ function errorExtensions(error: unknown): { code: string | null; reason: string 
   return { code: typeof code === 'string' ? code : null, reason: typeof reason === 'string' ? reason : null };
 }
 
-function useCopy(action: PartnerModerationAction, subject: string) {
+function useCopy(action: PartnerModerationAction, subject: string, email: string) {
   const { t } = useTranslation('admin');
   switch (action) {
     case 'suspend':
@@ -84,23 +86,33 @@ function useCopy(action: PartnerModerationAction, subject: string) {
         destructive: false,
         emails: false,
       };
+    case 'verifyEmail':
+      return {
+        title: t('partnerApps.moderation.verifyEmail.title', { name: subject }),
+        body: t('partnerApps.moderation.verifyEmail.body', { email }),
+        reasonHelp: t('partnerApps.moderation.verifyEmail.reasonHelp'),
+        confirm: t('partnerApps.moderation.verifyEmail.confirm'),
+        destructive: false,
+        emails: false,
+      };
   }
 }
 
 /**
- * The confirm step in front of every suspend, unsuspend, ban and unban: a
- * required reason, and for the three that email the developer an optional
- * message that goes in the email. The reason never does.
+ * The confirm step in front of every suspend, unsuspend, ban, unban and verify
+ * email: a required reason, and for the three that email the developer an
+ * optional message that goes in the email. The reason never does.
  */
 export default function PartnerModerationDialog({
   action,
   subject,
+  email = '',
   confirmName,
   onCancel,
   onConfirm,
 }: PartnerModerationDialogProps) {
   const { t } = useTranslation('admin');
-  const copy = useCopy(action, subject);
+  const copy = useCopy(action, subject, email);
   const [reason, setReason] = useState('');
   const [developerMessage, setDeveloperMessage] = useState('');
   const [typedName, setTypedName] = useState('');
@@ -109,6 +121,22 @@ export default function PartnerModerationDialog({
   const trimmedReason = reason.trim();
   const nameConfirmed = confirmName === undefined || typedName.trim() === confirmName;
   const ready = trimmedReason.length > 0 && nameConfirmed;
+
+  /** What the admin reads when the server refuses: the refusal's own reason first, then its code. */
+  const refusalMessage = (failure: unknown): string => {
+    const { code, reason } = errorExtensions(failure);
+    if (reason === 'DEVELOPER_BANNED') {
+      return action === 'verifyEmail'
+        ? t('partnerApps.moderation.errors.verifyEmailBanned')
+        : t('partnerApps.moderation.errors.developerBanned');
+    }
+    if (reason === 'EMAIL_UNDELIVERABLE') return t('partnerApps.moderation.errors.emailUndeliverable');
+    if (reason === 'TARGET_IS_ADMIN') return t('partnerApps.moderation.errors.targetIsAdmin');
+    if (code === 'RATE_LIMITED') return t('partnerApps.moderation.errors.rateLimited');
+    if (code === 'NOT_FOUND') return t('partnerApps.moderation.errors.notFound');
+    if (code === 'BAD_USER_INPUT') return t('partnerApps.moderation.errors.invalid');
+    return t('partnerApps.moderation.errors.generic');
+  };
 
   const confirm = async () => {
     if (!ready || saving) return;
@@ -120,20 +148,7 @@ export default function PartnerModerationDialog({
         developerMessage: copy.emails ? developerMessage.trim() || null : null,
       });
     } catch (failure) {
-      const { code, reason } = errorExtensions(failure);
-      setError(
-        reason === 'DEVELOPER_BANNED'
-          ? t('partnerApps.moderation.errors.developerBanned')
-          : reason === 'TARGET_IS_ADMIN'
-            ? t('partnerApps.moderation.errors.targetIsAdmin')
-            : code === 'RATE_LIMITED'
-              ? t('partnerApps.moderation.errors.rateLimited')
-              : code === 'NOT_FOUND'
-                ? t('partnerApps.moderation.errors.notFound')
-                : code === 'BAD_USER_INPUT'
-                  ? t('partnerApps.moderation.errors.invalid')
-                  : t('partnerApps.moderation.errors.generic'),
-      );
+      setError(refusalMessage(failure));
       setSaving(false);
     }
   };
