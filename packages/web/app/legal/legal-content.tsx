@@ -85,6 +85,7 @@ export default function LegalContent() {
           {t('legal.hostedService.p2End')}
         </Prose>
         <Prose>{t('legal.hostedService.p3')}</Prose>
+        <Prose>{t('legal.hostedService.partnerImages')}</Prose>
         <Prose>
           {t('legal.hostedService.p4Start')}{' '}
           <MuiLink

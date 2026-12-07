@@ -1143,6 +1143,228 @@ describe('partner app registration', () => {
     });
   });
 
+  describe('accepting the current developer terms', () => {
+    const OLD_TERMS = '2026-01-01';
+    const OLD_ACCEPTED_AT = new Date('2026-01-01T12:00:00.000Z');
+
+    /** An app whose policy row records older terms (or none, like an app registered before terms were recorded). */
+    async function appOnOldTerms(developerId: string, termsVersion: string | null = OLD_TERMS) {
+      const created = await register(developerId);
+      await db
+        .update(oauthAppPolicy)
+        .set({ termsVersion, termsAcceptedAt: termsVersion === null ? null : OLD_ACCEPTED_AT })
+        .where(eq(oauthAppPolicy.clientId, created.app.clientId));
+      return created.app.clientId;
+    }
+
+    async function storedTerms(clientId: string) {
+      const [policy] = await db
+        .select({ termsVersion: oauthAppPolicy.termsVersion, termsAcceptedAt: oauthAppPolicy.termsAcceptedAt })
+        .from(oauthAppPolicy)
+        .where(eq(oauthAppPolicy.clientId, clientId));
+      return policy;
+    }
+
+    /** The version argument is explicit: a refused `undefined` must not fall back to the current one. */
+    function accept(developerId: string, clientId: string, ...version: [unknown] | []) {
+      return runtime.registration.acceptTerms(
+        consoleDatabase,
+        developerId,
+        clientId,
+        version.length === 0 ? TEST_DEVELOPER_TERMS_VERSION : version[0],
+      );
+    }
+
+    it('shows a new app as on the current terms', async () => {
+      const created = await register(await createDeveloper());
+      expect(created.app).toMatchObject({
+        acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION,
+        acceptedTermsCurrent: true,
+        canAcceptTerms: true,
+      });
+    });
+
+    it('records the current version and the time for an app on older terms, or none', async () => {
+      const developerId = await createDeveloper();
+      for (const startingVersion of [OLD_TERMS, null]) {
+        const clientId = await appOnOldTerms(developerId, startingVersion);
+        const listed = (await runtime.registration.listApps(consoleDatabase, developerId)).find(
+          (app) => app.clientId === clientId,
+        );
+        expect(listed).toMatchObject({
+          acceptedTermsVersion: startingVersion,
+          acceptedTermsCurrent: false,
+          canAcceptTerms: true,
+        });
+
+        const accepted = await accept(developerId, clientId);
+        expect(accepted).toMatchObject({
+          clientId,
+          acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION,
+          acceptedTermsCurrent: true,
+          suspendedAt: null,
+        });
+        const stored = await storedTerms(clientId);
+        expect(stored.termsVersion).toBe(TEST_DEVELOPER_TERMS_VERSION);
+        expect(Math.abs(Date.now() - (stored.termsAcceptedAt as Date).getTime())).toBeLessThan(60_000);
+      }
+    });
+
+    it('accepts again without writing, keeping the time of the first acceptance', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await accept(developerId, clientId);
+      const first = await storedTerms(clientId);
+      const again = await accept(developerId, clientId);
+      expect(again).toMatchObject({ acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION, acceptedTermsCurrent: true });
+      expect(await storedTerms(clientId)).toEqual(first);
+    });
+
+    it('counts a later version as current, and never moves an app back from it', async () => {
+      const developerId = await createDeveloper();
+      // Versions are ISO dates; this one sorts after TEST_DEVELOPER_TERMS_VERSION.
+      const laterTerms = 'test-terms-2026-12-31';
+      const clientId = await appOnOldTerms(developerId, laterTerms);
+      const listed = (await runtime.registration.listApps(consoleDatabase, developerId)).find(
+        (app) => app.clientId === clientId,
+      );
+      expect(listed).toMatchObject({ acceptedTermsVersion: laterTerms, acceptedTermsCurrent: true });
+      expect(await accept(developerId, clientId)).toMatchObject({
+        acceptedTermsVersion: laterTerms,
+        acceptedTermsCurrent: true,
+      });
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: laterTerms, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses any version but the current one, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      for (const version of [undefined, null, '', OLD_TERMS, `${TEST_DEVELOPER_TERMS_VERSION} `, 42]) {
+        const refused = await refusal(accept(developerId, clientId, version));
+        expect(refused.reason).toBe('invalid_input');
+        expect(refused.message).toMatch(/not the current Boardsesh developer terms/);
+      }
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it("refuses while the deployment's developer terms are a draft", async () => {
+      const draftDatabase = createAuthorityDatabase('partner-registration-draft-accept');
+      try {
+        const draftRuntime = await createPartnerAuthorityRuntime(
+          draftDatabase.database,
+          { ...TEST_CONFIGURATION, developerTermsVersion: '2026-11-10-draft' },
+          { logbook: { feed: db, snapshots: db }, close: () => draftDatabase.close() },
+        );
+        const developerId = await createDeveloper();
+        const clientId = await appOnOldTerms(developerId);
+        // The console hides the button: there is nothing to accept yet.
+        expect((await draftRuntime.registration.listApps(consoleDatabase, developerId))[0]).toMatchObject({
+          acceptedTermsCurrent: false,
+          canAcceptTerms: false,
+        });
+        const refused = await refusal(
+          draftRuntime.registration.acceptTerms(consoleDatabase, developerId, clientId, '2026-11-10-draft'),
+        );
+        expect(refused.reason).toBe('terms_unpublished');
+        expect(refused.message).toMatch(/^Developer terms are not published yet/);
+        expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+      } finally {
+        await draftDatabase.close();
+      }
+    });
+
+    it("answers someone else's app as missing, and writes nothing", async () => {
+      const ownerId = await createDeveloper();
+      const clientId = await appOnOldTerms(ownerId);
+      const refused = await refusal(accept(await createDeveloper(), clientId));
+      expect(refused.reason).toBe('not_found');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses a suspended app, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, clientId));
+      await db
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: new Date(), suspensionReason: 'Phishing reports' })
+        .where(eq(oauthAppPolicy.clientId, clientId));
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('suspended');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app disabled without a suspension time, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0].canAcceptTerms).toBe(false);
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('suspended');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses, and writes nothing, when the app is suspended between its read and its write', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      const raw = postgres(getWorkerDatabaseUrl(), { max: 2, onnotice: () => {} });
+      const suspension = await raw.reserve();
+      try {
+        // An admin's suspension, written but not committed: the acceptance still
+        // reads the app as active, then its UPDATE queues on the policy row.
+        await suspension`BEGIN`;
+        const [{ pid }] = await suspension<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
+        await suspension`
+          UPDATE oauth_app_policy SET suspended_at = now(), suspension_reason = 'Phishing reports'
+          WHERE client_id = ${clientId}`;
+        const accepting = accept(developerId, clientId).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        // A barrier on what the database says: the acceptance waits behind the suspension.
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const [row] = await raw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
+          if (row.waiting >= 1) break;
+          if (Date.now() > deadline) throw new Error('The acceptance never waited on the suspension');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await suspension`COMMIT`;
+        const refused = await accepting;
+        expect(refused).toBeInstanceOf(PartnerRegistrationError);
+        expect((refused as PartnerRegistrationError).reason).toBe('suspended');
+      } finally {
+        await suspension`ROLLBACK`.catch(() => undefined);
+        suspension.release();
+        await raw.end({ timeout: 5 });
+      }
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app the managed policy does not describe, as an edit does, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      // Set up by Boardsesh: consent skipped, which the console never allows.
+      await db.update(oauthClient).set({ skipConsent: true }).where(eq(oauthClient.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0].canAcceptTerms).toBe(false);
+      const refused = await refusal(accept(developerId, clientId));
+      expect(refused.reason).toBe('app_not_managed');
+      expect(refused.message).toMatch(/^Boardsesh manages this app's settings/);
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app with no policy row instead of creating one', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.delete(oauthAppPolicy).where(eq(oauthAppPolicy.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0]).toMatchObject({
+        acceptedTermsVersion: null,
+        canAcceptTerms: false,
+      });
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('app_not_managed');
+      expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.clientId, clientId))).toBe(0);
+    });
+  });
+
   describe('deleting', () => {
     it('ends every connection, token and pending code of that app only', async () => {
       const developerId = await createDeveloper();

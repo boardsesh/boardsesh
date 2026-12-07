@@ -14,6 +14,7 @@ const TERMS_PATH = '/developers/terms';
 const SECTIONS = [
   { section: 'data', items: ['purpose', 'noSale', 'setterClimbs', 'delete', 'privacyPolicy', 'security'] },
   { section: 'api', items: ['limits', 'scopes', 'catalog', 'service'] },
+  { section: 'images', items: ['mark', 'source', 'sharing', 'expiry'] },
   { section: 'names', items: ['worksWith', 'ownName', 'boardBrands'] },
   { section: 'ours', items: ['suspend', 'changes', 'asIs'] },
 ] as const;

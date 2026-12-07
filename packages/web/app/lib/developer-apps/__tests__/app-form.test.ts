@@ -26,6 +26,9 @@ const APP: OAuthClient = {
   maxActiveConnections: 25,
   maxNewConnectionsPerDay: 20,
   activeConnections: 3,
+  acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
+  acceptedTermsCurrent: true,
+  canAcceptTerms: true,
 };
 
 describe('the register and edit form', () => {

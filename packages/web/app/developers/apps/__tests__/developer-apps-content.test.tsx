@@ -53,6 +53,9 @@ function app(overrides: Partial<OAuthClient> = {}): OAuthClient {
     maxActiveConnections: 25,
     maxNewConnectionsPerDay: 20,
     activeConnections: 3,
+    acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
+    acceptedTermsCurrent: true,
+    canAcceptTerms: true,
     ...overrides,
   };
 }
@@ -113,6 +116,114 @@ describe('DeveloperAppsContent', () => {
     expect(scoped.getByText('Confidential: secret in an HTTP Basic header')).toBeTruthy();
     expect(scoped.getByText('3 of 25 climbers connected')).toBeTruthy();
     expect(scoped.getByRole('button', { name: 'New secret' })).toBeTruthy();
+  });
+
+  it('shows the terms version each app accepted, and asks nothing of an app on the current terms', async () => {
+    serve({ MyOAuthClients: () => ({ myOAuthClients: [app()] }) });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    expect(card.getByText('Developer terms')).toBeTruthy();
+    expect(card.getByText(`Version ${PARTNER_DEVELOPER_TERMS_VERSION}`)).toBeTruthy();
+    expect(card.queryByText('New developer terms')).toBeNull();
+    expect(card.queryByRole('button', { name: 'Accept current terms' })).toBeNull();
+  });
+
+  it('asks an app on older terms to accept the current ones, and records them', async () => {
+    const accept = vi.fn(({ clientId }: Record<string, unknown>) => ({
+      acceptOAuthClientTerms: app({
+        clientId: String(clientId),
+        acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
+        acceptedTermsCurrent: true,
+      }),
+    }));
+    serve({
+      MyOAuthClients: () => ({
+        myOAuthClients: [app({ acceptedTermsVersion: '2026-01-01', acceptedTermsCurrent: false })],
+      }),
+      AcceptOAuthClientTerms: accept,
+    });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    expect(card.getByText('Version 2026-01-01')).toBeTruthy();
+    expect(card.getByText('New developer terms')).toBeTruthy();
+    const termsLink = card.getByRole('link', { name: 'Read the terms (opens in a new tab)' });
+    expect(termsLink.getAttribute('href')).toBe('/developers/terms');
+    expect(termsLink.getAttribute('target')).toBe('_blank');
+
+    fireEvent.click(card.getByRole('button', { name: 'Accept current terms' }));
+    await waitFor(() => expect(card.queryByText('New developer terms')).toBeNull());
+    expect(accept).toHaveBeenCalledWith({
+      clientId: 'bsk_planner',
+      acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION,
+    });
+    expect(card.getByText(`Version ${PARTNER_DEVELOPER_TERMS_VERSION}`)).toBeTruthy();
+    expect(mocks.showMessage).toHaveBeenCalledWith('Current terms accepted for Hangboard Planner', 'success');
+  });
+
+  it('offers the terms to an app registered before terms were recorded, but not to a suspended app', async () => {
+    serve({
+      MyOAuthClients: () => ({
+        myOAuthClients: [
+          app({ acceptedTermsVersion: null, acceptedTermsCurrent: false }),
+          app({
+            clientId: 'bsk_paused',
+            name: 'Paused Planner',
+            suspendedAt: '2026-11-20T09:00:00.000Z',
+            acceptedTermsVersion: null,
+            acceptedTermsCurrent: false,
+            canAcceptTerms: false,
+          }),
+        ],
+      }),
+    });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    expect(card.getByText('None accepted yet')).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Accept current terms' })).toBeTruthy();
+    const suspended = within(screen.getByRole('listitem', { name: 'Paused Planner' }));
+    expect(suspended.getByText('None accepted yet')).toBeTruthy();
+    expect(suspended.queryByRole('button', { name: 'Accept current terms' })).toBeNull();
+  });
+
+  it('gives an app Boardsesh manages the support address instead of a button that would be refused', async () => {
+    serve({
+      MyOAuthClients: () => ({
+        myOAuthClients: [app({ acceptedTermsVersion: null, acceptedTermsCurrent: false, canAcceptTerms: false })],
+      }),
+    });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    expect(card.getByText('New developer terms')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Accept current terms' })).toBeNull();
+    expect(
+      card.getByText(/Boardsesh manages this app's settings, so they can't be changed here\. Write to /),
+    ).toBeTruthy();
+    expect(card.getByRole('link', { name: 'Read the terms (opens in a new tab)' })).toBeTruthy();
+  });
+
+  it("shows the server's reason when accepting is refused, and keeps the notice", async () => {
+    serve({
+      MyOAuthClients: () => ({
+        myOAuthClients: [app({ acceptedTermsVersion: '2026-01-01', acceptedTermsCurrent: false })],
+      }),
+      AcceptOAuthClientTerms: () => {
+        throw graphQLRefusal(
+          { code: 'BAD_USER_INPUT', reason: 'INVALID_INPUT' },
+          'These are not the current Boardsesh developer terms. Reload the page to see the current ones.',
+        );
+      },
+    });
+    renderConsole();
+    const card = within(await screen.findByRole('listitem', { name: 'Hangboard Planner' }));
+    fireEvent.click(card.getByRole('button', { name: 'Accept current terms' }));
+    await waitFor(() =>
+      expect(mocks.showMessage).toHaveBeenCalledWith(
+        'These are not the current Boardsesh developer terms. Reload the page to see the current ones.',
+        'error',
+      ),
+    );
+    expect(card.getByText('New developer terms')).toBeTruthy();
+    expect((card.getByRole('button', { name: 'Accept current terms' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('says plainly when the account is not invited, instead of an empty list', async () => {

@@ -291,6 +291,7 @@ describe('the F12 entry point', () => {
     for (const context of [signedIn, anonymous]) {
       const calls = [
         oauthClientQueries.myOAuthClients(undefined, {}, context),
+        oauthClientMutations.acceptOAuthClientTerms(undefined, { clientId: 'x', acceptedTermsVersion: 'any' }, context),
         oauthClientMutations.rotateOAuthClientSecret(undefined, { clientId: 'x' }, context),
         oauthClientMutations.deleteOAuthClient(undefined, { clientId: 'x' }, context),
         oauthClientMutations.updateOAuthClient(undefined, { input: { clientId: 'x', name: 'Crimp Lab' } }, context),

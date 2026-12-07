@@ -1,5 +1,5 @@
 import { BOARD_TYPE_LABELS } from '@boardsesh/board-constants';
-import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
+import { isDraftDeveloperTermsVersion, PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
 import {
   compileNameRules,
   partnerNameImitation,
@@ -100,6 +100,16 @@ export interface PartnerAppRecord {
   maxNewConnectionsPerDay: number;
   /** Climbers connected now: the app redeemed a code and nobody has ended it. Deleting the app ends these. */
   activeConnections: number;
+  /** The developer terms version accepted for this app. Null for an app registered before terms were recorded. */
+  acceptedTermsVersion: string | null;
+  /** True when `acceptedTermsVersion` is the deployment's current developer terms or a later version. */
+  acceptedTermsCurrent: boolean;
+  /**
+   * True when the console can record the current terms for this app: they are
+   * published, and the app has a policy row, fits the managed policy and is not
+   * suspended. The same checks `acceptTerms` makes.
+   */
+  canAcceptTerms: boolean;
 }
 
 /** A new or rotated secret, returned once and never readable again. Null for a public app. */
@@ -475,11 +485,6 @@ function validateAuthMethod(rawMethod: unknown): PartnerAppAuthMethod {
   return match;
 }
 
-/** Terms the owner has not approved yet. No app registers against them. */
-export function isDraftDeveloperTermsVersion(termsVersion: string): boolean {
-  return termsVersion.endsWith('-draft');
-}
-
 /**
  * A new app needs the developer to have accepted the terms the console shows
  * now. An older version is refused too, so a console left open across a terms
@@ -488,6 +493,25 @@ export function isDraftDeveloperTermsVersion(termsVersion: string): boolean {
 function validateAcceptedTermsVersion(raw: unknown, termsVersion: string): string {
   if (raw !== termsVersion) {
     invalid('Accept the current Boardsesh developer terms to register an app. Reload the page to see them.');
+  }
+  return termsVersion;
+}
+
+/**
+ * The terms version a developer accepts for an app they already have. The same
+ * two rules as at registration: nothing while the current terms are a draft,
+ * and only the current version, so a console left open across a terms change
+ * asks again instead of recording text the developer never saw.
+ */
+export function normalizeTermsAcceptance(raw: unknown, termsVersion: string): string {
+  if (isDraftDeveloperTermsVersion(termsVersion)) {
+    throw new PartnerRegistrationError(
+      'terms_unpublished',
+      'Developer terms are not published yet, so there is nothing to accept. Try again once Boardsesh publishes them.',
+    );
+  }
+  if (raw !== termsVersion) {
+    invalid('These are not the current Boardsesh developer terms. Reload the page to see the current ones.');
   }
   return termsVersion;
 }

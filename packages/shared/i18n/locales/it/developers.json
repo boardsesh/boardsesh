@@ -67,6 +67,18 @@
     "connections_other": "{{count}} climber collegati su {{max}}",
     "newPerDay": "Fino a {{count}} nuovi climber al giorno",
     "registeredTerm": "Registrata",
+    "terms": {
+      "term": "Termini per sviluppatori",
+      "accepted": "Versione {{version}}",
+      "none": "Nessuna accettata finora",
+      "outdated": {
+        "title": "Nuovi termini per sviluppatori",
+        "body": "Questa app non ha accettato i termini per sviluppatori attuali. Alcune funzioni dell'API li richiedono."
+      },
+      "read": "Leggi i termini (si aprono in una nuova scheda)",
+      "accept": "Accetta i termini attuali",
+      "accepting": "Accettazione…"
+    },
     "suspended": {
       "title": "Sospesa da Boardsesh",
       "body": "Questa app non riceve token e non può essere modificata né eliminata. Motivo: {{reason}}",
@@ -147,7 +159,8 @@
   },
   "toasts": {
     "saved": "Modifiche salvate",
-    "deleted": "{{app}} eliminata"
+    "deleted": "{{app}} eliminata",
+    "termsAccepted": "Termini attuali accettati per {{app}}"
   },
   "errors": {
     "busy": "Boardsesh è occupato. Riprova tra qualche secondo.",
@@ -182,7 +195,7 @@
       "items": {
         "purpose": "Use what a climber shares only for the features they connected your app for.",
         "noSale": "Don’t sell or rent it, and don’t share it with anyone for advertising, profiling or data brokering.",
-        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it.",
+        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it. The one exception is the climb image of a tick the climber shares. “Climb images” says what counts as sharing.",
         "delete": "Delete a climber’s Boardsesh data when they disconnect your app or ask you to, unless they ask you to keep it.",
         "privacyPolicy": "Have a privacy policy that says what you do with Boardsesh data, and register its link with your app. Climbers see it before they approve.",
         "security": "Keep tokens and client secrets on your server or in the device’s secure storage, never in a URL or a log. If you learn that one leaked, or that someone reached climbers’ data without permission, tell us at legal@boardsesh.com within 72 hours."
@@ -197,6 +210,15 @@
         "service": "Board control, sessions and the climb catalogue are not part of the API. An app whose accounts, climbing, board control or sessions run on Boardsesh’s servers needs our written permission, which we don’t currently give."
       }
     },
+    "images": {
+      "title": "Climb images",
+      "items": {
+        "mark": "Climb images from the Boardsesh image API carry the Boardsesh mark. Show each image whole, and don’t crop, cover, blur or remove the mark. If you draw climb images yourself from data you got from Boardsesh, through the API or the nightly snapshots, show the Boardsesh mark or the words “Climb data from Boardsesh” with each image.",
+        "source": "Get climb images only from the image API. Don’t use Boardsesh’s other image addresses in your app or service.",
+        "sharing": "You may show a climb image to other people only when the climber shares that tick. Sharing means the climber chooses to share each tick with an action in your app, such as a share button. A feed that is public by default is not sharing. Don’t collect the climb images you show to other people into a list, gallery or catalogue of climbs. You may show climbers their own climb images in your app, for example as thumbnails in their logbook.",
+        "expiry": "Fetch an image again after its expiry time. When the API stops returning an image, stop showing the copies your app or service hosts or serves. This doesn’t cover copies the climber already shared outside your app."
+      }
+    },
     "names": {
       "title": "Names and trademarks",
       "items": {
@@ -209,7 +231,7 @@
       "title": "What Boardsesh may do",
       "items": {
         "suspend": "Suspend or delete an app that breaks these terms, puts climbers at risk or overloads the service. When we suspend an app, the console shows you the reason.",
-        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. The console shows the new version, and the next app you register accepts it.",
+        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. Some API features need the current version of these terms. The console asks you to accept it.",
         "asIs": "The API is provided as it is, with no promise that it is always available or free of errors."
       }
     },

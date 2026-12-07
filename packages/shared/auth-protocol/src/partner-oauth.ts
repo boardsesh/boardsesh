@@ -24,10 +24,30 @@ export function parseGymMcpMode(rawMode: string | undefined): GymMcpMode {
  * console sends it with every new app and the backend refuses any other value,
  * then records it on the app's policy row with the time.
  *
- * Published 2026-11-17 (#6981 F18). Change it to the approval date whenever the
- * text changes: a new value makes the next registration accept the new text.
+ * Published 2026-11-17 (#6981 F18); the "Climb images" section and the
+ * re-accept clause were approved 2026-12-07. Change it to the approval date
+ * whenever the text changes: a new value makes the next registration accept the new text.
+ * A new version also needs every existing app to re-accept it in the console
+ * (`acceptOAuthClientTerms`); until then the app's accepted version is not current.
  */
-export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-11-17';
+export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-12-07';
+
+/**
+ * Terms the owner has not approved yet: a version ending in `-draft`. No app
+ * registers against them or accepts them, and the console asks for neither.
+ */
+export function isDraftDeveloperTermsVersion(termsVersion: string): boolean {
+  return termsVersion.endsWith('-draft');
+}
+
+/**
+ * Whether the terms an app accepted cover the current ones. Versions are ISO
+ * dates, so they compare as strings: the current version or a later one does
+ * (a later one is what an app keeps after a deployment rolls back).
+ */
+export function developerTermsVersionCovers(acceptedTermsVersion: string | null, currentTermsVersion: string): boolean {
+  return acceptedTermsVersion !== null && acceptedTermsVersion >= currentTermsVersion;
+}
 
 /**
  * Machine-readable `error` codes the consent routes answer with, beside a

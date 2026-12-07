@@ -19,7 +19,11 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import type { WebSignInProof } from '@boardsesh/shared-schema';
-import { PARTNER_SUPPORT_EMAIL } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  developerTermsVersionCovers,
+  isDraftDeveloperTermsVersion,
+  PARTNER_SUPPORT_EMAIL,
+} from '@boardsesh/auth-protocol/partner-oauth';
 // Type only: the email owns the notice's shape, and never reaches into this folder.
 import type { PartnerAppChangeNotice, PartnerAppDetail } from '../../email/partner-app-emails';
 import { logger } from '../../utils/logger';
@@ -31,6 +35,7 @@ import type { PartnerRegisteredOrigins } from './registered-origins';
 import {
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
+  normalizeTermsAcceptance,
   PARTNER_APP_AUTH_METHODS,
   PARTNER_APP_REGISTRATION_WINDOW_DAYS,
   PARTNER_APP_REGISTRATIONS_PER_WINDOW,
@@ -162,11 +167,28 @@ export function managedClientProblem(row: OAuthClientRow, developerId: string): 
   return null;
 }
 
+/**
+ * Whether the console may record terms for the app: the current terms are
+ * published, and the app has a policy row (where the terms live), fits the
+ * managed policy and is not suspended. `acceptTerms` refuses every other app.
+ */
+function termsAcceptable(
+  row: OAuthClientRow,
+  policy: OAuthAppPolicyRow | null | undefined,
+  currentTermsVersion: string,
+): boolean {
+  if (isDraftDeveloperTermsVersion(currentTermsVersion) || !policy || isSuspended(row, policy)) return false;
+  return row.userId !== null && managedClientProblem(row, row.userId) === null;
+}
+
+/** `currentTermsVersion` is the deployment's developer terms, which the app may not have accepted yet. */
 function toRecord(
   row: OAuthClientRow,
   policy: OAuthAppPolicyRow | null | undefined,
   activeConnections: number,
+  currentTermsVersion: string,
 ): PartnerAppRecord {
+  const acceptedTermsVersion = policy?.termsVersion ?? null;
   return {
     clientId: row.clientId,
     name: row.name ?? '',
@@ -183,6 +205,9 @@ function toRecord(
     maxActiveConnections: policy?.maxActiveConnections ?? PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
     maxNewConnectionsPerDay: policy?.maxNewConnectionsPerDay ?? PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
     activeConnections,
+    acceptedTermsVersion,
+    acceptedTermsCurrent: developerTermsVersionCovers(acceptedTermsVersion, currentTermsVersion),
+    canAcceptTerms: termsAcceptable(row, policy, currentTermsVersion),
   };
 }
 
@@ -363,6 +388,20 @@ export interface PartnerRegistration {
     clientId: string,
     signIn: WebSignInProof | null | undefined,
   ): Promise<PartnerAppCredentials>;
+  /**
+   * Records that the developer accepted the current developer terms for an app
+   * registered under older ones (or none). Refused while the current terms are
+   * a draft, and for an app an edit is refused for (missing, suspended, or not
+   * the console's to manage), plus one with no policy row. Needs no recent
+   * sign-in. An app already on these terms or later ones is left as it is, so
+   * a newer version is never overwritten and the first acceptance time stays.
+   */
+  acceptTerms(
+    database: PartnerDatabase,
+    developerId: string,
+    clientId: string,
+    acceptedTermsVersion: unknown,
+  ): Promise<PartnerAppRecord>;
   /** False when the developer has no app with that id. Needs a recent `signIn`. */
   deleteApp(
     database: PartnerDatabase,
@@ -439,7 +478,9 @@ export function createPartnerRegistration({
         database,
         rows.map(({ row }) => row.clientId),
       );
-      return rows.map(({ row, policy }) => toRecord(row, policy, active.get(row.clientId) ?? 0));
+      return rows.map(({ row, policy }) =>
+        toRecord(row, policy, active.get(row.clientId) ?? 0, configuration.developerTermsVersion),
+      );
     },
 
     async createApp(database, developerId, rawInput, options) {
@@ -517,7 +558,7 @@ export function createPartnerRegistration({
           .insert(partnerAppRegistrations)
           .values({ clientId: row.clientId, developerUserId: developerId, registeredAt: row.createdAt ?? new Date() });
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, 0),
+          app: toRecord(row, policy, 0, configuration.developerTermsVersion),
           clientSecret: registered.client_secret ?? null,
         };
         // Not gated: told instead, so a developer hears of an app someone else registered in their name.
@@ -614,7 +655,12 @@ export function createPartnerRegistration({
           };
         }
         return {
-          updated: toRecord(current.row, current.policy, await activeConnectionsOf(transaction, clientId)),
+          updated: toRecord(
+            current.row,
+            current.policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           notice: changed,
         };
       });
@@ -639,7 +685,12 @@ export function createPartnerRegistration({
           throw new Error('Secret rotation returned no secret.');
         }
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, await activeConnectionsOf(transaction, clientId)),
+          app: toRecord(
+            row,
+            policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           clientSecret: provided.client_secret,
         };
         const changed: PendingNotice = {
@@ -656,6 +707,41 @@ export function createPartnerRegistration({
       });
       notifyAfterCommit(notice);
       return rotated;
+    },
+
+    async acceptTerms(database, developerId, clientId, rawVersion) {
+      // Checked before the database: a draft, or terms the developer did not see, is refused for every app alike.
+      const acceptedTermsVersion = normalizeTermsAcceptance(rawVersion, configuration.developerTermsVersion);
+      return inRegistrationTransaction(database, async (transaction) => {
+        // The lock a ban takes: a ban committed while this waited has suspended the app by now.
+        await lockDeveloper(transaction, developerId);
+        const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
+        // Refused as an edit is: an app the managed policy does not describe is
+        // Boardsesh's to change. So is one with no policy row, where the terms live.
+        if (!policy || managedClientProblem(row, developerId) !== null) {
+          throw new PartnerRegistrationError(
+            'app_not_managed',
+            `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
+          );
+        }
+        const activeConnections = await activeConnectionsOf(transaction, clientId);
+        // Already on these terms or later ones: write nothing, so a newer version
+        // is never overwritten and the record keeps when the developer first agreed.
+        if (developerTermsVersionCovers(policy.termsVersion, acceptedTermsVersion)) {
+          return toRecord(row, policy, activeConnections, configuration.developerTermsVersion);
+        }
+        const now = new Date();
+        const [accepted] = await transaction
+          .update(oauthAppPolicy)
+          .set({ termsVersion: acceptedTermsVersion, termsAcceptedAt: now, updatedAt: now })
+          .where(and(eq(oauthAppPolicy.clientId, clientId), isNull(oauthAppPolicy.suspendedAt)))
+          .returning();
+        // Suspended by an admin after the read above.
+        if (!accepted) {
+          throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be changed.');
+        }
+        return toRecord(row, accepted, activeConnections, configuration.developerTermsVersion);
+      });
     },
 
     async deleteApp(database, developerId, clientId, signIn) {

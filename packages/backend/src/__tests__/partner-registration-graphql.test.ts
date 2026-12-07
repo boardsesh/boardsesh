@@ -16,6 +16,7 @@ import {
 import type { ConnectionContext, CreateOAuthClientInput } from '@boardsesh/shared-schema';
 import {
   oauthAccessToken,
+  oauthAppPolicy,
   oauthClient,
   partnerAppRegistrations,
   partnerDeveloperEmails,
@@ -80,6 +81,15 @@ const UPDATE_MUTATION = /* GraphQL */ `
       clientId
       name
       redirectUris
+    }
+  }
+`;
+const ACCEPT_TERMS_MUTATION = /* GraphQL */ `
+  mutation AcceptTerms($clientId: ID!, $acceptedTermsVersion: String!) {
+    acceptOAuthClientTerms(clientId: $clientId, acceptedTermsVersion: $acceptedTermsVersion) {
+      clientId
+      acceptedTermsVersion
+      acceptedTermsCurrent
     }
   }
 `;
@@ -277,6 +287,9 @@ describe('with PARTNER_OAUTH_MODE off, in the real server', () => {
           {
             query: `mutation { updateOAuthClient(input: { clientId: "x", name: "Crimp Lab" }) { clientId } }`,
           },
+          {
+            query: `mutation { acceptOAuthClientTerms(clientId: "x", acceptedTermsVersion: "x") { clientId } }`,
+          },
           { query: `mutation { rotateOAuthClientSecret(clientId: "x") { clientSecret } }` },
           { query: `mutation { deleteOAuthClient(clientId: "x") }` },
         ];
@@ -313,13 +326,23 @@ describe('with PARTNER_OAUTH_MODE allowlist, in the real server', () => {
   let addressDeveloperId: string;
   /** A fourth, for the recent sign-in test, which spends nine writes. */
   let signInDeveloperId: string;
+  /** A fifth, for the terms test, which spends five writes. */
+  let termsDeveloperId: string;
 
   beforeAll(async () => {
     developerId = await createDeveloper();
     secondDeveloperId = await createDeveloper();
     addressDeveloperId = await createDeveloper();
     signInDeveloperId = await createDeveloper();
-    posthog.invite('someone-else', developerId, secondDeveloperId, addressDeveloperId, signInDeveloperId);
+    termsDeveloperId = await createDeveloper();
+    posthog.invite(
+      'someone-else',
+      developerId,
+      secondDeveloperId,
+      addressDeveloperId,
+      signInDeveloperId,
+      termsDeveloperId,
+    );
     server = await startRealServer({
       ...posthog.environment,
       PARTNER_OAUTH_MODE: 'allowlist',
@@ -594,6 +617,54 @@ describe('with PARTNER_OAUTH_MODE allowlist, in the real server', () => {
         name: APP_INPUT.name,
         publisherName: 'Planner Labs Ltd',
       });
+    },
+    TEST_DEADLINE_MS,
+  );
+
+  it(
+    'lets a developer accept the current terms for an app on older ones, from an old sign-in',
+    async () => {
+      await enoughWindowLeft();
+      const bearer = await firstPartyToken(termsDeveloperId);
+      const created = await server.graphql({ query: CREATE_MUTATION, variables: { input: APP_INPUT } }, { bearer });
+      expect(created.body.errors).toBeUndefined();
+      const { clientId } = (created.body.data as { createOAuthClient: { client: { clientId: string } } })
+        .createOAuthClient.client;
+      await db.update(oauthAppPolicy).set({ termsVersion: '2026-01-01' }).where(eq(oauthAppPolicy.clientId, clientId));
+
+      const listed = await server.graphql(
+        { query: `query { myOAuthClients { clientId acceptedTermsVersion acceptedTermsCurrent canAcceptTerms } }` },
+        { bearer },
+      );
+      expect(listed.body.data?.myOAuthClients).toEqual([
+        { clientId, acceptedTermsVersion: '2026-01-01', acceptedTermsCurrent: false, canAcceptTerms: true },
+      ]);
+
+      const outdated = await server.graphql(
+        { query: ACCEPT_TERMS_MUTATION, variables: { clientId, acceptedTermsVersion: '2026-01-01' } },
+        { bearer },
+      );
+      expect(errorOf(outdated)?.extensions).toMatchObject({ code: 'BAD_USER_INPUT', reason: 'INVALID_INPUT' });
+
+      // A first-party app token carries no www sign-in time, and accepting needs none.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const accepted = await server.graphql(
+          { query: ACCEPT_TERMS_MUTATION, variables: { clientId, acceptedTermsVersion: TERMS_VERSION } },
+          { bearer },
+        );
+        expect(accepted.body.errors).toBeUndefined();
+        expect(accepted.body.data?.acceptOAuthClientTerms).toEqual({
+          clientId,
+          acceptedTermsVersion: TERMS_VERSION,
+          acceptedTermsCurrent: true,
+        });
+      }
+
+      const missing = await server.graphql(
+        { query: ACCEPT_TERMS_MUTATION, variables: { clientId: 'not-an-app', acceptedTermsVersion: TERMS_VERSION } },
+        { bearer },
+      );
+      expect(errorOf(missing)?.extensions).toMatchObject({ code: 'NOT_FOUND', reason: 'NOT_FOUND' });
     },
     TEST_DEADLINE_MS,
   );

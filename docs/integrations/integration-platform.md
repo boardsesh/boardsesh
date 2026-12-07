@@ -1526,7 +1526,8 @@ What it does not prove:
 A developer console at `https://www.boardsesh.com/developers/apps`
 (`robots: noindex`), backed by internal GraphQL mutations in
 `packages/backend` (`createOAuthClient`, `updateOAuthClient`,
-`rotateOAuthClientSecret`, `deleteOAuthClient`, `myOAuthClients`).
+`acceptOAuthClientTerms`, `rotateOAuthClientSecret`, `deleteOAuthClient`,
+`myOAuthClients`).
 
 Form fields: name, publisher name, homepage URL, privacy policy URL, the
 developer terms box (registration only), client
@@ -1574,7 +1575,8 @@ scripts remain available under `packages/backend/src/scripts/` as the fallback.
 ### What the backend does today (F12)
 
 **Operations.** `myOAuthClients`, `createOAuthClient`, `updateOAuthClient`,
-`rotateOAuthClientSecret` and `deleteOAuthClient` in `@boardsesh/shared-schema`,
+`acceptOAuthClientTerms`, `rotateOAuthClientSecret` and `deleteOAuthClient` in
+`@boardsesh/shared-schema`,
 served by `graphql/resolvers/oauth-clients/partner-registration.ts` on the
 ordinary GraphQL pool. Each checks, in this order: the mode (`off` answers
 `NOT_FOUND`, `hold` answers `SERVICE_UNAVAILABLE`, before anything else); a
@@ -1891,7 +1893,38 @@ yet", in every mode that reaches registration. Otherwise it refuses any other
 accepted value with `BAD_USER_INPUT`, so a console left open across a terms change
 asks the developer to reload, and writes the version and the time to
 `oauth_app_policy.terms_version` and `terms_accepted_at`. An edit does not ask
-again, and apps registered before this have both columns empty. The route
+again, and apps registered before this have both columns empty.
+
+**Accepting new terms for an existing app.** `OAuthClient.acceptedTermsVersion`
+is the version on the app's policy row (null when none was recorded) and
+`acceptedTermsCurrent` says whether it is the deployment's current version or a
+later one. Versions are ISO dates, so they compare as strings
+(`developerTermsVersionCovers` in `@boardsesh/auth-protocol/partner-oauth`).
+When it is not current, the app's card on `/developers/apps` shows a "New
+developer terms" notice with a link to `/developers/terms` and an "Accept
+current terms" button. The notice is hidden while the shipped version is a
+draft, since there is nothing to accept. `OAuthClient.canAcceptTerms` is false
+for an app the console would refuse (a draft, a suspended app, no policy row,
+or an app the managed policy does not describe), and the card then names the
+support address instead of showing the button. The button calls `acceptOAuthClientTerms(clientId, acceptedTermsVersion)`
+with the shared constant, through the same entry steps as an edit: the mode,
+the account and its write limit, the developer ban, admission (`developer-console`
+in `allowlist`, the email proof in `open`) and the address limit. It needs no
+recent sign-in and is not stopped by the registration pause. The backend
+(`acceptTerms` in `auth/partner/registration.ts`) refuses a draft current version
+(`TERMS_UNPUBLISHED`) and any other version (`INVALID_INPUT`, "Reload the page")
+before it touches the database, then takes the developer lock, refuses an app
+that is not the developer's (`NOT_FOUND`) or is suspended (`SUSPENDED`), and,
+as an edit does, an app the managed policy does not describe
+(`APP_NOT_MANAGED`), plus one with no policy row, never creating one. It writes
+`terms_version` and `terms_accepted_at` on the policy row, only while the row
+is not suspended, so a suspension that commits between the read and the write
+still refuses (`SUSPENDED`). An app already on the current version or a later
+one is left as it is, so a newer version is never overwritten and
+`terms_accepted_at` keeps the first acceptance. No email goes out. A new terms version therefore needs every
+existing app to accept it here: features that need the new terms check
+`terms_version`, and until the developer clicks, the app keeps its older
+acceptance. The route
 sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `no-referrer` and
 `no-store`, and loads no ad pixel. PostHog on www is the lite SDK with no
 autocapture or replay, so it never sees the page's text.
@@ -3020,21 +3053,45 @@ What LEGAL.md implies:
   nothing on it lets an app control a board, run a session or browse the
   catalog. **Neither LEGAL.md nor `/legal` changes until the owner approves the
   text**; the proposal for both is in the description of #7411.
+- **Partner climb images in LEGAL.md.** A further paragraph in the same
+  section, in LEGAL.md and in `/legal` in every locale
+  (`legal.hostedService.partnerImages`), says that images Boardsesh renders for
+  partner apps carry the Boardsesh mark, that the mark says which software drew
+  the image, and that it is no claim to the board's design, its holds or any
+  manufacturer's artwork. The same owner-approval rule applies to it.
 - **Developer terms** at www `/developers/terms`, with the console's same
   signed-in gate: `developer-console` in `allowlist`, public self-service in
   `open`. They are English in every locale. They cover:
   use data only for what the climber connected the app for; no sale, rental,
   advertising or data brokering; the climb details a tick carries, including
   someone else's draft or unlisted climb, are for the climber's own logbook and
-  are never re-published or collected into a list; delete on disconnect or
+  are never re-published or collected into a list, except in the climb image
+  of a tick the climber shares; delete on disconnect or
   request; a privacy policy; secrets kept safe and leaks reported within 72
-  hours; rate limits and scopes respected; no catalog copying; compatibility
+  hours; rate limits and scopes respected; no catalog copying; climb images
+  (from the partner image API) shown whole, the Boardsesh mark never cropped,
+  covered, blurred or removed; a climb image an app draws itself from Boardsesh
+  data (API or nightly snapshots) shown with the Boardsesh mark or the words
+  "Climb data from Boardsesh"; climb images fetched only from the image API,
+  never from Boardsesh's other image addresses (`/render/board`, `/og/*`); a
+  climb image shown to other people only when the climber shares that tick,
+  which means choosing to share each tick with an action in the app such as a
+  share button (a feed public by default is not sharing); the images shown to
+  other people never collected into a list, gallery or catalogue of climbs,
+  while a climber's own logbook may show their climb images; an image fetched
+  again after its expiry, and the copies the app hosts or serves dropped once
+  the API stops returning it (copies the climber already shared elsewhere are
+  out of the app's reach); compatibility
   wording, not endorsement ("Works with Boardsesh"), and board brands only to
-  name boards; and Boardsesh may suspend or delete an app that breaks them.
+  name boards; and Boardsesh may suspend or delete an app that breaks them, and
+  may change the API and the terms. Some API features need the current version
+  of the terms, and the console asks the developer to accept it for each
+  existing app ([above](#what-the-backend-does-today-f12)).
   Registration requires the current version (below), and **refuses every app
   while that version is a draft** (a version ending in `-draft`; the shipped
-  `PARTNER_DEVELOPER_TERMS_VERSION` has been the dated `2026-11-17` since the
-  owner approved the text, and the console's register form would answer
+  `PARTNER_DEVELOPER_TERMS_VERSION` was first the dated `2026-11-17`, and is
+  `2026-12-07` since the owner approved the "Climb images" section and the
+  `LEGAL.md` partner-images paragraph that day; the console's register form would answer
   "Developer terms are not published yet" for a draft).
 - **Privacy policy**: an "Apps you connect" section on www `/privacy`, shown
   only while the web's `PARTNER_OAUTH_MODE` is not `off`, in every locale. It

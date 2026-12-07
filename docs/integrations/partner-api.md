@@ -75,6 +75,14 @@ Open registration, when it is on:
 3. Accept the developer terms (`https://www.boardsesh.com/developers/terms`).
 4. Create an app. It is usable immediately.
 
+Each app records the terms version you accepted, and the console shows it. When
+Boardsesh publishes a new version, apps you already registered keep the older
+one until you accept the new one: the app's card says "New developer terms" and
+has an "Accept current terms" button. Some API features need the current
+version, so accept it before you rely on one of them. Read the terms first; the
+card links to them. For an app Boardsesh set up for you, the card gives the
+support address instead of the button.
+
 While registration is invite-only (`allowlist` mode), the console only lets in
 developer accounts the Boardsesh team has invited, and the email proof is not
 asked for. Anyone else sees "App registration is invite-only for now".
