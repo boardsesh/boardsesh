@@ -1105,3 +1105,39 @@ describe('findUnscannableSharedOperationImports', () => {
     expect(findUnscannableSharedOperationImports(`import * as React from 'react';`, 'some-file.ts')).toEqual([]);
   });
 });
+
+describe('unreleased Strava screenshot rollout adapter', () => {
+  const oldQuery =
+    'query GetIntegrations { integrations { provider connected externalAccountName autoSyncEnabled status lastSyncAt lastError } }';
+  const request = oldQuery.replace('connected', 'connected available unavailableReason');
+  const disconnected = {
+    provider: 'STRAVA',
+    connected: false,
+    externalAccountName: null,
+    autoSyncEnabled: true,
+    status: null,
+    lastSyncAt: null,
+    lastError: null,
+  };
+  function fixture(account: Record<string, unknown>): GraphqlFixtureFile {
+    return {
+      operationName: 'GetIntegrations',
+      query: oldQuery,
+      response: { data: { integrations: [account] } },
+    } as GraphqlFixtureFile;
+  }
+  it('adds only a test rollout default and leaves recorded bytes untouched', () => {
+    const recorded = fixture(disconnected);
+    const before = JSON.stringify(recorded);
+    expect(replayCompatibleFixtureResponse(request, recorded)).toMatchObject({
+      response: { data: { integrations: [{ available: false, unavailableReason: 'not_enabled' }] } },
+    });
+    expect(JSON.stringify(recorded)).toBe(before);
+  });
+  it('does not manufacture availability for connected or changed recordings', () => {
+    expect(replayCompatibleFixtureResponse(request, fixture({ ...disconnected, connected: true }))).toBeNull();
+    expect(
+      replayCompatibleFixtureResponse(request.replace('status', 'status mystery'), fixture(disconnected)),
+    ).toBeNull();
+  });
+});

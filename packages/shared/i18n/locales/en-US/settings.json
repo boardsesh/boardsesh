@@ -667,18 +667,22 @@
       "connectedAs": "Connected as {{name}}",
       "connected": "Connected",
       "autoSync": "Upload sessions automatically",
-      "autoSyncDescription": "Finished sessions appear on your Strava feed as rock climbing activities.",
+      "autoSyncDescription": "When enabled, your finished recorded sessions upload as rock climbing activities. Your Strava privacy settings decide who can see them.",
       "disconnect": "Disconnect",
       "disconnectConfirmTitle": "Disconnect Strava?",
       "disconnectConfirmBody": "New sessions will stop uploading to Strava. Activities already uploaded stay on Strava.",
       "reconnect": "Reconnect",
-      "expired": "Connection expired. Reconnect to keep uploading."
+      "expired": "Connection expired. Reconnect to keep uploading.",
+      "connectDescription": "Connect to share your recorded sessions. Automatic uploads start only when you turn them on. Your Strava privacy settings decide who can see them.",
+      "unavailable": "Strava linking is not available yet. You can still save a session card.",
+      "loadFailed": "Could not check your Strava connection. Try again."
     },
     "toast": {
       "connected": "Strava connected",
       "connectFailed": "Couldn't connect to Strava",
-      "disconnected": "Strava disconnected",
-      "disconnectFailed": "Couldn't disconnect Strava. Try again."
+      "disconnected": "Disconnected. Your saved Strava details were removed.",
+      "disconnectFailed": "Couldn't disconnect Strava. Try again.",
+      "autoSyncFailed": "Could not change automatic uploads. Try again."
     },
     "garmin": {
       "title": "Garmin"

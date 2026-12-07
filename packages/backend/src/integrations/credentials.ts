@@ -1,104 +1,160 @@
-// Credential persistence + token-refresh lifecycle for integration providers.
-// Tokens are encrypted at rest with @boardsesh/crypto; this module is the only
-// place that decrypts them.
-
-import { and, eq } from 'drizzle-orm';
+// Encrypted credentials. Every token use is tied to the current connection,
+// so disconnect/reconnect cannot revive a queued upload's old authorization.
+import { randomUUID } from 'node:crypto';
+import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { integrationCredentials } from '@boardsesh/db/schema';
 import { encrypt, decrypt } from '@boardsesh/crypto';
 import { getProvider, type ProviderName } from './registry';
 import { IntegrationHttpError } from './strava';
+import { assertIntegrationAvailable, integrationAthleteCapacity } from './availability';
 import type { ProviderTokens } from './types';
+import type { BackgroundJobContext } from '../workers/families/types';
 import { logger } from '../utils/logger';
+import { redactIntegrationExports } from './redaction';
 
 export type IntegrationCredentialRow = typeof integrationCredentials.$inferSelect;
-
-/** Refresh the access token when it expires within this window. */
 const TOKEN_REFRESH_LEEWAY_MS = 5 * 60 * 1000;
 
 function isTokenFresh(row: IntegrationCredentialRow): boolean {
   return !!row.tokenExpiresAt && row.tokenExpiresAt.getTime() >= Date.now() + TOKEN_REFRESH_LEEWAY_MS;
 }
 
-async function loadCredentialById(credId: bigint): Promise<IntegrationCredentialRow | null> {
-  const [row] = await db.select().from(integrationCredentials).where(eq(integrationCredentials.id, credId)).limit(1);
-  return row ?? null;
-}
-
 export async function upsertCredential(userId: string, provider: ProviderName, tokens: ProviderTokens): Promise<void> {
-  const now = new Date();
-  const values = {
-    userId,
-    provider,
-    encryptedAccessToken: encrypt(tokens.accessToken),
-    encryptedRefreshToken: encrypt(tokens.refreshToken),
-    tokenExpiresAt: tokens.expiresAt,
-    externalAccountId: tokens.externalAccountId || null,
-    externalAccountName: tokens.externalAccountName,
-    scopes: tokens.scopes,
-    status: 'active' as const,
-    lastError: null,
-    updatedAt: now,
-  };
-
-  await db
-    .insert(integrationCredentials)
-    .values(values)
-    .onConflictDoUpdate({
-      target: [integrationCredentials.userId, integrationCredentials.provider],
-      set: {
-        encryptedAccessToken: values.encryptedAccessToken,
-        encryptedRefreshToken: values.encryptedRefreshToken,
-        tokenExpiresAt: values.tokenExpiresAt,
-        externalAccountId: values.externalAccountId,
-        externalAccountName: values.externalAccountName,
-        scopes: values.scopes,
-        status: values.status,
-        lastError: values.lastError,
-        updatedAt: values.updatedAt,
-      },
-    });
+  assertIntegrationAvailable(userId, provider);
+  if (!tokens.externalAccountId) throw new Error('Integration account identity is missing');
+  await db.transaction(async (transaction) => {
+    // Admission is shared by every backend replica. Counting outside this lock
+    // would let two OAuth callbacks spend the last approved slot.
+    await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('strava-integration-admission'))`);
+    const [existing] = await transaction
+      .select()
+      .from(integrationCredentials)
+      .where(and(eq(integrationCredentials.userId, userId), eq(integrationCredentials.provider, provider)))
+      .limit(1)
+      .for('update');
+    if (existing?.status === 'disconnecting' && existing.updatedAt.getTime() > Date.now() - 60_000) {
+      throw new Error('Integration disconnect is still in progress');
+    }
+    if (existing?.encryptedAccessToken && existing.externalAccountId !== tokens.externalAccountId) {
+      throw new Error('Disconnect the linked account before switching athletes');
+    }
+    const [otherAccount] = await transaction
+      .select({ id: integrationCredentials.id })
+      .from(integrationCredentials)
+      .where(
+        and(
+          eq(integrationCredentials.provider, provider),
+          eq(integrationCredentials.externalAccountId, tokens.externalAccountId),
+          ne(integrationCredentials.userId, userId),
+          ne(integrationCredentials.status, 'revoked'),
+        ),
+      )
+      .limit(1);
+    if (otherAccount) throw new Error('This athlete is already connected to another account');
+    if (!existing || existing.status === 'revoked') {
+      const [usage] = await transaction
+        .select({ total: count() })
+        .from(integrationCredentials)
+        .where(and(eq(integrationCredentials.provider, provider), ne(integrationCredentials.status, 'revoked')));
+      if (usage.total >= integrationAthleteCapacity()) throw new Error('Integration beta is full');
+    }
+    const credentials = {
+      userId,
+      provider,
+      encryptedAccessToken: encrypt(tokens.accessToken),
+      encryptedRefreshToken: encrypt(tokens.refreshToken),
+      tokenExpiresAt: tokens.expiresAt,
+      externalAccountId: tokens.externalAccountId,
+      externalAccountName: tokens.externalAccountName,
+      scopes: tokens.scopes,
+      connectionGeneration: randomUUID(),
+      status: 'active',
+      lastError: null,
+      updatedAt: new Date(),
+      // Consent is explicit. A reconnect preserves the user's previous choice.
+      autoSyncEnabled: !!(existing?.autoSyncEnabled && existing.autoSyncEnabledAt),
+      autoSyncEnabledAt: existing?.autoSyncEnabled && existing.autoSyncEnabledAt ? new Date() : null,
+    };
+    await transaction
+      .insert(integrationCredentials)
+      .values(credentials)
+      .onConflictDoUpdate({
+        target: [integrationCredentials.userId, integrationCredentials.provider],
+        set: credentials,
+      });
+  });
 }
 
-/**
- * Return a usable access token for a credential row, refreshing it first when
- * it is missing an expiry or about to expire. A rotated refresh token is
- * persisted (encrypted) before the new access token is returned.
- *
- * Concurrency: the caller's row may be stale by the time this runs (e.g. two
- * sessions ending near-simultaneously for the same user), so the row is
- * re-read at entry, the persist is an optimistic update conditioned on the
- * exact refresh-token ciphertext we read (a concurrent refresh changes it),
- * and a 400/401 refresh failure re-checks for a concurrent winner before
- * concluding the credential is dead — the failure may just mean another
- * request already used (and rotated) the refresh token we tried.
- *
- * On a genuine 400/401 refresh failure the credential is marked 'expired' and
- * the error rethrown so callers can surface a re-connect prompt.
- */
-export async function getFreshAccessToken(credRow: IntegrationCredentialRow): Promise<string> {
-  const current = (await loadCredentialById(credRow.id)) ?? credRow;
-  if (!current.encryptedAccessToken || !current.encryptedRefreshToken) {
-    throw new Error('Integration credential is missing stored tokens');
+function requireCurrentConnection(
+  current: IntegrationCredentialRow | undefined,
+  expected: IntegrationCredentialRow,
+  verifyAuthorization = false,
+): IntegrationCredentialRow {
+  const usableStatus =
+    current?.status === 'active' ||
+    (verifyAuthorization && (current?.status === 'expired' || current?.status === 'error'));
+  if (
+    !current ||
+    !usableStatus ||
+    current.connectionGeneration !== expected.connectionGeneration ||
+    current.externalAccountId !== expected.externalAccountId ||
+    !current.encryptedAccessToken ||
+    !current.encryptedRefreshToken
+  ) {
+    throw new Error('Integration credential is not usable; reconnect your account');
   }
+  return current;
+}
 
-  if (isTokenFresh(current)) {
-    return decrypt(current.encryptedAccessToken);
-  }
-
+/** The optional worker context fences refresh writes against a lost job lease. */
+export async function getFreshAccessToken(
+  expected: IntegrationCredentialRow,
+  context?: Pick<BackgroundJobContext, 'database' | 'transaction'>,
+  options: { verifyAuthorization?: boolean } = {},
+): Promise<string> {
+  const database = context?.database ?? db;
+  const readCurrent = async () => {
+    const [row] = await database
+      .select()
+      .from(integrationCredentials)
+      .where(eq(integrationCredentials.id, expected.id))
+      .limit(1);
+    return requireCurrentConnection(row, expected, options.verifyAuthorization);
+  };
+  const write = <Result>(action: (writer: Pick<typeof db, 'update'>) => Promise<Result>): Promise<Result> =>
+    context ? context.transaction(action) : db.transaction(action);
+  const current = await readCurrent();
+  if (!options.verifyAuthorization && isTokenFresh(current)) return decrypt(current.encryptedAccessToken!);
   const provider = getProvider(current.provider);
-  if (!provider) {
-    throw new Error(`Unsupported integration provider: ${current.provider}`);
-  }
-
-  const refreshTokenCiphertext = current.encryptedRefreshToken;
-  const refreshToken = decrypt(refreshTokenCiphertext);
+  if (!provider) throw new Error('Unsupported integration provider');
+  const refreshCiphertext = current.encryptedRefreshToken!;
+  const unchanged = and(
+    eq(integrationCredentials.id, current.id),
+    eq(integrationCredentials.connectionGeneration, current.connectionGeneration),
+    eq(integrationCredentials.status, current.status),
+    eq(integrationCredentials.encryptedRefreshToken, refreshCiphertext),
+  );
+  let refreshed;
   try {
-    const refreshed = await provider.refreshTokens(refreshToken);
-    // Optimistic lock on the stored ciphertext: if a concurrent refresh
-    // already persisted a rotation, leave its (newer) tokens in place rather
-    // than clobbering them — ours is still valid to use for this request.
-    await db
+    refreshed = await provider.refreshTokens(decrypt(refreshCiphertext));
+  } catch (error) {
+    if (error instanceof IntegrationHttpError && (error.statusCode === 400 || error.statusCode === 401)) {
+      const winner = await readCurrent();
+      if (winner.encryptedRefreshToken !== refreshCiphertext && isTokenFresh(winner)) {
+        return decrypt(winner.encryptedAccessToken!);
+      }
+      await write(async (writer) => {
+        await writer
+          .update(integrationCredentials)
+          .set({ status: 'expired', lastError: 'Reconnect your account', updatedAt: new Date() })
+          .where(unchanged);
+      });
+    }
+    throw error;
+  }
+  const updated = await write((writer) =>
+    writer
       .update(integrationCredentials)
       .set({
         encryptedAccessToken: encrypt(refreshed.accessToken),
@@ -108,88 +164,86 @@ export async function getFreshAccessToken(credRow: IntegrationCredentialRow): Pr
         lastError: null,
         updatedAt: new Date(),
       })
-      .where(
-        and(
-          eq(integrationCredentials.id, current.id),
-          eq(integrationCredentials.encryptedRefreshToken, refreshTokenCiphertext),
-        ),
-      );
-    return refreshed.accessToken;
-  } catch (error) {
-    const statusCode = error instanceof IntegrationHttpError ? error.statusCode : null;
-    if (statusCode === 400 || statusCode === 401) {
-      // A concurrent request may have refreshed (rotating the token we just
-      // tried) between our read and the provider call — its tokens are good.
-      const winner = await loadCredentialById(current.id);
-      if (winner && winner.encryptedAccessToken && winner.encryptedRefreshToken !== refreshTokenCiphertext) {
-        return decrypt(winner.encryptedAccessToken);
-      }
-      await db
-        .update(integrationCredentials)
-        .set({
-          status: 'expired',
-          lastError: error instanceof Error ? error.message : 'Token refresh failed',
-          updatedAt: new Date(),
-        })
-        .where(eq(integrationCredentials.id, current.id));
-    }
-    throw error;
-  }
+      .where(unchanged)
+      .returning({ id: integrationCredentials.id }),
+  );
+  if (updated.length > 0) return refreshed.accessToken;
+  const winner = await readCurrent();
+  if (!isTokenFresh(winner)) throw new Error('Integration token refresh must be retried');
+  return decrypt(winner.encryptedAccessToken!);
 }
 
-/**
- * Disconnect a provider: best-effort revoke at the provider, then delete the
- * local row. Returns true when a row was deleted.
- */
+/** Stop local access first; provider revocation is bounded and best effort. */
 export async function disconnect(userId: string, provider: ProviderName): Promise<boolean> {
-  const [credRow] = await db
+  const [credential] = await db
     .select()
     .from(integrationCredentials)
     .where(and(eq(integrationCredentials.userId, userId), eq(integrationCredentials.provider, provider)))
     .limit(1);
-
-  if (!credRow) {
-    return false;
+  if (!credential || credential.status === 'revoked' || credential.status === 'disconnecting') return false;
+  const generation = randomUUID();
+  const removed = await db.transaction(async (transaction) => {
+    const changed = await transaction
+      .update(integrationCredentials)
+      .set({
+        status: 'disconnecting',
+        encryptedAccessToken: null,
+        encryptedRefreshToken: null,
+        tokenExpiresAt: null,
+        externalAccountId: null,
+        externalAccountName: null,
+        scopes: null,
+        autoSyncEnabled: false,
+        autoSyncEnabledAt: null,
+        lastSyncAt: null,
+        connectionGeneration: generation,
+        lastError: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(integrationCredentials.id, credential.id),
+          eq(integrationCredentials.connectionGeneration, credential.connectionGeneration),
+        ),
+      )
+      .returning({ id: integrationCredentials.id });
+    if (!changed.length) return false;
+    await redactIntegrationExports(transaction, userId, provider);
+    return true;
+  });
+  if (!removed) return false;
+  try {
+    const storedToken = credential.encryptedRefreshToken ?? credential.encryptedAccessToken;
+    if (storedToken) await getProvider(provider)?.revoke(decrypt(storedToken));
+  } catch {
+    logger.warn('[Integrations] Provider revocation failed; local connection is disabled');
+  } finally {
+    await db
+      .update(integrationCredentials)
+      .set({ status: 'revoked', externalAccountName: null, updatedAt: new Date() })
+      .where(
+        and(eq(integrationCredentials.id, credential.id), eq(integrationCredentials.connectionGeneration, generation)),
+      );
   }
-
-  // Revoke is best-effort — a network failure or already-revoked token must
-  // not prevent the local disconnect.
-  if (credRow.encryptedAccessToken) {
-    const providerImpl = getProvider(provider);
-    if (providerImpl) {
-      try {
-        await providerImpl.revoke(decrypt(credRow.encryptedAccessToken));
-      } catch (error) {
-        logger.warn(`[Integrations] revoke failed for ${provider} user ${userId}:`, error);
-      }
-    }
-  }
-
-  await db.delete(integrationCredentials).where(eq(integrationCredentials.id, credRow.id));
   return true;
 }
 
-/**
- * Toggle auto-sync for an existing credential. Returns the updated row, or null
- * when no credential exists yet (the resolver turns that into an error).
- */
 export async function setAutoSync(
   userId: string,
   provider: ProviderName,
   enabled: boolean,
 ): Promise<IntegrationCredentialRow | null> {
+  if (enabled) assertIntegrationAvailable(userId, provider);
   const updated = await db
     .update(integrationCredentials)
-    .set({ autoSyncEnabled: enabled, updatedAt: new Date() })
-    .where(and(eq(integrationCredentials.userId, userId), eq(integrationCredentials.provider, provider)))
+    .set({ autoSyncEnabled: enabled, autoSyncEnabledAt: enabled ? new Date() : null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(integrationCredentials.userId, userId),
+        eq(integrationCredentials.provider, provider),
+        eq(integrationCredentials.status, 'active'),
+      ),
+    )
     .returning();
-
   return updated[0] ?? null;
-}
-
-export async function recordSyncSuccess(credId: bigint): Promise<void> {
-  await db
-    .update(integrationCredentials)
-    .set({ lastSyncAt: new Date(), updatedAt: new Date() })
-    .where(eq(integrationCredentials.id, credId));
 }

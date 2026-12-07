@@ -1,4 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   CREATE_INTEGRATION_OAUTH_HANDOFF,
@@ -28,6 +29,7 @@ const STRAVA_REDIRECT_URL = 'com.boardsesh.app://integrations/strava';
  * Never throws — every failure maps to a result the caller can render.
  */
 export async function connectStrava(): Promise<StravaConnectResult> {
+  if (Platform.OS === 'web') return 'error';
   let handoff: string;
   try {
     const response = await getHttpClient().request<CreateIntegrationOAuthHandoffResponse>(

@@ -146,7 +146,6 @@
     "hoursAndMinutes": "{{hours}}h {{mins}}min",
     "shareToStrava": "Share to Strava",
     "sharingToStrava": "Sharing to Strava…",
-    "sharedToStrava": "Shared to Strava",
     "shareToStravaFailed": "Couldn't share to Strava",
     "flashes": "Flashes",
     "heroNiceSession": "Nice session.",
@@ -171,7 +170,27 @@
     "recapSaveError": "Couldn't save your recap. Try again.",
     "commentLabel": "Recap",
     "commentPlaceholder": "How was the sesh? Add a few words…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "View on Strava",
+    "stravaCheckStatus": "Check upload status",
+    "stravaUncertain": "Strava may already have this activity. Check Strava before uploading again, then contact Boardsesh support to resolve the upload.",
+    "stravaReconnect": "Reconnect Strava in Settings → Connected apps to upload this session.",
+    "stravaWaitingForSync": "Finish syncing your session before uploading or saving a card. Retry unsaved changes in Sync issues.",
+    "stravaOpenFailed": "Could not open Strava. Try again.",
+    "stravaCard": {
+      "preview": "Preview session card",
+      "title": "Your session card",
+      "save": "Save or share",
+      "saveFailed": "Could not share your card. Try again.",
+      "loadFailed": "Could not prepare your card. Check that your session has finished saving.",
+      "busy": "Lots of cards are being drawn right now. Try again in a moment.",
+      "imageDescription": "Your personal climbing session summary",
+      "format": "Card shape",
+      "formatSquare": "Square",
+      "formatStory": "Story",
+      "attachHelp": "Save this image to your photos. In Strava, open your activity → Edit Activity → Add Photos/Videos. The card is not attached automatically."
+    },
+    "stravaAlreadyShared": "Already shared to Strava"
   },
   "overview": {
     "goal": "Goal: {{goal}}"
@@ -452,7 +471,8 @@
       "leaveSessionAction": "Leave",
       "endForEveryone": "End it for everyone",
       "leaveInsteadAction": "Just leave instead",
-      "endSessionFailedLeft": "Couldn't end the session — you've left it instead."
+      "endSessionFailedLeft": "Couldn't end the session — you've left it instead.",
+      "endSessionSavePending": "Your session ended, but its sharing status could not be saved. Reopen the app to try again."
     },
     "restTimer": {
       "armLabel": "Rest timer",

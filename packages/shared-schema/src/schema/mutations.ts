@@ -1224,5 +1224,7 @@ export const mutationsTypeDefs = /* GraphQL */ `
     Allowed from \`ready\` and \`failed\` only. Requires an admin.
     """
     regenerateCncPack(licenceId: String!): CncOrder!
+    "Queue the caller's opted-in exports after their device has saved the session's pending records."
+    finalizeIntegrationSession(sessionId: ID!): Boolean!
   }
 `;

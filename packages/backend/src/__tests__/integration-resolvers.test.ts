@@ -1,407 +1,231 @@
-// @ts-nocheck — __tests__ is excluded from tsconfig.json, so the type-aware
-// lint can't resolve node globals or `node:*` specifiers. Type-checking happens
-// at test-run time via vitest.
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 
-// Mock the db client before importing the resolvers.
-vi.mock('../db/client', () => {
-  const mockDb = {
-    select: vi.fn(),
-    insert: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  };
-  return { db: mockDb };
-});
-
-// Mock the session-summary generator so the resolver path is deterministic.
-vi.mock('../graphql/resolvers/sessions/session-summary', () => ({
-  generateSessionSummary: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  access: vi.fn(),
+  enqueue: vi.fn(),
+  finalize: vi.fn(),
+  status: vi.fn(),
+  availability: vi.fn(),
+  assertAvailable: vi.fn(),
+  disconnect: vi.fn(),
+  setAutoSync: vi.fn(),
+  select: vi.fn(),
+  render: vi.fn(),
+  parseSnapshot: vi.fn(),
 }));
-
-// Mock the export-service so we assert the resolver wiring, not the upload.
+vi.mock('../db/client', () => ({ db: { select: mocks.select } }));
+vi.mock('../integrations/personal-session-export', () => ({
+  requirePersonalSessionExportAccess: mocks.access,
+  renderPersonalSessionCard: mocks.render,
+  parsePersonalSessionExportSnapshot: mocks.parseSnapshot,
+  loadPersonalSessionExport: vi.fn(),
+  PersonalSessionExportError: class extends Error {
+    constructor(
+      message: string,
+      readonly retryable = false,
+    ) {
+      super(message);
+    }
+  },
+}));
 vi.mock('../integrations/export-service', () => ({
-  syncPartySessionForUser: vi.fn(),
+  syncPartySessionForUser: mocks.enqueue,
+  autoSyncSessionForUser: mocks.finalize,
+  getSessionIntegrationExport: mocks.status,
 }));
-
-// Rate limiting short-circuits in development; force it off explicitly.
-process.env.NODE_ENV = 'development';
-// Handoff minting signs with NEXTAUTH_SECRET.
-process.env.NEXTAUTH_SECRET = 'test-secret-for-integration-resolvers';
-
-import { db } from '../db/client';
+vi.mock('../integrations/availability', () => ({
+  getIntegrationAvailability: mocks.availability,
+  assertIntegrationAvailable: mocks.assertAvailable,
+}));
+vi.mock('../integrations/credentials', () => ({ disconnect: mocks.disconnect, setAutoSync: mocks.setAutoSync }));
+vi.mock('../graphql/resolvers/shared/helpers', async (original) => ({
+  ...(await original<typeof import('../graphql/resolvers/shared/helpers')>()),
+  applyRateLimit: vi.fn(),
+}));
 import { integrationQueries } from '../graphql/resolvers/integrations/queries';
 import { integrationMutations } from '../graphql/resolvers/integrations/mutations';
-import { generateSessionSummary } from '../graphql/resolvers/sessions/session-summary';
-import { syncPartySessionForUser } from '../integrations/export-service';
 import { verifyIntegrationHandoff } from '../integrations/state';
-import { IntegrationHttpError } from '../integrations/strava';
+import { PersonalSessionExportError } from '../integrations/personal-session-export';
+import { SessionCardBusyError } from '../integrations/session-card';
 
-function makeCtx(userId = 'user-1') {
-  return { isAuthenticated: true, userId, connectionId: 'conn-1' };
-}
+const ctx = { isAuthenticated: true, userId: 'user-1', connectionId: 'conn-1' } as ConnectionContext;
+const args = { provider: 'STRAVA' as const, sessionId: 'session-1' };
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv('NEXTAUTH_SECRET', 'test-secret-for-integration-resolvers');
+  mocks.availability.mockReturnValue({ available: true, unavailableReason: null });
+});
 
-function makeUnauthCtx() {
-  return { isAuthenticated: false, userId: undefined, connectionId: 'conn-unauth' };
-}
-
-// Queue up the results that successive db.select(...).from(...).where(...) chains
-// resolve to. Each chain consumes one entry from the queue in call order.
-function setupSelectResults(results) {
-  let index = 0;
-  db.select.mockImplementation(() => {
-    const current = index++;
-    const resolved = results[current] ?? [];
-    const chain = {
-      from: vi.fn(() => chain),
-      // `.where(...)` may be awaited directly (no `.limit`) or chained to
-      // `.limit(...)`. Return a real Promise (so awaiting works) with a `.limit`
-      // method attached (so the chained form works too).
-      where: vi.fn(() => {
-        const whereResult = Promise.resolve(resolved);
-        whereResult.limit = vi.fn(() => Promise.resolve(resolved));
-        return whereResult;
-      }),
-    };
-    return chain;
-  });
-}
-
-describe('integration query/mutation resolvers', () => {
+it.each(['integrations', 'sessionIntegrationExport', 'integrationSessionPreview'] as const)(
+  '%s requires a signed-in caller',
+  async (name) => {
+    const invoke = integrationQueries[name] as (
+      root: unknown,
+      input: typeof args,
+      context: ConnectionContext,
+    ) => Promise<unknown>;
+    await expect(invoke(null, args, { ...ctx, isAuthenticated: false, userId: undefined })).rejects.toThrow(
+      'Authentication required',
+    );
+  },
+);
+describe('integrationSessionPreview', () => {
+  const snapshot = { activity: { name: 'Kilter session', description: '' } };
   beforeEach(() => {
-    vi.clearAllMocks();
+    const limit = vi.fn().mockResolvedValue([{ snapshot }]);
+    mocks.select.mockReturnValue({ from: () => ({ where: () => ({ limit }) }) });
+    mocks.parseSnapshot.mockReturnValue(snapshot);
+    mocks.render.mockResolvedValue('data:image/png;base64,card');
   });
 
-  describe('authentication', () => {
-    it('integrations query rejects unauthenticated callers', async () => {
-      await expect(integrationQueries.integrations(null, {}, makeUnauthCtx())).rejects.toThrow(
-        'Authentication required',
-      );
-    });
-
-    it('disconnectIntegration rejects unauthenticated callers', async () => {
-      await expect(
-        integrationMutations.disconnectIntegration(null, { provider: 'STRAVA' }, makeUnauthCtx()),
-      ).rejects.toThrow('Authentication required');
-    });
-
-    it('setIntegrationAutoSync rejects unauthenticated callers', async () => {
-      await expect(
-        integrationMutations.setIntegrationAutoSync(null, { provider: 'STRAVA', enabled: true }, makeUnauthCtx()),
-      ).rejects.toThrow('Authentication required');
-    });
-
-    it('syncSessionToIntegration rejects unauthenticated callers', async () => {
-      await expect(
-        integrationMutations.syncSessionToIntegration(
-          null,
-          { provider: 'STRAVA', sessionId: 'session-1' },
-          makeUnauthCtx(),
-        ),
-      ).rejects.toThrow('Authentication required');
-    });
-
-    it('createIntegrationOAuthHandoff rejects unauthenticated callers', async () => {
-      await expect(
-        integrationMutations.createIntegrationOAuthHandoff(null, { provider: 'STRAVA' }, makeUnauthCtx()),
-      ).rejects.toThrow('Authentication required');
-    });
+  it.each([
+    [undefined, 'square'],
+    [null, 'square'],
+    ['SQUARE', 'square'],
+    ['STORY', 'story'],
+  ] as const)('draws format %s as the %s card', async (format, drawn) => {
+    await integrationQueries.integrationSessionPreview(null, { sessionId: 'session-1', format }, ctx);
+    expect(mocks.render).toHaveBeenCalledWith(snapshot, drawn);
   });
 
-  describe('createIntegrationOAuthHandoff', () => {
-    it('returns a verifiable purpose-bound handoff carrying the caller userId', async () => {
-      const handoff = await integrationMutations.createIntegrationOAuthHandoff(
+  it('tells the app the renderer is busy with a code, not the session-saving message', async () => {
+    mocks.render.mockRejectedValue(new SessionCardBusyError());
+    await expect(
+      integrationQueries.integrationSessionPreview(null, { sessionId: 'session-1', format: 'STORY' }, ctx),
+    ).rejects.toMatchObject({ extensions: { code: 'SESSION_CARD_BUSY' } });
+  });
+
+  it('rejects an unknown format before reading the session', async () => {
+    await expect(
+      integrationQueries.integrationSessionPreview(
         null,
-        { provider: 'STRAVA' },
-        makeCtx('user-9'),
-      );
-      const verified = verifyIntegrationHandoff(handoff);
-      expect(verified).toMatchObject({ userId: 'user-9', provider: 'strava' });
-    });
+        { sessionId: 'session-1', format: 'POSTER' as unknown as 'STORY' },
+        ctx,
+      ),
+    ).rejects.toThrow();
+    expect(mocks.access).not.toHaveBeenCalled();
   });
+});
 
-  describe('integrations query shape', () => {
-    it('reports connected status from a credential row', async () => {
-      const syncedAt = new Date('2026-06-01T00:00:00.000Z');
-      setupSelectResults([
-        [
-          {
-            provider: 'strava',
-            externalAccountName: 'climber99',
-            autoSyncEnabled: false,
-            status: 'active',
-            lastSyncAt: syncedAt,
-            lastError: null,
-          },
-        ],
-      ]);
+it.each([
+  'createIntegrationOAuthHandoff',
+  'disconnectIntegration',
+  'setIntegrationAutoSync',
+  'syncSessionToIntegration',
+  'finalizeIntegrationSession',
+] as const)('%s requires a signed-in caller', async (name) => {
+  const invoke = integrationMutations[name] as (
+    root: unknown,
+    input: typeof args,
+    context: ConnectionContext,
+  ) => Promise<unknown>;
+  await expect(invoke(null, args, { ...ctx, isAuthenticated: false, userId: undefined })).rejects.toThrow(
+    'Authentication required',
+  );
+});
 
-      const result = await integrationQueries.integrations(null, {}, makeCtx());
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual({
-        provider: 'STRAVA',
-        connected: true,
-        externalAccountName: 'climber99',
-        autoSyncEnabled: false,
-        status: 'active',
-        lastSyncAt: syncedAt.toISOString(),
-        lastError: null,
-      });
+describe('connection availability', () => {
+  it('returns a purpose-bound handoff only after checking eligibility', async () => {
+    const handoff = await integrationMutations.createIntegrationOAuthHandoff(null, args, ctx);
+    expect(mocks.assertAvailable).toHaveBeenCalledWith('user-1', 'strava');
+    expect(verifyIntegrationHandoff(handoff)).toMatchObject({ userId: 'user-1', provider: 'strava' });
+  });
+  it('refuses a handoff when the backend gate is closed', async () => {
+    mocks.assertAvailable.mockImplementation(() => {
+      throw new Error('Integration is not available');
     });
-
-    it('reports a not-connected default when no credential row exists', async () => {
-      setupSelectResults([[]]);
-      const result = await integrationQueries.integrations(null, {}, makeCtx());
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual({
+    await expect(integrationMutations.createIntegrationOAuthHandoff(null, args, ctx)).rejects.toThrow('not available');
+  });
+  it('defaults to manual exports when no account has been connected', async () => {
+    mocks.select.mockReturnValue({ from: () => ({ where: async () => [] }) });
+    expect(await integrationQueries.integrations(null, {}, ctx)).toEqual([
+      {
         provider: 'STRAVA',
+        available: true,
+        unavailableReason: null,
         connected: false,
         externalAccountName: null,
-        autoSyncEnabled: true,
+        autoSyncEnabled: false,
         status: null,
         lastSyncAt: null,
         lastError: null,
+      },
+    ]);
+  });
+  it.each(['revoked', 'disconnecting'])(
+    'a %s tombstone signals clients to purge cached Strava details',
+    async (status) => {
+      mocks.select.mockReturnValue({
+        from: () => ({ where: async () => [{ provider: 'strava', status, encryptedAccessToken: null }] }),
       });
+      expect((await integrationQueries.integrations(null, {}, ctx))[0]).toMatchObject({
+        connected: false,
+        status: 'revoked',
+        externalAccountName: null,
+      });
+    },
+  );
+  it('disconnect remains available when new connections are disabled', async () => {
+    mocks.disconnect.mockResolvedValue(true);
+    expect(await integrationMutations.disconnectIntegration(null, args, ctx)).toBe(true);
+    expect(mocks.assertAvailable).not.toHaveBeenCalled();
+  });
+});
+
+describe('personal export requests', () => {
+  it('does not enqueue an unauthorized session', async () => {
+    mocks.access.mockRejectedValue(new Error('Session not found'));
+    await expect(integrationMutations.syncSessionToIntegration(null, args, ctx)).rejects.toThrow('Session not found');
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+  });
+  it('returns QUEUED without claiming remote success', async () => {
+    mocks.enqueue.mockResolvedValue({
+      ...args,
+      state: 'QUEUED',
+      externalActivityId: null,
+      syncedAt: null,
+      error: null,
+    });
+    expect(await integrationMutations.syncSessionToIntegration(null, args, ctx)).toMatchObject({
+      state: 'QUEUED',
+      externalActivityId: null,
+      syncedAt: null,
+    });
+    expect(mocks.enqueue).toHaveBeenCalledWith('strava', 'user-1', 'session-1');
+  });
+  it('does not expose internal enqueue errors', async () => {
+    mocks.enqueue.mockRejectedValue(new Error('postgres credentials at secret internal endpoint'));
+    expect(await integrationMutations.syncSessionToIntegration(null, args, ctx)).toMatchObject({
+      state: 'FAILED',
+      error: 'Export failed',
     });
   });
-
-  describe('disconnectIntegration', () => {
-    it('deletes the credential and reports true', async () => {
-      // No encrypted token on the row, so the best-effort provider revoke is
-      // skipped and the test stays off the network.
-      setupSelectResults([[{ id: 7, userId: 'user-1', provider: 'strava', encryptedAccessToken: null }]]);
-      const deleteWhere = vi.fn(() => Promise.resolve());
-      const deleteChain = vi.fn(() => ({ where: deleteWhere }));
-      db.delete.mockImplementation(deleteChain);
-
-      await expect(integrationMutations.disconnectIntegration(null, { provider: 'STRAVA' }, makeCtx())).resolves.toBe(
-        true,
-      );
-      expect(deleteChain).toHaveBeenCalledTimes(1);
-      expect(deleteWhere).toHaveBeenCalledTimes(1);
-    });
-
-    it('reports false when no credential exists instead of claiming success', async () => {
-      setupSelectResults([[]]);
-      const deleteChain = vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) }));
-      db.delete.mockImplementation(deleteChain);
-
-      await expect(integrationMutations.disconnectIntegration(null, { provider: 'STRAVA' }, makeCtx())).resolves.toBe(
-        false,
-      );
-      expect(deleteChain).not.toHaveBeenCalled();
-    });
+  it('queries only the signed-in user’s durable export', async () => {
+    mocks.status.mockResolvedValue(null);
+    expect(await integrationQueries.sessionIntegrationExport(null, args, ctx)).toBeNull();
+    expect(mocks.status).toHaveBeenCalledWith('user-1', 'strava', 'session-1');
   });
-
-  describe('setIntegrationAutoSync', () => {
-    function setupUpdateReturning(rows) {
-      db.update.mockImplementation(() => ({
-        set: vi.fn(() => ({ where: vi.fn(() => ({ returning: vi.fn(() => Promise.resolve(rows)) })) })),
-      }));
-    }
-
-    it('throws when the integration is not connected', async () => {
-      setupUpdateReturning([]);
-      await expect(
-        integrationMutations.setIntegrationAutoSync(null, { provider: 'STRAVA', enabled: false }, makeCtx()),
-      ).rejects.toThrow('Integration not connected');
-    });
-
-    it('returns the updated status when a credential exists', async () => {
-      setupUpdateReturning([
-        {
-          provider: 'strava',
-          externalAccountName: 'climber99',
-          autoSyncEnabled: false,
-          status: 'active',
-          lastSyncAt: null,
-          lastError: null,
-        },
-      ]);
-
-      const result = await integrationMutations.setIntegrationAutoSync(
-        null,
-        { provider: 'STRAVA', enabled: false },
-        makeCtx(),
-      );
-      expect(result).toMatchObject({ provider: 'STRAVA', connected: true, autoSyncEnabled: false });
-    });
+  it('finalizes only the current climber after checking access', async () => {
+    expect(await integrationMutations.finalizeIntegrationSession(null, args, ctx)).toBe(true);
+    expect(mocks.access).toHaveBeenCalledWith('session-1', 'user-1');
+    expect(mocks.finalize).toHaveBeenCalledWith('session-1', 'user-1');
   });
-
-  describe('syncSessionToIntegration authorization', () => {
-    it('throws when the session does not exist', async () => {
-      // First slot: the EXISTS subquery builder (constructed, never awaited).
-      setupSelectResults([[], []]); // session lookup → empty
-      await expect(
-        integrationMutations.syncSessionToIntegration(null, { provider: 'STRAVA', sessionId: 'session-x' }, makeCtx()),
-      ).rejects.toThrow('Session not found');
-    });
-
-    it('throws when the session has not ended', async () => {
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        [
-          {
-            createdByUserId: 'user-1',
-            boardPath: 'kilter/1',
-            startedAt: new Date(),
-            endedAt: null,
-            callerHasTick: false,
-          },
-        ],
-      ]);
-      await expect(
-        integrationMutations.syncSessionToIntegration(null, { provider: 'STRAVA', sessionId: 'session-x' }, makeCtx()),
-      ).rejects.toThrow('Session has not ended');
-    });
-
-    it('throws when the caller is neither creator nor a participant', async () => {
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        // session row: created by someone else, ended, no tick by the caller —
-        // the EXISTS rides the same SELECT so this is one atomic check.
-        [
-          {
-            createdByUserId: 'owner',
-            boardPath: 'kilter/1',
-            startedAt: new Date(),
-            endedAt: new Date(),
-            callerHasTick: false,
-          },
-        ],
-      ]);
-      await expect(
-        integrationMutations.syncSessionToIntegration(
-          null,
-          { provider: 'STRAVA', sessionId: 'session-x' },
-          makeCtx('not-a-member'),
-        ),
-      ).rejects.toThrow('Not a participant of this session');
-    });
-
-    it('allows a non-creator participant whose tick EXISTS in the same snapshot', async () => {
-      const startedAt = new Date('2026-06-01T10:00:00.000Z');
-      const endedAt = new Date('2026-06-01T11:00:00.000Z');
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        [{ createdByUserId: 'owner', boardPath: 'kilter/1', startedAt, endedAt, callerHasTick: true }],
-      ]);
-      generateSessionSummary.mockResolvedValueOnce({
-        sessionId: 'session-x',
-        totalSends: 1,
-        totalAttempts: 1,
-        participants: [{ userId: 'member', sends: 1, attempts: 1 }],
-        startedAt: startedAt.toISOString(),
-        endedAt: endedAt.toISOString(),
-        gradeDistribution: [],
-      });
-      syncPartySessionForUser.mockResolvedValueOnce({
-        provider: 'STRAVA',
-        sessionId: 'session-x',
-        externalActivityId: '123',
-        externalActivityUrl: 'https://www.strava.com/activities/123',
-        syncedAt: '2026-06-01T11:05:00.000Z',
-        error: null,
-      });
-
-      const result = await integrationMutations.syncSessionToIntegration(
-        null,
-        { provider: 'STRAVA', sessionId: 'session-x' },
-        makeCtx('member'),
-      );
-      expect(result.externalActivityId).toBe('123');
-    });
-
-    it('returns the export result for an authorized creator', async () => {
-      const startedAt = new Date('2026-06-01T10:00:00.000Z');
-      const endedAt = new Date('2026-06-01T11:00:00.000Z');
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        [{ createdByUserId: 'user-1', boardPath: 'kilter/1', startedAt, endedAt, callerHasTick: false }],
-      ]);
-      generateSessionSummary.mockResolvedValueOnce({
-        sessionId: 'session-x',
-        participants: [{ userId: 'user-1', sends: 3, attempts: 5 }],
-        startedAt: startedAt.toISOString(),
-        endedAt: endedAt.toISOString(),
-        gradeDistribution: [],
-      });
-      syncPartySessionForUser.mockResolvedValueOnce({
-        provider: 'STRAVA',
-        sessionId: 'session-x',
-        externalActivityId: '777',
-        externalActivityUrl: 'https://www.strava.com/activities/777',
-        syncedAt: '2026-06-01T11:05:00.000Z',
-        error: null,
-      });
-
-      const result = await integrationMutations.syncSessionToIntegration(
-        null,
-        { provider: 'STRAVA', sessionId: 'session-x' },
-        makeCtx('user-1'),
-      );
-      expect(result.externalActivityId).toBe('777');
-      expect(syncPartySessionForUser).toHaveBeenCalledWith(
-        'strava',
-        'user-1',
-        'session-x',
-        expect.any(Object),
-        'kilter/1',
-        { allowErrorStatus: true },
-      );
-    });
-
-    it('returns a result with the error field set when the upload throws', async () => {
-      const startedAt = new Date('2026-06-01T10:00:00.000Z');
-      const endedAt = new Date('2026-06-01T11:00:00.000Z');
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        [{ createdByUserId: 'user-1', boardPath: 'kilter/1', startedAt, endedAt, callerHasTick: false }],
-      ]);
-      generateSessionSummary.mockResolvedValueOnce({
-        sessionId: 'session-x',
-        participants: [{ userId: 'user-1', sends: 1, attempts: 1 }],
-        startedAt: startedAt.toISOString(),
-        endedAt: endedAt.toISOString(),
-        gradeDistribution: [],
-      });
-      syncPartySessionForUser.mockRejectedValueOnce(new IntegrationHttpError('upload failed with status 500', 500));
-
-      const result = await integrationMutations.syncSessionToIntegration(
-        null,
-        { provider: 'STRAVA', sessionId: 'session-x' },
-        makeCtx('user-1'),
-      );
-      expect(result.externalActivityId).toBeNull();
-      expect(result.error).toBe('The provider rejected the upload (status 500)');
-    });
-
-    it('sanitizes internal error detail out of the returned error message', async () => {
-      const startedAt = new Date('2026-06-01T10:00:00.000Z');
-      const endedAt = new Date('2026-06-01T11:00:00.000Z');
-      setupSelectResults([
-        [], // EXISTS subquery builder slot
-        [{ createdByUserId: 'user-1', boardPath: 'kilter/1', startedAt, endedAt, callerHasTick: false }],
-      ]);
-      generateSessionSummary.mockResolvedValueOnce({
-        sessionId: 'session-x',
-        totalSends: 1,
-        totalAttempts: 1,
-        participants: [{ userId: 'user-1', sends: 1, attempts: 1 }],
-        startedAt: startedAt.toISOString(),
-        endedAt: endedAt.toISOString(),
-        gradeDistribution: [],
-      });
-      syncPartySessionForUser.mockRejectedValueOnce(
-        new Error('connect ECONNREFUSED 10.0.0.5:5432 at /app/src/secret-path.ts'),
-      );
-
-      const result = await integrationMutations.syncSessionToIntegration(
-        null,
-        { provider: 'STRAVA', sessionId: 'session-x' },
-        makeCtx('user-1'),
-      );
-      expect(result.error).toBe('Export failed');
-    });
+  it('propagates finalization failure so the client does not mark it complete', async () => {
+    mocks.finalize.mockRejectedValue(new Error('queue unavailable'));
+    await expect(integrationMutations.finalizeIntegrationSession(null, args, ctx)).rejects.toThrow('queue unavailable');
+  });
+  it('acknowledges permanently ineligible session ends without queueing', async () => {
+    mocks.access.mockRejectedValue(new PersonalSessionExportError('Session not found or access denied'));
+    expect(await integrationMutations.finalizeIntegrationSession(null, args, ctx)).toBe(false);
+    expect(mocks.finalize).not.toHaveBeenCalled();
+  });
+  it('acknowledges sessions with no personal exportable climbs', async () => {
+    mocks.finalize.mockRejectedValue(new PersonalSessionExportError('No exportable climbs in this session'));
+    expect(await integrationMutations.finalizeIntegrationSession(null, args, ctx)).toBe(false);
+  });
+  it('retains finalization intent when session end has not been committed', async () => {
+    mocks.access.mockRejectedValue(new PersonalSessionExportError('Session has not ended yet', true));
+    await expect(integrationMutations.finalizeIntegrationSession(null, args, ctx)).rejects.toThrow('not ended yet');
   });
 });

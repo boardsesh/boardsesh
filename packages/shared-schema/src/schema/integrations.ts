@@ -17,6 +17,10 @@ export const integrationsTypeDefs = /* GraphQL */ `
   """
   type IntegrationStatus {
     provider: IntegrationProvider!
+    "Whether this user can connect and export under the current beta configuration"
+    available: Boolean!
+    "Bounded availability reason; no provider credentials or internal errors"
+    unavailableReason: String
     "Whether the user has linked an account for this provider"
     connected: Boolean!
     "Display name of the linked external account (e.g. Strava athlete name)"
@@ -37,6 +41,7 @@ export const integrationsTypeDefs = /* GraphQL */ `
   type IntegrationExportResult {
     provider: IntegrationProvider!
     sessionId: ID!
+    state: IntegrationExportState!
     "Activity ID on the external platform; null when the export failed"
     externalActivityId: String
     "Web URL of the activity on the external platform"
@@ -45,5 +50,29 @@ export const integrationsTypeDefs = /* GraphQL */ `
     syncedAt: String
     "Error message when the export failed"
     error: String
+  }
+
+  enum IntegrationExportState {
+    QUEUED
+    UPLOADING
+    SUCCEEDED
+    FAILED
+    UNCERTAIN
+    CANCELLED
+  }
+
+  """
+  Shape of the session card image. SQUARE (1080x1080) suits a Strava photo;
+  STORY (1080x1920) fills a phone story.
+  """
+  enum SessionCardFormat {
+    SQUARE
+    STORY
+  }
+
+  type IntegrationSessionPreview {
+    name: String!
+    description: String!
+    imageDataUrl: String!
   }
 `;

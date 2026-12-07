@@ -67,6 +67,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymBySlug',
   'GetGymMembers',
   'GetGymPendingClaim',
+  'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
   // The library list with chips and Discover's Saved shelf (#8387): only the My playlists
   // "See all" and Discover, whose reads wait for its first focus, send it; no capture flow
   // focuses either (store shots are view stories, the smoke flow never opens Discover).
@@ -98,7 +99,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetPopularBoardConfigs',
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
+  // Strava session actions are gated off in native screenshot captures.
   'GetSessionHealthExport',
+  'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
   // Spray-only detail; the recorded capture flows use catalogue boards.

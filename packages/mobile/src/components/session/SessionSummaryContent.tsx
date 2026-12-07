@@ -63,7 +63,11 @@ export function SessionSummaryContent({ summary, storeReviewWillPrompt, ...props
       integrationActions={
         <>
           <SaveToAppleHealthButton summary={summary} />
-          <ShareToStravaButton sessionId={summary.sessionId} />
+          <ShareToStravaButton
+            sessionId={summary.sessionId}
+            pendingTicks={props.pendingTicks}
+            offline={props.offline}
+          />
         </>
       }
     />

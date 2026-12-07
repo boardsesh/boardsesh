@@ -38,6 +38,7 @@ export type IntegrationProviderImpl = {
   uploadSessionActivity(
     accessToken: string,
     activity: SessionActivityInput,
+    signal?: AbortSignal,
   ): Promise<{ externalActivityId: string; url: string }>;
   /** Web URL of an activity on the provider, from its external id. */
   activityUrl(externalActivityId: string): string;

@@ -22,7 +22,7 @@ vi.mock('../../../lib/integrations', () => ({
   connectStrava: mocks.connectStrava,
 }));
 
-vi.mock('../../../lib/graphql/hooks', () => ({
+vi.mock('../../../lib/graphql/hooks/use-integrations', () => ({
   useIntegrationStatuses: () => ({ data: mocks.statuses, isLoading: mocks.isLoading, refetch: mocks.refetch }),
   useSetIntegrationAutoSync: () => ({ mutate: mocks.autoSyncMutate }),
   useDisconnectIntegration: () => ({ mutate: mocks.disconnectMutate }),
@@ -33,6 +33,17 @@ vi.mock('react-native', () => ({
   View: ({ children }: RNViewProps) => createElement('div', {}, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
   ActivityIndicator: () => createElement('div', { 'data-spinner': 'true' }),
+  Image: () => createElement('img', { alt: '' }),
+  Pressable: ({
+    accessibilityLabel,
+    onPress,
+    disabled,
+  }: {
+    accessibilityLabel: string;
+    onPress: () => void;
+    disabled?: boolean;
+  }) => createElement('button', { 'data-button': accessibilityLabel, onClick: onPress, disabled }),
+  Platform: { OS: 'ios' },
   Alert: { alert: (...args: unknown[]) => mocks.alert(...args) },
 }));
 
@@ -97,6 +108,7 @@ import { StravaCard } from '../StravaCard';
 
 const connectedStatus: IntegrationStatus = {
   provider: 'STRAVA',
+  available: true,
   connected: true,
   externalAccountName: 'Marco',
   autoSyncEnabled: true,
@@ -122,10 +134,26 @@ describe('StravaCard', () => {
   });
 
   it('renders the connect button when disconnected', () => {
-    mocks.statuses = [{ provider: 'STRAVA', connected: false, autoSyncEnabled: false }];
+    mocks.statuses = [{ provider: 'STRAVA', available: true, connected: false, autoSyncEnabled: false }];
     const { container } = render(<StravaCard />);
     expect(button(container, 'integrations.strava.connect')).not.toBeNull();
     expect(container.querySelector('[data-switch]')).toBeNull();
+  });
+
+  it('does not offer a broken OAuth flow before the backend is available', () => {
+    mocks.statuses = [{ provider: 'STRAVA', available: false, connected: false, autoSyncEnabled: false }];
+    const { container } = render(<StravaCard />);
+    expect(button(container, 'integrations.strava.connect')).toBeNull();
+    expect(container.textContent).toContain('integrations.strava.unavailable');
+  });
+
+  it('tells the climber when saving the automatic-upload choice fails', () => {
+    mocks.statuses = [connectedStatus];
+    const { container } = render(<StravaCard />);
+    fireEvent.click(container.querySelector('[data-switch]')!);
+    const options = mocks.autoSyncMutate.mock.calls[0]![1] as { onError: () => void };
+    options.onError();
+    expect(mocks.showToast).toHaveBeenCalledWith('integrations.toast.autoSyncFailed', 'error');
   });
 
   it('renders account name, the auto-sync switch, and a disconnect action when connected', () => {
@@ -172,7 +200,7 @@ describe('StravaCard', () => {
   });
 
   it('shows a success toast and refetches when a connection succeeds', async () => {
-    mocks.statuses = [{ provider: 'STRAVA', connected: false, autoSyncEnabled: false }];
+    mocks.statuses = [{ provider: 'STRAVA', available: true, connected: false, autoSyncEnabled: false }];
     mocks.connectStrava.mockResolvedValue('connected');
     const { container } = render(<StravaCard />);
 

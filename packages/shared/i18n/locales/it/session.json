@@ -146,7 +146,6 @@
     "hoursAndMinutes": "{{hours}}h {{mins}}min",
     "shareToStrava": "Condividi su Strava",
     "sharingToStrava": "Condivisione su Strava…",
-    "sharedToStrava": "Condiviso su Strava",
     "shareToStravaFailed": "Impossibile condividere su Strava",
     "flashes": "Flash",
     "heroNiceSession": "Bella session.",
@@ -171,7 +170,27 @@
     "recapSaveError": "Impossibile salvare il riepilogo. Riprova.",
     "commentLabel": "Riepilogo",
     "commentPlaceholder": "Com'è andata la session? Scrivi due righe…",
-    "commentHelper": "{{count}}/{{max}}"
+    "commentHelper": "{{count}}/{{max}}",
+    "viewOnStrava": "Visualizza su Strava",
+    "stravaCheckStatus": "Controlla il caricamento",
+    "stravaUncertain": "Strava potrebbe già avere questa attività. Controlla prima di caricarla di nuovo, poi contatta il supporto Boardsesh per risolvere il caricamento.",
+    "stravaReconnect": "Ricollega Strava in Impostazioni → App collegate per caricare questa session.",
+    "stravaWaitingForSync": "Completa la sincronizzazione della session prima di caricarla o salvare una scheda. Riprova le modifiche non salvate in Problemi di sincronizzazione.",
+    "stravaOpenFailed": "Impossibile aprire Strava. Riprova.",
+    "stravaCard": {
+      "preview": "Anteprima della scheda",
+      "title": "La scheda della tua session",
+      "save": "Salva o condividi",
+      "saveFailed": "Impossibile condividere la scheda. Riprova.",
+      "loadFailed": "Impossibile preparare la scheda. Controlla che la session abbia finito di salvarsi.",
+      "busy": "Stiamo preparando molte schede in questo momento. Riprova tra poco.",
+      "imageDescription": "Il riepilogo della tua session di arrampicata",
+      "format": "Formato della scheda",
+      "formatSquare": "Quadrato",
+      "formatStory": "Storia",
+      "attachHelp": "Salva questa immagine nelle tue foto. In Strava, apri l’attività → Modifica attività → Aggiungi foto/video. La scheda non viene allegata automaticamente."
+    },
+    "stravaAlreadyShared": "Già condivisa su Strava"
   },
   "overview": {
     "goal": "Obiettivo: {{goal}}"
@@ -452,7 +471,8 @@
       "leaveSessionAction": "Esci",
       "endForEveryone": "Termina per tutti",
       "leaveInsteadAction": "Esci e basta",
-      "endSessionFailedLeft": "Impossibile terminare la session: l'hai lasciata."
+      "endSessionFailedLeft": "Impossibile terminare la session: l'hai lasciata.",
+      "endSessionSavePending": "La session è terminata, ma non è stato possibile salvare lo stato di condivisione. Riapri l’app per riprovare."
     },
     "restTimer": {
       "armLabel": "Timer di recupero",

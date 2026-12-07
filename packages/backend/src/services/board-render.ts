@@ -723,6 +723,83 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
   return renderPromise;
 }
 
+/** A board for the Strava session card: one climb lit, fitted to a box the caller chooses. */
+export type SessionCardArtSpec = OgFamilyArtSpec & {
+  /** Light the mirror image of the climb (each hold swapped for its `mirroredHoldId`). */
+  mirrored: boolean;
+};
+
+/** The board as a PNG with rounded corners, `width` x `height`, fitted inside the box. */
+export type SessionCardArtTile = { png: Buffer; width: number; height: number };
+
+/** `p12r5p40r6` with every hold id swapped for its mirror partner; a hold with none keeps its id. */
+function mirrorFrames(frames: string, holds: readonly { id: number; mirroredHoldId: number | null }[]): string {
+  const partnerById = new Map(holds.map((hold) => [hold.id, hold.mirroredHoldId]));
+  return frames.replace(/p(\d+)r(\d+)/g, (_match, holdId: string, role: string) => {
+    const partner = partnerById.get(Number(holdId));
+    return `p${partner ?? holdId}r${role}`;
+  });
+}
+
+/**
+ * Render one lit board for the private Strava session card, fitted inside
+ * `box`. Runs under the shared render cap like every other board miss, and
+ * folds the board photo through the family plane cache. Nothing is cached by
+ * climb: the card is the caller's own and is never served to anyone else.
+ *
+ * `signal` cancels a job still waiting for its slot (the card's deadline
+ * passed), so it never takes the slot; a render already running finishes.
+ *
+ * @throws RenderQueueSaturatedError when the render queue is already full.
+ */
+export function renderSessionCardArt(
+  art: SessionCardArtSpec,
+  box: { width: number; height: number },
+  cornerRadius: number,
+  signal?: AbortSignal,
+): Promise<SessionCardArtTile> {
+  return runOnRenderSemaphore(async () => {
+    signal?.throwIfAborted();
+    const renderer = overlayRenderer;
+    if (!renderer) throw new Error('Board renderer is not initialised');
+    const renderParams: BoardImageRenderParams = {
+      boardName: art.boardName,
+      layoutId: art.layoutId,
+      sizeId: art.sizeId,
+      setIds: art.setIds,
+      frames: art.frames,
+      format: 'png',
+      renderMode: 'aura',
+      fieldColor: BOARD_FIELD_COLORS.dark,
+      thumbnail: false,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: true,
+      ogBox: box,
+    };
+    let prepared = prepareRender(renderParams);
+    if (art.mirrored) {
+      prepared = prepareRender({ ...renderParams, frames: mirrorFrames(art.frames, prepared.boardDetails.holdsData) });
+    }
+    const overlay = await renderer.render(JSON.stringify(prepared.config));
+    const { plane } = await loadOgFamilyPlane(prepared.boardDetails, overlay.width, overlay.height);
+    const raw = { width: overlay.width, height: overlay.height, channels: 4 as const };
+    const overlayBuffer = Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength);
+    const base = plane
+      ? sharp(plane, { raw }).composite([{ input: overlayBuffer, raw, blend: 'over' }])
+      : sharp(overlayBuffer, { raw });
+    const flattened = await base.png().toBuffer();
+    const mask = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${raw.width}" height="${raw.height}"><rect width="${raw.width}" height="${raw.height}" rx="${cornerRadius}" fill="#fff"/></svg>`,
+    );
+    const png = await sharp(flattened)
+      .composite([{ input: mask, blend: 'dest-in' }])
+      .png()
+      .toBuffer();
+    return { png, width: raw.width, height: raw.height };
+  });
+}
+
 let iconWarningLogged = false;
 
 /**
