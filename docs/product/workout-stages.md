@@ -1,5 +1,7 @@
 # Workout stages
 
+> Published for climbers as [help/workouts](https://docs.boardsesh.com/en/help/workouts) (`packages/docs/content/docs/help/workouts*.mdx`, six locales). Update that page when the workout flow changes.
+
 How the mobile app knows that a queued climb is part of a workout, and which part:
 "Warm-up · 2 of 5" in the player's top bar, and the "Your workout" card on the session screen.
 Issue [#5379](https://github.com/boardsesh/boardsesh/issues/5379), part of epic

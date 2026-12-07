@@ -1,5 +1,7 @@
 # Account, activity, session and home-board privacy
 
+> Published for climbers as [help/privacy](https://docs.boardsesh.com/en/help/privacy) (`packages/docs/content/docs/help/privacy*.mdx`, six locales). Update that page when a privacy setting changes.
+
 Implementation issue: [#6242](https://github.com/boardsesh/boardsesh/issues/6242), under the Boardz follow-up epic [#6238](https://github.com/boardsesh/boardsesh/issues/6238). Privacy applies independently of any display preference (see [Make it configurable](../mobile/contributing-to-screens.md#make-it-configurable)).
 
 ## Administrative board corrections
