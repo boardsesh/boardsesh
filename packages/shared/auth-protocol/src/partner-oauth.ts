@@ -26,6 +26,8 @@ export function parseGymMcpMode(rawMode: string | undefined): GymMcpMode {
  *
  * Published 2026-11-17 (#6981 F18). Change it to the approval date whenever the
  * text changes: a new value makes the next registration accept the new text.
+ * A new version also needs every existing app to re-accept it in the console
+ * (`acceptOAuthClientTerms`); until then the app's accepted version is not current.
  */
 export const PARTNER_DEVELOPER_TERMS_VERSION = '2026-11-17';
 

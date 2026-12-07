@@ -14,6 +14,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import { useTranslation } from 'react-i18next';
 import type { OAuthClient } from '@boardsesh/shared-schema';
+import LocaleLink from '@/app/components/i18n/locale-link';
 import { PageCard } from '@/app/components/ui/page-shell';
 import { themeTokens } from '@/app/theme/theme-config';
 import CopyValue, { MONOSPACE_SX } from './copy-value';
@@ -25,6 +26,9 @@ type AppCardProps = {
   onEdit: (app: OAuthClient) => void;
   onRotate: (app: OAuthClient) => void;
   onDelete: (app: OAuthClient) => void;
+  onAcceptTerms: (app: OAuthClient) => void;
+  /** True while this app's terms acceptance is on its way to the server. */
+  acceptingTerms: boolean;
   onCopyFailed: () => void;
 };
 
@@ -64,7 +68,16 @@ function registeredDate(createdAt: string, locale: string): string {
     : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
 }
 
-export default function AppCard({ app, locale, onEdit, onRotate, onDelete, onCopyFailed }: AppCardProps) {
+export default function AppCard({
+  app,
+  locale,
+  onEdit,
+  onRotate,
+  onDelete,
+  onAcceptTerms,
+  acceptingTerms,
+  onCopyFailed,
+}: AppCardProps) {
   const { t } = useTranslation('developers');
   const [webhooksOpen, setWebhooksOpen] = useState(false);
   const suspended = app.suspendedAt !== null;
@@ -104,6 +117,26 @@ export default function AppCard({ app, locale, onEdit, onRotate, onDelete, onCop
           </Alert>
         ) : null}
 
+        {!suspended && !app.acceptedTermsCurrent ? (
+          <Alert severity="info">
+            <AlertTitle>{t('app.terms.outdated.title')}</AlertTitle>
+            {t('app.terms.outdated.body')}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 1.5 }}>
+              <Button
+                variant="contained"
+                onClick={() => onAcceptTerms(app)}
+                disabled={acceptingTerms}
+                sx={{ minHeight: 44 }}
+              >
+                {acceptingTerms ? t('app.terms.accepting') : t('app.terms.accept')}
+              </Button>
+              <MuiLink component={LocaleLink} href="/developers/terms" target="_blank" rel="noopener" variant="body2">
+                {t('app.terms.read')}
+              </MuiLink>
+            </Box>
+          </Alert>
+        ) : null}
+
         <Box>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
             {t('app.clientId')}
@@ -131,6 +164,13 @@ export default function AppCard({ app, locale, onEdit, onRotate, onDelete, onCop
           </DetailRow>
           <DetailRow term={t('app.registeredTerm')}>
             <Typography variant="body2">{registeredDate(app.createdAt, locale)}</Typography>
+          </DetailRow>
+          <DetailRow term={t('app.terms.term')}>
+            <Typography variant="body2">
+              {app.acceptedTermsVersion
+                ? t('app.terms.accepted', { version: app.acceptedTermsVersion })
+                : t('app.terms.none')}
+            </Typography>
           </DetailRow>
           <DetailRow term={t('app.connectionsTerm')}>
             <Typography variant="body2">

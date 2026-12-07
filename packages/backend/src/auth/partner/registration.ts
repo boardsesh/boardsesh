@@ -31,6 +31,7 @@ import type { PartnerRegisteredOrigins } from './registered-origins';
 import {
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
+  normalizeTermsAcceptance,
   PARTNER_APP_AUTH_METHODS,
   PARTNER_APP_REGISTRATION_WINDOW_DAYS,
   PARTNER_APP_REGISTRATIONS_PER_WINDOW,
@@ -162,11 +163,14 @@ export function managedClientProblem(row: OAuthClientRow, developerId: string): 
   return null;
 }
 
+/** `currentTermsVersion` is the deployment's developer terms, which the app may not have accepted yet. */
 function toRecord(
   row: OAuthClientRow,
   policy: OAuthAppPolicyRow | null | undefined,
   activeConnections: number,
+  currentTermsVersion: string,
 ): PartnerAppRecord {
+  const acceptedTermsVersion = policy?.termsVersion ?? null;
   return {
     clientId: row.clientId,
     name: row.name ?? '',
@@ -183,6 +187,8 @@ function toRecord(
     maxActiveConnections: policy?.maxActiveConnections ?? PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
     maxNewConnectionsPerDay: policy?.maxNewConnectionsPerDay ?? PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
     activeConnections,
+    acceptedTermsVersion,
+    acceptedTermsCurrent: acceptedTermsVersion === currentTermsVersion,
   };
 }
 
@@ -363,6 +369,18 @@ export interface PartnerRegistration {
     clientId: string,
     signIn: WebSignInProof | null | undefined,
   ): Promise<PartnerAppCredentials>;
+  /**
+   * Records that the developer accepted the current developer terms for an app
+   * registered under older ones (or none). Allowed whenever an edit is, and
+   * needs no recent sign-in. Accepting the version the app already has changes
+   * nothing, and keeps the time it was first accepted.
+   */
+  acceptTerms(
+    database: PartnerDatabase,
+    developerId: string,
+    clientId: string,
+    acceptedTermsVersion: unknown,
+  ): Promise<PartnerAppRecord>;
   /** False when the developer has no app with that id. Needs a recent `signIn`. */
   deleteApp(
     database: PartnerDatabase,
@@ -439,7 +457,9 @@ export function createPartnerRegistration({
         database,
         rows.map(({ row }) => row.clientId),
       );
-      return rows.map(({ row, policy }) => toRecord(row, policy, active.get(row.clientId) ?? 0));
+      return rows.map(({ row, policy }) =>
+        toRecord(row, policy, active.get(row.clientId) ?? 0, configuration.developerTermsVersion),
+      );
     },
 
     async createApp(database, developerId, rawInput, options) {
@@ -517,7 +537,7 @@ export function createPartnerRegistration({
           .insert(partnerAppRegistrations)
           .values({ clientId: row.clientId, developerUserId: developerId, registeredAt: row.createdAt ?? new Date() });
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, 0),
+          app: toRecord(row, policy, 0, configuration.developerTermsVersion),
           clientSecret: registered.client_secret ?? null,
         };
         // Not gated: told instead, so a developer hears of an app someone else registered in their name.
@@ -614,7 +634,12 @@ export function createPartnerRegistration({
           };
         }
         return {
-          updated: toRecord(current.row, current.policy, await activeConnectionsOf(transaction, clientId)),
+          updated: toRecord(
+            current.row,
+            current.policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           notice: changed,
         };
       });
@@ -639,7 +664,12 @@ export function createPartnerRegistration({
           throw new Error('Secret rotation returned no secret.');
         }
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, await activeConnectionsOf(transaction, clientId)),
+          app: toRecord(
+            row,
+            policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           clientSecret: provided.client_secret,
         };
         const changed: PendingNotice = {
@@ -656,6 +686,39 @@ export function createPartnerRegistration({
       });
       notifyAfterCommit(notice);
       return rotated;
+    },
+
+    async acceptTerms(database, developerId, clientId, rawVersion) {
+      // Checked before the database: a draft, or terms the developer did not see, is refused for every app alike.
+      const acceptedTermsVersion = normalizeTermsAcceptance(rawVersion, configuration.developerTermsVersion);
+      return inRegistrationTransaction(database, async (transaction) => {
+        // The lock a ban takes: a ban committed while this waited has suspended the app by now.
+        await lockDeveloper(transaction, developerId);
+        const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
+        // The terms live on the policy row, and an app without one is not the console's to manage.
+        if (!policy) {
+          throw new PartnerRegistrationError(
+            'app_not_managed',
+            `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
+          );
+        }
+        const activeConnections = await activeConnectionsOf(transaction, clientId);
+        // Already accepted: write nothing, so the record keeps when the developer first agreed.
+        if (policy.termsVersion === acceptedTermsVersion) {
+          return toRecord(row, policy, activeConnections, configuration.developerTermsVersion);
+        }
+        const now = new Date();
+        const [accepted] = await transaction
+          .update(oauthAppPolicy)
+          .set({ termsVersion: acceptedTermsVersion, termsAcceptedAt: now, updatedAt: now })
+          .where(and(eq(oauthAppPolicy.clientId, clientId), isNull(oauthAppPolicy.suspendedAt)))
+          .returning();
+        // Suspended by an admin after the read above.
+        if (!accepted) {
+          throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be changed.');
+        }
+        return toRecord(row, accepted, activeConnections, configuration.developerTermsVersion);
+      });
     },
 
     async deleteApp(database, developerId, clientId, signIn) {

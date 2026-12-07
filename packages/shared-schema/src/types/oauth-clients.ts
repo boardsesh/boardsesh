@@ -22,6 +22,10 @@ export type OAuthClient = {
   maxNewConnectionsPerDay: number;
   /** Climbers connected now. Deleting the app disconnects them. */
   activeConnections: number;
+  /** The developer terms version accepted for this app; null for an app registered before terms were recorded. */
+  acceptedTermsVersion: string | null;
+  /** True when `acceptedTermsVersion` is the current developer terms. */
+  acceptedTermsCurrent: boolean;
 };
 
 export type OAuthClientCredentials = {

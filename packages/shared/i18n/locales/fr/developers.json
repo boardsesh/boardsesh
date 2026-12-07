@@ -67,6 +67,18 @@
     "connections_other": "{{count}} grimpeurs connectés sur {{max}}",
     "newPerDay": "Jusqu'à {{count}} nouveaux grimpeurs par jour",
     "registeredTerm": "Enregistrée",
+    "terms": {
+      "term": "Conditions pour les développeurs",
+      "accepted": "Version {{version}}",
+      "none": "Aucune acceptée pour l'instant",
+      "outdated": {
+        "title": "Nouvelles conditions pour les développeurs",
+        "body": "Cette app n'a pas accepté les conditions pour les développeurs actuelles. Certaines fonctions de l'API en ont besoin."
+      },
+      "read": "Lis les conditions (s'ouvrent dans un nouvel onglet)",
+      "accept": "Accepter les conditions actuelles",
+      "accepting": "Acceptation…"
+    },
     "suspended": {
       "title": "Suspendue par Boardsesh",
       "body": "Cette app ne reçoit aucun token et ne peut être ni modifiée ni supprimée. Raison : {{reason}}",
@@ -147,7 +159,8 @@
   },
   "toasts": {
     "saved": "Modifications enregistrées",
-    "deleted": "{{app}} supprimée"
+    "deleted": "{{app}} supprimée",
+    "termsAccepted": "Conditions actuelles acceptées pour {{app}}"
   },
   "errors": {
     "busy": "Boardsesh est occupé. Réessaie dans quelques secondes.",
@@ -182,7 +195,7 @@
       "items": {
         "purpose": "Use what a climber shares only for the features they connected your app for.",
         "noSale": "Don’t sell or rent it, and don’t share it with anyone for advertising, profiling or data brokering.",
-        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it.",
+        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it. The one exception is a climb image the climber shares (see “Climb images”).",
         "delete": "Delete a climber’s Boardsesh data when they disconnect your app or ask you to, unless they ask you to keep it.",
         "privacyPolicy": "Have a privacy policy that says what you do with Boardsesh data, and register its link with your app. Climbers see it before they approve.",
         "security": "Keep tokens and client secrets on your server or in the device’s secure storage, never in a URL or a log. If you learn that one leaked, or that someone reached climbers’ data without permission, tell us at legal@boardsesh.com within 72 hours."
@@ -197,6 +210,15 @@
         "service": "Board control, sessions and the climb catalogue are not part of the API. An app whose accounts, climbing, board control or sessions run on Boardsesh’s servers needs our written permission, which we don’t currently give."
       }
     },
+    "images": {
+      "title": "Climb images",
+      "items": {
+        "mark": "Climb images from the Boardsesh image API carry the Boardsesh mark. Show each image whole. Don’t crop, cover, blur or remove the mark, and don’t redraw a climb from Boardsesh data to leave it out.",
+        "source": "Get climb images only from the image API. Don’t use Boardsesh’s other image addresses in your app or service.",
+        "sharing": "You may show a climb image to other people when the climber shares that tick from your app. Don’t collect climb images into a list, gallery or catalogue of climbs.",
+        "expiry": "Fetch an image again after its expiry time, and stop showing it when the API stops returning it."
+      }
+    },
     "names": {
       "title": "Names and trademarks",
       "items": {
@@ -209,7 +231,7 @@
       "title": "What Boardsesh may do",
       "items": {
         "suspend": "Suspend or delete an app that breaks these terms, puts climbers at risk or overloads the service. When we suspend an app, the console shows you the reason.",
-        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. The console shows the new version, and the next app you register accepts it.",
+        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. Some API features need the current version of these terms. The console asks you to accept it.",
         "asIs": "The API is provided as it is, with no promise that it is always available or free of errors."
       }
     },

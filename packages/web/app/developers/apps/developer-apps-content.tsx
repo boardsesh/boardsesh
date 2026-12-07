@@ -1,5 +1,6 @@
 'use client';
 
+import { PARTNER_DEVELOPER_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
 import {
   APP_REGISTRATION_WINDOW_DAYS,
   APP_REGISTRATIONS_PER_WINDOW,
@@ -25,11 +26,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import {
+  ACCEPT_OAUTH_CLIENT_TERMS,
   CREATE_OAUTH_CLIENT,
   DELETE_OAUTH_CLIENT,
   GET_MY_OAUTH_CLIENTS,
   ROTATE_OAUTH_CLIENT_SECRET,
   UPDATE_OAUTH_CLIENT,
+  type AcceptOAuthClientTermsMutationResponse,
+  type AcceptOAuthClientTermsMutationVariables,
   type CreateOAuthClientMutationResponse,
   type CreateOAuthClientMutationVariables,
   type DeleteOAuthClientMutationResponse,
@@ -63,7 +67,8 @@ function developerAppsKey(viewerId: string) {
 
 /**
  * The developer console: list, register, edit, rotate and delete partner apps,
- * all through the backend's GraphQL operations.
+ * and accept new developer terms for an app registered under older ones, all
+ * through the backend's GraphQL operations.
  *
  * A client secret never enters React Query, a URL or a log. Create and rotate
  * run as plain requests whose result goes straight into `revealed`, which only
@@ -83,6 +88,8 @@ export default function DeveloperAppsContent() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [working, setWorking] = useState(false);
   const [revealed, setRevealed] = useState<RevealedCredentials | null>(null);
+  /** The client ID whose terms acceptance is in flight. */
+  const [acceptingTermsFor, setAcceptingTermsFor] = useState<string | null>(null);
   /**
    * The backend wants a sign-in from the last five minutes before this change.
    * `form`: refused from the edit form, which stays open with what was typed.
@@ -247,6 +254,27 @@ export default function DeveloperAppsContent() {
     }
   };
 
+  /** Accepts the version the terms page shows; the backend refuses any other, so a stale page asks for a reload. */
+  const acceptTerms = async (app: OAuthClient) => {
+    setAcceptingTermsFor(app.clientId);
+    try {
+      const { acceptOAuthClientTerms: updated } = await createGraphQLHttpClient(token).request<
+        AcceptOAuthClientTermsMutationResponse,
+        AcceptOAuthClientTermsMutationVariables
+      >(ACCEPT_OAUTH_CLIENT_TERMS, { clientId: app.clientId, acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION });
+      replaceApp(updated);
+      showMessage(t('toasts.termsAccepted', { app: updated.name }), 'success');
+    } catch (error) {
+      const problem = classifyConsoleError(error);
+      showMessage(problemMessage(problem), 'error');
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    } finally {
+      setAcceptingTermsFor(null);
+    }
+  };
+
   const apps = appsQuery.data;
   const loading = tokenLoading || (Boolean(token) && appsQuery.isPending);
   // No token once loading is over: the sign-in could not be turned into one. A retry may help.
@@ -351,6 +379,8 @@ export default function DeveloperAppsContent() {
               setPending({ kind: 'delete', app: target });
               void appsQuery.refetch();
             }}
+            onAcceptTerms={(target) => void acceptTerms(target)}
+            acceptingTerms={acceptingTermsFor === app.clientId}
             onCopyFailed={onCopyFailed}
           />
         ))}

@@ -51,6 +51,7 @@ describe('developer terms page', () => {
     for (const heading of [
       'Climbers’ data',
       'Using the API',
+      'Climb images',
       'Names and trademarks',
       'What Boardsesh may do',
       'Stopping',
@@ -58,6 +59,9 @@ describe('developer terms page', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
     expect(screen.getByText(/including a draft or an unlisted climb someone else set/)).toBeTruthy();
+    expect(screen.getByText(/Don’t crop, cover, blur or remove the mark/)).toBeTruthy();
+    expect(screen.getByText(/Don’t use Boardsesh’s other image addresses/)).toBeTruthy();
+    expect(screen.getByText(/The console asks you to accept it\./)).toBeTruthy();
     // Every line resolved to catalog text: no key printed in its place.
     expect(container.textContent).not.toMatch(/terms\.[a-z]/);
   });

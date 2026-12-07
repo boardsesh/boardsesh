@@ -58,7 +58,7 @@ type PartnerRegistrationService = PartnerRuntime['registration'];
 type RegistrationDatabase = Parameters<PartnerRegistrationService['listApps']>[0];
 
 const WINDOW_MS = 60_000;
-/** Writes: create, edit, rotate, delete. Ten a minute is far above a person at a form. */
+/** Writes: create, edit, accept terms, rotate, delete. Ten a minute is far above a person at a form. */
 const WRITES_PER_DEVELOPER = 10;
 const WRITES_PER_ADDRESS = 30;
 const READS_PER_DEVELOPER = 60;
@@ -339,6 +339,8 @@ function toOAuthClient(record: PartnerAppRecord): OAuthClient {
     maxActiveConnections: record.maxActiveConnections,
     maxNewConnectionsPerDay: record.maxNewConnectionsPerDay,
     activeConnections: record.activeConnections,
+    acceptedTermsVersion: record.acceptedTermsVersion,
+    acceptedTermsCurrent: record.acceptedTermsCurrent,
   };
 }
 
@@ -468,6 +470,18 @@ export const oauthClientMutations = {
         ),
       );
     }),
+
+  // Allowed whenever an edit is: no recent sign-in, and not stopped by the registration pause.
+  acceptOAuthClientTerms: (
+    _: unknown,
+    { clientId, acceptedTermsVersion }: { clientId: string; acceptedTermsVersion: string },
+    ctx: ConnectionContext,
+  ): Promise<OAuthClient> =>
+    withRegistration(ctx, 'write', async (registration, developerId, database) =>
+      toOAuthClient(
+        await registration.acceptTerms(database, developerId, clientIdArgument(clientId), acceptedTermsVersion),
+      ),
+    ),
 
   // Rotate and delete, and an edit that changes the redirect URIs, need a sign-in
   // from the last five minutes: `ctx.webSignIn`, which only HTTP authentication sets.

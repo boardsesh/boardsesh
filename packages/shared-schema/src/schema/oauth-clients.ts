@@ -45,6 +45,10 @@ export const oauthClientsTypeDefs = /* GraphQL */ `
     maxNewConnectionsPerDay: Int!
     "Climbers connected now. Deleting the app disconnects every one of them."
     activeConnections: Int!
+    "The developer terms version accepted for this app. Null for an app registered before terms were recorded."
+    acceptedTermsVersion: String
+    "True when acceptedTermsVersion is the current developer terms. When false, acceptOAuthClientTerms accepts them."
+    acceptedTermsCurrent: Boolean!
   }
 
   "An app with a secret that is shown this once and can never be read again."
@@ -94,6 +98,12 @@ export const oauthClientsTypeDefs = /* GraphQL */ `
     createOAuthClient(input: CreateOAuthClientInput!): OAuthClientCredentials!
     "Edit the signed-in developer's app."
     updateOAuthClient(input: UpdateOAuthClientInput!): OAuthClient!
+    """
+    Accept the current developer terms for one of the signed-in developer's apps.
+    acceptedTermsVersion must equal the current version. Accepting the version
+    the app already has changes nothing.
+    """
+    acceptOAuthClientTerms(clientId: ID!, acceptedTermsVersion: String!): OAuthClient!
     "Replace a confidential app's secret. The old secret stops working at once."
     rotateOAuthClientSecret(clientId: ID!): OAuthClientCredentials!
     "Delete the signed-in developer's app and end every climber connection to it. False when there was no such app."

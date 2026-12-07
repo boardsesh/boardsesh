@@ -5813,6 +5813,12 @@ export type MoonBoardMethod =
 /** Root mutation type for all write operations. */
 export type Mutation = {
   __typename?: 'Mutation';
+  /**
+   * Accept the current developer terms for one of the signed-in developer's apps.
+   * acceptedTermsVersion must equal the current version. Accepting the version
+   * the app already has changes nothing.
+   */
+  acceptOAuthClientTerms: OAuthClient;
   /** Add a climb to a playlist. */
   addClimbToPlaylist: PlaylistClimb;
   /** Add a comment to an entity. */
@@ -6790,6 +6796,12 @@ export type Mutation = {
   vote: VoteSummary;
   /** Vote on an open proposal. */
   voteOnProposal: Proposal;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAcceptOAuthClientTermsArgs = {
+  acceptedTermsVersion: Scalars['String']['input'];
+  clientId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8128,6 +8140,10 @@ export type NotificationType =
 /** An app a developer registered for the Boardsesh API. Never carries its secret. */
 export type OAuthClient = {
   __typename?: 'OAuthClient';
+  /** True when acceptedTermsVersion is the current developer terms. When false, acceptOAuthClientTerms accepts them. */
+  acceptedTermsCurrent: Scalars['Boolean']['output'];
+  /** The developer terms version accepted for this app. Null for an app registered before terms were recorded. */
+  acceptedTermsVersion?: Maybe<Scalars['String']['output']>;
   /** Climbers connected now. Deleting the app disconnects every one of them. */
   activeConnections: Scalars['Int']['output'];
   applicationType: OAuthClientApplicationType;

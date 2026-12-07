@@ -201,6 +201,15 @@ describe('banning a developer', () => {
         'updateOAuthClient',
         () => oauthClientMutations.updateOAuthClient(undefined, { input: { clientId, name: 'Renamed' } }, caller),
       ],
+      [
+        'acceptOAuthClientTerms',
+        () =>
+          oauthClientMutations.acceptOAuthClientTerms(
+            undefined,
+            { clientId, acceptedTermsVersion: TERMS_VERSION },
+            caller,
+          ),
+      ],
       ['rotateOAuthClientSecret', () => oauthClientMutations.rotateOAuthClientSecret(undefined, { clientId }, caller)],
       ['deleteOAuthClient', () => oauthClientMutations.deleteOAuthClient(undefined, { clientId }, caller)],
       ['requestPartnerDeveloperEmail', () => oauthClientMutations.requestPartnerDeveloperEmail(undefined, {}, caller)],
