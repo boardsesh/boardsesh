@@ -126,7 +126,7 @@ const partnerDeveloperEmailSendsSchema = readFileSync(
   'utf8',
 );
 const partnerDeveloperEmailVouchesSchema = readFileSync(
-  new URL('../../../db/drizzle/0365_partner_developer_email_vouches.sql', import.meta.url),
+  new URL('../../../db/drizzle/0366_partner_developer_email_vouches.sql', import.meta.url),
   'utf8',
 );
 const partnerRedirectOriginIndexSchema = readFileSync(
