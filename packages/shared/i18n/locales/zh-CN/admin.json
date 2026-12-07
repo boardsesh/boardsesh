@@ -684,7 +684,7 @@
     "unbanAction": "解除封禁",
     "verifyEmailAction": "标记邮箱为已验证",
     "unsuspendNeedsUnban": "请先解除对开发者的封禁，再恢复此应用。",
-    "signInAgainBody": "停用应用或封禁开发者需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
+    "signInAgainBody": "停用应用、封禁开发者或验证开发者邮箱需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
     "moderation": {
       "suspend": {
         "title": "停用 {{name}}？",
@@ -736,6 +736,7 @@
         "developerBanned": "该开发者已被封禁。请先解除封禁，再恢复应用。",
         "verifyEmailBanned": "该开发者已被封禁。请先解除封禁，再验证邮箱。",
         "emailUndeliverable": "此账号的邮箱无法接收邮件，因此无法验证。",
+        "emailChanged": "页面加载后，该开发者的邮箱已更改。请刷新页面，核对新邮箱后再验证。",
         "rateLimited": "操作过于频繁，请等一分钟后重试。",
         "targetIsAdmin": "无法封禁管理员。请先移除管理员角色。"
       }

@@ -603,8 +603,15 @@ describe("vouching for a developer's email", () => {
     clientIp: null,
   };
 
-  function verifyEmail(developerUserId: string, ctx = admin, reason = 'Onboarded in person') {
-    return moderation.verifyPartnerDeveloperEmail(null, { input: { developerUserId, reason } }, ctx);
+  /** The address the admin page lists for the account, which its dialog shows and sends back. */
+  async function shownEmail(userId: string): Promise<string> {
+    const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
+    return account?.email ?? 'no-account@example.com';
+  }
+
+  async function verifyEmail(developerUserId: string, ctx = admin, reason = 'Onboarded in person', email?: string) {
+    const input = { developerUserId, reason, email: email ?? (await shownEmail(developerUserId)) };
+    return moderation.verifyPartnerDeveloperEmail(null, { input }, ctx);
   }
 
   /** A developer with a connected app, an address on a domain of its own that mail can reach, and no proof. */
@@ -667,12 +674,58 @@ describe("vouching for a developer's email", () => {
         developerUserId: developerId,
         actorUserId: ordinary,
         reason: 'Onboarded in person',
+        email: await shownEmail(developerId),
         apply: true,
       }),
     ).rejects.toMatchObject({ reason: 'actor_not_admin' });
     expect(await proofOf(developerId)).toBeNull();
     expect(await vouchesFor(developerId)).toEqual([]);
     expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, developerId)).toBe(false);
+  });
+
+  it('needs a www sign-in from the last five minutes, as suspend and ban do, since it opens the console', async () => {
+    const { developerId } = await unprovenDeveloper();
+    const adminId = admin.userId!;
+    const refusal = { extensions: { code: 'FORBIDDEN', reason: PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED } };
+    const nativeToken = {
+      userId: adminId,
+      isAuthenticated: true,
+      connectionId: randomUUID(),
+      transport: 'http',
+    } as ConnectionContext;
+    const webSocket = createContext({ isAuthenticated: true, userId: adminId });
+    const stale = signedInAt(adminId, Date.now() - (PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS + 60) * 1000);
+    try {
+      for (const context of [nativeToken, webSocket, stale]) {
+        await expect(verifyEmail(developerId, context)).rejects.toMatchObject(refusal);
+      }
+    } finally {
+      removeContext(webSocket.connectionId);
+    }
+    expect(await proofOf(developerId)).toBeNull();
+    expect(await vouchesFor(developerId)).toEqual([]);
+    await expect(verifyEmail(developerId)).resolves.toMatchObject({ changed: true });
+  });
+
+  it('refuses when the address is no longer the one the admin was shown, case included, writing nothing', async () => {
+    const { developerId, email } = await unprovenDeveloper();
+    const moved = `moved-${developerId}@${developerId}.example.com`;
+    await db.update(users).set({ email: moved }).where(eq(users.id, developerId));
+    const refusal = { extensions: { code: 'CONFLICT', reason: 'EMAIL_CHANGED' } };
+    await expect(verifyEmail(developerId, admin, 'Onboarded in person', email)).rejects.toMatchObject(refusal);
+    // The proof matches the address exactly, so a case-only difference is a different address too.
+    await expect(verifyEmail(developerId, admin, 'Onboarded in person', moved.toUpperCase())).rejects.toMatchObject(
+      refusal,
+    );
+    expect(await proofOf(developerId)).toBeNull();
+    expect(await vouchesFor(developerId)).toEqual([]);
+    // The page sends the address it listed; without one the request is malformed.
+    await expect(
+      moderation.verifyPartnerDeveloperEmail(null, { input: { developerUserId: developerId, reason: 'Known' } }, admin),
+    ).rejects.toThrow();
+    await expect(verifyEmail(developerId, admin, 'Onboarded in person', moved)).resolves.toMatchObject({
+      changed: true,
+    });
   });
 
   it("binds to the account's current email, audits it, sends nothing, and opens the console while registration is paused", async () => {
@@ -741,6 +794,71 @@ describe("vouching for a developer's email", () => {
     expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, developerId)).toBe(true);
   });
 
+  it('is voided by a change of case alone, since the proof matches the address exactly', async () => {
+    const { developerId, app, email } = await unprovenDeveloper();
+    await verifyEmail(developerId);
+    expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, developerId)).toBe(true);
+
+    await db.update(users).set({ email: email.toUpperCase() }).where(eq(users.id, developerId));
+    expect(await shownEmail(developerId)).toBe(email.toUpperCase());
+    expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, developerId)).toBe(false);
+    expect((await listed(app.clientId)).ownerEmailVerified).toBe(false);
+  });
+
+  it('does not start the resend minute, so a developer who then changes address can ask for a link at once', async () => {
+    const { developerId } = await unprovenDeveloper();
+    await verifyEmail(developerId);
+    // No email was asked for, so there is no request time to wait from.
+    expect((await proofOf(developerId))?.requestedAt).toBeNull();
+
+    await db
+      .update(users)
+      .set({ email: `moved-${developerId}@${developerId}.example.com` })
+      .where(eq(users.id, developerId));
+    const notify = vi.fn(async () => undefined);
+    expect(await requestPartnerDeveloperEmail(partnerDatabase, developerId, notify, proofRequest)).toBe('sent');
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends verified for the current address whichever lands first, the vouch or the emailed link, with one audit row at most', async () => {
+    // The link first: the vouch finds the address proven and writes nothing.
+    const linkFirst = await unprovenDeveloper();
+    const confirmedLink = await requestLink(linkFirst.developerId);
+    expect(await confirmPartnerDeveloperEmail(partnerDatabase, linkFirst.developerId, confirmedLink)).toBe(true);
+    expect((await verifyEmail(linkFirst.developerId)).changed).toBe(false);
+    expect(await vouchesFor(linkFirst.developerId)).toEqual([]);
+
+    // The vouch first: the link is voided and confirms nothing; the vouch stands.
+    const vouchFirst = await unprovenDeveloper();
+    const voidedLink = await requestLink(vouchFirst.developerId);
+    expect((await verifyEmail(vouchFirst.developerId)).changed).toBe(true);
+    expect(await confirmPartnerDeveloperEmail(partnerDatabase, vouchFirst.developerId, voidedLink)).toBe(false);
+    expect(await vouchesFor(vouchFirst.developerId)).toHaveLength(1);
+
+    // Both at once, on separate connections: the proof row's lock lets exactly one of them verify.
+    for (let round = 0; round < 5; round += 1) {
+      const racing = await unprovenDeveloper();
+      const link = await requestLink(racing.developerId);
+      const [vouch, confirmed] = await Promise.all([
+        verifyEmail(racing.developerId),
+        confirmPartnerDeveloperEmail(partnerDatabase, racing.developerId, link),
+      ]);
+      expect(vouch.changed).toBe(!confirmed);
+      expect(await vouchesFor(racing.developerId)).toHaveLength(vouch.changed ? 1 : 0);
+      expect(await proofOf(racing.developerId)).toMatchObject({
+        email: racing.email,
+        tokenHash: null,
+        expiresAt: null,
+      });
+      expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, racing.developerId)).toBe(true);
+    }
+
+    for (const { developerId, email } of [linkFirst, vouchFirst]) {
+      expect(await proofOf(developerId)).toMatchObject({ email, tokenHash: null, expiresAt: null });
+      expect(await hasVerifiedPartnerDeveloperEmail(partnerDatabase, developerId)).toBe(true);
+    }
+  });
+
   it('does nothing, and audits nothing, when the current email is verified already', async () => {
     const { developerId } = await unprovenDeveloper();
     await verifyEmail(developerId);
@@ -763,12 +881,19 @@ describe("vouching for a developer's email", () => {
     const oldAddress = `old-${developerId}@${developerId}.example.com`;
     await db.update(users).set({ email: oldAddress }).where(eq(users.id, developerId));
     const linkToOldAddress = await requestLink(developerId);
-    expect((await proofOf(developerId))?.tokenHash).not.toBeNull();
+    const requested = await proofOf(developerId);
+    expect(requested?.tokenHash).not.toBeNull();
     await db.update(users).set({ email }).where(eq(users.id, developerId));
 
-    // Within the resend minute, which would refuse another email: the vouch is not held to it.
+    // Within the resend minute, which would refuse another email: the vouch is not held to it,
+    // and keeps the time the last email was asked for.
     await expect(verifyEmail(developerId)).resolves.toMatchObject({ changed: true });
-    expect(await proofOf(developerId)).toMatchObject({ email, tokenHash: null, expiresAt: null });
+    expect(await proofOf(developerId)).toMatchObject({
+      email,
+      tokenHash: null,
+      expiresAt: null,
+      requestedAt: requested?.requestedAt,
+    });
     expect((await vouchesFor(developerId))[0].previousProof).toBe('other_address');
     expect(await confirmPartnerDeveloperEmail(partnerDatabase, developerId, linkToOldAddress)).toBe(false);
 

@@ -684,7 +684,7 @@
     "unbanAction": "Unban developer",
     "verifyEmailAction": "Mark email as verified",
     "unsuspendNeedsUnban": "Unban the developer before you unsuspend this app.",
-    "signInAgainBody": "Suspending an app or banning a developer needs a sign-in from the last {{minutes}} minutes. That way, nobody else holding your session can do it.",
+    "signInAgainBody": "Suspending an app, banning a developer or verifying a developer's email needs a sign-in from the last {{minutes}} minutes. That way, nobody else holding your session can do it.",
     "moderation": {
       "suspend": {
         "title": "Suspend {{name}}?",
@@ -736,6 +736,7 @@
         "developerBanned": "The developer is banned. Unban them first, then unsuspend the app.",
         "verifyEmailBanned": "The developer is banned. Unban them before you verify their email.",
         "emailUndeliverable": "This account's email can't receive mail, so it can't be verified.",
+        "emailChanged": "This developer's email changed since the page loaded. Reload the page and check the new address before you verify it.",
         "rateLimited": "Too many changes in a row. Wait a minute, then try again.",
         "targetIsAdmin": "Admins can't be banned. Remove the admin role first."
       }

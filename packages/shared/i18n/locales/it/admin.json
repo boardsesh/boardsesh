@@ -684,7 +684,7 @@
     "unbanAction": "Revoca esclusione",
     "verifyEmailAction": "Segna email come verificata",
     "unsuspendNeedsUnban": "Revoca l’esclusione dello sviluppatore prima di riattivare questa app.",
-    "signInAgainBody": "Per sospendere un’app o escludere uno sviluppatore serve un accesso degli ultimi {{minutes}} minuti. Così nessun altro che ha la tua sessione può farlo.",
+    "signInAgainBody": "Per sospendere un’app, escludere uno sviluppatore o segnarne l’email come verificata serve un accesso degli ultimi {{minutes}} minuti. Così nessun altro che ha la tua sessione può farlo.",
     "moderation": {
       "suspend": {
         "title": "Sospendere {{name}}?",
@@ -736,6 +736,7 @@
         "developerBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi riattiva l’app.",
         "verifyEmailBanned": "Lo sviluppatore è escluso. Revoca prima l’esclusione, poi verifica la sua email.",
         "emailUndeliverable": "L’email di questo account non può ricevere messaggi, quindi non si può verificare.",
+        "emailChanged": "L’email di questo sviluppatore è cambiata da quando hai caricato la pagina. Ricarica la pagina e controlla il nuovo indirizzo prima di verificarlo.",
         "rateLimited": "Troppe modifiche di fila. Aspetta un minuto e riprova.",
         "targetIsAdmin": "Gli amministratori non possono essere esclusi. Togli prima il ruolo di amministratore."
       }

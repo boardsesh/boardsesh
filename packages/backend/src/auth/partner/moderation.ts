@@ -64,6 +64,8 @@ export type PartnerModerationRefusal =
   | 'developer_banned'
   /** Verify email refused: the account's address is not one an email could reach. */
   | 'email_undeliverable'
+  /** Verify email refused: the account's address is no longer the one the admin checked. */
+  | 'email_changed'
   /** A ban and a verified email need `PARTNER_OAUTH_SECRETS` to record the account's address digest. */
   | 'keyring_unavailable'
   /** Ban refused: the account holds the global admin role (the acting admin included). */
@@ -665,9 +667,13 @@ export interface PartnerDeveloperEmailReport {
  *
  * The proof binds to the address the account has now, read FOR SHARE, so an
  * email change cannot slip in between: a later email change voids it, as it
- * voids a confirmed link. It sends no email, and neither the proof email's send
- * caps nor the `developer-registration` pause apply. Already verified for the
- * current address: `changes` is false and nothing is written.
+ * voids a confirmed link. `email` is the address the admin checked (the admin
+ * page shows it in the confirm dialog, the dry run reports it), required with
+ * `apply`: when the account's address no longer equals it exactly, the vouch is
+ * refused with `email_changed`, so an admin never vouches for an address they
+ * did not see. It sends no email, and neither the proof email's send caps nor
+ * the `developer-registration` pause apply. Already verified for the current
+ * address: `changes` is false and nothing is written.
  *
  * Refused with `developer_banned` while a ban covers the account (by id or by
  * address), `email_undeliverable` for an address no email could reach (a
@@ -682,6 +688,8 @@ export async function verifyPartnerDeveloperEmail(
     actorUserId: string;
     reason: string;
     apply: boolean;
+    /** The address the admin checked. Required with `apply`; a dry run without it reports the current one. */
+    email?: string;
     /** Defaults to `PARTNER_OAUTH_SECRETS`. Keys the address digest the audit keeps and the ban lookup. */
     keyring?: readonly PartnerSecret[];
   },
@@ -689,7 +697,16 @@ export async function verifyPartnerDeveloperEmail(
   const developerUserId = requireId(input.developerUserId, 'The developer');
   const actorUserId = requireId(input.actorUserId, 'The actor');
   const reason = partnerModerationReason(input.reason);
-  const { apply } = input;
+  const { apply, email: checkedEmail } = input;
+  if (checkedEmail !== undefined && (typeof checkedEmail !== 'string' || checkedEmail.length === 0)) {
+    throw new PartnerModerationError('invalid_input', 'The checked email must be the address you were shown.');
+  }
+  if (apply && checkedEmail === undefined) {
+    throw new PartnerModerationError(
+      'invalid_input',
+      'Name the address you checked: a vouch only applies to the address you saw.',
+    );
+  }
   const keyring = input.keyring ?? partnerBanKeyringFromEnvironment();
   if (!keyring || keyring.length === 0) {
     throw new PartnerModerationError(
@@ -704,6 +721,13 @@ export async function verifyPartnerDeveloperEmail(
     // The address the proof binds to: an email change waits until this commits.
     const [developer] = apply ? await developerQuery.for('share') : await developerQuery;
     if (!developer) throw new PartnerModerationError('account_not_found', `No account has id ${developerUserId}.`);
+    // Exact, as the proof's own match is: a case-only change is a different address to vouch for.
+    if (checkedEmail !== undefined && developer.email !== checkedEmail) {
+      throw new PartnerModerationError(
+        'email_changed',
+        `Account ${developerUserId}'s email changed since you checked it. Reload, check the new address, and try again.`,
+      );
+    }
     if (await isPartnerDeveloperBanned(transaction, developerUserId, keyring)) {
       throw new PartnerModerationError(
         'developer_banned',

@@ -131,6 +131,7 @@ export default function PartnerModerationDialog({
         : t('partnerApps.moderation.errors.developerBanned');
     }
     if (reason === 'EMAIL_UNDELIVERABLE') return t('partnerApps.moderation.errors.emailUndeliverable');
+    if (reason === 'EMAIL_CHANGED') return t('partnerApps.moderation.errors.emailChanged');
     if (reason === 'TARGET_IS_ADMIN') return t('partnerApps.moderation.errors.targetIsAdmin');
     if (code === 'RATE_LIMITED') return t('partnerApps.moderation.errors.rateLimited');
     if (code === 'NOT_FOUND') return t('partnerApps.moderation.errors.notFound');

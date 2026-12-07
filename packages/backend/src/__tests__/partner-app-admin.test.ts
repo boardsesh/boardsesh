@@ -88,9 +88,33 @@ describe('partner-app-admin arguments', () => {
       {
         command: 'verify-email',
         userId: 'user-1',
+        email: null,
         actorUserId: 'admin-1',
         reason: 'Onboarded in person',
         apply: false,
+      },
+    ],
+    [
+      [
+        'verify-email',
+        '--user-id',
+        'user-1',
+        '--actor',
+        'admin-1',
+        '--reason',
+        'Known',
+        '--email',
+        'Dev@Example.com',
+        '--apply',
+      ],
+      {
+        command: 'verify-email',
+        userId: 'user-1',
+        // Exactly as given: the server compares it with the account's address as is.
+        email: 'Dev@Example.com',
+        actorUserId: 'admin-1',
+        reason: 'Known',
+        apply: true,
       },
     ],
     [['revoke-user', '--user-id', 'user-1', '--apply'], { command: 'revoke-user', userId: 'user-1', apply: true }],
@@ -118,6 +142,8 @@ describe('partner-app-admin arguments', () => {
     [['verify-email', '--user-id', 'user-1', '--actor', 'admin-1'], /needs --reason/],
     [['verify-email', '--user-id', 'a,b', '--actor', 'admin-1', '--reason', 'Known'], /exactly one id/],
     [['verify-email', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Known'], /does not take --client-id/],
+    [['verify-email', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Known', '--apply'], /needs --email/],
+    [['ban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Spam', '--email', 'a@b.c'], /does not take/],
     [['revoke-user'], /needs --user-id/],
     [['revoke-user', '--user-id'], /needs a value/],
     [['revoke-user', '--user-id', '--apply'], /needs a value/],
@@ -319,10 +345,8 @@ describe('set-publisher', () => {
 describe('verify-email', () => {
   const keyring = [{ version: 1, value: 'partner-admin-test-keyring-never-deployed-0123456789' }];
 
-  it('names the address in a dry run that writes nothing, then writes the proof and the audit with --apply', async () => {
-    const developer = await createUser('developer');
-    const email = `${developer}@${developer}.example.com`;
-    await db.update(users).set({ email }).where(eq(users.id, developer));
+  /** The command as typed, run with the test keyring (PARTNER_OAUTH_SECRETS where the backend runs). */
+  function runVerifyEmail(developer: string, extra: string[] = []) {
     const command = parsePartnerAdminArguments([
       'verify-email',
       '--user-id',
@@ -331,11 +355,22 @@ describe('verify-email', () => {
       adminId,
       '--reason',
       'Onboarded in person',
+      ...extra,
     ]);
     if (command.command !== 'verify-email') throw new Error('Expected verify-email.');
-    // The keyring would come from PARTNER_OAUTH_SECRETS where the backend runs.
-    const run = (apply: boolean) =>
-      verifyPartnerDeveloperEmail(db, { ...command, developerUserId: command.userId, apply, keyring });
+    return verifyPartnerDeveloperEmail(db, {
+      ...command,
+      developerUserId: command.userId,
+      email: command.email ?? undefined,
+      keyring,
+    });
+  }
+
+  it('names the address in a dry run that writes nothing, then writes the proof and the audit with --apply', async () => {
+    const developer = await createUser('developer');
+    const email = `${developer}@${developer}.example.com`;
+    await db.update(users).set({ email }).where(eq(users.id, developer));
+    const run = (apply: boolean) => runVerifyEmail(developer, apply ? ['--email', email, '--apply'] : []);
 
     expect(await run(false)).toEqual({
       command: 'verify-email',
@@ -358,6 +393,35 @@ describe('verify-email', () => {
     expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(1);
   });
 
+  it('refuses --apply when the address changed after the dry run, writing nothing', async () => {
+    const developer = await createUser('developer');
+    const email = `${developer}@${developer}.example.com`;
+    await db.update(users).set({ email }).where(eq(users.id, developer));
+    expect(await runVerifyEmail(developer)).toMatchObject({ applied: false, email });
+
+    const moved = `moved-${developer}@${developer}.example.com`;
+    await db.update(users).set({ email: moved }).where(eq(users.id, developer));
+    await expect(runVerifyEmail(developer, ['--email', email, '--apply'])).rejects.toMatchObject({
+      reason: 'email_changed',
+    });
+    // A dry run with the old address says so too, before anyone adds --apply.
+    await expect(runVerifyEmail(developer, ['--email', email])).rejects.toMatchObject({ reason: 'email_changed' });
+    expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, developer))).toBe(0);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(0);
+
+    // The service itself will not write without the checked address.
+    await expect(
+      verifyPartnerDeveloperEmail(db, {
+        developerUserId: developer,
+        actorUserId: adminId,
+        reason: 'Onboarded in person',
+        apply: true,
+        keyring,
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    expect(await runVerifyEmail(developer, ['--email', moved, '--apply'])).toMatchObject({ applied: true });
+  });
+
   it('refuses without the keyring, before it reads anything', async () => {
     const developer = await createUser('developer');
     await expect(
@@ -366,6 +430,7 @@ describe('verify-email', () => {
         actorUserId: adminId,
         reason: 'Onboarded in person',
         apply: true,
+        email: `${developer}@example.com`,
         keyring: [],
       }),
     ).rejects.toMatchObject({ reason: 'keyring_unavailable' });

@@ -11,7 +11,11 @@ export const partnerDeveloperEmails = pgTable('partner_developer_emails', {
   email: text('email').notNull(),
   tokenHash: text('token_hash'),
   expiresAt: timestamp('expires_at', { withTimezone: true }),
-  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+  /**
+   * When the last proof email was asked for; it starts the one-minute resend wait.
+   * Null when none was: an admin's vouch writes the row without one.
+   */
+  requestedAt: timestamp('requested_at', { withTimezone: true }),
   verifiedAt: timestamp('verified_at', { withTimezone: true }),
 });
 

@@ -142,6 +142,8 @@ export const adminPartnerAppsTypeDefs = /* GraphQL */ `
   input VerifyPartnerDeveloperEmailInput {
     "The app owner whose current account email is marked as verified."
     developerUserId: ID!
+    "The address the admin checked, exactly as shown. Refused with EMAIL_CHANGED when the account's address differs."
+    email: String!
     "Kept in the audit only. The developer is not emailed."
     reason: String!
   }

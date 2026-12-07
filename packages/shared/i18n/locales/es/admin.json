@@ -684,7 +684,7 @@
     "unbanAction": "Levantar veto",
     "verifyEmailAction": "Marcar correo como verificado",
     "unsuspendNeedsUnban": "Levanta el veto al desarrollador antes de reactivar esta app.",
-    "signInAgainBody": "Para suspender una app o vetar a un desarrollador necesitas haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más con tu sesión puede hacerlo.",
+    "signInAgainBody": "Para suspender una app, vetar a un desarrollador o verificar el correo de un desarrollador necesitas haber iniciado sesión en los últimos {{minutes}} minutos. Así nadie más con tu sesión puede hacerlo.",
     "moderation": {
       "suspend": {
         "title": "¿Suspender {{name}}?",
@@ -736,6 +736,7 @@
         "developerBanned": "El desarrollador está vetado. Levanta primero el veto y después reactiva la app.",
         "verifyEmailBanned": "El desarrollador está vetado. Levanta el veto antes de verificar su correo.",
         "emailUndeliverable": "El correo de esta cuenta no puede recibir mensajes, así que no se puede verificar.",
+        "emailChanged": "El correo de este desarrollador cambió desde que se cargó la página. Recarga la página y revisa la nueva dirección antes de verificarla.",
         "rateLimited": "Demasiados cambios seguidos. Espera un minuto y vuelve a intentarlo.",
         "targetIsAdmin": "No se puede vetar a un administrador. Quítale primero el rol de administrador."
       }

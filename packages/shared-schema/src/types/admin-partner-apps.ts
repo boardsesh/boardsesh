@@ -107,4 +107,9 @@ export interface UnbanPartnerDeveloperInput {
   reason: string;
 }
 
-export type VerifyPartnerDeveloperEmailInput = UnbanPartnerDeveloperInput;
+export interface VerifyPartnerDeveloperEmailInput {
+  developerUserId: string;
+  /** The address the admin checked, exactly as shown. */
+  email: string;
+  reason: string;
+}

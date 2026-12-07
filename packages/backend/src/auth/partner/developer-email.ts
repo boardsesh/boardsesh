@@ -273,8 +273,9 @@ export async function vouchPartnerDeveloperEmail(
     const proof = { email, tokenHash: null, expiresAt: null, verifiedAt: now };
     await transaction
       .insert(partnerDeveloperEmails)
-      // `requested_at` dates the last email asked for; a vouch keeps it, so the resend minute is untouched.
-      .values({ userId, ...proof, requestedAt: now })
+      // `requested_at` dates the last email asked for: a vouch keeps it, or leaves it
+      // empty on a new row, so it never starts the resend minute.
+      .values({ userId, ...proof, requestedAt: null })
       .onConflictDoUpdate({ target: partnerDeveloperEmails.userId, set: proof });
   }
   return { alreadyVerified: false, previousProof, liveLink };
@@ -330,7 +331,8 @@ export async function requestPartnerDeveloperEmail(
     // A stale tab cannot undo an ownership proof for the unchanged address.
     if (previous?.email === account.email && previous.verifiedAt) return { outcome: 'already_verified' } as const;
     const now = new Date();
-    if (previous && now.getTime() - previous.requestedAt.getTime() < PARTNER_EMAIL_RESEND_INTERVAL_MS)
+    // No `requested_at` means no email was ever asked for (an admin's vouch): nothing to wait for.
+    if (previous?.requestedAt && now.getTime() - previous.requestedAt.getTime() < PARTNER_EMAIL_RESEND_INTERVAL_MS)
       throw new PartnerRegistrationError('busy', 'Wait one minute before requesting another email.');
     // Every mode that serves the console needs the keyring; without it the counters cannot be kept.
     if (!keyring || keyring.length === 0) return { outcome: 'unkeyed' } as const;

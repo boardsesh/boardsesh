@@ -9,4 +9,5 @@ CREATE TABLE "partner_developer_email_vouches" (
 	CONSTRAINT "partner_developer_email_vouches_previous_proof" CHECK ("partner_developer_email_vouches"."previous_proof" IN ('none', 'requested', 'other_address'))
 );
 --> statement-breakpoint
+ALTER TABLE "partner_developer_emails" ALTER COLUMN "requested_at" DROP NOT NULL;--> statement-breakpoint
 CREATE INDEX "partner_developer_email_vouches_user_history_idx" ON "partner_developer_email_vouches" USING btree ("user_id","created_at");

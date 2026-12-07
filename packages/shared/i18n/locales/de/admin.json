@@ -684,7 +684,7 @@
     "unbanAction": "Ausschluss aufheben",
     "verifyEmailAction": "E-Mail als bestätigt markieren",
     "unsuspendNeedsUnban": "Heb den Ausschluss der Entwickler*in auf, bevor du die Sperre dieser App aufhebst.",
-    "signInAgainBody": "Eine App sperren oder Entwickler*innen ausschließen geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
+    "signInAgainBody": "Eine App sperren, Entwickler*innen ausschließen oder ihre E-Mail als bestätigt markieren geht nur mit einer Anmeldung aus den letzten {{minutes}} Minuten. So kann das niemand, der deine Sitzung übernommen hat.",
     "moderation": {
       "suspend": {
         "title": "{{name}} sperren?",
@@ -736,6 +736,7 @@
         "developerBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann die Sperre der App.",
         "verifyEmailBanned": "Die Entwickler*in ist ausgeschlossen. Heb zuerst den Ausschluss auf, dann bestätige die E-Mail.",
         "emailUndeliverable": "An die E-Mail-Adresse dieses Kontos kann keine Mail zugestellt werden, daher lässt sie sich nicht bestätigen.",
+        "emailChanged": "Die E-Mail dieser Entwickler*in hat sich seit dem Laden der Seite geändert. Lade die Seite neu und prüfe die neue Adresse, bevor du sie bestätigst.",
         "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute und versuch es dann erneut.",
         "targetIsAdmin": "Admins können nicht ausgeschlossen werden. Entzieh zuerst die Admin-Rolle."
       }

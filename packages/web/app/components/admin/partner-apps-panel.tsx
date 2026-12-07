@@ -218,9 +218,14 @@ function PartnerAppRow({
                 )}
               </>
             )}
-            {/* A banned developer is refused (the server refuses too): unban first. */}
+            {/* A banned developer is refused (the server refuses too): unban first. With no
+                address listed there is nothing the admin could check, so the action is off. */}
             {!app.ownerEmailVerified && !app.ownerBan && (
-              <Button variant="outlined" onClick={() => onModerate({ action: 'verifyEmail', app })}>
+              <Button
+                variant="outlined"
+                disabled={!app.ownerEmail}
+                onClick={() => onModerate({ action: 'verifyEmail', app })}
+              >
                 {t('partnerApps.verifyEmailAction')}
               </Button>
             )}
@@ -441,10 +446,13 @@ export default function PartnerAppsPanel() {
         break;
       }
       case 'verifyEmail': {
+        // The address the dialog showed: the server refuses if the account's address is no longer it.
+        const email = target.app.ownerEmail;
+        if (!email) throw new Error('No address to verify');
         const { verifyPartnerDeveloperEmail } = await client.request<
           VerifyPartnerDeveloperEmailMutationResponse,
           VerifyPartnerDeveloperEmailMutationVariables
-        >(VERIFY_PARTNER_DEVELOPER_EMAIL, { input: { developerUserId: target.app.ownerUserId, reason } });
+        >(VERIFY_PARTNER_DEVELOPER_EMAIL, { input: { developerUserId: target.app.ownerUserId, email, reason } });
         applyDeveloperEmailResult(verifyPartnerDeveloperEmail);
         changed = verifyPartnerDeveloperEmail.changed;
         break;
@@ -460,8 +468,8 @@ export default function PartnerAppsPanel() {
     try {
       changed = await sendModeration(target, input);
     } catch (error) {
-      // Suspend and ban need a sign-in from the last few minutes: the console's
-      // dialog sends the admin through sign-in and back here.
+      // Suspend, ban and verify email need a sign-in from the last few minutes:
+      // the console's dialog sends the admin through sign-in and back here.
       if (classifyConsoleError(error).kind !== 'sign-in-again') throw error;
       setModerating(null);
       setSignInAgain(true);
@@ -574,7 +582,7 @@ export default function PartnerAppsPanel() {
               ? appLabel(moderating.app)
               : developerLabel(moderating.app)
           }
-          email={moderating.app.ownerEmail ?? moderating.app.ownerUserId}
+          email={moderating.app.ownerEmail ?? ''}
           // Suspending one of Boardsesh's own apps stops it for everyone: type its name first.
           confirmName={
             moderating.action === 'suspend' && moderating.app.ownerIsAdmin ? appLabel(moderating.app) : undefined

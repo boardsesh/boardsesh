@@ -396,7 +396,7 @@ describe("vouching for a developer's email", () => {
   const unverifiedApp: AdminPartnerApp = { ...app, ownerEmailVerified: false };
   const unverifiedOther: AdminPartnerApp = { ...unverifiedApp, clientId: 'app-other', name: 'Hang Timer' };
 
-  it('shows the proof state, names the address, sends only a reason, and marks every row of that developer', async () => {
+  it('shows the proof state, names the address, sends it with the reason, and marks every row of that developer', async () => {
     serve({
       DIRECTORY: () => ({
         adminPartnerApps: { apps: [unverifiedApp, unverifiedOther], totalCount: 2, hasMore: false },
@@ -429,7 +429,8 @@ describe("vouching for a developer's email", () => {
 
     await waitFor(() =>
       expect(requestsFor('VERIFY')).toEqual([
-        { input: { developerUserId: 'developer', reason: 'Onboarded in person' } },
+        // The address the dialog named, so the server can refuse if it changed since.
+        { input: { developerUserId: 'developer', email: 'developer@example.invalid', reason: 'Onboarded in person' } },
       ]),
     );
     expect(await screen.findByText("Developer's email is verified. They can use the developer console.")).toBeTruthy();
@@ -488,7 +489,52 @@ describe("vouching for a developer's email", () => {
     expect(
       await within(dialog).findByText("This account's email can't receive mail, so it can't be verified."),
     ).toBeTruthy();
+
+    // The developer changed address after the page loaded.
+    refusalReason = 'EMAIL_CHANGED';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+    expect(
+      await within(dialog).findByText(
+        "This developer's email changed since the page loaded. Reload the page and check the new address before you verify it.",
+      ),
+    ).toBeTruthy();
     expect(screen.getAllByText('Email not verified')).toHaveLength(2);
+  });
+
+  it('turns the action off when no address is listed, so a user id is never shown as one', async () => {
+    serve({
+      DIRECTORY: () => ({
+        adminPartnerApps: { apps: [{ ...unverifiedApp, ownerEmail: null }], totalCount: 1, hasMore: false },
+      }),
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    const action = screen.getByRole('button', { name: 'Mark email as verified' });
+    expect(action.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(action);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requestsFor('VERIFY')).toEqual([]);
+  });
+
+  it('sends the admin through sign-in and back when the sign-in is too old', async () => {
+    serve({
+      DIRECTORY: () => ({ adminPartnerApps: { apps: [unverifiedApp], totalCount: 1, hasMore: false } }),
+      VERIFY: () => {
+        throw refusal('FORBIDDEN', PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED);
+      },
+    });
+    render(<PartnerAppsPanel />);
+    await screen.findByText('Training Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark email as verified' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: 'Onboarded in person' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as verified' }));
+
+    const signIn = await screen.findByRole('dialog', { name: 'Sign in again to make this change' });
+    expect(within(signIn).getByText(/verifying a developer's email needs a sign-in/)).toBeTruthy();
+    expect(within(signIn).getByRole('link', { name: 'Sign in again' })).toBeTruthy();
+    expect(screen.queryByText("Mark Developer's email as verified?")).toBeNull();
+    expect(screen.getByText('Email not verified')).toBeTruthy();
   });
 
   it('lists a vouch in the history', async () => {
@@ -560,7 +606,7 @@ describe('Boardsesh apps, fresh sign-ins and other refusals', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend app' }));
 
     const signIn = await screen.findByRole('dialog', { name: 'Sign in again to make this change' });
-    expect(within(signIn).getByText(/Suspending an app or banning a developer needs a sign-in/)).toBeTruthy();
+    expect(within(signIn).getByText(/^Suspending an app, banning a developer or verifying/)).toBeTruthy();
     const link = within(signIn).getByRole('link', { name: 'Sign in again' });
     const callback = new URL(link.getAttribute('href') ?? '', 'https://www.example.test').searchParams.get(
       'callbackUrl',

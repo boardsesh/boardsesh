@@ -15417,6 +15417,8 @@ export type UserSearchResult = {
 export type VerifyPartnerDeveloperEmailInput = {
   /** The app owner whose current account email is marked as verified. */
   developerUserId: Scalars['ID']['input'];
+  /** The address the admin checked, exactly as shown. Refused with EMAIL_CHANGED when the account's address differs. */
+  email: Scalars['String']['input'];
   /** Kept in the audit only. The developer is not emailed. */
   reason: Scalars['String']['input'];
 };

@@ -49,7 +49,7 @@ describe('independent partner developer email proof', () => {
     const [stored] = await db.select().from(partnerDeveloperEmails).where(eq(partnerDeveloperEmails.userId, userId));
     expect(stored.tokenHash).not.toBe(token);
     expect(stored.tokenHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(stored.expiresAt!.getTime() - stored.requestedAt.getTime()).toBe(PARTNER_EMAIL_PROOF_LIFETIME_MS);
+    expect(stored.expiresAt!.getTime() - stored.requestedAt!.getTime()).toBe(PARTNER_EMAIL_PROOF_LIFETIME_MS);
     expect(await hasVerifiedPartnerDeveloperEmail(database, userId)).toBe(false);
     expect(await confirmPartnerDeveloperEmail(database, userId, token)).toBe(true);
     expect(await confirmPartnerDeveloperEmail(database, userId, token)).toBe(false);

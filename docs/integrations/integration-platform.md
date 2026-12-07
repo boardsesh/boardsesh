@@ -2094,13 +2094,14 @@ a global admin only, rate limited per admin (20 a minute for suspend and
 unsuspend, 10 for ban and unban); the service checks the actor's global admin
 role again inside its transaction.
 
-Suspend and ban, the two that take something away, also need the admin's own
-www sign-in from the last five minutes, after their last password change:
+Suspend and ban, which take something away, and verify email, which opens the
+developer console to an account, also need the admin's own www sign-in from the
+last five minutes, after their last password change:
 `requireRecentSignIn` (`auth/partner/developer-change.ts`), the rule the
 developer console applies to redirect URI changes, new secrets and deletions.
 The sign-in comes from `ConnectionContext.webSignIn`, which only HTTP
 authentication with a www session sets, so a native app token and a WebSocket
-call are refused for these two. The refusal is the console's: `FORBIDDEN` with
+call are refused for these three. The refusal is the console's: `FORBIDDEN` with
 `RECENT_SIGN_IN_REQUIRED` and `maxAgeSeconds`, and the page opens the console's
 Sign in again dialog, which signs out, signs in and comes back to
 `/admin/partner-apps`. Unsuspend and unban do not ask, so putting things back
@@ -3383,14 +3384,17 @@ yet. `ban` refuses with `keyring_unavailable` when the keyring is missing.
 
 **Vouch for a developer's email.** For a developer the owner knows, Mark email
 as verified on `/admin/partner-apps` (or `verify-email --user-id <id> --actor
-<your user id> --reason "<how you know them>"`, dry run first) records the
-account's current address as proven, exactly as if they had opened the link: no
-email is sent, the send limits and the registration pause do not apply, any
-link still outstanding stops working, and a later address change needs a new
-proof. It is refused for a banned developer, a verified address is a no-op that
-writes nothing, and each vouch writes a row to `partner_developer_email_vouches`
-(admin, reason, the address digest, never the address), shown in the app's
-history.
+<your user id> --reason "<how you know them>"`, then the same with `--email
+<the address the dry run reported> --apply`) records the account's current
+address as proven, exactly as if they had opened the link: no email is sent,
+the send limits and the registration pause do not apply, the resend minute does
+not start, any link still outstanding stops working, and a later address change
+needs a new proof. The address the admin saw goes with the request, and the
+vouch is refused (`email_changed`) if the account's address no longer matches
+it exactly. It needs a recent sign-in on the page, is refused for a banned
+developer, a verified address is a no-op that writes nothing, and each vouch
+writes a row to `partner_developer_email_vouches` (admin, reason, the address
+digest, never the address), shown in the app's history.
 
 **Delete-and-recreate.** The 10-app cap counts apps that exist, so registration
 also counts `partner_app_registrations`, one row per app ever registered,
@@ -3411,7 +3415,7 @@ calls and the admin page calls:
 | `unsuspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Brings it back with its tokens; the reason goes to the audit. Refused while the owner is banned |
 | `banPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account | Records the ban with its address digest and suspends every app it owns |
 | `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account id, live or deleted | Lifts every ban in force on that id or on its address (`liftedBans`); apps stay suspended |
-| `verifyPartnerDeveloperEmail(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one live account | Records its current address as a proven developer email; refused while banned |
+| `verifyPartnerDeveloperEmail(database, { developerUserId, actorUserId, reason, email?, apply, keyring? })` | one live account | Records its current address as a proven developer email when it equals `email` (required with `apply`); refused while banned |
 
 Each runs in one READ COMMITTED transaction (read-only without `apply`) and
 throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or
@@ -3419,7 +3423,8 @@ over-500-character reason, a malformed id), `account_not_found`, `app_not_found`
 `actor_not_admin` (the actor lacks the global admin role), `developer_banned`
 (unsuspend or verify email while the developer is banned), `keyring_unavailable`
 (ban or verify email without `PARTNER_OAUTH_SECRETS`), `email_undeliverable`
-(verify email for an address that can't receive mail) or `target_is_admin` (ban
+(verify email for an address that can't receive mail), `email_changed` (verify
+email when the account's address is no longer the one given) or `target_is_admin` (ban
 of the acting admin or any global admin, dry run included). The admin page's mutations call them with
 `apply` on ([admin commands](#admin-commands)).
 
@@ -3645,7 +3650,8 @@ for the app, publisher or developer, then:
 4. Open Moderation history under the app to check what changed, who did it and
    why.
 
-Suspend and ban need a sign-in from the last five minutes; if yours is older,
+Suspend, ban and Mark email as verified need a sign-in from the last five
+minutes; if yours is older,
 the page asks you to sign in again and brings you back. Suspend, unsuspend and
 ban email the developer at a verified address, at most five an hour each; unban
 does not. The page needs no database credentials and records you as the actor.

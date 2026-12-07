@@ -60,11 +60,12 @@ import { readBansInForce, readDirectoryApps } from './admin-partner-apps';
  *
  * Access is the cap mutation's: `requireAdmin` with no board, so only a global
  * admin, and a per-operation rate limit. The service checks the actor's global
- * admin role again inside its transaction. Suspend and ban, the two that take
- * something away, also need the admin's own www sign-in from the last five
- * minutes (`requireRecentSignIn`, the developer console's rule for redirect,
- * secret and delete changes), so a native app token or a WebSocket call cannot
- * make them. Unsuspend, unban and verify email do not: they take nothing away.
+ * admin role again inside its transaction. Suspend and ban, which take something
+ * away, and verify email, which grants an account the developer console, also
+ * need the admin's own www sign-in from the last five minutes
+ * (`requireRecentSignIn`, the developer console's rule for redirect, secret and
+ * delete changes), so a native app token or a WebSocket call cannot make them.
+ * Unsuspend and unban do not.
  *
  * Suspend, unsuspend and a new ban email the developer once committed, at a
  * verified address only, at most five an hour per developer, and never wait for
@@ -126,7 +127,10 @@ export const UnbanPartnerDeveloperInputSchema = z.object({
   developerUserId: developerIdField,
   reason: reasonField,
 });
-export const VerifyPartnerDeveloperEmailInputSchema = UnbanPartnerDeveloperInputSchema;
+export const VerifyPartnerDeveloperEmailInputSchema = UnbanPartnerDeveloperInputSchema.extend({
+  // Compared exactly with the account's address, so it is not trimmed or folded.
+  email: z.string().min(1).max(320),
+});
 
 const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   invalid_input: 'BAD_USER_INPUT',
@@ -138,6 +142,8 @@ const REFUSAL_CODES: Record<PartnerModerationRefusal, string> = {
   developer_banned: 'CONFLICT',
   // Verify email for an address no email could reach (a confirmed link needs one too).
   email_undeliverable: 'BAD_USER_INPUT',
+  // Verify email after the account's address changed under the admin's page: reload and check again.
+  email_changed: 'CONFLICT',
   // A ban and a verified email keep an address digest keyed by PARTNER_OAUTH_SECRETS; without it neither can happen.
   keyring_unavailable: 'SERVICE_UNAVAILABLE',
   // Global admins (the acting admin included) cannot be banned: their apps are Boardsesh's own.
@@ -562,10 +568,11 @@ export const adminPartnerModerationMutations = {
   ): Promise<AdminPartnerDeveloperEmailResult> => {
     await requireAdmin(ctx);
     await applyRateLimit(ctx, 10, 'verifyPartnerDeveloperEmail');
-    const { developerUserId, reason } = validateInput(VerifyPartnerDeveloperEmailInputSchema, input, 'input');
+    const { developerUserId, reason, email } = validateInput(VerifyPartnerDeveloperEmailInputSchema, input, 'input');
+    await requireAdminRecentSignIn(ctx, adminId(ctx));
     // No email: the developer asked the owner for this, and the console shows it at once.
     const report = await moderate(() =>
-      verifyPartnerDeveloperEmail(db, { developerUserId, actorUserId: adminId(ctx), reason, apply: true }),
+      verifyPartnerDeveloperEmail(db, { developerUserId, actorUserId: adminId(ctx), reason, email, apply: true }),
     );
     const apps = await readDirectoryApps(
       db,
