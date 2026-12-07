@@ -68,7 +68,7 @@ Don't send an `Origin` header. The server accepts a connection with none and ref
 
 ### Check your user agent [#user-agent]
 
-Opening the socket is an HTTP GET. Boardsesh refuses a GET whose user agent says it is automation, with a plain HTTP 403, before your key is read. These words anywhere in the user agent, in any case, trigger it: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. The same rule covers the hold-position download.
+Opening the socket is an HTTP GET. Boardsesh refuses a GET whose user agent says it is automation, with a plain HTTP 403, before your key is read. These words anywhere in the user agent, in any case, trigger it: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. The same rule covers the hold-position download. The 403 carries `Server: cloudflare`.
 
 Node's `ws` sends no user agent, so it gets through. Python's `websockets` sends one like `Python/3.12 websockets/13.1`, which is refused.
 
@@ -197,6 +197,7 @@ query MyBoards {
 
 - It returns every board the key's owner owns, private ones included.
 - Deleted boards and archived spray walls (the old wall after a reset) are left out. So are boards the owner only follows or was invited to.
+- Resetting a spray wall makes a new wall with a new `boardId` and `uuid`, and archives the old one once the new one is published. Nothing on the old wall's feed points to the new one. Run this query each time the device starts, and if the stored `boardId` is missing, ask the owner to pick again. The new wall keeps the old one's name.
 - It works only on a socket connected with a valid controller key. Anything else gets `UNAUTHENTICATED`, and so does a key that was deleted, even on an open socket.
 - The apps don't show a board's numeric `boardId`, so this query is how a device gets it.
 
@@ -246,7 +247,7 @@ With nothing left to listen to, graphql-ws closes the socket, so the retry opens
 ## Stay connected [#stay-connected]
 
 - Reconnect with backoff. Retry forever, starting near 1 second and doubling to about a minute, with jitter. graphql-ws resubscribes on its own after a reconnect; a client that doesn't must subscribe again. Either way, fetch `boardRecentClimbs` again.
-- Answer pings. The server pings every socket every 30 seconds and drops one that misses a pong. Node's `ws` answers for you.
+- Answer pings. The server pings every socket every 12 seconds and drops one that hasn't answered with a pong within 12 seconds. Node's `ws` answers for you.
 - Keep to the limits. A key is not signed in, so its limits count per public IP address, shared with every signed-out client behind that address. Each of these allows 60 a minute: subscribing to `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` and `/render/controller-preview`.
 - Over a limit, GraphQL answers with code `RATE_LIMITED` and `extensions.retryAfterSeconds`, and the download answers `429` with `Retry-After`. Wait that long.
 - Hold one long-lived subscription per board. Don't resubscribe on a timer.

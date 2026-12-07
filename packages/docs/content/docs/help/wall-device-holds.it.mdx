@@ -39,7 +39,7 @@ Su un pannello Tension, quando `mirrored` è `true`, sostituisci ogni `holdId` c
 
 ### Spraywall [#spray-coordinates]
 
-Esegui questa query sul socket del dispositivo, con la sua chiave, usando l'`uuid` della parete da `controllerBoards`.
+Esegui questa query sul socket del dispositivo, con la sua chiave, usando l'`uuid` della Spraywall da `controllerBoards`.
 
 ```graphql title="Le prese di una Spraywall"
 query Holds($uuid: ID!) {
@@ -54,19 +54,19 @@ query Holds($uuid: ID!) {
 }
 ```
 
-- Ometti `version` per ottenere le prese pubblicate. Una chiave non vede mai le versioni in bozza. Una parete senza niente di pubblicato (il proprietario sta ancora segnando le prese) restituisce `null`, e lo stesso vale per una parete eliminata.
-- Una parete nascosta da un moderatore resta leggibile dalla chiave del suo proprietario, come lo è per il proprietario.
-- `cx`, `cy` e `r` sono nel frame canonico della parete: un rettangolo `boardWidth` × `boardHeight` in pixel, ricavato dalla prima foto della parete. Non ci sono unità del mondo reale.
+- Ometti `version` per ottenere le prese pubblicate. Una chiave non vede mai le versioni in bozza. Una Spraywall senza niente di pubblicato (il proprietario sta ancora segnando le prese) restituisce `null`, e lo stesso vale per una Spraywall eliminata.
+- Una Spraywall nascosta da un moderatore resta leggibile dalla chiave del suo proprietario, come lo è per il proprietario.
+- `cx`, `cy` e `r` sono nel frame canonico della Spraywall: un rettangolo `boardWidth` × `boardHeight` in pixel, ricavato dalla prima foto della Spraywall, con l'origine in alto a sinistra e l'asse y verso il basso. Non ci sono unità del mondo reale.
 - `outline`, quando c'è, è la forma della presa: un anello chiuso `[x0, y0, x1, y1, ...]` nelle unità del raggio della presa stessa, relativo al suo centro. Null vuol dire un cerchio.
 - `homography` è una matrice 3×3 per righe (nove numeri) dai pixel della foto al frame canonico. Ti serve per disegnare sopra `photo`: porta i punti canonici attraverso la sua inversa.
 - `photo.url` è un link firmato che scade a `photo.expiresAt`. Non salvarlo mai.
 
-Per proiettare sulla parete, calibra un'omografia dal frame canonico allo spazio del tuo proiettore:
+Per proiettare sulla Spraywall, calibra un'omografia dal frame canonico allo spazio del tuo proiettore:
 
-- Se il proprietario ha fissato i quattro angoli della parete quando l'ha aggiunta, gli angoli del frame sono gli angoli della parete. Falli corrispondere agli angoli della parete come li vede il tuo proiettore.
-- Se `homography` è null o l'identità (`1, 0, 0, 0, 1, 0, 0, 0, 1`), non sono stati fissati angoli e il frame è l'intera foto. Calibra su punti che puoi trovare sia sulla parete sia nella foto.
+- Se il proprietario ha fissato i quattro angoli della Spraywall quando l'ha aggiunta, gli angoli del frame sono gli angoli della Spraywall. Falli corrispondere a quegli angoli come li vede il tuo proiettore.
+- Se `homography` è l'identità (`1, 0, 0, 0, 1, 0, 0, 0, 1`), questa foto non ha angoli utilizzabili e il frame è l'intera foto. Calibra su punti che puoi trovare sia sulla Spraywall sia nella foto.
 
-Metti in cache le prese per `uuid` della parete e `versionNumber`. Quando il proprietario modifica le prese, viene pubblicata una nuova versione. Gli id delle prese in un blocco restano validi tra le versioni, ma una presa rimossa non è più in `holds`, quindi salta gli id che non trovi. Quando un blocco nomina una presa che non hai, recupera di nuovo `sprayWallRenderData`.
+Metti in cache le prese per `uuid` della Spraywall e `versionNumber`. Quando il proprietario modifica le prese, viene pubblicata una nuova versione. Gli id delle prese in un blocco restano validi tra le versioni, ma una presa rimossa non è più in `holds`, quindi salta gli id che non trovi. Quando un blocco nomina una presa che non hai, recupera di nuovo `sprayWallRenderData`.
 
 ### Kilter, Tension e MoonBoard [#board-coordinates]
 

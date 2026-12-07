@@ -254,12 +254,12 @@
       "upload": {
         "button": "Carica un logo",
         "busy": "Caricamento…",
-        "help": "SVG, fino a 5 MB. Prima converti i tratti in contorni: il taglio segue il tracciato, non il suo perimetro.",
+        "help": "SVG, fino a 2 MB. Prima converti i tratti in contorni: il taglio segue il tracciato, non il suo perimetro.",
         "signIn": "Accedi per caricare un logo.",
         "previewAlt": "Il logo che hai caricato",
         "stored": "Il logo che hai caricato",
         "errors": {
-          "tooLarge": "Il file è troppo grande. Il limite è di 5 MB.",
+          "tooLarge": "Il file è troppo grande. Il limite è di 2 MB.",
           "noFile": "Non è arrivato alcun file. Seleziona di nuovo il logo e caricalo.",
           "unsupportedType": "Non è stato possibile leggere il disegno. Esportalo di nuovo come SVG semplice.",
           "unsafeDrawing": "Il disegno contiene elementi che non possiamo tagliare: script, caratteri collegati o immagini esterne. Esportalo di nuovo come SVG semplice.",

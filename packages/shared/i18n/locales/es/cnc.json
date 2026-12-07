@@ -254,12 +254,12 @@
       "upload": {
         "button": "Subir un logo",
         "busy": "Subiendo…",
-        "help": "SVG, hasta 5 MB. Convierte los trazos a contornos primero: cortamos la propia línea, no alrededor de ella.",
+        "help": "SVG, hasta 2 MB. Convierte los trazos a contornos primero: cortamos la propia línea, no alrededor de ella.",
         "signIn": "Inicia sesión para subir un logo.",
         "previewAlt": "Tu logo subido",
         "stored": "Tu logo subido",
         "errors": {
-          "tooLarge": "Ese archivo es demasiado grande. El máximo son 5 MB.",
+          "tooLarge": "Ese archivo es demasiado grande. El máximo son 2 MB.",
           "noFile": "No ha llegado ningún archivo. Vuelve a elegir tu logo y súbelo.",
           "unsupportedType": "No hemos podido leerlo como dibujo. Vuelve a exportarlo como SVG simple.",
           "unsafeDrawing": "Ese dibujo hace algo que no vamos a cortar: un script, una fuente enlazada, una imagen externa. Vuelve a exportarlo como SVG simple.",

@@ -54,7 +54,7 @@ L'appareil ne se connecte jamais comme une personne. Il utilise une clé de cont
 - Type de board ne limite pas la clé. Spraywall ne demande rien d'autre. Kilter et Tension demandent un Layout, une Taille et des Sets de prises, et n'importe quel choix valide convient. La board que suit l'appareil vient de l'identifiant de board auquel il s'abonne.
 - La clé appartient au compte qui l'a créée. Sur les boards de ce compte, elle lit ce que lit le propriétaire, Spraywalls privés compris. Toute autre board se lit comme pour un visiteur déconnecté, même si le propriétaire la suit ou y accède par une salle.
 - La clé ne peut ni enregistrer de blocs, ni modifier une board, ni lire le compte du propriétaire.
-- Traite-la comme un mot de passe. Supprimer le contrôleur dans Réglages la révoque. Un socket déjà ouvert perd les boards du propriétaire en 30 secondes. Un nouveau socket avec cette clé se connecte encore, mais seulement comme visiteur déconnecté.
+- Traite-la comme un mot de passe. Supprimer le contrôleur dans Paramètres la révoque. Un socket déjà ouvert perd les boards du propriétaire en 30 secondes. Un nouveau socket avec cette clé se connecte encore, mais seulement comme visiteur déconnecté.
 
 ## Connecte-toi [#connect]
 
@@ -68,7 +68,7 @@ Ne transmets pas d'en-tête `Origin`. Le serveur accepte une connexion sans en-t
 
 ### Vérifie ton user agent [#user-agent]
 
-Ouvrir le socket est un HTTP GET. Boardsesh refuse un GET dont le user agent annonce un automate, avec un simple HTTP 403, avant même de lire ta clé. Ces mots, n'importe où dans le user agent et quelle que soit la casse, le déclenchent : `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La même règle couvre le téléchargement des positions de prises.
+Ouvrir le socket est un HTTP GET. Boardsesh refuse un GET dont le user agent annonce un automate, avec un simple HTTP 403, avant même de lire ta clé. Ces mots, n'importe où dans le user agent et quelle que soit la casse, le déclenchent : `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La même règle couvre le téléchargement des positions de prises. Le 403 porte l'en-tête `Server: cloudflare`.
 
 Le `ws` de Node ne transmet pas de user agent, donc il passe. Le `websockets` de Python en transmet un comme `Python/3.12 websockets/13.1`, qui est refusé.
 
@@ -196,7 +196,8 @@ query MyBoards {
 ```
 
 - Elle retourne chaque board du propriétaire de la clé, privées comprises.
-- Les boards supprimées et les Spraywalls archivés (l'ancien mur après une réinitialisation) en sont exclus. Les boards que le propriétaire suit seulement ou où il est invité aussi.
+- Les boards supprimées et les Spraywalls archivés (l'ancien Spraywall après une réinitialisation) en sont exclus. Les boards que le propriétaire suit seulement ou où il est invité aussi.
+- Réinitialiser un Spraywall crée un nouveau Spraywall avec un nouveau `boardId` et un nouvel `uuid`, et archive l'ancien dès que le nouveau est publié. Rien dans le flux de l'ancien Spraywall ne pointe vers le nouveau. Lance cette requête à chaque démarrage de l'appareil et, si le `boardId` enregistré n'y est plus, demande au propriétaire de choisir à nouveau. Le nouveau Spraywall garde le nom de l'ancien.
 - Elle ne marche que sur un socket connecté avec une clé de contrôleur valide. Sinon, tu obtiens `UNAUTHENTICATED`, y compris avec une clé supprimée, même sur un socket déjà ouvert.
 - Les apps n'affichent pas le `boardId` numérique d'une board : cette requête est donc le moyen pour un appareil de l'obtenir.
 
@@ -204,7 +205,7 @@ Garde le `boardId` et l'`uuid` de la board choisie, et passe les deux à `boardN
 
 ## Suis le mur [#follow]
 
-`boardNowPlaying` diffuse une union, `BoardPresenceEvent`. Chaque événement porte `seq`, un compteur par board qui ne fait que monter et que partagent tous les types d'événements. Sers-t'en pour ordonner les événements et écarter les doublons. Il n'avance pas d'exactement un.
+`boardNowPlaying` diffuse une union, `BoardPresenceEvent`. Chaque événement porte `seq`, un compteur par board qui ne fait que monter et que partagent tous les types d'événements. Sers-t'en pour ordonner les événements et écarter les doublons. Il n'avance pas forcément de un en un.
 
 Un appareil a besoin de deux événements :
 
@@ -246,7 +247,7 @@ Quand il n'y a plus rien à écouter, graphql-ws ferme le socket : la reconnexio
 ## Reste connecté [#stay-connected]
 
 - Reconnecte-toi avec un délai croissant. Réessaie sans fin, en partant d'environ 1 seconde et en doublant jusqu'à une minute environ, avec du jitter. graphql-ws se réabonne tout seul après une reconnexion ; un client qui ne le fait pas doit s'abonner à nouveau. Dans les deux cas, relis `boardRecentClimbs`.
-- Réponds aux pings. Le serveur émet un ping à chaque socket toutes les 30 secondes et coupe celui qui rate un pong. Le `ws` de Node répond pour toi.
+- Réponds aux pings. Le serveur émet un ping à chaque socket toutes les 12 secondes et coupe celui qui n'a pas répondu par un pong dans les 12 secondes. Le `ws` de Node répond pour toi.
 - Respecte les limites. Une clé n'est pas connectée : ses limites se comptent donc par adresse IP publique, partagée avec tous les clients déconnectés derrière cette adresse. Chacune de ces opérations permet 60 appels par minute : s'abonner à `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` et `/render/controller-preview`.
 - Au-delà d'une limite, GraphQL répond avec le code `RATE_LIMITED` et `extensions.retryAfterSeconds`, et le téléchargement répond `429` avec `Retry-After`. Attends ce délai.
 - Garde un seul abonnement de longue durée par board. Ne te réabonne pas sur un minuteur.

@@ -51,7 +51,7 @@ El dispositivo nunca inicia sesión como persona. Usa una clave de controlador q
 </Steps>
 
 - La clave se muestra una sola vez. Si la pierdes, toca Eliminar controlador, luego Sí, eliminar, y registra una nueva.
-- Tipo de plafón no limita la clave. Spraywall no pide nada más. Kilter y Tension piden un Layout, un Tamaño y Conjuntos de presas, y vale cualquier opción válida. El plafón que sigue el dispositivo sale del id de plafón al que se suscribe.
+- Tipo de plafón no limita la clave. Spraywall no pide nada más. Kilter y Tension piden un Diseño, un Tamaño y Conjuntos de presas, y vale cualquier opción válida. El plafón que sigue el dispositivo sale del id de plafón al que se suscribe.
 - La clave pertenece a la cuenta que la creó. En los plafones de esa cuenta lee lo mismo que lee el dueño, incluidos los Spraywalls privados. Cualquier otro plafón se lee como lo vería una persona sin sesión, aunque el dueño lo siga o llegue a él por un rocódromo.
 - La clave no puede registrar bloques, editar un plafón ni leer la cuenta del dueño.
 - Trátala como una contraseña. Eliminar controlador en Ajustes la revoca. Un socket que ya está abierto pierde los plafones del dueño en menos de 30 segundos. Un socket nuevo con esa clave sigue conectando, pero solo como persona sin sesión.
@@ -68,7 +68,7 @@ No envíes una cabecera `Origin`. El servidor acepta una conexión sin ella y re
 
 ### Revisa tu user agent [#user-agent]
 
-Abrir el socket es un GET HTTP. Boardsesh rechaza un GET cuyo user agent dice que es automatización, con un HTTP 403 simple, antes de leer tu clave. Estas palabras en cualquier parte del user agent, en mayúsculas o minúsculas, lo activan: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La misma regla vale para la descarga de posiciones de presas.
+Abrir el socket es un GET HTTP. Boardsesh rechaza un GET cuyo user agent dice que es automatización, con un HTTP 403 simple, antes de leer tu clave. Estas palabras en cualquier parte del user agent, en mayúsculas o minúsculas, lo activan: `bot`, `crawler`, `spider`, `scraper`, `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`, `scrapy`, `httpclient`. La misma regla vale para la descarga de posiciones de presas. El 403 lleva la cabecera `Server: cloudflare`.
 
 El `ws` de Node no envía user agent, así que pasa. El `websockets` de Python envía uno como `Python/3.12 websockets/13.1`, que se rechaza.
 
@@ -196,7 +196,8 @@ query MyBoards {
 ```
 
 - Devuelve todos los plafones del dueño de la clave, también los privados.
-- Se dejan fuera los plafones eliminados y los Spraywalls archivados (el muro viejo tras un reseteo). También los plafones que el dueño solo sigue o a los que lo invitaron.
+- Se dejan fuera los plafones eliminados y los Spraywalls archivados (el Spraywall viejo tras un reseteo). También los plafones que el dueño solo sigue o a los que lo invitaron.
+- Resetear un Spraywall crea un Spraywall nuevo con un `boardId` y un `uuid` nuevos, y archiva el viejo cuando se publica el nuevo. Nada en el feed del Spraywall viejo apunta al nuevo. Ejecuta esta consulta cada vez que arranque el dispositivo y, si el `boardId` guardado ya no aparece, pide al dueño que vuelva a elegir. El Spraywall nuevo conserva el nombre del viejo.
 - Solo funciona en un socket conectado con una clave de controlador válida. Cualquier otro caso recibe `UNAUTHENTICATED`, y también una clave eliminada, aunque el socket siga abierto.
 - Las apps no muestran el `boardId` numérico de un plafón, así que esta consulta es como un dispositivo lo consigue.
 
@@ -246,7 +247,7 @@ Si no queda nada que escuchar, graphql-ws cierra el socket, así que el reintent
 ## Mantén la conexión [#stay-connected]
 
 - Reconéctate con espera creciente. Reintenta sin parar, empezando cerca de 1 segundo y doblando hasta cerca de un minuto, con jitter. graphql-ws se vuelve a suscribir solo tras una reconexión; un cliente que no lo hace tiene que suscribirse otra vez. Sea como sea, vuelve a consultar `boardRecentClimbs`.
-- Responde a los pings. El servidor hace ping a cada socket cada 30 segundos y desconecta el que no responde con un pong. El `ws` de Node responde por ti.
+- Responde a los pings. El servidor hace ping a cada socket cada 12 segundos y desconecta el que no ha respondido con un pong en 12 segundos. El `ws` de Node responde por ti.
 - Respeta los límites. Una clave no tiene sesión, así que sus límites cuentan por dirección IP pública, compartida con todos los clientes sin sesión detrás de esa dirección. Cada uno de estos permite 60 por minuto: suscribirse a `boardNowPlaying`, `controllerBoards`, `boardRecentClimbs`, `sprayWallRenderData` y `/render/controller-preview`.
 - Si pasas un límite, GraphQL responde con el código `RATE_LIMITED` y `extensions.retryAfterSeconds`, y la descarga responde `429` con `Retry-After`. Espera ese tiempo.
 - Mantén una suscripción de larga duración por plafón. No te vuelvas a suscribir con un temporizador.

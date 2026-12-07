@@ -27,7 +27,7 @@ The pages promise these errors: `UNAUTHENTICATED` from `controllerBoards`, `Boar
 field, a limit or an error code, breaks devices already on walls. The server does not refuse other
 operations on a key socket; devices are only told not to build on them.
 
-The pages also quote the 30 s ping (`WS_PING_INTERVAL_MS`), the 30 s revocation window
+The pages also quote the 12 s ping (graphql-ws `useServer`'s default `keepAlive`; `WS_PING_INTERVAL_MS`'s 30 s sweep is the backstop), the 30 s revocation window
 (`CONTROLLER_RECHECK_MS`), query depth 10, 50 recent climbs over seven days (`BOARD_HISTORY_SIZE`,
 `BOARD_HISTORY_WINDOW_MS`), the download's 330 px long side and 16 hold sets, and the user-agent tokens.
 
@@ -132,3 +132,14 @@ document did not select arrive with only `__typename`, so `seq` was `undefined`,
 `undefined`, and the next stale or duplicate event passed the guard. In the help page's example, where a
 missing climb means clear, the same read would clear the wall on every stats or connection event. That
 example reads `seq` per type and ignores the rest; any new example must too.
+
+## Related
+
+- [Board Presence Wall Feed](../backend/websocket-implementation.md#board-presence-wall-feed): how
+  `boardNowPlaying`, `reportBoardClimb` and the board history behind `boardRecentClimbs` work for the apps.
+- [Board connection holder](board-connection-holder.md): who holds the wall, and when a `BoardClimbCleared`
+  is sent and when it is not.
+- [Spray walls](../product/spray-walls.md): the canonical frame, the homography, and the reset that
+  archives a wall and gives its clone a new `boardId` and `uuid`.
+- [Embedded architecture](embedded-architecture.md): Boardsesh's own ESP32 controller, which uses the
+  same controller keys and the same socket.
