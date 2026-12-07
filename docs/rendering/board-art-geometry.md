@@ -1187,7 +1187,7 @@ all below the 128 MiB limit. The largest Quantum manifest is 462,814 bytes; the
 native atlas includes every hold, including circle fallbacks, at the scaled canvas
 dimensions. The other 51 geometry shards remain byte-identical.
 
-Simulator comparisons, the heatmap and editor tap checks, and the ten-swipe recording are in [Quantum Aura evidence](evidence/quantum-aura/README.md).
+Simulator comparisons, the heatmap and editor tap checks, and the ten-swipe recording are in PR #8272. They cover the simulator only, not physical Metal/GLES or BLE.
 
 ## Per-board coverage
 

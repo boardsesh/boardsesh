@@ -21,7 +21,6 @@ a production rollout or a physical-device result.
 | Document | Path |
 | --- | --- |
 | [Aura atlas census](aura-atlas-census.md) | `aura-atlas-census.md` |
-| [Initial device verification: candidate rejected](aura-device-verification-initial.md) | `aura-device-verification-initial.md` |
 | [Aura device verification](aura-device-verification.md) | `aura-device-verification.md` |
 | [Lazy packet catalogue host census](aura-lazy-packet-census.md) | `aura-lazy-packet-census.md` |
 | [Bounded atlas role metadata](aura-role-alias-census.md) | `aura-role-alias-census.md` |

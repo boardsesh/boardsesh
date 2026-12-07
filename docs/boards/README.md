@@ -8,7 +8,7 @@ Board protocols, connection ownership, LED controllers and firmware. Protocol ev
 
 - [Board connection holder — "who's connected / writing to the wall"](board-connection-holder.md)
 - [Quantum Board proof of concept](quantumboard.md)
-- [Aurora Bluetooth Protocol Specification](AURORA_BLUETOOTH_PROTOCOL_SPEC.md)
+- [Aurora Bluetooth Protocol Specification](../../packages/shared/aurora-ble-protocol/docs/AURORA_BLUETOOTH_PROTOCOL_SPEC.md)
 - [WLED Bluetooth for Spraywalls](wled-bluetooth.md)
 - [Embedded Architecture](embedded-architecture.md)
 
@@ -21,8 +21,8 @@ a production rollout or a physical-device result.
 
 | Document | Path |
 | --- | --- |
-| [Aurora Bluetooth Protocol Specification](AURORA_BLUETOOTH_PROTOCOL_SPEC.md) | `AURORA_BLUETOOTH_PROTOCOL_SPEC.md` |
-| [LED Box Bluetooth Connection Protocol](LED_BOX_BLE_CONNECTION_PROTOCOL.md) | `LED_BOX_BLE_CONNECTION_PROTOCOL.md` |
+| [Aurora Bluetooth Protocol Specification](../../packages/shared/aurora-ble-protocol/docs/AURORA_BLUETOOTH_PROTOCOL_SPEC.md) | `../../packages/shared/aurora-ble-protocol/docs/AURORA_BLUETOOTH_PROTOCOL_SPEC.md` |
+| [LED Box Bluetooth Connection Protocol](../../packages/shared/kilter-ble-protocol/docs/LED_BOX_BLE_CONNECTION_PROTOCOL.md) | `../../packages/shared/kilter-ble-protocol/docs/LED_BOX_BLE_CONNECTION_PROTOCOL.md` |
 | [MoonBoard Bluetooth Protocol Specification](MOONBOARD_BLUETOOTH_PROTOCOL_SPEC.md) | `MOONBOARD_BLUETOOTH_PROTOCOL_SPEC.md` |
 | [Quantum Board proof of concept](quantumboard.md) | `quantumboard.md` |
 | [Rogue Fitness Timer — Bluetooth LE Protocol Spec](ROGUE_TIMER_BLE_SPEC.md) | `ROGUE_TIMER_BLE_SPEC.md` |
@@ -35,4 +35,4 @@ a production rollout or a physical-device result.
 | [Wall devices: maintainer notes](wall-devices.md) | `wall-devices.md` |
 | [WLED Bluetooth for Spraywalls](wled-bluetooth.md) | `wled-bluetooth.md` |
 | [Woods climb rules and authoring](woods-climb-rules.md) | `woods-climb-rules.md` |
-| [MoonBoard Bluetooth interoperability audit](moonboard-bluetooth-audit-2026-11-20.md) | `moonboard-bluetooth-audit-2026-11-20.md` |
+| [MoonBoard Bluetooth interoperability audit](../../packages/shared/moonboard-ble-protocol/docs/moonboard-bluetooth-audit-2026-11-20.md) | `../../packages/shared/moonboard-ble-protocol/docs/moonboard-bluetooth-audit-2026-11-20.md` |

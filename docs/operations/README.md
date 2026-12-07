@@ -37,7 +37,6 @@ a production rollout or a physical-device result.
 | [Giving the production primary a real TLS certificate](pg-primary-tls-rollout.md) | `pg-primary-tls-rollout.md` |
 | [PostgreSQL 16 collation repair](postgres-16-collation-repair.md) | `postgres-16-collation-repair.md` |
 | [PostgreSQL 16 to 18.6 Migration and Availability Runbook](postgres-18-migration.md) | `postgres-18-migration.md` |
-| [PostGIS usage audit — Railway production (read-only), 2026-08-23](postgres-18-postgis-audit.md) | `postgres-18-postgis-audit.md` |
 | [PostGIS cross-version spatial rehearsal](postgres-18-postgis-rehearsal.md) | `postgres-18-postgis-rehearsal.md` |
 | [PostgreSQL disaster recovery architecture](postgres-dr-architecture.md) | `postgres-dr-architecture.md` |
 | [Trusted PostgreSQL image publishing](postgres-image-publishing.md) | `postgres-image-publishing.md` |

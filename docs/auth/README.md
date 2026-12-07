@@ -52,7 +52,6 @@ a production rollout or a physical-device result.
 | [Public NextAuth4 callback and compound backend identity proof](better-auth-nextauth-public-handler-proof.md) | `better-auth-nextauth-public-handler-proof.md` |
 | [Default web password proofs before authority enforcement](better-auth-password-login-family.md) | `better-auth-password-login-family.md` |
 | [Backend-owned UID-bound password recovery](better-auth-password-recovery.md) | `better-auth-password-recovery.md` |
-| [Provider identity planning](better-auth-provider-identity-planning.md) | `better-auth-provider-identity-planning.md` |
 | [BA-04 selected-authority provider security](better-auth-provider-security-adoption.md) | `better-auth-provider-security-adoption.md` |
 | [Selected-authority provider sign-in writers](better-auth-provider-writer-adoption.md) | `better-auth-provider-writer-adoption.md` |
 | [Released native and Garmin source contracts](better-auth-released-client-contracts.md) | `better-auth-released-client-contracts.md` |
