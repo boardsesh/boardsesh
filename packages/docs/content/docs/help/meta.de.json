@@ -1,6 +1,6 @@
 {
   "title": "Hilfe",
-  "description": "Anleitungen zum Klettern mit der Boardsesh-App",
+  "description": "Anleitungen für Kletterer*innen, Board-Besitzer*innen, Hallen und Board-Bauer*innen",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---Besitzer*innen und Board-Bauer*innen---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

@@ -1,5 +1,7 @@
 # Existing-wall check: one record per physical wall
 
+> Published for gym staff and climbers as [help/add-a-board](https://docs.boardsesh.com/en/help/add-a-board) (`packages/docs/content/docs/help/add-a-board*.mdx`, six locales). Update that page when the add-board flow changes.
+
 Issue #8151. Before this, nothing stopped a climber from adding a second copy of a gym wall that someone else had already added. The duplicate guard (`findOwnedBlockingDuplicate`) only compares a climber with their own boards. The serial guard only works for a board with a controller serial, and older MoonBoards have none. The result was several records for one wall: a seeded 2016 record, a 2019 record missing its feet, other climbers' copies, and listings split across merged or nearby gyms.
 
 The fix has two halves that share one rule:

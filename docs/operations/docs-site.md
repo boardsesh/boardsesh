@@ -36,6 +36,12 @@ the static output rather than copying it into that output. This also preserves
 the Function's import of the shared docs locale table. `_routes.json` invokes
 the Function only for `/`; documents, icons, search and chunks are static.
 
+Search downloads one index per language from `/api/search/<lang>`. The file has
+no extension, so `_headers` gives it `application/json` and Cloudflare
+compresses it; without that it went out as 1.1 MB of `application/octet-stream`.
+The export check budgets each index at 384 KiB gzipped (about 250 KiB in
+December 2026) and 2 MiB uncompressed.
+
 The smoke check retries edge propagation and verifies the root's 302,
 the German language redirect, `/en`, the favicon, and a real 404. The deploy
 job participates in the production failure and success reports.

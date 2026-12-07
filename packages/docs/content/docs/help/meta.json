@@ -1,6 +1,6 @@
 {
   "title": "Help",
-  "description": "Guides for climbing with the Boardsesh app",
+  "description": "Guides for climbers, board owners, gyms and builders",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---Owners and builders---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

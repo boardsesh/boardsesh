@@ -310,6 +310,11 @@ describe('documentation references', () => {
     expect(withoutCodeBlocks(markdown).split('\n')).toHaveLength(markdown.split('\n').length);
   });
 
+  it('reads a Fumadocs [#id] heading as that ID only', () => {
+    const markdown = '## Claims approved straight away [#auto]\n## Hello\n### Hello [#hello-again]\n## Hello';
+    expect([...markdownAnchors(markdown)]).toEqual(['auto', 'hello', 'hello-again', 'hello-1']);
+  });
+
   it('validates HTML IDs, encoded Unicode fragments, and balanced-parenthesis filenames', () => {
     const checkout = repository({
       'docs/guide.md':
