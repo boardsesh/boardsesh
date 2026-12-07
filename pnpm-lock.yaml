@@ -278,6 +278,9 @@ importers:
       '@boardsesh/moonboard-sync':
         specifier: workspace:*
         version: link:../moonboard-sync
+      '@boardsesh/new-benchmarks':
+        specifier: workspace:*
+        version: link:../shared/new-benchmarks
       '@boardsesh/offline-sync':
         specifier: workspace:*
         version: link:../shared/offline-sync
@@ -1807,6 +1810,12 @@ importers:
       '@boardsesh/ble-core':
         specifier: workspace:*
         version: link:../ble-core
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
+  packages/shared/new-benchmarks:
     devDependencies:
       typescript:
         specifier: ~7.0.2

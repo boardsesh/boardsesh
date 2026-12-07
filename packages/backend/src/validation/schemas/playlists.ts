@@ -364,3 +364,9 @@ export const PlaylistSettersInputSchema = z
       });
     }
   });
+
+/** `newBenchmarksForMe`: one of the caller's boards, and how many climbs each shelf carries. */
+export const NewBenchmarksForMeInputSchema = z.object({
+  boardUuid: z.string().min(1).max(64).nullish(),
+  perBoard: z.number().int().min(1).max(50).nullish(),
+});

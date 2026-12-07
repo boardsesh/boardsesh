@@ -480,6 +480,7 @@ const CLIMB_ROOT_COVERAGE: Record<string, ClimbRootCoverage> = {
   'Query.userFavoriteClimbs': { entryPoints: ['userFavoriteClimbs'] },
   'Query.playlistClimbs': { entryPoints: ['playlistClimbs (specific board)', 'hydrateClimbsByRefs'] },
   'Query.smartPlaylist': { entryPoints: ['hydrateClimbsByRefs'] },
+  'Query.newBenchmarksForMe': { entryPoints: ['hydrateClimbsByRefs'] },
   'Query.setterClimbsFull': { entryPoints: ['setterClimbsFull (specific board)', 'setterClimbsFull (all boards)'] },
   'Query.userClimbs': { entryPoints: ['userClimbs'] },
 };

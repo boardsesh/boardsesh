@@ -7978,6 +7978,60 @@ export type MyGymsInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** A new benchmark on a shelf, ranked for the climber who asked. */
+export type NewBenchmarkClimb = {
+  __typename?: 'NewBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  /** Hydrated at the angle it was marked at. */
+  climb: Climb;
+  /** Inside the climber's grade band (top V -3 to +1). False with no graded sends. */
+  inGradeRange: Scalars['Boolean']['output'];
+  /** When the climb became a benchmark at this angle (ISO 8601). */
+  markedAt: Scalars['String']['output'];
+};
+
+/**
+ * New benchmarks (marked in the last 30 days, not sent by the climber) that fit
+ * one or more of the climber's boards. Boards with the same type, layout, size,
+ * hold sets and angle mode share one shelf. See docs/data/new-benchmarks.md.
+ */
+export type NewBenchmarkShelf = {
+  __typename?: 'NewBenchmarkShelf';
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. */
+  benchmarkTerm: Scalars['String']['output'];
+  /** The climber's boards this shelf covers, the most recently used first. Never empty. */
+  boards: Array<NewBenchmarkShelfBoard>;
+  /** The first perBoard climbs, the climber's grade range first. */
+  climbs: Array<NewBenchmarkClimb>;
+  /** Stable id of the fit, the key the app stores its seen mark under. */
+  fitKey: Scalars['String']['output'];
+  /** How many of those are inside the climber's grade band. */
+  inGradeCount: Scalars['Int']['output'];
+  /** The newest mark on the shelf (ISO 8601). */
+  newestMarkedAt: Scalars['String']['output'];
+  /** Every new benchmark on the shelf, before the per-board cap. */
+  totalNew: Scalars['Int']['output'];
+};
+
+/**
+ * One of the climber's boards a new-benchmarks shelf covers. Enough to label
+ * the shelf and to open a climb on the board.
+ */
+export type NewBenchmarkShelfBoard = {
+  __typename?: 'NewBenchmarkShelfBoard';
+  /** The angle the board is set to. */
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  /** False for a fixed-angle board, which only gets benchmarks at its own angle. */
+  isAngleAdjustable: Scalars['Boolean']['output'];
+  layoutId: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  setIds: Array<Scalars['Int']['output']>;
+  sizeId: Scalars['Int']['output'];
+  slug: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
 export type NewClimbCreatedEvent = {
   __typename?: 'NewClimbCreatedEvent';
   climb: NewClimbFeedItem;
@@ -9727,6 +9781,12 @@ export type Query = {
    * Default radius is 1000 meters.
    */
   nearbySessions: Array<DiscoverableSession>;
+  /**
+   * New benchmarks on the boards the climber owns or follows (spray walls
+   * excluded), one shelf per fit. With boardUuid, only that board. Empty for
+   * anonymous callers and when nothing new fits. perBoard is clamped to 1..50.
+   */
+  newBenchmarksForMe: Array<NewBenchmarkShelf>;
   /** Get a feed of newly created climbs for a board type and layout. */
   newClimbFeed: NewClimbFeedResult;
   /**
@@ -10772,6 +10832,12 @@ export type QueryNearbySessionsArgs = {
   latitude: Scalars['Float']['input'];
   longitude: Scalars['Float']['input'];
   radiusMeters?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryNewBenchmarksForMeArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  perBoard?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -17357,6 +17423,66 @@ export type ClearLocationSyncFreezeMutation = {
     entityUuid: string;
     previousSyncFrozenAt?: string | null;
   };
+};
+
+export type GetNewBenchmarksForMeQueryVariables = Exact<{
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  perBoard?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type GetNewBenchmarksForMeQuery = {
+  __typename?: 'Query';
+  newBenchmarksForMe: Array<{
+    __typename?: 'NewBenchmarkShelf';
+    fitKey: string;
+    benchmarkTerm: string;
+    totalNew: number;
+    inGradeCount: number;
+    newestMarkedAt: string;
+    boards: Array<{
+      __typename?: 'NewBenchmarkShelfBoard';
+      uuid: string;
+      name: string;
+      slug: string;
+      boardType: string;
+      layoutId: number;
+      sizeId: number;
+      setIds: Array<number>;
+      angle: number;
+      isAngleAdjustable: boolean;
+    }>;
+    climbs: Array<{
+      __typename?: 'NewBenchmarkClimb';
+      angle: number;
+      markedAt: string;
+      inGradeRange: boolean;
+      climb: {
+        __typename?: 'Climb';
+        uuid: string;
+        layoutId?: number | null;
+        boardType?: string | null;
+        setter_username: string;
+        name: string;
+        description?: string | null;
+        frames: string;
+        framesCount?: number | null;
+        framesPace?: number | null;
+        controllerRouteUuid?: string | null;
+        angle: number;
+        ascensionist_count: number;
+        difficulty: string;
+        quality_average: string;
+        stars: number;
+        difficulty_error: string;
+        benchmark_difficulty?: string | null;
+        boardseshDifficulty?: number | null;
+        boardseshConfidence?: string | null;
+        compatibleSizeIds?: Array<number> | null;
+        characteristics?: Array<string> | null;
+        is_no_match?: boolean | null;
+      };
+    }>;
+  }>;
 };
 
 export type GetNewClimbFeedQueryVariables = Exact<{
@@ -24888,6 +25014,120 @@ export const ClearLocationSyncFreezeDocument = {
     },
   ],
 } as unknown as DocumentNode<ClearLocationSyncFreezeMutation, ClearLocationSyncFreezeMutationVariables>;
+export const GetNewBenchmarksForMeDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetNewBenchmarksForMe' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'perBoard' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'newBenchmarksForMe' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'perBoard' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'perBoard' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'fitKey' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'boards' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'slug' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'sizeId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'setIds' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isAngleAdjustable' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'benchmarkTerm' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalNew' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'inGradeCount' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'newestMarkedAt' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climbs' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'markedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'inGradeRange' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'climb' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'setter_username' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'framesCount' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'benchmark_difficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'compatibleSizeIds' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'characteristics' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'is_no_match' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetNewBenchmarksForMeQuery, GetNewBenchmarksForMeQueryVariables>;
 export const GetNewClimbFeedDocument = {
   kind: 'Document',
   definitions: [
