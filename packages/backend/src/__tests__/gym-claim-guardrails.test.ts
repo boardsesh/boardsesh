@@ -375,10 +375,12 @@ describe('auto-approval guards', () => {
     expect(await firstFailedAutoApproveGuard(db, queued)).toBeNull();
   });
 
-  it('reads a cap of 0 as "nothing approves itself", and a malformed one as the default', async () => {
+  it('reads a cap of 0 or below as "nothing approves itself", and a malformed one as the default', async () => {
     const gym = await insertGym(SYSTEM_OWNER);
     const claim = await insertPendingClaim(gym.id, CLAIMANT);
     await setSetting('gym_claim_auto_approve_daily_cap', '0');
+    expect(await firstFailedAutoApproveGuard(db, claim)).toBe('daily_cap_reached');
+    await setSetting('gym_claim_auto_approve_daily_cap', '-1');
     expect(await firstFailedAutoApproveGuard(db, claim)).toBe('daily_cap_reached');
     await setSetting('gym_claim_auto_approve_daily_cap', 'ten');
     expect(await firstFailedAutoApproveGuard(db, claim)).toBeNull();
@@ -921,8 +923,6 @@ describe('the daily digest section for claims that approved themselves', () => {
   it('lists each with the gym, the claimant, their account age and a revert link', async () => {
     const { claim } = await autoApprovedGym(CLAIMANT, 'Digest Gym');
     // An admin-approved claim is not in it.
-    // A cap of 0 sends this claim to review.
-    await setSetting('gym_claim_auto_approve_daily_cap', '0');
     const reviewedGym = await insertGym(SYSTEM_OWNER, 'Reviewed Gym');
     const reviewed = await insertPendingClaim(reviewedGym.id, OTHER_CLAIMANT);
     await socialGymClaimMutations.reviewGymClaim(

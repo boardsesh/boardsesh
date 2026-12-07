@@ -296,7 +296,7 @@
   "gymSettings": {
     "heading": "Paramètres des salles",
     "autoApprove": {
-      "description": "Les revendications d'une salle sans propriétaire s'approuvent automatiquement quand le compte passe toutes les vérifications. Les revendications sur une salle déjà détenue vous reviennent toujours."
+      "description": "Les revendications portant sur une salle sans propriétaire s'approuvent automatiquement quand le compte passe toutes les vérifications. Les revendications sur une salle déjà détenue vous reviennent toujours."
     },
     "snackbar": {
       "saveFailed": "Enregistrement impossible. Réessayez.",

@@ -1176,8 +1176,8 @@ export const socialGymClaimMutations = {
 
     // Admin-review path: no usable email, queue for a human. Don't re-notify if a
     // pending admin claim already exists for this (gym, user) — but do retry
-    // auto-approval, so a claim queued before the setting was turned on can still
-    // go through when the claimant asks again.
+    // auto-approval, so a claim queued while the daily cap was 0 or used up can
+    // still go through when the claimant asks again.
     if (existingPending?.method === 'admin') {
       const autoApproval = await tryAutoApproveAdminClaim(ctx, gym, existingPending);
       if (autoApproval.applied) {

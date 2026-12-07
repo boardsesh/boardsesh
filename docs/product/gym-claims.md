@@ -24,7 +24,7 @@ Auto-approval is always on. It ran behind a `gym_claim_auto_approve` switch unti
 |---|---|---|
 | `gym_claim_auto_approve_daily_cap` | `10` | at most this many claims approve themselves in any 24 hours, across all accounts. `0` stops them all; a negative value reads as 0, and one that is not a whole number as 10 |
 
-It is in /admin settings (`gym-settings-panel.tsx`) as the daily limit. The field shows the cap the backend applies, read the backend's way (any whole number, a negative one as 0, 10 while unset or unreadable); a new value must be a whole number from 0 to 1000. **To stop auto-approval, set the daily limit to 0**: every claim then waits for review, and the claims that already approved themselves are untouched. A leftover `gym_claim_auto_approve` row in `community_settings` is ignored.
+It is in /admin settings (`gym-settings-panel.tsx`) as the daily limit. The field shows the cap the backend applies, read the backend's way (any whole number, a negative one as 0, 10 while unset or unreadable); a new value must be a whole number from 0 to 1000, and `setCommunitySettings` refuses anything else, so a typo such as `off` can't read as 10 and turn auto-approval back on. **To stop auto-approval, set the daily limit to 0**: every claim then waits for review, and the claims that already approved themselves are untouched. A leftover `gym_claim_auto_approve` row in `community_settings` is ignored.
 
 ## The guards
 

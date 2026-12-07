@@ -117,12 +117,30 @@ export const RevokeRoleInputSchema = z.object({
   boardType: BoardNameSchema.optional().nullable(),
 });
 
-export const SetCommunitySettingInputSchema = z.object({
-  scope: z.enum(['global', 'board', 'climb']),
-  scopeKey: z.string().max(200),
-  key: z.string().min(1).max(100),
-  value: z.string().max(1000),
-});
+/** Highest daily cap an admin may save, the same bound the /admin Gyms panel applies. */
+const MAX_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP = 1000;
+
+export const SetCommunitySettingInputSchema = z
+  .object({
+    scope: z.enum(['global', 'board', 'climb']),
+    scopeKey: z.string().max(200),
+    key: z.string().min(1).max(100),
+    value: z.string().max(1000),
+  })
+  .superRefine((input, ctx) => {
+    // The daily cap is the only off switch for gym claim auto-approval, and the
+    // reader treats a value that isn't a whole number as the default of 10. Refuse
+    // such a value here so a typo like "off" can't turn auto-approval back on.
+    if (input.key !== 'gym_claim_auto_approve_daily_cap') return;
+    const isWholeNumber = /^\d+$/.test(input.value);
+    if (!isWholeNumber || Number.parseInt(input.value, 10) > MAX_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `The daily cap must be a whole number from 0 to ${MAX_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP}`,
+        path: ['value'],
+      });
+    }
+  });
 
 export const GetClimbProposalsInputSchema = z
   .object({

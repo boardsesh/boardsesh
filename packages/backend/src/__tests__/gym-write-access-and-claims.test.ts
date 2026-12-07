@@ -11,6 +11,7 @@ import {
   socialGymClaimQueries,
   gymClaimFieldResolvers,
   applyGymClaim,
+  tryAutoApproveAdminClaim,
   verifyGymClaimByToken,
   hashClaimToken,
   MAX_PENDING_CLAIMS_PER_USER,
@@ -2242,10 +2243,22 @@ describe('requestGymClaim — auto-approval', () => {
         authCtx(GLOBAL_ADMIN),
       );
     }
+    // The handover back to the system keeps PRIOR_OWNER on as a gym admin, so the
+    // gym_has_staff guard would stop this claim before the superseded check runs.
+    // Remove that membership so the superseded check is what stops it.
+    await db.execute(sql`DELETE FROM gym_members WHERE gym_id = ${claimGym.id} AND user_id = ${PRIOR_OWNER}`);
     vi.clearAllMocks();
 
-    // The system-owner guard passes again, but the newer handovers still make
-    // this older claim superseded. Re-requesting must not silently approve it.
+    // The system-owner guard and every claimant guard pass again, but the newer
+    // handovers make this older claim superseded.
+    const [listing] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, claimGym.id));
+    expect(await tryAutoApproveAdminClaim(authCtx(CLAIMANT), listing, pending)).toEqual({
+      applied: null,
+      stoppedBy: 'superseded',
+    });
+
+    // Re-requesting must not silently approve it either.
+    resetAllRateLimits();
     await expect(
       socialGymClaimMutations.requestGymClaim(null, { input: { gymUuid: claimGym.uuid } }, authCtx(CLAIMANT)),
     ).resolves.toEqual({ status: 'admin_review' });
@@ -2769,6 +2782,24 @@ describe('gym community settings — admin-only', () => {
     );
     expect(result).toMatchObject({ key: 'gym_claim_auto_approve_daily_cap', value: '5' });
   });
+
+  it.each(['off', '', ' 5', '-1', '2.5', '1001'])(
+    'refuses a daily cap of %j, which would read as 10 and turn auto-approval back on',
+    async (value) => {
+      await setDailyCap(0);
+
+      await expect(
+        socialCommunitySettingsMutations.setCommunitySettings(null, setInput(value), authCtx(GLOBAL_ADMIN)),
+      ).rejects.toThrow(/whole number from 0 to 1000/);
+
+      const rows = Array.from(
+        (await db.execute(
+          sql`SELECT value FROM community_settings WHERE key = 'gym_claim_auto_approve_daily_cap'`,
+        )) as Iterable<{ value: string }>,
+      );
+      expect(rows.map((row) => row.value)).toEqual(['0']);
+    },
+  );
 
   it('rejects a board-scoped admin and hides gym settings from them', async () => {
     // `admin` scoped to a single board type. Gym settings are global config and

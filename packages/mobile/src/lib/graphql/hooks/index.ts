@@ -848,7 +848,8 @@ export function useRevokeGymWriteAccess() {
  * Start an ownership claim for a gym. With a `claimEmail` matching the gym's
  * website domain the server sends a verification email (`email_sent`); otherwise
  * the claim goes to admin review (`admin_review`), or lands immediately
- * (`approved`) when auto-approval is on and the gym is an unclaimed listing.
+ * (`approved`) when the gym is an unclaimed listing and the claim passes the
+ * auto-approval checks.
  * A domain mismatch rejects with a GraphQL error the caller surfaces inline.
  *
  * Only `approved` transfers ownership here, so that's the only status that

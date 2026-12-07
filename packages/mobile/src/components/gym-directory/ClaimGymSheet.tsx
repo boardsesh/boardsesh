@@ -47,8 +47,8 @@ type ClaimGymSheetProps = {
  * The ownership-claim flow, shown from the gym finder when `gym.canClaim`.
  * With a work email at the gym's website domain the backend emails a verification
  * link (`email_sent`); otherwise the claim goes to admin review (`admin_review`),
- * or lands straight away (`approved`) when an admin has turned on auto-approval
- * and the gym is an unclaimed listing.
+ * or lands straight away (`approved`) when the gym is an unclaimed listing and
+ * the claim passes the auto-approval checks.
  * A domain mismatch rejects with a GraphQL error surfaced inline. Feedback stays
  * INSIDE the sheet — toasts render behind a native modal sheet. The emailed
  * link is opened in the browser and handled by the backend, so the app does
