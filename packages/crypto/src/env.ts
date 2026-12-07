@@ -71,3 +71,49 @@ export function getMoonBoardCredentialsSecret(): string {
 
   return secret;
 }
+
+export const STRAVA_ENV_VAR_NAME = 'STRAVA_CREDENTIALS_SECRET';
+
+/**
+ * The public development value in packages/backend/.env.development. Accepted
+ * only when NODE_ENV is 'development', like {@link MOONBOARD_DEV_KEY}.
+ */
+export const STRAVA_DEV_KEY = 'dev-strava-credentials-key-change-me';
+
+/**
+ * Get the secret for stored Strava OAuth tokens.
+ *
+ * Same fail-closed rules as {@link getMoonBoardCredentialsSecret}: no fallback
+ * to any other key, no whitespace padding, and it must differ from the shared
+ * (Aurora) key, the MoonBoard key and both of their development values. The
+ * homelab `maintenance-delivery` worker reads Strava tokens with it alone, so
+ * it never needs the Aurora key.
+ *
+ * @throws Error if the secret is missing, empty, padded with whitespace, equal
+ * to another credential key, or the public development value outside development
+ */
+export function getStravaCredentialsSecret(): string {
+  const secret = process.env[STRAVA_ENV_VAR_NAME];
+
+  if (!secret || secret.trim().length === 0) {
+    throw new Error(`${STRAVA_ENV_VAR_NAME} environment variable is not set`);
+  }
+
+  if (secret !== secret.trim()) {
+    throw new Error(`${STRAVA_ENV_VAR_NAME} must not start or end with whitespace`);
+  }
+
+  if (secret === process.env[ENV_VAR_NAME] || secret === DEFAULT_DEV_KEY) {
+    throw new Error(`${STRAVA_ENV_VAR_NAME} must differ from ${ENV_VAR_NAME}`);
+  }
+
+  if (secret === process.env[MOONBOARD_ENV_VAR_NAME] || secret === MOONBOARD_DEV_KEY) {
+    throw new Error(`${STRAVA_ENV_VAR_NAME} must differ from ${MOONBOARD_ENV_VAR_NAME}`);
+  }
+
+  if (secret === STRAVA_DEV_KEY && process.env.NODE_ENV !== 'development') {
+    throw new Error(`${STRAVA_ENV_VAR_NAME} is the public development value; set a real key outside development`);
+  }
+
+  return secret;
+}

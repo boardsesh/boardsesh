@@ -4,7 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { integrationCredentials } from '@boardsesh/db/schema';
-import { encrypt, decrypt } from '@boardsesh/crypto';
+// Tokens use STRAVA_CREDENTIALS_SECRET, never the Aurora key, so the delivery
+// worker can refresh and revoke them without holding Aurora credentials.
+// A second provider must get its own key before it stores tokens here.
+import { encryptStravaCredential, decryptStravaCredential } from '@boardsesh/crypto';
 import { getProvider, type ProviderName } from './registry';
 import { IntegrationHttpError } from './strava';
 import { assertIntegrationAvailable, integrationAthleteCapacity } from './availability';
@@ -62,8 +65,8 @@ export async function upsertCredential(userId: string, provider: ProviderName, t
     const credentials = {
       userId,
       provider,
-      encryptedAccessToken: encrypt(tokens.accessToken),
-      encryptedRefreshToken: encrypt(tokens.refreshToken),
+      encryptedAccessToken: encryptStravaCredential(tokens.accessToken),
+      encryptedRefreshToken: encryptStravaCredential(tokens.refreshToken),
       tokenExpiresAt: tokens.expiresAt,
       externalAccountId: tokens.externalAccountId,
       externalAccountName: tokens.externalAccountName,
@@ -125,7 +128,8 @@ export async function getFreshAccessToken(
   const write = <Result>(action: (writer: Pick<typeof db, 'update'>) => Promise<Result>): Promise<Result> =>
     context ? context.transaction(action) : db.transaction(action);
   const current = await readCurrent();
-  if (!options.verifyAuthorization && isTokenFresh(current)) return decrypt(current.encryptedAccessToken!);
+  if (!options.verifyAuthorization && isTokenFresh(current))
+    return decryptStravaCredential(current.encryptedAccessToken!);
   const provider = getProvider(current.provider);
   if (!provider) throw new Error('Unsupported integration provider');
   const refreshCiphertext = current.encryptedRefreshToken!;
@@ -137,12 +141,12 @@ export async function getFreshAccessToken(
   );
   let refreshed;
   try {
-    refreshed = await provider.refreshTokens(decrypt(refreshCiphertext));
+    refreshed = await provider.refreshTokens(decryptStravaCredential(refreshCiphertext));
   } catch (error) {
     if (error instanceof IntegrationHttpError && (error.statusCode === 400 || error.statusCode === 401)) {
       const winner = await readCurrent();
       if (winner.encryptedRefreshToken !== refreshCiphertext && isTokenFresh(winner)) {
-        return decrypt(winner.encryptedAccessToken!);
+        return decryptStravaCredential(winner.encryptedAccessToken!);
       }
       await write(async (writer) => {
         await writer
@@ -157,8 +161,8 @@ export async function getFreshAccessToken(
     writer
       .update(integrationCredentials)
       .set({
-        encryptedAccessToken: encrypt(refreshed.accessToken),
-        encryptedRefreshToken: encrypt(refreshed.refreshToken),
+        encryptedAccessToken: encryptStravaCredential(refreshed.accessToken),
+        encryptedRefreshToken: encryptStravaCredential(refreshed.refreshToken),
         tokenExpiresAt: refreshed.expiresAt,
         status: 'active',
         lastError: null,
@@ -170,7 +174,7 @@ export async function getFreshAccessToken(
   if (updated.length > 0) return refreshed.accessToken;
   const winner = await readCurrent();
   if (!isTokenFresh(winner)) throw new Error('Integration token refresh must be retried');
-  return decrypt(winner.encryptedAccessToken!);
+  return decryptStravaCredential(winner.encryptedAccessToken!);
 }
 
 /** Stop local access first; provider revocation is bounded and best effort. */
@@ -214,7 +218,7 @@ export async function disconnect(userId: string, provider: ProviderName): Promis
   if (!removed) return false;
   try {
     const storedToken = credential.encryptedRefreshToken ?? credential.encryptedAccessToken;
-    if (storedToken) await getProvider(provider)?.revoke(decrypt(storedToken));
+    if (storedToken) await getProvider(provider)?.revoke(decryptStravaCredential(storedToken));
   } catch {
     logger.warn('[Integrations] Provider revocation failed; local connection is disabled');
   } finally {

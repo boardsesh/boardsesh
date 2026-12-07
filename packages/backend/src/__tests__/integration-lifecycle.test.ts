@@ -3,7 +3,11 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vite-plus/test'
 import { eq, inArray } from 'drizzle-orm';
 import { integrationCredentials, integrationExports, users } from '@boardsesh/db/schema';
 import { db } from '../db/client';
-import { getIntegrationAvailability, integrationAthleteCapacity } from '../integrations/availability';
+import {
+  getIntegrationAvailability,
+  getIntegrationWorkerAvailability,
+  integrationAthleteCapacity,
+} from '../integrations/availability';
 import { disconnect, upsertCredential, getFreshAccessToken, setAutoSync } from '../integrations/credentials';
 import { stravaRevocationFamily } from '../workers/families/strava-revocation';
 import type { BackgroundJobContext } from '../workers/families/types';
@@ -13,9 +17,10 @@ const { revoke, checkRevoked, refresh } = vi.hoisted(() => ({
   checkRevoked: vi.fn(),
   refresh: vi.fn(),
 }));
-vi.mock('@boardsesh/crypto', () => ({
-  encrypt: (input: string) => `encrypted:${input}`,
-  decrypt: (input: string) => input.replace(/^encrypted:/, ''),
+vi.mock('@boardsesh/crypto', async (original) => ({
+  ...(await original<typeof import('@boardsesh/crypto')>()),
+  encryptStravaCredential: (input: string) => `encrypted:${input}`,
+  decryptStravaCredential: (input: string) => input.replace(/^encrypted:/, ''),
 }));
 vi.mock('../integrations/registry', async (original) => ({
   ...(await original<typeof import('../integrations/registry')>()),
@@ -56,6 +61,7 @@ beforeEach(async () => {
     STRAVA_CLIENT_ID: 'test',
     STRAVA_CLIENT_SECRET: 'test',
     AURORA_CREDENTIALS_SECRET: 'test-credential-key',
+    STRAVA_CREDENTIALS_SECRET: 'test-strava-credential-key',
     BACKEND_PUBLIC_URL: 'https://backend.test',
     NEXTAUTH_SECRET: 'test',
     STRAVA_INTEGRATION_ENABLED: 'true',
@@ -76,13 +82,41 @@ describe('Strava beta admission and consent', () => {
   it('is unavailable until credentials, gate and invitation are configured', () => {
     expect(getIntegrationAvailability(userIds[0], 'strava').available).toBe(true);
     expect(getIntegrationAvailability('not-invited', 'strava').available).toBe(false);
-    vi.stubEnv('AURORA_CREDENTIALS_SECRET', '');
+    vi.stubEnv('STRAVA_CREDENTIALS_SECRET', '');
     expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
-    vi.stubEnv('AURORA_CREDENTIALS_SECRET', 'test-credential-key');
+    // A Strava key equal to the Aurora key is refused, not silently shared.
+    vi.stubEnv('STRAVA_CREDENTIALS_SECRET', 'test-credential-key');
+    expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+    vi.stubEnv('STRAVA_CREDENTIALS_SECRET', 'test-strava-credential-key');
     vi.stubEnv('STRAVA_INTEGRATION_ENABLED', 'false');
     expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_enabled');
     vi.stubEnv('STRAVA_CLIENT_SECRET', '');
     expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+  });
+  it('lets the worker run without the OAuth-only and Aurora settings', () => {
+    vi.stubEnv('NEXTAUTH_SECRET', '');
+    vi.stubEnv('BACKEND_PUBLIC_URL', '');
+    vi.stubEnv('AURORA_CREDENTIALS_SECRET', '');
+    expect(getIntegrationWorkerAvailability(userIds[0], 'strava')).toEqual({
+      available: true,
+      unavailableReason: null,
+    });
+    expect(getIntegrationWorkerAvailability('not-invited', 'strava').unavailableReason).toBe('not_invited');
+    expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+    vi.stubEnv('NEXTAUTH_SECRET', 'test');
+    expect(getIntegrationAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+    vi.stubEnv('BACKEND_PUBLIC_URL', 'https://backend.test');
+    expect(getIntegrationAvailability(userIds[0], 'strava').available).toBe(true);
+  });
+  it('closes the worker without the Strava key, app credentials or switch', () => {
+    vi.stubEnv('STRAVA_CREDENTIALS_SECRET', '');
+    expect(getIntegrationWorkerAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+    vi.stubEnv('STRAVA_CREDENTIALS_SECRET', 'test-strava-credential-key');
+    vi.stubEnv('STRAVA_CLIENT_ID', '');
+    expect(getIntegrationWorkerAvailability(userIds[0], 'strava').unavailableReason).toBe('not_configured');
+    vi.stubEnv('STRAVA_CLIENT_ID', 'test');
+    vi.stubEnv('STRAVA_INTEGRATION_ENABLED', 'false');
+    expect(getIntegrationWorkerAvailability(userIds[0], 'strava').unavailableReason).toBe('not_enabled');
   });
   it('never interprets malformed capacity as unlimited', () => {
     vi.stubEnv('STRAVA_ATHLETE_CAPACITY', 'NaN');

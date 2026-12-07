@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { PgBoss } from 'pg-boss';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { decrypt, encrypt } from '@boardsesh/crypto';
+import { decryptStravaCredential, encryptStravaCredential } from '@boardsesh/crypto';
 import { BACKGROUND_JOB_QUEUES } from '@boardsesh/db/background-jobs';
 import type { DbInstance } from '@boardsesh/db/client';
 import * as schema from '@boardsesh/db/schema';
@@ -75,10 +75,14 @@ describe('integration jobs under the maintenance-delivery login', () => {
     });
     vi.stubGlobal('fetch', remote);
     for (const [key, setting] of Object.entries({
-      AURORA_CREDENTIALS_SECRET: 'integration-grants-test-secret',
+      // The worker holds only Strava settings: no Aurora key, no OAuth
+      // state signing secret, no public callback origin.
+      AURORA_CREDENTIALS_SECRET: '',
+      NEXTAUTH_SECRET: '',
+      BACKEND_PUBLIC_URL: '',
+      STRAVA_CREDENTIALS_SECRET: 'integration-grants-test-strava-secret',
       STRAVA_CLIENT_ID: 'test',
       STRAVA_CLIENT_SECRET: 'test',
-      BACKEND_PUBLIC_URL: 'https://backend.test',
       STRAVA_INTEGRATION_ENABLED: 'true',
       STRAVA_EXPORTS_ENABLED: 'true',
       STRAVA_ALLOWED_USER_IDS: climberId,
@@ -131,8 +135,8 @@ describe('integration jobs under the maintenance-delivery login', () => {
           provider: 'strava',
           externalAccountId: '101',
           externalAccountName: 'Climber',
-          encryptedAccessToken: encrypt('old-access'),
-          encryptedRefreshToken: encrypt('old-refresh'),
+          encryptedAccessToken: encryptStravaCredential('old-access'),
+          encryptedRefreshToken: encryptStravaCredential('old-refresh'),
           tokenExpiresAt: new Date(0),
           connectionGeneration,
           status: 'active',
@@ -247,7 +251,7 @@ describe('integration jobs under the maintenance-delivery login', () => {
         externalActivityId: '12345',
         attemptCount: 1,
       });
-      expect(decrypt((await credentialRow()).encryptedAccessToken!)).toBe('refreshed-access');
+      expect(decryptStravaCredential((await credentialRow()).encryptedAccessToken!)).toBe('refreshed-access');
       expect((await credentialRow()).lastSyncAt).toBeInstanceOf(Date);
       expect({ uploadedActivities, refreshedTokens }).toEqual({ uploadedActivities: 1, refreshedTokens: 1 });
 

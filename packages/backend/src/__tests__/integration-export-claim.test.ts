@@ -22,6 +22,7 @@ const { upload, getToken, loadSnapshot } = vi.hoisted(() => ({
 }));
 vi.mock('../integrations/availability', () => ({
   assertIntegrationAvailable: vi.fn(),
+  assertIntegrationWorkerAvailable: vi.fn(),
   isIntegrationExportEnabled: () => true,
 }));
 vi.mock('../integrations/credentials', () => ({ getFreshAccessToken: getToken }));

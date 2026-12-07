@@ -10,6 +10,7 @@ import { installIntegrationExportQueue, executeAllIntegrationExports } from './h
 installIntegrationExportQueue();
 vi.mock('../integrations/availability', () => ({
   assertIntegrationAvailable: vi.fn(),
+  assertIntegrationWorkerAvailable: vi.fn(),
   isIntegrationExportEnabled: () => true,
 }));
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { integrationCredentials, integrationExports } from '@boardsesh/db/schema';
 import { BackgroundJobError, type BackgroundJobContext } from '../workers/families/types';
 import { enabledBatchFamiliesOrNone } from '../services/batch-schedules';
-import { assertIntegrationAvailable, isIntegrationExportEnabled } from './availability';
+import { assertIntegrationWorkerAvailable, isIntegrationExportEnabled } from './availability';
 import { getFreshAccessToken } from './credentials';
 import { canAutomaticallyExportSession } from './export-consent';
 import { getProvider, type ProviderName } from './registry';
@@ -80,7 +80,7 @@ export async function executeIntegrationExport(context: BackgroundJobContext, ex
   }
 
   try {
-    assertIntegrationAvailable(row.userId, providerName);
+    assertIntegrationWorkerAvailable(row.userId, providerName);
     if (!isIntegrationExportEnabled(providerName) || !enabledBatchFamiliesOrNone().has('integration-export')) {
       await settle(context, row, 'cancelled', 'Integration exports are paused');
       return;
