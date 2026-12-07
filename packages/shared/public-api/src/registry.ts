@@ -237,7 +237,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     path: '/v1/workouts',
     operationId: 'createWorkout',
     summary: 'Plan a workout',
-    description: `Your app may create ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours, and across all its climbers ${WORKOUTS_PER_APP_PER_DAY.toLocaleString('en-US')} or ${WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} per climber its connection cap allows, whichever is more. Past either, Boardsesh may answer 429 workout_daily_limit. A replayed Idempotency-Key does not count.`,
+    description: `Your app may create ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours, and across all its climbers ${WORKOUTS_PER_APP_PER_DAY.toLocaleString('en-US')} or ${WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} per climber its connection cap allows, whichever is more. Past the per-climber limit, Boardsesh answers 429 workout_daily_limit; past the app-wide limit it may, once the changelog says so. A replayed Idempotency-Key returns the original workout, even at a limit, and does not count.`,
     security: requireScope('workouts:write'),
     request: {
       headers: z.object({ 'Idempotency-Key': z.uuid() }),
