@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
+import { PARTNER_IMAGE_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
 import { renderPublicApiDocument } from '@boardsesh/public-api';
 import { loadPartnerAuthority } from '../../auth/partner/load-authority';
 import { readPartnerOAuthMode, type PartnerOAuthMode } from '../../auth/partner/mode';
@@ -7,18 +8,21 @@ import { getMediaPublicBaseUrl } from '../../storage/s3';
 import { apiLaneGroup, getPartnerLimitIdentity, type PartnerLimitIdentity } from '../../utils/client-ip';
 import { logger } from '../../utils/logger';
 import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
+import { isPartnerClimbImagesEnabled } from '../../services/partner-climb-images-flag';
 import { recordPublicApiRequest } from '../../services/public-api-usage';
 import { getPostgresErrorCode } from '../../utils/postgres-errors';
 import { isApiHost } from '../api-host';
 import { partnerPreflightHeaders, partnerResponseCorsHeaders } from '../partner-cors';
 import { PartnerRateLimited, partnerRateLimitedHeaders, RateLimitLedger } from '../partner-rate-limits';
 import {
+  matchClimbImageRequest,
   matchPublicApiPreflight,
   matchPublicApiRoute,
   parseBearerAuthorization,
   presentMe,
   type PublicApiRequestRoute,
 } from './http';
+import { serveClimbImageRequest, serveClimbImages } from './images';
 import { serveLogbookChanges, serveLogbookTick } from './logbook';
 import { serveLogbookSession } from './sessions';
 import { readWorkoutBody, serveWorkoutRoute, WorkoutBodyError } from './workouts';
@@ -78,6 +82,7 @@ const APP_TURN_ROUTES: ReadonlySet<PublicApiRequestRoute['kind']> = new Set([
   'workout-get',
   'logbook-session',
   'logbook-changes',
+  'logbook-images',
 ]);
 
 const HOLD_RETRY_AFTER_SECONDS = 60;
@@ -95,6 +100,12 @@ export interface PublicApiHandlerOptions {
   loadRuntime?: PartnerRuntimeLoader;
   /** Where uploaded avatars are served from. Read per request, like the `/static` redirect. */
   mediaBaseUrl?: () => string | null;
+  /** The `partner-climb-images` server flag. Off, both image routes answer 404. */
+  climbImagesEnabled?: () => Promise<boolean>;
+  /** The developer terms an app must have accepted for images. Injected so tests can pass a version. */
+  partnerImageTermsVersion?: string | null;
+  /** The clock image URLs are minted and expired by. */
+  now?: () => Date;
 }
 
 export type PublicApiHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
@@ -112,6 +123,9 @@ export function createPublicApiHandler({
   mode = readPartnerOAuthMode(),
   loadRuntime = loadPartnerAuthority,
   mediaBaseUrl = getMediaPublicBaseUrl,
+  climbImagesEnabled = () => isPartnerClimbImagesEnabled(),
+  partnerImageTermsVersion = PARTNER_IMAGE_TERMS_VERSION,
+  now = () => new Date(),
 }: PublicApiHandlerOptions = {}): PublicApiHandler {
   if (mode === 'off') return async () => false;
 
@@ -157,6 +171,11 @@ export function createPublicApiHandler({
         return serveLogbookTick({ logbook: runtime.logbook, principal, requestId, releaseApiPermit }, route.tickId);
       case 'logbook-session':
         return serveLogbookSession(runtime, principal, route.sessionId, requestId);
+      case 'logbook-images':
+        return serveClimbImages(
+          { runtime, principal, requestId, requiredTermsVersion: partnerImageTermsVersion, now: now() },
+          req.url ?? '',
+        );
       case 'openapi':
         throw new Error('The OpenAPI document is served without a token.');
     }
@@ -405,9 +424,29 @@ export function createPublicApiHandler({
 
   return async function handlePublicApi(req, res): Promise<boolean> {
     if (!isApiHost(req.headers.host)) return false;
+    // Image URLs carry no bearer: they have their own checks, limits and caching.
+    const imageRequest = matchClimbImageRequest(req.method, req.url);
+    if (imageRequest) {
+      await serveClimbImageRequest(req, res, imageRequest, {
+        mode,
+        loadRuntime: () => loadRuntime(mode),
+        climbImagesEnabled,
+        requiredTermsVersion: partnerImageTermsVersion,
+        now,
+      });
+      return true;
+    }
     const route = matchPublicApiRoute(req.method, req.url);
     const preflight = route ? undefined : matchPublicApiPreflight(req.method, req.url);
     if (!route && !preflight) return false;
+
+    if ((route ?? preflight)?.kind === 'logbook-images' && !(await climbImagesEnabled())) {
+      // Off, the route does not exist yet: the same 404 for the preflight too.
+      const requestId = `req_${randomBytes(12).toString('base64url')}`;
+      const absent = errorOutcome(404, 'not_found', 'No such route.', requestId, { refusal: 'images_off' });
+      await writeOutcome(req, res, absent, { runtime: null, clientId: undefined, requestId, rateLimitHeaders: {} });
+      return true;
+    }
 
     if (mode === 'hold') {
       const requestId = `req_${randomBytes(12).toString('base64url')}`;

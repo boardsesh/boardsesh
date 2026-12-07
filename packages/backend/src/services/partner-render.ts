@@ -3,6 +3,8 @@ import type { BoardName } from '@boardsesh/board-constants';
 import {
   BoundedLru,
   MAX_CARD_NAME_CODEPOINTS,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
   isValidFramesString,
   normalizeOgCardText,
 } from '@boardsesh/board-render';
@@ -19,6 +21,7 @@ import {
   encodeWatermarked,
   encodeWatermarkedCard,
   isWatermarkedImage,
+  partnerBandHeight,
   type PartnerImageFormat,
   type PartnerImageTheme,
   type WatermarkedImage,
@@ -26,6 +29,7 @@ import {
 import {
   PARTNER_RENDER_RETRY_AFTER_SECONDS,
   PartnerRenderQueueSaturatedError,
+  prepareRender,
   renderBoardPlane,
   renderOgFamilyArtLayers,
   runOnPartnerRenderLane,
@@ -292,6 +296,44 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
     mirrored: climb.mirrored,
   });
   return encodeWatermarked(plane.rgba, { width: plane.width, height: plane.height, theme, format });
+}
+
+/**
+ * The pixel size `renderPartnerImage` delivers for this request, worked out
+ * without drawing, so the image API can name it before anything is rendered.
+ *
+ * A card is always the share card's 1200x630. A board is the renderer's own
+ * size plus the credit band: the width from the render config, the height as
+ * the Rust renderer rounds it (`output_size` in
+ * packages/board-renderer/core/src/renderer.rs), which works in 32-bit floats,
+ * so `Math.fround` repeats each step. partner-render.test.ts checks this
+ * against real renders.
+ *
+ * @throws when the board config cannot be drawn, as the render itself would.
+ */
+export function partnerImageSize(request: PartnerRenderRequest): { width: number; height: number } {
+  if (request.preset === 'card') return { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT };
+  const { climb } = request;
+  const { config } = prepareRender(
+    {
+      boardName: climb.boardName,
+      layoutId: climb.layoutId,
+      sizeId: climb.sizeId,
+      setIds: canonicalSetIds(climb.setIds),
+      frames: climb.frames,
+      format: 'png',
+      renderMode: 'aura',
+      thumbnail: request.preset === 'thumbnail',
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: false,
+    },
+    { mirrored: climb.mirrored },
+  );
+  const width = config.output_width;
+  const scaled = Math.fround(Math.fround(width) * Math.fround(config.board_height));
+  const boardHeight = Math.round(Math.fround(scaled / Math.fround(config.board_width)));
+  return { width, height: boardHeight + partnerBandHeight(width) };
 }
 
 export function getPartnerRenderStats(): { cacheBytes: number; cacheMaxBytes: number; inFlight: number } {

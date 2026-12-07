@@ -71,8 +71,8 @@ export interface LogbookRouteContext {
   releaseApiPermit: () => void;
 }
 
-/** RFC 6750 section 3.1. */
-function insufficientScope(requestId: string): ApiOutcome {
+/** RFC 6750 section 3.1. Also the climb image route's answer: it reads the logbook too. */
+export function insufficientScope(requestId: string): ApiOutcome {
   return errorOutcome(403, 'insufficient_scope', 'This call needs the logbook:read scope.', requestId, {
     headers: { 'www-authenticate': `Bearer error="insufficient_scope", scope="${LOGBOOK_READ_SCOPE}"` },
     refusal: 'insufficient_scope',
