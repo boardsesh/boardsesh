@@ -3089,8 +3089,9 @@ What LEGAL.md implies:
   existing app ([above](#what-the-backend-does-today-f12)).
   Registration requires the current version (below), and **refuses every app
   while that version is a draft** (a version ending in `-draft`; the shipped
-  `PARTNER_DEVELOPER_TERMS_VERSION` has been the dated `2026-11-17` since the
-  owner approved the text, and the console's register form would answer
+  `PARTNER_DEVELOPER_TERMS_VERSION` was first the dated `2026-11-17`, and is
+  `2026-12-07` since the owner approved the "Climb images" section and the
+  `LEGAL.md` partner-images paragraph that day; the console's register form would answer
   "Developer terms are not published yet" for a draft).
 - **Privacy policy**: an "Apps you connect" section on www `/privacy`, shown
   only while the web's `PARTNER_OAUTH_MODE` is not `off`, in every locale. It
