@@ -1,8 +1,16 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Column, Icon, IconButton, ModalBottomSheet, Row, Text, TextButton } from '@expo/ui/jetpack-compose';
 import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
-import { fillMaxWidth, height, padding, weight, onGloballyPositioned } from '@expo/ui/jetpack-compose/modifiers';
+import {
+  fillMaxWidth,
+  height,
+  imePadding,
+  padding,
+  weight,
+  onGloballyPositioned,
+} from '@expo/ui/jetpack-compose/modifiers';
 import { ComposeHost } from './ComposeHost.android';
 import { ClimbFilterForm, type ClimbFilterFormHandle } from './ClimbFilterForm.android';
 import { useTheme } from '../providers/theme-provider';
@@ -10,6 +18,9 @@ import { spacing } from '../theme/tokens';
 import type { ClimbFilterSurfaceHandle, ClimbFilterSurfaceProps } from './ClimbFilterSurface.types';
 
 const CLOSE_ICON = require('../../assets/material-icons/close.xml');
+// Material3's default handle occupies 48dp, including its vertical padding.
+const DRAG_HANDLE_HEIGHT = 48;
+const CONTENT_WINDOW_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** Native sheet and scroll owners stay in one composition, without an RN bridge. */
 export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilterSurfaceProps>(
@@ -30,6 +41,11 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
     ref,
   ) {
     const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const contentHeight = Math.max(0, Math.min(windowHeight * 0.9, windowHeight - insets.top - DRAG_HANDLE_HEIGHT));
+    // The native modal can shrink for IME without changing RN's window height.
+    // Reserve the top safe area outside those constraints as well as the column cap.
+    const sheetModifiers = useMemo(() => [padding(0, insets.top, 0, 0), imePadding()], [insets.top]);
     const { systemColors, brandColors, sheetSurface } = useTheme();
     const nativeRef = useRef<ModalBottomSheetRef>(null);
     const formRef = useRef<ClimbFilterFormHandle>(null);
@@ -124,6 +140,11 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
           recoverSettledTouches
           sheetGesturesEnabled
           showDragHandle
+          // Material's offset-dependent top inset can resize this tall sheet
+          // and move its anchors during a handle drag (#8446). Keep system-bar
+          // padding inside the fixed column; imePadding still clears the keyboard.
+          contentWindowInsets={CONTENT_WINDOW_INSETS}
+          modifiers={sheetModifiers}
           onDismissRequest={() => finishClose(presentation.generation)}
           containerColor={sheetSurface}
           contentColor={systemColors.label}
@@ -160,7 +181,8 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
                   ]
                 : []),
               fillMaxWidth(),
-              height(windowHeight * 0.9),
+              height(contentHeight),
+              padding(insets.left, 0, insets.right, insets.bottom),
             ]}
           >
             <Row

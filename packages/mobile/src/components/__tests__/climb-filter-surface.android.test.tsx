@@ -20,12 +20,19 @@ const native = vi.hoisted(() => ({
   form: null as Record<string, unknown> | null,
   capture: vi.fn(),
   positioned: null as ((bounds: { width: number; height: number }) => void) | null,
+  window: { height: 800, width: 400 },
+  insets: { top: 24, right: 0, bottom: 24, left: 0 },
+  height: vi.fn(),
+  padding: vi.fn(),
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android' },
   PlatformColor: (name: string) => name,
   StyleSheet: { create: (styles: unknown) => styles },
-  useWindowDimensions: () => ({ height: 800, width: 400 }),
+  useWindowDimensions: () => native.window,
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => native.insets,
 }));
 vi.mock('../ComposeHost.android', () => ({
   ComposeHost: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-testid': 'host' }, children),
@@ -39,8 +46,9 @@ vi.mock('../../providers/theme-provider', () => ({
 }));
 vi.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   fillMaxWidth: () => ({}),
-  height: () => ({}),
-  padding: () => ({}),
+  height: native.height,
+  imePadding: () => ({ $type: 'imePadding' }),
+  padding: native.padding,
   weight: () => ({}),
   onGloballyPositioned: (callback: (bounds: { width: number; height: number }) => void) => {
     native.positioned = callback;
@@ -100,9 +108,58 @@ beforeEach(() => {
   native.hide.mockResolvedValue(undefined);
   native.expand.mockResolvedValue(undefined);
   native.partialExpand.mockResolvedValue(undefined);
+  native.window = { height: 800, width: 400 };
+  native.insets = { top: 24, right: 0, bottom: 24, left: 0 };
+  native.height.mockReturnValue({});
+  native.padding.mockImplementation((left: number, top: number, right: number, bottom: number) => ({
+    $type: 'padding',
+    left,
+    top,
+    right,
+    bottom,
+  }));
 });
 afterEach(cleanup);
 describe('native Android filter sheet', () => {
+  it('owns static safe-area padding instead of resizing native anchors during handle drags', () => {
+    native.insets = { top: 24, right: 12, bottom: 24, left: 8 };
+    const { ref } = setup();
+    act(() => ref.current?.present());
+    expect(native.modal?.contentWindowInsets).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+    expect(native.modal?.modifiers).toEqual([
+      { $type: 'padding', left: 0, top: 24, right: 0, bottom: 0 },
+      { $type: 'imePadding' },
+    ]);
+    expect(native.padding).toHaveBeenCalledWith(8, 0, 12, 24);
+    expect(native.height).toHaveBeenCalledWith(720);
+  });
+  it('keeps the handle below the status bar on short windows without reopening', async () => {
+    const { ref, view } = setup();
+    act(() => ref.current?.present());
+    const initialPresentation = view.getByTestId('native-sheet');
+    native.window = { height: 400, width: 800 };
+    native.insets = { top: 24, right: 24, bottom: 0, left: 0 };
+    view.rerender(
+      <ClimbFilterSurface
+        ref={ref}
+        model={{ sections: [] }}
+        title="Filters"
+        closeLabel="Close"
+        resetLabel="Reset"
+        resetDisabled
+        onClosePress={vi.fn()}
+        onReset={vi.fn()}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(native.height).toHaveBeenLastCalledWith(328);
+    expect(native.padding).toHaveBeenCalledWith(0, 0, 24, 0);
+    expect(view.getByTestId('native-sheet')).toBe(initialPresentation);
+    await act(async () => {});
+    expect(native.expand).not.toHaveBeenCalled();
+    expect(native.partialExpand).not.toHaveBeenCalled();
+    expect(native.hide).not.toHaveBeenCalled();
+  });
   it.each([0, 1])('reports presentation only after the measured anchor %i finishes animating', async (index) => {
     let finishAnimation: () => void = () => {};
     const animation = new Promise<void>((resolve) => {
