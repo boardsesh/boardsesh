@@ -239,7 +239,7 @@ describe('docs sidebar tabs', () => {
       const { children, fallback } = unavailable.getPageTree(language);
       expect(children.map((node) => node.type === 'folder' && [node.$ref?.folder, node.root])).toEqual([
         ['help', true],
-        ['api', undefined],
+        ['api', true],
       ]);
       const urls = pageUrls(children).map((url) => localPath(url, language));
       expect(urls.filter((path) => /^(developers|api\/partner)(\/|$)/.test(path))).toEqual([]);

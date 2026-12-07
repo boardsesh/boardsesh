@@ -1,4 +1,6 @@
 {
   "title": "Référence de l’API publique de blocs",
+  "description": "Lire les données publiques des blocs, sans compte",
+  "root": true,
   "pages": ["index", "rest", "partner", "graphql"]
 }

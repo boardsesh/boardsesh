@@ -1,4 +1,6 @@
 {
   "title": "Public climb API reference",
+  "description": "Read public climb data, no account needed",
+  "root": true,
   "pages": ["index", "rest", "partner", "graphql"]
 }
