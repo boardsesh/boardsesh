@@ -776,12 +776,13 @@ An entry with `url: null` says why there is no image:
 
 **Fetching the image.** `GET` (or `HEAD`) the `url` with no token. It works in
 an `<img>` on any site: it answers `Access-Control-Allow-Origin: *` and
-`Cross-Origin-Resource-Policy: cross-origin`. Do not change the URL, add a query
-string or build one yourself: anything but the URL as sent answers `404`.
+`Cross-Origin-Resource-Policy: cross-origin`. Use the URL exactly as sent: do not change
+it, add a query string or build one yourself.
 
 **Expiry.** A URL works until `expiresAt`, the end of the next UTC day, so
 between 24 and 48 hours after you asked. After that it answers `410
-url_expired`; ask `GET /v1/logbook/images` again. Store the tick id, not the
+url_expired`, and so does a URL signed with a key Boardsesh has since retired
+(after a key rotation); mint a new one with `GET /v1/logbook/images`. Store the tick id, not the
 URL. The same image for the same app on the same day is the same URL, so your
 cache, the browser's and ours each keep one copy.
 
@@ -1466,7 +1467,7 @@ failure does not count against your endpoint's failure streak.
 | Heavy reads at once (announced): workout list and read, session read, logbook page, image URLs | Per app, one running on each API server; per climber, 3 in flight; up to 64 per app wait 5 seconds |
 | Ticks per image URL request      | 50                                  |
 | Image URL fetches                | 600 per minute per client IP, counted when they reach Boardsesh (a copy from the Cloudflare cache is not) |
-| Images drawn                     | 60 per minute per app; an image already drawn costs nothing |
+| Images drawn                     | 60 per minute per app; an image already drawn, or being drawn for another request, costs nothing |
 
 A limit "per client IP" counts an IPv6 client as its /64. An app on Cloudflare
 Workers counts per Worker zone (the `CF-Worker` header Cloudflare adds), because
@@ -1539,7 +1540,7 @@ indices: `blocks.1.rounds` identifies `rounds` on the second block.
 | `409` | `conflict`            | Duplicate `externalRef`, or cancelling a started workout |
 | `409` | `workout_limit`       | This climber already has 20 unfinished workouts from your app |
 | `410` | `cursor_expired`      | Start a full sync (section 3)                          |
-| `410` | `url_expired`         | An image URL past its `expiresAt`. Ask for a new one   |
+| `410` | `url_expired`         | An image URL past its `expiresAt`, or signed with a key Boardsesh has retired. Mint a new one |
 | `413` | `payload_too_large`   | Body over 64 KB                                        |
 | `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields, a title or label made only of removed characters, and a stored workout over 48 KB (`field: "body"`) |
 | `422` | `idempotency_mismatch` | The same key was used with a different body within 24 hours |

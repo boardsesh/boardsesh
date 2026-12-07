@@ -3088,7 +3088,7 @@ What LEGAL.md implies:
 | New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber (every status, cancelled and expired included), live idempotency receipts per app. `429 workout_daily_limit`: the per-climber limit in `observe` and `enforce` (owner decision, 2026-12-07), the per-app limit only under `PARTNER_API_LIMITS_MODE=enforce`; `off` lifts both |
 | Ticks per image URL request | 50 | `GET /v1/logbook/images` counts once against the API limits above, and takes a heavy-read turn |
 | Image URL fetches | 600/min per client IP | `<ip>` under `image-request-ip` (IPv6 /64, Worker zone plus the shared ceiling), charged before the token is opened. Edge cache hits never reach it |
-| Images drawn | 60/min per app | `<clientId>` (from the image token) under `image-render-app`, charged only when the image is not already in the partner render cache |
+| Images drawn | 60/min per app | `<clientId>` (from the image token) under `image-render-app`, charged only when the image is neither in the partner render cache nor being drawn (a request that joins a render under way is free) |
 
 `429` carries `Retry-After` (seconds) and `RateLimit-Limit`,
 `RateLimit-Remaining`, `RateLimit-Reset` on every response so a well-written
