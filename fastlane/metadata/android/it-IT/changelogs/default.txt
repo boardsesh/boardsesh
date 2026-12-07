@@ -1,4 +1,7 @@
-Novità della versione 2.8.2
+Novità della versione 2.8.3
 
-- Trova pannelli e palestre vicini con la tua posizione approssimativa.
-- Imposta il numero di LED della tua Spraywall sull'uscita WLED corretta con la configurazione beta.
+- "Scopri" mostra le playlist per il tuo pannello, le tue in alto e una scelta di Boardsesh. Allarga a tutti i pannelli quando vuoi.
+- Cerca playlist e climber su tutti i pannelli.
+- Salva le playlist di altri climber e guarda chi le ha create.
+- Condividi qualsiasi playlist con un messaggio che dice cosa contiene. I link si aprono nell'app. Le nuove playlist sono pubbliche.
+- Playlist create da Boardsesh anche per la MoonBoard e altri pannelli.

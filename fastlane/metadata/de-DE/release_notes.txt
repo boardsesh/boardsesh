@@ -1,5 +1,7 @@
-Neu in 2.8.2
+Neu in 2.8.3
 
-- Finde Boards und Kletterhallen in der Nähe mit deinem ungefähren Standort.
-- Stelle die LED-Anzahl deiner Spraywall am richtigen WLED-Ausgang ein. Die Einrichtung bleibt in der Beta.
-- Ein Absturz beim Start auf dem zugeklappten iPhone Duo wurde behoben.
+- „Entdecken“ zeigt Playlists für dein Board, deine eigenen ganz oben und einen Boardsesh-Tipp. Erweitere jederzeit auf alle Boards.
+- Suche Playlists und Kletterer*innen auf allen Boards.
+- Speichere Playlists anderer Kletterer*innen und sieh, wer sie erstellt hat.
+- Teile jede Playlist mit einer Nachricht, die sagt, was drin ist. Neue Playlists sind öffentlich.
+- Playlists von Boardsesh gibt es jetzt auch für MoonBoard und weitere Boards.

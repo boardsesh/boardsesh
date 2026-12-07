@@ -1,4 +1,7 @@
-New in 2.8.2
+New in 2.8.3
 
-- Find nearby boards and gyms using approximate location.
-- Set your Spraywall's LED count on the correct WLED output in the setup beta.
+- Discover shows playlists for your board, with yours up top and a Boardsesh pick. Widen to all boards any time.
+- Search playlists and climbers on every board.
+- Save other climbers' playlists and see who made them.
+- Share any playlist with a message that says what's in it, and links open in the app. New playlists start public.
+- Boardsesh-made playlists now cover MoonBoard and more boards.
