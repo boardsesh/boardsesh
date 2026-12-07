@@ -1,7 +1,7 @@
 /**
  * The generated "New benchmarks" playlists (a step of `refresh-recommendations`,
  * right after the benchmark diff): one public playlist per (board, layout,
- * angle), keyed `new-benchmarks:{board}:{layout}:{angle}`, holding the layout's
+ * angle), keyed `{board}:{layout}:0:{angle}:new-benchmarks`, holding the layout's
  * 100 newest marks. Rules: `planNewBenchmarkPlaylists`; design:
  * docs/data/new-benchmarks.md.
  *
@@ -12,12 +12,15 @@
  * Stored unscoped by size and sets: `playlistBoardScopeConditions` trims the
  * list to the viewer's board when they open it, as it does for every playlist.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, like, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { boardBenchmarkMarks, type BenchmarkMarkKind } from '../schema/app/benchmark-marks';
 import { playlists, playlistClimbs } from '../schema/app/playlists';
 import { boardClimbs } from '../schema/boards/unified';
 import {
-  NEW_BENCHMARKS_KEY_PREFIX,
+  GENERATED_RECOMMENDATION_KIND_PART,
+  NEW_BENCHMARKS_KIND,
+} from '../queries/playlists/generated-recommendation-key';
+import {
   planNewBenchmarkPlaylists,
   type ExistingNewBenchmarksPlaylist,
   type NewBenchmarkMark,
@@ -104,7 +107,10 @@ async function readExistingPlaylists(db: JobDatabase): Promise<ExistingNewBenchm
       isPublic: playlists.isPublic,
     })
     .from(playlists)
-    .where(like(playlists.generatedRecommendation, `${NEW_BENCHMARKS_KEY_PREFIX}%`));
+    // By the kind part of the key, the way Discover's `generatedKind` filter reads it.
+    .where(
+      sql`split_part(${playlists.generatedRecommendation}, ':', ${sql.raw(String(GENERATED_RECOMMENDATION_KIND_PART))}) = ${NEW_BENCHMARKS_KIND}`,
+    );
   if (rows.length === 0) return [];
   const climbs = await db
     .select({ playlistId: playlistClimbs.playlistId, climbUuid: playlistClimbs.climbUuid })

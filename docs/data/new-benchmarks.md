@@ -151,43 +151,51 @@ angles or the board's whole history. Later runs do not read history at all.
 
 ## The generated playlists
 
-Right after the diff, `refreshNewBenchmarkPlaylists`
+Right after the diff, `refresh-recommendations` builds one public playlist per
+board, layout and angle from the new marks (`is_baseline = false`,
+`cleared_at IS NULL`) on listed, published, unhidden climbs, the same climb
+rules as the cohort playlists. `planNewBenchmarkPlaylistWrites`
 (`packages/db/src/jobs/new-benchmark-playlists.ts`, rules in
-`planNewBenchmarkPlaylists`) builds one public playlist per board, layout and
-angle from the new marks (`is_baseline = false`, `cleared_at IS NULL`) on
-listed, published, unhidden climbs, the same climb rules as the cohort
-playlists.
+`planNewBenchmarkPlaylists`) reads and plans; the job writes.
 
-| Rule      | Value                                                                                                                                                                 |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Key       | `playlists.generated_recommendation = new-benchmarks:{board}:{layout}:{angle}`. The angle is in the key because `playlist_climbs` is unique per (playlist, climb).    |
-| Name      | `New Verified climbs · Kilter Board Original @ 40°` on Kilter, `New benchmarks · Tension Board 2 Spray @ 40°` elsewhere (`benchmarkTerm`; it names the list, never the maker's endorsement). |
-| Owner     | The recommendations system user (`RECOMMENDATIONS_USER_ID`), like the cohort playlists.                                                                              |
-| Contents  | The 100 newest marks by `first_marked_at`, newest first, ties by climb uuid. No time cutoff, so a playlist never empties on its own.                                   |
-| Published | Once the layout and angle has 5 new marks. After that it keeps being refreshed while it has any.                                                                     |
-| Unchanged | Same name, still public, same climbs in the same order: nothing is written, so no nightly sync tombstones.                                                           |
-| Emptied   | Every mark cleared: the playlist is unpublished (`is_public = false`), never deleted. It is republished when marks come back.                                        |
+They are Boardsesh-made lists exactly like the cohort lists
+(docs/data/cohort-playlists.md): the same key shape, writer, owner and credit,
+so Discover, search, Save ("Saved by N") and the share text treat them the
+same way.
 
-Each write goes through the same `replaceGeneratedPlaylist` as the cohort
-playlists (`packages/db/src/jobs/generated-playlists.ts`): upsert by key, swap
+| Rule      | Value |
+| --------- | ----- |
+| Key       | `playlists.generated_recommendation = {board}:{layout}:0:{angle}:new-benchmarks`, the cohort shape (`board:layout:size:angle:kind`) with size `0` (`GENERATED_KEY_EVERY_SIZE`), because the list is for every size of the layout. The kind is `new-benchmarks` (`NEW_BENCHMARKS_KIND`), so `generatedKind` reads it and Discover's `generatedKind` filter takes it. The angle is in the key because `playlist_climbs` is unique per (playlist, climb). |
+| Name      | `New Verified climbs · Kilter Board Original @ 40°` on Kilter, `New benchmarks · Tension Board 2 Spray @ 40°` elsewhere (`benchmarkTerm`; it names the list, never the maker's endorsement). The board part is the cohort lists' (`generatedPlaylistBoardLabel`). |
+| Owner     | The recommendations system user (`RECOMMENDATIONS_USER_ID`, public name "Boardsesh"), like the cohort playlists, so the creator reads Boardsesh. |
+| Layout    | `layout_id` is set, so Discover's layout rule places it on its own layout and the width capsule widens it like any list. |
+| Contents  | The 100 newest marks by `first_marked_at`, newest first, ties by climb uuid. No time cutoff, so a playlist never empties on its own. |
+| Published | Once the layout and angle has 5 new marks. After that it keeps being refreshed while it has any. |
+| Unchanged | Same name, still public, same climbs in the same order: nothing is written, so no nightly sync tombstones. |
+| Emptied   | Every mark cleared: the playlist is unpublished (`is_public = false`), never deleted. It is republished when marks come back. |
+| Spray     | Never: a spray wall has no official benchmarks. |
+
+Each write goes through the cohort lists' writer (`writeGeneratedPlaylist` in
+`refresh-recommendations.ts`): upsert by key, owned by the system user, swap
 the climbs in one transaction, recompute the grade band in a savepoint.
 
 The list is stored for the whole layout, not per size or hold set. Opening it
 trims it to the viewer's board: `playlistClimbs` applies
 `playlistBoardScopeConditions` (size via `compatible_size_ids`, sets via
 `required_set_ids`) like every other playlist. Discover's per-board filter for
-generated playlists (`generatedPlaylistsForBoardCondition`) matches the
-board's cohort keys and its `new-benchmarks:{board}:{layout}:{angle}` key, so
-the two kinds sit side by side.
+generated playlists (`generatedPlaylistsForBoardCondition`, with a size and an
+angle) matches the board's cohort keys and its `{board}:{layout}:0:{angle}:new-benchmarks`
+key, so the two kinds sit side by side.
 
-Discover sizes the card to the viewer's board too.
-`newBenchmarksClimbFitsBoardCondition` counts a new-benchmarks playlist's
-climb only when it fits the board's size (the same
+Discover sizes the card to the viewer's board too. With
+`generatedRecommendation: true`, a board, a layout and a `sizeId` (with or
+without an angle), `newBenchmarksClimbFitsBoardCondition` counts a
+new-benchmarks list's climb only when it fits the size (the same
 `playlistBoardScopeConditions` rule), so the card's climb count and the
 `minClimbs` / `maxClimbs` band read the trimmed list, and a card with no climb
-that fits the size is not shown. Discover's input carries no hold sets, so sets
-still trim only when the playlist is opened, and the grade band stays the
-whole layout's.
+that fits the size is not shown: a 12x12-only climb never counts for an 8x10
+board. Discover's input carries no hold sets, so sets still trim only when the
+playlist is opened, and the grade band stays the whole layout's.
 
 ## Production rollout
 

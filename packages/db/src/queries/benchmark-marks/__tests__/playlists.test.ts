@@ -3,13 +3,13 @@ import { describe, it } from 'node:test';
 import {
   NEW_BENCHMARKS_MIN_MARKS,
   NEW_BENCHMARKS_PLAYLIST_SIZE,
-  boardLayoutLabel,
   newBenchmarksPlaylistKey,
   newBenchmarksPlaylistName,
   planNewBenchmarkPlaylists,
   type ExistingNewBenchmarksPlaylist,
   type NewBenchmarkMark,
 } from '../playlists';
+import { parseGeneratedRecommendationKey } from '../../playlists/generated-recommendation-key';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NEWEST = new Date('2026-12-02T06:00:00.000Z');
@@ -33,21 +33,23 @@ describe('newBenchmarksPlaylistName', () => {
     assert.equal(newBenchmarksPlaylistName('moonboard', 2, 40), 'New benchmarks · MoonBoard 2016 @ 40°');
   });
 
-  it('prefixes the board only when the layout name does not already say it', () => {
-    assert.equal(boardLayoutLabel('tension', 9), 'Tension Original Layout');
-    assert.equal(boardLayoutLabel('soill', 1), 'So iLL Summer 2024');
-    assert.equal(boardLayoutLabel('grasshopper', 1), 'Grasshopper 2020');
-    assert.equal(boardLayoutLabel('decoy', 2), 'Decoy Dungeon Trainer');
-  });
-
-  it('falls back to the layout id for an unknown layout', () => {
-    assert.equal(boardLayoutLabel('tension', 999), 'Tension layout 999');
+  it('names the board the way the cohort lists do', () => {
+    assert.equal(newBenchmarksPlaylistName('tension', 9, 40), 'New benchmarks · Tension Original Layout @ 40°');
+    assert.equal(newBenchmarksPlaylistName('soill', 1, 30), 'New benchmarks · So iLL Summer 2024 @ 30°');
+    assert.equal(newBenchmarksPlaylistName('decoy', 2, 40), 'New benchmarks · Decoy Dungeon Trainer @ 40°');
   });
 });
 
 describe('planNewBenchmarkPlaylists', () => {
-  it('keys a playlist by board, layout and angle', () => {
-    assert.equal(newBenchmarksPlaylistKey('kilter', 1, 40), 'new-benchmarks:kilter:1:40');
+  it('keys a playlist by board, layout and angle, in the shape every Boardsesh-made list uses', () => {
+    assert.equal(newBenchmarksPlaylistKey('kilter', 1, 40), 'kilter:1:0:40:new-benchmarks');
+    assert.deepEqual(parseGeneratedRecommendationKey(newBenchmarksPlaylistKey('moonboard', 2, 25)), {
+      boardType: 'moonboard',
+      layoutId: 2,
+      sizeId: 0,
+      angle: 25,
+      kind: 'new-benchmarks',
+    });
   });
 
   it(`publishes a layout and angle with ${NEW_BENCHMARKS_MIN_MARKS} new marks and skips one with fewer`, () => {
@@ -57,9 +59,9 @@ describe('planNewBenchmarkPlaylists', () => {
     );
     assert.deepEqual(
       plan.writes.map((write) => [write.key, write.climbUuids.length]),
-      [['new-benchmarks:tension:11:40', 5]],
+      [['tension:11:0:40:new-benchmarks', 5]],
     );
-    assert.deepEqual(plan.belowMinimum, ['new-benchmarks:tension:11:25']);
+    assert.deepEqual(plan.belowMinimum, ['tension:11:0:25:new-benchmarks']);
   });
 
   it('holds the newest 100, newest first, with no time cutoff', () => {
@@ -81,7 +83,7 @@ describe('planNewBenchmarkPlaylists', () => {
     const current = marks(6);
     const existing: ExistingNewBenchmarksPlaylist = {
       id: 7n,
-      key: 'new-benchmarks:tension:11:40',
+      key: 'tension:11:0:40:new-benchmarks',
       name: 'New benchmarks · Tension Board 2 Spray @ 40°',
       isPublic: true,
       climbUuids: current.map((mark) => mark.climbUuid),
@@ -93,7 +95,7 @@ describe('planNewBenchmarkPlaylists', () => {
   it('keeps refreshing an existing playlist that dropped under the minimum', () => {
     const existing: ExistingNewBenchmarksPlaylist = {
       id: 7n,
-      key: 'new-benchmarks:tension:11:40',
+      key: 'tension:11:0:40:new-benchmarks',
       name: 'New benchmarks · Tension Board 2 Spray @ 40°',
       isPublic: true,
       climbUuids: marks(5).map((mark) => mark.climbUuid),
@@ -105,7 +107,7 @@ describe('planNewBenchmarkPlaylists', () => {
   it('republishes an unpublished playlist when marks come back', () => {
     const existing: ExistingNewBenchmarksPlaylist = {
       id: 7n,
-      key: 'new-benchmarks:tension:11:40',
+      key: 'tension:11:0:40:new-benchmarks',
       name: 'New benchmarks · Tension Board 2 Spray @ 40°',
       isPublic: false,
       climbUuids: marks(5).map((mark) => mark.climbUuid),
@@ -115,10 +117,10 @@ describe('planNewBenchmarkPlaylists', () => {
 
   it('unpublishes a public playlist with no new mark left', () => {
     const existing: ExistingNewBenchmarksPlaylist[] = [
-      { id: 7n, key: 'new-benchmarks:tension:11:40', name: 'x', isPublic: true, climbUuids: ['a'] },
-      { id: 8n, key: 'new-benchmarks:tension:11:25', name: 'y', isPublic: false, climbUuids: ['b'] },
+      { id: 7n, key: 'tension:11:0:40:new-benchmarks', name: 'x', isPublic: true, climbUuids: ['a'] },
+      { id: 8n, key: 'tension:11:0:25:new-benchmarks', name: 'y', isPublic: false, climbUuids: ['b'] },
     ];
     const plan = planNewBenchmarkPlaylists([], existing);
-    assert.deepEqual(plan.unpublish, [{ id: 7n, key: 'new-benchmarks:tension:11:40' }]);
+    assert.deepEqual(plan.unpublish, [{ id: 7n, key: 'tension:11:0:40:new-benchmarks' }]);
   });
 });

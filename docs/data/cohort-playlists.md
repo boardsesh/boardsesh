@@ -32,6 +32,8 @@ A climb goes in only when it:
 
 Every cohort playlist is owned by the `system-recommendations` user, whose display name is "Boardsesh", so a playlist's creator reads Boardsesh wherever creators are shown. `generated_recommendation` holds the key `board:layout:size:angle:variant` (for example `moonboard:2:1:40:crowd-favorites`). The job upserts by that key, and Discover matches its `board:layout:size:angle:` prefix, so the key shape must not change.
 
+The new-benchmarks lists (docs/data/new-benchmarks.md) use the same key shape, writer and owner, with size `0` because each one covers every size of its layout and is trimmed to the viewer's size when opened: `kilter:1:0:40:new-benchmarks`.
+
 The name is the variant, the layout, the size and the angle. The size is left out when the layout has one size (MoonBoard, Touchstone). Where two sizes of a layout share a name (Grasshopper 2020 has a Master and a Ninja with and without Tweeners), every size of that layout carries its description too: "Grasshopper 2020 Master 8 x 12", "Grasshopper 2020 GrandMaster 12 x 12 with Tweeners". Kilter and Tension keep their published names (Kilter Homewall also repeats size names, but its names already say which board).
 
 ## The threshold

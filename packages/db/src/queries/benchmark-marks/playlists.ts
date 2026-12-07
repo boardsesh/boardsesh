@@ -4,11 +4,14 @@
  * nightly job reads the marks and the existing playlists, then writes what
  * {@link planNewBenchmarkPlaylists} returns. See docs/data/new-benchmarks.md.
  */
-import { getBoardCapabilities, getBoardLayouts, toBoardName } from '@boardsesh/board-config';
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import { getBoardCapabilities } from '@boardsesh/board-config';
+import { generatedPlaylistBoardLabel } from '../playlists/generated-playlist-name';
+import {
+  buildGeneratedRecommendationKey,
+  GENERATED_KEY_EVERY_SIZE,
+  NEW_BENCHMARKS_KIND,
+} from '../playlists/generated-recommendation-key';
 
-/** `playlists.generated_recommendation` prefix of every new-benchmarks playlist. */
-export const NEW_BENCHMARKS_KEY_PREFIX = 'new-benchmarks:';
 /** The newest marks a playlist holds. No time cutoff, so a playlist never empties on its own. */
 export const NEW_BENCHMARKS_PLAYLIST_SIZE = 100;
 /** A playlist is first published once its layout and angle have this many new marks. */
@@ -55,23 +58,19 @@ export type NewBenchmarksPlaylistPlan = {
   unpublish: Array<{ id: bigint; key: string }>;
 };
 
-export function newBenchmarksPlaylistKey(boardType: string, layoutId: number, angle: number): string {
-  return `${NEW_BENCHMARKS_KEY_PREFIX}${boardType}:${layoutId}:${angle}`;
-}
-
 /**
- * The board and layout as one label, without saying the brand twice: Aurora
- * layout names mostly lead with it ("Kilter Board Original", "MoonBoard 2016"),
- * some do not ("Original Layout" on Tension, "Summer 2024" on So iLL).
+ * The list's `generated_recommendation` key, in the shape every Boardsesh-made
+ * list uses (`board:layout:size:angle:kind`) with the every-size marker:
+ * `kilter:1:0:40:new-benchmarks`.
  */
-export function boardLayoutLabel(boardType: string, layoutId: number): string {
-  const boardName = toBoardName(boardType);
-  const layoutName = boardName ? getBoardLayouts(boardName).find((layout) => layout.id === layoutId)?.name : undefined;
-  const boardLabel = boardTypeLabel(boardType);
-  if (!layoutName) return `${boardLabel} layout ${layoutId}`;
-  const lowerLayoutName = layoutName.toLowerCase();
-  const namesBoard = lowerLayoutName.includes(boardType) || lowerLayoutName.includes(boardLabel.toLowerCase());
-  return namesBoard ? layoutName : `${boardLabel} ${layoutName}`;
+export function newBenchmarksPlaylistKey(boardType: string, layoutId: number, angle: number): string {
+  return buildGeneratedRecommendationKey({
+    boardType,
+    layoutId,
+    sizeId: GENERATED_KEY_EVERY_SIZE,
+    angle,
+    kind: NEW_BENCHMARKS_KIND,
+  });
 }
 
 /**
@@ -82,7 +81,7 @@ export function boardLayoutLabel(boardType: string, layoutId: number): string {
  */
 export function newBenchmarksPlaylistName(boardType: string, layoutId: number, angle: number): string {
   const title = getBoardCapabilities(boardType).benchmarkTerm === 'verified' ? 'New Verified climbs' : 'New benchmarks';
-  return `${title} · ${boardLayoutLabel(boardType, layoutId)} @ ${angle}°`;
+  return `${title} · ${generatedPlaylistBoardLabel(boardType, layoutId)} @ ${angle}°`;
 }
 
 function sameClimbs(left: readonly string[], right: readonly string[]): boolean {

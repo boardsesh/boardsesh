@@ -20,7 +20,7 @@ const PREFIX = 'new-benchmark-playlists-';
 const BOARD = 'tension';
 const LAYOUT = 11;
 const ANGLE = 40;
-const KEY = `new-benchmarks:${BOARD}:${LAYOUT}:${ANGLE}`;
+const KEY = `${BOARD}:${LAYOUT}:0:${ANGLE}:new-benchmarks`;
 const silentLog: JobLogger = { info: () => {}, warn: () => {} };
 
 function climbUuid(name: string): string {
@@ -65,26 +65,28 @@ const signedOut = {
   controllerApiKey: null,
 } as unknown as ConnectionContext;
 
-/** Discover's generated shelf for a TB2 Spray at 40° of `sizeId`: the new-benchmarks card's climb count, if listed. */
-async function discoveredCount(sizeId: number, band: { minClimbs?: number } = {}): Promise<number | undefined> {
+type DiscoveredCard = {
+  uuid: string;
+  climbCount: number;
+  creatorName: string | null;
+  generatedKind: string | null;
+  generatedAngle: number | null;
+};
+
+/** Discover's Boardsesh-made lists on a TB2 Spray: the new-benchmarks card, if listed. */
+async function discoveredCard(input: Record<string, unknown>): Promise<DiscoveredCard | undefined> {
   const result = await playlistQueries.discoverPlaylists(
     null,
-    {
-      input: {
-        boardType: BOARD,
-        layoutId: LAYOUT,
-        sizeId,
-        angle: ANGLE,
-        generatedRecommendation: true,
-        pageSize: 50,
-        ...band,
-      },
-    },
+    { input: { boardType: BOARD, layoutId: LAYOUT, generatedRecommendation: true, pageSize: 50, ...input } },
     signedOut,
   );
   const published = await playlist();
-  const card = (result.playlists as { uuid: string; climbCount: number }[]).find((row) => row.uuid === published.uuid);
-  return card?.climbCount;
+  return (result.playlists as DiscoveredCard[]).find((row) => row.uuid === published.uuid);
+}
+
+/** The new-benchmarks card's climb count on a TB2 Spray at 40° of `sizeId`, if listed. */
+async function discoveredCount(sizeId: number, band: { minClimbs?: number } = {}): Promise<number | undefined> {
+  return (await discoveredCard({ sizeId, angle: ANGLE, ...band }))?.climbCount;
 }
 
 function nightly(now: Date) {
@@ -110,13 +112,13 @@ async function clearFixture(): Promise<void> {
   const generated = db
     .select({ id: dbSchema.playlists.id })
     .from(dbSchema.playlists)
-    .where(like(dbSchema.playlists.generatedRecommendation, 'new-benchmarks:%'));
+    .where(like(dbSchema.playlists.generatedRecommendation, '%:new-benchmarks'));
   await db
     .delete(dbSchema.playlistGradeSummaries)
     .where(sql`${dbSchema.playlistGradeSummaries.playlistId} IN ${generated}`);
   await db.delete(dbSchema.playlistClimbs).where(sql`${dbSchema.playlistClimbs.playlistId} IN ${generated}`);
   await db.delete(dbSchema.playlistOwnership).where(sql`${dbSchema.playlistOwnership.playlistId} IN ${generated}`);
-  await db.delete(dbSchema.playlists).where(like(dbSchema.playlists.generatedRecommendation, 'new-benchmarks:%'));
+  await db.delete(dbSchema.playlists).where(like(dbSchema.playlists.generatedRecommendation, '%:new-benchmarks'));
   await db.delete(dbSchema.boardBenchmarkMarks).where(like(dbSchema.boardBenchmarkMarks.climbUuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardClimbStats).where(like(dbSchema.boardClimbStats.climbUuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardClimbs).where(like(dbSchema.boardClimbs.uuid, `${PREFIX}%`));
@@ -171,6 +173,18 @@ describe('new-benchmarks playlists', () => {
         ),
       );
     expect(discovered.map((row) => row.key)).toContain(KEY);
+
+    // It reads as a Boardsesh-made list, like the cohort lists: made by
+    // Boardsesh, its kind and angle read off the key, and Discover filters on it.
+    expect(await discoveredCard({ generatedKind: 'new-benchmarks' })).toMatchObject({
+      creatorName: 'Boardsesh',
+      generatedKind: 'new-benchmarks',
+      generatedAngle: ANGLE,
+    });
+    expect(await discoveredCard({ generatedKind: 'crowd-favorites' })).toBeUndefined();
+    // "More from Boardsesh" leaves it out when it has its own shelf.
+    expect(await discoveredCard({ excludeGeneratedKinds: ['new-benchmarks'] })).toBeUndefined();
+    expect(await discoveredCard({ excludeGeneratedKinds: ['fresh'] })).toBeDefined();
     const otherAngle = await db
       .select({ key: dbSchema.playlists.generatedRecommendation })
       .from(dbSchema.playlists)
@@ -191,6 +205,9 @@ describe('new-benchmarks playlists', () => {
     expect(await discoveredCount(7)).toBe(2);
     // No climb fits size 99: the card is hidden instead of opening empty.
     expect(await discoveredCount(99)).toBeUndefined();
+    // Without an angle (Discover's New benchmarks shelf asks for every angle of
+    // the layout), the size still trims the count.
+    expect((await discoveredCard({ sizeId: 7, generatedKind: 'new-benchmarks' }))?.climbCount).toBe(2);
     // The size band reads the trimmed count too.
     expect(await discoveredCount(6, { minClimbs: 6 })).toBeUndefined();
     expect(await discoveredCount(6, { minClimbs: 5 })).toBe(5);

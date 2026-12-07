@@ -4,11 +4,29 @@
  * nightly recommendations job upserts on it, so one key is one playlist.
  * Null on every playlist a climber made.
  */
+/** The kinds a board cohort publishes (`jobs/cohort-playlists.ts`), one list per cohort each. */
+export const COHORT_RECOMMENDATION_KINDS = ['crowd-favorites', 'hidden-gems', 'fresh'] as const;
+export type CohortRecommendationKind = (typeof COHORT_RECOMMENDATION_KINDS)[number];
+
+/**
+ * The newest benchmarks of a layout at one angle (docs/data/new-benchmarks.md).
+ * Its list is for every size of the layout, so its key carries
+ * {@link GENERATED_KEY_EVERY_SIZE} in the size part: `kilter:1:0:40:new-benchmarks`.
+ */
+export const NEW_BENCHMARKS_KIND = 'new-benchmarks';
+
+/**
+ * The size part of a key whose list is not cut to one size. Size ids start at
+ * 1, so 0 never names a real size; the playlist is trimmed to the viewer's
+ * size when opened (`playlistBoardScopeConditions`).
+ */
+export const GENERATED_KEY_EVERY_SIZE = 0;
+
 /**
  * Every kind of list the recommendations job publishes, by the slug that ends
  * its key. `discoverPlaylists`' `generatedKind` filter accepts only these.
  */
-export const GENERATED_RECOMMENDATION_KINDS = ['crowd-favorites', 'hidden-gems', 'fresh'] as const;
+export const GENERATED_RECOMMENDATION_KINDS = [...COHORT_RECOMMENDATION_KINDS, NEW_BENCHMARKS_KIND] as const;
 export type GeneratedRecommendationKind = (typeof GENERATED_RECOMMENDATION_KINDS)[number];
 
 export function isGeneratedRecommendationKind(value: unknown): value is GeneratedRecommendationKind {
@@ -25,9 +43,10 @@ export const GENERATED_RECOMMENDATION_KIND_PART = 5;
 export type GeneratedRecommendationKey = {
   boardType: string;
   layoutId: number;
+  /** {@link GENERATED_KEY_EVERY_SIZE} on a list for every size of the layout. */
   sizeId: number;
   angle: number;
-  /** The variant slug: 'crowd-favorites', 'hidden-gems' or 'fresh' today. */
+  /** The kind's slug, one of {@link GENERATED_RECOMMENDATION_KINDS} today. */
   kind: string;
 };
 

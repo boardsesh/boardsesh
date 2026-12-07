@@ -18,18 +18,13 @@
  * board with too little data gets fewer variants or none.
  */
 import { getLayoutById, MOONBOARD_LAYOUTS, MOONBOARD_SETS, type MoonBoardLayoutKey } from '@boardsesh/board-config';
-import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
-import {
-  getLayout,
-  getProductSize,
-  getSetsForLayoutAndSize,
-  getSizesForLayoutId,
-} from '@boardsesh/board-constants/product-sizes';
+import { getProductSize, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
   buildGeneratedRecommendationKey,
-  type GeneratedRecommendationKind,
+  type CohortRecommendationKind,
 } from '../queries/playlists/generated-recommendation-key';
+import { generatedPlaylistBoardLabel } from '../queries/playlists/generated-playlist-name';
 import type { BoardTarget, RecommendationType } from '../queries/recommendations';
 
 /** Climbs a playlist holds at most. */
@@ -45,7 +40,7 @@ export const COHORT_MIN_QUALIFYING_CLIMBS = 25;
 
 export type CohortVariant = {
   type: RecommendationType;
-  slug: GeneratedRecommendationKind;
+  slug: CohortRecommendationKind;
   label: string;
   color: string;
   icon: string;
@@ -192,11 +187,6 @@ export function cohortKey(cohort: Cohort, variant: CohortVariant): string {
   });
 }
 
-function cohortLayoutName(cohort: Cohort): string {
-  if (cohort.boardType === 'moonboard') return getLayoutById(cohort.layoutId)?.[1].name ?? '';
-  return getLayout(cohort.boardType, cohort.layoutId)?.name ?? '';
-}
-
 /**
  * The size's name, or null when the layout comes in one size (MoonBoard,
  * Touchstone), where it only adds a word like "Standard". When two sizes of the
@@ -218,12 +208,8 @@ function cohortSizeName(cohort: Cohort): string | null {
 
 /** "Crowd Favorites · Kilter Board Homewall 10x12 @ 40°". */
 export function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
-  const layoutName = cohortLayoutName(cohort);
   // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
-  // Most already lead with the brand; prefix the board label when they don't.
-  const base = layoutName.toLowerCase().includes(cohort.boardType)
-    ? layoutName
-    : `${boardTypeLabel(cohort.boardType)} ${layoutName}`.trim();
+  const base = generatedPlaylistBoardLabel(cohort.boardType, cohort.layoutId);
   const sizeName = cohortSizeName(cohort);
   return `${variantLabel} · ${sizeName ? `${base} ${sizeName}` : base} @ ${cohort.angle}°`;
 }
