@@ -868,7 +868,7 @@ describe('refresh workflow shape', () => {
       'success',
       'success',
       '14',
-      're-dispatched 14 PRs whose last preview record is missing, unreadable, failed or stuck',
+      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` re-dispatched 14 PRs',
     ],
   ])('posts the right notice for plan=%s dispatch=%s', (planResult, dispatchResult, conservativeCount, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'refresh-notify-'));
@@ -894,6 +894,8 @@ describe('refresh workflow shape', () => {
         allowed_mentions: unknown;
       };
       expect(body.content).toContain(expected);
+      if (conservativeCount)
+        expect(body.content).toContain('Check the associated preview runs for GitHub API or publish errors.');
       expect(body.allowed_mentions).toEqual({ parse: [] });
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -971,35 +973,39 @@ describe('publisher reset marks the record it is about to invalidate', () => {
   it('runs before the delete with deployments:write and no checkout', () => {
     // Only the API-token mint (#7659) may run first; it touches no preview state.
     expect(reset.steps.slice(0, markIndex).map((step) => step.name)).toEqual(['Mint API token']);
-    expect(reset.steps[markIndex + 1].name).toBe('Reset preview branch before publish');
+    expect(reset.steps.slice(markIndex + 1).map((step) => step.name)).toEqual([
+      'Reject a stale reset',
+      'Reset preview branch before publish',
+    ]);
     expect(reset.permissions).toEqual({ contents: 'read', deployments: 'write', 'pull-requests': 'read' });
     expect(reset.steps.some((step) => step.uses?.startsWith('actions/checkout@'))).toBe(false);
   });
 
-  async function runMark(deployments: unknown[]) {
+  async function runMark(deployments: unknown[], currentHead = HEAD) {
     const repos = {
       listDeployments: vi.fn(async (_request: unknown) => ({ data: deployments })),
       createDeploymentStatus: vi.fn(async (_request: unknown) => ({})),
     };
-    const previous = process.env.PR_NUMBER;
-    process.env.PR_NUMBER = '7';
-    try {
-      // oxlint-disable-next-line no-implied-eval
-      const run = new Function('github', 'context', 'core', `return (async () => {\n${markScript}\n})();`) as (
-        github: unknown,
-        context: unknown,
-        core: unknown,
-      ) => Promise<void>;
-      await run({ rest: { repos } }, { repo: { owner: 'boardsesh', repo: 'boardsesh' } }, { info: vi.fn() });
-    } finally {
-      if (previous === undefined) delete process.env.PR_NUMBER;
-      else process.env.PR_NUMBER = previous;
-    }
-    return repos;
+    const pulls = { get: vi.fn(async () => ({ data: { state: 'open', head: { sha: currentHead } } })) };
+    const core = { info: vi.fn(), setFailed: vi.fn() };
+    // oxlint-disable-next-line no-implied-eval
+    const run = new Function('github', 'context', 'core', 'process', `return (async () => {\n${markScript}\n})();`) as (
+      github: unknown,
+      context: unknown,
+      core: unknown,
+      process: unknown,
+    ) => Promise<void>;
+    await run(
+      { rest: { repos, pulls } },
+      { repo: { owner: 'boardsesh', repo: 'boardsesh' }, serverUrl: 'https://github.com', runId: 99 },
+      core,
+      { env: { PR_NUMBER: '7', HEAD_SHA: HEAD, METADATA_OPERATION: reset.steps[markIndex].env?.METADATA_OPERATION } },
+    );
+    return { repos, core };
   }
 
   it('turns the latest success into an error the refresh planner re-dispatches', async () => {
-    const repos = await runMark([{ id: 123 }]);
+    const { repos } = await runMark([{ id: 123 }]);
     expect(repos.listDeployments).toHaveBeenCalledWith({
       owner: 'boardsesh',
       repo: 'boardsesh',
@@ -1013,6 +1019,7 @@ describe('publisher reset marks the record it is about to invalidate', () => {
       deployment_id: 123,
       state: 'error',
       description: 'Reset, republish pending',
+      log_url: 'https://github.com/boardsesh/boardsesh/actions/runs/99',
     });
     const { recorded, current } = heads();
     const marked = (hours: number) =>
@@ -1027,7 +1034,14 @@ describe('publisher reset marks the record it is about to invalidate', () => {
   });
 
   it('leaves a first publish alone', async () => {
-    const repos = await runMark([]);
+    const { repos } = await runMark([]);
+    expect(repos.createDeploymentStatus).not.toHaveBeenCalled();
+  });
+
+  it('leaves the latest preview alone when the reset queued for a superseded head', async () => {
+    const { repos, core } = await runMark([{ id: 123 }], sha('f'));
+    expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining('Preview publish is stale'));
+    expect(repos.listDeployments).not.toHaveBeenCalled();
     expect(repos.createDeploymentStatus).not.toHaveBeenCalled();
   });
 });

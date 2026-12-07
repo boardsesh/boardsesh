@@ -118,7 +118,7 @@ jobs:
             content=$(printf '⚠️ **PR preview refresh failed** on `%s` at `%s` (plan: %s, dispatch: %s). Open PR previews may not follow this base until the next push.\n<%s>' \
               "$BRANCH" "${COMMIT_SHA:0:7}" "$PLAN_RESULT" "$DISPATCH_RESULT" "$RUN_URL")
           else
-            content=$(printf '⚠️ **PR previews are not landing**: the refresh on `%s` at `%s` re-dispatched %s PRs whose last preview record is missing, unreadable, failed or stuck. Check the latest preview runs (reset credentials, the OTA server).\n<%s>' \
+            content=$(printf '⚠️ **PR preview records need attention**: the refresh on `%s` at `%s` re-dispatched %s PRs whose last preview record is missing, unreadable, failed or stuck. The plan log lists each PR and reason. Check the associated preview runs for GitHub API or publish errors.\n<%s>' \
               "$BRANCH" "${COMMIT_SHA:0:7}" "$CONSERVATIVE" "$RUN_URL")
           fi
           jq -n --arg content "$content" '{content: $content, allowed_mentions: {parse: []}}' \

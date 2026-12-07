@@ -3707,6 +3707,11 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   leave the old `success` describing a branch that no longer exists. `reset` therefore first sets
   that deployment to `error` ("Reset, republish pending"), which rule 1 re-dispatches; if it cannot,
   it stops before the delete.
+  The reset and publish jobs use the GitHub App for PR head checks and deployment writes. If GitHub
+  explicitly rejects one of those requests because the App's primary REST quota is exhausted,
+  the job retries that request once with its scoped `GITHUB_TOKEN`. Secondary limits and
+  ambiguous write failures surface to Actions. The deployment status links to its preview run.
+  The announcement job uses its scoped `GITHUB_TOKEN` to update the Actions bot's PR comment.
   Each PR gets one line in the run summary (`PR #123: unchanged runtime, skipped`). The `plan` job
   checks out the workflow's own commit (`github.workflow_sha`, sparse `scripts/`, no credentials),
   installs nothing, and holds only read scopes. The `dispatch` job holds `actions: write`, runs no
@@ -3721,7 +3726,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   A failed refresh on a push to main posts to the Discord deploy channel from a
   `notify` job. So does a
   green run that dispatched more than 10 PRs for a missing, unreadable, failed or stuck record
-  (`conservative` in the plan output), which means previews are not landing at all. The
+  (`conservative` in the plan output). The plan log names the PRs and their reasons. The
   webhook is a `Production` environment secret, so `notify` declares that environment and holds no
   token scope. The refresh lane's concurrency group sits on `plan`, not the workflow, so a `notify`
   parked at the environment gate cannot hold it.

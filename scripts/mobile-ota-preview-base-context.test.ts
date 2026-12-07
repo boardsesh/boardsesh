@@ -46,8 +46,10 @@ async function executeStep(
   github: unknown,
   env: Record<string, string>,
   eventName = 'pull_request',
+  getOctokit = vi.fn<(token: string) => unknown>(),
 ) {
-  const script = workflow.jobs[job].steps.find((step) => step.name === name)?.with?.script;
+  const step = workflow.jobs[job].steps.find((step) => step.name === name);
+  const script = step?.with?.script;
   if (!script) throw new Error(`Missing executable workflow step: ${name}`);
   const outputs = new Map<string, unknown>();
   const core = {
@@ -61,13 +63,21 @@ async function executeStep(
   };
   // Execute the workflow implementation so context reconciliation cannot drift from its tests.
   // oxlint-disable-next-line no-implied-eval
-  const run = new Function('github', 'context', 'core', 'process', `return (async () => {\n${script}\n})();`) as (
-    github: unknown,
-    context: unknown,
-    core: unknown,
-    process: unknown,
-  ) => Promise<void>;
-  await run(github, { repo: { owner: 'boardsesh', repo: 'boardsesh' }, eventName }, core, { env });
+  const run = new Function(
+    'github',
+    'context',
+    'core',
+    'process',
+    'getOctokit',
+    `return (async () => {\n${script}\n})();`,
+  ) as (github: unknown, context: unknown, core: unknown, process: unknown, getOctokit: unknown) => Promise<void>;
+  await run(
+    github,
+    { repo: { owner: 'boardsesh', repo: 'boardsesh' }, serverUrl: 'https://github.com', runId: 4567, eventName },
+    core,
+    { env: { METADATA_OPERATION: step?.env?.METADATA_OPERATION, ...env } },
+    getOctokit,
+  );
   return outputs;
 }
 
@@ -361,7 +371,7 @@ describe('preview base-context reconciliation', () => {
     );
     expect(repos.createDeployment).toHaveBeenCalledWith(
       expect.objectContaining({
-        payload: { otaPreviewBases: releaseContext() },
+        payload: { otaPreviewRunId: 4567, otaPreviewBases: releaseContext() },
       }),
     );
   });
@@ -403,11 +413,114 @@ describe('preview base-context reconciliation', () => {
       expect.objectContaining({
         ref: headSha,
         task,
-        payload: { otaPreviewBases: baseContext() },
+        payload: { otaPreviewRunId: 4567, otaPreviewBases: baseContext() },
       }),
     );
     expect(workflow.jobs.gate.permissions?.deployments).toBe('read');
     expect(workflow.jobs.gate.outputs?.needs_reset).toBe('${{ steps.pin.outputs.needs_reset }}');
     expect(workflow.jobs.publish.needs).toContain('reset');
+  });
+});
+
+describe('preview metadata when the GitHub App runs out of quota', () => {
+  const exhausted = (status = 403) =>
+    Object.assign(new Error('API rate limit exceeded for installation ID 123.'), {
+      status,
+      response: { headers: { 'x-ratelimit-remaining': '0' } },
+    });
+  const finalize = 'Finalize authoritative deployment state';
+  const published = { DEPLOYMENT_ID: '456', PUBLISHED: 'true', CANDIDATE_OUTCOME: 'success' };
+
+  it.each([403, 429])('records a completed publication when the App returns HTTP %i', async (status) => {
+    const appWrite = vi.fn().mockRejectedValue(exhausted(status));
+    const jobWrite = vi.fn().mockResolvedValue({});
+    const getOctokit = vi.fn().mockReturnValue({ rest: { repos: { createDeploymentStatus: jobWrite } } });
+    await executeStep(
+      'publish',
+      finalize,
+      { rest: { repos: { createDeploymentStatus: appWrite } } },
+      { ...published, FALLBACK_TOKEN: 'job-token' },
+      'workflow_dispatch',
+      getOctokit,
+    );
+    expect(getOctokit).toHaveBeenCalledExactlyOnceWith('job-token');
+    expect(jobWrite).toHaveBeenCalledExactlyOnceWith({
+      owner: 'boardsesh',
+      repo: 'boardsesh',
+      deployment_id: 456,
+      state: 'success',
+      description: 'OTA runtime variants ready',
+      log_url: 'https://github.com/boardsesh/boardsesh/actions/runs/4567',
+    });
+  });
+
+  it('records the build using the job token when the App could not create the deployment', async () => {
+    const appCreate = vi.fn().mockRejectedValue(exhausted());
+    const appWrite = vi.fn();
+    const jobCreate = vi.fn().mockResolvedValue({ data: { id: 456 } });
+    const jobWrite = vi.fn().mockResolvedValue({});
+    const getOctokit = vi.fn().mockReturnValue({
+      rest: { repos: { createDeployment: jobCreate, createDeploymentStatus: jobWrite } },
+    });
+    const outputs = await executeStep(
+      'publish',
+      'Start deployment (preview building)',
+      { rest: { repos: { createDeployment: appCreate, createDeploymentStatus: appWrite } } },
+      { PR_NUMBER: '7', BRANCH: branch, HEAD_SHA: headSha, FALLBACK_TOKEN: 'job-token' },
+      'workflow_dispatch',
+      getOctokit,
+    );
+    expect(jobCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ref: headSha, task }));
+    expect(jobWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ deployment_id: 456, state: 'in_progress' }),
+    );
+    expect(appWrite).not.toHaveBeenCalled();
+    expect(outputs.get('deployment_id')).toBe('456');
+  });
+
+  it('still rejects a superseded PR head when the freshness check needs the job token', async () => {
+    const appRead = vi.fn().mockRejectedValue(exhausted());
+    const jobRead = vi.fn().mockResolvedValue({ data: { state: 'open', head: { sha: 'd'.repeat(40) } } });
+    const getOctokit = vi.fn().mockReturnValue({ rest: { pulls: { get: jobRead } } });
+    await expect(
+      executeStep(
+        'publish',
+        'Reject a stale prepared publish',
+        { rest: { pulls: { get: appRead } } },
+        { PR_NUMBER: '7', HEAD_SHA: headSha, FALLBACK_TOKEN: 'job-token' },
+        'workflow_dispatch',
+        getOctokit,
+      ),
+    ).rejects.toThrow('Preview publish is stale');
+    expect(jobRead).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ pull_number: 7 }));
+  });
+
+  it.each([
+    ['no App token', exhausted(), ''],
+    ['a permissions error', Object.assign(new Error('Resource not accessible'), { status: 403 }), 'job-token'],
+    [
+      'a secondary rate limit',
+      Object.assign(new Error('You have exceeded a secondary rate limit.'), {
+        status: 429,
+        response: { headers: { 'x-ratelimit-remaining': '0', 'retry-after': '60' } },
+      }),
+      'job-token',
+    ],
+    ['an ambiguous write', Object.assign(new Error('Bad gateway'), { status: 502 }), 'job-token'],
+  ])('does not replay a deployment status write after %s', async (_label, error, fallbackToken) => {
+    const appWrite = vi.fn().mockRejectedValue(error);
+    const getOctokit = vi.fn();
+    await expect(
+      executeStep(
+        'publish',
+        finalize,
+        { rest: { repos: { createDeploymentStatus: appWrite } } },
+        { ...published, FALLBACK_TOKEN: fallbackToken },
+        'workflow_dispatch',
+        getOctokit,
+      ),
+    ).rejects.toBe(error);
+    expect(appWrite).toHaveBeenCalledTimes(1);
+    expect(getOctokit).not.toHaveBeenCalled();
   });
 });

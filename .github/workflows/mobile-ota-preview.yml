@@ -689,48 +689,129 @@ jobs:
       # would tell the base-push refresh the preview is intact. Mark it first; a
       # failure here stops before the delete, so record and branch never disagree.
       - name: Mark the previous preview record stale
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: mark-reset
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
-        with:
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+        with: &preview_metadata
           github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
-            const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
-            const { data: deployments } = await github.rest.repos.listDeployments({
-              ...context.repo, environment: 'pr-preview', task, per_page: 1,
-            });
-            if (!Array.isArray(deployments)) throw new Error('Preview deployment history is unreadable.');
-            const latest = deployments[0];
-            if (!latest) return core.info('No previous preview record to mark.');
-            await github.rest.repos.createDeploymentStatus({ ...context.repo,
-              deployment_id: latest.id, state: 'error', description: 'Reset, republish pending',
-            });
+            // The App and the job token have separate primary REST quotas. Switch
+            // only after GitHub explicitly rejected a request against the App's
+            // quota, so a mutation with an ambiguous outcome is never replayed.
+            let client = github;
+            const request = async (call) => {
+              try {
+                return await call(client);
+              } catch (error) {
+                if (client !== github || !process.env.FALLBACK_TOKEN ||
+                    ![403, 429].includes(error.status) ||
+                    error.response?.headers?.['x-ratelimit-remaining'] !== '0' ||
+                    error.response?.headers?.['retry-after'] !== undefined ||
+                    !/^API rate limit exceeded\b/i.test(error.message)) throw error;
+                core.warning('Preview GitHub App REST quota exhausted; using the job-scoped GITHUB_TOKEN.');
+                client = getOctokit(process.env.FALLBACK_TOKEN);
+                return call(client);
+              }
+            };
+
+            const operation = process.env.METADATA_OPERATION;
+            const logUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            if (operation === 'verify-head' || operation === 'mark-reset') {
+              const { data: pr } = await request((api) => api.rest.pulls.get({
+                ...context.repo, pull_number: Number(process.env.PR_NUMBER),
+              }));
+              if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
+                core.setFailed('Preview publish is stale: the PR closed or its head commit changed.');
+                return;
+              }
+              if (operation === 'verify-head') return;
+            }
+
+            if (operation === 'mark-reset') {
+              const task = `ota-preview-pr-${process.env.PR_NUMBER}`;
+              const { data: deployments } = await request((api) => api.rest.repos.listDeployments({
+                ...context.repo, environment: 'pr-preview', task, per_page: 1,
+              }));
+              if (!Array.isArray(deployments)) throw new Error('Preview deployment history is unreadable.');
+              const latest = deployments[0];
+              if (!latest) return core.info('No previous preview record to mark.');
+              await request((api) => api.rest.repos.createDeploymentStatus({ ...context.repo,
+                deployment_id: latest.id, state: 'error', description: 'Reset, republish pending', log_url: logUrl,
+              }));
+              return;
+            }
+
+            if (operation === 'finalize') {
+              const failed = process.env.FAILED === 'true' || process.env.CANDIDATE_OUTCOME !== 'success';
+              const state = failed ? 'failure' : process.env.PUBLISHED === 'true' ? 'success' : 'inactive';
+              await request((api) => api.rest.repos.createDeploymentStatus({ ...context.repo,
+                deployment_id: Number(process.env.DEPLOYMENT_ID), state, log_url: logUrl,
+                description: failed ? 'OTA preview failed' : state === 'success' ? 'OTA runtime variants ready' : 'No compatible preview candidate',
+              }));
+              return;
+            }
+
+            if (operation !== 'start') throw new Error(`Unknown preview metadata operation: ${operation}`);
+            const dep = await request((api) => api.rest.repos.createDeployment({
+              ...context.repo,
+              ref: process.env.HEAD_SHA,
+              environment: 'pr-preview',
+              task: `ota-preview-pr-${process.env.PR_NUMBER}`,
+              payload: {
+                otaPreviewRunId: context.runId,
+                otaPreviewBases: {
+                  version: process.env.RELEASE_TAG ? 3 : 2,
+                  mainSha: process.env.MAIN_SHA,
+                  sourceBaseRef: process.env.SOURCE_BASE_REF,
+                  sourceBaseSha: process.env.SOURCE_BASE_SHA,
+                  ...(process.env.RELEASE_TAG ? {
+                    releaseTag: process.env.RELEASE_TAG,
+                    releaseSha: process.env.RELEASE_SHA,
+                    releaseRuntime: process.env.RELEASE_RUNTIME,
+                  } : {}),
+                },
+              },
+              auto_merge: false,
+              required_contexts: [],
+              transient_environment: true,
+              production_environment: false,
+              description: `OTA preview ${process.env.BRANCH}`,
+            }));
+            if (!dep.data || !dep.data.id) {
+              core.setFailed('GitHub did not return the authoritative preview deployment id.');
+              return;
+            }
+            core.setOutput('deployment_id', String(dep.data.id));
+            await request((api) => api.rest.repos.createDeploymentStatus({
+              ...context.repo, deployment_id: dep.data.id, state: 'in_progress', log_url: logUrl,
+              description: `Publishing ${process.env.BRANCH}…`,
+            }));
+
+      - name: Reject a stale reset
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
+          PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+        with: *preview_metadata
 
       - name: Reset preview branch before publish
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           BRANCH: ${{ needs.gate.outputs.branch }}
-          PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
-          HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
           EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
           OTA_ADMIN_EMAIL: ${{ vars.OTA_ADMIN_EMAIL }}
           OTA_ADMIN_PASSWORD: ${{ secrets.OTA_ADMIN_PASSWORD }}
           OTA_APP_ID: '007e6fd7-f200-448c-9449-8d48ba5d51fc'
         with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
           script: |
             const branch = process.env.BRANCH;
             if (!/^pr-[1-9][0-9]*$/.test(branch || '')) {
               core.setFailed(`Refusing to reset non-preview branch '${branch || ''}'.`);
-              return;
-            }
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Preview request is stale: the PR closed or its head commit changed after the gate.');
               return;
             }
             const configuredUrl = process.env.EXPO_UPDATES_URL;
@@ -839,21 +920,13 @@ jobs:
       # gate's pinned SHA before any deployment or PR-code execution so a queued
       # stale request cannot republish an older commit.
       - name: Reject a stale queued publish
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
-        with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
-          script: |
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (pr.state !== 'open' || pr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Queued preview publish is stale: the PR closed or its head commit changed.');
-            }
+        with: *preview_metadata
 
       - name: Assert preview branch name
         run: |
@@ -865,8 +938,10 @@ jobs:
 
       - name: Start deployment (preview building)
         id: deploy
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: start
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           BRANCH: ${{ needs.gate.outputs.branch }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           # The commit the gate pinned — the SAME one the checkout below uses. No fresh
@@ -878,45 +953,7 @@ jobs:
           RELEASE_RUNTIME: ${{ needs.gate.outputs.release_runtime }}
           SOURCE_BASE_REF: ${{ needs.gate.outputs.source_base_ref }}
           SOURCE_BASE_SHA: ${{ needs.gate.outputs.source_base_sha }}
-        with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
-          script: |
-            const headSha = process.env.HEAD_SHA;
-            const dep = await github.rest.repos.createDeployment({
-              owner: context.repo.owner, repo: context.repo.repo,
-              ref: headSha,
-              environment: 'pr-preview',
-              task: `ota-preview-pr-${process.env.PR_NUMBER}`,
-              payload: {
-                otaPreviewRunId: context.runId,
-                otaPreviewBases: {
-                  version: process.env.RELEASE_TAG ? 3 : 2,
-                  mainSha: process.env.MAIN_SHA,
-                  sourceBaseRef: process.env.SOURCE_BASE_REF,
-                  sourceBaseSha: process.env.SOURCE_BASE_SHA,
-                  ...(process.env.RELEASE_TAG ? {
-                    releaseTag: process.env.RELEASE_TAG,
-                    releaseSha: process.env.RELEASE_SHA,
-                    releaseRuntime: process.env.RELEASE_RUNTIME,
-                  } : {}),
-                },
-              },
-              auto_merge: false,
-              required_contexts: [],
-              transient_environment: true,
-              production_environment: false,
-              description: `OTA preview ${process.env.BRANCH}`,
-            });
-            if (!dep.data || !dep.data.id) {
-              core.setFailed('GitHub did not return the authoritative preview deployment id.');
-              return;
-            }
-            core.setOutput('deployment_id', String(dep.data.id));
-            await github.rest.repos.createDeploymentStatus({
-              owner: context.repo.owner, repo: context.repo.repo,
-              deployment_id: dep.data.id, state: 'in_progress',
-              description: `Publishing ${process.env.BRANCH}…`,
-            });
+        with: *preview_metadata
 
       - name: Check out trusted preview tooling
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -966,19 +1003,13 @@ jobs:
             "$GITHUB_WORKSPACE/source" "$RUNNER_TEMP/preview-candidates" "$RUNNER_TEMP/preview-artifacts"
 
       - name: Reject a stale prepared publish
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: verify-head
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
-        with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
-          script: |
-            const { data: currentPr } = await github.rest.pulls.get({
-              ...context.repo, pull_number: Number(process.env.PR_NUMBER),
-            });
-            if (currentPr.state !== 'open' || currentPr.head.sha !== process.env.HEAD_SHA) {
-              core.setFailed('Prepared preview is stale: the PR closed or its head changed while candidates built.');
-            }
+        with: *preview_metadata
 
       # Only automatic, same-repository PR runs share a store, and only with
       # earlier successful runs of this same PR. Fork/manual/sandbox runs stay
@@ -1080,26 +1111,20 @@ jobs:
 
       - name: Finalize authoritative deployment state
         if: always() && steps.deploy.outputs.deployment_id != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          METADATA_OPERATION: finalize
+          FALLBACK_TOKEN: ${{ steps.api_token.outputs.token != '' && github.token || '' }}
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
           PUBLISHED: ${{ steps.candidates.outputs.published }}
           FAILED: ${{ steps.candidates.outputs.failed }}
           CANDIDATE_OUTCOME: ${{ steps.candidates.outcome }}
-        with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
-          script: |
-            const failed = process.env.FAILED === 'true' || process.env.CANDIDATE_OUTCOME !== 'success';
-            const state = failed ? 'failure' : process.env.PUBLISHED === 'true' ? 'success' : 'inactive';
-            await github.rest.repos.createDeploymentStatus({ ...context.repo,
-              deployment_id: Number(process.env.DEPLOYMENT_ID), state,
-              description: failed ? 'OTA preview failed' : state === 'success' ? 'OTA runtime variants ready' : 'No compatible preview candidate',
-            });
+        with: *preview_metadata
 
       # Source bundles contain committed files only, without generated .env,
       # exports or source maps. SENTRY_AUTH_TOKEN never reaches PR execution.
 
-  # ── Sticky comment + deployment status. Needs only the default GITHUB_TOKEN (no OTA
+  # ── Sticky PR comment. Needs only the default GITHUB_TOKEN (no OTA
   # secrets); runs even when nothing shipped (native-only) or the publish failed, so
   # testers always learn what happened.
   announce:
@@ -1111,36 +1136,24 @@ jobs:
       group: mobile-ota-preview-mutation-${{ needs.gate.outputs.pr_number }}
       cancel-in-progress: false
     # Trusted job (no OTA secrets, no PR-author code): keeps the write set to post the
-    # sticky comment (pull-requests / issues) and the deployment status.
+    # sticky comment as the Actions bot that owns it.
     permissions:
       contents: read
       pull-requests: write
       issues: write
-      deployments: write
     steps:
-      # Budget: GITHUB_TOKEN allows 1,000 REST calls/hour for the whole repo, shared by
-      # every workflow. An app installation token has its own, larger budget (#7659).
-      # Falls back to GITHUB_TOKEN if the app is not configured.
-      - name: Mint API token
-        id: api_token
-        continue-on-error: true
-        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
-        with:
-          app-id: ${{ vars.OTA_PUSH_APP_ID }}
-          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
       - name: Announce preview on the PR
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           BRANCH: ${{ needs.publish.outputs.branch }}
           PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
           HEAD_SHA: ${{ needs.publish.outputs.head_sha }}
-          DEPLOYMENT_ID: ${{ needs.publish.outputs.deployment_id }}
           PUBLISHED: ${{ needs.publish.outputs.published }}
           SUMMARY: ${{ needs.publish.outputs.summary }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           NEEDS_RESET: ${{ needs.gate.outputs.needs_reset }}
         with:
-          github-token: ${{ steps.api_token.outputs.token || github.token }}
+          github-token: ${{ github.token }}
           script: |
             const branch = process.env.BRANCH;
             const prNumber = Number(process.env.PR_NUMBER);
