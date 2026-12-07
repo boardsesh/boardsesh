@@ -14,7 +14,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 注册你的应用 [#registration]
 
-在 /developers/apps 登录并验证邮箱，获取开发者访问权限。应用只能在开发者管理台注册和编辑，没有注册 API，动态客户端注册也已关闭。命令行工具、手机或桌面应用应注册公开原生应用；浏览器客户端应注册公开网页应用；由服务器交换授权码时应注册机密应用。密钥仅保存在该服务器。
+在 https://www.boardsesh.com/developers/apps 登录并验证邮箱，获取开发者访问权限：管理台会发送一个链接，打开的页面会要求你在登录状态下点击确认开发者邮箱。应用只能在开发者管理台注册和编辑，没有注册 API，动态客户端注册也已关闭。表单需要填写应用名称、发布者（开发应用的个人或公司）、以 https:// 开头的隐私政策 URL，以及可选的主页。表单还会问两个相互独立的问题。登录后返回哪里：网站，或手机、桌面或命令行应用（原生）。在哪里将授权码交换为令牌：我的服务器上（机密应用，会获得一个你保存在该服务器上的客户端密钥），或设备或浏览器中（公开应用）。
 
 注册精确的重定向 URI。原生应用可使用 http://127.0.0.1:8765/oauth/boardsesh 或 http://[::1]:8765/oauth/boardsesh，匹配时忽略回环端口。允许 https URL 和带点号、不带主机名的私有协议（只写一个斜杠，例如 com.example.app:/oauth/boardsesh）。拒绝 localhost、通配符、片段、Boardsesh 域名和 Boardsesh 协议。每个账号可注册 {new Intl.NumberFormat('zh-CN').format(APPS_PER_DEVELOPER)} 个应用，每个应用最多 {new Intl.NumberFormat('zh-CN').format(REDIRECT_URIS_PER_APP)} 个重定向 URI。默认连接上限为 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，任意 24 小时内新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。提高上限请联系 support@boardsesh.com。
 

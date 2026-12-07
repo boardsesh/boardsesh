@@ -21,17 +21,19 @@ Einen Webhook richtest du in der Entwickler-Konsole unter https://www.boardsesh.
 - Die URL ist öffentliches HTTPS auf Port 443, höchstens 2.048 Zeichen, ohne Benutzername, Passwort oder Fragment.
 - Der Host muss beim Speichern auf öffentliche Adressen auflösen. Private, Loopback- und Link-Local-Adressen werden abgelehnt. Löst der Host nicht auf, schlägt das Speichern mit genau einer Meldung fehl: "This webhook host does not resolve to a public HTTPS address right now".
 - Weiterleitungen werden nie verfolgt. Eine 3xx-Antwort zählt als fehlgeschlagene Zustellung.
-- Beim ersten Speichern wird das Signing-Secret einmal angezeigt. Hinterlege es in deinem Empfänger. Später erneuerst du es in der Konsole. Nach einer Erneuerung tragen {WEBHOOK_SECRET_OVERLAP_HOURS} Stunden lang normalerweise alle Anfragen zwei v1-Signaturen, eine pro Secret, und du kannst erst wieder erneuern, wenn dieses Fenster endet.
+- Beim ersten Speichern wird das Signing-Secret einmal angezeigt. Hinterlege es in deinem Empfänger. Später erneuerst du es in der Konsole mit Signatur-Secret wechseln. Nach einer Erneuerung tragen {WEBHOOK_SECRET_OVERLAP_HOURS} Stunden lang normalerweise alle Anfragen zwei v1-Signaturen, eine pro Secret, und du kannst erst wieder erneuern, wenn dieses Fenster endet.
 
 ## Schalte ihn mit einer Verifizierungszustellung ein [#verify]
 
 Eine gespeicherte URL erhält nichts, bis sie die Verifizierung besteht. Es gibt keine Challenge, die du zurückgeben müsstest.
 
-1. Drücke in der Konsole auf Verifizierungszustellung senden.
+1. Speichere den Webhook in der Konsole (Webhook speichern, mit gesetztem Häkchen bei Zustellungen aktivieren) und drücke dann auf Verifizierung zustellen.
 2. Boardsesh sendet ein signiertes webhook.verification-Ereignis. Sein user ist usr_test.
 3. Antworte innerhalb von {WEBHOOK_DEADLINE_SECONDS} Sekunden mit einem beliebigen 2xx. Die Zustellungen beginnen sofort.
 
-Jede andere Antwort lässt den Webhook ausgeschaltet. Behebe den Empfänger und sende erneut. Testzustellung senden schickt ein signiertes webhook.test-Ereignis an einen eingeschalteten Webhook. Beantworte jeden Ereignistyp, den du nicht kennst, mit einem 2xx und tu nichts.
+Jede andere Antwort lässt den Webhook ausgeschaltet. Behebe den Empfänger und sende erneut. Die Liste Letzte Zustellungen in der Konsole zeigt die letzten 20 Zustellungen mit Status, Versuchen und HTTP-Code; mit Zustellungen aktualisieren aktualisierst du sie. Test zustellen schickt ein signiertes webhook.test-Ereignis an einen eingeschalteten Webhook. Beantworte jeden Ereignistyp, den du nicht kennst, mit einem 2xx und tu nichts.
+
+Es gibt keine Sandbox. Boardsesh sendet nur an eine öffentliche HTTPS-Adresse auf Port 443, nie an localhost. Um einen Empfänger auf deinem eigenen Rechner auszuprobieren, setze einen Tunnel davor, der dir eine öffentliche HTTPS-URL gibt, und nutze dann Verifizierung zustellen und Test zustellen in der Konsole. Nur damit löst du ein Ereignis auf Abruf aus, ohne dass eine echte Kletterer*in beteiligt ist.
 
 Verifizierungs- und Testzustellungen bekommen einen Versuch und werden nie wiederholt. Sie zählen nie dazu, deinen Webhook abzuschalten. Eine App kann {WEBHOOK_TESTS_PER_APP_PER_HOUR} pro Stunde senden, alle Apps eines Entwicklers zusammen {WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR} pro Stunde.
 
@@ -64,7 +66,7 @@ Der Body enthält id, type, occurredAt und user. workout.completed trägt zusät
 
 ## Prüfe die Signatur [#signature]
 
-Die Signatur ist ein hexadezimaler HMAC-SHA256 über den Text `<t>.<raw body>`, mit deinem Webhook-Secret als Schlüssel. Signiere die rohen Bytes, die du empfangen hast, nicht eine neu serialisierte Kopie. Vergleiche in konstanter Zeit. Lehne einen Zeitstempel ab, der älter als fünf Minuten ist. Akzeptiere die Anfrage, wenn irgendein v1-Eintrag passt, damit eine Erneuerung nie Zustellungen verliert.
+Die Signatur ist ein hexadezimaler HMAC-SHA256 über den Text `<t>.<raw body>`. Der Schlüssel ist dein Webhook-Secret genau so, wie die Konsole es zeigt, als einfacher String verwendet: nicht Base64-dekodieren. Signiere die rohen Bytes, die du empfangen hast, nicht eine neu serialisierte Kopie. Vergleiche in konstanter Zeit. Lehne einen Zeitstempel ab, der älter als fünf Minuten ist. Akzeptiere die Anfrage, wenn irgendein v1-Eintrag passt, damit eine Erneuerung nie Zustellungen verliert.
 
 <CodeSample id="webhookVerify" title={"Ein Empfänger, der die Signatur prüft"} />
 
@@ -80,9 +82,10 @@ Ein Ereignis kann doppelt ankommen, etwa wenn deine Antwort auf dem Rückweg ver
 
 - `2xx`: Zugestellt.
 - `410 Gone`: Der Endpunkt ist abgeschaltet. Es wird nichts mehr gesendet, bis du ihn in der Konsole wieder einschaltest.
-- `408`, `429`, jedes `5xx`, ein Timeout oder ein Verbindungsfehler: Wird mit exponentiell wachsender Wartezeit wiederholt. Die erste Wiederholung kommt nach etwa 2 Minuten, danach verdoppelt sich die Wartezeit, mit Jitter. Neun Wiederholungen decken etwa 17 bis 26 Stunden ab.
-- `429` oder `503` mit Retry-After: Der nächste Versuch wartet mindestens so lange, bis zu einer Stunde, und jede andere Zustellung an deine URL wartet ebenfalls.
+- `408`, `429`, jedes `5xx`, ein Timeout oder ein Verbindungsfehler: Wird mit exponentiell wachsender Wartezeit wiederholt. Die erste Wiederholung kommt nach 2 bis 4 Minuten, danach verdoppelt sich die Wartezeit, mit Jitter. Neun Wiederholungen decken etwa 17 bis 26 Stunden ab.
+- `429` oder `503` mit Retry-After: Der nächste Versuch wartet mindestens so lange, bis zu einer Stunde. Sobald das Takten durchgesetzt wird (siehe Faire Zustellgrenzen), wartet auch jede andere Zustellung an deine URL.
 - Jedes andere `4xx` oder `3xx`: Boardsesh gibt diese Zustellung sofort auf.
+- Eine URL, deren Host jetzt auf eine private Adresse auflöst: Boardsesh sendet nichts, lässt diese Zustellung sofort fehlschlagen und wiederholt sie nicht.
 
 Eine Zustellung bekommt höchstens {WEBHOOK_MAX_ATTEMPTS} Versuche. Ein logbook.changed- oder workout.completed-Ereignis wird {WEBHOOK_EVENT_MAX_AGE_HOURS} Stunden nach seinem Eintreten verworfen, egal ob es wartet oder wiederholt wird. connection.revoked wird nie wegen Alters verworfen. Alles, worauf ein Ereignis zeigte, bleibt über die API lesbar, dein nächster Sync oder GET /v1/workouts holt es also ab.
 
@@ -94,7 +97,7 @@ Boardsesh schaltet einen Webhook ab und schickt dir eine E-Mail, wenn eine Fehle
 
 Test- und Verifizierungszustellungen, wegen Alters verworfene Zustellungen und Boardseshs eigene Signierfehler zählen nie. Kann Boardsesh dein Signing-Secret nicht öffnen, sendet es nichts unsigniert. Es wiederholt nach dem obigen Zeitplan und markiert die Zustellung dann als fehlgeschlagen mit signing_unavailable.
 
-Ein 410 schaltet den Webhook sofort ab. Beim Wiedereinschalten wird eine neue Verifizierung verlangt, und ihr 2xx startet eine saubere Serie.
+Ein 410 auf eine echte Zustellung schaltet den Webhook sofort ab. Ein 410 auf eine Test- oder Verifizierungszustellung tut das nicht. Beim Wiedereinschalten wird eine neue Verifizierung verlangt, und ihr 2xx startet eine saubere Serie.
 
 ## Ändere die URL [#change]
 
@@ -102,12 +105,12 @@ Du verifizierst erneut, wenn du die URL änderst und wenn du den Webhook wieder 
 
 ## Faire Zustellgrenzen [#fair]
 
-Ein langsamer Endpunkt soll andere Entwickler*innen nicht aufhalten, deshalb werden Zustellungen getaktet. Diese Grenzen werden zuerst gemessen, ohne etwas zu verzögern, und dann durchgesetzt. Das [API-Änderungsprotokoll](/de/developers/changelog) sagt vorher, wann die Durchsetzung beginnt. Keiner der beiden Schritte ändert den Wiederholungsplan.
+Ein langsamer Endpunkt soll andere Entwickler*innen nicht aufhalten, deshalb werden Zustellungen getaktet. Zwei Grenzen werden schon durchgesetzt: Die Zustellungen einer App gehen nacheinander raus, und eine App hat höchstens {WEBHOOK_OPEN_DELIVERIES_PER_APP} Zustellungen unterwegs oder in Wiederholung. Der Rest (die Grenze von zwei gleichzeitigen Zustellungen über die Apps eines Entwicklers, das Zeitbudget und die Pause) wird nur gemessen, ohne etwas zu verzögern. Das [API-Änderungsprotokoll](/de/developers/changelog) sagt vorher, wann die Durchsetzung beginnt. Keiner der beiden Schritte ändert den Wiederholungsplan.
 
-- Zustellungen an deine App gehen nacheinander raus. Die Apps eines Entwicklers senden höchstens zwei gleichzeitig.
+- Zustellungen an deine App gehen nacheinander raus. Sobald es durchgesetzt wird, senden die Apps eines Entwicklers höchstens zwei gleichzeitig.
 - Jede App hat ein Budget von 60 Sekunden Wartezeit auf deine Antworten, aufgefüllt mit 30 Sekunden pro Minute. Ein Endpunkt, der in 200 ms antwortet, kommt nie in die Nähe.
-- Ein Timeout, ein 408, 429 oder 5xx oder ein 2xx, das langsamer als {WEBHOOK_SLOW_SECONDS} Sekunden ist, gibt einen Strike. Ein schnelles 2xx nimmt einen weg, und alle 10 Minuten ohne neuen Strike wird einer erlassen. Bei fünf Strikes pausieren deine Zustellungen 1 Minute, dann sendet Boardsesh eine. Schlägt sie fehl, dauert die nächste Pause 2 Minuten, dann 4, jeweils verdoppelt bis zu einer Stunde. Eine zurückgehaltene Zustellung behält ihre Versuche.
-- Eine App hat höchstens {WEBHOOK_OPEN_DELIVERIES_PER_APP} Zustellungen unterwegs oder in Wiederholung. Neuere Ereignisse warten bei Boardsesh und gehen raus, sobald dein Endpunkt aufholt.
+- Ein Timeout, ein Verbindungsfehler, ein 408, 429 oder 5xx oder ein 2xx, das langsamer als {WEBHOOK_SLOW_SECONDS} Sekunden ist, gibt einen Strike. Ein schnelles 2xx nimmt einen weg, und alle 10 Minuten ohne neuen Strike wird einer erlassen. Bei fünf Strikes pausieren deine Zustellungen 1 Minute, dann sendet Boardsesh eine. Schlägt sie fehl, dauert die nächste Pause 2 Minuten, dann 4, jeweils verdoppelt bis zu einer Stunde. Eine zurückgehaltene Zustellung behält ihre Versuche.
+- Neuere Ereignisse über den {WEBHOOK_OPEN_DELIVERIES_PER_APP} offenen Zustellungen hinaus warten bei Boardsesh und gehen raus, sobald dein Endpunkt aufholt.
 
 ## Weiterlesen [#related]
 

@@ -76,7 +76,7 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 ## Limits [#limits]
 
 - API: {API_PER_CLIMBER} requests a minute per climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} a minute per app.
-- Token endpoint: {REFRESH_PER_CLIMBER} refreshes a minute per climber, and {TOKEN_EXCHANGE_PER_APP_AND_IP} code exchanges or revokes a minute per app per client IP.
+- Token endpoint: {REFRESH_PER_CLIMBER} refreshes a minute per connection (one climber connected to your app), and {TOKEN_EXCHANGE_PER_APP_AND_IP} code exchanges or revokes a minute per app per client IP.
 - Starting a full download: 2 a minute per climber. A 503 with Retry-After on a download means wait at least that long.
 - limit runs from 1 to 200 and defaults to 100. A page can be empty and still have hasMore: true.
 - Changes are kept for 90 days. An older cursor answers 410 cursor_expired; start a full download without a cursor.

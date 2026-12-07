@@ -76,7 +76,7 @@ Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst de
 ## Limits [#limits]
 
 - API: {API_PER_CLIMBER} Anfragen pro Minute pro Kletterer*in und {new Intl.NumberFormat('de').format(API_PER_APP)} pro Minute pro App.
-- Token-Endpunkt: {REFRESH_PER_CLIMBER} Erneuerungen pro Minute pro Kletterer*in und {TOKEN_EXCHANGE_PER_APP_AND_IP} Code-Tausche oder Widerrufe pro Minute pro App und Client-IP.
+- Token-Endpunkt: {REFRESH_PER_CLIMBER} Erneuerungen pro Minute pro Verbindung (eine Kletterer*in, die mit deiner App verbunden ist) und {TOKEN_EXCHANGE_PER_APP_AND_IP} Code-Tausche oder Widerrufe pro Minute pro App und Client-IP.
 - Einen kompletten Download starten: 2 pro Minute pro Kletterer*in. Ein 503 mit Retry-After bei einem Download heißt: mindestens so lange warten.
 - limit reicht von 1 bis 200 und ist standardmäßig 100. Eine Seite kann leer sein und trotzdem hasMore: true haben.
 - Änderungen werden 90 Tage aufbewahrt. Ein älterer Cursor antwortet mit 410 cursor_expired; starte einen kompletten Download ohne Cursor.

@@ -4,7 +4,7 @@ description: "Read climb data without a Boardsesh account. Apps connecting to a 
 ---
 
 
-import { PublishedDeveloperLink } from '@/components/developer-access';
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
 
 ## Public read API · Live [#public]
 
@@ -14,7 +14,9 @@ Use /api/v1/ for public climb, grade, board configuration and slug lookups. Thes
 
 ## Connected apps [#partners]
 
-Use OAuth, a climber’s approval and the scopes they grant for their personal logbook. Any signed-in Boardsesh account can register an app after confirming its email in the developer console and accepting the developer terms. Logbook, sessions, profile, webhooks and workouts are all available.
+Use OAuth, a climber’s approval and the scopes they grant for their personal logbook. Logbook, sessions, profile, webhooks and workouts are all available.
+
+<DeveloperAccess invitation={"Registration is by invitation. Contact support@boardsesh.com for access."} open={"Any signed-in Boardsesh account can register an app after confirming its email in the developer console and accepting the developer terms."} />
 
 <PublishedDeveloperLink href="/en/developers">Read the developer guide</PublishedDeveloperLink>
 

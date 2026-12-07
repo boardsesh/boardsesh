@@ -40,10 +40,10 @@ A body that is not JSON, a missing or malformed Idempotency-Key and a wrong cont
 
 The response carries two links. Put an Open in Boardsesh button on the planned session.
 
-- `appUrl` opens the Boardsesh app directly: com.boardsesh.app://w/{"{id}"}. Try it first when the app is installed. On iOS add com.boardsesh.app to LSApplicationQueriesSchemes and check canOpenURL first.
+- `appUrl` opens the Boardsesh app directly: com.boardsesh.app://w/{"{id}"}. Try it first when the app is installed. On iOS add com.boardsesh.app to LSApplicationQueriesSchemes and check canOpenURL first. On Android 11 and later, add a `<queries>` entry for the com.boardsesh.app scheme if you check that the app can open the link before you open it. Without a check, start the intent and fall back to launchUrl when it fails.
 - `launchUrl` is a web page at https://www.boardsesh.com/w/{"{id}"}. Open it in the browser when the app is not installed. It shows your app's name and links to the app stores. It does not show the workout's title, blocks or notes.
 
-The climber sees your app's name and the workout title at the top of the Record tab, picks a board and presses Start. If they are signed in as a different Boardsesh account than the one that connected your app, Boardsesh offers to switch accounts. GET then shows `openedByMismatch: true`, so you can ask them to reconnect.
+The climber sees your app's name and the workout title at the top of the Record tab, picks a board and presses Start. If they are signed in as a different Boardsesh account than the one that connected your app, Boardsesh offers to switch accounts. GET then shows `openedByMismatch: true`: the workout was opened by a Boardsesh account other than the one that connected your app. Its status does not change, so you can ask the climber to reconnect with the right account.
 
 ## Follow the lifecycle [#lifecycle]
 
@@ -54,13 +54,13 @@ The climber sees your app's name and the workout title at the top of the Record 
 - `auto_closed`: They stopped climbing and never pressed End. Boardsesh closed the session after an hour without activity. Results are attached and run up to the last tick.
 - `cancelled`: You cancelled it.
 - `expired`: Nobody started it before `expiresAt`.
-- `revoked`: The climber disconnected your app before it finished. Finished workouts keep their status.
+- `revoked`: The climber disconnected your app before it finished: in Connected apps, through DELETE /v1/connection, or by a password reset or account deletion. Finished workouts keep their status.
 
 Treat a status you do not know as unfinished. New ones can appear on v1.
 
-`expiresAt` is the later of 7 days after creation and the end of the scheduled day: scheduledFor at 00:00 UTC plus two days. Opening the workout does not extend it. A started workout does not expire. An unstarted workout lives at most 92 days.
+`expiresAt` is the later of 7 days after creation and scheduledFor at 00:00 UTC plus two days. Opening the workout does not extend it. A started workout does not expire. An unstarted workout lives at most 92 days.
 
-To cancel, call DELETE /v1/workouts/{"{id}"} with workouts:write. It answers 204 while the workout is created or opened, and 409 once it has started.
+To cancel, call DELETE /v1/workouts/{"{id}"} with workouts:write. It answers 204 while the workout is created or opened, and 204 again if it is already cancelled. It answers 409 once the workout has started or expired, and 404 for an id your app does not own.
 
 One app can hold {WORKOUTS_UNFINISHED_PER_CLIMBER} unfinished workouts (created, opened or started) for one climber. The next create answers `409 workout_limit`. Cancel or finish some, or wait for them to expire.
 
@@ -70,7 +70,7 @@ One app can hold {WORKOUTS_UNFINISHED_PER_CLIMBER} unfinished workouts (created,
 
 <CodeSample id="workoutConflict" title={"A reused externalRef"} />
 
-`Idempotency-Key` makes a retry safe after a lost response. Send the same key and the same body within 24 hours and you get the original response back, with no second workout and no count against your daily limits. The same key with another body answers `422 idempotency_mismatch`. A key is not replayed after the climber reconnects your app.
+`Idempotency-Key` makes a retry safe after a lost response. Send the same key and the same body within 24 hours and you get the original response back, with no second workout and no count against your daily limits. The same key with another body answers `422 idempotency_mismatch`. Boardsesh remembers a key for 24 hours. A key is not replayed after the climber reconnects your app.
 
 ## Read the results [#results]
 
@@ -81,11 +81,11 @@ Results appear only when the status is `completed` or `auto_closed`. Boardsesh w
 - Subscribe to the workout.completed [webhook](/en/developers/webhooks). It carries the workoutId.
 - Poll. Check started workouts when the climber opens your app, and sweep any started workout older than a day.
 
-<CodeSample id="workoutResult" title={"A finished workout"} />
+<CodeSample id="workoutResult" title={"A finished workout (abbreviated)"} />
 
 Results hold only that workout's ticks, in time order, each with the block it was logged on (`blockIndex`, or null). Native 4x4 blocks also report round progress.
 
-Results hold at most {new Intl.NumberFormat('en-US').format(WORKOUT_RESULT_MAX_TICKS)} ticks. A finished workout past that comes with `resultsOmitted: "too_large"` instead of `results`, in GET and in the list. It never comes with a shortened list. Treat any resultsOmitted value you do not know the same way: finished, results unavailable.
+Results hold at most {new Intl.NumberFormat('en-US').format(WORKOUT_RESULT_MAX_TICKS)} ticks. The cap counts every tick in the climber's session, not only the ones that belong to the workout. A finished workout past that comes with `resultsOmitted: "too_large"` instead of `results`, in GET and in the list. It never comes with a shortened list. Treat any resultsOmitted value you do not know the same way: finished, results unavailable.
 
 ## Limits [#limits]
 

@@ -43,7 +43,7 @@ export const WORKOUTS_UNFINISHED_PER_CLIMBER = 20;
 
 export const AUTHORIZE_SAMPLE = `GET ${API_HOST}/api/auth/oauth2/authorize
     ?response_type=code
-    &client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd
+    &client_id=YOUR_CLIENT_ID
     &redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh
     &scope=logbook%3Aread%20profile%3Aread%20offline_access
     &resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
@@ -55,7 +55,7 @@ export const TOKEN_SAMPLE = `curl -X POST ${API_HOST}/api/auth/oauth2/token \\
   -d grant_type=authorization_code \\
   -d code=SplxlOBeZQQYbYS6WxSbIA \\
   -d redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh \\
-  -d client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd \\
+  -d client_id=YOUR_CLIENT_ID \\
   -d code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk \\
   -d resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1`;
 
@@ -70,27 +70,27 @@ export const TOKEN_RESPONSE_SAMPLE = `{
 export const REFRESH_SAMPLE = `curl -X POST ${API_HOST}/api/auth/oauth2/token \\
   -d grant_type=refresh_token \\
   -d refresh_token=tGzv3JOkF0XG5Qx2TlKWIA... \\
-  -d client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd \\
+  -d client_id=YOUR_CLIENT_ID \\
   -d resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1`;
 
 export const CLIENT_AUTH_SAMPLE = `# client_secret_post: the secret goes in the form body
 curl -X POST ${API_HOST}/api/auth/oauth2/token \\
   -d grant_type=refresh_token \\
   -d refresh_token=tGzv3JOkF0XG5Qx2TlKWIA... \\
-  -d client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd \\
+  -d client_id=YOUR_CLIENT_ID \\
   -d client_secret=YOUR_CLIENT_SECRET \\
   -d resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
 
 # client_secret_basic: the client ID and secret go in the Authorization header
 curl -X POST ${API_HOST}/api/auth/oauth2/token \\
-  -u "bsk_4Rk2PzQ8mW1xTb7nYc3vLd:YOUR_CLIENT_SECRET" \\
+  -u "YOUR_CLIENT_ID:YOUR_CLIENT_SECRET" \\
   -d grant_type=refresh_token \\
   -d refresh_token=tGzv3JOkF0XG5Qx2TlKWIA... \\
   -d resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1`;
 
 export const REVOKE_SAMPLE = `curl -X POST ${API_HOST}/api/auth/oauth2/revoke \\
   -d token=tGzv3JOkF0XG5Qx2TlKWIA... \\
-  -d client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd`;
+  -d client_id=YOUR_CLIENT_ID`;
 
 export const SCOPES_SAMPLE = `# Sessions and every workout, including ones from other apps
 &scope=logbook%3Aread%20sessions%3Aread%20offline_access
@@ -136,9 +136,10 @@ createServer(async (request, response) => {
     response.writeHead(401).end();
     return;
   }
-  response.writeHead(204).end(); // Answer first, work afterwards.
   const event = JSON.parse(rawBody);
-  // Save event.id. If you have seen it before, stop. Then sync or fetch the workout.
+  // Save event.id first. If you have seen it before, skip the work below.
+  response.writeHead(204).end(); // Then answer 2xx and do the work afterwards.
+  // Sync or fetch the workout here.
 }).listen(8080);`;
 
 export const WORKOUT_CREATE_SAMPLE = `curl -X POST ${API_HOST}/v1/workouts \\
@@ -186,12 +187,14 @@ export const WORKOUT_INVALID_SAMPLE = `HTTP/1.1 422 Unprocessable Content
   "field": "blocks.0.climbCount"
 }`;
 
+/** Abbreviated: a real answer also carries the workout's title, notes, spec and more result fields. */
 export const WORKOUT_RESULT_SAMPLE = `curl ${API_HOST}/v1/workouts/wk_01J9X7ZQ3M \\
   -H "Authorization: Bearer 2YotnFZFEjr1zCsicMWpAA..."
 
 {
   "id": "wk_01J9X7ZQ3M",
   "status": "completed",
+  // ...the fields from the create response, then:
   "results": {
     "completion": "ended",
     "session": { "startedAt": "2026-09-18T17:32:10Z", "endedAt": "2026-09-18T18:41:55Z", "durationSeconds": 4185 },

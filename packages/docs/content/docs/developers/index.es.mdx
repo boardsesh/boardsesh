@@ -76,7 +76,7 @@ Después lee el logbook. La primera vez omite cursor y sigue el cursor de cada r
 ## Límites [#limits]
 
 - API: {API_PER_CLIMBER} solicitudes por minuto por escalador y {new Intl.NumberFormat('es').format(API_PER_APP)} por minuto por app.
-- Endpoint de tokens: {REFRESH_PER_CLIMBER} renovaciones por minuto por escalador, y {TOKEN_EXCHANGE_PER_APP_AND_IP} intercambios de código o revocaciones por minuto por app y por IP de cliente.
+- Endpoint de tokens: {REFRESH_PER_CLIMBER} renovaciones por minuto por conexión (un escalador conectado a tu app), y {TOKEN_EXCHANGE_PER_APP_AND_IP} intercambios de código o revocaciones por minuto por app y por IP de cliente.
 - Iniciar una descarga completa: 2 por minuto por escalador. Un 503 con Retry-After en una descarga significa que esperes al menos ese tiempo.
 - limit va de 1 a 200 y por defecto es 100. Una página puede venir vacía y aun así tener hasMore: true.
 - Los cambios se guardan 90 días. Un cursor más antiguo responde 410 cursor_expired; empieza una descarga completa sin cursor.

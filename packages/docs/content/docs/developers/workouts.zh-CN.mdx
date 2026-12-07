@@ -40,10 +40,10 @@ POST /v1/workouts 需要 workouts:write，以及内容为 UUID 的 `Idempotency-
 
 响应包含两个链接。请在计划好的训练上放一个“在 Boardsesh 中打开”按钮。
 
-- `appUrl` 直接打开 Boardsesh 应用：com.boardsesh.app://w/{"{id}"}。已安装应用时优先尝试。在 iOS 上，请将 com.boardsesh.app 加入 LSApplicationQueriesSchemes，并先检查 canOpenURL。
+- `appUrl` 直接打开 Boardsesh 应用：com.boardsesh.app://w/{"{id}"}。已安装应用时优先尝试。在 iOS 上，请将 com.boardsesh.app 加入 LSApplicationQueriesSchemes，并先检查 canOpenURL。在 Android 11 及更高版本上，如果你在打开链接前先检查应用能否打开它，请为 com.boardsesh.app 协议添加一个 `<queries>` 条目。不做检查时，直接启动 intent，失败后回退到 launchUrl。
 - `launchUrl` 是位于 https://www.boardsesh.com/w/{"{id}"} 的网页。未安装应用时，请在浏览器中打开。它会显示你的应用名称，并链接到应用商店。它不显示训练的标题、训练块或备注。
 
-攀岩者会在“记录”标签页顶部看到你的应用名称和训练标题，选择训练板后点击开始。若他们登录的 Boardsesh 账号与连接你应用的账号不同，Boardsesh 会提示切换账号。此时 GET 会显示 `openedByMismatch: true`，你可以请他们重新连接。
+攀岩者会在“记录”标签页顶部看到你的应用名称和训练标题，选择训练板后点击开始。若他们登录的 Boardsesh 账号与连接你应用的账号不同，Boardsesh 会提示切换账号。GET 随后会显示 `openedByMismatch: true`：该训练是由连接你应用的账号之外的另一个 Boardsesh 账号打开的。它的状态不会改变，所以你可以请攀岩者用正确的账号重新连接。
 
 ## 了解生命周期 [#lifecycle]
 
@@ -54,13 +54,13 @@ POST /v1/workouts 需要 workouts:write，以及内容为 UUID 的 `Idempotency-
 - `auto_closed`: 他们停止攀爬，却没有点击结束。闲置一小时后，Boardsesh 关闭了该活动。结果已附上，截止到最后一条记录。
 - `cancelled`: 你已取消。
 - `expired`: 在 `expiresAt` 之前没有人开始。
-- `revoked`: 攀岩者在其完成前断开了你的应用。已完成的训练保留其状态。
+- `revoked`: 攀岩者在其完成前断开了你的应用：在已连接应用中断开、通过 DELETE /v1/connection，或因密码重置或账号删除。已完成的训练保留其状态。
 
 对不认识的状态，请视为未完成。v1 上可能出现新的状态。
 
-`expiresAt` 取创建后 7 天与计划日结束时间两者中较晚的一个：即 scheduledFor 当天 00:00 UTC 再加两天。打开训练不会延长它。已开始的训练不会过期。未开始的训练最长保留 92 天。
+`expiresAt` 取创建后 7 天与 scheduledFor 当天 00:00 UTC 再加两天两者中较晚的一个。打开训练不会延长它。已开始的训练不会过期。未开始的训练最长保留 92 天。
 
-要取消，请使用 workouts:write 调用 DELETE /v1/workouts/{"{id}"}。训练处于 created 或 opened 时返回 204，开始后返回 409。
+要取消，请使用 workouts:write 调用 DELETE /v1/workouts/{"{id}"}。训练处于 created 或 opened 时返回 204，已取消时再次调用也返回 204。训练开始或过期后返回 409，id 不属于你的应用时返回 404。
 
 一个应用可为同一位攀岩者保留 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成的训练（created、opened 或 started）。再次创建会返回 `409 workout_limit`。请取消或完成一些，或等待它们过期。
 
@@ -70,7 +70,7 @@ POST /v1/workouts 需要 workouts:write，以及内容为 UUID 的 `Idempotency-
 
 <CodeSample id="workoutConflict" title={"被复用的 externalRef"} />
 
-`Idempotency-Key` 让响应丢失后的重试变得安全。24 小时内发送相同的键和相同的正文，你会得到原始响应，不会产生第二个训练，也不计入你的每日限制。相同的键搭配不同的正文返回 `422 idempotency_mismatch`。攀岩者重新连接你的应用后，键不再重放。
+`Idempotency-Key` 让响应丢失后的重试变得安全。24 小时内发送相同的键和相同的正文，你会得到原始响应，不会产生第二个训练，也不计入你的每日限制。相同的键搭配不同的正文返回 `422 idempotency_mismatch`。Boardsesh 会记住一个键 24 小时。攀岩者重新连接你的应用后，键不再重放。
 
 ## 读取结果 [#results]
 
@@ -81,11 +81,11 @@ GET /v1/workouts/{"{id}"} 需要 workouts:read，返回训练及其当前状态�
 - 订阅 workout.completed [Webhook](/zh-CN/developers/webhooks)。它包含 workoutId。
 - 轮询。在攀岩者打开你的应用时检查已开始的训练，并清扫所有超过一天的已开始训练。
 
-<CodeSample id="workoutResult" title={"已完成的训练"} />
+<CodeSample id="workoutResult" title={"已完成的训练（节选）"} />
 
 结果只包含该训练的 tick 条目，按时间顺序排列，每条带有它被记录到的训练块（`blockIndex`，或 null）。原生 4x4 训练块还会报告轮次进度。
 
-结果最多包含 {new Intl.NumberFormat('zh-CN').format(WORKOUT_RESULT_MAX_TICKS)} 个 tick 条目。超出时，已完成的训练在 GET 和列表中都会带有 `resultsOmitted: "too_large"`，而不是 `results`。绝不会给出被截短的列表。对任何你不认识的 resultsOmitted 值，处理方式相同：已完成，结果不可用。
+结果最多包含 {new Intl.NumberFormat('zh-CN').format(WORKOUT_RESULT_MAX_TICKS)} 个 tick 条目。这个上限统计攀岩者该次活动中的每一个 tick，而不只是属于该训练的那些。超出时，已完成的训练在 GET 和列表中都会带有 `resultsOmitted: "too_large"`，而不是 `results`。绝不会给出被截短的列表。对任何你不认识的 resultsOmitted 值，处理方式相同：已完成，结果不可用。
 
 ## 限制 [#limits]
 

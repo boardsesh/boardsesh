@@ -76,7 +76,7 @@ Lis ensuite le carnet. La première fois, omets cursor et suis le curseur de cha
 ## Limites [#limits]
 
 - API : {API_PER_CLIMBER} requêtes par minute par grimpeur et {new Intl.NumberFormat('fr').format(API_PER_APP)} par minute par app.
-- Endpoint de tokens : {REFRESH_PER_CLIMBER} renouvellements par minute par grimpeur, et {TOKEN_EXCHANGE_PER_APP_AND_IP} échanges de code ou révocations par minute par app et par IP cliente.
+- Endpoint de tokens : {REFRESH_PER_CLIMBER} renouvellements par minute par connexion (un grimpeur connecté à ton app), et {TOKEN_EXCHANGE_PER_APP_AND_IP} échanges de code ou révocations par minute par app et par IP cliente.
 - Lancer un téléchargement complet : 2 par minute par grimpeur. Un 503 avec Retry-After sur un téléchargement veut dire d'attendre au moins ce délai.
 - limit va de 1 à 200 et vaut 100 par défaut. Une page peut être vide et avoir quand même hasMore: true.
 - Les changements sont gardés 90 jours. Un curseur plus ancien répond 410 cursor_expired ; relance un téléchargement complet sans curseur.

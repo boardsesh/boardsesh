@@ -21,17 +21,19 @@ You set up a webhook in the developer console at https://www.boardsesh.com/devel
 - The URL is public HTTPS on port 443, at most 2,048 characters, with no username, password or fragment.
 - The host must resolve to public addresses when you save. Private, loopback and link-local addresses are refused. If the host does not resolve, the save fails with one message: "This webhook host does not resolve to a public HTTPS address right now".
 - Redirects are never followed. A 3xx answer counts as a failed delivery.
-- The first save shows the signing secret once. Store it in your receiver. Rotate it later from the console. For {WEBHOOK_SECRET_OVERLAP_HOURS} hours after a rotation every request normally carries two v1 signatures, one per secret, and you cannot rotate again until that window ends.
+- The first save shows the signing secret once. Store it in your receiver. Rotate it later with Rotate signing secret in the console. For {WEBHOOK_SECRET_OVERLAP_HOURS} hours after a rotation every request normally carries two v1 signatures, one per secret, and you cannot rotate again until that window ends.
 
 ## Switch it on with a verification delivery [#verify]
 
 A saved URL receives nothing until it passes verification. There is no challenge to echo back.
 
-1. In the console, press Send verification delivery.
+1. Save the webhook in the console (Save webhook, with Enable deliveries ticked), then press Send verification delivery.
 2. Boardsesh sends a signed webhook.verification event. Its user is usr_test.
 3. Answer with any 2xx within {WEBHOOK_DEADLINE_SECONDS} seconds. Deliveries start at once.
 
-Any other answer leaves the webhook off. Fix the receiver and send another. Send test delivery sends a signed webhook.test event to a webhook that is on. Answer any event type you do not know with a 2xx and do nothing.
+Any other answer leaves the webhook off. Fix the receiver and send another. The console's Recent deliveries list shows the last 20 deliveries with their status, attempts and HTTP code; press Refresh deliveries to update it. Send test delivery sends a signed webhook.test event to a webhook that is on. Answer any event type you do not know with a 2xx and do nothing.
+
+There is no sandbox. Boardsesh posts only to a public HTTPS address on port 443, never to localhost. To try a receiver on your own machine, put a tunnel in front of it that gives you a public HTTPS URL, then use Send verification delivery and Send test delivery from the console. They are the only way to trigger an event on demand without a real climber.
 
 Verification and test deliveries get one attempt and are never retried. They never count toward switching your webhook off. One app can send {WEBHOOK_TESTS_PER_APP_PER_HOUR} an hour, and all of one developer's apps {WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR} an hour.
 
@@ -64,7 +66,7 @@ The body has id, type, occurredAt and user. workout.completed also carries worko
 
 ## Check the signature [#signature]
 
-The signature is a hex HMAC-SHA256 over the text `<t>.<raw body>`, keyed with your webhook secret. Sign the raw bytes you received, not a re-serialized copy. Compare in constant time. Reject a timestamp more than five minutes old. Accept the request if any v1 entry matches, so a rotation never drops deliveries.
+The signature is a hex HMAC-SHA256 over the text `<t>.<raw body>`. The key is your webhook secret exactly as the console shows it, used as a plain string: do not base64-decode it. Sign the raw bytes you received, not a re-serialized copy. Compare in constant time. Reject a timestamp more than five minutes old. Accept the request if any v1 entry matches, so a rotation never drops deliveries.
 
 <CodeSample id="webhookVerify" title={"A receiver that checks the signature"} />
 
@@ -72,7 +74,7 @@ Answer a request that fails the check with a 401. Boardsesh does not retry a 401
 
 ## Answer fast, work later [#respond]
 
-Boardsesh waits {WEBHOOK_DEADLINE_SECONDS} seconds in all for your response headers: DNS, connection and TLS included. After that the attempt counts as a timeout. A 2xx that takes longer than {WEBHOOK_SLOW_SECONDS} seconds is delivered, but it counts toward a pause (see below). Save the event, answer 2xx, and do the work afterwards. A 200 or 204 with an empty body is enough.
+Boardsesh waits {WEBHOOK_DEADLINE_SECONDS} seconds in all for your response headers: DNS, connection and TLS included. After that the attempt counts as a timeout. A 2xx that takes longer than {WEBHOOK_SLOW_SECONDS} seconds is delivered, but it counts toward a pause (see below). Save the event id, answer 2xx, and do the work afterwards. A 200 or 204 with an empty body is enough.
 
 An event can arrive twice, for example when your answer was lost on the way back, and events can arrive out of order. Store each event id before you act, skip one you have seen, and let your sync read the current state instead of trusting event order.
 
@@ -80,9 +82,10 @@ An event can arrive twice, for example when your answer was lost on the way back
 
 - `2xx`: Delivered.
 - `410 Gone`: The endpoint is switched off. Nothing more is sent until you switch it back on in the console.
-- `408`, `429`, any `5xx`, a timeout or a connection error: Retried with exponential backoff. The first retry comes after about 2 minutes, then the wait doubles, with jitter. Nine retries span about 17 to 26 hours.
-- `429` or `503` with Retry-After: The next attempt waits at least that long, up to one hour, and every other delivery to your URL waits too.
+- `408`, `429`, any `5xx`, a timeout or a connection error: Retried with exponential backoff. The first retry comes after 2 to 4 minutes, then the wait doubles, with jitter. Nine retries span about 17 to 26 hours.
+- `429` or `503` with Retry-After: The next attempt of that delivery waits at least that long, up to one hour. Once pacing is enforced (see Fair delivery limits), every other delivery to your URL waits too.
 - Any other `4xx` or `3xx`: Boardsesh gives up on that delivery at once.
+- A URL whose host now resolves to a private address: Boardsesh sends nothing, fails that delivery at once and does not retry it.
 
 A delivery gets at most {WEBHOOK_MAX_ATTEMPTS} attempts. A logbook.changed or workout.completed event is dropped {WEBHOOK_EVENT_MAX_AGE_HOURS} hours after it happened, whether it is waiting or retrying. connection.revoked is never dropped for age. Everything an event pointed at stays readable through the API, so your next sync or GET /v1/workouts picks it up.
 
@@ -94,7 +97,7 @@ Boardsesh switches a webhook off and emails you when one streak of failures span
 
 Test and verification deliveries, deliveries dropped for age and Boardsesh's own signing faults never count. If Boardsesh cannot open your signing secret, it sends nothing unsigned. It retries on the schedule above, then marks the delivery failed with signing_unavailable.
 
-A 410 switches the webhook off at once. Switching it back on asks for a new verification, and its 2xx starts a clean streak.
+A 410 from a real delivery switches the webhook off at once. A 410 to a test or verification delivery does not. Switching it back on asks for a new verification, and its 2xx starts a clean streak.
 
 ## Change the URL [#change]
 
@@ -102,12 +105,12 @@ You verify again when you change the URL and when you switch the webhook back on
 
 ## Fair delivery limits [#fair]
 
-One slow endpoint should not hold up other developers, so deliveries are paced. These limits are first measured without delaying anything, then enforced. The [API changelog](/en/developers/changelog) says before enforcement starts. Neither step changes the retry schedule.
+One slow endpoint should not hold up other developers, so deliveries are paced. Two limits are enforced now: an app's deliveries go out one at a time, and an app has at most {WEBHOOK_OPEN_DELIVERIES_PER_APP} deliveries in flight or waiting to retry. The rest (the two-at-once limit across a developer's apps, the time budget and the pause) are measured without delaying anything. The [API changelog](/en/developers/changelog) says before enforcement starts. Neither step changes the retry schedule.
 
-- Deliveries to your app go out one at a time. One developer's apps send at most two at once.
+- Deliveries to your app go out one at a time. Once enforced, one developer's apps send at most two at once.
 - Each app has a budget of 60 seconds of waiting for your responses, refilled at 30 seconds a minute. An endpoint that answers in 200 ms never comes near it.
-- A timeout, a 408, 429 or 5xx, or a 2xx slower than {WEBHOOK_SLOW_SECONDS} seconds adds a strike. A fast 2xx removes one, and one strike is forgiven for every 10 minutes without a new one. At five strikes your deliveries pause for 1 minute, then Boardsesh sends one. If that one fails, the next pause is 2 minutes, then 4, doubling up to an hour. A held delivery keeps its attempts.
-- An app has at most {WEBHOOK_OPEN_DELIVERIES_PER_APP} deliveries in flight or waiting to retry. Newer events wait at Boardsesh and go out as your endpoint catches up.
+- A timeout, a connection error, a 408, 429 or 5xx, or a 2xx slower than {WEBHOOK_SLOW_SECONDS} seconds adds a strike. A fast 2xx removes one, and one strike is forgiven for every 10 minutes without a new one. At five strikes your deliveries pause for 1 minute, then Boardsesh sends one. If that one fails, the next pause is 2 minutes, then 4, doubling up to an hour. A held delivery keeps its attempts.
+- Newer events beyond the {WEBHOOK_OPEN_DELIVERIES_PER_APP} open deliveries wait at Boardsesh and go out as your endpoint catches up.
 
 ## Keep reading [#related]
 

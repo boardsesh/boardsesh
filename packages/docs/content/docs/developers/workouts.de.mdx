@@ -40,10 +40,10 @@ Ein Body, der kein JSON ist, ein fehlender oder fehlerhafter Idempotency-Key und
 
 Die Antwort enthält zwei Links. Setz einen Button In Boardsesh öffnen an die geplante Session.
 
-- `appUrl` öffnet direkt die Boardsesh-App: com.boardsesh.app://w/{"{id}"}. Probiere ihn zuerst, wenn die App installiert ist. Füge unter iOS com.boardsesh.app zu LSApplicationQueriesSchemes hinzu und prüfe zuerst canOpenURL.
+- `appUrl` öffnet direkt die Boardsesh-App: com.boardsesh.app://w/{"{id}"}. Probiere ihn zuerst, wenn die App installiert ist. Füge unter iOS com.boardsesh.app zu LSApplicationQueriesSchemes hinzu und prüfe zuerst canOpenURL. Füge unter Android 11 und höher einen `<queries>`-Eintrag für das Schema com.boardsesh.app hinzu, wenn du prüfst, ob die App den Link öffnen kann, bevor du ihn öffnest. Ohne Prüfung startest du den Intent und fällst auf launchUrl zurück, wenn er fehlschlägt.
 - `launchUrl` ist eine Webseite unter https://www.boardsesh.com/w/{"{id}"}. Öffne sie im Browser, wenn die App nicht installiert ist. Sie zeigt den Namen deiner App und verlinkt auf die App-Stores. Titel, Blöcke oder Notizen des Workouts zeigt sie nicht.
 
-Die Kletterer*in sieht oben im Tab Aufzeichnen den Namen deiner App und den Workout-Titel, wählt ein Board und drückt auf Start. Ist sie mit einem anderen Boardsesh-Konto angemeldet als dem, das deine App verbunden hat, bietet Boardsesh an, das Konto zu wechseln. GET zeigt dann `openedByMismatch: true`, damit du sie bitten kannst, sich neu zu verbinden.
+Die Kletterer*in sieht oben im Tab Aufzeichnen den Namen deiner App und den Workout-Titel, wählt ein Board und drückt auf Start. Ist sie mit einem anderen Boardsesh-Konto angemeldet als dem, das deine App verbunden hat, bietet Boardsesh an, das Konto zu wechseln. GET zeigt dann `openedByMismatch: true`: Das Workout wurde von einem anderen Boardsesh-Konto geöffnet als dem, das deine App verbunden hat. Der Status ändert sich nicht, du kannst die Kletterer*in also bitten, sich mit dem richtigen Konto neu zu verbinden.
 
 ## Folge dem Lebenszyklus [#lifecycle]
 
@@ -54,13 +54,13 @@ Die Kletterer*in sieht oben im Tab Aufzeichnen den Namen deiner App und den Work
 - `auto_closed`: Sie hat aufgehört zu klettern und nie auf Beenden gedrückt. Boardsesh hat die Session nach einer Stunde ohne Aktivität geschlossen. Ergebnisse sind angehängt und reichen bis zum letzten tick.
 - `cancelled`: Du hast es abgebrochen.
 - `expired`: Niemand hat es vor `expiresAt` gestartet.
-- `revoked`: Die Kletterer*in hat deine App getrennt, bevor es beendet war. Beendete Workouts behalten ihren Status.
+- `revoked`: Die Kletterer*in hat deine App getrennt, bevor es beendet war: unter Verbundene Apps, über DELETE /v1/connection oder durch ein Zurücksetzen des Passworts oder das Löschen des Kontos. Beendete Workouts behalten ihren Status.
 
 Behandle einen Status, den du nicht kennst, als unbeendet. Neue können in v1 dazukommen.
 
-`expiresAt` ist der spätere Zeitpunkt aus 7 Tagen nach dem Anlegen und dem Ende des geplanten Tages: scheduledFor um 00:00 UTC plus zwei Tage. Das Öffnen verlängert es nicht. Ein gestartetes Workout läuft nicht ab. Ein ungestartetes Workout lebt höchstens 92 Tage.
+`expiresAt` ist der spätere Zeitpunkt aus 7 Tagen nach dem Anlegen und scheduledFor um 00:00 UTC plus zwei Tage. Das Öffnen verlängert es nicht. Ein gestartetes Workout läuft nicht ab. Ein ungestartetes Workout lebt höchstens 92 Tage.
 
-Zum Abbrechen rufst du DELETE /v1/workouts/{"{id}"} mit workouts:write auf. Es antwortet mit 204, solange das Workout created oder opened ist, und mit 409, sobald es gestartet wurde.
+Zum Abbrechen rufst du DELETE /v1/workouts/{"{id}"} mit workouts:write auf. Es antwortet mit 204, solange das Workout created oder opened ist, und noch einmal mit 204, wenn es schon abgebrochen ist. Es antwortet mit 409, sobald das Workout gestartet wurde oder abgelaufen ist, und mit 404 für eine ID, die deine App nicht besitzt.
 
 Eine App kann {WORKOUTS_UNFINISHED_PER_CLIMBER} unbeendete Workouts (created, opened oder started) für eine Kletterer*in halten. Das nächste Anlegen antwortet mit `409 workout_limit`. Brich einige ab, beende sie oder warte, bis sie ablaufen.
 
@@ -70,7 +70,7 @@ Eine App kann {WORKOUTS_UNFINISHED_PER_CLIMBER} unbeendete Workouts (created, op
 
 <CodeSample id="workoutConflict" title={"Ein wiederverwendetes externalRef"} />
 
-`Idempotency-Key` macht eine Wiederholung nach einer verlorenen Antwort sicher. Sende denselben Key und denselben Body innerhalb von 24 Stunden, und du bekommst die ursprüngliche Antwort zurück, ohne zweites Workout und ohne Anrechnung auf deine Tageslimits. Derselbe Key mit anderem Body antwortet mit `422 idempotency_mismatch`. Ein Key wird nicht wiedergegeben, nachdem die Kletterer*in deine App neu verbunden hat.
+`Idempotency-Key` macht eine Wiederholung nach einer verlorenen Antwort sicher. Sende denselben Key und denselben Body innerhalb von 24 Stunden, und du bekommst die ursprüngliche Antwort zurück, ohne zweites Workout und ohne Anrechnung auf deine Tageslimits. Derselbe Key mit anderem Body antwortet mit `422 idempotency_mismatch`. Boardsesh merkt sich einen Key 24 Stunden. Ein Key wird nicht wiedergegeben, nachdem die Kletterer*in deine App neu verbunden hat.
 
 ## Lies die Ergebnisse [#results]
 
@@ -81,11 +81,11 @@ Ergebnisse erscheinen nur, wenn der Status `completed` oder `auto_closed` ist. B
 - Abonniere den [Webhook](/de/developers/webhooks) workout.completed. Er trägt die workoutId.
 - Polling. Prüfe gestartete Workouts, wenn die Kletterer*in deine App öffnet, und durchsuche jedes gestartete Workout, das älter als einen Tag ist.
 
-<CodeSample id="workoutResult" title={"Ein beendetes Workout"} />
+<CodeSample id="workoutResult" title={"Ein beendetes Workout (gekürzt)"} />
 
 Die Ergebnisse enthalten nur die Einträge dieses Workouts in zeitlicher Reihenfolge, jeweils mit dem Block, in dem sie eingetragen wurden (`blockIndex`, oder null). Native 4x4-Blöcke melden außerdem den Rundenfortschritt.
 
-Ergebnisse enthalten höchstens {new Intl.NumberFormat('de').format(WORKOUT_RESULT_MAX_TICKS)} tick-Einträge. Ein beendetes Workout darüber kommt mit `resultsOmitted: "too_large"` statt `results`, in GET und in der Liste. Es kommt nie mit einer gekürzten Liste. Behandle jeden resultsOmitted-Wert, den du nicht kennst, genauso: beendet, Ergebnisse nicht verfügbar.
+Ergebnisse enthalten höchstens {new Intl.NumberFormat('de').format(WORKOUT_RESULT_MAX_TICKS)} tick-Einträge. Die Grenze zählt jeden tick in der Session der Kletterer*in, nicht nur die, die zum Workout gehören. Ein beendetes Workout darüber kommt mit `resultsOmitted: "too_large"` statt `results`, in GET und in der Liste. Es kommt nie mit einer gekürzten Liste. Behandle jeden resultsOmitted-Wert, den du nicht kennst, genauso: beendet, Ergebnisse nicht verfügbar.
 
 ## Limits [#limits]
 

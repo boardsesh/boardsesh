@@ -21,17 +21,19 @@ Tu configures un webhook dans la console développeur, sur https://www.boardsesh
 - L’URL est en HTTPS public sur le port 443, de 2 048 caractères au plus, sans nom d’utilisateur, mot de passe ni fragment.
 - L’hôte doit se résoudre vers des adresses publiques au moment de l’enregistrement. Les adresses privées, de bouclage et link-local sont refusées. Si l’hôte ne se résout pas, l’enregistrement échoue avec un seul message : « This webhook host does not resolve to a public HTTPS address right now ».
 - Les redirections ne sont jamais suivies. Une réponse 3xx compte comme une livraison échouée.
-- Le premier enregistrement affiche le secret de signature une seule fois. Garde-le dans ton récepteur. Renouvelle-le plus tard depuis la console. Pendant {WEBHOOK_SECRET_OVERLAP_HOURS} heures après un renouvellement, chaque requête porte normalement deux signatures v1, une par secret, et tu ne peux pas renouveler de nouveau avant la fin de cette fenêtre.
+- Le premier enregistrement affiche le secret de signature une seule fois. Garde-le dans ton récepteur. Renouvelle-le plus tard avec Changer le secret de signature dans la console. Pendant {WEBHOOK_SECRET_OVERLAP_HOURS} heures après un renouvellement, chaque requête porte normalement deux signatures v1, une par secret, et tu ne peux pas renouveler de nouveau avant la fin de cette fenêtre.
 
 ## Active-le avec une livraison de vérification [#verify]
 
 Une URL enregistrée ne reçoit rien tant qu’elle n’a pas passé la vérification. Il n’y a aucun défi à renvoyer.
 
-1. Dans la console, appuie sur Envoyer une livraison de vérification.
+1. Enregistre le webhook dans la console (Enregistrer le webhook, avec Activer les livraisons coché), puis appuie sur Envoyer une vérification.
 2. Boardsesh envoie un événement webhook.verification signé. Son utilisateur est usr_test.
 3. Réponds avec n’importe quel 2xx en moins de {WEBHOOK_DEADLINE_SECONDS} secondes. Les livraisons démarrent aussitôt.
 
-Toute autre réponse laisse le webhook désactivé. Corrige le récepteur et envoie une nouvelle vérification. Envoyer une livraison de test envoie un événement webhook.test signé à un webhook activé. Réponds par un 2xx à tout type d’événement que tu ne connais pas et ne fais rien.
+Toute autre réponse laisse le webhook désactivé. Corrige le récepteur et envoie une nouvelle vérification. La liste Livraisons récentes de la console montre les 20 dernières livraisons avec leur statut, leurs tentatives et leur code HTTP ; appuie sur Actualiser les livraisons pour la mettre à jour. Envoyer un test envoie un événement webhook.test signé à un webhook activé. Réponds par un 2xx à tout type d’événement que tu ne connais pas et ne fais rien.
+
+Il n’y a pas de bac à sable. Boardsesh poste uniquement vers une adresse HTTPS publique sur le port 443, jamais vers localhost. Pour essayer un récepteur sur ta machine, place devant lui un tunnel qui te donne une URL HTTPS publique, puis utilise Envoyer une vérification et Envoyer un test depuis la console. C’est le seul moyen de déclencher un événement à la demande sans vrai grimpeur.
 
 Les livraisons de vérification et de test n’ont qu’une tentative et ne sont jamais renvoyées. Elles ne comptent jamais pour la désactivation de ton webhook. Une app peut en envoyer {WEBHOOK_TESTS_PER_APP_PER_HOUR} par heure, et toutes les apps d’un même développeur {WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR} par heure.
 
@@ -64,7 +66,7 @@ Le corps contient id, type, occurredAt et user. workout.completed porte aussi wo
 
 ## Vérifie la signature [#signature]
 
-La signature est un HMAC-SHA256 en hexadécimal calculé sur le texte `<t>.<raw body>`, avec ton secret de webhook comme clé. Signe les octets bruts reçus, pas une copie resérialisée. Compare en temps constant. Rejette un horodatage de plus de cinq minutes. Accepte la requête si une entrée v1 correspond, pour qu’un renouvellement ne perde jamais de livraison.
+La signature est un HMAC-SHA256 en hexadécimal calculé sur le texte `<t>.<raw body>`. La clé est ton secret de webhook exactement comme la console l’affiche, utilisé comme une chaîne simple : ne le décode pas en base64. Signe les octets bruts reçus, pas une copie resérialisée. Compare en temps constant. Rejette un horodatage de plus de cinq minutes. Accepte la requête si une entrée v1 correspond, pour qu’un renouvellement ne perde jamais de livraison.
 
 <CodeSample id="webhookVerify" title={"Un récepteur qui vérifie la signature"} />
 
@@ -80,9 +82,10 @@ Un événement peut arriver deux fois, par exemple quand ta réponse s’est per
 
 - `2xx`: Livré.
 - `410 Gone`: L’endpoint est désactivé. Plus rien n’est envoyé tant que tu ne le réactives pas dans la console.
-- `408`, `429`, tout `5xx`, un timeout ou une erreur de connexion : Nouvelle tentative avec attente exponentielle. La première arrive après environ 2 minutes, puis l’attente double, avec une part d’aléa. Neuf nouvelles tentatives couvrent environ 17 à 26 heures.
-- `429` ou `503` avec Retry-After: La tentative suivante attend au moins ce délai, jusqu’à une heure, et toutes les autres livraisons vers ton URL attendent aussi.
+- `408`, `429`, tout `5xx`, un timeout ou une erreur de connexion : Nouvelle tentative avec attente exponentielle. La première arrive après 2 à 4 minutes, puis l’attente double, avec une part d’aléa. Neuf nouvelles tentatives couvrent environ 17 à 26 heures.
+- `429` ou `503` avec Retry-After: La tentative suivante de cette livraison attend au moins ce délai, jusqu’à une heure. Une fois la cadence appliquée (voir Limites de livraison équitables), toutes les autres livraisons vers ton URL attendent aussi.
 - Tout autre `4xx` ou `3xx`: Boardsesh abandonne aussitôt cette livraison.
+- Une URL dont l’hôte se résout maintenant vers une adresse privée : Boardsesh n’envoie rien, fait échouer cette livraison aussitôt et ne la renvoie pas.
 
 Une livraison a au plus {WEBHOOK_MAX_ATTEMPTS} tentatives. Un événement logbook.changed ou workout.completed est abandonné {WEBHOOK_EVENT_MAX_AGE_HOURS} heures après qu’il s’est produit, qu’il attende ou qu’il soit en nouvelle tentative. connection.revoked n’est jamais abandonné pour cause d’âge. Tout ce que pointait un événement reste lisible par l’API : ta prochaine synchronisation ou ton prochain GET /v1/workouts le récupère.
 
@@ -94,7 +97,7 @@ Boardsesh désactive un webhook et t’écrit quand une série d’échecs dure 
 
 Les livraisons de test et de vérification, les livraisons abandonnées pour cause d’âge et les propres défauts de signature de Boardsesh ne comptent jamais. Si Boardsesh ne peut pas ouvrir ton secret de signature, il n’envoie rien de non signé. Il réessaie selon le calendrier ci-dessus, puis marque la livraison comme échouée avec signing_unavailable.
 
-Un 410 désactive le webhook aussitôt. Le réactiver demande une nouvelle vérification, et son 2xx démarre une série propre.
+Un 410 sur une vraie livraison désactive le webhook aussitôt. Un 410 sur une livraison de test ou de vérification ne le désactive pas. Le réactiver demande une nouvelle vérification, et son 2xx démarre une série propre.
 
 ## Change l’URL [#change]
 
@@ -102,12 +105,12 @@ Tu vérifies de nouveau quand tu changes l’URL et quand tu réactives le webho
 
 ## Limites de livraison équitables [#fair]
 
-Un endpoint lent ne doit pas retarder les autres développeurs : les livraisons sont donc cadencées. Ces limites sont d’abord mesurées sans rien retarder, puis appliquées. L’[historique de l’API](/fr/developers/changelog) prévient avant le début de l’application. Aucune des deux étapes ne change le calendrier des nouvelles tentatives.
+Un endpoint lent ne doit pas retarder les autres développeurs : les livraisons sont donc cadencées. Deux limites sont appliquées dès maintenant : les livraisons d’une app partent une par une, et une app a au plus {WEBHOOK_OPEN_DELIVERIES_PER_APP} livraisons en cours ou en attente de nouvelle tentative. Le reste (la limite de deux à la fois entre les apps d’un développeur, le budget de temps et la pause) est mesuré sans rien retarder. L’[historique de l’API](/fr/developers/changelog) prévient avant le début de l’application. Aucune des deux étapes ne change le calendrier des nouvelles tentatives.
 
-- Les livraisons vers ton app partent une par une. Les apps d’un même développeur en envoient au plus deux à la fois.
+- Les livraisons vers ton app partent une par une. Une fois la limite appliquée, les apps d’un même développeur en envoient au plus deux à la fois.
 - Chaque app a un budget de 60 secondes d’attente de tes réponses, rechargé à 30 secondes par minute. Un endpoint qui répond en 200 ms n’en approche jamais.
-- Un timeout, un 408, 429 ou 5xx, ou un 2xx plus lent que {WEBHOOK_SLOW_SECONDS} secondes ajoute un point de pénalité. Un 2xx rapide en retire un, et un point est pardonné toutes les 10 minutes sans nouveau point. À cinq points, tes livraisons se mettent en pause 1 minute, puis Boardsesh en envoie une. Si elle échoue, la pause suivante dure 2 minutes, puis 4, en doublant jusqu’à une heure. Une livraison retenue garde ses tentatives.
-- Une app a au plus {WEBHOOK_OPEN_DELIVERIES_PER_APP} livraisons en cours ou en attente de nouvelle tentative. Les événements plus récents attendent chez Boardsesh et partent quand ton endpoint rattrape son retard.
+- Un timeout, une erreur de connexion, un 408, 429 ou 5xx, ou un 2xx plus lent que {WEBHOOK_SLOW_SECONDS} secondes ajoute un point de pénalité. Un 2xx rapide en retire un, et un point est pardonné toutes les 10 minutes sans nouveau point. À cinq points, tes livraisons se mettent en pause 1 minute, puis Boardsesh en envoie une. Si elle échoue, la pause suivante dure 2 minutes, puis 4, en doublant jusqu’à une heure. Une livraison retenue garde ses tentatives.
+- Les événements plus récents, au-delà des {WEBHOOK_OPEN_DELIVERIES_PER_APP} livraisons ouvertes, attendent chez Boardsesh et partent quand ton endpoint rattrape son retard.
 
 ## Pour aller plus loin [#related]
 

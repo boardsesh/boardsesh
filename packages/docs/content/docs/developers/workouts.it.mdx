@@ -40,10 +40,10 @@ Un corpo che non è JSON, un Idempotency-Key mancante o malformato e un tipo di 
 
 La risposta contiene due link. Metti un pulsante Apri in Boardsesh sulla sessione pianificata.
 
-- `appUrl` apre direttamente l’app Boardsesh: com.boardsesh.app://w/{"{id}"}. Provalo per primo quando l’app è installata. Su iOS aggiungi com.boardsesh.app a LSApplicationQueriesSchemes e controlla prima canOpenURL.
+- `appUrl` apre direttamente l’app Boardsesh: com.boardsesh.app://w/{"{id}"}. Provalo per primo quando l’app è installata. Su iOS aggiungi com.boardsesh.app a LSApplicationQueriesSchemes e controlla prima canOpenURL. Su Android 11 e successivi, aggiungi una voce `<queries>` per lo schema com.boardsesh.app se controlli che l’app possa aprire il link prima di aprirlo. Senza controllo, avvia l’intent e ripiega su launchUrl se fallisce.
 - `launchUrl` è una pagina web su https://www.boardsesh.com/w/{"{id}"}. Aprila nel browser quando l’app non è installata. Mostra il nome della tua app e i link agli store. Non mostra titolo, fasi o note dell’allenamento.
 
-Il climber vede il nome della tua app e il titolo dell’allenamento in cima alla scheda Registra, sceglie un pannello e preme Avvia. Se ha effettuato l’accesso con un account Boardsesh diverso da quello che ha collegato la tua app, Boardsesh propone di cambiare account. GET mostra allora `openedByMismatch: true`, così puoi chiedergli di ricollegarsi.
+Il climber vede il nome della tua app e il titolo dell’allenamento in cima alla scheda Registra, sceglie un pannello e preme Avvia. Se ha effettuato l’accesso con un account Boardsesh diverso da quello che ha collegato la tua app, Boardsesh propone di cambiare account. GET mostra allora `openedByMismatch: true`: l’allenamento è stato aperto da un account Boardsesh diverso da quello che ha collegato la tua app. Il suo stato non cambia, quindi puoi chiedere al climber di ricollegarsi con l’account giusto.
 
 ## Segui il ciclo di vita [#lifecycle]
 
@@ -54,13 +54,13 @@ Il climber vede il nome della tua app e il titolo dell’allenamento in cima all
 - `auto_closed`: Ha smesso di scalare e non ha mai premuto Termina. Boardsesh ha chiuso la sessione dopo un’ora senza attività. I risultati sono allegati e arrivano fino all’ultima salita registrata.
 - `cancelled`: L’hai annullato tu.
 - `expired`: Nessuno l’ha avviato prima di `expiresAt`.
-- `revoked`: Il climber ha scollegato la tua app prima che finisse. Gli allenamenti conclusi mantengono il loro stato.
+- `revoked`: Il climber ha scollegato la tua app prima che finisse: in App collegate, con DELETE /v1/connection, oppure con un reset della password o l’eliminazione dell’account. Gli allenamenti conclusi mantengono il loro stato.
 
 Tratta uno stato che non conosci come non concluso. Nuovi stati possono comparire su v1.
 
-`expiresAt` è il più tardivo tra 7 giorni dopo la creazione e la fine del giorno pianificato: scheduledFor alle 00:00 UTC più due giorni. Aprire l’allenamento non lo prolunga. Un allenamento avviato non scade. Un allenamento non avviato dura al massimo 92 giorni.
+`expiresAt` è il più tardivo tra 7 giorni dopo la creazione e scheduledFor alle 00:00 UTC più due giorni. Aprire l’allenamento non lo prolunga. Un allenamento avviato non scade. Un allenamento non avviato dura al massimo 92 giorni.
 
-Per annullare, chiama DELETE /v1/workouts/{"{id}"} con workouts:write. Risponde 204 finché l’allenamento è created o opened, e 409 una volta avviato.
+Per annullare, chiama DELETE /v1/workouts/{"{id}"} con workouts:write. Risponde 204 finché l’allenamento è created o opened, e di nuovo 204 se è già annullato. Risponde 409 una volta che l’allenamento è avviato o scaduto, e 404 per un id che la tua app non possiede.
 
 Un’app può avere {WORKOUTS_UNFINISHED_PER_CLIMBER} allenamenti non conclusi (created, opened o started) per un climber. La creazione successiva risponde `409 workout_limit`. Annulla o concludi alcuni allenamenti, oppure aspetta che scadano.
 
@@ -70,7 +70,7 @@ Un’app può avere {WORKOUTS_UNFINISHED_PER_CLIMBER} allenamenti non conclusi (
 
 <CodeSample id="workoutConflict" title={"Un externalRef riutilizzato"} />
 
-`Idempotency-Key` rende sicuro un nuovo tentativo dopo una risposta persa. Invia la stessa chiave e lo stesso corpo entro 24 ore e ottieni la risposta originale, senza un secondo allenamento e senza contare per i tuoi limiti giornalieri. La stessa chiave con un altro corpo risponde `422 idempotency_mismatch`. Una chiave non viene riproposta dopo che il climber ricollega la tua app.
+`Idempotency-Key` rende sicuro un nuovo tentativo dopo una risposta persa. Invia la stessa chiave e lo stesso corpo entro 24 ore e ottieni la risposta originale, senza un secondo allenamento e senza contare per i tuoi limiti giornalieri. La stessa chiave con un altro corpo risponde `422 idempotency_mismatch`. Boardsesh ricorda una chiave per 24 ore. Una chiave non viene riproposta dopo che il climber ricollega la tua app.
 
 ## Leggi i risultati [#results]
 
@@ -81,11 +81,11 @@ I risultati compaiono solo quando lo stato è `completed` o `auto_closed`. Board
 - Iscriviti al [webhook](/it/developers/webhooks) workout.completed. Porta il workoutId.
 - Fai polling. Controlla gli allenamenti avviati quando il climber apre la tua app e verifica ogni allenamento avviato più vecchio di un giorno.
 
-<CodeSample id="workoutResult" title={"Un allenamento concluso"} />
+<CodeSample id="workoutResult" title={"Un allenamento concluso (abbreviato)"} />
 
 I risultati contengono solo le salite di quell’allenamento, in ordine di tempo, ciascuna con la fase su cui è stata registrata (`blockIndex`, oppure null). Le fasi native 4x4 riportano anche l’avanzamento dei giri.
 
-I risultati contengono al massimo {new Intl.NumberFormat('it').format(WORKOUT_RESULT_MAX_TICKS)} tick. Un allenamento concluso oltre questo limite arriva con `resultsOmitted: "too_large"` al posto di `results`, sia in GET sia nell’elenco. Non arriva mai con un elenco accorciato. Tratta allo stesso modo qualsiasi valore di resultsOmitted che non conosci: concluso, risultati non disponibili.
+I risultati contengono al massimo {new Intl.NumberFormat('it').format(WORKOUT_RESULT_MAX_TICKS)} tick. Il limite conta ogni tick della sessione del climber, non solo quelli che appartengono all’allenamento. Un allenamento concluso oltre questo limite arriva con `resultsOmitted: "too_large"` al posto di `results`, sia in GET sia nell’elenco. Non arriva mai con un elenco accorciato. Tratta allo stesso modo qualsiasi valore di resultsOmitted che non conosci: concluso, risultati non disponibili.
 
 ## Limiti [#limits]
 

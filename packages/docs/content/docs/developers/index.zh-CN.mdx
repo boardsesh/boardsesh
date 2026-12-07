@@ -76,7 +76,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 ## 限制 [#limits]
 
 - API：每位攀岩者每分钟 {API_PER_CLIMBER} 次请求，每个应用每分钟 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。
-- 令牌端点：每位攀岩者每分钟 {REFRESH_PER_CLIMBER} 次刷新；每个应用与客户端 IP 组合每分钟 {TOKEN_EXCHANGE_PER_APP_AND_IP} 次授权码交换或撤销。
+- 令牌端点：每个连接（即连接到你应用的一位攀岩者）每分钟 {REFRESH_PER_CLIMBER} 次刷新；每个应用与客户端 IP 组合每分钟 {TOKEN_EXCHANGE_PER_APP_AND_IP} 次授权码交换或撤销。
 - 启动完整下载：每位攀岩者每分钟两次。下载返回带 Retry-After 的 503 时，至少等待所示时长。
 - limit 范围为 1 到 200，默认 100。页面可能为空且仍有 hasMore: true。
 - 变化保留 90 天。更旧的游标返回 410 cursor_expired，请不带游标重新完整下载。

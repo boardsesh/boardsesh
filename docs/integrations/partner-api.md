@@ -194,7 +194,7 @@ browser, and a WebView is where OAuth phishing lives.
 ```
 GET https://api.boardsesh.com/api/auth/oauth2/authorize
     ?response_type=code
-    &client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd
+    &client_id=YOUR_CLIENT_ID
     &redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh
     &scope=logbook%3Aread%20profile%3Aread%20offline_access
     &resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
@@ -262,7 +262,7 @@ Content-Type: application/x-www-form-urlencoded
 grant_type=authorization_code
 &code=SplxlOBeZQQYbYS6WxSbIA
 &redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh
-&client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd
+&client_id=YOUR_CLIENT_ID
 &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
 &resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
 &client_secret=...            (confidential apps only)
@@ -1184,8 +1184,9 @@ Boardsesh-Signature: t=1758150000,v1=5f1c...
 ```
 
 `user` is the id from `GET /v1/me` and stays the same across reconnects.
-Events can arrive out of order and more than once. Use `Boardsesh-Delivery-Id`
-to drop duplicates. Respond with any `2xx` within 2 seconds and do the work
+Events can arrive out of order and more than once. Use the body `id`
+(`evt_...`, the same on every retry and covered by the signature) to drop
+duplicates; `Boardsesh-Delivery-Id` is the same on every attempt of one delivery. Respond with any `2xx` within 2 seconds and do the work
 afterwards. We wait at most 5 seconds for your response headers, DNS,
 connection and TLS included; after that the attempt counts as a timeout. A
 `2xx` that takes longer than 4 seconds is delivered, but counts towards
@@ -1494,6 +1495,6 @@ Before you ship:
    fallback.
 8. Webhooks, if used: the endpoint passed verification, the handler verifies
    the signature on the raw body, replies `2xx` in under 2 seconds (unknown
-   event types included), and dedupes on `Boardsesh-Delivery-Id`.
+   event types included), and dedupes on the body `id`.
 9. Disconnecting in your app calls `DELETE /v1/connection`, and a disconnect from
    either side deletes the climber's Boardsesh data you stored.
