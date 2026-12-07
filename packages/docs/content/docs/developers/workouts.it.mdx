@@ -91,7 +91,7 @@ I risultati contengono al massimo {new Intl.NumberFormat('it').format(WORKOUT_RE
 
 - La tua app può creare {WORKOUTS_PER_CLIMBER_PER_DAY} allenamenti per un climber in qualsiasi arco di 24 ore.
 - Su tutti i climber, la tua app può crearne {new Intl.NumberFormat('it').format(WORKOUTS_PER_APP_PER_DAY)} in 24 ore, oppure {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} per ogni climber che può avere collegato contemporaneamente, se il valore è più alto.
-- Oltre un limite, POST risponde `429 workout_daily_limit`. Retry-After indica quanti secondi mancano a quando l’allenamento contato più vecchio compie un giorno, e RateLimit-Limit indica il limite. Boardsesh conta già questi limiti e annuncia nella [cronologia](/it/developers/changelog) prima di iniziare a rifiutare.
+- Oltre un limite, POST risponde `429 workout_daily_limit`. Retry-After indica quanti secondi mancano a quando l’allenamento contato più vecchio compie un giorno, e RateLimit-Limit indica il limite. Il limite per climber rifiuta già adesso, e gli allenamenti annullati e scaduti contano per questo limite. Il limite dell’intera app per ora viene solo contato: la [cronologia](/it/developers/changelog) lo annuncia prima che Boardsesh inizi a rifiutare oltre il limite.
 - Un allenamento salvato è al massimo {WORKOUT_SPEC_MAX_BYTES / 1024} KB di JSON UTF-8. Uno più grande risponde `422 invalid_block` con `field: "body"`. Titoli e note vengono salvati senza caratteri di controllo e in Unicode NFC.
 - Un corpo della richiesta oltre 64 KB risponde 413.
 - {WORKOUTS_UNFINISHED_PER_CLIMBER} allenamenti non conclusi per climber, come sopra.

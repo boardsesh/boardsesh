@@ -91,7 +91,7 @@ GET /v1/workouts/{"{id}"} 需要 workouts:read，返回训练及其当前状态�
 
 - 在任意 24 小时内，你的应用可为同一位攀岩者创建 {WORKOUTS_PER_CLIMBER_PER_DAY} 个训练。
 - 对所有攀岩者合计，你的应用在 24 小时内可创建 {new Intl.NumberFormat('zh-CN').format(WORKOUTS_PER_APP_PER_DAY)} 个，或按它可能同时连接的每位攀岩者 {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} 个计算，取较大者。
-- 超出限制时，POST 返回 `429 workout_daily_limit`。Retry-After 表示距离最早被计数的训练满一天还有多少秒，RateLimit-Limit 指明限制值。Boardsesh 现在只计数，并会在开始拒绝之前在[更新日志](/zh-CN/developers/changelog)中公布。
+- 超出限制时，POST 返回 `429 workout_daily_limit`。Retry-After 表示距离最早被计数的训练满一天还有多少秒，RateLimit-Limit 指明限制值。每位攀岩者的限制现在已会拒绝，已取消和已过期的训练也计入其中。整个应用的限制目前只计数：Boardsesh 开始拒绝超出部分之前，会先在[更新日志](/zh-CN/developers/changelog)中公布。
 - 保存的训练最大为 {WORKOUT_SPEC_MAX_BYTES / 1024} KB 的 UTF-8 JSON。更大的会返回 `422 invalid_block`，并带 `field: "body"`。标题和备注存储时不含控制字符，并采用 Unicode NFC。
 - 请求正文超过 64 KB 时返回 413。
 - 每位攀岩者 {WORKOUTS_UNFINISHED_PER_CLIMBER} 个未完成的训练，如上所述。

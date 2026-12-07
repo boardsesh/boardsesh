@@ -91,7 +91,7 @@ Les résultats contiennent au plus {new Intl.NumberFormat('fr').format(WORKOUT_R
 
 - Ton app peut créer {WORKOUTS_PER_CLIMBER_PER_DAY} entraînements pour un même grimpeur sur n’importe quelles 24 heures.
 - Tous grimpeurs confondus, ton app peut en créer {new Intl.NumberFormat('fr').format(WORKOUTS_PER_APP_PER_DAY)} en 24 heures, ou {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} par grimpeur qu’elle peut avoir connecté en même temps, selon le plus grand.
-- Au-delà d’une limite, POST répond `429 workout_daily_limit`. Retry-After donne le nombre de secondes avant que l’entraînement compté le plus ancien ait un jour, et RateLimit-Limit nomme la limite. Boardsesh compte ces limites dès maintenant et l’annonce dans l’[historique](/fr/developers/changelog) avant de commencer à refuser.
+- Au-delà d’une limite, POST répond `429 workout_daily_limit`. Retry-After donne le nombre de secondes avant que l’entraînement compté le plus ancien ait un jour, et RateLimit-Limit nomme la limite. La limite par grimpeur refuse dès maintenant, et les entraînements annulés et expirés comptent dedans. La limite de toute l’app est seulement comptée pour l’instant : l’[historique](/fr/developers/changelog) l’annonce avant que Boardsesh commence à refuser au-delà.
 - Un entraînement enregistré fait au plus {WORKOUT_SPEC_MAX_BYTES / 1024} Ko de JSON UTF-8. Un plus gros répond `422 invalid_block` avec `field: "body"`. Les titres et les notes sont stockés sans caractères de contrôle et en Unicode NFC.
 - Un corps de requête de plus de 64 Ko répond 413.
 - {WORKOUTS_UNFINISHED_PER_CLIMBER} entraînements non terminés par grimpeur, comme ci-dessus.

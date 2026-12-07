@@ -91,7 +91,7 @@ Ergebnisse enthalten höchstens {new Intl.NumberFormat('de').format(WORKOUT_RESU
 
 - Deine App kann in beliebigen 24 Stunden {WORKOUTS_PER_CLIMBER_PER_DAY} Workouts für eine Kletterer*in anlegen.
 - Über alle Kletterer*innen hinweg kann deine App {new Intl.NumberFormat('de').format(WORKOUTS_PER_APP_PER_DAY)} in 24 Stunden anlegen, oder {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} für jede Kletterer*in, die gleichzeitig verbunden sein darf, je nachdem, was mehr ist.
-- Über einem Limit antwortet POST mit `429 workout_daily_limit`. Retry-After nennt die Sekunden, bis das älteste gezählte Workout einen Tag alt ist, und RateLimit-Limit benennt das Limit. Boardsesh zählt diese Limits jetzt und kündigt im [Änderungsprotokoll](/de/developers/changelog) an, bevor es anfängt abzulehnen.
+- Über einem Limit antwortet POST mit `429 workout_daily_limit`. Retry-After nennt die Sekunden, bis das älteste gezählte Workout einen Tag alt ist, und RateLimit-Limit benennt das Limit. Das Limit pro Kletterer*in lehnt jetzt ab, und abgebrochene und abgelaufene Workouts zählen dazu. Das appweite Limit wird vorerst nur gezählt: Das [Änderungsprotokoll](/de/developers/changelog) kündigt an, bevor Boardsesh anfängt, darüber hinaus abzulehnen.
 - Ein gespeichertes Workout umfasst höchstens {WORKOUT_SPEC_MAX_BYTES / 1024} KB UTF-8-JSON. Ein größeres antwortet mit `422 invalid_block` und `field: "body"`. Titel und Notizen werden ohne Steuerzeichen und in Unicode NFC gespeichert.
 - Ein Anfrage-Body über 64 KB antwortet mit 413.
 - {WORKOUTS_UNFINISHED_PER_CLIMBER} unbeendete Workouts pro Kletterer*in, wie oben.

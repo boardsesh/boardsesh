@@ -91,7 +91,7 @@ Results hold at most {new Intl.NumberFormat('en-US').format(WORKOUT_RESULT_MAX_T
 
 - Your app can create {WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in any 24 hours.
 - Across all climbers, your app can create {new Intl.NumberFormat('en-US').format(WORKOUTS_PER_APP_PER_DAY)} in 24 hours, or {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} for each climber it may have connected at once, whichever is more.
-- Past a limit, POST answers `429 workout_daily_limit`. Retry-After says how many seconds until the oldest counted workout is a day old, and RateLimit-Limit names the limit. Boardsesh counts these limits now and announces in the [changelog](/en/developers/changelog) before it starts refusing.
+- Past a limit, POST answers `429 workout_daily_limit`. Retry-After says how many seconds until the oldest counted workout is a day old, and RateLimit-Limit names the limit. The per-climber limit refuses now, and cancelled and expired workouts count toward it. The app-wide limit is only counted for now: the [changelog](/en/developers/changelog) announces before Boardsesh starts refusing past it.
 - A stored workout is at most {WORKOUT_SPEC_MAX_BYTES / 1024} KB of UTF-8 JSON. A larger one answers `422 invalid_block` with `field: "body"`. Titles and notes are stored without control characters and in Unicode NFC.
 - A request body over 64 KB answers 413.
 - {WORKOUTS_UNFINISHED_PER_CLIMBER} unfinished workouts per climber, as above.

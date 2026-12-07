@@ -74,7 +74,7 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
     '../../../auth/partner/registration-rules',
   ],
   // The admin page's suspend, unsuspend, ban, unban and verify email: plain SQL, whatever the mode,
-  // and the console's recent-sign-in rule for suspend and ban.
+  // and the console's recent-sign-in rule for suspend, ban and verify email.
   'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-moderation.ts': [
     '../../../auth/partner/developer-ban',
     '../../../auth/partner/developer-change',
