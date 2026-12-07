@@ -667,6 +667,16 @@ this form in the community sheet's React Native host: that separates the native
 scroll owners. The shared filter model and live-selection handlers remain in
 `ClimbFilterSheet`; iOS and browser presentation stay unchanged.
 
+The Android Filters sheet disables Material's automatic content insets (#8446).
+Its offset-dependent top padding can change a tall sheet's measured height and
+expanded anchor during a handle drag, causing repeated bouncing. Keep the safe-area
+padding inside the fixed-height Compose column instead, reserving the default
+48dp handle and the top safe area when bounding its height. Fixed top padding on the
+sheet also protects the handle when keyboard constraints shrink the native modal
+without changing React Native's window height. The sheet's `imePadding`
+modifier still clears the keyboard; explicit content insets alone disable Material's
+default keyboard padding. This uses existing native APIs and needs no new binary.
+
 The Expo UI lazy-list bridge patch supplies scroll snapshots, initial position
 restoration and native centering. Picker navigation snapshots the form's section
 key and the grade rail position before suspension, then restores them on return.
