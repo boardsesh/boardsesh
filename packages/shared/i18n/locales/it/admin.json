@@ -258,13 +258,9 @@
   "gymSettings": {
     "heading": "Impostazioni delle palestre",
     "autoApprove": {
-      "label": "Approva in automatico le richieste di proprietà",
-      "description": "Assegna le palestre senza proprietario direttamente a chi le rivendica. Le richieste su una palestra che ha già un proprietario arrivano comunque a te.",
-      "queueNote": "Le richieste già in coda restano lì."
+      "description": "Le richieste su palestre senza proprietario si approvano da sole quando l'account supera tutti i controlli. Le richieste su una palestra che ha già un proprietario arrivano comunque a te."
     },
     "snackbar": {
-      "enabled": "Approvazione automatica attiva.",
-      "disabled": "Approvazione automatica disattivata.",
       "saveFailed": "Impossibile salvare. Riprova.",
       "loadFailed": "Impossibile caricare le impostazioni delle palestre."
     },

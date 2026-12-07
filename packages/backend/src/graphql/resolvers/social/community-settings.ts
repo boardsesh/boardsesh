@@ -10,17 +10,16 @@ import { requireAdmin, requireAdminOrLeader, hasAdmin } from './roles';
  * Settings under this prefix configure gym operations rather than climb-grade
  * moderation, and they gate actions (`requireAdmin`) that community leaders
  * cannot perform themselves. They are therefore admin-only to write and hidden
- * from non-admin reads — otherwise a leader could flip `gym_claim_auto_approve`
- * on and then claim a gym, escalating straight past the gym-claim admin gate.
+ * from non-admin reads — otherwise a leader could raise
+ * `gym_claim_auto_approve_daily_cap` and let more claims skip the admin queue.
  */
 export const GYM_SETTING_PREFIX = 'gym_';
 
-export const GYM_CLAIM_AUTO_APPROVE_KEY = 'gym_claim_auto_approve';
-
 /**
  * How many claims may approve themselves across every account in a rolling 24
- * hours (docs/product/gym-claims.md). Past it, claims wait for review. The
- * `gym_` prefix makes it admin-only, like the switch it limits.
+ * hours (docs/product/gym-claims.md). Past it, claims wait for review, and 0
+ * sends every claim to review: this is the switch that stops auto-approval.
+ * The `gym_` prefix makes it admin-only.
  */
 export const GYM_CLAIM_AUTO_APPROVE_DAILY_CAP_KEY = 'gym_claim_auto_approve_daily_cap';
 
@@ -35,7 +34,7 @@ export function isGymSettingKey(key: string): boolean {
 //
 // NOTE: any key added here starting with `gym_` is automatically admin-only to
 // write AND hidden from non-admin reads (see GYM_SETTING_PREFIX above). That is
-// deliberate for claim auto-approval, but it means a harmless gym setting —
+// deliberate for the claim auto-approval cap, but it means a harmless gym setting —
 // `gym_display_order`, say — would silently inherit the same access control.
 // Name it outside the prefix if it doesn't need admin gating.
 export const DEFAULTS: Record<string, string> = {
@@ -44,8 +43,6 @@ export const DEFAULTS: Record<string, string> = {
   outlier_grade_diff: '2',
   admin_vote_weight: '3',
   leader_vote_weight: '2',
-  // Off until an admin turns it on — auto-approval transfers gym ownership.
-  [GYM_CLAIM_AUTO_APPROVE_KEY]: '0',
   [GYM_CLAIM_AUTO_APPROVE_DAILY_CAP_KEY]: String(DEFAULT_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP),
 };
 
@@ -109,19 +106,11 @@ export async function resolveCommunitySetting(
 }
 
 /**
- * Is auto-approval of gym ownership claims turned on? Global-scope only — a gym
- * claim isn't tied to a climb or a board type, so the cascade falls straight
- * through to the global row and then the (off) default.
- */
-export async function gymClaimAutoApproveEnabled(): Promise<boolean> {
-  const value = await resolveCommunitySetting(GYM_CLAIM_AUTO_APPROVE_KEY);
-  return value === '1' || value === 'true';
-}
-
-/**
- * The global cap on claims that approve themselves in 24 hours. A value that is
- * not a whole number reads as the default; a negative one as 0 (nothing
- * approves itself).
+ * The global cap on claims that approve themselves in 24 hours. Global-scope
+ * only: a gym claim isn't tied to a climb or a board type, so the cascade falls
+ * straight through to the global row and then the default. A value that is not
+ * a whole number reads as the default; a negative one as 0 (nothing approves
+ * itself).
  */
 export async function gymClaimAutoApproveDailyCap(): Promise<number> {
   const value = (await resolveCommunitySetting(GYM_CLAIM_AUTO_APPROVE_DAILY_CAP_KEY)).trim();

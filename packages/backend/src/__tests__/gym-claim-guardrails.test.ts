@@ -251,7 +251,6 @@ beforeEach(async () => {
   await Promise.all(OLD_ACCOUNTS.map((id) => insertUser(id, 60)));
   await insertUser(NEW_ACCOUNT, 2);
   await db.insert(dbSchema.communityRoles).values({ userId: GLOBAL_ADMIN, role: 'admin', boardType: null });
-  await setSetting('gym_claim_auto_approve', '1');
 });
 
 afterAll(() => {
@@ -420,14 +419,15 @@ describe('auto-approval guards', () => {
     expect(stops).toEqual(['not_unclaimed', 'not_unclaimed', 'not_unclaimed', 'rate_limited']);
   });
 
-  it('does nothing while the setting is off', async () => {
-    await setSetting('gym_claim_auto_approve', '0');
+  it('leaves every claim queued while the daily cap is 0, the off switch', async () => {
+    await setSetting('gym_claim_auto_approve_daily_cap', '0');
     const gym = await insertGym(SYSTEM_OWNER);
     const claim = await insertPendingClaim(gym.id, CLAIMANT);
     expect(await tryAutoApproveAdminClaim(authCtx(CLAIMANT), gym, claim)).toEqual({
       applied: null,
-      stoppedBy: 'disabled',
+      stoppedBy: 'daily_cap_reached',
     });
+    expect((await claimFor(gym.id, CLAIMANT)).status).toBe('pending');
   });
 });
 
@@ -568,7 +568,8 @@ describe('probation after a claim approved itself', () => {
   });
 
   it('does not apply after a claim an admin approved', async () => {
-    await setSetting('gym_claim_auto_approve', '0');
+    // A cap of 0 sends this claim to review.
+    await setSetting('gym_claim_auto_approve_daily_cap', '0');
     const reviewedGym = await insertGym(SYSTEM_OWNER, 'Reviewed Gym');
     const board = await insertBoard(SYSTEM_OWNER, reviewedGym.id);
     expect(await requestClaim(OTHER_CLAIMANT, reviewedGym.uuid)).toBe('admin_review');
@@ -920,7 +921,8 @@ describe('the daily digest section for claims that approved themselves', () => {
   it('lists each with the gym, the claimant, their account age and a revert link', async () => {
     const { claim } = await autoApprovedGym(CLAIMANT, 'Digest Gym');
     // An admin-approved claim is not in it.
-    await setSetting('gym_claim_auto_approve', '0');
+    // A cap of 0 sends this claim to review.
+    await setSetting('gym_claim_auto_approve_daily_cap', '0');
     const reviewedGym = await insertGym(SYSTEM_OWNER, 'Reviewed Gym');
     const reviewed = await insertPendingClaim(reviewedGym.id, OTHER_CLAIMANT);
     await socialGymClaimMutations.reviewGymClaim(

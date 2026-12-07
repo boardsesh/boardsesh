@@ -296,13 +296,9 @@
   "gymSettings": {
     "heading": "Paramètres des salles",
     "autoApprove": {
-      "label": "Approuver automatiquement les revendications",
-      "description": "Confiez les salles sans propriétaire à la personne qui les revendique. Les revendications sur une salle déjà détenue vous reviennent toujours.",
-      "queueNote": "Les revendications déjà en file d'attente y restent."
+      "description": "Les revendications d'une salle sans propriétaire s'approuvent automatiquement quand le compte passe toutes les vérifications. Les revendications sur une salle déjà détenue vous reviennent toujours."
     },
     "snackbar": {
-      "enabled": "Approbation automatique activée.",
-      "disabled": "Approbation automatique désactivée.",
       "saveFailed": "Enregistrement impossible. Réessayez.",
       "loadFailed": "Impossible de charger les paramètres des salles."
     },

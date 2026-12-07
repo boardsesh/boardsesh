@@ -23,10 +23,8 @@ vi.mock('@/app/lib/graphql/client', () => ({
   createGraphQLHttpClient: () => ({ request: mockRequest }),
 }));
 
-const AUTO_APPROVE_KEY = 'gym_claim_auto_approve';
-
-/** The panel's only control. MUI's Switch renders its input with role="switch". */
-const getSwitch = () => screen.getByRole('switch') as HTMLInputElement;
+const capField = () => screen.getByRole('spinbutton', { name: 'Daily limit' }) as HTMLInputElement;
+const saveButton = () => screen.getByRole('button', { name: 'Save limit' }) as HTMLButtonElement;
 
 /** The panel reads and writes through React Query, so it needs a client. */
 const renderPanel = () =>
@@ -41,91 +39,30 @@ beforeEach(() => {
 });
 
 describe('GymSettingsPanel', () => {
-  it('reads the saved value — an unset setting shows as off', async () => {
-    mockRequest.mockResolvedValueOnce({ communitySettings: [] });
-
-    renderPanel();
-
-    await waitFor(() => expect(getSwitch().disabled).toBe(false));
-    expect(getSwitch().checked).toBe(false);
-  });
-
-  it('reflects a saved value of "1" as on', async () => {
+  it('has no on/off switch: auto-approval is always on, and the daily limit bounds it', async () => {
+    // The retired switch's row can still sit in the database. It must not bring the switch back.
     mockRequest.mockResolvedValueOnce({
-      communitySettings: [{ id: '1', scope: 'global', scopeKey: '', key: AUTO_APPROVE_KEY, value: '1' }],
-    });
-
-    renderPanel();
-
-    await waitFor(() => expect(getSwitch().checked).toBe(true));
-  });
-
-  it('writes the global setting when toggled on', async () => {
-    mockRequest.mockResolvedValueOnce({ communitySettings: [] });
-    renderPanel();
-    await waitFor(() => expect(getSwitch().disabled).toBe(false));
-
-    mockRequest.mockResolvedValueOnce({ setCommunitySettings: { id: '1', key: AUTO_APPROVE_KEY, value: '1' } });
-    fireEvent.click(getSwitch());
-
-    // onSettled refetches, so the write is not necessarily the last call.
-    await waitFor(() =>
-      expect(mockRequest).toHaveBeenCalledWith(expect.anything(), {
-        input: { scope: 'global', scopeKey: '', key: AUTO_APPROVE_KEY, value: '1' },
-      }),
-    );
-    expect(getSwitch().checked).toBe(true);
-  });
-
-  it('writes "0" when toggled back off', async () => {
-    mockRequest.mockResolvedValueOnce({
-      communitySettings: [{ id: '1', scope: 'global', scopeKey: '', key: AUTO_APPROVE_KEY, value: '1' }],
+      communitySettings: [{ id: '1', scope: 'global', scopeKey: '', key: 'gym_claim_auto_approve', value: '0' }],
     });
     renderPanel();
-    await waitFor(() => expect(getSwitch().checked).toBe(true));
-
-    mockRequest.mockResolvedValueOnce({ setCommunitySettings: { id: '1', key: AUTO_APPROVE_KEY, value: '0' } });
-    fireEvent.click(getSwitch());
-
-    // onSettled refetches, so the write is not necessarily the last call.
-    await waitFor(() =>
-      expect(mockRequest).toHaveBeenCalledWith(expect.anything(), {
-        input: { scope: 'global', scopeKey: '', key: AUTO_APPROVE_KEY, value: '0' },
-      }),
-    );
-    expect(getSwitch().checked).toBe(false);
+    await waitFor(() => expect(capField().disabled).toBe(false));
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText(/approve themselves when the account passes every check/)).toBeTruthy();
   });
 
-  it('surfaces a load failure and leaves the switch disabled', async () => {
+  it('surfaces a load failure and leaves the daily limit disabled', async () => {
     mockRequest.mockRejectedValueOnce(new Error('network down'));
 
     renderPanel();
 
     await screen.findByText("Couldn't load gym settings.");
-    // Never let a failed read look like "auto-approval is off" — the switch
-    // stays disabled so an admin can't act on a value we never received.
-    expect(getSwitch().disabled).toBe(true);
-  });
-
-  it('rolls the toggle back when the write is rejected', async () => {
-    mockRequest.mockResolvedValueOnce({ communitySettings: [] });
-    renderPanel();
-    await waitFor(() => expect(getSwitch().disabled).toBe(false));
-
-    // A community leader hitting the admin-only gate looks exactly like this.
-    mockRequest.mockRejectedValueOnce(new Error('Admin role required for this operation'));
-    fireEvent.click(getSwitch());
-
-    // The optimistic flip must not survive a rejected write, or the admin walks
-    // away believing auto-approval is on when the server never stored it.
-    await waitFor(() => expect(getSwitch().checked).toBe(false));
+    // Never let a failed read look like the default — the field stays disabled
+    // so an admin can't act on a value we never received.
+    expect(capField().disabled).toBe(true);
   });
 });
 
 describe('GymSettingsPanel: the daily limit', () => {
-  const capField = () => screen.getByRole('spinbutton', { name: 'Daily limit' }) as HTMLInputElement;
-  const saveButton = () => screen.getByRole('button', { name: 'Save limit' }) as HTMLButtonElement;
-
   it("shows the backend's default of 10 while the setting is unset", async () => {
     mockRequest.mockResolvedValueOnce({ communitySettings: [] });
     renderPanel();

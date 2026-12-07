@@ -1648,8 +1648,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
 
   -- Scoped key/value config (scope: global | board | climb). Holds the grade
   -- proposal thresholds and the gym_ operational settings, including
-  -- gym_claim_auto_approve, which requestGymClaim reads to decide whether an
-  -- unclaimed listing can be handed over without a human reviewing it.
+  -- gym_claim_auto_approve_daily_cap, which bounds how many unclaimed listings
+  -- requestGymClaim hands over in a day without a human reviewing them.
   DROP TABLE IF EXISTS "community_settings" CASCADE;
   CREATE TABLE IF NOT EXISTS "community_settings" (
     "id" bigserial PRIMARY KEY NOT NULL,

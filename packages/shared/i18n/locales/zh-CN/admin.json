@@ -296,13 +296,9 @@
   "gymSettings": {
     "heading": "岩馆设置",
     "autoApprove": {
-      "label": "自动批准所有权认领",
-      "description": "未认领的岩馆由认领人直接接管。若岩馆已有所有者，认领申请仍需你审核。",
-      "queueNote": "已在队列中等待的认领仍会保留。"
+      "description": "未认领的岩馆，若认领账号通过全部检查，认领会自动批准。若岩馆已有所有者，认领申请仍需你审核。"
     },
     "snackbar": {
-      "enabled": "已开启自动批准。",
-      "disabled": "已关闭自动批准。",
       "saveFailed": "无法保存，请重试。",
       "loadFailed": "无法加载岩馆设置。"
     },

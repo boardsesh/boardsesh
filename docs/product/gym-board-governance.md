@@ -68,7 +68,7 @@ Auto-approval applies only when all of these hold:
 - The account is at least 30 days old and has never had a claim auto-approved.
 - Fewer than the daily cap (`gym_claim_auto_approve_daily_cap`, default 10) were auto-approved today.
 
-Anything else goes to review, as before. For 14 days after an auto-approval, nobody at that gym can delete the gym, delete boards, remove members or add admins. Each auto-approval appears in the admin's daily digest with a one-tap revert. Auto-approval stays off until an admin turns on `gym_claim_auto_approve`.
+Anything else goes to review, as before. For 14 days after an auto-approval, nobody at that gym can delete the gym, delete boards, remove members or add admins. Each auto-approval appears in the admin's daily digest with a one-tap revert. Auto-approval is always on; setting the daily cap to 0 in /admin stops it.
 
 ### 4. Everyone can see who runs a gym and who added a board
 

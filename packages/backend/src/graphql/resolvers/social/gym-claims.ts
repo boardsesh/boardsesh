@@ -8,7 +8,6 @@ import { afterCommit, transactionWithAfterCommit, type DbTransaction } from '../
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from './roles';
-import { gymClaimAutoApproveEnabled } from './community-settings';
 import { userCanEditGym } from './gyms';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
 import { createGymManageAccessNotification } from './gym-notifications';
@@ -529,7 +528,6 @@ export async function verifyGymClaimByToken(token: string): Promise<
 /** Why a claim was left for review instead of approving itself. Logged; never shown to the claimant. */
 export type AutoApproveStop =
   | AutoApproveGuard
-  | 'disabled'
   | 'rate_limited'
   | 'not_unclaimed'
   | 'superseded'
@@ -541,14 +539,15 @@ export type AutoApproveResult =
   | { applied: null; stoppedBy: AutoApproveStop };
 
 /**
- * Auto-approve an admin-review claim when the admin setting is on, the gym is
+ * Auto-approve an admin-review claim when the gym is
  * still owned by the system import user (an unclaimed location-sync listing
  * nobody has taken) and every guard passes (`gym-claim-guardrails.ts`,
  * docs/product/gym-claims.md). Claims that would displace a real person are
- * deliberately left in the queue for a human, so turning the setting on can't
- * be used to take a gym away from its owner.
+ * deliberately left in the queue for a human, so auto-approval can't be used to
+ * take a gym away from its owner. The daily cap is the off switch: set it to 0
+ * in /admin and every claim waits for review.
  *
- * Order: the setting, the per-account rate limit, the gym still unclaimed, the
+ * Order: the per-account rate limit, the gym still unclaimed, the
  * guards, then `applyGymClaim` with `autoApprove`, which takes the advisory
  * lock and checks the guards again under it.
  *
@@ -586,8 +585,6 @@ export async function tryAutoApproveAdminClaim(
     else logger.info(message, { claimId: claim.id, stoppedBy });
     return { applied: null, stoppedBy };
   };
-  if (!(await gymClaimAutoApproveEnabled())) return { applied: null, stoppedBy: 'disabled' };
-
   try {
     // Tighter than requestGymClaim's own limit: each pass here can hand over a
     // gym. The cap is global rather than per-instance — the caller is always

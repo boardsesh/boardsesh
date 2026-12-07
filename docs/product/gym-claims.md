@@ -16,33 +16,31 @@ Anyone signed in who can't already edit the gym, on a public gym, unless the gym
 
 Adding a gym that already looks listed is refused (`GYM_SIMILAR_EXISTS`, see "Creating a gym" in [gym-board-governance.md](gym-board-governance.md)). Each gym the refusal names carries `isClaimable` and `canClaimByDomain`, computed the same way as for `findSimilarGyms`, so staff who meant to add their own gym are offered its claim rather than a copy. Creating also stops once an account has listed 25 gyms itself (`GYM_LIMIT_REACHED`). A gym held through an approved claim or an admin handover doesn't count toward it, so staff who claim many listings can still add one; a gym whose claim is still pending does count.
 
-## Turning auto-approval on
+## The daily cap, and how to stop auto-approval
 
-Auto-approval is off until a global admin turns it on. It is two community settings, global scope, both admin-only because of their `gym_` prefix:
+Auto-approval is always on. It ran behind a `gym_claim_auto_approve` switch until December 2026, when the switch was removed after a period on in production. One community setting bounds it, global scope, admin-only because of its `gym_` prefix:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `gym_claim_auto_approve` | `0` | `1` turns auto-approval on |
 | `gym_claim_auto_approve_daily_cap` | `10` | at most this many claims approve themselves in any 24 hours, across all accounts. `0` stops them all; a negative value reads as 0, and one that is not a whole number as 10 |
 
-Both are in /admin settings (`gym-settings-panel.tsx`): the switch, and under it the daily limit. The field shows the cap the backend applies, read the backend's way (any whole number, a negative one as 0, 10 while unset or unreadable); a new value must be a whole number from 0 to 1000. The founder turns `gym_claim_auto_approve` on in production; nobody else flips it.
+It is in /admin settings (`gym-settings-panel.tsx`) as the daily limit. The field shows the cap the backend applies, read the backend's way (any whole number, a negative one as 0, 10 while unset or unreadable); a new value must be a whole number from 0 to 1000. **To stop auto-approval, set the daily limit to 0**: every claim then waits for review, and the claims that already approved themselves are untouched. A leftover `gym_claim_auto_approve` row in `community_settings` is ignored.
 
 ## The guards
 
 `tryAutoApproveAdminClaim` in `packages/backend/src/graphql/resolvers/social/gym-claims.ts` runs, in order:
 
-1. The setting is on.
-2. The per-account rate limit: 3 tries a minute (`gymClaimAutoApprove`).
-3. The gym is still owned by the SYSTEM account (an unclaimed synced listing).
-4. The five guards in `gym-claim-guardrails.ts` (`firstFailedAutoApproveGuard`):
+1. The per-account rate limit: 3 tries a minute (`gymClaimAutoApprove`).
+2. The gym is still owned by the SYSTEM account (an unclaimed synced listing).
+3. The five guards in `gym-claim-guardrails.ts` (`firstFailedAutoApproveGuard`):
    - `already_auto_approved`: the account has never had a claim approve itself. A reverted one still counts. One per account, ever.
    - `account_too_new`: the account is at least 30 days old (`users.created_at`).
    - `climber_boards_linked`: no live board owned by another climber is linked to the gym. Such a claim hands someone power over other people's boards, so a person decides. Synced boards and the claimant's own boards don't count.
    - `gym_has_staff`: the gym has no `gym_members` row with role `admin` or `editor`, the claimant's own included. A gym nobody owns but somebody staffs is already run by someone, and the claim would put the claimant over them, so a person decides. Plain members don't count.
    - `daily_cap_reached`: fewer than `gym_claim_auto_approve_daily_cap` claims approved themselves in the last 24 hours.
-5. `applyGymClaim(claim, { requireCurrentOwnerId: SYSTEM, autoApprove: true })`. It takes one advisory lock for every auto-approval (`pg_advisory_xact_lock(8043, 1)`), then the gym's row lock, and checks the five guards again under them. Without the lock, two claims on two gyms could both read the count below the cap and both apply. `addGymMember` and `grantGymWriteAccess` write their row under the same gym row lock, so staff can't slip in between the check and the transfer.
+4. `applyGymClaim(claim, { requireCurrentOwnerId: SYSTEM, autoApprove: true })`. It takes one advisory lock for every auto-approval (`pg_advisory_xact_lock(8043, 1)`), then the gym's row lock, and checks the five guards again under them. Without the lock, two claims on two gyms could both read the count below the cap and both apply. `addGymMember` and `grantGymWriteAccess` write their row under the same gym row lock, so staff can't slip in between the check and the transfer.
 
-Any stop leaves the claim `pending` in the admin queue, exactly as if auto-approval were off: the admin gets the usual queued-claim email and the claimant sees "under review". The reason is logged with the claim id and nothing else (`[GymClaim] Claim left for review instead of approving itself`, `stoppedBy`). A day that hits the cap logs it as a warning.
+Any stop leaves the claim `pending` in the admin queue, exactly as if it had never tried to approve itself: the admin gets the usual queued-claim email and the claimant sees "under review". The reason is logged with the claim id and nothing else (`[GymClaim] Claim left for review instead of approving itself`, `stoppedBy`). A day that hits the cap logs it as a warning.
 
 A claim that approved itself is `method = 'admin'`, `reviewed_by IS NULL`, status `approved` (or `revoked` once reverted). There is no separate column. Its approval time is its `gym_claim_ownership_decisions.decided_at`.
 

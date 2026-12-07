@@ -120,13 +120,9 @@
   "gymSettings": {
     "heading": "Ajustes de rocódromos",
     "autoApprove": {
-      "label": "Aprobar reclamaciones automáticamente",
-      "description": "Entrega los rocódromos sin dueño a quien los reclame. Las reclamaciones sobre un rocódromo que ya tiene dueño te siguen llegando a ti.",
-      "queueNote": "Las reclamaciones que ya están en la cola se quedan ahí."
+      "description": "Las reclamaciones sobre rocódromos sin dueño se aprueban solas cuando la cuenta pasa todas las comprobaciones. Las reclamaciones sobre un rocódromo que ya tiene dueño te siguen llegando a ti."
     },
     "snackbar": {
-      "enabled": "Aprobación automática activada.",
-      "disabled": "Aprobación automática desactivada.",
       "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar los ajustes de rocódromos."
     },

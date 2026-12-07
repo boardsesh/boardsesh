@@ -289,6 +289,14 @@ const withInterceptedGymUpdate = async <T>(
   }
 };
 
+/** Set the global auto-approval daily cap by writing the row directly. 0 sends every claim to review. */
+const setDailyCap = (cap: number) =>
+  db.execute(sql`
+    INSERT INTO community_settings (scope, scope_key, key, value, created_at, updated_at)
+    VALUES ('global', '', 'gym_claim_auto_approve_daily_cap', ${String(cap)}, now(), now())
+    ON CONFLICT (scope, scope_key, key) DO UPDATE SET value = EXCLUDED.value
+  `);
+
 const gymOwnerId = async (gymUuid: string): Promise<string> => {
   const result = await db.execute(sql`SELECT owner_id FROM gyms WHERE uuid = ${gymUuid} LIMIT 1`);
   return Array.from(result as Iterable<{ owner_id: string }>)[0].owner_id;
@@ -1323,6 +1331,8 @@ describe('requestGymClaim — the website must be owner-vouched to self-verify (
   });
 
   it('leaves the admin-review fallback open on an un-vouched gym', async () => {
+    // Auto-approval would hand this listing over; the fallback queue is what's under test.
+    await setDailyCap(0);
     await insertUser(SYSTEM_OWNER);
     const catalogGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Catalog Wall', website: null });
     await insertBoard(catalogGym.id, SYSTEM_OWNER, 'kilter');
@@ -2096,16 +2106,8 @@ describe('claim security hardening', () => {
 });
 
 // ============================================================================
-// Auto-approval of admin-review claims (gym_claim_auto_approve)
+// Auto-approval of admin-review claims (always on; the daily cap is the off switch)
 // ============================================================================
-
-/** Turn the global auto-approve setting on/off by writing the row directly. */
-const setAutoApprove = (on: boolean) =>
-  db.execute(sql`
-    INSERT INTO community_settings (scope, scope_key, key, value, created_at, updated_at)
-    VALUES ('global', '', 'gym_claim_auto_approve', ${on ? '1' : '0'}, now(), now())
-    ON CONFLICT (scope, scope_key, key) DO UPDATE SET value = EXCLUDED.value
-  `);
 
 const claimRows = async (gymId: number) =>
   Array.from(
@@ -2120,7 +2122,8 @@ const gymSyncFrozenAt = async (gymUuid: string): Promise<Date | null> => {
 };
 
 describe('requestGymClaim — auto-approval', () => {
-  it('leaves the claim queued when the setting is off (default)', async () => {
+  it('leaves the claim queued when the daily cap is 0', async () => {
+    await setDailyCap(0);
     const claimGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Unclaimed Listing' });
 
     await expect(
@@ -2136,8 +2139,7 @@ describe('requestGymClaim — auto-approval', () => {
     expect(sendGymClaimAdminNotification).toHaveBeenCalledTimes(1);
   });
 
-  it('hands over an unclaimed (system-owned) listing on the spot when the setting is on', async () => {
-    await setAutoApprove(true);
+  it('hands over an unclaimed (system-owned) listing on the spot', async () => {
     const claimGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Auto Listing' });
 
     await expect(
@@ -2166,8 +2168,7 @@ describe('requestGymClaim — auto-approval', () => {
     expect(notifications[0].entity_id).toBe(claimGym.uuid);
   });
 
-  it('still queues a claim on a gym a real person owns, even with the setting on', async () => {
-    await setAutoApprove(true);
+  it('still queues a claim on a gym a real person owns', async () => {
     const claimGym = await insertGym({ ownerId: PRIOR_OWNER, name: 'Someone Elses Gym' });
 
     await expect(
@@ -2185,10 +2186,11 @@ describe('requestGymClaim — auto-approval', () => {
     expect(sendGymClaimOwnershipLostEmail).not.toHaveBeenCalled();
   });
 
-  it('approves a claim that was already queued before the setting was turned on', async () => {
+  it('approves a claim that was queued while the daily cap was 0', async () => {
     const claimGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Queued Then Enabled' });
 
-    // Queued while auto-approval was still off.
+    // Queued while the cap sent every claim to review.
+    await setDailyCap(0);
     await expect(
       socialGymClaimMutations.requestGymClaim(
         null,
@@ -2197,8 +2199,7 @@ describe('requestGymClaim — auto-approval', () => {
       ),
     ).resolves.toEqual({ status: 'admin_review' });
 
-    await setAutoApprove(true);
-
+    await setDailyCap(10);
     // Re-requesting now goes through instead of hitting the dedup early return.
     await expect(
       socialGymClaimMutations.requestGymClaim(
@@ -2218,7 +2219,10 @@ describe('requestGymClaim — auto-approval', () => {
     resetAllRateLimits();
     await insertUser(SYSTEM_OWNER);
     const claimGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Reviewed Catalog Listing' });
+    // Queue the claim first; the cap goes back up before the re-request below.
+    await setDailyCap(0);
     await socialGymClaimMutations.requestGymClaim(null, { input: { gymUuid: claimGym.uuid } }, authCtx(CLAIMANT));
+    await setDailyCap(10);
     const [pending] = await db.select().from(dbSchema.gymClaims).where(eq(dbSchema.gymClaims.gymId, claimGym.id));
 
     for (const [currentOwnerId, newOwnerId] of [
@@ -2238,7 +2242,6 @@ describe('requestGymClaim — auto-approval', () => {
         authCtx(GLOBAL_ADMIN),
       );
     }
-    await setAutoApprove(true);
     vi.clearAllMocks();
 
     // The system-owner guard passes again, but the newer handovers still make
@@ -2256,7 +2259,6 @@ describe('requestGymClaim — auto-approval', () => {
   });
 
   it('survives two users racing for the same unclaimed gym — one wins, neither errors', async () => {
-    await setAutoApprove(true);
     const claimGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Contested Listing' });
 
     // Real concurrency, so the loser can take either degradation path inside
@@ -2295,8 +2297,6 @@ describe('requestGymClaim — auto-approval', () => {
   });
 
   it('queues instead of erroring once the auto-approve rate limit is spent', async () => {
-    await setAutoApprove(true);
-
     // Every bucket `applyRateLimit` keeps is keyed `${userId}:${operation}`, and
     // its tier-1 in-process bucket is NOT reset between tests. Claiming as a
     // brand-new user each run guarantees an empty budget no matter what ran
@@ -2375,7 +2375,6 @@ describe('requestGymClaim — auto-approval', () => {
   });
 
   it('does not auto-approve a domain claim — it still has to prove the domain', async () => {
-    await setAutoApprove(true);
     // Owner-vouched on purpose: that is now the precondition for the email path
     // existing at all, so it is what keeps this test about auto-approval rather
     // than about the vouch guard. The un-vouched case is the next test.
@@ -2400,7 +2399,6 @@ describe('requestGymClaim — auto-approval', () => {
   });
 
   it('refuses the email path on a SYSTEM-owned gym and points at admin review', async () => {
-    await setAutoApprove(true);
     // A synced catalog gym's owner is the never-logged-in import user, so nobody
     // can ever vouch its website. The domain path is closed for it permanently —
     // the deliberate cost of closing the editor-repoints-the-website escalation.
@@ -2435,7 +2433,6 @@ describe('approving a claim lands the same way whichever path approves it', () =
     // Auto-approval is the only path that ever runs unattended, so if the two
     // ever drift, an admin-approved gym silently stops being sync-frozen and
     // the location sync starts overwriting the new owner's edits.
-    await setAutoApprove(true);
     const autoGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Parity Auto' });
     await expect(
       socialGymClaimMutations.requestGymClaim(
@@ -2445,7 +2442,7 @@ describe('approving a claim lands the same way whichever path approves it', () =
       ),
     ).resolves.toEqual({ status: 'approved' });
 
-    await setAutoApprove(false);
+    await setDailyCap(0);
     const reviewedGym = await insertGym({ ownerId: SYSTEM_OWNER, name: 'Parity Reviewed' });
     await expect(
       socialGymClaimMutations.requestGymClaim(
@@ -2738,7 +2735,7 @@ describe('Gym.myPendingClaim (viewer-scoped)', () => {
 
 describe('gym community settings — admin-only', () => {
   const setInput = (value: string) => ({
-    input: { scope: 'global', scopeKey: '', key: 'gym_claim_auto_approve', value },
+    input: { scope: 'global', scopeKey: '', key: 'gym_claim_auto_approve_daily_cap', value },
   });
 
   // A GLOBAL community_leader — the board-scoped KILTER_LEADER can't write a
@@ -2751,11 +2748,13 @@ describe('gym community settings — admin-only', () => {
     await insertGlobalLeader();
 
     await expect(
-      socialCommunitySettingsMutations.setCommunitySettings(null, setInput('1'), authCtx(PLAIN_USER)),
+      socialCommunitySettingsMutations.setCommunitySettings(null, setInput('500'), authCtx(PLAIN_USER)),
     ).rejects.toThrow(/admin/i);
 
     const rows = Array.from(
-      (await db.execute(sql`SELECT value FROM community_settings WHERE key = 'gym_claim_auto_approve'`)) as Iterable<{
+      (await db.execute(
+        sql`SELECT value FROM community_settings WHERE key = 'gym_claim_auto_approve_daily_cap'`,
+      )) as Iterable<{
         value: string;
       }>,
     );
@@ -2765,10 +2764,10 @@ describe('gym community settings — admin-only', () => {
   it('lets a global admin write a gym setting', async () => {
     const result = await socialCommunitySettingsMutations.setCommunitySettings(
       null,
-      setInput('1'),
+      setInput('5'),
       authCtx(GLOBAL_ADMIN),
     );
-    expect(result).toMatchObject({ key: 'gym_claim_auto_approve', value: '1' });
+    expect(result).toMatchObject({ key: 'gym_claim_auto_approve_daily_cap', value: '5' });
   });
 
   it('rejects a board-scoped admin and hides gym settings from them', async () => {
@@ -2776,7 +2775,7 @@ describe('gym community settings — admin-only', () => {
     // both gates resolve them without a board type, so this role must not
     // qualify — which is exactly why the /admin Gyms tab is hidden from it.
     await insertRole(PLAIN_USER, 'admin', 'kilter');
-    await setAutoApprove(true);
+    await setDailyCap(5);
 
     await expect(
       socialCommunitySettingsMutations.setCommunitySettings(null, setInput('0'), authCtx(PLAIN_USER)),
@@ -2787,7 +2786,7 @@ describe('gym community settings — admin-only', () => {
       { scope: 'global', scopeKey: '' },
       authCtx(PLAIN_USER),
     );
-    expect(visible.map((setting) => setting.key)).not.toContain('gym_claim_auto_approve');
+    expect(visible.map((setting) => setting.key)).not.toContain('gym_claim_auto_approve_daily_cap');
   });
 
   it('still lets a global community_leader write a non-gym setting', async () => {
@@ -2802,7 +2801,7 @@ describe('gym community settings — admin-only', () => {
   });
 
   it('hides gym settings from a non-admin reader but shows them to an admin', async () => {
-    await setAutoApprove(true);
+    await setDailyCap(5);
     await socialCommunitySettingsMutations.setCommunitySettings(
       null,
       { input: { scope: 'global', scopeKey: '', key: 'approval_threshold', value: '7' } },
@@ -2821,7 +2820,10 @@ describe('gym community settings — admin-only', () => {
       { scope: 'global', scopeKey: '' },
       authCtx(GLOBAL_ADMIN),
     );
-    expect(asAdmin.map((setting) => setting.key).sort()).toEqual(['approval_threshold', 'gym_claim_auto_approve']);
+    expect(asAdmin.map((setting) => setting.key).sort()).toEqual([
+      'approval_threshold',
+      'gym_claim_auto_approve_daily_cap',
+    ]);
   });
 });
 

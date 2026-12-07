@@ -296,13 +296,9 @@
   "gymSettings": {
     "heading": "Hallen-Einstellungen",
     "autoApprove": {
-      "label": "Ansprüche automatisch bestätigen",
-      "description": "Übergib Hallen ohne Besitzer direkt an die Person, die sie beansprucht. Ansprüche auf eine Halle, die schon jemandem gehört, landen weiterhin bei dir.",
-      "queueNote": "Ansprüche, die schon in der Liste stehen, bleiben dort."
+      "description": "Ansprüche auf Hallen ohne Besitzer bestätigen sich selbst, wenn das Konto alle Prüfungen besteht. Ansprüche auf eine Halle, die schon jemandem gehört, landen weiterhin bei dir."
     },
     "snackbar": {
-      "enabled": "Automatische Bestätigung ist an.",
-      "disabled": "Automatische Bestätigung ist aus.",
       "saveFailed": "Konnte nicht gespeichert werden. Versuch es nochmal.",
       "loadFailed": "Hallen-Einstellungen konnten nicht geladen werden."
     },
