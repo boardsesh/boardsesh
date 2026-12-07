@@ -46,6 +46,10 @@ registered on their account, or one of their apps' redirect URIs change, its
 client secret is replaced or it is deleted. Same transport, same best-effort rule,
 sent after the change commits and only to a verified address; see
 [integration-platform.md](../integrations/integration-platform.md), "The change email".
+The same file sends the moderation email (`sendPartnerModerationEmail`, called from
+`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`): the developer hears
+when a global admin suspends or unsuspends one of their apps or bans their
+account. It is best-effort too, and a failed send never undoes the moderation.
 
 An admin can approve a queued claim after a handover has already given the gym
 to that claimant. That approval closes the old queue entry but does not transfer

@@ -940,7 +940,10 @@ physical standby (streaming since 2026-09-25, slot capped at 16 GiB, manual
 promotion only) and the encrypted daily `pg_dump` plus separately pinned WAL-G
 backups to Unraid. Both are described in
 [`postgres-dr-architecture.md`](postgres-dr-architecture.md), which also lists
-the gates that still block promotion.
+the gates that still block promotion. Backup retention and a recorded isolated
+PITR/logical restore drill are still open: the ansible DR runbook
+(`BOARDSESH_POSTGRES_DR.md`, "Recovery readiness") keeps retention disabled until
+that restore is proven.
 
 Still open, each in its own change:
 

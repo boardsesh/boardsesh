@@ -393,7 +393,7 @@ curl http://localhost:3000/api/auth/providers-config
 Railway is the only web deployer (see
 [Production deploys](../operations/production-deploy.md)).
 
-1. Set the variables on the Railway `web` service, then redeploy it.
+1. Set the variables on the Railway `boardsesh-web` service, then redeploy it.
 
 2. Set `NEXTAUTH_URL` explicitly. Railway does not auto-detect it.
 

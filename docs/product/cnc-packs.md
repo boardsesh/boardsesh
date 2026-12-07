@@ -1003,6 +1003,10 @@ While the gate stays in place:
   orders and the webhook configuration required to reconcile them. Existing
   historical paid orders and refunds must remain intact.
 - Preview `NOT FOR MANUFACTURE` remains required.
+- Open check: confirm the private generator's full-pack `LICENCE.txt` and
+  `README_CNC.txt` match the approved free terms. The earlier generator pin
+  `6c6a11d7c6dc6ba42c4ab69d06a2344a29366586` emitted unconditional DRAFT
+  wording, and no record shows a complete pack was checked since.
 - For an incident, switch off `cnc-packs` to close the storefront and block
   new backend creation, then use the homelab durable-pause/rollback runbook.
   Preserve orders, artifacts, secrets and schema; the final licence remains
