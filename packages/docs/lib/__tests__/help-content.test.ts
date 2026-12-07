@@ -11,6 +11,9 @@ const PAGE_SLUGS = [
   'help/logbook',
   'help/sessions',
   'help/spray-walls',
+  'help/workouts',
+  'help/account',
+  'help/privacy',
   'faq',
 ] as const;
 

@@ -291,6 +291,7 @@ does not restore registration. See [registration-family availability](better-aut
 1. Native and watch (BA-06): code is on main (#7447, #7450, #7463, #7464). Open: installed original-key watch, queued ticks, hardware and FIT QA, downgrade.
 2. Web and Expo web (BA-05): [#7596](https://github.com/boardsesh/boardsesh/issues/7596) builds one session cookie and one mode switch. That switch does not exist yet. Until it does, do not set any row in section 5.
 3. First password and provider link, unlink and switching: backend modes can go on after step C. www's link, unlink and reauthentication routes and the forced re-sign-in page `/auth/reauthenticate` exist since B5e1 (dark); the Settings page and the first-password page come with B5e2. Before turning them on, run the owner checks against real Google and Apple in [the design doc](./better-auth-browser-session.md#link-unlink-and-reauthentication-on-www-b5e1).
+4. Climber help page: `help/account#same-account` on docs.boardsesh.com (`packages/docs/content/docs/help/account*.mdx`, six locales) promises that Continue with Google or Apple with the email of a password account opens that same account. Legacy linking makes that true today. Before native or web sign-in moves to Better Auth, check the promise against the new sign-in and rewrite the section in all six locales if it no longer holds.
 
 ### E. Retire NextAuth (BA-10)
 

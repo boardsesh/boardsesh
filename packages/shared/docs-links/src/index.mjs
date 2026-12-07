@@ -1,7 +1,16 @@
 export const DOCS_ORIGIN = 'https://docs.boardsesh.com';
 export const DOCS_LOCALE_SEGMENTS = { 'en-US': 'en', es: 'es', fr: 'fr', de: 'de', it: 'it', 'zh-CN': 'zh-CN' };
 export const DOCS_LANGUAGES = Object.values(DOCS_LOCALE_SEGMENTS);
-export const HELP_TOPIC_SLUGS = ['board-and-bluetooth', 'finding-climbs', 'logbook', 'sessions', 'spray-walls'];
+export const HELP_TOPIC_SLUGS = [
+  'board-and-bluetooth',
+  'finding-climbs',
+  'logbook',
+  'sessions',
+  'workouts',
+  'spray-walls',
+  'account',
+  'privacy',
+];
 export const LEGACY_DOCS_REDIRECTS = [
   { source: '/help', destination: '/help' },
   { source: '/help/board-and-bluetooth', destination: '/help/board-and-bluetooth' },
@@ -9,6 +18,9 @@ export const LEGACY_DOCS_REDIRECTS = [
   { source: '/help/logbook', destination: '/help/logbook' },
   { source: '/help/sessions', destination: '/help/sessions' },
   { source: '/help/spray-walls', destination: '/help/spray-walls' },
+  { source: '/help/workouts', destination: '/help/workouts' },
+  { source: '/help/account', destination: '/help/account' },
+  { source: '/help/privacy', destination: '/help/privacy' },
   { source: '/help/climb-actions', destination: '/help/finding-climbs#climb-menu' },
   { source: '/help/playlists', destination: '/help/finding-climbs#playlists' },
   { source: '/help/beta-videos', destination: '/help/logbook#beta-videos' },
