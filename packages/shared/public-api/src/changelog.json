@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "date": "2026-12-03",
+      "documentSha256": "4b9b257a231e4b6818e5e1e32b0f6d5971f75315693d3bbf168675dd3e55c8f1",
+      "changes": [
+        "Add the error code workout_daily_limit (429 with Retry-After and RateLimit headers naming the limit) for POST /v1/workouts past 50 new workouts per climber in any 24 hours, or past the app-wide limit: 2,000, or 8 per climber the app may have connected at once, whichever is more. Replaying an Idempotency-Key does not count. These limits, the per-app and per-connection turns for heavy reads and the workout body slots below are announced now; Boardsesh will say on this page before it starts refusing with them.",
+        "A workout spec may be at most 48 KB as stored (UTF-8 JSON after unknown fields are dropped); a larger one answers 422 invalid_block with field body. A plan with every text field at its maximum fits, in English, Chinese or Hindi, with ASCII references.",
+        "Titles, notes, block labels and instructions are stored without control characters or the bidi embedding, override and isolate controls (U+202A to U+202E, U+2066 to U+2069), and in Unicode NFC when the normalized text still fits its field. Direction marks, joiners, variation selectors, emoji sequences and visible Arabic signs are kept; notes and instructions keep line breaks and tabs. A title or label made only of removed characters answers 422 invalid_block for that field. References are never changed.",
+        "Add the optional workout field resultsOmitted (too_large): a finished workout whose session holds more than 2,000 of the climber's ticks is served without results and says so, and list pages continue past it. A session's workout holds at most 2,000 ticks and a logbook page at most 20,000 (was 100,000); past that, the existing 503 asking for a smaller limit. A workout list page can end before limit while hasMore is true: keep paging until hasMore is false.",
+        "Describe workout retention: a workout that stopped without running (cancelled, expired, or revoked before it started) may lose its notes and each block's label, instructions and externalRef 7 days after it stopped. Its id, status, title, externalRef and blocks stay, and its externalRef stays taken."
+      ]
+    },
+    {
       "date": "2026-11-21",
       "documentSha256": "71065fefa441de8fdd45ed4ab1833ca8ce014d8682ca3c9a209562d9a02a893a",
       "changes": [

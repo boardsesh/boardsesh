@@ -5,6 +5,7 @@ description: "了解何时刷新、重建日志、等待或请攀岩者重新连
 
 
 import { ACCESS_TOKEN_SECONDS, API_PER_APP, API_PER_CLIMBER, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
+import { WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,7 +21,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 读取响应头 [#limits]
 
-API 每个应用与攀岩者组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(API_PER_CLIMBER)} 次请求，每个应用允许 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。每个连接每分钟允许 {new Intl.NumberFormat('zh-CN').format(REFRESH_PER_CLIMBER)} 次刷新。每个应用与客户端 IP 组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} 次授权码交换和撤销。新应用默认允许 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，每滚动 24 小时新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。管理员可调整应用连接上限。
+API 每个应用与攀岩者组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(API_PER_CLIMBER)} 次请求，每个应用允许 {new Intl.NumberFormat('zh-CN').format(API_PER_APP)} 次。每个连接每分钟允许 {new Intl.NumberFormat('zh-CN').format(REFRESH_PER_CLIMBER)} 次刷新。每个应用与客户端 IP 组合每分钟允许 {new Intl.NumberFormat('zh-CN').format(TOKEN_EXCHANGE_PER_APP_AND_IP)} 次授权码交换和撤销。新应用默认允许 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，每滚动 24 小时新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。管理员可调整应用连接上限。训练：每个应用在任意 24 小时内可为每位攀岩者创建 {WORKOUTS_PER_CLIMBER_PER_DAY} 个训练，总计至少 {new Intl.NumberFormat('zh-CN').format(WORKOUTS_PER_APP_PER_DAY)} 个。Boardsesh 现已开始计数，并会在更新日志中预告后才对超出部分返回 429 workout_daily_limit。保存的训练最大 {WORKOUT_SPEC_MAX_BYTES / 1024} KB，其结果最多包含 {new Intl.NumberFormat('zh-CN').format(WORKOUT_RESULT_MAX_TICKS)} 个 tick 条目；超出时，已完成的训练返回 resultsOmitted 而不是 results。
 
 RateLimit-Limit、RateLimit-Remaining 和 RateLimit-Reset 描述最严格的请求限制；Retry-After 给出需等待的秒数。Boardsesh-Request-Id 用于在支持日志中定位请求。绝不要向支持人员发送访问令牌、刷新令牌、授权码或客户端密钥。
 

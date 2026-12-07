@@ -19,7 +19,7 @@ import {
   userBoards,
   users,
 } from '@boardsesh/db/schema';
-import { PartnerSessionSchema } from '@boardsesh/public-api';
+import { PartnerSessionSchema, WORKOUT_RESULT_MAX_TICKS } from '@boardsesh/public-api';
 import { db } from '../db/client';
 import {
   PartnerSessionReadTooLarge,
@@ -417,6 +417,35 @@ describe('completed partner sessions', () => {
     ])
       expect(JSON.stringify(result)).not.toContain(forbidden);
     expect(result?.workout?.plannedBlocks[0]).not.toHaveProperty('externalRef');
+  });
+
+  it('refuses a session whose workout holds more ticks than any real session, before deriving it', async () => {
+    const session = await createSession();
+    const climbUuid = randomUUID();
+    await db.insert(sessionWorkouts).values({
+      sessionId: session.id,
+      userId: OWNER,
+      revision: 1,
+      plan: {
+        version: 1,
+        stages: [{ id: 'stage-0', kind: 'volume', items: [{ queueItemUuid: 'queue-0', climbUuid, angle: 40 }] }],
+      },
+      tickMap: [],
+    });
+    await db.insert(boardseshTicks).values(
+      Array.from({ length: WORKOUT_RESULT_MAX_TICKS + 1 }, (_, index) => ({
+        uuid: randomUUID(),
+        sessionId: session.id,
+        userId: OWNER,
+        boardType: 'kilter',
+        climbUuid,
+        angle: 40,
+        status: 'send' as const,
+        attemptCount: 1,
+        climbedAt: new Date(HISTORICAL_START.getTime() + index * 1000).toISOString(),
+      })),
+    );
+    await expect(readSession(OWNER, session.exportId)).rejects.toBeInstanceOf(PartnerSessionReadTooLarge);
   });
 
   it('canonicalizes merged planned climbs and still attributes raw and surviving ticks', async () => {

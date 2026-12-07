@@ -4,6 +4,8 @@ import {
   BoardTypeSchema,
   CreateWorkoutSchema,
   PartnerSessionSchema,
+  SESSION_WORKOUT_TICKS_PER_READ,
+  WORKOUT_RESULT_MAX_TICKS,
   WorkoutPlanSchema,
   type PartnerSession,
   type SessionWorkout,
@@ -63,9 +65,10 @@ export function recordedSessionDuration(startedAt: Date | null, endedAt: Date | 
   return Number.isFinite(elapsed) && elapsed >= 0 ? Math.floor(elapsed / 1000) : null;
 }
 
-const MAX_WORKOUT_TICKS_PER_READ = 100_000;
-export const PARTNER_SESSION_TOO_LARGE_MESSAGE =
-  'This page contains more than 100000 workout ticks. Retry with a smaller limit. A single session supports at most 100000 workout ticks; contact Boardsesh support if limit=1 still fails.';
+const MAX_WORKOUT_TICKS_PER_READ = SESSION_WORKOUT_TICKS_PER_READ;
+const MAX_WORKOUT_TICKS_PER_SESSION = WORKOUT_RESULT_MAX_TICKS;
+const formatCount = (value: number) => value.toLocaleString('en-US');
+export const PARTNER_SESSION_TOO_LARGE_MESSAGE = `This page contains more than ${formatCount(MAX_WORKOUT_TICKS_PER_READ)} workout ticks, or a session with more than ${formatCount(MAX_WORKOUT_TICKS_PER_SESSION)}. Retry with a smaller limit. A single session supports at most ${formatCount(MAX_WORKOUT_TICKS_PER_SESSION)} workout ticks; contact Boardsesh support if limit=1 still fails.`;
 
 /** A finite source bound; never silently omit workout reps or their attribution. */
 export class PartnerSessionReadTooLarge extends Error {
@@ -270,6 +273,8 @@ export async function readPartnerSessions(
     if (!tick.sessionId) continue;
     const ownTicks = ticksBySession.get(tick.sessionId) ?? [];
     ownTicks.push(tick);
+    // Checked before deriving stages, which runs on the event loop.
+    if (ownTicks.length > MAX_WORKOUT_TICKS_PER_SESSION) throw new PartnerSessionReadTooLarge();
     ticksBySession.set(tick.sessionId, ownTicks);
   }
   const plannedClimbIds = [

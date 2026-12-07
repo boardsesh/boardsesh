@@ -114,7 +114,8 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   ],
   'packages/backend/src/graphql/resolvers/sessions/session-workouts.ts': ['type ../../../auth/partner/tables'],
   'packages/backend/src/handlers/public-api/workouts.ts': ['type ../../auth/partner/bearer'],
-  'packages/backend/src/services/app-workout-maintenance.ts': ['type ../auth/partner/tables'],
+  // Workout retention never scrubs while the partner API is held or off.
+  'packages/backend/src/services/app-workout-maintenance.ts': ['../auth/partner/mode', 'type ../auth/partner/tables'],
   'packages/backend/src/services/public-api/workout-lifecycle.ts': [
     '../../auth/partner/locks',
     'type ../../auth/partner/tables',

@@ -511,6 +511,13 @@ Availability is protected before any transaction opens:
   may hold at most 8 of the shared `/v1` lane's 18 places (2 running, 16 waiting);
   past that its requests wait in an overflow lane with one of the two permits and 13
   places, at most 8 of them its own (below).
+- Once a bearer names its app, that app's heavy `/v1` reads (workout list and
+  read, session read, logbook page) run one at a time per instance, so an app
+  calling from many addresses never holds both `/v1` permits. Waiting turns
+  rotate across the app's connections (3 in flight per connection, 64 waiting
+  per app, 5 seconds each, then `503`), and a read waiting for its turn holds
+  no permit. Applied as `PARTNER_API_LIMITS_MODE` says: `observe` (the default)
+  only logs (`docs/integrations/partner-workouts-internal.md`).
 - Discovery and a signed-out authorize take no transaction.
 - Rate limits use the table under Operations and run first. Per-connection refresh
   and the app limits never reach a lock. The first replay of a spent code closes
@@ -3062,6 +3069,8 @@ What LEGAL.md implies:
 | Snapshot creation | 2 per minute per connection, one active build | Only a real creation counts: a retry joins the snapshot that already exists. Incomplete snapshots never become a partial full download |
 | Connections per app | 25 live and 20 new in any 24 hours (`oauth_app_policy`) | Postgres count, not Redis, so it cannot fail open. Charged at the first code exchange |
 | Request body | 64 KB | |
+| Heavy `/v1` reads in flight | 1 running per app per instance; 3 in flight per connection; 64 waiting per app for at most 5 seconds, rotated across connections | `<clientId>` and connection in `appAdmission`, after the bearer lookup; refused only under `PARTNER_API_LIMITS_MODE=enforce` |
+| New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber, live idempotency receipts per app. `429 workout_daily_limit` only under `PARTNER_API_LIMITS_MODE=enforce` |
 
 `429` carries `Retry-After` (seconds) and `RateLimit-Limit`,
 `RateLimit-Remaining`, `RateLimit-Reset` on every response so a well-written
@@ -3131,7 +3140,7 @@ and a deploy starts every window again.
 | --- | --- | --- | --- |
 | `[public-api-usage] app needs attention` with `window_minutes: 60` | One authenticated app, on one surface (`api`, `oauth`, `mcp`), made at least 20 requests in the last 60 minutes, and either over 5% were 5xx, over 20% were 429 with at least 10 of them, or at least half were 4xx | Once an hour per app | Read that app's per-minute summaries. Many 5xx: look for our own failures on its routes. Many 429: the app is polling too fast or retrying without backoff. Many 4xx: its requests are malformed or outside its scopes. Write to its developer about the last two |
 | `[public-api-usage] app needs attention` with `connection_cap_refusals` | The app hit its active or new-connection cap | Once per 15 minutes per app | A sudden burst of new connections can be phishing. Check the app before raising its cap |
-| `[public-api-usage] partner requests refused while busy` | A route family (`oauth`, `api`, `mcp`) refused at least 5 requests in one minute, or refused any in 3 of the last 10 minutes, for a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`), no admission permit in time, or no usable client metadata document (`metadata_unavailable`). Below that, and for one address over its own metadata fetch limit (`metadata_rate_limited`, which anyone can cause and so never pages), the same line is logged at warn | Once a minute per route family | A few now and then are expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)). Mostly `metadata_unavailable`: read the next two rows |
+| `[public-api-usage] partner requests refused while busy` | A route family (`oauth`, `api`, `mcp`) refused at least 5 requests in one minute, or refused any in 3 of the last 10 minutes, for a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`), no admission permit in time, or no usable client metadata document (`metadata_unavailable`). Below that, and for one address over its own metadata fetch limit (`metadata_rate_limited`, which anyone can cause and so never pages) or an app or climber over its own share of heavy reads or workout body slots (`app_share`, only under `PARTNER_API_LIMITS_MODE=enforce`; `observe` refuses and records nothing), the same line is logged at warn | Once a minute per route family | A few now and then are expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)). Mostly `metadata_unavailable`: read the next two rows |
 | `[GymMcpMetadata] Client metadata site refused after repeated timeouts` | Three fetches in a row from one site (a registrable domain; in `pilot`, one exact client id) timed out or could not connect, so it is not fetched for 5 minutes | Once a minute, counting the sites it left out | Stored clients there keep refreshing tokens from their records for up to 24 hours after their last good fetch; new connections there get 503. If it is a real assistant's site, check our outbound network and DNS |
 | `[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks` | A gym MCP client that has a stored record published a document we refuse (`failedCheck` names the check; `status` includes a 404 after deletion). Every refresh for it now answers 400, its stored record is marked so a failed fetch cannot bring it back, and its connections will drop | Once an hour per client, once a minute in all | Read the document. If our rule is wrong, fix the rule; otherwise tell the assistant's developer. The next document that passes clears the mark |
 | `[PartnerWebhooks] Endpoint failing for over 48 hours` | An enabled webhook endpoint's failure streak began more than 48 hours ago (any `2xx` ends a streak, so every attempt since has failed) and it failed again in the last day. It is switched off once the streak's failures span 72 hours | Once an hour | Tell the developer before the endpoint is switched off. An endpoint whose `last_failure_at - failing_since` is over 72 hours and is still enabled means the maintenance `disable` step is failing. A streak can be older than three days with a shorter span (a failure, quiet days, a failure): that endpoint stays on until its next failure |
@@ -3854,7 +3863,11 @@ Sequence proposal is superseded by these implemented delivery rules:
   HTTPS. DNS uses a request-owned resolver: a five-second deadline cancels
   that request's outstanding lookups, all returned addresses are checked, and
   transport pins a checked address. Safe-image fetching shares this resolver.
-  Delivery runs on the Railway backend, never on the homelab workers
+  Saving a URL in the console checks it the same way, and every DNS outcome
+  other than "all public" (a private answer, no answer, a timeout) gets one
+  identical message, so the console cannot tell a developer which names exist
+  inside our network. Only a URL that is not HTTPS on port 443 gets its own
+  message, decided without DNS. Delivery runs on the Railway backend, never on the homelab workers
   ([homelab-deploys.md](../operations/homelab-deploys.md)), where a bypass would reach
   the home network.
 - Ordering is not guaranteed. Every event means "go read", including
@@ -4325,8 +4338,15 @@ production activation and device QA remain separate operator gates.
   app-operation budgets. `open` bypasses the invite flag and its overrides;
   `allowlist` retains them. Defaults remain 25 active and 20 new connections per
   rolling day, editable by global admins with an audit record.
-- Connection email notices allow ten send attempts. Claiming up to ten notices
-  sets only a five-minute lease; attempts increase after each send outcome, so
+- Connection email notices allow ten send attempts. Each one-minute run sends
+  up to 10, unchanged: the repo documents no sending limit for the mail account
+  that sign-in and password mail share. A run takes each climber's oldest due
+  notice only, then those round-robin by app, oldest first within each, so one
+  app's burst of connections, or one climber connecting many apps, cannot delay
+  another climber's "An app connected" email. A send starts only while its
+  claim has at least a minute left (one send's own deadline is 20 seconds), so
+  a slow run never sends a notice another run has claimed again. Claiming a
+  notice sets only a five-minute lease; attempts increase after each send outcome, so
   a crash does not consume the remaining attempts of unsent notices. SMTP stays
   outside the transaction and may produce a duplicate after a crash. Delivered
   notices and exhausted retries are pruned after 30 days in batches of 1,000;

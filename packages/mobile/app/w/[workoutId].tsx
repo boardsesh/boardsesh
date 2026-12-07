@@ -28,10 +28,21 @@ import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { spacing } from '../../src/theme/tokens';
 import { reportHandledError } from '../../src/lib/error-reporting';
 
-function isAccountMismatch(error: unknown): boolean {
-  const errors = (error as { response?: { errors?: { extensions?: { reason?: unknown } }[] } } | null)?.response
+type GraphErrorExtensions = { reason?: unknown; code?: unknown };
+
+function graphErrorExtensions(error: unknown): GraphErrorExtensions[] {
+  const errors = (error as { response?: { errors?: { extensions?: GraphErrorExtensions }[] } } | null)?.response
     ?.errors;
-  return Array.isArray(errors) && errors.some((entry) => entry.extensions?.reason === 'APP_WORKOUT_ACCOUNT_MISMATCH');
+  return Array.isArray(errors) ? errors.map((entry) => entry.extensions ?? {}) : [];
+}
+
+function isAccountMismatch(error: unknown): boolean {
+  return graphErrorExtensions(error).some((extensions) => extensions.reason === 'APP_WORKOUT_ACCOUNT_MISMATCH');
+}
+
+/** The workout no longer exists for this account: retrying cannot bring it back. */
+function isWorkoutGone(error: unknown): boolean {
+  return graphErrorExtensions(error).some((extensions) => extensions.code === 'NOT_FOUND');
 }
 
 export default function AppWorkoutRoute() {
@@ -152,6 +163,8 @@ export default function AppWorkoutRoute() {
             }}
           />
         </>
+      ) : isWorkoutGone(query.error) ? (
+        <Text>{t('partnerWorkouts.finished')}</Text>
       ) : query.isError ? (
         <>
           <Text>{t('partnerWorkouts.loadError')}</Text>

@@ -1,8 +1,15 @@
 import type { IncomingMessage } from 'node:http';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { ApiErrorResponseSchema, MeResponseSchema } from '@boardsesh/public-api';
-import { createPartnerAdmissionGate } from '../auth/partner/admission';
-import { PARTNER_ADMISSION_LIMITS } from '../auth/partner/authority';
+import { createPartnerAdmissionGate, createPartnerAppAdmission } from '../auth/partner/admission';
+import { PARTNER_ADMISSION_LIMITS, PARTNER_APP_ADMISSION_LIMITS } from '../auth/partner/authority';
+import {
+  readWorkoutBody,
+  WORKOUT_BODY_READ_LIMITS,
+  WorkoutBodyError,
+  workoutBodyDeadlineMs,
+} from '../handlers/public-api/workouts';
 import {
   createPartnerApiAccess,
   mintPartnerSubject,
@@ -19,6 +26,8 @@ import {
   publicAvatarUrl,
 } from '../handlers/public-api/http';
 import { apiLaneGroup, getTrustedClientIp } from '../utils/client-ip';
+import { logger } from '../utils/logger';
+import { takePartnerBusyRefusals } from '../services/partner-busy-refusals';
 
 const MEDIA = 'https://media.boardsesh.test';
 
@@ -806,5 +815,170 @@ describe('the /v1 lane group', () => {
     expect(groupOf('2001:db8:aa:1::1')).toBe(groupOf('2001:db8:aa:9f3e:1234::99'));
     expect(groupOf('2001:db8:aa:1::1')).not.toBe(groupOf('2001:db8:ab:1::1'));
     expect(groupOf('::ffff:203.0.113.7')).toBe('203.0.113.7');
+  });
+});
+
+describe('per-app turns for heavy reads', () => {
+  const limits = { readsPerApp: 1, readsPerConnection: 3, queuePerApp: 6, queueDeadlineMs: 200 };
+  const enforce = { mode: () => 'enforce' as const };
+
+  it('leaves the second /v1 permit to other apps', () => {
+    expect(PARTNER_APP_ADMISSION_LIMITS.readsPerApp).toBe(PARTNER_ADMISSION_LIMITS.apiPermits - 1);
+  });
+
+  it('runs one read per app at a time and lets other apps through', async () => {
+    const admission = createPartnerAppAdmission(limits, enforce);
+    const running = admission.tryEnter('app-a', 'climber-1');
+    expect(running).not.toBeNull();
+    expect(admission.tryEnter('app-a', 'climber-2')).toBeNull();
+    const otherApp = admission.tryEnter('app-b', 'climber-9');
+    expect(otherApp).not.toBeNull();
+    const waiting = admission.enter('app-a', 'climber-2');
+    running?.release();
+    const next = await waiting;
+    expect(next).not.toBeNull();
+    next?.release();
+    otherApp?.release();
+  });
+
+  it('hands turns round-robin across connections, so one busy climber cannot starve another', async () => {
+    const admission = createPartnerAppAdmission(limits, enforce);
+    const running = admission.tryEnter('app-shared', 'busy');
+    const order: string[] = [];
+    const queued = [
+      ['busy', 'busy-2'],
+      ['busy', 'busy-3'],
+      ['quiet', 'quiet-1'],
+    ].map(([connection, label]) =>
+      admission.enter('app-shared', connection).then((turn) => {
+        order.push(label);
+        turn?.release();
+        return turn;
+      }),
+    );
+    // One running and two waiting is this connection's share: a fourth is refused at once.
+    expect(await admission.enter('app-shared', 'busy')).toBeNull();
+    running?.release();
+    await Promise.all(queued);
+    // The quiet climber arrived last but is served before the busy climber's second waiter.
+    expect(order).toEqual(['busy-2', 'quiet-1', 'busy-3']);
+  });
+
+  it("refuses past the app's queue, and frees a place whose deadline passed", async () => {
+    const admission = createPartnerAppAdmission(limits, enforce);
+    const running = admission.tryEnter('app-a', 'climber-0');
+    const waiting = Array.from({ length: limits.queuePerApp }, (_, index) =>
+      admission.enter('app-a', `climber-${index + 1}`),
+    );
+    expect(await admission.enter('app-a', 'climber-99')).toBeNull();
+    expect(await Promise.all(waiting)).toEqual(Array(limits.queuePerApp).fill(null));
+    running?.release();
+    const next = admission.tryEnter('app-a', 'climber-1');
+    expect(next).not.toBeNull();
+    next?.release();
+  });
+
+  it('never waits or refuses in observe, and reports what enforce would have refused', () => {
+    const observed: string[] = [];
+    const admission = createPartnerAppAdmission(limits, {
+      mode: () => 'observe',
+      observe: (clientId, { limit }) => observed.push(`${clientId}:${limit}`),
+    });
+    const turns = Array.from({ length: 4 }, () => admission.tryEnter('app-a', 'climber-1'));
+    expect(turns.every((turn) => turn !== null)).toBe(true);
+    expect(observed).toEqual(['app-a:heavy_reads_per_connection']);
+    for (const turn of turns) turn?.release();
+    const off = createPartnerAppAdmission(limits, { mode: () => 'off' });
+    expect(Array.from({ length: 10 }, () => off.tryEnter('app-a', 'climber-1')).every(Boolean)).toBe(true);
+  });
+});
+
+describe('workout body reads', () => {
+  function pendingBody() {
+    const stream = new PassThrough();
+    Object.assign(stream, { headers: { 'content-type': 'application/json', 'content-length': '50' }, complete: false });
+    return stream as unknown as IncomingMessage & PassThrough;
+  }
+
+  function reader() {
+    const bodies: Array<IncomingMessage & PassThrough> = [];
+    const outcomes: Array<Promise<number>> = [];
+    const read = (address: string, clientId: string, connectionId: string) => {
+      const body = pendingBody();
+      bodies.push(body);
+      const reading = readWorkoutBody(body, { address, clientId, connectionId });
+      outcomes.push(
+        reading.then(
+          () => 200,
+          (error: unknown) => (error instanceof WorkoutBodyError ? error.status : 500),
+        ),
+      );
+      return { body, reading };
+    };
+    return { bodies, outcomes, read, close: () => bodies.forEach((body) => body.destroy()) };
+  }
+
+  it('gives a small body about a second, and a 64 KiB body at most five', () => {
+    expect(workoutBodyDeadlineMs(50)).toBe(1004);
+    expect(workoutBodyDeadlineMs(2048)).toBe(1125);
+    expect(workoutBodyDeadlineMs(65_536)).toBe(5000);
+  });
+
+  it('in enforce, charges reads to the connection and the app, and cuts off a trickling small body', async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
+    takePartnerBusyRefusals();
+    const { outcomes, read, close } = reader();
+    const startedAt = Date.now();
+    try {
+      // Eight per connection, from any address: a week of workouts sent at once.
+      for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1)
+        void read(`198.51.100.${index}`, 'app-slow', 'connection-0').reading.catch(() => {});
+      await expect(read('198.51.100.200', 'app-slow', 'connection-0').reading).rejects.toMatchObject({ status: 503 });
+      const connectionsPerApp = WORKOUT_BODY_READ_LIMITS.perApp / WORKOUT_BODY_READ_LIMITS.perConnection;
+      for (let connection = 1; connection < connectionsPerApp; connection += 1)
+        for (let index = 0; index < WORKOUT_BODY_READ_LIMITS.perConnection; index += 1)
+          void read(`203.0.${connection}.${index}`, 'app-slow', `connection-${connection}`).reading.catch(() => {});
+      // The app's share of the process: the next is refused even on a new connection.
+      await expect(read('192.0.2.1', 'app-slow', 'connection-99').reading).rejects.toMatchObject({ status: 503 });
+      // Another app is unaffected.
+      const neighbour = read('192.0.2.2', 'app-other', 'connection-x');
+      neighbour.body.end('{"ok":true}');
+      await expect(neighbour.reading).resolves.toEqual({ ok: true });
+      const statuses = await Promise.all(outcomes);
+      expect(statuses.filter((status) => status === 503)).toHaveLength(2);
+      // Both refusals were this app's own share: counted for the busy alert, never paged on.
+      expect(takePartnerBusyRefusals().get('api')?.app_share).toBe(2);
+      expect(statuses.filter((status) => status === 408)).toHaveLength(WORKOUT_BODY_READ_LIMITS.perApp);
+      // A 50-byte body gets about a second, never five.
+      expect(Date.now() - startedAt).toBeLessThan(2500);
+    } finally {
+      close();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('in observe (the default), refuses nothing new and keeps the five-second deadline', async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'observe');
+    takePartnerBusyRefusals();
+    const info = vi.spyOn(logger, 'info');
+    const { read, close } = reader();
+    try {
+      const reads = Array.from({ length: WORKOUT_BODY_READ_LIMITS.perConnection + 1 }, (_, index) =>
+        read(`198.51.101.${index}`, 'app-observed', 'connection-observed'),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      for (const { body } of reads) body.end('{"ok":true}');
+      expect(await Promise.all(reads.map(({ reading }) => reading))).toEqual(Array(reads.length).fill({ ok: true }));
+      expect(info).toHaveBeenCalledWith(
+        'Partner API limit would refuse',
+        expect.objectContaining({ clientId: 'app-observed', limit: 'workout_bodies_per_connection' }),
+      );
+      // Nothing was refused, so nothing reaches the busy-refusal alert.
+      expect(takePartnerBusyRefusals().get('api')?.app_share ?? 0).toBe(0);
+    } finally {
+      close();
+      info.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 });
