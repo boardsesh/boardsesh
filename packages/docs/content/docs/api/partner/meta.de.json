@@ -1,4 +1,5 @@
 {
   "title": "Boardsesh-API-Referenz für Apps",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }

@@ -1,4 +1,5 @@
 {
   "title": "Riferimento API Boardsesh per le app",
+  "defaultOpen": false,
   "pages": ["index", "operations"]
 }

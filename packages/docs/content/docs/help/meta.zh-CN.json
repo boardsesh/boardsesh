@@ -1,4 +1,16 @@
 {
   "title": "帮助",
-  "pages": ["index", "board-and-bluetooth", "finding-climbs", "logbook", "sessions", "spray-walls"]
+  "description": "使用 Boardsesh 应用攀爬的指南",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---攀岩者---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "spray-walls",
+    "../faq"
+  ]
 }

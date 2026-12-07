@@ -1,4 +1,16 @@
 {
   "title": "Ayuda",
-  "pages": ["index", "board-and-bluetooth", "finding-climbs", "logbook", "sessions", "spray-walls"]
+  "description": "Guías para escalar con la app Boardsesh",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Escaladores---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "spray-walls",
+    "../faq"
+  ]
 }

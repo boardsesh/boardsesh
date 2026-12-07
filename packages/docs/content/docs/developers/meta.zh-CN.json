@@ -1,4 +1,17 @@
 {
-  "title": "开发者概览",
-  "pages": ["index", "auth", "sync", "webhooks", "workouts", "errors", "reference", "changelog"]
+  "title": "开发者",
+  "description": "将应用连接到攀岩者日志，并查阅 API 参考",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---API 参考---",
+    "...../api"
+  ]
 }

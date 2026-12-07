@@ -1,4 +1,16 @@
 {
   "title": "Aide",
-  "pages": ["index", "board-and-bluetooth", "finding-climbs", "logbook", "sessions", "spray-walls"]
+  "description": "Guides pour grimper avec l’app Boardsesh",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Grimpeurs---",
+    "board-and-bluetooth",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "spray-walls",
+    "../faq"
+  ]
 }
