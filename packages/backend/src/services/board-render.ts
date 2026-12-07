@@ -773,7 +773,9 @@ export type BoardPlaneParams = {
 /**
  * Key for a folded board base in `boardBaseCache`. The same string
  * `renderBoardImageBuffer` (pipeline.ts) builds, so a partner render and a
- * `/render/board` render of the same board share one entry.
+ * `/render/board` render of the same board share one entry. Written out here
+ * rather than shared because pipeline.ts is hashed into `BOARD_RENDER_VERSION`;
+ * board-render-service.test.ts fails if the two keys ever drift apart.
  */
 function boardBaseCacheKey(backgroundPaths: readonly string[], width: number, height: number): string {
   return `${backgroundPaths.join('|')}:${width}x${height}:d0`;

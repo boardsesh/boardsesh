@@ -490,3 +490,65 @@ describe('the partner render lane', () => {
     partner.resetPartnerRenderCaches();
   }, 30_000);
 });
+
+describe('the board base shared by public and partner renders', () => {
+  // `renderBoardPlane` builds its `boardBaseCache` key by hand because the key in
+  // `pipeline.ts` is inline and that file is hashed into BOARD_RENDER_VERSION: a
+  // shared builder there would turn over every public image URL. So the two keys
+  // are pinned equal here instead: a partner render of a board the public path
+  // has drawn must reuse its base, not fold a second copy.
+  const boards = [
+    { label: 'Kilter native', boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', thumbnail: false },
+    { label: 'Kilter thumbnail', boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', thumbnail: true },
+    {
+      label: 'MoonBoard dark thumbnail',
+      boardName: 'moonboard',
+      layoutId: 2,
+      sizeId: 1,
+      setIds: '2,3,4',
+      thumbnail: true,
+      colorScheme: 'dark' as const,
+    },
+    { label: 'Tension native', boardName: 'tension', layoutId: 10, sizeId: 6, setIds: '12,13', thumbnail: false },
+  ];
+  const frames: Record<string, string> = {
+    kilter: 'p1080r15p1202r12',
+    moonboard: 'p50r42p82r43',
+    tension: 'p561r6p685r8',
+  };
+
+  it.each(boards)(
+    '$label: the partner plane reuses the base the public render folded',
+    async (board) => {
+      service.resetBoardRenderCaches();
+      const colorScheme = board.colorScheme ?? 'light';
+      await service.renderBoardImage({
+        ...standardParams,
+        boardName: board.boardName,
+        layoutId: board.layoutId,
+        sizeId: board.sizeId,
+        setIds: board.setIds,
+        frames: frames[board.boardName],
+        thumbnail: board.thumbnail,
+        renderMode: 'aura',
+        colorScheme,
+      });
+      const afterPublic = service.getBoardRenderRuntimeStats().boardBaseBytes;
+      expect(afterPublic).toBeGreaterThan(0);
+
+      await service.renderBoardPlane({
+        boardName: board.boardName,
+        layoutId: board.layoutId,
+        sizeId: board.sizeId,
+        setIds: board.setIds,
+        frames: frames[board.boardName],
+        thumbnail: board.thumbnail,
+        fieldColor: colorScheme === 'dark' ? '#181225' : '#FFFFFF',
+        colorScheme,
+        mirrored: false,
+      });
+      expect(service.getBoardRenderRuntimeStats().boardBaseBytes).toBe(afterPublic);
+    },
+    30_000,
+  );
+});
