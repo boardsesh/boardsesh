@@ -5,6 +5,7 @@ description: "Lade einen vollständigen Snapshot, speichere Änderungen und Curs
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ Private Einträge bleiben privat. Auf einer fremden nicht öffentlichen Spraywal
 Die Hauptansicht jeder importierten Session muss Boardsesh sichtbar nennen. “Boardsesh” oder “Mit Boardsesh aufgezeichnet” in einer kleinen Fußzeile oder Fußnote reicht aus. Eine im Drei-Punkte-Menü versteckte Nennung reicht nicht aus.
 
 Außerdem empfehlen wir eine Aktion “In Boardsesh öffnen” mit url oder appUrl der Session. Sie darf im Drei-Punkte-Menü liegen und muss keine Hauptaktion sein. Historienlinks erfordern die Anmeldung mit einem Konto, das die Session aufgezeichnet hat oder ihr beigetreten ist; sie öffnen die schreibgeschützte Detailansicht und treten niemals einer Session bei. Die HTTPS-Alternative muss ohne App nutzbar bleiben.
+
+## Zeige Bilder der eingetragenen Boulder [#images]
+
+GET /v1/logbook/images?tickIds=… liefert für bis zu {CLIMB_IMAGE_MAX_TICKS} tick-Einträge je eine Bild-URL mit genauer Breite und Höhe, damit du das Layout schon vor dem Laden festlegen kannst. Wähle preset thumbnail (200 px breit), board (die eigene Breite des Boards) oder card (eine Teilen-Karte mit 1200 × 630 mit Name, Grad und Winkel des Boulders, immer dunkel); format webp, png oder jpeg; und theme light oder dark. Der Aufruf braucht logbook:read und zählt als eine Anfrage. Ein Eintrag ohne Bild nennt den Grund: not_found für einen Eintrag, der nicht zu diesem Konto gehört, not_renderable für einen Entwurf, einen Spraywall-Boulder oder einen Boulder, der nicht mehr im Katalog ist.
+
+Die URL braucht kein Token und funktioniert in einem img-Tag auf jeder Website. Sie läuft zu expiresAt ab, 24 bis 48 Stunden nach deiner Anfrage; danach antwortet sie mit 410 url_expired und du fragst neu an. Speichere die id des Eintrags, nie die URL, und verwende die URL genau wie geliefert. Antwortet eine URL mit 404, wurde der Boulder zurückgezogen oder deine App darf ihn nicht mehr zeigen: Zeige das Bild dann nicht mehr.
+
+Jedes Bild trägt den Boardsesh-Hinweis. Zeige es wie geliefert: Du darfst es skalieren, aber nicht zuschneiden, verdecken oder den Hinweis entfernen. Deine App muss vor dem ersten Aufruf die Entwicklerbedingungen für Boulderbilder akzeptieren; bis dahin antwortet der Aufruf mit 403 terms_required. Boulderbilder sind noch nicht freigeschaltet; bis dahin antworten beide Routen mit 404.
 
 ## Weiterlesen [#related]
 

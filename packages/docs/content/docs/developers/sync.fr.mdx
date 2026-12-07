@@ -5,6 +5,7 @@ description: "Télécharge un instantané complet, enregistre modifications et c
 
 
 import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -53,6 +54,14 @@ Garde les entrées privées confidentielles. Sur le Spraywall non public d’une
 La vue principale de chaque séance importée doit mentionner Boardsesh de façon visible. “Boardsesh” ou “Enregistré avec Boardsesh” dans un petit pied de page ou une note suffit. Une mention cachée dans un menu à points de suspension ne suffit pas.
 
 Nous recommandons aussi une action “Ouvrir dans Boardsesh” utilisant url ou appUrl de la séance. Elle peut se trouver dans un menu à points de suspension et n’a pas besoin d’être l’action principale. Les liens d’historique exigent une connexion avec un compte ayant enregistré ou rejoint la séance ; ils ouvrent le détail en lecture seule et ne rejoignent jamais une séance. La solution HTTPS doit rester utilisable sans l’application.
+
+## Affiche les images des blocs cochés par une personne [#images]
+
+GET /v1/logbook/images?tickIds=… renvoie une URL d’image par entrée tick, jusqu’à {CLIMB_IMAGE_MAX_TICKS} entrées, avec sa largeur et sa hauteur exactes pour que tu puisses réserver sa place avant le chargement. Choisis preset thumbnail (200 px de large), board (la largeur propre de la board) ou card (une carte de partage de 1200 × 630 avec le nom, la cotation et l’angle du bloc, toujours sombre) ; format webp, png ou jpeg ; et theme light ou dark. L’appel exige logbook:read et compte comme une requête. Une entrée sans image en donne la raison : not_found pour une entrée qui n’appartient pas à cette personne, not_renderable pour un brouillon, un bloc de Spraywall ou un bloc retiré du catalogue.
+
+L’URL ne demande aucun jeton et fonctionne dans une balise img sur n’importe quel site. Elle expire à expiresAt, entre 24 et 48 heures après ta demande ; ensuite, elle répond 410 url_expired et tu en demandes une nouvelle. Conserve l’id de l’entrée, jamais l’URL, et utilise l’URL telle quelle. Quand une URL répond 404, le bloc a été retiré ou ton application ne peut plus l’afficher : arrête d’afficher l’image.
+
+Chaque image porte la mention Boardsesh. Affiche-la telle quelle : tu peux la redimensionner, mais ne la recadre pas, ne la masque pas et ne retire pas la mention. Ton application doit accepter les conditions pour développeurs qui couvrent les images de blocs avant le premier appel ; d’ici là, l’appel répond 403 terms_required. Les images de blocs ne sont pas encore activées ; tant qu’elles ne le sont pas, les deux routes répondent 404.
 
 ## Pour aller plus loin [#related]
 

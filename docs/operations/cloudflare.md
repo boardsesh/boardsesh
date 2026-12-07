@@ -510,6 +510,32 @@ curl -si https://api.boardsesh.com/health | head -1      # expect 200
 curl -si https://api.boardsesh.com/graphql | head -1     # expect 404
 ```
 
+### Partner climb image cache rule
+
+`boardsesh:partner-images-edge-cache` (`http_request_cache_settings`) makes `api.boardsesh.com/v1/images/*` cache
+eligible. Those are the climb image URLs `GET /v1/logbook/images` mints
+([partner-api.md, "Climb images"](../integrations/partner-api.md#climb-images)). They carry no bearer token, and the
+same image for the same app on the same day is the same URL. The rule has `edge_ttl: bypass_by_default` and
+`browser_ttl: respect_origin`, so the origin decides:
+
+- an image answers `Cache-Control: public, max-age=N, s-maxage=N`, where N is what the URL has left before it expires,
+  and never more than 86,400 seconds (a day). It is never `immutable`;
+- every error (404 for a withdrawn climb or a suspended app, 410 for an expired URL, 429, 503) answers `no-store`, so
+  the edge keeps none of them.
+
+A withdrawn climb or a suspended app therefore stops being served from the edge within a day. To stop it sooner,
+purge `https://api.boardsesh.com/v1/images/` by prefix in the dashboard. Nothing else on the API host is cache
+eligible; `scripts/cloudflare-apply.test.ts` checks that no other managed rule names the host.
+
+This is the zone's tenth cache rule, the last one the Free plan allows. Another cache rule needs two merged into one,
+or the zone on Pro.
+
+Verify once the `partner-climb-images` flag is on (take a URL from a real mint response):
+
+```bash
+curl -sI "$IMAGE_URL" | grep -iE '^(HTTP|cf-cache-status|cache-control)'   # first MISS, then HIT
+```
+
 ### Partner API flood rule
 
 The backend limits each app, connection and address (`handlers/partner-auth.ts`, `handlers/public-api/router.ts`),

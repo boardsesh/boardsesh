@@ -27,6 +27,10 @@ export const API_PER_CLIMBER = 120;
 export const API_PER_APP = 6000;
 export const TOKEN_EXCHANGE_PER_APP_AND_IP = 60;
 export const REFRESH_PER_CLIMBER = 10;
+/** Climb image URL fetches that reach Boardsesh, per client IP per minute. */
+export const IMAGE_FETCHES_PER_IP = 600;
+/** New climb images drawn per app per minute; an image already drawn is free. */
+export const IMAGE_RENDERS_PER_APP = 60;
 
 /** Webhook delivery numbers the webhooks guide states. */
 export const WEBHOOK_DEADLINE_SECONDS = 5;
