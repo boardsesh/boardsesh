@@ -1538,44 +1538,127 @@ describe('workout resource bounds', () => {
     return { workout, sessionId };
   }
 
-  it("refuses an app's 51st workout for one climber in 24 hours when enforced, and still replays a key", async () => {
-    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'enforce');
-    const { principal } = await connected();
-    const input = spec();
-    const key = randomUUID();
-    const first = await create(principal, input, key);
-    await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY - 2, new Date(Date.now() - 23 * HOUR_MS));
-    await create(principal);
-    const refused = await create(principal).then(
-      () => null,
-      (error: unknown) => error,
+  const keyedRequest = (key: string) =>
+    ({ headers: { 'idempotency-key': key }, url: '/v1/workouts' }) as unknown as IncomingMessage;
+  /** This app's live and expired idempotency receipts, or only `key`'s. */
+  const receiptsFor = (principal: PartnerApiPrincipal, key?: string) =>
+    db.$count(
+      appWorkoutRequests,
+      and(eq(appWorkoutRequests.clientId, principal.clientId), key ? eq(appWorkoutRequests.key, key) : undefined),
     );
-    expect(refused).toBeInstanceOf(AppWorkoutDailyLimit);
-    expect(refused).toMatchObject({ status: 429, code: 'workout_daily_limit', limit: WORKOUTS_PER_CLIMBER_PER_DAY });
-    // The oldest counted workout leaves the window in about an hour.
-    const { retryAfterSeconds } = refused as AppWorkoutDailyLimit;
-    expect(retryAfterSeconds).toBeGreaterThan(3500);
-    expect(retryAfterSeconds).toBeLessThanOrEqual(3600);
-    // A replayed key is the original workout, not a new one.
-    expect(await create(principal, input, key)).toEqual(first);
-    await db
-      .update(appWorkouts)
-      .set({ createdAt: new Date(Date.now() - 25 * HOUR_MS) })
-      .where(and(eq(appWorkouts.clientId, principal.clientId), eq(appWorkouts.title, 'Seeded')));
+
+  // The per-climber limit refuses in observe too (owner decision, 2026-12-07); only `off` lifts it.
+  it.each(['observe', 'enforce'] as const)(
+    "refuses an app's 51st workout for one climber in 24 hours in %s, replays a key at the cap, and frees after a day",
+    async (mode) => {
+      vi.stubEnv('PARTNER_API_LIMITS_MODE', mode);
+      const info = vi.spyOn(logger, 'info');
+      try {
+        const { principal } = await connected();
+        const input = spec();
+        const key = randomUUID();
+        const first = await create(principal, input, key);
+        await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY - 2, new Date(Date.now() - 23 * HOUR_MS));
+        // The 50th in 24 hours.
+        await create(principal);
+        const refusedInput = spec();
+        const refusedKey = randomUUID();
+        const refused = await create(principal, refusedInput, refusedKey).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(refused).toBeInstanceOf(AppWorkoutDailyLimit);
+        expect(refused).toMatchObject({
+          status: 429,
+          code: 'workout_daily_limit',
+          limit: WORKOUTS_PER_CLIMBER_PER_DAY,
+        });
+        // The oldest counted workout leaves the window in about an hour.
+        const { retryAfterSeconds } = refused as AppWorkoutDailyLimit;
+        expect(retryAfterSeconds).toBeGreaterThan(3500);
+        expect(retryAfterSeconds).toBeLessThanOrEqual(3600);
+        // Through the route, the same answer in both modes.
+        const outcome = await serveWorkoutRoute(
+          routeRuntime(),
+          principal,
+          createRoute,
+          keyedRequest(refusedKey),
+          'req_climber_day',
+          refusedInput,
+        );
+        expect(outcome.status).toBe(429);
+        expect(outcome.body).toEqual({
+          error: 'workout_daily_limit',
+          message: `This app already created ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for this climber in the last 24 hours.`,
+          requestId: 'req_climber_day',
+        });
+        expect(outcome.headers).toMatchObject({
+          'ratelimit-limit': String(WORKOUTS_PER_CLIMBER_PER_DAY),
+          'ratelimit-remaining': '0',
+        });
+        const retryAfter = Number(outcome.headers?.['retry-after']);
+        expect(retryAfter).toBeGreaterThan(3500);
+        expect(retryAfter).toBeLessThanOrEqual(3600);
+        // Both refusals rolled back: no receipt to replay, none toward the app's daily count.
+        expect(await receiptsFor(principal, refusedKey)).toBe(0);
+        expect(await receiptsFor(principal)).toBe(2);
+        expect(await db.$count(appWorkouts, eq(appWorkouts.clientId, principal.clientId))).toBe(
+          WORKOUTS_PER_CLIMBER_PER_DAY,
+        );
+        // A replayed key is the original workout, even at the cap.
+        expect(await create(principal, input, key)).toEqual(first);
+        // It refused, so it never logs a "would refuse" line.
+        expect(info).not.toHaveBeenCalledWith(
+          'Partner API limit would refuse',
+          expect.objectContaining({ clientId: principal.clientId }),
+        );
+        await db
+          .update(appWorkouts)
+          .set({ createdAt: new Date(Date.now() - 25 * HOUR_MS) })
+          .where(and(eq(appWorkouts.clientId, principal.clientId), eq(appWorkouts.title, 'Seeded')));
+        // A day on, the refused key makes a new workout instead of replaying a refusal.
+        await expect(create(principal, refusedInput, refusedKey)).resolves.toMatchObject({
+          status: 'created',
+          externalRef: refusedInput.externalRef,
+        });
+        expect(await receiptsFor(principal, refusedKey)).toBe(1);
+      } finally {
+        info.mockRestore();
+      }
+    },
+  );
+
+  it('creates past the per-climber limit only while the limits are off', async () => {
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'off');
+    const { principal } = await connected();
+    await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY, new Date(Date.now() - HOUR_MS));
     await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
+    await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', 'observe');
+    await expect(create(principal)).rejects.toMatchObject({
+      status: 429,
+      code: 'workout_daily_limit',
+      limit: WORKOUTS_PER_CLIMBER_PER_DAY,
+    });
   });
 
-  it('creates and logs, never refuses, past the daily limits in observe (the default)', async () => {
+  it('creates and logs, never refuses, past the app-wide daily limit in observe (the default)', async () => {
+    // Empty reads as the default, observe.
+    vi.stubEnv('PARTNER_API_LIMITS_MODE', '');
     const info = vi.spyOn(logger, 'info');
     try {
       const { principal } = await connected();
-      await seedWorkouts(principal, WORKOUTS_PER_CLIMBER_PER_DAY, new Date(Date.now() - HOUR_MS));
+      await seedReceipts(principal, WORKOUTS_PER_APP_PER_DAY);
       await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
       expect(info).toHaveBeenCalledWith(
         'Partner API limit would refuse',
-        expect.objectContaining({ clientId: principal.clientId, limit: 'workouts_per_climber_per_day' }),
+        expect.objectContaining({
+          clientId: principal.clientId,
+          limit: 'workouts_per_app_per_day',
+          created: WORKOUTS_PER_APP_PER_DAY,
+          allowed: WORKOUTS_PER_APP_PER_DAY,
+        }),
       );
-      vi.stubEnv('PARTNER_API_LIMITS_MODE', 'off');
       await expect(create(principal)).resolves.toMatchObject({ status: 'created' });
     } finally {
       info.mockRestore();

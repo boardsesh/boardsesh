@@ -7,10 +7,12 @@ import { logger } from '../../utils/logger';
  * body deadline (otherwise 5 seconds), and both daily workout creation limits;
  * every other bound is always on.
  *
- * - `off`: none of them is counted.
+ * - `off`: none of them is counted, including the per-climber daily workout
+ *   limit. This is the escape hatch for that limit.
  * - `observe` (the default): everything is counted and nothing is refused or
- *   delayed. What would have been refused is logged, once a minute per app
- *   and limit.
+ *   delayed, except the per-climber daily workout limit, which refuses as in
+ *   `enforce` (owner decision, 2026-12-07). What the others would have
+ *   refused is logged, once a minute per app and limit.
  * - `enforce`: refused as documented.
  *
  * Read on every call, like `PARTNER_OAUTH_MODE`, so tests and a restart with a
@@ -35,14 +37,18 @@ export function readPartnerWorkoutRetention(environment: NodeJS.ProcessEnv = pro
   return environment.PARTNER_WORKOUT_RETENTION?.trim().toLowerCase() === 'on';
 }
 
-/** The limits `PARTNER_API_LIMITS_MODE` governs, as they appear in logs. */
+/**
+ * The limits that follow `PARTNER_API_LIMITS_MODE` exactly, as they appear in
+ * `observe` logs. The per-climber daily workout limit is not one of them: it
+ * refuses in `observe` and `enforce` alike, so it never logs a "would refuse"
+ * line, and only `off` turns it off.
+ */
 export type PartnerApiLimitName =
   | 'heavy_reads_per_app'
   | 'heavy_reads_per_connection'
   | 'workout_bodies_per_app'
   | 'workout_bodies_per_connection'
   | 'workout_body_deadline'
-  | 'workouts_per_climber_per_day'
   | 'workouts_per_app_per_day';
 
 const OBSERVATION_INTERVAL_MS = 60_000;

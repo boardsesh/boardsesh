@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-07",
+      "documentSha256": "fe9a66788d8601188d9b6f889b4c8f55eb27d7f2ca62eb78ae6ed91db8fc1d87",
+      "changes": [
+        "The per-climber workout limit takes effect with this entry, without advance notice: POST /v1/workouts answers 429 workout_daily_limit past 50 new workouts for one climber in any 24 hours, with Retry-After and RateLimit-Limit 50. Every workout your app created for that climber in the last 24 hours counts, cancelled and expired ones too. A replayed Idempotency-Key still returns the original workout at the limit, and a refused request stores nothing, so its key works once the window frees. The app-wide workout limit, the heavy-read turns and the workout body slots are still only counted; this page will say before they refuse."
+      ]
+    },
+    {
       "date": "2026-12-03",
       "documentSha256": "4b9b257a231e4b6818e5e1e32b0f6d5971f75315693d3bbf168675dd3e55c8f1",
       "changes": [
