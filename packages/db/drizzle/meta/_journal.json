@@ -2570,6 +2570,13 @@
       "when": 1796615459029,
       "tag": "0366_partner_developer_email_vouches",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796618351685,
+      "tag": "0367_new_benchmark_marks",
+      "breakpoints": true
     }
   ]
 }
