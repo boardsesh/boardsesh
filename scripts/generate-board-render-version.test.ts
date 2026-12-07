@@ -1,27 +1,49 @@
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { PARTNER_RENDER_VERSION } from '../packages/shared/board-render/src/generated/partner-render-version';
 import { BOARD_RENDER_VERSION } from '../packages/shared/board-render/src/generated/render-version';
 import {
   BOARD_ART_GEOMETRY_ROOT,
   checkBoardRenderVersion,
+  checkPartnerRenderVersion,
   computeBoardRenderVersion,
+  computePartnerRenderVersion,
+  GENERATED_PARTNER_VERSION_FILE,
   GENERATED_VERSION_FILE,
+  listPartnerBadgeFiles,
   OPAQUE_RENDER_INPUTS,
+  PARTNER_BADGE_MANIFEST,
+  PARTNER_BADGE_ROOT,
+  PARTNER_RENDER_INPUTS,
+  partnerRenderVersionModuleSource,
   renderVersionModuleSource,
 } from './generate-board-render-version';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
+const scratchRoots: string[] = [];
+afterAll(() => {
+  for (const scratchRoot of scratchRoots) rmSync(scratchRoot, { recursive: true, force: true });
+});
+
+/** The badge manifest and the badge files it lists, repo-relative. */
+const PARTNER_BADGE_FILES = [
+  PARTNER_BADGE_MANIFEST,
+  ...listPartnerBadgeFiles(REPO_ROOT).map((fileName) => `${PARTNER_BADGE_ROOT}/${fileName}`),
+];
+
 /**
- * A throwaway tree carrying the real opaque inputs and one stand-in traced-art
- * shard. It has no board photos, so its version legitimately differs from the
- * repo's — these tests are about which inputs reach the digest, not the value.
+ * A throwaway tree carrying the real opaque inputs, the partner inputs, the
+ * badge manifest and its badges, and one stand-in traced-art shard. It has no
+ * board photos, so its version legitimately differs from the repo's — these
+ * tests are about which inputs reach the digest, not the value.
  */
 function scratchTree({ geometryShard }: { geometryShard: string | null }): string {
   const scratchRoot = mkdtempSync(path.join(tmpdir(), 'board-render-version-'));
-  for (const relativePath of OPAQUE_RENDER_INPUTS) {
+  scratchRoots.push(scratchRoot);
+  for (const relativePath of [...OPAQUE_RENDER_INPUTS, ...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES]) {
     const target = path.join(scratchRoot, relativePath);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, readFileSync(path.join(REPO_ROOT, relativePath)));
@@ -32,6 +54,16 @@ function scratchTree({ geometryShard }: { geometryShard: string | null }): strin
     writeFileSync(shardTarget, geometryShard);
   }
   return scratchRoot;
+}
+
+/**
+ * Append bytes to one file of a scratch tree, the smallest edit that changes its
+ * hash. JSON gets trailing whitespace so the manifest still parses.
+ */
+function touch(scratchRoot: string, relativePath: string): void {
+  const target = path.join(scratchRoot, relativePath);
+  const suffix = relativePath.endsWith('.json') ? '\n ' : '\nchanged-render-input';
+  writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from(suffix)]));
 }
 
 describe('computeBoardRenderVersion', () => {
@@ -179,6 +211,101 @@ describe('checkBoardRenderVersion', () => {
     // The scratch tree has no board photos, so its version legitimately differs
     // from the repo's — what matters is that the check compares the committed
     // text against the recomputed one instead of agreeing with itself.
+    expect(drift?.committedSource).toContain('000000000000');
+    expect(drift?.expectedSource).not.toBe(drift?.committedSource);
+  });
+});
+
+describe('PARTNER_RENDER_VERSION', () => {
+  it('matches the committed constant', () => {
+    expect(PARTNER_RENDER_VERSION).toBe(computePartnerRenderVersion(REPO_ROOT));
+  });
+
+  it('reproduces the committed file byte-for-byte, with no imports', () => {
+    const committed = readFileSync(path.join(REPO_ROOT, GENERATED_PARTNER_VERSION_FILE), 'utf8');
+    expect(partnerRenderVersionModuleSource(PARTNER_RENDER_VERSION)).toBe(committed);
+    expect(committed).not.toMatch(/^\s*import\s/m);
+  });
+
+  it('reports no drift for the committed tree', () => {
+    expect(checkPartnerRenderVersion(REPO_ROOT).drift).toBeNull();
+  });
+
+  it('hashes the four badges the manifest lists', () => {
+    expect(listPartnerBadgeFiles(REPO_ROOT)).toEqual([
+      'full-dark.png',
+      'full-light.png',
+      'thumbnail-dark.png',
+      'thumbnail-light.png',
+    ]);
+  });
+
+  it('ignores a file beside the badges that the manifest does not list', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const before = computePartnerRenderVersion(scratchRoot, 'abcdef123456');
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, '.DS_Store'), 'finder metadata');
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, 'full-dark-old.png'), 'a stray badge');
+    expect(computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toBe(before);
+  });
+
+  it('keeps the partner inputs out of BOARD_RENDER_VERSION', () => {
+    // A badge edit must never turn over every public board image URL.
+    for (const partnerInput of [...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES]) {
+      expect(OPAQUE_RENDER_INPUTS).not.toContain(partnerInput);
+    }
+    expect(PARTNER_BADGE_ROOT.startsWith(BOARD_ART_GEOMETRY_ROOT)).toBe(false);
+  });
+
+  it.each([...PARTNER_RENDER_INPUTS, ...PARTNER_BADGE_FILES])(
+    'moves when %s changes, and BOARD_RENDER_VERSION does not',
+    (relativePath) => {
+      const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+      const boardBefore = computeBoardRenderVersion(scratchRoot);
+      const partnerBefore = computePartnerRenderVersion(scratchRoot, boardBefore);
+      touch(scratchRoot, relativePath);
+      const boardAfter = computeBoardRenderVersion(scratchRoot);
+      expect(boardAfter).toBe(boardBefore);
+      expect(computePartnerRenderVersion(scratchRoot, boardAfter)).not.toBe(partnerBefore);
+    },
+  );
+
+  it('moves with BOARD_RENDER_VERSION', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const boardBefore = computeBoardRenderVersion(scratchRoot);
+    const partnerBefore = computePartnerRenderVersion(scratchRoot, boardBefore);
+    touch(scratchRoot, 'packages/shared/board-render/src/pipeline.ts');
+    const boardAfter = computeBoardRenderVersion(scratchRoot);
+    expect(boardAfter).not.toBe(boardBefore);
+    expect(computePartnerRenderVersion(scratchRoot, boardAfter)).not.toBe(partnerBefore);
+  });
+
+  it('names the manifest when the badges are gone', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    rmSync(path.join(scratchRoot, PARTNER_BADGE_ROOT), { recursive: true });
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_MANIFEST);
+  });
+
+  it('names a listed badge that is missing', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    rmSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, 'thumbnail-light.png'));
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(
+      `${PARTNER_BADGE_ROOT}/thumbnail-light.png`,
+    );
+  });
+
+  it('refuses a manifest that lists no badges', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    writeFileSync(path.join(scratchRoot, PARTNER_BADGE_MANIFEST), JSON.stringify({ badges: {} }));
+    expect(() => computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toThrow(PARTNER_BADGE_MANIFEST);
+  });
+
+  it('reports drift when the committed constant is stale', () => {
+    const scratchRoot = scratchTree({ geometryShard: 'module.exports = {};' });
+    const generatedTarget = path.join(scratchRoot, GENERATED_PARTNER_VERSION_FILE);
+    mkdirSync(path.dirname(generatedTarget), { recursive: true });
+    writeFileSync(generatedTarget, partnerRenderVersionModuleSource('000000000000'));
+
+    const { drift } = checkPartnerRenderVersion(scratchRoot);
     expect(drift?.committedSource).toContain('000000000000');
     expect(drift?.expectedSource).not.toBe(drift?.committedSource);
   });

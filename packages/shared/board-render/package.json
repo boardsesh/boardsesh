@@ -60,6 +60,16 @@
       "import": "./src/generated/render-version.ts",
       "default": "./src/generated/render-version.ts"
     },
+    "./partner-version": {
+      "types": "./src/generated/partner-render-version.ts",
+      "import": "./src/generated/partner-render-version.ts",
+      "default": "./src/generated/partner-render-version.ts"
+    },
+    "./partner-watermark": {
+      "types": "./src/partner-watermark.ts",
+      "import": "./src/partner-watermark.ts",
+      "default": "./src/partner-watermark.ts"
+    },
     "./frosted-bokeh": {
       "types": "./src/frosted-bokeh.ts",
       "import": "./src/frosted-bokeh.ts",

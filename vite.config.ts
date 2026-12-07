@@ -839,6 +839,13 @@ export default defineConfig({
         command: 'node --import tsx scripts/generate-dark-board-art.ts',
         cache: false,
       },
+      // The partner image credit band's icon + wordmark, one PNG per tier and
+      // theme (partner-watermark.ts). Committed so no request runs Pango; rerun
+      // `generate:board-render-version` after it to move PARTNER_RENDER_VERSION.
+      'generate:partner-badges': {
+        command: 'node --import tsx scripts/generate-partner-badges.ts',
+        cache: false,
+      },
       // Traced hold silhouettes, per-hold art lightness and painted-LED offsets
       // for every board in the catalogue (#2202). Committed because nothing at
       // runtime can decode the board art; `check:` is the drift gate. ~110s for

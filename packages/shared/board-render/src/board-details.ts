@@ -130,3 +130,24 @@ export function getBoardDetailsForBoard(params: {
   }
   return getBoardDetails(params as BoardDetailsParams);
 }
+
+/**
+ * Whether a render of a logged climb is drawn mirrored. A tick records
+ * `mirrored` whatever board it was logged on, but only a board that mirrors
+ * (`boardSupportsMirroring`, from `board-mirroring.ts` in `@boardsesh/board-config`)
+ * has partner holds to draw it on. Anywhere else the climb is drawn as set:
+ * a MoonBoard tick marked mirrored still shows the MoonBoard climb.
+ *
+ * Pass the result to `buildRenderConfig`'s `mirrored`.
+ */
+export function resolveRenderMirrored({
+  boardName,
+  layoutId,
+  mirrored,
+}: {
+  boardName: string;
+  layoutId: number;
+  mirrored: boolean | null | undefined;
+}): boolean {
+  return mirrored === true && boardSupportsMirroring(boardName, layoutId);
+}
