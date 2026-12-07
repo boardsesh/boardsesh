@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "Plus de Boardsesh",
       "moreFromBoardseshFor": "Plus de Boardsesh pour {{board}}",
       "moreFromBoardseshEverywhere": "Plus de Boardsesh pour toutes les boards",
+      "newBenchmarks": "Nouveaux blocs benchmark",
+      "newVerified": "Nouveaux blocs vérifiés",
+      "newBenchmarksOn": "Nouveaux blocs benchmark sur {{board}}",
+      "newVerifiedOn": "Nouveaux blocs vérifiés sur {{board}}",
+      "newBenchmarksEverywhere": "Nouveaux blocs benchmark sur toutes les boards",
       "settersOn": "Ouvreurs sur {{board}}"
     },
     "scope": {

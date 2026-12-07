@@ -108,6 +108,7 @@ const popularHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 const newHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 const followingHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 const madeHook = vi.hoisted(() => ({}) as CommunityShelfHook);
+const newBenchmarksHook = vi.hoisted(() => ({}) as CommunityShelfHook);
 // The ladder's whole read of the climber's owned playlists on this scope.
 const ownedCountHook = vi.hoisted(() => ({ playlists: [] as PlaylistItem[], refetch: vi.fn() }));
 const savedHook = vi.hoisted(() => ({
@@ -119,11 +120,21 @@ const savedHook = vi.hoisted(() => ({
 }));
 const scopeCountsHook = vi.hoisted(() => ({ data: undefined as unknown, options: [] as { enabled?: boolean }[] }));
 const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
-const DEFAULT_ORDER = ['yourPlaylists', 'pick', 'moreFromBoardsesh', 'popular', 'setters', 'new', 'following'];
+const DEFAULT_ORDER = [
+  'yourPlaylists',
+  'pick',
+  'moreFromBoardsesh',
+  'newBenchmarks',
+  'popular',
+  'setters',
+  'new',
+  'following',
+];
 const ALL_VISIBLE: Record<string, boolean> = {
   yourPlaylists: true,
   pick: true,
   moreFromBoardsesh: true,
+  newBenchmarks: true,
   popular: true,
   setters: true,
   new: true,
@@ -170,6 +181,7 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
     useCommunityPlaylists: (options: CommunityOptions) => {
       communityOptions.push(options);
       if (options.input.followedOnly) return followingHook;
+      if (options.input.generatedKind === 'new-benchmarks') return newBenchmarksHook;
       if (options.input.generatedRecommendation) return madeHook;
       return options.input.sortBy === 'popular' ? popularHook : newHook;
     },
@@ -725,6 +737,7 @@ beforeEach(() => {
   Object.assign(newHook, makeShelfHook());
   Object.assign(followingHook, makeShelfHook());
   Object.assign(madeHook, makeShelfHook());
+  Object.assign(newBenchmarksHook, makeShelfHook());
   // Enough playlists that the empty-state ladder stays away unless a test asks.
   popularHook.totalCount = 50;
   newHook.totalCount = 50;
@@ -767,7 +780,12 @@ const popularInput = () =>
   communityOptions
     .filter((options) => options.input.sortBy === 'popular' && !options.input.generatedRecommendation)
     .at(-1);
-const madeOptions = () => communityOptions.filter((options) => options.input.generatedRecommendation).at(-1);
+const madeOptions = () =>
+  communityOptions
+    .filter((options) => options.input.generatedRecommendation && options.input.generatedKind !== 'new-benchmarks')
+    .at(-1);
+const newBenchmarksOptions = () =>
+  communityOptions.filter((options) => options.input.generatedKind === 'new-benchmarks').at(-1);
 const sectionOrder = (container: HTMLElement): string[] =>
   Array.from(container.querySelectorAll('[data-grid], [data-hero], [data-scroll-section], [data-setters]')).map(
     (element) =>
@@ -872,6 +890,7 @@ describe('DiscoverLibrary layout (#8387, Hub B)', () => {
       yourPlaylists: false,
       pick: false,
       moreFromBoardsesh: false,
+      newBenchmarks: false,
       popular: false,
       setters: false,
       new: true,
@@ -882,11 +901,16 @@ describe('DiscoverLibrary layout (#8387, Hub B)', () => {
     expect(savedOptions.at(-1)?.token).toBeNull();
     expect(userPlaylistsOptions.at(-1)?.token).toBeNull();
     expect(madeOptions()?.enabled).toBe(false);
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
     expect(popularInput()?.enabled).toBe(false);
     expect(communityOptions.filter((options) => options.input.followedOnly).at(-1)?.enabled).toBe(false);
     expect(
-      communityOptions.filter((options) => options.input.sortBy === 'recent' && !options.input.followedOnly).at(-1)
-        ?.enabled,
+      communityOptions
+        .filter(
+          (options) =>
+            options.input.sortBy === 'recent' && !options.input.followedOnly && !options.input.generatedRecommendation,
+        )
+        .at(-1)?.enabled,
     ).toBe(true);
     expect(sectionOrder(container)).toEqual(['library.sections.newOn']);
   });
@@ -1016,6 +1040,8 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
     renderHub();
     expect(madeOptions()?.input).toEqual({
       generatedRecommendation: true,
+      // The new-benchmarks lists have their own shelf.
+      excludeGeneratedKinds: ['new-benchmarks'],
       sortBy: 'popular',
       boardType: 'kilter',
       layoutId: 1,
@@ -1076,7 +1102,11 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
       made('mirror', 'Crowd Favorites · TB2 Mirror 12 x 12 @ 40°', { boardType: 'tension', layoutId: 10 }),
     ];
     const { container } = renderHub();
-    expect(madeOptions()?.input).toEqual({ generatedRecommendation: true, sortBy: 'popular' });
+    expect(madeOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      excludeGeneratedKinds: ['new-benchmarks'],
+      sortBy: 'popular',
+    });
     expect(container.querySelector('[data-hero]')?.getAttribute('data-muted')).toBe('Tension 2 Mirror');
     expect(
       container.querySelector('[data-scroll-section="library.sections.moreFromBoardseshEverywhere"]'),
@@ -1219,6 +1249,75 @@ describe('DiscoverLibrary owned playlists in a screenshot capture', () => {
 
     expect(userPlaylistsOptions.length).toBeGreaterThan(0);
     for (const options of userPlaylistsOptions) expect(options.token).toBe('token');
+  });
+});
+
+describe('DiscoverLibrary New benchmarks shelf', () => {
+  const newList = (uuid: string, name: string, extra: Partial<PlaylistItem> = {}) => made(uuid, name, extra);
+
+  it("asks for the layout's new-benchmarks lists sized to the climber's board, newest first", () => {
+    renderHub();
+    expect(newBenchmarksOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      generatedKind: 'new-benchmarks',
+      sortBy: 'recent',
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+    });
+    expect(newBenchmarksOptions()?.enabled).toBe(true);
+  });
+
+  it("uses Kilter's word, leads with the climber's angle and opens that list from See all", () => {
+    newBenchmarksHook.playlists = [
+      newList('nb-45', 'New Verified climbs · Kilter Board Original @ 45°', { climbCount: 7 }),
+      newList('nb-40', 'New Verified climbs · Kilter Board Original @ 40°', { climbCount: 12 }),
+    ];
+    const { container, getByLabelText } = renderHub();
+    const shelf = container.querySelector('[data-scroll-section="library.sections.newVerified"]');
+    expect(shelf).not.toBeNull();
+    const cards = Array.from(shelf?.querySelectorAll('[data-card]') ?? []).map((card) =>
+      card.getAttribute('data-card'),
+    );
+    expect(cards).toEqual(['Kilter Board Original @ 40°', 'Kilter Board Original @ 45°']);
+    expect(shelf?.querySelector('[data-card="Kilter Board Original @ 40°"]')?.getAttribute('data-muted')).toBe(
+      'detail.climbCount',
+    );
+    fireEvent.click(getByLabelText('library.sections.newVerified library.allPlaylists.seeAll'));
+    expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/nb-40');
+  });
+
+  it('says benchmark on other boards and drops the size once the capsule widens', () => {
+    activeBoardState.data = { boardType: 'tension', layoutId: 11, sizeId: 6, setIds: '1', angle: 40 };
+    scopeState.width = 'brand';
+    newBenchmarksHook.playlists = [newList('nb-mirror', 'New benchmarks · Tension Board 2 Mirror @ 40°')];
+    const { container } = renderHub();
+    expect(newBenchmarksOptions()?.input).toEqual({
+      generatedRecommendation: true,
+      generatedKind: 'new-benchmarks',
+      sortBy: 'recent',
+      boardType: 'tension',
+    });
+    expect(container.querySelector('[data-scroll-section="library.sections.newBenchmarksOn"]')).not.toBeNull();
+  });
+
+  it('draws nothing with no list, and never asks for a spray wall', () => {
+    const empty = renderHub();
+    expect(empty.container.querySelector('[data-scroll-section="library.sections.newVerified"]')).toBeNull();
+    empty.unmount();
+
+    communityOptions.length = 0;
+    activeBoardState.data = { boardType: 'spray', layoutId: 900, sizeId: 1, setIds: '', angle: 40 };
+    renderHub();
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
+  });
+
+  it('does no fetch work when hidden', () => {
+    sectionsState.visible = { ...ALL_VISIBLE, newBenchmarks: false };
+    newBenchmarksHook.playlists = [newList('nb-40', 'New Verified climbs · Kilter Board Original @ 40°')];
+    const { container } = renderHub();
+    expect(newBenchmarksOptions()?.enabled).toBe(false);
+    expect(container.querySelector('[data-scroll-section="library.sections.newVerified"]')).toBeNull();
   });
 });
 

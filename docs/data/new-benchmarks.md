@@ -197,6 +197,31 @@ that fits the size is not shown: a 12x12-only climb never counts for an 8x10
 board. Discover's input carries no hold sets, so sets still trim only when the
 playlist is opened, and the grade band stays the whole layout's.
 
+### On Discover
+
+The mobile Discover hub gives them their own shelf, "New Verified climbs" on
+Kilter and "New benchmarks" elsewhere (`newBenchmarks` in Settings › Discover,
+on by default after "More from Boardsesh"; rules in
+`packages/mobile/src/lib/discover/discover-new-benchmarks.ts`). It asks
+`discoverPlaylists` for `generatedKind: 'new-benchmarks'`, newest first, on the
+width capsule's scope: the layout by default, then the brand ("New Verified
+climbs on Kilter"), then every board. At the default width it also sends the
+board's size, so each card counts only the climbs that fit and a list with none
+is not shown. A spray wall never asks.
+
+The shelf asks for 50 lists at a time, enough for every angle of a brand's
+layouts. The list for the climber's own board type and layout at their board's
+angle leads the shelf,
+and See all opens it in Discover's stack, the way every other Boardsesh list on
+the hub opens (the pick and the "More from Boardsesh" cards open their
+playlist). Home's See all route is personal (every board the climber owns or
+follows, sent climbs left out) and lives in the Home stack, so Discover does not
+use it.
+
+"More from Boardsesh" asks with `excludeGeneratedKinds: ['new-benchmarks']`, so
+a list shows once. An app from before the shelf sends no exclusion and shows
+them among the other Boardsesh lists.
+
 ## The Home shelf query: `newBenchmarksForMe`
 
 `newBenchmarksForMe(boardUuid: ID, perBoard: Int = 12): [NewBenchmarkShelf!]!`

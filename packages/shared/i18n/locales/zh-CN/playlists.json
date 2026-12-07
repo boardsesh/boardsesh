@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "更多 Boardsesh 出品",
       "moreFromBoardseshFor": "更多 Boardsesh 为 {{board}} 出品",
       "moreFromBoardseshEverywhere": "更多 Boardsesh 为所有训练板出品",
+      "newBenchmarks": "新的基准线路",
+      "newVerified": "新的已认证线路",
+      "newBenchmarksOn": "{{board}} 上新的基准线路",
+      "newVerifiedOn": "{{board}} 上新的已认证线路",
+      "newBenchmarksEverywhere": "所有训练板上新的基准线路",
       "settersOn": "{{board}} 的定线员"
     },
     "scope": {
