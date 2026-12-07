@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"El registro es por invitación"} invitation={`El registro es por invitación mientras hacemos pruebas. Cada app empieza con espacio para ${EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y ${EARLY_ACCESS_NEW_PER_DAY} nuevos al día. Para pedir acceso, escribe a: support@boardsesh.com`} openTitle={"Registra tu app"} open={"Inicia sesión, verifica tu correo de desarrollador y acepta los términos para crear una aplicación en la consola. Recibirás un client ID y, si el intercambio ocurre en tu servidor, un client secret. No necesitas una invitación."} action={"Abre la consola de desarrolladores"} />
+<DeveloperAccess invitationTitle={"El registro es por invitación"} invitation={`El registro es por invitación mientras hacemos pruebas. Cada app empieza con espacio para ${EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y ${EARLY_ACCESS_NEW_PER_DAY} nuevos al día. Para pedir acceso, escribe a: support@boardsesh.com`} openTitle={"Registra tu app"} open={"Inicia sesión en Boardsesh. En la consola de desarrolladores, solicita el correo de confirmación y abre su enlace en los próximos 30 minutos. Acepta los términos de desarrollador y registra tu app. Recibirás un client ID y, si el intercambio ocurre en tu servidor, un client secret. No necesitas una invitación."} action={"Abre la consola de desarrolladores"} />
 
 ## Qué puede hacer una app [#capabilities]
 
@@ -17,6 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Descargar el logbook entero una vez y después pedir solo lo que cambió. Un cambio suele aparecer en menos de un segundo.
 - Leer su nombre visible y su avatar, si pides ese permiso.
 - El escalador puede desconectar tu app en cualquier momento en Ajustes, Apps conectadas. Tu siguiente llamada falla y borras lo que guardaste.
+- Crear entrenamientos para el escalador y leer los resultados de los que creó tu app. La [guía de entrenamientos](/es/developers/workouts) explica cómo.
+- Los webhooks opcionales te avisan cuándo sincronizar o cuándo un escalador desconecta. La [guía de webhooks](/es/developers/webhooks) cubre la configuración y las firmas. La [referencia de la API de socios](/es/developers/reference) lista solo las rutas REST: Boardsesh envía los webhooks a tu servidor, así que no aparecen en el documento OpenAPI.
 - La sincronización completa de sesiones y entrenamientos requiere sessions:read. No incluye vídeos de beta ni el control del plafón.
 
 ## Cómo funciona [#steps]
@@ -34,6 +36,8 @@ Pide el conjunto más pequeño que necesites. La pantalla de consentimiento mues
 - `logbook:read`: Cada entrada en todos los plafones, incluidas las que el escalador mantiene privadas.
 - `sessions:read`: Sesiones completadas, notas privadas del resumen, duración registrada y entrenamientos completos, incluidos los de otras aplicaciones. Requiere logbook:read.
 - `profile:read`: Nombre visible y avatar.
+- `workouts:write`: Crear y cancelar entrenamientos del escalador.
+- `workouts:read`: Leer los entrenamientos que creó tu app, con sus resultados.
 - `offline_access`: Un refresh token, para que puedas seguir leyendo mientras el escalador no está. Por sí solo no da acceso a ningún dato.
 
 ## Reglas que sorprenden a los desarrolladores [#rules]
@@ -72,12 +76,12 @@ Después lee el logbook. La primera vez omite cursor y sigue el cursor de cada r
 ## Límites [#limits]
 
 - API: {API_PER_CLIMBER} solicitudes por minuto por escalador y {new Intl.NumberFormat('es').format(API_PER_APP)} por minuto por app.
-- Endpoint de tokens: {REFRESH_PER_CLIMBER} renovaciones por minuto por escalador, y {TOKEN_EXCHANGE_PER_APP_AND_IP} intercambios de código o revocaciones por minuto por app y por IP de cliente.
+- Endpoint de tokens: {REFRESH_PER_CLIMBER} renovaciones por minuto por conexión (un escalador conectado a tu app), y {TOKEN_EXCHANGE_PER_APP_AND_IP} intercambios de código o revocaciones por minuto por app y por IP de cliente.
 - Iniciar una descarga completa: 2 por minuto por escalador. Un 503 con Retry-After en una descarga significa que esperes al menos ese tiempo.
 - limit va de 1 a 200 y por defecto es 100. Una página puede venir vacía y aun así tener hasMore: true.
 - Los cambios se guardan 90 días. Un cursor más antiguo responde 410 cursor_expired; empieza una descarga completa sin cursor.
 - Un cuerpo de solicitud de más de 64 KB responde 413.
-- Acceso anticipado: {APPS_PER_DEVELOPER} apps por cuenta de desarrollador y, por app, {EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y {EARLY_ACCESS_NEW_PER_DAY} nuevos en 24 horas.
+- Límites: {APPS_PER_DEVELOPER} apps por cuenta de desarrollador y, por app, {EARLY_ACCESS_LIVE_CLIMBERS} escaladores conectados a la vez y {EARLY_ACCESS_NEW_PER_DAY} nuevos en 24 horas. Para límites más altos, escribe a support@boardsesh.com con el client ID de tu app.
 - Apps nuevas: {APP_REGISTRATIONS_PER_WINDOW} por cuenta de desarrollador en {APP_REGISTRATION_WINDOW_DAYS} días, contando las apps eliminadas.
 - Cada respuesta lleva Boardsesh-Request-Id y las cabeceras RateLimit. Un 429 lleva Retry-After en segundos.
 
@@ -85,7 +89,7 @@ Después lee el logbook. La primera vez omite cursor y sigue el cursor de cada r
 
 Los errores son JSON con error, message y requestId. Decide primero por el estado HTTP; pueden aparecer códigos nuevos.
 
-- `401 invalid_token`: El access token caducó o fue revocado. Renueva una vez y reintenta. Si la renovación falla, pide al escalador que reconecte.
+- `401 invalid_token`: El access token caducó o fue revocado. Renueva una vez y reintenta. Si la renovación falla, pide al escalador que reconecte. Si una renovación termina en un fallo de red y no sabes si llegó, no la envíes otra vez: la primera pudo gastar tu refresh token, así que pide al escalador que reconecte.
 - `403 insufficient_scope`: El token no incluye el permiso que necesita esta llamada.
 - `410 cursor_expired`: El cursor es demasiado antiguo o ya no es válido. Empieza una descarga completa sin cursor.
 - `429 rate_limited`: Superaste un límite. Espera los segundos que indica Retry-After.
@@ -103,6 +107,8 @@ La descripción OpenAPI 3.1 de cada ruta:
 
 - [Conecta a un escalador con OAuth](/es/developers/auth)
 - [Mantén sincronizado el diario completo](/es/developers/sync)
+- [Recibe avisos cuando cambian los datos de un escalador](/es/developers/webhooks)
+- [Crea entrenamientos y lee los resultados](/es/developers/workouts)
 - [Gestiona errores y límites de la API](/es/developers/errors)
 - [Referencia de la API para aplicaciones](/es/developers/reference)
 - [Historial de la API de Boardsesh](/es/developers/changelog)

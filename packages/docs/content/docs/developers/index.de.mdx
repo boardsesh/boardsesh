@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"Die Registrierung läuft per Einladung"} invitation={`Während der Tests ist die Registrierung nur auf Einladung möglich. Jede App startet mit Platz für ${EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Personen und ${EARLY_ACCESS_NEW_PER_DAY} neue pro Tag. Für Zugang schreib an: support@boardsesh.com`} openTitle={"Registriere deine App"} open={"Melde dich an, bestätige deine Entwickler-E-Mail und akzeptiere die Bedingungen, um eine App in der Konsole anzulegen. Du erhältst eine Client-ID und, wenn dein Server den Code eintauscht, ein Client-Secret. Eine Einladung ist nicht nötig."} action={"Entwickler-Konsole öffnen"} />
+<DeveloperAccess invitationTitle={"Die Registrierung läuft per Einladung"} invitation={`Während der Tests ist die Registrierung nur auf Einladung möglich. Jede App startet mit Platz für ${EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Personen und ${EARLY_ACCESS_NEW_PER_DAY} neue pro Tag. Für Zugang schreib an: support@boardsesh.com`} openTitle={"Registriere deine App"} open={"Melde dich bei Boardsesh an. Fordere in der Entwickler-Konsole die Bestätigungs-E-Mail an und öffne den Link darin innerhalb von 30 Minuten. Akzeptiere die Entwicklerbedingungen und registriere dann deine App. Du erhältst eine Client-ID und, wenn dein Server den Code eintauscht, ein Client-Secret. Eine Einladung ist nicht nötig."} action={"Entwickler-Konsole öffnen"} />
 
 ## Was eine App kann [#capabilities]
 
@@ -17,6 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Das ganze Routenbuch einmal herunterladen und danach nur noch Änderungen abrufen. Eine Änderung erscheint meist innerhalb einer Sekunde.
 - Ihren Anzeigenamen und ihr Avatar lesen, wenn du diesen Scope anfragst.
 - Die Kletterer*in kann deine App jederzeit unter Einstellungen, Verbundene Apps trennen. Dein nächster Aufruf schlägt dann fehl, und du löschst, was du gespeichert hast.
+- Workouts für die Kletterer*in anlegen und die Ergebnisse der von deiner App angelegten lesen. Die [Workouts-Anleitung](/de/developers/workouts) zeigt, wie.
+- Optionale Webhooks sagen dir, wann du synchronisieren sollst oder wenn jemand die Verbindung trennt. Die [Webhook-Anleitung](/de/developers/webhooks) behandelt Einrichtung und Signaturen. Die [Partner-API-Referenz](/de/developers/reference) listet nur die REST-Routen: Boardsesh sendet Webhooks an dich, deshalb stehen sie nicht im OpenAPI-Dokument.
 - Die vollständige Synchronisierung von Sessions und Workouts benötigt sessions:read. Beta-Videos und Board-Steuerung sind ausgeschlossen.
 
 ## So läuft es ab [#steps]
@@ -34,6 +36,8 @@ Frag nur das Nötigste an. Der Zustimmungsbildschirm listet jeden Scope in einfa
 - `logbook:read`: Jeder Eintrag an jedem Board, auch die, die die Kletterer*in privat hält.
 - `sessions:read`: Abgeschlossene Sessions, private Rückblicknotizen, aufgezeichnete Dauer und vollständige Workouts, auch aus anderen Apps. Benötigt logbook:read.
 - `profile:read`: Anzeigename und Avatar.
+- `workouts:write`: Workouts für die Kletterer*in anlegen und abbrechen.
+- `workouts:read`: Von deiner App angelegte Workouts samt Ergebnissen lesen.
 - `offline_access`: Ein Refresh-Token, damit du weiterlesen kannst, während die Kletterer*in nicht da ist. Für sich öffnet es keine Daten.
 
 ## Regeln, über die Entwickler*innen stolpern [#rules]
@@ -72,12 +76,12 @@ Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst de
 ## Limits [#limits]
 
 - API: {API_PER_CLIMBER} Anfragen pro Minute pro Kletterer*in und {new Intl.NumberFormat('de').format(API_PER_APP)} pro Minute pro App.
-- Token-Endpunkt: {REFRESH_PER_CLIMBER} Erneuerungen pro Minute pro Kletterer*in und {TOKEN_EXCHANGE_PER_APP_AND_IP} Code-Tausche oder Widerrufe pro Minute pro App und Client-IP.
+- Token-Endpunkt: {REFRESH_PER_CLIMBER} Erneuerungen pro Minute pro Verbindung (eine Kletterer*in, die mit deiner App verbunden ist) und {TOKEN_EXCHANGE_PER_APP_AND_IP} Code-Tausche oder Widerrufe pro Minute pro App und Client-IP.
 - Einen kompletten Download starten: 2 pro Minute pro Kletterer*in. Ein 503 mit Retry-After bei einem Download heißt: mindestens so lange warten.
 - limit reicht von 1 bis 200 und ist standardmäßig 100. Eine Seite kann leer sein und trotzdem hasMore: true haben.
 - Änderungen werden 90 Tage aufbewahrt. Ein älterer Cursor antwortet mit 410 cursor_expired; starte einen kompletten Download ohne Cursor.
 - Ein Anfrage-Body über 64 KB antwortet mit 413.
-- Früher Zugang: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden.
+- Limits: {APPS_PER_DEVELOPER} Apps pro Entwickler-Konto und pro App {EARLY_ACCESS_LIVE_CLIMBERS} gleichzeitig verbundene Kletterer*innen und {EARLY_ACCESS_NEW_PER_DAY} neue in 24 Stunden. Für höhere Limits schreib an support@boardsesh.com und nenne die Client-ID deiner App.
 - Neue Apps: {APP_REGISTRATIONS_PER_WINDOW} pro Entwickler-Konto in {APP_REGISTRATION_WINDOW_DAYS} Tagen, gelöschte Apps mitgezählt.
 - Jede Antwort trägt Boardsesh-Request-Id und RateLimit-Header. Ein 429 trägt Retry-After in Sekunden.
 
@@ -85,7 +89,7 @@ Dann liest du das Routenbuch. Beim ersten Mal lässt du cursor weg und folgst de
 
 Fehler sind JSON mit error, message und requestId. Entscheide zuerst nach dem HTTP-Status; neue Codes können dazukommen.
 
-- `401 invalid_token`: Das Access-Token ist abgelaufen oder widerrufen. Erneuere einmal und versuch es nochmal. Schlägt die Erneuerung fehl, bitte die Kletterer*in, sich neu zu verbinden.
+- `401 invalid_token`: Das Access-Token ist abgelaufen oder widerrufen. Erneuere einmal und versuch es nochmal. Schlägt die Erneuerung fehl, bitte die Kletterer*in, sich neu zu verbinden. Endet eine Erneuerung in einem Netzwerkfehler und du weißt nicht, ob sie angekommen ist, sende sie nicht noch einmal: Die erste hat womöglich dein Refresh-Token verbraucht, also bitte die Kletterer*in, sich neu zu verbinden.
 - `403 insufficient_scope`: Dem Token fehlt der Scope, den dieser Aufruf braucht.
 - `410 cursor_expired`: Der Cursor ist zu alt oder nicht mehr gültig. Starte einen kompletten Download ohne Cursor.
 - `429 rate_limited`: Ein Limit ist überschritten. Warte die Sekunden aus Retry-After ab.
@@ -103,6 +107,8 @@ Die OpenAPI-3.1-Beschreibung jeder Route:
 
 - [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
 - [Halte das ganze Logbuch synchron](/de/developers/sync)
+- [Erfahre, wenn sich Daten einer Kletterer*in ändern](/de/developers/webhooks)
+- [Lege Workouts an und lies die Ergebnisse](/de/developers/workouts)
 - [Behandle API-Fehler und Grenzen](/de/developers/errors)
 - [Boardsesh-API-Referenz für Apps](/de/developers/reference)
 - [Boardsesh-API-Änderungsprotokoll](/de/developers/changelog)

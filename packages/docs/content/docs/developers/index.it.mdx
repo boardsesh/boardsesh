@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi, verifica la tua email sviluppatore e accetta i termini per creare un’app nella console. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
+<DeveloperAccess invitationTitle={"La registrazione è su invito"} invitation={`Durante i test la registrazione è su invito. Ogni app inizia con spazio per ${EARLY_ACCESS_LIVE_CLIMBERS} scalatori collegati contemporaneamente e ${EARLY_ACCESS_NEW_PER_DAY} nuovi al giorno. Per chiedere accesso, scrivi a: support@boardsesh.com`} openTitle={"Registra la tua app"} open={"Accedi a Boardsesh. Nella console per sviluppatori, richiedi l’email di conferma e apri il suo link entro 30 minuti. Accetta i termini per sviluppatori, poi registra la tua app. Ricevi un client ID e, se il tuo server scambia il codice, un client secret. Non serve un invito."} action={"Apri la console per sviluppatori"} />
 
 ## Cosa può fare un'app [#capabilities]
 
@@ -17,6 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Scaricare tutto il diario una volta e poi chiedere solo ciò che è cambiato. Una modifica di solito compare entro un secondo.
 - Leggere il suo nome visualizzato e il suo avatar, se chiedi quello scope.
 - Il climber può scollegare la tua app in qualsiasi momento da Impostazioni, App collegate. La tua chiamata successiva fallisce e tu cancelli quello che avevi salvato.
+- Creare allenamenti per il climber e leggere i risultati di quelli creati dalla tua app. La [guida agli allenamenti](/it/developers/workouts) spiega come.
+- I webhook facoltativi ti dicono quando sincronizzare o quando un climber si scollega. La [guida ai webhook](/it/developers/webhooks) descrive configurazione e firme. Il [riferimento dell’API partner](/it/developers/reference) elenca solo le route REST: Boardsesh invia i webhook a te, quindi non compaiono nel documento OpenAPI.
 - La sincronizzazione completa di sessioni e allenamenti richiede sessions:read. Non include video di beta né il controllo del pannello.
 
 ## Come funziona [#steps]
@@ -34,6 +36,8 @@ Chiedi il set più piccolo che ti serve. La schermata di consenso elenca ognuno 
 - `logbook:read`: Ogni salita su ogni pannello, comprese quelle che il climber tiene private.
 - `sessions:read`: Sessioni completate, note private del riepilogo, durata registrata e allenamenti completi, inclusi quelli di altre app. Richiede logbook:read.
 - `profile:read`: Nome visualizzato e avatar.
+- `workouts:write`: Creare e annullare allenamenti per il climber.
+- `workouts:read`: Leggere gli allenamenti creati dalla tua app, risultati inclusi.
 - `offline_access`: Un refresh token, per continuare a leggere mentre il climber è assente. Da solo non apre alcun dato.
 
 ## Le regole che sorprendono gli sviluppatori [#rules]
@@ -72,12 +76,12 @@ Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni ris
 ## Limiti [#limits]
 
 - API: {API_PER_CLIMBER} richieste al minuto per climber e {new Intl.NumberFormat('it').format(API_PER_APP)} al minuto per app.
-- Endpoint dei token: {REFRESH_PER_CLIMBER} rinnovi al minuto per climber, e {TOKEN_EXCHANGE_PER_APP_AND_IP} scambi di codice o revoche al minuto per app e per IP del client.
+- Endpoint dei token: {REFRESH_PER_CLIMBER} rinnovi al minuto per connessione (un climber collegato alla tua app), e {TOKEN_EXCHANGE_PER_APP_AND_IP} scambi di codice o revoche al minuto per app e per IP del client.
 - Avviare un download completo: 2 al minuto per climber. Un 503 con Retry-After su un download significa aspettare almeno quel tempo.
 - limit va da 1 a 200 e vale 100 per default. Una pagina può essere vuota e avere comunque hasMore: true.
 - I cambiamenti restano per 90 giorni. Un cursore più vecchio risponde 410 cursor_expired; avvia un download completo senza cursore.
 - Un corpo della richiesta oltre 64 KB risponde 413.
-- Accesso anticipato: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore.
+- Limiti: {APPS_PER_DEVELOPER} app per account sviluppatore e, per app, {EARLY_ACCESS_LIVE_CLIMBERS} climber collegati contemporaneamente e {EARLY_ACCESS_NEW_PER_DAY} nuovi in 24 ore. Per limiti più alti, scrivi a support@boardsesh.com con il client ID della tua app.
 - Nuove app: {APP_REGISTRATIONS_PER_WINDOW} per account sviluppatore in {APP_REGISTRATION_WINDOW_DAYS} giorni, app eliminate incluse.
 - Ogni risposta porta Boardsesh-Request-Id e gli header RateLimit. Un 429 porta Retry-After in secondi.
 
@@ -85,7 +89,7 @@ Poi leggi il diario. La prima volta ometti cursor e segui il cursore di ogni ris
 
 Gli errori sono JSON con error, message e requestId. Decidi prima dallo stato HTTP; possono comparire codici nuovi.
 
-- `401 invalid_token`: L'access token è scaduto o è stato revocato. Rinnova una volta e riprova. Se il rinnovo fallisce, chiedi al climber di ricollegarsi.
+- `401 invalid_token`: L'access token è scaduto o è stato revocato. Rinnova una volta e riprova. Se il rinnovo fallisce, chiedi al climber di ricollegarsi. Se un rinnovo finisce con un errore di rete e non sai se è arrivato, non inviarlo di nuovo: il primo potrebbe aver consumato il tuo refresh token, quindi chiedi al climber di ricollegarsi.
 - `403 insufficient_scope`: Il token non ha lo scope che questa chiamata richiede.
 - `410 cursor_expired`: Il cursore è troppo vecchio o non più valido. Avvia un download completo senza cursore.
 - `429 rate_limited`: Hai superato un limite. Aspetta i secondi indicati da Retry-After.
@@ -103,6 +107,8 @@ La descrizione OpenAPI 3.1 di ogni route:
 
 - [Collega un account con OAuth](/it/developers/auth)
 - [Mantieni sincronizzato il diario completo](/it/developers/sync)
+- [Scopri quando cambiano i dati di un climber](/it/developers/webhooks)
+- [Crea allenamenti e leggi i risultati](/it/developers/workouts)
 - [Gestisci errori e limiti dell’API](/it/developers/errors)
 - [Riferimento API Boardsesh per le app](/it/developers/reference)
 - [Cronologia API Boardsesh](/it/developers/changelog)

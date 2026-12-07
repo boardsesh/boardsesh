@@ -61,4 +61,25 @@ describe('developer docs numbers match the backend', () => {
     expect(page.TOKEN_EXCHANGE_PER_APP_AND_IP).toBe(constant(partnerAuth, 'TOKEN_PER_APP_AND_IP'));
     expect(page.REFRESH_PER_CLIMBER).toBe(constant(partnerAuth, 'REFRESH_PER_CONNECTION'));
   });
+
+  it('webhook delivery numbers', () => {
+    const policy = source('services/partner-webhooks/policy.ts');
+    const transport = source('services/partner-webhooks/transport.ts');
+    const settings = source('services/partner-webhooks/settings.ts');
+    const workouts = source('services/public-api/workouts.ts');
+    expect(page.WEBHOOK_DEADLINE_SECONDS * 1000).toBe(
+      Number(/WEBHOOK_DEADLINE_MS = ([\d_]+);/.exec(transport)?.[1].replaceAll('_', '')),
+    );
+    expect(page.WEBHOOK_SLOW_SECONDS * 1000).toBe(
+      Number(/WEBHOOK_SLOW_MS = ([\d_]+);/.exec(policy)?.[1].replaceAll('_', '')),
+    );
+    expect(page.WEBHOOK_MAX_ATTEMPTS).toBe(constant(policy, 'WEBHOOK_MAX_ATTEMPTS'));
+    expect(policy).toContain(`WEBHOOK_MAX_AGE_MS = ${page.WEBHOOK_EVENT_MAX_AGE_HOURS} * 60 * 60 * 1000`);
+    expect(policy).toContain(`DISABLE_FAILURE_SPAN_MS = ${page.WEBHOOK_SWITCH_OFF_HOURS} * 60 * 60 * 1000`);
+    expect(page.WEBHOOK_OPEN_DELIVERIES_PER_APP).toBe(constant(policy, 'OPEN_DELIVERIES_PER_APP'));
+    expect(page.WEBHOOK_TESTS_PER_APP_PER_HOUR).toBe(constant(policy, 'TEST_DELIVERIES_PER_APP_PER_HOUR'));
+    expect(page.WEBHOOK_TESTS_PER_DEVELOPER_PER_HOUR).toBe(constant(policy, 'TEST_DELIVERIES_PER_DEVELOPER_PER_HOUR'));
+    expect(settings).toContain(`Date.now() + ${page.WEBHOOK_SECRET_OVERLAP_HOURS} * 60 * 60 * 1000`);
+    expect(workouts).toContain(`(unfinished?.total ?? 0) >= ${page.WORKOUTS_UNFINISHED_PER_CLIMBER}`);
+  });
 });

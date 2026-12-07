@@ -9,7 +9,7 @@ import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-prot
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
-<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in, verify your developer email and accept the developer terms to create an app in the console. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
+<DeveloperAccess invitationTitle={"Registration is by invitation"} invitation={`Registration is by invitation while we test it. Each app starts with room for ${EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and ${EARLY_ACCESS_NEW_PER_DAY} new ones per day. To ask for access, email: support@boardsesh.com`} openTitle={"Register your app"} open={"Sign in to Boardsesh. In the developer console, ask for a confirmation email and open its link within 30 minutes. Accept the developer terms, then register your app. You get a client ID and, if your server exchanges the code, a client secret. No invitation is needed."} action={"Open the developer console"} />
 
 ## What an app can do [#capabilities]
 
@@ -17,6 +17,8 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Download the whole logbook once, then fetch only what changed. A change usually shows up within a second.
 - Read their display name and avatar, if you ask for that scope.
 - The climber can disconnect your app at any time in Settings, Connected apps. Your next call then fails, and you delete what you stored.
+- Create workouts for the climber and read the results of the ones your app made. The [workouts guide](/en/developers/workouts) shows how.
+- Optional webhooks tell you when to sync or when a climber disconnects. The [webhooks guide](/en/developers/webhooks) covers setup and signatures. The [partner API reference](/en/developers/reference) lists the REST routes only: Boardsesh sends webhooks to you, so they are not in the OpenAPI document.
 - Full session and workout sync needs sessions:read. Beta videos and board control are not included.
 
 ## How it works [#steps]
@@ -34,6 +36,8 @@ Ask for the smallest set you need. The consent screen lists each one in plain wo
 - `logbook:read`: Every tick on every board, including ones the climber keeps private.
 - `sessions:read`: Completed sessions, private recap notes, recorded duration and full workouts, including workouts from other apps. Requires logbook:read.
 - `profile:read`: Display name and avatar.
+- `workouts:write`: Create and cancel workouts for the climber.
+- `workouts:read`: Read workouts your app created, including results.
 - `offline_access`: A refresh token, so you can keep reading while the climber is away. It opens no data by itself.
 
 ## Rules that catch developers out [#rules]
@@ -72,12 +76,12 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 ## Limits [#limits]
 
 - API: {API_PER_CLIMBER} requests a minute per climber and {new Intl.NumberFormat('en-US').format(API_PER_APP)} a minute per app.
-- Token endpoint: {REFRESH_PER_CLIMBER} refreshes a minute per climber, and {TOKEN_EXCHANGE_PER_APP_AND_IP} code exchanges or revokes a minute per app per client IP.
+- Token endpoint: {REFRESH_PER_CLIMBER} refreshes a minute per connection (one climber connected to your app), and {TOKEN_EXCHANGE_PER_APP_AND_IP} code exchanges or revokes a minute per app per client IP.
 - Starting a full download: 2 a minute per climber. A 503 with Retry-After on a download means wait at least that long.
 - limit runs from 1 to 200 and defaults to 100. A page can be empty and still have hasMore: true.
 - Changes are kept for 90 days. An older cursor answers 410 cursor_expired; start a full download without a cursor.
 - A request body over 64 KB answers 413.
-- Early access: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours.
+- Limits: {APPS_PER_DEVELOPER} apps per developer account, and per app {EARLY_ACCESS_LIVE_CLIMBERS} climbers connected at once and {EARLY_ACCESS_NEW_PER_DAY} new ones in 24 hours. For higher limits, email support@boardsesh.com with the app’s client ID.
 - New apps: {APP_REGISTRATIONS_PER_WINDOW} per developer account in any {APP_REGISTRATION_WINDOW_DAYS} days, deleted apps included.
 - Every response carries Boardsesh-Request-Id and RateLimit headers. A 429 carries Retry-After in seconds.
 
@@ -85,7 +89,7 @@ Then read the logbook. Leave cursor out the first time and follow the cursor in 
 
 Errors are JSON with error, message and requestId. Branch on the HTTP status first; new codes can appear.
 
-- `401 invalid_token`: The access token expired or was revoked. Refresh once and retry. If the refresh fails, ask the climber to reconnect.
+- `401 invalid_token`: The access token expired or was revoked. Refresh once and retry. If the refresh fails, ask the climber to reconnect. If a refresh ends in a network failure and you cannot tell whether it arrived, do not send it again: the first one may have used up your refresh token, so ask the climber to reconnect.
 - `403 insufficient_scope`: The token doesn't carry the scope this call needs.
 - `410 cursor_expired`: The cursor is too old or no longer valid. Start a full download without a cursor.
 - `429 rate_limited`: Over a limit. Wait for the seconds in Retry-After.
@@ -103,6 +107,8 @@ The OpenAPI 3.1 description of every route:
 
 - [Connect a climber with OAuth](/en/developers/auth)
 - [Keep a complete logbook in sync](/en/developers/sync)
+- [Get told when a climber's data changes](/en/developers/webhooks)
+- [Create workouts and read results](/en/developers/workouts)
 - [Handle API failures and limits](/en/developers/errors)
 - [Boardsesh partner API reference](/en/developers/reference)
 - [Boardsesh API changelog](/en/developers/changelog)

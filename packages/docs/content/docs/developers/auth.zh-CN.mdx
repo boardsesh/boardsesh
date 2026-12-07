@@ -14,7 +14,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 注册你的应用 [#registration]
 
-在 /developers/apps 登录并验证邮箱，获取开发者访问权限。命令行工具、手机或桌面应用应注册公开原生应用；浏览器客户端应注册公开网页应用；由服务器交换授权码时应注册机密应用。密钥仅保存在该服务器。
+在 https://www.boardsesh.com/developers/apps 登录并验证邮箱，获取开发者访问权限：管理台会发送一个链接，打开的页面会要求你在登录状态下点击确认开发者邮箱。应用只能在开发者管理台注册和编辑，没有注册 API，动态客户端注册也已关闭。表单需要填写应用名称、发布者（开发应用的个人或公司）、以 https:// 开头的隐私政策 URL，以及可选的主页。表单还会问两个相互独立的问题。登录后返回哪里：网站，或手机、桌面或命令行应用（原生）。在哪里将授权码交换为令牌：我的服务器上（机密应用，会获得一个你保存在该服务器上的客户端密钥），或设备或浏览器中（公开应用）。
 
 注册精确的重定向 URI。原生应用可使用 http://127.0.0.1:8765/oauth/boardsesh 或 http://[::1]:8765/oauth/boardsesh，匹配时忽略回环端口。允许 https URL 和带点号、不带主机名的私有协议（只写一个斜杠，例如 com.example.app:/oauth/boardsesh）。拒绝 localhost、通配符、片段、Boardsesh 域名和 Boardsesh 协议。每个账号可注册 {new Intl.NumberFormat('zh-CN').format(APPS_PER_DEVELOPER)} 个应用，每个应用最多 {new Intl.NumberFormat('zh-CN').format(REDIRECT_URIS_PER_APP)} 个重定向 URI。默认连接上限为 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_LIVE_CLIMBERS)} 位活跃攀岩者，任意 24 小时内新增 {new Intl.NumberFormat('zh-CN').format(EARLY_ACCESS_NEW_PER_DAY)} 个连接。提高上限请联系 support@boardsesh.com。
 
@@ -22,19 +22,39 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 通过 https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth 发现端点。issuer 为 https://api.boardsesh.com/api/auth，resource 必须严格为 https://api.boardsesh.com/v1。授权、交换和刷新时均发送此 resource。
 
-生成随机 PKCE verifier 和 S256 challenge，并为 state 生成至少 128 位随机值。申请 logbook:read 和 offline_access；仅在需要名称和头像时添加 profile:read。在系统浏览器打开授权 URL。返回时先验证 state 和 iss，再交换授权码。授权码有效 {new Intl.NumberFormat('zh-CN').format(CODE_SECONDS)} 秒，只能使用一次。交换结果不确定时，请重新授权。
+生成随机 PKCE verifier 和 S256 challenge，并为 state 生成至少 128 位随机值。申请 logbook:read 和 offline_access；仅在需要名称和头像时添加 profile:read。在系统浏览器打开授权 URL。返回时先验证 state，并确认 iss 严格等于 https://api.boardsesh.com/api/auth，再交换授权码。授权码有效 {new Intl.NumberFormat('zh-CN').format(CODE_SECONDS)} 秒，只能使用一次。交换结果不确定时，请重新授权。
 
 <CodeSample id="authAuthorize" title={"在系统浏览器中授权"} />
+
+scope 参数是以空格分隔的列表。只在需要时才申请更多权限。以下两行展示了同步攀爬活动和训练所需的额外权限：
+
+<CodeSample id="scopes" title={"申请攀爬活动和训练权限"} />
 
 ## 先保存每次轮换的令牌，再使用 [#credentials]
 
 访问令牌有效{ACCESS_TOKEN_SECONDS / 3600}小时，刷新令牌有效 {new Intl.NumberFormat('zh-CN').format(REFRESH_TOKEN_DAYS)} 天。每次刷新都会替换刷新令牌。同一攀岩者的刷新必须串行执行，并在使用访问令牌前将新令牌对持久保存。重放已用过的刷新令牌会使其整个令牌族失效。网络失败且结果未知时，绝不要重试刷新，应重新连接。
 
+刷新时，向令牌端点提交 grant_type=refresh_token、refresh_token、你的 client_id 和 resource：
+
+<CodeSample id="refresh" title={"刷新请求"} />
+
+机密应用还需使用其注册的方式进行客户端认证，切勿按请求切换方式。撤销时使用同一种方式：
+
+<CodeSample id="clientAuth" title={"客户端认证"} />
+
+公开应用不注册认证方式，只发送 client_id。
+
 遇到 401，刷新一次后重试；遇到 invalid_grant，应重新连接并停止使用该凭证请求。使用应用注册的认证方式：none、client_secret_post 或 client_secret_basic。浏览器客户端的 CORS 允许来源取自已注册 https 重定向地址；不要将凭证存入浏览器偏好设置。
 
 ## 断开整个连接 [#disconnect]
 
-DELETE /v1/connection 无需额外权限。204 确认断开后，删除存储凭证和该攀岩者的数据副本，除非其要求保留。单独一个 401 不能证明之前的 DELETE 成功。刷新一次并重试；若凭证已不可用，请攀岩者在 Boardsesh 的已连接应用中检查。通过 OAuth revoke 端点撤销一个令牌，不会断开所有凭证族。修改密码和删除账号也会断开应用。
+DELETE /v1/connection 无需额外权限。204 确认断开后，删除存储凭证和该攀岩者的数据副本，除非其要求保留。单独一个 401 不能证明之前的 DELETE 成功。刷新一次并重试；若凭证已不可用，请攀岩者在 Boardsesh 的已连接应用中检查。通过 OAuth revoke 端点撤销一个令牌，不会断开所有凭证族。
+
+当你不再需要某个凭证时，可使用 revoke 端点将其作废，例如你的应用退出登录时只需丢弃一个令牌。向 https://api.boardsesh.com/api/auth/oauth2/revoke 发送 POST 请求，带上 token 和 client_id，以及你的客户端认证。撤销访问令牌只会使该令牌失效。撤销刷新令牌会使其本身及其签发的访问令牌失效，不影响其他令牌族。未知或已失效的令牌仍返回 200。攀岩者在你的应用中选择“断开连接”时，请使用 DELETE /v1/connection：它会结束该攀岩者的所有凭证，并将其未完成的训练转为 revoked。
+
+<CodeSample id="revoke" title={"撤销令牌"} />
+
+修改密码和删除账号也会断开应用。
 
 ## 继续阅读 [#related]
 

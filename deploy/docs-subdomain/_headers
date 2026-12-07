@@ -17,6 +17,16 @@
   X-Robots-Tag: noindex, follow
   Link: <https://docs.boardsesh.com/en/developers/sync>; rel="canonical"
 
+/developers/webhooks.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/webhooks>; rel="canonical"
+
+/developers/workouts.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex, follow
+  Link: <https://docs.boardsesh.com/en/developers/workouts>; rel="canonical"
+
 /developers/errors.md
   Content-Type: text/markdown; charset=utf-8
   X-Robots-Tag: noindex, follow

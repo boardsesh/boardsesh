@@ -4,7 +4,7 @@ description: "Lee datos de bloques sin cuenta de Boardsesh. Las apps que se cone
 ---
 
 
-import { PublishedDeveloperLink } from '@/components/developer-access';
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
 
 ## API pública de lectura · Disponible [#public]
 
@@ -14,7 +14,9 @@ Usa /api/v1/ para consultar bloques, grados, configuración de plafones y slugs 
 
 ## Apps conectadas [#partners]
 
-Usa OAuth, el permiso del escalador y los ámbitos que apruebe para acceder a su logbook personal. El registro puede ser por invitación; la guía indica el acceso actual. Esta página no presenta los entrenamientos ni los webhooks como disponibles para todos.
+Usa OAuth, el permiso del escalador y los ámbitos que apruebe para acceder a su logbook personal. El logbook, las sesiones, el perfil, los webhooks y los entrenamientos están disponibles.
+
+<DeveloperAccess invitation={"El registro es por invitación. Escribe a support@boardsesh.com para solicitar acceso."} open={"Cualquier cuenta de Boardsesh con sesión iniciada puede registrar una app tras confirmar su correo en la consola de desarrolladores y aceptar los términos de desarrollador."} />
 
 <PublishedDeveloperLink href="/es/developers">Lee la guía para desarrolladores</PublishedDeveloperLink>
 

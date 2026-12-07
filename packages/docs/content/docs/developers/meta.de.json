@@ -1,4 +1,4 @@
 {
   "title": "Entwicklerübersicht",
-  "pages": ["index", "auth", "sync", "errors", "reference", "changelog"]
+  "pages": ["index", "auth", "sync", "webhooks", "workouts", "errors", "reference", "changelog"]
 }

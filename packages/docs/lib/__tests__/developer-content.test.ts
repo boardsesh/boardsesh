@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test';
 
 const contentRoot = resolve(import.meta.dirname, '../../content/docs/developers');
 const languages = ['en', 'es', 'fr', 'de', 'it', 'zh-CN'];
-const pages = ['index', 'auth', 'sync', 'errors', 'reference', 'changelog'];
+const pages = ['index', 'auth', 'sync', 'webhooks', 'workouts', 'errors', 'reference', 'changelog'];
 function document(page: string, language: string): string {
   return readFileSync(resolve(contentRoot, `${page}${language === 'en' ? '' : `.${language}`}.mdx`), 'utf8');
 }
@@ -56,6 +56,15 @@ describe('developer MDX publication', () => {
         'EARLY_ACCESS_LIVE_CLIMBERS',
         'EARLY_ACCESS_NEW_PER_DAY',
       ],
+      webhooks: [
+        'WEBHOOK_DEADLINE_SECONDS',
+        'WEBHOOK_SLOW_SECONDS',
+        'WEBHOOK_MAX_ATTEMPTS',
+        'WEBHOOK_EVENT_MAX_AGE_HOURS',
+        'WEBHOOK_SWITCH_OFF_HOURS',
+        'WEBHOOK_OPEN_DELIVERIES_PER_APP',
+      ],
+      workouts: ['WORKOUTS_UNFINISHED_PER_CLIMBER', 'WORKOUT_RESULT_MAX_TICKS', 'WORKOUT_SPEC_MAX_BYTES'],
     };
     for (const [page, figures] of Object.entries(required)) {
       for (const language of languages) {
@@ -71,6 +80,10 @@ describe('developer MDX publication', () => {
     const auth = document('auth', 'en');
     expect(auth).toContain('verify state and iss');
     expect(auth).toContain('invalid_grant');
+    const webhooks = document('webhooks', 'en');
+    for (const instruction of ['Compare in constant time', 'raw bytes you received', 'Store each event id']) {
+      expect(webhooks).toContain(instruction);
+    }
     const sync = document('sync', 'en');
     for (const instruction of [
       'one durable transaction',

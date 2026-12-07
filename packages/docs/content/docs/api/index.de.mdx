@@ -4,7 +4,7 @@ description: "Lies Boulderdaten ohne Boardsesh-Konto. Apps, die sich mit einem p
 ---
 
 
-import { PublishedDeveloperLink } from '@/components/developer-access';
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
 
 ## Öffentliche Lese-API · Verfügbar [#public]
 
@@ -14,7 +14,9 @@ Nutze /api/v1/ für öffentliche Boulder, Grade, Board-Konfigurationen und Slugs
 
 ## Verbundene Apps [#partners]
 
-Nutze OAuth, die Zustimmung der kletternden Person und deren freigegebene Berechtigungen für das persönliche Logbuch. Die Registrierung kann eine Einladung erfordern; der Leitfaden nennt den aktuellen Zugang. Workouts und Webhooks werden hier nicht als allgemein verfügbar angeboten.
+Nutze OAuth, die Zustimmung der kletternden Person und deren freigegebene Berechtigungen für das persönliche Logbuch. Logbuch, Sessions, Profil, Webhooks und Workouts sind verfügbar.
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} open={"Jedes angemeldete Boardsesh-Konto kann eine App registrieren, sobald die E-Mail-Adresse in der Entwickler-Konsole bestätigt und die Entwicklerbedingungen akzeptiert sind."} />
 
 <PublishedDeveloperLink href="/de/developers">Lies den Entwicklerleitfaden</PublishedDeveloperLink>
 

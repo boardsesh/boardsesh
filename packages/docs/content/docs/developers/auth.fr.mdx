@@ -14,7 +14,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## Enregistre ton application [#registration]
 
-Connecte-toi sur /developers/apps et vérifie ton adresse de développement. Choisis une application publique native pour un outil en ligne de commande, mobile ou de bureau ; publique web pour le navigateur ; confidentielle si ton serveur échange le code. Garde le secret uniquement sur ce serveur.
+Connecte-toi sur https://www.boardsesh.com/developers/apps et vérifie ton adresse e-mail pour obtenir l’accès développeur : la console envoie un lien, et la page qu’il ouvre te demande d’appuyer sur Confirmer l’adresse en étant connecté. Tu enregistres et modifies tes applications uniquement dans la console développeur. Il n’existe aucune API d’enregistrement, et l’enregistrement dynamique de clients est désactivé. Le formulaire demande le nom de l’app, un éditeur (la personne ou l’entreprise qui crée l’app), une URL de politique de confidentialité qui commence par https://, et en option un site web. Il pose aussi deux questions distinctes. Où revient la connexion : un site web, ou une app mobile, de bureau ou en ligne de commande (native). Où le code est échangé contre des tokens : sur ton serveur (une app confidentielle, qui reçoit un client secret que tu gardes uniquement sur ce serveur) ou sur l’appareil ou dans le navigateur (une app publique).
 
 Enregistre l’URI de retour exacte. Une application native peut utiliser http://127.0.0.1:8765/oauth/boardsesh ou http://[::1]:8765/oauth/boardsesh : le port de bouclage est ignoré. https et les schémas privés contenant un point, sans hôte (com.example.app:/oauth/boardsesh, une seule barre oblique), sont acceptés. localhost, jokers, fragments, hôtes et schémas Boardsesh sont refusés. Limites : {new Intl.NumberFormat('fr').format(APPS_PER_DEVELOPER)} applications par compte, {new Intl.NumberFormat('fr').format(REDIRECT_URIS_PER_APP)} retours par application, {new Intl.NumberFormat('fr').format(EARLY_ACCESS_LIVE_CLIMBERS)} personnes connectées et {new Intl.NumberFormat('fr').format(EARLY_ACCESS_NEW_PER_DAY)} nouvelles connexions en 24 heures. Pour les augmenter, contacte support@boardsesh.com.
 
@@ -22,19 +22,39 @@ Enregistre l’URI de retour exacte. Une application native peut utiliser http:/
 
 Découvre les endpoints sur https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. L’émetteur est https://api.boardsesh.com/api/auth et la ressource exactement https://api.boardsesh.com/v1. Envoie resource lors de l’autorisation, de l’échange et du renouvellement.
 
-Génère un vérificateur PKCE aléatoire, son défi S256 et au moins 128 bits aléatoires pour state. Demande logbook:read et offline_access ; ajoute profile:read seulement pour le nom et l’avatar. Ouvre le navigateur du système. Vérifie state et iss au retour. Les codes durent {new Intl.NumberFormat('fr').format(CODE_SECONDS)} secondes et ne servent qu’une fois. Recommence l’autorisation si le résultat d’un échange est incertain.
+Génère un vérificateur PKCE aléatoire, son défi S256 et au moins 128 bits aléatoires pour state. Demande logbook:read et offline_access ; ajoute profile:read seulement pour le nom et l’avatar. Ouvre le navigateur du système. Au retour, vérifie state et vérifie que iss vaut exactement https://api.boardsesh.com/api/auth avant d’échanger le code. Les codes durent {new Intl.NumberFormat('fr').format(CODE_SECONDS)} secondes et ne servent qu’une fois. Recommence l’autorisation si le résultat d’un échange est incertain.
 
 <CodeSample id="authAuthorize" title={"Autorise dans le navigateur du système"} />
 
+Le paramètre scope est une liste séparée par des espaces. N’en demande plus que si tu en as besoin. Ces deux lignes montrent les scopes supplémentaires pour la synchronisation des séances et pour les entraînements :
+
+<CodeSample id="scopes" title={"Demande les scopes de séances et d’entraînements"} />
+
 ## Enregistre chaque jeton renouvelé avant de l’utiliser [#credentials]
 
-Les jetons d’accès durent {ACCESS_TOKEN_SECONDS / 3600} heure, ceux de renouvellement {new Intl.NumberFormat('fr').format(REFRESH_TOKEN_DAYS)} jours. Chaque renouvellement remplace le précédent. Sérialise les renouvellements par personne et enregistre durablement la nouvelle paire avant de l’utiliser. Réutiliser un jeton consommé invalide sa famille. Après un échec réseau au résultat inconnu, reconnecte le compte au lieu de rejouer le jeton.
+Les jetons d’accès durent {ACCESS_TOKEN_SECONDS / 3600} heure, ceux de renouvellement {new Intl.NumberFormat('fr').format(REFRESH_TOKEN_DAYS)} jours. Chaque renouvellement remplace le précédent. Sérialise les renouvellements par personne et enregistre durablement la nouvelle paire avant de l’utiliser. Réutiliser un jeton consommé invalide sa famille. Ne réessaie jamais un renouvellement après un échec réseau au résultat inconnu : reconnecte le compte.
 
-Sur 401, renouvelle une fois puis réessaie. invalid_grant exige une reconnexion : cesse d’utiliser cet identifiant. Conserve la méthode enregistrée : none, client_secret_post ou client_secret_basic. CORS accepte les origines https de retour enregistrées. Ne stocke pas les identifiants dans les préférences du navigateur.
+Pour renouveler, envoie à l’endpoint de jetons grant_type=refresh_token, le refresh_token, ton client_id et la ressource :
+
+<CodeSample id="refresh" title={"Requête de renouvellement"} />
+
+Une application confidentielle s’authentifie aussi avec la méthode qu’elle a enregistrée. Ne change jamais de méthode d’une requête à l’autre. La même méthode vaut pour la révocation :
+
+<CodeSample id="clientAuth" title={"Authentification du client"} />
+
+Une application publique n’en enregistre aucune et envoie seulement client_id.
+
+Sur 401, renouvelle une fois puis réessaie. invalid_grant exige une reconnexion : cesse d’utiliser cet identifiant. Conserve la méthode d’authentification enregistrée par l’application : none, client_secret_post ou client_secret_basic. CORS accepte les origines https de retour enregistrées. Ne stocke pas les identifiants dans les préférences du navigateur.
 
 ## Révoque toute la connexion [#disconnect]
 
-DELETE /v1/connection ne demande aucun scope supplémentaire. Un 204 confirme la déconnexion : supprime les identifiants et la copie du carnet, sauf demande de conservation. Un 401 seul ne confirme pas un DELETE précédent. Renouvelle une fois et réessaie ; si les identifiants ne fonctionnent plus, demande de vérifier les applications connectées dans Boardsesh. Révoquer un jeton OAuth ne déconnecte pas toutes les familles. Un changement de mot de passe ou une suppression de compte déconnecte aussi les applications.
+DELETE /v1/connection ne demande aucun scope supplémentaire. Un 204 confirme la déconnexion : supprime les identifiants et la copie du carnet, sauf demande de conservation. Un 401 seul ne confirme pas un DELETE précédent. Renouvelle une fois et réessaie ; si les identifiants ne fonctionnent plus, demande de vérifier les applications connectées dans Boardsesh. Révoquer un jeton via l’endpoint de révocation OAuth ne déconnecte pas toutes les familles d’identifiants.
+
+Utilise l’endpoint de révocation pour jeter un identifiant dont tu n’as plus besoin, par exemple quand ta propre déconnexion doit abandonner un jeton. Envoie POST https://api.boardsesh.com/api/auth/oauth2/revoke avec token et client_id, plus l’authentification de ton client. Révoquer un jeton d’accès ne met fin qu’à ce jeton. Révoquer un jeton de renouvellement met fin à ce jeton et aux jetons d’accès qu’il a émis, pas aux autres familles. Un jeton inconnu ou déjà invalide répond quand même 200. Utilise DELETE /v1/connection quand la personne choisit Déconnecter dans ton application : cela met fin à tous les identifiants de cette personne et passe ses entraînements non terminés à revoked.
+
+<CodeSample id="revoke" title={"Révoque un jeton"} />
+
+Un changement de mot de passe ou une suppression de compte déconnecte aussi les applications.
 
 ## Pour aller plus loin [#related]
 

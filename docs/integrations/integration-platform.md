@@ -3258,6 +3258,9 @@ above, set publication in a separate reviewed PR using this mapping:
 - Neither service `off`, with either `allowlist` or `hold`: `invitation`.
 - Both services `open`: `open`.
 
+The open flip is a separate PR that merges only after both services run `open`;
+a rollback to `allowlist` needs the matching `invitation` change.
+
 `invitation` builds the guides with `noindex, follow` and excludes them from the
 sitemap. `unavailable` leaves the guides out of the static export. The same gate
 also omits their agent files after slice 6 (#8306) adds them. After a shutdown,
@@ -3467,22 +3470,32 @@ What must be true before `PARTNER_OAUTH_MODE=open`. State on 2026-12-04:
 | Independent developer email proof (single-use link, 30 minutes, one-minute resend) | Done |
 | Connection emails to climbers (decision 8) | Implemented and scheduled; 20 of 20 production notices show a delivery time on 2026-12-02 (SMTP accepted them); inbox receipt not checked. Needs `SMTP_USER` and `SMTP_PASSWORD` on the backend (`email-service.ts`) |
 | Registration pause switch, developer ban and admin suspend page | Done (#8355, #8362) |
-| Second independent agent security review | In progress; the registration hardening it asked for is merged (#8365), the rest is below |
+| Second independent agent security review | In progress; the fixes it asked for are merged (#8365, #8359, #8360, #8363); see below |
 | Agent docs acceptance run (see [the acceptance test](#acceptance-test-an-agent-integrates-alone)) | In progress |
 | Open-mode end-to-end coverage | Done (#8354, #8368) |
 | `developer-registration` PostHog flag (#8355; it fails closed in `open`) | Owner step: create it at 100% before the flip or nobody can register |
 | Cloudflare flood rule | Declared and merged (#8353), held back until the zone is on Pro (USD 20 to 25 a month). Not a stage D gate: the backend's per-address and per-app limits are the launch protection |
-| Fixes from the 2026-12-02 security review | In progress, one PR each, listed below |
+| Fixes from the 2026-12-02 security review | Merged, one PR each, listed below. #8360 and #8363 ship in observe mode, except #8435's per-climber workout limit, which refuses now |
 | Tell existing developers to confirm their email proof, or mark it verified on `/admin/partner-apps` for those onboarded in person | Owner step, before the flip |
 | Phone consent matrix and the `hold` rehearsal (stage A steps 3 and 4) | Owner step, not recorded |
 | Mode flip, backend then web ([order](#turning-it-on-and-off)) | Owner step |
 | Docs-site `DEVELOPER_DOCS_PUBLICATION` to `open` | PR #8369, merges after the mode switch |
 
-Security-review fixes: #8365 (registration hardening) is merged. Still open:
+Security-review fixes, all merged:
 
-- #8359: gym MCP metadata fetch, and alerts.
-- #8360: webhook delivery fairness (ships in observe mode).
-- #8363: API resource limits (ships in observe mode).
+- #8365: registration hardening.
+- #8359: gym MCP metadata fetch, and alerts (merged 2026-12-05).
+- #8360: webhook delivery fairness (merged 2026-12-06; ships in observe mode).
+- #8363: API storage, read and notice limits (merged 2026-12-07; ships in observe mode).
+- #8435: enforces the per-climber workout creation limit of 50 in 24 hours (merged 2026-12-07).
+- #8436: global admins can mark a developer's email as verified from the admin page (merged 2026-12-07).
+
+#8360 and #8363 count and log what they would refuse and refuse nothing until
+the owner sets `PARTNER_WEBHOOK_FAIRNESS_MODE` and `PARTNER_API_LIMITS_MODE` to
+`enforce`, with one exception: since #8435 the per-climber workout limit
+refuses in every mode except `off`. The per-app daily limit and the read and
+body pacing are still only counted. The public docs say the remaining limits
+are measured first and that the changelog announces enforcement.
 
 Milestone 2 implements independent email proof for `open` registration. In
 `allowlist`, admission still uses the developer flag. Moving to stage D remains

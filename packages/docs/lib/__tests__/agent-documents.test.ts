@@ -4,6 +4,7 @@ import { renderToMarkdown } from 'fumadocs-core/server';
 import { CODE_SAMPLES, GUIDE_SLUGS } from '@boardsesh/developer-docs';
 import { CodeSample } from '../../components/code-sample';
 import { DeveloperAccess } from '../../components/developer-access';
+import { DEVELOPER_DOCS_PUBLICATION } from '../publication';
 import { agentHeaders, agentPageUrl, guideFromDocument } from '../agent-headers';
 
 describe('agent document compatibility', () => {
@@ -41,10 +42,12 @@ describe('agent document compatibility', () => {
     }
   });
 
-  it('keeps the current invitation notice in agent text', async () => {
+  it('keeps the current publication notice in agent text', async () => {
     const markdown = await renderToMarkdown(
       createElement(DeveloperAccess, { invitation: 'Registration is invite-only.', open: 'Register an app.' }),
     );
-    expect(markdown).toBe('Registration is invite-only.');
+    expect(markdown).toBe(
+      DEVELOPER_DOCS_PUBLICATION === 'invitation' ? 'Registration is invite-only.' : 'Register an app.',
+    );
   });
 });
