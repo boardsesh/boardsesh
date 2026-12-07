@@ -36,6 +36,10 @@ on:
       fix_commits:
         description: 'JS-only commit SHA(s) to cherry-pick onto the anchor (space/comma separated)'
         required: true
+      omit_docs:
+        description: 'Omit only docs/**/*.md when replaying fixes across repository documentation layouts'
+        type: boolean
+        default: false
       source_sha:
         description: 'Optional full main SHA of the currently deployed compatible OTA source; empty uses the approved anchor'
         required: false
@@ -172,6 +176,7 @@ jobs:
           mkdir -p "$tooling_root/scripts/lib"
           for source_path in \
             scripts/mobile-publish.ts \
+            scripts/mobile-ota-backport-replay.ts \
             scripts/lib/mobile-release-policy.ts \
             scripts/lib/release-tags.ts \
             scripts/lib/ota-preview-boot-receipt.ts \
@@ -365,6 +370,7 @@ jobs:
       - name: Apply reviewed fix commits to the verified source
         env:
           FIX_COMMITS: ${{ steps.anchor.outputs.fix_commits }}
+          OMIT_DOCS: ${{ inputs.omit_docs }}
         run: |
           set -euo pipefail
           read -r -a commits <<< "$FIX_COMMITS"
@@ -376,7 +382,11 @@ jobs:
             fi
           done
           echo "Cherry-picking onto verified source $(git rev-parse HEAD): ${commits[*]}"
-          git cherry-pick "${commits[@]}"
+          if [ "$OMIT_DOCS" = "true" ]; then
+            node --experimental-strip-types "$RUNNER_TEMP/ota-publish-tooling/scripts/mobile-ota-backport-replay.ts" "${commits[@]}"
+          else
+            git cherry-pick "${commits[@]}"
+          fi
 
       - name: Overlay trusted OTA publish tooling
         run: |
