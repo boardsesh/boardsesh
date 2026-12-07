@@ -4,6 +4,17 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-07
+
+### Improved
+
+- Strava pilot: share your sends and save a session card that shows your board, its name and gym, and your top send of the day. Pick square or Story size. ([#8386](https://github.com/boardsesh/boardsesh/pull/8386))
+- Manage your gym from its page and finish the missing setup. ([#8271](https://github.com/boardsesh/boardsesh/pull/8271))
+
+### Fixed
+
+- An app workout link that has finished or been removed now says so instead of asking you to retry. ([#8363](https://github.com/boardsesh/boardsesh/pull/8363))
+
 ## 2026-12-06
 
 ### App update
