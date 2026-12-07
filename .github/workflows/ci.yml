@@ -40,6 +40,7 @@ jobs:
       sharedSchema: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.sharedSchema }}
       i18nCatalogs: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.i18nCatalogs }}
       rootCi: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.rootCi }}
+      ciReports: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.ciReports }}
       # Files that decide what ships to app.boardsesh.com (Cloudflare Pages
       # config + the export/build/deploy pipeline that produces it). None of
       # these match any other filter above, so without this a PR touching only
@@ -475,6 +476,12 @@ jobs:
               - 'scripts/lib/dev-object-store.ts'
               - '.github/workflows/ci.yml'
               - 'scripts/__tests__/ci-docker-web-workflow.test.ts'
+            # The report contract reads YAML and invokes Python through the
+            # filesystem, outside Vitest's --changed import graph.
+            ciReports:
+              - '.github/workflows/publish-test-reports.yml'
+              - 'scripts/ci-test-artifacts.py'
+              - 'scripts/__tests__/ci-fork-workflow.test.ts'
             rootCi:
               - '.github/workflows/ci.yml'
               - 'package.json'
@@ -814,6 +821,13 @@ jobs:
           vp test run --project scripts
           scripts/__tests__/ci-status-rollup.test.ts
           scripts/__tests__/required-checks-payload.test.ts --reporter=agent
+
+      # Run without --changed: YAML/Python-only diffs cannot select this
+      # contract through Vitest's module graph. rootCi covers this gate itself.
+      - name: ci-reports (latest artifact selection and trusted XML downloads)
+        id: ci-reports
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.ciReports == 'true' || needs.changes.outputs.rootCi == 'true') }}
+        run: vp test run --project scripts scripts/__tests__/ci-fork-workflow.test.ts --reporter=agent
 
       # Guards against committed binary churn (screenshots, build outputs,
       # vendored binaries) re-bloating the pack after the 2026 history cleanup.

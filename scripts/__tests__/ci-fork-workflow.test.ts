@@ -21,7 +21,10 @@ type Workflow = {
   on: { workflow_run?: { workflows: string[]; types: string[] } };
   permissions: Record<string, string>;
   concurrency?: { group: string; 'cancel-in-progress': boolean };
-  jobs: Record<string, { if?: string; needs?: string[]; 'runs-on': string; steps: WorkflowStep[] }>;
+  jobs: Record<
+    string,
+    { if?: string; needs?: string[]; outputs?: Record<string, string>; 'runs-on': string; steps: WorkflowStep[] }
+  >;
 };
 const ci = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as Workflow;
 const publisher = parse(readFileSync('.github/workflows/publish-test-reports.yml', 'utf8')) as Workflow;
@@ -580,6 +583,37 @@ describe('completed test report publication', () => {
 });
 
 describe('CI contribution gates', () => {
+  it.each([
+    '.github/workflows/publish-test-reports.yml',
+    'scripts/ci-test-artifacts.py',
+    'scripts/__tests__/ci-fork-workflow.test.ts',
+  ])('routes a %s-only change to the mandatory unfiltered report guard', (changedPath) => {
+    const filter = ci.jobs.changes.steps.find((step) => step.id === 'filter')?.with?.filters;
+    expect(typeof filter).toBe('string');
+    const filters = parse(String(filter)) as Record<string, string[]>;
+    expect(filters.ciReports).toContain(changedPath);
+    expect(filters.rootCi).not.toContain(changedPath);
+    expect(ci.jobs.changes.outputs?.ciReports).toBe(
+      "${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.ciReports }}",
+    );
+    const install = ci.jobs.guards.steps.find((step) => step.id === 'install');
+    expect(install).toBeDefined();
+    expect(install?.if).toBeUndefined();
+    expect(filters.rootCi).toContain('.github/workflows/ci.yml');
+    expect(ci.jobs.guards.if).toBe('${{ !cancelled() }}');
+    expect(ci.jobs['ci-status'].needs).toContain('guards');
+    const reportGuard = ci.jobs.guards.steps.find((step) => step.id === 'ci-reports');
+    expect(reportGuard).toBeDefined();
+    expect([undefined, false]).toContain(reportGuard?.['continue-on-error']);
+    expect(reportGuard?.if).toBe(
+      "${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.ciReports == 'true' || needs.changes.outputs.rootCi == 'true') }}",
+    );
+    expect(reportGuard?.run).toBe(
+      'vp test run --project scripts scripts/__tests__/ci-fork-workflow.test.ts --reporter=agent',
+    );
+    expect(reportGuard?.run).not.toContain('--changed');
+  });
+
   it('accepts free-form PR titles and keeps commit checks advisory', () => {
     expect(ci.jobs.guards.steps.some((step) => step.run?.includes('--pr-title'))).toBe(false);
     const advisoryChecks = ci.jobs.guards.steps.filter((step) => step.name?.startsWith('commit-lint'));
