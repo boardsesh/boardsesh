@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGeneratedRecommendationKey,
+  COHORT_RECOMMENDATION_KINDS,
   GENERATED_RECOMMENDATION_KIND_PART,
   GENERATED_RECOMMENDATION_KINDS,
   isGeneratedRecommendationKind,
@@ -41,7 +42,7 @@ describe('generated recommendation key', () => {
       ['tension', 10, 6, 40],
       ['tension', 11, 6, 40],
     ];
-    const kinds = GENERATED_RECOMMENDATION_KINDS;
+    const kinds = COHORT_RECOMMENDATION_KINDS;
     assert.deepEqual([...kinds], ['crowd-favorites', 'hidden-gems', 'fresh']);
     for (const [boardType, layoutId, sizeId, angle] of cohorts) {
       for (const kind of kinds) {
@@ -75,6 +76,13 @@ describe('generated recommendation key', () => {
       kind: 'fresh',
     });
     assert.equal(key.split(':')[GENERATED_RECOMMENDATION_KIND_PART - 1], 'fresh');
+  });
+
+  it('publishes the cohort kinds and the new-benchmarks lists', () => {
+    assert.deepEqual(
+      [...GENERATED_RECOMMENDATION_KINDS],
+      ['crowd-favorites', 'hidden-gems', 'fresh', 'new-benchmarks'],
+    );
   });
 
   it('knows only the kinds the job publishes', () => {

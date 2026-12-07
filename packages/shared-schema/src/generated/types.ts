@@ -3457,15 +3457,20 @@ export type DiscoverPlaylistsInput = {
   /** Exclude these creators. The viewer's own playlists, for a discovery surface. */
   excludeCreatorIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /**
+   * Leave out Boardsesh mixes of these kinds (same slugs as generatedKind); a
+   * climber's playlist is never left out by it. Any other value is a validation error.
+   */
+  excludeGeneratedKinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /**
    * Only playlists by climbers the signed-in viewer follows. Resolved on the server
    * from the viewer's follows. Signed out, the result is empty.
    */
   followedOnly?: InputMaybe<Scalars['Boolean']['input']>;
   /**
-   * Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
-   * the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
-   * key, not the list's name. Any other value is a validation error, and so is
-   * combining it with generatedRecommendation: false.
+   * Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems', 'fresh' or
+   * 'new-benchmarks', the same slug DiscoverablePlaylist.generatedKind returns. Read
+   * from the stored key, not the list's name. Any other value is a validation error,
+   * and so is combining it with generatedRecommendation: false.
    */
   generatedKind?: InputMaybe<Scalars['String']['input']>;
   /** Filter by generated recommendation status */
@@ -3494,7 +3499,11 @@ export type DiscoverPlaylistsInput = {
   page?: InputMaybe<Scalars['Int']['input']>;
   /** Page size */
   pageSize?: InputMaybe<Scalars['Int']['input']>;
-  /** Board size ID for generated recommendation filters */
+  /**
+   * Board size ID for generated recommendation filters. With generatedRecommendation:
+   * true, boardType and layoutId, a new-benchmarks list counts only the climbs that
+   * fit this size, and drops out when none does.
+   */
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   /** Sort by: 'recent' (default) or 'popular' (saveCount, then size) */
   sortBy?: InputMaybe<Scalars['String']['input']>;
@@ -3533,8 +3542,8 @@ export type DiscoverablePlaylist = {
   /** The board angle a Boardsesh mix was picked for. Null for a playlist a climber made. */
   generatedAngle?: Maybe<Scalars['Int']['output']>;
   /**
-   * Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
-   * (more may come). Null for a playlist a climber made.
+   * Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems', 'fresh' or
+   * 'new-benchmarks' today (more may come). Null for a playlist a climber made.
    */
   generatedKind?: Maybe<Scalars['String']['output']>;
   /** Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet. */

@@ -10,13 +10,66 @@ import { creatorDisplayNameSql, playlistSaveCountSql } from '../helpers/saves-an
 import { findPlaylistCreators } from './playlist-creator-search';
 import {
   contentVisibilityCondition,
+  newBenchmarksPlaylistKey,
+  playlistBoardScopeConditions,
   GENERATED_RECOMMENDATION_KIND_PART,
+  NEW_BENCHMARKS_KIND,
   type GeneratedRecommendationKind,
 } from '@boardsesh/db/queries';
 
 /** A public co-owner cannot disclose another owner's restricted association. */
 export const playlistCreatorVisibilityCondition = (viewerId: string | null | undefined) =>
   contentVisibilityCondition('playlist', dbSchema.playlists.uuid, dbSchema.playlistOwnership.userId, viewerId);
+
+/** The kind part of a Boardsesh-made list's key; null on a climber's list. */
+const generatedKindSql = sql`split_part(${dbSchema.playlists.generatedRecommendation}, ':', ${sql.raw(String(GENERATED_RECOMMENDATION_KIND_PART))})`;
+
+/**
+ * The Boardsesh-made lists that belong to one board setup: its cohort lists
+ * (`board:layout:size:angle:kind`) and its new-benchmarks list, which is kept
+ * for every size of the layout (`board:layout:0:angle:new-benchmarks`) and
+ * trimmed to the size when opened.
+ */
+export function generatedPlaylistsForBoardCondition(board: {
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+  angle: number;
+}): SQL {
+  const { boardType, layoutId, sizeId, angle } = board;
+  return or(
+    sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${boardType}:${layoutId}:${sizeId}:${angle}:%`}`,
+    eq(dbSchema.playlists.generatedRecommendation, newBenchmarksPlaylistKey(boardType, layoutId, angle)),
+  )!;
+}
+
+/**
+ * Per `playlist_climbs` row, for a query that joins it: a row of a
+ * new-benchmarks list counts only when its climb fits the board's size
+ * (`playlistBoardScopeConditions`, the rule the list itself applies when
+ * opened). Rows of every other playlist pass. So Discover's climb count and its
+ * `minClimbs` / `maxClimbs` band read the trimmed list, and a new-benchmarks
+ * list with no climb that fits the size drops out instead of opening empty: a
+ * 12x12-only climb never counts for an 8x10 board. Hold sets are not in
+ * Discover's input, so they still trim only on open.
+ */
+export function newBenchmarksClimbFitsBoardCondition(board: {
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+}): SQL {
+  const { boardType, layoutId, sizeId } = board;
+  return or(
+    sql`${generatedKindSql} IS DISTINCT FROM ${NEW_BENCHMARKS_KIND}`,
+    // A bare EXISTS fragment rather than db.select(): a WHERE helper should
+    // compose SQL, not start a query on the client.
+    sql`EXISTS (SELECT 1 FROM ${dbSchema.boardClimbs} WHERE ${and(
+      eq(dbSchema.boardClimbs.uuid, dbSchema.playlistClimbs.climbUuid),
+      eq(dbSchema.boardClimbs.boardType, boardType),
+      ...playlistBoardScopeConditions({ boardName: boardType, layoutId, sizeId, setIds: [] }),
+    )})`,
+  )!;
+}
 
 /** The public playlist row both Discover and search return (before the grade band). */
 const PUBLIC_PLAYLIST_SELECT = {
@@ -164,6 +217,7 @@ export const discoverPlaylists = async (
       sortBy?: 'recent' | 'popular';
       generatedRecommendation?: boolean | null;
       generatedKind?: GeneratedRecommendationKind | null;
+      excludeGeneratedKinds?: GeneratedRecommendationKind[] | null;
       page?: number;
       pageSize?: number;
     };
@@ -235,20 +289,23 @@ export const discoverPlaylists = async (
   // One kind of mix, read from the stored key rather than the English name the
   // job gives it. A climber's list has no key, so split_part is null and drops it.
   if (input.generatedKind != null) {
+    conditions.push(sql`${generatedKindSql} = ${input.generatedKind}`);
+  }
+  // Leave some kinds of mix out, e.g. the new-benchmarks lists from "More from
+  // Boardsesh" when they have their own shelf. A climber's list has no kind and stays.
+  if (input.excludeGeneratedKinds && input.excludeGeneratedKinds.length > 0) {
     conditions.push(
-      sql`split_part(${dbSchema.playlists.generatedRecommendation}, ':', ${sql.raw(String(GENERATED_RECOMMENDATION_KIND_PART))}) = ${input.generatedKind}`,
+      or(
+        isNull(dbSchema.playlists.generatedRecommendation),
+        notInArray(generatedKindSql, input.excludeGeneratedKinds),
+      )!,
     );
   }
-  if (
-    input.generatedRecommendation === true &&
-    input.boardType &&
-    input.layoutId != null &&
-    input.sizeId != null &&
-    input.angle != null
-  ) {
-    conditions.push(
-      sql`${dbSchema.playlists.generatedRecommendation} LIKE ${`${input.boardType}:${input.layoutId}:${input.sizeId}:${input.angle}:%`}`,
-    );
+  if (input.generatedRecommendation === true && input.boardType && input.layoutId != null && input.sizeId != null) {
+    const board = { boardType: input.boardType, layoutId: input.layoutId, sizeId: input.sizeId };
+    // With an angle, one board setup's lists; without one, every angle's.
+    if (input.angle != null) conditions.push(generatedPlaylistsForBoardCondition({ ...board, angle: input.angle }));
+    conditions.push(newBenchmarksClimbFitsBoardCondition(board));
   }
 
   const whereClause = and(

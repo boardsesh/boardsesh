@@ -612,7 +612,7 @@ export type DiscoverablePlaylist = {
    */
   gradeSummary?: PlaylistGradeSummary | null;
   /**
-   * A Boardsesh-made list's kind: 'crowd-favorites', 'hidden-gems' or 'fresh';
+   * A Boardsesh-made list's kind: 'crowd-favorites', 'hidden-gems', 'fresh' or 'new-benchmarks';
    * null for a climber's playlist. Only `SEARCH_PLAYLISTS` selects it; clients
    * fall back to reading the kind off the stored name.
    */
@@ -628,6 +628,9 @@ export type PlaylistGradeSummary = {
   p90Difficulty: number;
 };
 
+/** The kinds of list Boardsesh makes, by the slug that ends their stored key. */
+export type GeneratedPlaylistKind = 'crowd-favorites' | 'hidden-gems' | 'fresh' | 'new-benchmarks';
+
 export type DiscoverPlaylistsInput = {
   boardType?: string;
   layoutId?: number;
@@ -642,8 +645,10 @@ export type DiscoverPlaylistsInput = {
   /** Inclusive climb-count ceiling. */
   maxClimbs?: number;
   generatedRecommendation?: boolean | null;
-  /** One kind of Boardsesh mix: 'crowd-favorites', 'hidden-gems' or 'fresh'. Read from the stored key. */
-  generatedKind?: 'crowd-favorites' | 'hidden-gems' | 'fresh' | null;
+  /** One kind of Boardsesh mix. Read from the stored key. */
+  generatedKind?: GeneratedPlaylistKind | null;
+  /** Leave these kinds of Boardsesh mix out; climbers' playlists stay. */
+  excludeGeneratedKinds?: GeneratedPlaylistKind[] | null;
   /** Lowest difficulty id the band may start at (the playlist's 10th-percentile grade). */
   minGrade?: number | null;
   /** Highest difficulty id the band may end at (the playlist's 90th-percentile grade). */

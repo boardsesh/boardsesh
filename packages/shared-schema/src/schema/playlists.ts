@@ -560,8 +560,8 @@ export const playlistsTypeDefs = /* GraphQL */ `
     "Whether this is a system-generated recommendation playlist"
     isGeneratedRecommendation: Boolean!
     """
-    Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems' or 'fresh' today
-    (more may come). Null for a playlist a climber made.
+    Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems', 'fresh' or
+    'new-benchmarks' today (more may come). Null for a playlist a climber made.
     """
     generatedKind: String
     "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
@@ -600,7 +600,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     boardType: String
     "Layout ID (optional — omit to discover across all layouts)"
     layoutId: Int
-    "Board size ID for generated recommendation filters"
+    """
+    Board size ID for generated recommendation filters. With generatedRecommendation:
+    true, boardType and layoutId, a new-benchmarks list counts only the climbs that
+    fit this size, and drops out when none does.
+    """
     sizeId: Int
     "Board angle for generated recommendation filters"
     angle: Int
@@ -617,12 +621,17 @@ export const playlistsTypeDefs = /* GraphQL */ `
     "Filter by generated recommendation status"
     generatedRecommendation: Boolean
     """
-    Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems' or 'fresh',
-    the same slug DiscoverablePlaylist.generatedKind returns. Read from the stored
-    key, not the list's name. Any other value is a validation error, and so is
-    combining it with generatedRecommendation: false.
+    Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems', 'fresh' or
+    'new-benchmarks', the same slug DiscoverablePlaylist.generatedKind returns. Read
+    from the stored key, not the list's name. Any other value is a validation error,
+    and so is combining it with generatedRecommendation: false.
     """
     generatedKind: String
+    """
+    Leave out Boardsesh mixes of these kinds (same slugs as generatedKind); a
+    climber's playlist is never left out by it. Any other value is a validation error.
+    """
+    excludeGeneratedKinds: [String!]
     """
     Only playlists whose grade band starts at or above this difficulty id: the
     10th-percentile grade is >= minGrade, so one easy warm-up does not let a hard

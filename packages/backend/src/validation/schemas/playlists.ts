@@ -227,6 +227,11 @@ export const DiscoverPlaylistsInputSchema = z
     generatedRecommendation: z.boolean().nullable().optional(),
     // One kind of Boardsesh mix, by the slug that ends its stored key.
     generatedKind: z.enum(GENERATED_RECOMMENDATION_KINDS).nullable().optional(),
+    excludeGeneratedKinds: z
+      .array(z.enum(GENERATED_RECOMMENDATION_KINDS))
+      .max(GENERATED_RECOMMENDATION_KINDS.length)
+      .nullable()
+      .optional(),
     // Difficulty ids, the same numbers SearchClimbs' grade band takes.
     minGrade: z.number().int().min(1).max(100).nullable().optional(),
     maxGrade: z.number().int().min(1).max(100).nullable().optional(),
