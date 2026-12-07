@@ -76,3 +76,40 @@ index 1f5a59d..d8845c0 100644
    SharedComponentDescriptorRegistry componentDescriptorRegistry_;
    RuntimeExecutor runtimeExecutor_;
    std::shared_ptr<UIManager> uiManager_;
+diff --git a/ReactCommon/react/utils/SimpleThreadSafeCache.h b/ReactCommon/react/utils/SimpleThreadSafeCache.h
+--- a/ReactCommon/react/utils/SimpleThreadSafeCache.h
++++ b/ReactCommon/react/utils/SimpleThreadSafeCache.h
+@@ -37,5 +37,32 @@ class SimpleThreadSafeCache {
+    */
+   ValueT get(const KeyT &key, CacheGeneratorFunction<ValueT> auto generator) const
+   {
+-    return getMapIterator(key, std::move(generator))->second->second;
++    {
++      std::lock_guard<std::mutex> lock(mutex_);
++      if (auto it = map_.find(key); it != map_.end()) {
++        list_.splice(list_.begin(), list_, it->second);
++        return it->second->second;
++      }
++    }
++
++    // Boardsesh #8426: UIKit text measurement can wait for the main thread,
++    // which may itself be reading this cache. Never run a producer under its
++    // mutex. Concurrent misses may generate twice; the first insertion wins.
++    // Keep this value outside the second lock's lifetime: a discarded native
++    // wrapper must also be released after unlocking.
++    auto generatedValue = generator();
++    std::lock_guard<std::mutex> lock(mutex_);
++    if (auto it = map_.find(key); it != map_.end()) {
++      list_.splice(list_.begin(), list_, it->second);
++      return it->second->second;
++    }
++
++    list_.emplace_front(key, std::move(generatedValue));
++    auto [it, _] = map_.insert_or_assign(key, list_.begin());
++    if (list_.size() > maxSize_) {
++      map_.erase(list_.back().first);
++      list_.pop_back();
++    }
++    // Copy while locked so a concurrent eviction cannot invalidate an iterator.
++    return it->second->second;
+   }

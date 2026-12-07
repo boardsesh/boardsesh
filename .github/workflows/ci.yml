@@ -212,6 +212,8 @@ jobs:
               - 'scripts/mobile-patches-check.ts'
               - 'scripts/__tests__/expo-sqlite-native-finalize.test.ts'
               - 'scripts/__tests__/fixtures/expo-sqlite-native-finalize.c'
+              - 'scripts/__tests__/react-native-text-cache-lock.test.ts'
+              - 'scripts/__tests__/fixtures/react-native-text-cache-lock.cpp'
             # Renderer-agnostic packages imported by @boardsesh/mobile. Keep
             # this separate from sharedDeps: that backend-facing filter also
             # contains packages/db and every sync service, which made an
@@ -705,6 +707,12 @@ jobs:
           vp test run --project mobile --project scripts
           packages/mobile/src/db/__tests__/expo-sqlite-lifecycle.test.ts
           scripts/__tests__/expo-sqlite-native-finalize.test.ts --reporter=agent
+      # The C++ fixture reads installed React Native headers. Explicitly select
+      # it on patch-only and fixture-only revisions that --changed cannot map.
+      - name: Test installed React Native text cache concurrency
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/react-native-text-cache-lock.test.ts --reporter=agent
       # The resolver can return a valid fingerprint even when a source is silently
       # absent/null. Assert the four autolinking configs, every discovered native
       # module dir, the fingerprint config, and root patch bodies all contribute.

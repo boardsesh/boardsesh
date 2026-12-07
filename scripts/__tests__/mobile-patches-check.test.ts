@@ -57,6 +57,41 @@ function makeEnv(opts: {
   };
 }
 
+describe('the shipped React Native text cache guard', () => {
+  const cacheRule = REAL_RULES.find((rule) => rule.file === 'ReactCommon/react/utils/SimpleThreadSafeCache.h')!;
+  const patchedSource = `
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (auto it = map_.find(key); it != map_.end()) {}
+    }
+// Boardsesh #8426:
+// mutex. Concurrent misses may generate twice; the first insertion wins.
+    auto generatedValue = generator();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto it = map_.find(key); it != map_.end()) {}
+    list_.emplace_front(key, std::move(generatedValue));
+// Copy while locked so a concurrent eviction cannot invalidate an iterator.
+`;
+  function checkCacheSource(source: string) {
+    return checkPatchesApplied(
+      [cacheRule],
+      makeEnv({
+        patchedDependencies: { [cacheRule.patchedKey]: `patches/${cacheRule.patchedKey}.patch` },
+        versions: { 'react-native': '0.88.1' },
+        files: { [`react-native::${cacheRule.file}`]: source },
+      }),
+    );
+  }
+  it('accepts generation before locking and rejects locking before generation', () => {
+    expect(checkCacheSource(patchedSource).errors).toEqual([]);
+    const lockedProducer = patchedSource.replace(
+      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);',
+      'std::lock_guard<std::mutex> lock(mutex_);\n    auto generatedValue = generator();',
+    );
+    expect(checkCacheSource(lockedProducer).errors).not.toEqual([]);
+  });
+});
+
 describe('the shipped expo-sqlite lifetime guards', () => {
   const sqliteKey = 'expo-sqlite@58.0.18';
   const sqliteRules = REAL_RULES.filter((rule) => rule.package === 'expo-sqlite');
