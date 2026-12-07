@@ -59,6 +59,12 @@ const CURRENT_PATHS = [
   'help/logbook',
   'help/sessions',
   'help/spray-walls',
+  'help/workouts',
+  'help/account',
+  'help/privacy',
+  'help/add-a-board',
+  'help/claim-your-gym',
+  'help/gym-boards',
   'faq',
   'developers',
   'developers/auth',
@@ -129,11 +135,30 @@ describe('docs sidebar tabs', () => {
       'help/logbook',
       'help/sessions',
       'help/workouts',
-      'help/spray-walls',
       'help/account',
       'help/privacy',
       'faq',
+      '---',
+      '[help/(board-owners)]',
+      '[help/(gyms)]',
     ]);
+  });
+
+  it.each(DOCS_LANGUAGES)('%s groups owner pages in collapsed, translated folders with flat URLs', (language) => {
+    const help = folder(tree(language).children, 'help');
+    const english = folder(tree('en').children, 'help');
+    const groups: Array<[string, string[]]> = [
+      ['help/(board-owners)', ['help/add-a-board', 'help/spray-walls']],
+      ['help/(gyms)', ['help/claim-your-gym', 'help/gym-boards']],
+    ];
+    for (const [group, pages] of groups) {
+      const node = folder(help.children, group);
+      expect(node.defaultOpen, group).toBe(false);
+      expect(node.index, group).toBeUndefined();
+      expect(pageUrls(node.children).map((url) => localPath(url, language))).toEqual(pages);
+      expect(typeof node.name === 'string' && node.name.length > 0).toBe(true);
+      if (language !== 'en') expect(node.name).not.toBe(folder(english.children, group).name);
+    }
   });
 
   it.each(DOCS_LANGUAGES)('%s lists the guides, then the API reference, under Developers', (language) => {
@@ -218,8 +243,9 @@ describe('docs sidebar tabs', () => {
     const english = labels('en');
     expect(english).toEqual([
       'Help',
-      'Guides for climbing with the Boardsesh app',
+      'Guides for climbers, board owners, gyms and builders',
       'Climbers',
+      'Owners and builders',
       'Developers',
       "Connect an app to a climber's logbook, plus the API reference",
       'API reference',

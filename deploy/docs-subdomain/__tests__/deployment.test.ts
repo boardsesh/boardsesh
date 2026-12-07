@@ -95,6 +95,12 @@ describe('docs Pages deployment', () => {
     }
   });
 
+  it('serves the search indexes as JSON so Cloudflare compresses them', () => {
+    const headers = readFileSync(resolve(import.meta.dirname, '../_headers'), 'utf8');
+    const search = headers.split(/\n\s*\n/).find((section) => /^\/api\/search\/\*$/m.test(section));
+    expect(search).toMatch(/^\s+Content-Type: application\/json; charset=utf-8$/m);
+  });
+
   it('caches only content-hashed Next chunks indefinitely', () => {
     const headers = readFileSync(resolve(import.meta.dirname, '../_headers'), 'utf8');
     const immutableSections = headers.split(/\n\s*\n/).filter((section) => section.includes('immutable'));

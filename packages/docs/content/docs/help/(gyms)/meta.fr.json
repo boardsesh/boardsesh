@@ -1,0 +1,5 @@
+{
+  "title": "Salles",
+  "defaultOpen": false,
+  "pages": ["../claim-your-gym", "../gym-boards"]
+}

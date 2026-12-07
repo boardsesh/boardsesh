@@ -1,6 +1,6 @@
 {
   "title": "Ayuda",
-  "description": "Guías para escalar con la app Boardsesh",
+  "description": "Guías para escaladores, dueños de plafones, rocódromos y constructores",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---Para dueños y constructores---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

@@ -1,5 +1,7 @@
 # Manage gym boards
 
+> Published for gym staff and climbers as [help/gym-boards](https://docs.boardsesh.com/en/help/gym-boards) (`packages/docs/content/docs/help/gym-boards*.mdx`, six locales). Update that page when the board management or report flow changes.
+
 Who may change which board is decided in `docs/product/gym-board-governance.md`
 (decision 1). In short: a board belongs to the climber who made it, and a gym
 listing belongs to the gym.

@@ -1,5 +1,7 @@
 # Gym claims: auto-approval, probation, revert and expiry
 
+> Published for gym staff and climbers as [help/claim-your-gym](https://docs.boardsesh.com/en/help/claim-your-gym) (`packages/docs/content/docs/help/claim-your-gym*.mdx`, six locales). Update that page when the claim flow changes.
+
 Gym staff claim a gym's listing to manage it. A claim goes one of three ways: a work-email link on a gym whose owner vouched for its website (the domain path), a person in the admin queue (the admin path), or, for an unclaimed synced gym, it approves itself. This doc covers the limits on that last path and what follows it: the guards, the 14-day probation, the admin's revert, the 30-day expiry of admin-path claims, and who is told what.
 
 The product decision is decision 3 in [gym-board-governance.md](gym-board-governance.md). The report flow it builds on, including the daily digest and the `directory-reports` flag, is in [directory-reports.md](directory-reports.md).

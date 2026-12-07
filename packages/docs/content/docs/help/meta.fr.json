@@ -1,6 +1,6 @@
 {
   "title": "Aide",
-  "description": "Guides pour grimper avec l’app Boardsesh",
+  "description": "Guides pour les grimpeurs, les propriétaires de boards, les salles et les constructeurs",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---Propriétaires et constructeurs---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

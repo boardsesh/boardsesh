@@ -1,6 +1,6 @@
 {
   "title": "帮助",
-  "description": "使用 Boardsesh 应用攀爬的指南",
+  "description": "写给攀岩者、训练板所有者、岩馆和制作者的指南",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---岩馆与制作者---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

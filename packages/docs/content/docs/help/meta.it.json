@@ -1,6 +1,6 @@
 {
   "title": "Aiuto",
-  "description": "Guide per arrampicare con l’app Boardsesh",
+  "description": "Guide per climber, proprietari di pannelli, palestre e costruttori",
   "root": true,
   "defaultOpen": true,
   "pages": [
@@ -11,9 +11,11 @@
     "logbook",
     "sessions",
     "workouts",
-    "spray-walls",
     "account",
     "privacy",
-    "../faq"
+    "../faq",
+    "---Proprietari e costruttori---",
+    "(board-owners)",
+    "(gyms)"
   ]
 }

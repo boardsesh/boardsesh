@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, access } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
 import { existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { pageLanguageAlternates } from '../lib/alternates';
 import { staticClient } from 'fumadocs-core/search/client/orama-static';
 import { DOCS_ORIGIN, DOCS_LANGUAGES } from '@boardsesh/docs-links';
@@ -96,7 +97,11 @@ try {
       /<\/?(?:UiLabel|Step|HelpClip|HelpWalkthrough|Screenshot|WallButtonStates|InstallLinks|SwipeDiagram)\b/,
       'Search index exposes MDX components',
     );
-    assert.ok(searchSizes[lang] <= 1_048_576, `${lang} search index exceeds 1 MiB`);
+    // Readers download the index compressed (deploy/docs-subdomain/_headers serves it as JSON so
+    // Cloudflare compresses it), so the budget is on gzip bytes; the raw cap only catches a runaway.
+    const compressed = gzipSync(searchIndex).byteLength;
+    assert.ok(compressed <= 384 * 1024, `${lang} search index is ${compressed} gzip bytes, over 384 KiB`);
+    assert.ok(searchSizes[lang] <= 2 * 1024 * 1024, `${lang} search index exceeds 2 MiB uncompressed`);
     globalThis.fetch = async () => new Response(searchIndex, { headers: { 'Content-Type': 'application/json' } });
     const query = lang === 'zh-CN' ? '帮助' : lang === 'de' ? 'Driving' : lang === 'en' ? 'driving' : 'Boardsesh';
     const results = await staticClient({ from: `${DOCS_ORIGIN}/api/search/${lang}`, locale: lang }).search(query);
