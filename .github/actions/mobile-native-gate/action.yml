@@ -111,6 +111,13 @@ runs:
           build "Android GPU shader checker changed"
         fi
 
+        # The JVM regression fixture is independent of the app fingerprint.
+        if [ "$PLATFORM" = android ] && [ -n "$(changed \
+              scripts/check-gesture-cancellation-native.ts \
+              scripts/__tests__/fixtures/gesture-cancellation.kt)" ]; then
+          build "Android gesture cancellation regression changed"
+        fi
+
         # The Release launch guard is CI plumbing too. Exercise changes to its
         # implementation even though they do not move the app's fingerprint.
         if [ "$PLATFORM" = ios ] && [ -n "$(changed \

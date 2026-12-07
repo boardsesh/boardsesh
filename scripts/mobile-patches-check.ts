@@ -121,6 +121,17 @@ export interface PatchRule {
  */
 export const RULES: readonly PatchRule[] = [
   {
+    package: 'react-native-gesture-handler',
+    file: 'android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt',
+    sentinels: ['Boardsesh #8427'],
+    orderedSentinels: [
+      'cancelPointers()\n\n      // Boardsesh #8427',
+      'if (state == STATE_END || state == STATE_CANCELLED || state == STATE_FAILED) {\n        return\n      }',
+      'val oldState = state',
+    ],
+    patchedKey: 'react-native-gesture-handler@3.3.0',
+  },
+  {
     package: 'expo-modules-core',
     file: 'ios/Core/AppContext.swift',
     sentinels: [
