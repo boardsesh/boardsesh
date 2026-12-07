@@ -46,6 +46,20 @@ users install a compatible binary. Accepted release anchors and the explicit OTA
 backport workflow remain available for urgent older-fleet fixes. Keep the backend
 compatible with installed apps.
 
+## Text measurement during native navigation
+
+The React Native cache patch for #8426 runs value producers outside the cache
+mutex. An iOS text-storage notification can wait for the main thread while that
+thread measures the queue accessory's text. Holding the cache mutex during the
+producer creates a cycle: the main thread needs the cache and the producer needs
+the main thread. Cache hits and returned value copies remain protected; concurrent
+misses may compute twice, and the first inserted value wins.
+
+This is a native source patch and requires rebuilt store binaries. An OTA cannot
+change the cache in an installed binary. The compiled regression exercises the
+cross-thread wait, concurrent insertion, eviction and exception recovery; physical
+device verification must still cover accessory attachment and navigation on iOS.
+
 ## Android device availability
 
 The Android-only local module at `packages/mobile/modules/android-app-config`

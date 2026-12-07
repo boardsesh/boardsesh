@@ -387,6 +387,18 @@ export const RULES: readonly PatchRule[] = [
     patchedKey: 'react-native@0.88.1',
   },
   {
+    package: 'react-native',
+    file: 'ReactCommon/react/utils/SimpleThreadSafeCache.h',
+    sentinels: [
+      '// Boardsesh #8426:',
+      '// mutex. Concurrent misses may generate twice; the first insertion wins.',
+      '// Copy while locked so a concurrent eviction cannot invalidate an iterator.',
+      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);\n    if (auto it = map_.find(key); it != map_.end())',
+      'list_.emplace_front(key, std::move(generatedValue));',
+    ],
+    patchedKey: 'react-native@0.88.1',
+  },
+  {
     package: 'react-native-ble-plx',
     file: 'android/src/main/java/com/bleplx/adapter/BleModule.java',
     sentinels: ['AtomicReference<BleError> disconnectError', 'ConnectionState.DISCONNECTED, disconnectError.get()'],
