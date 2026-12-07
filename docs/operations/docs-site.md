@@ -95,3 +95,27 @@ stay temporary (307) so changing or clearing the language preference takes effec
 Do not remove an existing www page before its matching docs page is live.
 
 Add the docs property to Search Console after the public content deployment.
+
+## Gym admin screenshots
+
+The gym help pages (claim-your-gym, gym-boards, run-your-gym, gym-wall-displays) show website captures from
+`packages/docs/media/images/help/gym/`. A Playwright suite takes them, so a Manage gym change is one command to
+re-shoot:
+
+1. Start the dev stack with `vp run dev`. Note the backend port it prints.
+2. Run `BACKEND_PORT=<that port> vp run help:gym-shots`. It takes about 25 seconds.
+3. Run `vp run generate:static-assets` so the new images get catalog entries, then copy each changed size from
+   `packages/web/e2e/help-screenshots/gym-shots.json` into the page's `width`/`height` props. `help-content.test.ts`
+   fails until they match.
+
+The suite (`packages/web/e2e/help-screenshots/`, Playwright project `help-screenshots`) runs only on the local dev
+stack and never in CI. It signs in as the test user and keeps one fixture gym, Crimp Factory, with two of the test
+user's boards and one wall display, created through the GraphQL API on the first run and reused after. Three things
+have no API, so it writes them to the dev database and Redis directly: an unclaimed gym (Sendhaus Climbing) for the
+claim shots, and one lit climb per board, in `board_climb_events` and the `board:<id>:history` list the wall display
+reads. The kiosk liveness chip is pinned by rewriting the `GetGymKiosks` response in the browser, so "Live" and
+"Reinstall on TV" are shot without waiting for a real TV.
+
+Captures are 1280 × 800 at 2x, cropped to the manage screen or a dialog, and saved as webp at most 1600 px wide
+(quality 87). `<Screenshot variant={"desktop"} />` shows them at half their pixel width at most, so a small dialog is
+not stretched across the column.

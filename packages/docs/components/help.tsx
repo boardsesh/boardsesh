@@ -163,12 +163,15 @@ export function Screenshot({
   alt,
   caption,
   cropped = false,
+  variant = 'phone',
   width = 736,
   height = 1600,
 }: HelpMediaLabels & {
   shot?: HelpShot;
   path?: string;
   cropped?: boolean;
+  /** `desktop` shows a website capture full-width instead of as a phone. */
+  variant?: 'phone' | 'desktop';
   width?: number;
   height?: number;
 }) {
@@ -181,12 +184,14 @@ export function Screenshot({
     <figure className={styles.figure}>
       <div className={cropped ? styles.cropped : undefined}>
         <Image
-          className={styles.phone}
+          className={variant === 'desktop' ? styles.landscape : styles.phone}
           src={sourceUrl}
           alt={alt}
           width={width}
           height={height}
-          sizes="(max-width: 640px) 100vw, 352px"
+          sizes={variant === 'desktop' ? '(max-width: 768px) 100vw, 768px' : '(max-width: 640px) 100vw, 352px'}
+          // Website captures are taken at 2x: a dialog shows at its real size, not stretched to the column.
+          style={variant === 'desktop' ? { maxWidth: `${width / 2}px` } : undefined}
         />
       </div>
       {caption ? <figcaption>{caption}</figcaption> : null}

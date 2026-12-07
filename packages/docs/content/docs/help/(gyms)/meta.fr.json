@@ -1,5 +1,5 @@
 {
   "title": "Salles",
   "defaultOpen": false,
-  "pages": ["../claim-your-gym", "../gym-boards"]
+  "pages": ["../claim-your-gym", "../run-your-gym", "../gym-boards", "../gym-wall-displays"]
 }

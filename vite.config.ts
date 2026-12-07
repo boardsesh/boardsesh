@@ -738,6 +738,14 @@ export default defineConfig({
         command: 'tsx scripts/convert-help-shots.ts',
         cache: false,
       },
+      // Website screenshots for the gym help pages: drives the Manage gym screens
+      // on the local dev stack (`vp run dev`) and writes
+      // packages/docs/media/images/help/gym/*.webp. Runbook: docs/operations/docs-site.md.
+      'help:gym-shots': {
+        command:
+          'TEST_USER_EMAIL=test@boardsesh.com TEST_USER_PASSWORD=test PLAYWRIGHT_SKIP_CLASSIC_SETUP=1 PLAYWRIGHT_TEST_BASE_URL=${PLAYWRIGHT_TEST_BASE_URL:-http://localhost:3000} pnpm --filter @boardsesh/web exec playwright test --project=help-screenshots --trace off',
+        cache: false,
+      },
       // Silent screen recordings, for the gestures a still cannot teach. The raw
       // .mov files are gitignored device captures under .boardsesh/help-clips/raw;
       // this writes the committed mp4/webm pair plus a webp poster frame.
