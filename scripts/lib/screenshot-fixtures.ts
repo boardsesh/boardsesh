@@ -1868,6 +1868,14 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
     reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
   },
+  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
+  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
+  // every night with the benchmark ledger, so a recorded copy would date the
+  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
+  GetNewBenchmarksForMe: {
+    response: { data: { newBenchmarksForMe: [] } },
+    reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
+  },
 };
 
 /** This operation's replay default, or `null` when it has none. */

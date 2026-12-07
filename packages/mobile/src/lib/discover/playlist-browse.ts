@@ -13,9 +13,10 @@ import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { discoverLayoutLabel } from './discover-scope';
 
 /**
- * The three kinds of list Boardsesh makes for a board, by their backend slug:
- * `GENERATED_RECOMMENDATION_KINDS` in `@boardsesh/db`, the only values
- * `discoverPlaylists`' `generatedKind` filter accepts.
+ * The three kinds of mix Boardsesh makes for each board setup, by their backend
+ * slug: `COHORT_RECOMMENDATION_KINDS` in `@boardsesh/db`. `discoverPlaylists`'
+ * `generatedKind` filter also takes the new-benchmarks lists, which have their
+ * own Discover shelf rather than a Browse tile.
  */
 export const GENERATED_MIX_KINDS = ['crowd-favorites', 'hidden-gems', 'fresh'] as const;
 export type GeneratedMixKind = (typeof GENERATED_MIX_KINDS)[number];

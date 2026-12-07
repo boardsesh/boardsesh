@@ -92,8 +92,18 @@ describe('Settings › Discover', () => {
       rows()
         .filter((row) => row.kind === 'toggle')
         .map((row) => row.key),
-    ).toEqual(['yourPlaylists', 'pick', 'moreFromBoardsesh', 'popular', 'setters', 'new', 'following']);
+    ).toEqual([
+      'yourPlaylists',
+      'pick',
+      'moreFromBoardsesh',
+      'newBenchmarks',
+      'popular',
+      'setters',
+      'new',
+      'following',
+    ]);
     expect(toggle('pick').label).toBe(`${SECTION_KEY}.pick`);
+    expect(toggle('newBenchmarks').label).toBe(`${SECTION_KEY}.newBenchmarks`);
     expect(
       rows()
         .filter((row): row is MoreToggleRow => row.kind === 'toggle')
@@ -135,7 +145,8 @@ describe('Settings › Discover', () => {
     );
     // Popular stays first; the grid takes Saved's slot and shows because My
     // playlists did; Made by Boardsesh's switch moves to the pick and the shelf
-    // after it; Setters arrives after Popular, where the defaults put it. The
+    // after it; New benchmarks arrives after More from Boardsesh and Setters
+    // after Popular, where the defaults put them. The
     // first layout's "following: true" was only its default, so the shelf now
     // starts hidden like everyone else's.
     expect(discoverSectionsStore.getLayout().order).toEqual([
@@ -144,6 +155,7 @@ describe('Settings › Discover', () => {
       'yourPlaylists',
       'pick',
       'moreFromBoardsesh',
+      'newBenchmarks',
       'following',
       'new',
     ]);
@@ -151,6 +163,7 @@ describe('Settings › Discover', () => {
       yourPlaylists: true,
       pick: false,
       moreFromBoardsesh: false,
+      newBenchmarks: true,
       popular: true,
       setters: true,
       new: false,

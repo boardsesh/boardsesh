@@ -9,6 +9,7 @@ import { BoardArtVisibilityProvider } from '../../../src/providers/board-art-vis
 export default function HomeLayout() {
   const { t } = useTranslation('common');
   const { t: tNotifications } = useTranslation('notifications');
+  const { t: tFeed } = useTranslation('feed');
   const screenOptions = useStackScreenOptions();
   const nativeRootHeader = useNativeRootHeader();
   return (
@@ -35,6 +36,12 @@ export default function HomeLayout() {
           chrome), so Back lands on the feed instead of the You screen. The
           Profile tab registers the same screen under its own stack. */}
           <Stack.Screen name="notifications" options={{ headerShown: true, title: tNotifications('title') }} />
+          {/* See all for the New benchmarks shelf. The screen retitles itself to
+          the boards' own word once its shelves load. */}
+          <Stack.Screen
+            name="new-benchmarks"
+            options={{ headerShown: true, title: tFeed('mobile.home.sections.newBenchmarks.titleBenchmarks') }}
+          />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>
       </NativeTabletContent>

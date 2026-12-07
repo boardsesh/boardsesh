@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "Más de Boardsesh",
       "moreFromBoardseshFor": "Más de Boardsesh para {{board}}",
       "moreFromBoardseshEverywhere": "Más de Boardsesh para todos los plafones",
+      "newBenchmarks": "Nuevos bloques benchmark",
+      "newVerified": "Nuevos bloques verificados",
+      "newBenchmarksOn": "Nuevos bloques benchmark en {{board}}",
+      "newVerifiedOn": "Nuevos bloques verificados en {{board}}",
+      "newBenchmarksEverywhere": "Nuevos bloques benchmark en todos los plafones",
       "settersOn": "Setters en {{board}}"
     },
     "scope": {

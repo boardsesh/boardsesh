@@ -9,7 +9,9 @@ import { createSectionLayoutStore, useSectionLayout, type SectionLayoutStorage }
 // The hub reads like a music app's home (#8387, "Hub B"): your own playlists as
 // a grid of quick tiles, one list Boardsesh picked for your board, more lists
 // Boardsesh builds, then what other climbers made on the board ("Popular on
-// Kilter Original"), the setters there, and the newest lists. "From climbers you
+// Kilter Original"), the setters there, and the newest lists. The board's
+// newest benchmarks have their own shelf after Boardsesh's other lists ("New
+// Verified climbs" on Kilter, docs/data/new-benchmarks.md). "From climbers you
 // follow" stays available but starts hidden: most climbers follow nobody who
 // makes playlists, and an empty shelf is clutter. Nothing is locked last: the
 // hub has no endless feed.
@@ -18,6 +20,7 @@ export const DISCOVER_SECTION_IDS = [
   'yourPlaylists',
   'pick',
   'moreFromBoardsesh',
+  'newBenchmarks',
   'popular',
   'setters',
   'new',
@@ -33,6 +36,7 @@ export const DISCOVER_SECTIONS: SectionLayoutSpec<DiscoverSectionId> = {
       yourPlaylists: true,
       pick: true,
       moreFromBoardsesh: true,
+      newBenchmarks: true,
       popular: true,
       setters: true,
       new: true,

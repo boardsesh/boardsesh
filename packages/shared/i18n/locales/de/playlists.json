@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "Mehr von Boardsesh",
       "moreFromBoardseshFor": "Mehr von Boardsesh für {{board}}",
       "moreFromBoardseshEverywhere": "Mehr von Boardsesh für alle Boards",
+      "newBenchmarks": "Neue Benchmark-Boulder",
+      "newVerified": "Neue verifizierte Boulder",
+      "newBenchmarksOn": "Neue Benchmark-Boulder auf {{board}}",
+      "newVerifiedOn": "Neue verifizierte Boulder auf {{board}}",
+      "newBenchmarksEverywhere": "Neue Benchmark-Boulder auf allen Boards",
       "settersOn": "Routenbauer*innen auf {{board}}"
     },
     "scope": {

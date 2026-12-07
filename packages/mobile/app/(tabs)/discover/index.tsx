@@ -67,6 +67,15 @@ import {
 } from '../../../src/lib/discover/discover-hub-model';
 import { buildDiscoverLadder, isDiscoverLadderNeeded } from '../../../src/lib/discover/discover-ladder';
 import {
+  MORE_FROM_BOARDSESH_EXCLUDED_KINDS,
+  NEW_BENCHMARKS_SHELF_PAGE_SIZE,
+  newBenchmarksCardTitle,
+  newBenchmarksShelfInput,
+  newBenchmarksTerm,
+  orderNewBenchmarkLists,
+  scopeHasNewBenchmarks,
+} from '../../../src/lib/discover/discover-new-benchmarks';
+import {
   discoverBrandLabel,
   discoverLayoutLabel,
   useDiscoverScope,
@@ -123,11 +132,12 @@ function playlistKey(playlist: { uuid: string }): string {
  * The playlists Boardsesh builds for a board (the nightly cohort lists), on the
  * same width as the community shelves. Most saved first, like the web
  * directory's "Rebuilt every night" row. No size band: these are never scratch
- * lists or exports.
+ * lists or exports. The new-benchmarks lists have their own shelf.
  */
 function madeByBoardseshInput(boardType: string | undefined, layoutId: number | undefined): CommunityPlaylistsInput {
   return {
     generatedRecommendation: true,
+    excludeGeneratedKinds: MORE_FROM_BOARDSESH_EXCLUDED_KINDS,
     sortBy: 'popular',
     ...(boardType !== undefined && { boardType }),
     ...(layoutId !== undefined && { layoutId }),
@@ -195,6 +205,7 @@ export default function DiscoverLibrary() {
   const showGrid = sectionLayout.visible.yourPlaylists;
   const showPick = sectionLayout.visible.pick;
   const showMore = sectionLayout.visible.moreFromBoardsesh;
+  const showNewBenchmarks = sectionLayout.visible.newBenchmarks;
   const showPopular = sectionLayout.visible.popular;
   const showSetters = sectionLayout.visible.setters;
   const showNew = sectionLayout.visible.new;
@@ -361,6 +372,37 @@ export default function DiscoverLibrary() {
         : [];
     return [...cohortCards, ...smartCards];
   }, [showMore, madeItems, hero?.uuid, isAuthenticated, userId, smartCountsByType]);
+
+  // New benchmarks: Boardsesh's lists of the newest benchmarks, one per layout
+  // and angle, on this width. The climber's own board's list leads and is the
+  // shelf's See all. Never asked for a spray wall, which has no benchmarks.
+  const newBenchmarksWanted = showNewBenchmarks && scopeHasNewBenchmarks(scope);
+  const activeSizeId = activeBoard?.sizeId;
+  const newBenchmarksInput = useMemo(
+    () =>
+      newBenchmarksShelfInput({ width: scopeWidth, boardType: scopeBoardType, layoutId: scopeLayoutId }, activeSizeId),
+    [scopeWidth, scopeBoardType, scopeLayoutId, activeSizeId],
+  );
+  const newBenchmarks = useCommunityPlaylists({
+    input: newBenchmarksInput,
+    pageSize: NEW_BENCHMARKS_SHELF_PAGE_SIZE,
+    enabled: newBenchmarksWanted && communityReady,
+  });
+  const activeBoardType = activeBoard?.boardType;
+  const activeLayoutId = activeBoard?.layoutId;
+  const activeAngle = activeBoard?.angle;
+  const newBenchmarksShelf = useMemo(
+    () =>
+      orderNewBenchmarkLists(
+        newBenchmarksWanted ? newBenchmarks.playlists : [],
+        activeBoardType !== undefined && activeLayoutId !== undefined && activeAngle !== undefined
+          ? { boardType: activeBoardType, layoutId: activeLayoutId, angle: activeAngle }
+          : null,
+      ),
+    [newBenchmarksWanted, newBenchmarks.playlists, activeBoardType, activeLayoutId, activeAngle],
+  );
+  const newBenchmarkItems = newBenchmarksShelf.lists;
+  const ownBoardNewBenchmarks = newBenchmarksShelf.ownBoardList;
 
   // "Setters on {layout}": the people behind the board's climbs, as circles.
   const settersEnabled = showSetters && hasBeenFocused && !!activeBoard;
@@ -601,6 +643,33 @@ export default function DiscoverLibrary() {
     [boardseshMuted, goToPlaylist, goToSmartPlaylist, pickedForYou, t],
   );
 
+  // New benchmarks: the card says the board and angle; the muted line, the grade
+  // band and how many climbs it holds (at the default width, how many fit).
+  const renderNewBenchmarksCard = useCallback(
+    ({ item: playlist, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
+      <DiscoverPlaylistCard
+        uuid={playlist.uuid}
+        name={newBenchmarksCardTitle(playlist.name)}
+        size="large"
+        color={playlist.color}
+        icon={playlist.icon}
+        boardType={playlist.boardType}
+        layoutId={playlist.primaryLayoutId ?? playlist.layoutId}
+        index={index}
+        mutedGrade={formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null}
+        mutedDetail={climbCountLabel(playlist.climbCount)}
+        onOpen={goToPlaylist}
+      />
+    ),
+    [climbCountLabel, formatPlaylistGradeBand, goToPlaylist],
+  );
+  // See all opens the list for the climber's own board, in Discover's stack, the
+  // way every Boardsesh list on the hub opens.
+  const ownBoardNewBenchmarksUuid = ownBoardNewBenchmarks?.uuid ?? null;
+  const openOwnBoardNewBenchmarks = useCallback(() => {
+    if (ownBoardNewBenchmarksUuid) goToPlaylist(ownBoardNewBenchmarksUuid);
+  }, [goToPlaylist, ownBoardNewBenchmarksUuid]);
+
   const openAllPlaylists = useCallback(() => router.push('/(tabs)/discover/all'), []);
   // The library's Saved view. The parameter name is shared with the library
   // screen's chips (`source=saved`).
@@ -674,13 +743,15 @@ export default function DiscoverLibrary() {
     (showPopular && popular.hasError) ||
     (showNew && fresh.hasError) ||
     (showFollowing && following.hasError) ||
-    (madeWanted && madeByBoardsesh.hasError);
+    (madeWanted && madeByBoardsesh.hasError) ||
+    (newBenchmarksWanted && newBenchmarks.hasError);
   const gridError = showGrid && (ownError || savedError);
   const hasAnyDiscoverContent =
     gridTiles.length > 0 ||
     (showGrid && savedOtherBoards > 0) ||
     hero !== null ||
     moreCards.length > 0 ||
+    newBenchmarkItems.length > 0 ||
     followingItems.length > 0 ||
     popularItems.length > 0 ||
     setters.length > 0 ||
@@ -695,6 +766,7 @@ export default function DiscoverLibrary() {
     (showNew && (fresh.isLoading || !communityReady)) ||
     (showFollowing && isAuthenticated && following.isLoading) ||
     (madeWanted && (madeByBoardsesh.isLoading || !communityReady)) ||
+    (newBenchmarksWanted && (newBenchmarks.isLoading || !communityReady)) ||
     profileLoading;
 
   // The first-page fetch of a section failed and the hub is empty — show a retry
@@ -720,6 +792,7 @@ export default function DiscoverLibrary() {
   const refetchNew = fresh.refetch;
   const refetchFollowing = following.refetch;
   const refetchMadeByBoardsesh = madeByBoardsesh.refetch;
+  const refetchNewBenchmarks = newBenchmarks.refetch;
   const handleRetryLoad = useCallback(() => {
     if (ownError) refetchOwn();
     if (savedError) refetchSaved();
@@ -728,6 +801,7 @@ export default function DiscoverLibrary() {
     if (fresh.hasError) refetchNew();
     if (following.hasError) refetchFollowing();
     if (madeByBoardsesh.hasError) refetchMadeByBoardsesh();
+    if (newBenchmarks.hasError) refetchNewBenchmarks();
     if (settersError) void refetchSetters();
   }, [
     ownError,
@@ -737,6 +811,7 @@ export default function DiscoverLibrary() {
     fresh.hasError,
     following.hasError,
     madeByBoardsesh.hasError,
+    newBenchmarks.hasError,
     settersError,
     refetchOwn,
     refetchSaved,
@@ -745,6 +820,7 @@ export default function DiscoverLibrary() {
     refetchNew,
     refetchFollowing,
     refetchMadeByBoardsesh,
+    refetchNewBenchmarks,
     refetchSetters,
   ]);
 
@@ -760,6 +836,7 @@ export default function DiscoverLibrary() {
     if (showNew) refetchNew();
     if (showFollowing && isAuthenticated) refetchFollowing();
     if (madeWanted) refetchMadeByBoardsesh();
+    if (newBenchmarksWanted) refetchNewBenchmarks();
     if (ladderNeeded) refetchOwnedOnScope();
     return Promise.all([
       smartCountsWanted ? refetchSmartCounts() : undefined,
@@ -771,6 +848,7 @@ export default function DiscoverLibrary() {
     showNew,
     showFollowing,
     madeWanted,
+    newBenchmarksWanted,
     ladderNeeded,
     isAuthenticated,
     smartCountsWanted,
@@ -781,6 +859,7 @@ export default function DiscoverLibrary() {
     refetchNew,
     refetchFollowing,
     refetchMadeByBoardsesh,
+    refetchNewBenchmarks,
     refetchOwnedOnScope,
     refetchSmartCounts,
     refetchSetters,
@@ -792,7 +871,8 @@ export default function DiscoverLibrary() {
       popular.isLoading ||
       fresh.isLoading ||
       following.isLoading ||
-      madeByBoardsesh.isLoading,
+      madeByBoardsesh.isLoading ||
+      newBenchmarks.isLoading,
   );
 
   const emptyState = showLoadError
@@ -819,6 +899,19 @@ export default function DiscoverLibrary() {
       : shelfScopeName
         ? t('library.sections.moreFromBoardseshFor', { board: shelfScopeName })
         : t('library.sections.moreFromBoardseshEverywhere');
+
+  // The board's own word ("New Verified climbs" on Kilter), and how wide, like More from Boardsesh.
+  const verifiedTerm = newBenchmarksTerm(scopeBoardType) === 'verified';
+  const newBenchmarksTitle =
+    scopeWidth === 'layout'
+      ? verifiedTerm
+        ? t('library.sections.newVerified')
+        : t('library.sections.newBenchmarks')
+      : shelfScopeName
+        ? verifiedTerm
+          ? t('library.sections.newVerifiedOn', { board: shelfScopeName })
+          : t('library.sections.newBenchmarksOn', { board: shelfScopeName })
+        : t('library.sections.newBenchmarksEverywhere');
 
   // The board the pick's art draws: the climber's own when the list is for it,
   // else the list's own board in its default size.
@@ -975,6 +1068,22 @@ export default function DiscoverLibrary() {
           items={moreCards}
           renderItem={renderMoreCard}
           keyExtractor={moreCardKey}
+          cardSize="large"
+        />
+      ) : null,
+    newBenchmarks: () =>
+      newBenchmarksWanted && (newBenchmarks.isLoading || newBenchmarkItems.length > 0) ? (
+        <PlaylistShelf
+          title={newBenchmarksTitle}
+          actionLabel={ownBoardNewBenchmarksUuid ? t('library.allPlaylists.seeAll') : undefined}
+          onActionPress={ownBoardNewBenchmarksUuid ? openOwnBoardNewBenchmarks : undefined}
+          loading={newBenchmarks.isLoading && newBenchmarkItems.length === 0}
+          isLoadingMore={newBenchmarks.isLoadingMore}
+          hasMore={newBenchmarks.hasMore}
+          onEndReached={newBenchmarks.loadMore}
+          items={newBenchmarkItems}
+          renderItem={renderNewBenchmarksCard}
+          keyExtractor={playlistKey}
           cardSize="large"
         />
       ) : null,

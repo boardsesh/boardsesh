@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "Altro da Boardsesh",
       "moreFromBoardseshFor": "Altro da Boardsesh per {{board}}",
       "moreFromBoardseshEverywhere": "Altro da Boardsesh per tutti i pannelli",
+      "newBenchmarks": "Nuovi blocchi benchmark",
+      "newVerified": "Nuovi blocchi verificati",
+      "newBenchmarksOn": "Nuovi blocchi benchmark su {{board}}",
+      "newVerifiedOn": "Nuovi blocchi verificati su {{board}}",
+      "newBenchmarksEverywhere": "Nuovi blocchi benchmark su tutti i pannelli",
       "settersOn": "Tracciatori su {{board}}"
     },
     "scope": {

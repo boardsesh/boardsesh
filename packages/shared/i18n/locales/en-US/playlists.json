@@ -39,6 +39,11 @@
       "moreFromBoardsesh": "More from Boardsesh",
       "moreFromBoardseshFor": "More from Boardsesh for {{board}}",
       "moreFromBoardseshEverywhere": "More from Boardsesh for every board",
+      "newBenchmarks": "New benchmarks",
+      "newVerified": "New Verified climbs",
+      "newBenchmarksOn": "New benchmarks on {{board}}",
+      "newVerifiedOn": "New Verified climbs on {{board}}",
+      "newBenchmarksEverywhere": "New benchmarks on every board",
       "settersOn": "Setters on {{board}}"
     },
     "scope": {
