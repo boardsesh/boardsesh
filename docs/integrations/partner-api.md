@@ -790,8 +790,10 @@ inside the 64 KB body. A larger one answers `422 invalid_block` with
 Your app may create 50 workouts for one climber in any 24 hours, and across
 all its climbers 2,000 or 8 per climber it may have connected at once,
 whichever is more. Past 50 for one climber, `POST` answers
-`429 workout_daily_limit` now. The app-wide limit is counted now, and the
-changelog will say before it starts refusing past it with the same answer.
+`429 workout_daily_limit` now. Every workout created for that climber in the
+last 24 hours counts, cancelled and expired ones too. The app-wide limit is
+counted now, and the changelog will say before it starts refusing past it
+with the same answer.
 That answer carries `Retry-After` (seconds until the oldest counted workout is
 a day old) and `RateLimit-Limit` naming the limit it hit. A replayed
 `Idempotency-Key` returns the original workout, even at the limit, and never
@@ -1346,7 +1348,7 @@ failure does not count against your endpoint's failure streak.
 | Logbook page size (`limit`)      | 200 maximum, default 100            |
 | Workout page size (`limit`)      | 100 maximum, default 50; a page ends early once its results hold 10,000 ticks or took 2 seconds |
 | Unfinished workouts per climber  | 20 per app                          |
-| New workouts per climber         | 50 per app in any 24 hours          |
+| New workouts per climber         | 50 per app in any 24 hours, cancelled and expired ones included |
 | New workouts per app (announced, not yet refused) | 2,000 or 8 per climber it may connect, whichever is more, in any 24 hours |
 | Stored workout                   | 48 KB of UTF-8 JSON                 |
 | Ticks in one workout's results or one session's workout | 2,000      |

@@ -124,10 +124,10 @@ export async function appWorkoutsPerDay(transaction: PartnerDatabase, clientId: 
  * limit. Creations racing on different climbers can pass it by a few.
  *
  * The per-climber limit refuses in `observe` and `enforce` alike (owner
- * decision, 2026-12-07): a working integration never makes
- * {@link WORKOUTS_PER_CLIMBER_PER_DAY} workouts for one climber in a day. `PARTNER_API_LIMITS_MODE=off` still turns it off, as the
- * escape hatch. The app-wide limit follows the mode: counted and logged in
- * `observe`, refused in `enforce`.
+ * decision, 2026-12-07). It counts every workout created in the last 24
+ * hours, cancelled and expired ones too. `PARTNER_API_LIMITS_MODE=off` still
+ * turns it off, as the escape hatch. The app-wide limit follows the mode:
+ * counted and logged in `observe`, refused in `enforce`.
  *
  * Runs after the idempotency replay and inside the create's transaction, so a
  * replayed key still answers with its original workout at the cap, and a

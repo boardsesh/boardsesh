@@ -3070,7 +3070,7 @@ What LEGAL.md implies:
 | Connections per app | 25 live and 20 new in any 24 hours (`oauth_app_policy`) | Postgres count, not Redis, so it cannot fail open. Charged at the first code exchange |
 | Request body | 64 KB | |
 | Heavy `/v1` reads in flight | 1 running per app per instance; 3 in flight per connection; 64 waiting per app for at most 5 seconds, rotated across connections | `<clientId>` and connection in `appAdmission`, after the bearer lookup; refused only under `PARTNER_API_LIMITS_MODE=enforce` |
-| New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber, live idempotency receipts per app. `429 workout_daily_limit`: the per-climber limit in `observe` and `enforce` (owner decision, 2026-12-07), the per-app limit only under `PARTNER_API_LIMITS_MODE=enforce`; `off` lifts both |
+| New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber (every status, cancelled and expired included), live idempotency receipts per app. `429 workout_daily_limit`: the per-climber limit in `observe` and `enforce` (owner decision, 2026-12-07), the per-app limit only under `PARTNER_API_LIMITS_MODE=enforce`; `off` lifts both |
 
 `429` carries `Retry-After` (seconds) and `RateLimit-Limit`,
 `RateLimit-Remaining`, `RateLimit-Reset` on every response so a well-written
