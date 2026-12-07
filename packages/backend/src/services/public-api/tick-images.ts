@@ -45,8 +45,15 @@ import type { PartnerCardText, PartnerClimbArt, PartnerImagePreset, PartnerRende
  * Where: the tick's angle and mirrored flag; mirrored only where the board
  * mirrors (`resolveRenderMirrored`). The board is `resolveRenderBoard` over the
  * tick's own board and the climber's boards (`fetchOwnerBoards`); MoonBoard
- * takes its one default board. A Woods climb with no known size is
- * `not_renderable` rather than drawn on a guessed board.
+ * takes its one default board.
+ *
+ * Woods is stricter than the app's thumbnails. The two Woods boards number
+ * their holds from their own origins, so a climb drawn on the other size draws
+ * different holds, not a crop. `resolveRenderBoard` treats a Woods climb with
+ * no `compatible_size_ids` as fitting any size, which is the right guess for a
+ * thumbnail but not for an image credited to Boardsesh. Here a Woods climb is
+ * drawn only on a size its `compatible_size_ids` names; with none it is
+ * `not_renderable`, whatever boards the climber has.
  */
 
 /** Ticks one request may name: the route's bound. */
@@ -107,7 +114,8 @@ type DrawableClimb = { row: ClimbRenderRow; boardName: BoardName; frames: string
 /**
  * The climb half of the rule, shared by the tick path and the URL re-check: the
  * row exists on the expected board, is no draft, sits on a board with a static
- * render (never a spray wall) and has holds to draw.
+ * render (never a spray wall), has holds to draw and, on Woods, names the sizes
+ * it fits.
  */
 function drawableClimb(row: ClimbRenderRow | undefined, boardType: string): DrawableClimb | null {
   if (!row || row.boardType !== boardType) return null;
@@ -116,9 +124,15 @@ function drawableClimb(row: ClimbRenderRow | undefined, boardType: string): Draw
   if (row.boardType === 'spray' || !supportsStaticBoardRender(row.boardType)) return null;
   const boardName = toBoardName(row.boardType);
   if (!boardName) return null;
+  if (boardName === 'woods' && knownWoodsSizes(row).length === 0) return null;
   const frames = toFlatFrames(row.frames, boardName);
   if (frames === '' || !isValidFramesString(frames)) return null;
   return { row, boardName, frames };
+}
+
+/** The Woods sizes a climb is known to fit. Empty means none is known. */
+function knownWoodsSizes(row: ClimbRenderRow): readonly number[] {
+  return row.compatibleSizeIds ?? [];
 }
 
 async function readClimbs(
@@ -202,6 +216,9 @@ function renderBoardFor(
           ownerBoards,
         });
   if (!config) return null;
+  // `resolveRenderBoard` lets an owned Woods board through when the climb names
+  // no sizes; only a size the climb is known to fit draws its holds.
+  if (climb.boardName === 'woods' && !knownWoodsSizes(climb.row).includes(config.sizeId)) return null;
   const setIds = [...config.setIds].sort((first, second) => first - second);
   const renderable = isRenderableConfig({
     boardName: climb.boardName,
@@ -225,10 +242,10 @@ type TickRow = {
 
 /**
  * Resolve up to `MAX_TICK_IMAGE_IDS` of a climber's tick ids to what can be
- * drawn for each, in the order asked, one entry per id. The ticks, their climbs
- * and (for the card) their grades are read in one bounded read-only snapshot,
- * one query per table however many ids there are; the climber's boards are
- * read once more, only when a board has to be chosen.
+ * drawn for each, in the order asked, one entry per id. The ticks, their climbs,
+ * (for the card) their grades and the climber's boards are read in one bounded
+ * read-only snapshot on `database`, one query per table however many ids there
+ * are. The boards are read only when a board has to be chosen.
  *
  * `database` is the partner pool (`logbook.feed`) when the API calls this.
  */
@@ -243,7 +260,7 @@ export async function resolveTickImages(
   }
   const wellFormedIds = [...new Set(tickIds.filter((tickId) => LOGBOOK_TICK_ID.test(tickId)))];
 
-  const { ticks, climbs, communityDifficulty } = await database.transaction(
+  const { ticks, drawable, ownerBoards, communityDifficulty } = await database.transaction(
     async (transaction) => {
       await boundLogbookReadTransaction(transaction);
       const tickRows: TickRow[] =
@@ -269,33 +286,37 @@ export async function resolveTickImages(
         transaction,
         tickRows.map((tick) => tick.canonicalClimbUuid),
       );
+      const drawableByTick = new Map<string, DrawableClimb>();
+      for (const tick of tickRows) {
+        const climb = drawableClimb(climbRows.get(tick.canonicalClimbUuid), tick.boardType);
+        if (climb) drawableByTick.set(tick.uuid, climb);
+      }
+      // Read in this transaction, so the boards share its connection, its time
+      // bound and its snapshot. MoonBoard needs none: it has one board.
+      const needsOwnerBoards = [...drawableByTick.values()].some((climb) => climb.boardName !== 'moonboard');
+      const boards = needsOwnerBoards ? ((await fetchOwnerBoards([userId], transaction)).get(userId) ?? []) : [];
       const difficulty =
         preset === 'card'
           ? await readCommunityDifficulty(
               transaction,
-              tickRows.map((tick) => ({
-                boardType: tick.boardType,
-                climbUuid: tick.canonicalClimbUuid,
-                angle: tick.angle,
-              })),
+              tickRows
+                .filter((tick) => drawableByTick.has(tick.uuid))
+                .map((tick) => ({
+                  boardType: tick.boardType,
+                  climbUuid: tick.canonicalClimbUuid,
+                  angle: tick.angle,
+                })),
             )
           : new Map<string, number | null>();
       return {
         ticks: new Map(tickRows.map((tick) => [tick.uuid, tick])),
-        climbs: climbRows,
+        drawable: drawableByTick,
+        ownerBoards: boards,
         communityDifficulty: difficulty,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },
   );
-
-  const drawable = new Map<string, DrawableClimb>();
-  for (const tick of ticks.values()) {
-    const climb = drawableClimb(climbs.get(tick.canonicalClimbUuid), tick.boardType);
-    if (climb) drawable.set(tick.uuid, climb);
-  }
-  const needsOwnerBoards = [...drawable.values()].some((climb) => climb.boardName !== 'moonboard');
-  const ownerBoards = needsOwnerBoards ? ((await fetchOwnerBoards([userId])).get(userId) ?? []) : [];
 
   return tickIds.map((tickId): TickImageResolution => {
     const tick = ticks.get(tickId);

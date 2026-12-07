@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
-import { db } from '../db/client';
+import { db, type Database } from '../db/client';
 import {
   MAX_TICK_IMAGE_IDS,
   isClimbStillRenderable,
@@ -30,8 +30,11 @@ let climbs: {
   spray: string;
   woodsSized: string;
   woodsUnsized: string;
+  woodsEmptySizes: string;
   canonical: string;
   mergedAway: string;
+  aliasToDraft: string;
+  aliasToSpray: string;
   gone: string;
 };
 
@@ -79,6 +82,62 @@ async function resolveOne(tickId: string, preset: 'thumbnail' | 'board' | 'card'
   return resolution;
 }
 
+/** A Woods board the climber owns, at the given size (1 is the 8x10, 2 the 12x12). */
+async function insertWoodsBoard(sizeId: number): Promise<number> {
+  const boardUuid = randomUUID();
+  const [board] = await db
+    .insert(schema.userBoards)
+    .values({
+      uuid: boardUuid,
+      slug: boardUuid,
+      name: `Woods ${sizeId}`,
+      ownerId: climberId,
+      boardType: 'woods',
+      layoutId: 1,
+      sizeId,
+      setIds: '1',
+      isPublic: true,
+    })
+    .returning();
+  return board.id;
+}
+
+/**
+ * `db`, with every `select` made inside its transactions counted. Every read
+ * `resolveTickImages` makes goes through its transaction, so this is its query count.
+ */
+function countingDatabase(): { database: Database; selects: () => number } {
+  let selectCount = 0;
+  const countSelects = <Executor extends object>(executor: Executor): Executor =>
+    new Proxy(executor, {
+      get(target, property) {
+        const member: unknown = Reflect.get(target, property);
+        if (typeof member !== 'function') return member;
+        if (property !== 'select') return member.bind(target);
+        return (...args: unknown[]) => {
+          selectCount += 1;
+          return member.apply(target, args);
+        };
+      },
+    });
+  const database = new Proxy(db, {
+    get(target, property) {
+      if (property !== 'transaction') {
+        const member: unknown = Reflect.get(target, property);
+        return typeof member === 'function' ? member.bind(target) : member;
+      }
+      const transaction: Database['transaction'] = (work, config) =>
+        target.transaction((inner) => work(countSelects(inner)), config);
+      return transaction;
+    },
+  });
+  return { database, selects: () => selectCount };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(async () => {
   climberId = randomUUID();
   otherClimberId = randomUUID();
@@ -91,8 +150,11 @@ beforeEach(async () => {
     spray: randomUUID(),
     woodsSized: randomUUID(),
     woodsUnsized: randomUUID(),
+    woodsEmptySizes: randomUUID(),
     canonical: randomUUID(),
     mergedAway: randomUUID(),
+    aliasToDraft: randomUUID(),
+    aliasToSpray: randomUUID(),
     gone: randomUUID(),
   };
   await db.insert(schema.users).values([
@@ -149,14 +211,15 @@ beforeEach(async () => {
     { uuid: climbs.spray, boardType: 'spray', layoutId: 900_001, frames: 'p1r42p2r43', name: 'Spray line' },
     { uuid: climbs.woodsSized, boardType: 'woods', layoutId: 1, frames: WOODS_FRAMES, compatibleSizeIds: [2] },
     { uuid: climbs.woodsUnsized, boardType: 'woods', layoutId: 1, frames: WOODS_FRAMES, compatibleSizeIds: null },
+    { uuid: climbs.woodsEmptySizes, boardType: 'woods', layoutId: 1, frames: WOODS_FRAMES, compatibleSizeIds: [] },
     { uuid: climbs.canonical, ...kilter, name: 'Canonical climb' },
   ]);
-  await db.insert(schema.boardClimbAliases).values({
-    boardType: 'kilter',
-    aliasUuid: climbs.mergedAway,
-    canonicalUuid: climbs.canonical,
-    source: 'test',
-  });
+  await db.insert(schema.boardClimbAliases).values([
+    { boardType: 'kilter', aliasUuid: climbs.mergedAway, canonicalUuid: climbs.canonical, source: 'test' },
+    // Merged into a climb that is not drawable: the merge must not launder it.
+    { boardType: 'kilter', aliasUuid: climbs.aliasToDraft, canonicalUuid: climbs.ownDraft, source: 'test' },
+    { boardType: 'spray', aliasUuid: climbs.aliasToSpray, canonicalUuid: climbs.spray, source: 'test' },
+  ]);
   await db.insert(schema.boardClimbStats).values({
     boardType: 'kilter',
     climbUuid: climbs.kilter,
@@ -298,5 +361,87 @@ describe('isClimbStillRenderable', () => {
       grade: '6a/V3',
       angle: 40,
     });
+  });
+});
+
+describe('resolveTickImages, Woods sizes', () => {
+  it('refuses a Woods climb with no size data even when the climber has a Woods board', async () => {
+    const eightByTen = await insertWoodsBoard(1);
+    await insertWoodsBoard(2);
+    const unsizedOnOwnBoard = await insertTick({
+      climbUuid: climbs.woodsUnsized,
+      boardType: 'woods',
+      boardId: eightByTen,
+    });
+    const emptySizes = await insertTick({ climbUuid: climbs.woodsEmptySizes, boardType: 'woods' });
+
+    expect(await resolveTickImages(climberId, [unsizedOnOwnBoard, emptySizes], 'board')).toEqual([
+      { tickId: unsizedOnOwnBoard, unavailable: 'not_renderable' },
+      { tickId: emptySizes, unavailable: 'not_renderable' },
+    ]);
+    expect(await isClimbStillRenderable(climbs.woodsUnsized)).toBe(false);
+    expect(await isClimbStillRenderable(climbs.woodsEmptySizes)).toBe(false);
+  });
+
+  it("draws a sized Woods climb on the size it fits, never on the climber's other board", async () => {
+    // Logged on the 8x10, but the climb is a 12x12 climb: its hold ids are 12x12 holds.
+    const eightByTen = await insertWoodsBoard(1);
+    const tick = await insertTick({ climbUuid: climbs.woodsSized, boardType: 'woods', boardId: eightByTen });
+
+    expect(inputsOf(await resolveOne(tick)).climb).toMatchObject({ boardName: 'woods', sizeId: 2 });
+  });
+});
+
+describe('resolveTickImages, merged climbs', () => {
+  it('refuses a tick whose climb was merged into a draft or a spray climb', async () => {
+    const toDraft = await insertTick({ climbUuid: climbs.aliasToDraft, boardType: 'kilter' });
+    const toSpray = await insertTick({ climbUuid: climbs.aliasToSpray, boardType: 'spray' });
+
+    expect(await resolveTickImages(climberId, [toDraft, toSpray], 'board')).toEqual([
+      { tickId: toDraft, unavailable: 'not_renderable' },
+      { tickId: toSpray, unavailable: 'not_renderable' },
+    ]);
+  });
+
+  it('refuses the same merges on the URL re-check', async () => {
+    expect(await loadRenderableClimb(climbs.aliasToDraft)).toBeNull();
+    expect(await loadRenderableClimb(climbs.aliasToDraft, { boardType: 'kilter' })).toBeNull();
+    expect(await isClimbStillRenderable(climbs.aliasToSpray)).toBe(false);
+    expect(await isClimbStillRenderable(climbs.aliasToSpray, { boardType: 'spray' })).toBe(false);
+  });
+});
+
+describe('resolveTickImages, reads', () => {
+  it("reads the climber's boards in its own transaction, never through the app pool", async () => {
+    await insertWoodsBoard(2);
+    const tick = await insertTick({ climbUuid: climbs.kilter, boardType: 'kilter' });
+    const counted = countingDatabase();
+    const appPoolSelect = vi.spyOn(db, 'select');
+
+    const [resolution] = await resolveTickImages(climberId, [tick], 'board', { database: counted.database });
+
+    expect(inputsOf(resolution).climb.boardName).toBe('kilter');
+    expect(appPoolSelect).not.toHaveBeenCalled();
+    // Ticks, climbs, follows and boards: all four inside the transaction.
+    expect(counted.selects()).toBe(4);
+  });
+
+  it('reads a fixed number of times however many ids it is asked for', async () => {
+    const oneTick = await insertTick({ climbUuid: climbs.kilter, boardType: 'kilter' });
+    const manyTicks = [oneTick];
+    for (let index = 1; index < MAX_TICK_IMAGE_IDS; index++) {
+      const climbUuid = index % 2 === 0 ? climbs.kilter : climbs.tension;
+      manyTicks.push(await insertTick({ climbUuid, boardType: climbUuid === climbs.kilter ? 'kilter' : 'tension' }));
+    }
+
+    const single = countingDatabase();
+    await resolveTickImages(climberId, [oneTick], 'card', { database: single.database });
+    const batch = countingDatabase();
+    const resolutions = await resolveTickImages(climberId, manyTicks, 'card', { database: batch.database });
+
+    expect(resolutions.every((resolution) => 'inputs' in resolution)).toBe(true);
+    // Ticks, climbs, follows, boards and grades, once each.
+    expect(single.selects()).toBe(5);
+    expect(batch.selects()).toBe(single.selects());
   });
 });
