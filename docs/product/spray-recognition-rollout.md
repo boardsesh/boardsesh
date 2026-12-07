@@ -219,9 +219,8 @@ and the climber only gets proposed holds if they find Retry. After an outage,
 imports again through the same request code the API uses, for the person who
 asked, so the usual completion notification reaches them.
 
-The script exists in production only once the PR that added it (#8181) is
-merged and the backend has deployed. Restart the detector and confirm it is
-claiming jobs first. A revived import gets a fresh 24 hours and expires again if
+The script shipped with #8181 (merged 2026-11-25). Restart the detector and
+confirm it is claiming jobs first. A revived import gets a fresh 24 hours and expires again if
 nothing claims it.
 
 An operator runs this, not an agent. It runs inside the backend service, because

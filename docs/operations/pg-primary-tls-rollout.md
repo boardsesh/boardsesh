@@ -6,19 +6,34 @@ production PostgreSQL primary serves. Written before the change, because
 *"Certificate changes on the primary require a separate reviewed operator rollout
 and rollback path; passing code tests alone does not resolve server trust."*
 
+## Status
+
+**Done** (#5650, #5651, and the digest pin in #5757, merged 2026-09-22 to
+2026-09-24). The primary serves a leaf that `Boardsesh DR Primary CA` issued on
+2026-09-21: SHA-256
+`27:53:DA:7B:23:8A:66:42:9A:82:D4:AF:C5:CA:74:5E:20:8A:17:B2:4E:03:0B:28:97:50:15:D4:C8:24:F3:BB`,
+SANs `pgdr.boardsesh.com` and `postgis---pg18.railway.internal`, expiring
+2029-09-20 (probed 2026-12-07). The DR standby replicates with `verify-full`
+against that CA (`postgres-dr-architecture.md`). The steps below are the record
+of the rollout and the order to repeat on a new primary. Connection logging
+(step 2) is declared in the DR settings inventory as `log_connections =
+authorization`. The replication HBA line (step 3) is not recorded here; read the
+live `pg_hba.conf` before relying on `hostssl`.
+
 ## Why
 
-The primary serves the Debian snakeoil certificate from its base image. Measured
-2026-09-21: the live certificate's SHA-256 is
+Before this rollout the primary served the Debian snakeoil certificate from its
+base image. Measured 2026-09-21: the live certificate's SHA-256 was
 `D9:F6:91:05:8E:A7:95:D3:23:FC:33:5F:E4:22:94:DC:73:44:6A:D4:0A:2F:2B:2D:7D:85:34:C4:53:4A:BF:50`,
 byte-identical to `/etc/ssl/certs/ssl-cert-snakeoil.pem` inside the pinned base
 `postgres:18.6-bookworm@sha256:1c59e2…`. **Its private key is published in that
 public image layer.** Every application pool connects with `ssl: 'require'`
 (`packages/db/src/client/postgres.ts`), which encrypts without verifying, so
-anyone on the network path to the public proxy can terminate TLS with a key they
-can `docker pull`.
+anyone on the network path to the public proxy could terminate TLS with a key they
+can `docker pull`. The manifest still rejects that fingerprint, so a deploy that
+reverts the TLS material fails the nightly probe.
 
-It also blocks the homelab DR standby, which verifies chain and hostname, and the
+It also blocked the homelab DR standby, which verifies chain and hostname, and the
 hold-detector release gate.
 
 ## What is already in place
@@ -30,10 +45,10 @@ hold-detector release gate.
 | A hostname we control, DNS-only to the proxy | `pgdr.boardsesh.com` |
 | A nightly probe of what the primary actually serves | `scripts/check-primary-tls.ts`, `railway-drift.yml` |
 
-The probe currently **warns** rather than fails, because the certificate served
-today is the one it rejects. `docs/operations/pg-primary-tls.json` records that as
-`pendingRollout`, with a `warnUntil` date after which it fails hard — so a stalled
-rollout cannot go quiet.
+`docs/operations/pg-primary-tls.json` pins the private-CA leaf in `expected`, so the
+probe fails on any other fingerprint, a missing SAN, or fewer than
+`minDaysRemaining` days left. While the rollout was pending, the manifest carried
+a `pendingRollout` entry that warned instead of failing until a `warnUntil` date.
 
 ## The PKI
 

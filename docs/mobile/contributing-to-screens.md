@@ -6,11 +6,11 @@ This page is for anyone who wants to improve a screen that already exists in the
 
 Contributions are welcome. We do not assign volunteers by default. Comment on the issue you want to work on, say what you plan to change, and start once nobody has objected. If there is no issue yet, open one first.
 
-Good entry points right now:
+Good entry points right now (open and unassigned on 2026-12-07):
 
-- [#6230](https://github.com/boardsesh/boardsesh/issues/6230): queue, playlist and search model.
-- [#6229](https://github.com/boardsesh/boardsesh/issues/6229): the order of sections on the climb view.
-- [#6291](https://github.com/boardsesh/boardsesh/issues/6291): Boardz workouts.
+- [#7609](https://github.com/boardsesh/boardsesh/issues/7609): one empty-state pattern across Liked climbs, Storage, My gyms and other lists.
+- [#7637](https://github.com/boardsesh/boardsesh/issues/7637): bring the Android filters sheet to the iOS shape.
+- [#7639](https://github.com/boardsesh/boardsesh/issues/7639): group the rarely used account menu rows under one "Help and about" row.
 - Anything open under the [`epic:climbing-experience`](https://github.com/boardsesh/boardsesh/labels/epic%3Aclimbing-experience) label.
 
 Questions go in the issue, or on [Discord](https://discord.gg/YXA8GsXfQK).

@@ -10,7 +10,11 @@ replacement work. Existing provider registrations and the released browser
 fallback remain unchanged; native endpoint staging alone does not fence those
 web credential writers.
 
-This guide covers setting up OAuth authentication providers (Google, Apple, Facebook) and email verification for Boardsesh.
+This guide covers setting up OAuth authentication providers (Google, Apple) and email verification for Boardsesh.
+
+Facebook login is retired. `auth-options.ts` rejects any new Facebook sign-in or
+link, and `/api/auth/providers-config` reports only Google and Apple. Stored
+Facebook identities and sessions are kept, so there is nothing to configure.
 
 ## Table of Contents
 
@@ -20,7 +24,6 @@ This guide covers setting up OAuth authentication providers (Google, Apple, Face
 - [OAuth Provider Setup](#oauth-provider-setup)
   - [Google OAuth](#1-google-oauth)
   - [Apple Sign-In](#2-apple-sign-in)
-  - [Facebook OAuth](#3-facebook-oauth)
 - [Email Verification Setup](#email-verification-setup)
 - [Testing](#testing)
 - [Production Deployment](#production-deployment)
@@ -57,7 +60,7 @@ Boardsesh uses NextAuth.js v4 for authentication with the following components:
 │                     Auth Configuration                           │
 ├─────────────────────────────────────────────────────────────────┤
 │  packages/web/app/lib/auth/auth-options.ts                      │
-│  - Conditional OAuth providers (Google, Apple, Facebook)        │
+│  - Conditional OAuth providers (Google, Apple)                  │
 │  - Credentials provider (email/password)                        │
 │  - JWT session strategy                                         │
 │  - DrizzleAdapter for database persistence                      │
@@ -119,8 +122,6 @@ Add these to `packages/web/.env.development.local` (local) or your production en
 | `GOOGLE_CLIENT_SECRET`   | Google   | OAuth Client Secret                        |
 | `APPLE_ID`               | Apple    | Services ID (e.g., `com.boardsesh.signin`) |
 | `APPLE_SECRET`           | Apple    | JWT secret (regenerate every 6 months)     |
-| `FACEBOOK_CLIENT_ID`     | Facebook | App ID                                     |
-| `FACEBOOK_CLIENT_SECRET` | Facebook | App Secret                                 |
 
 ### Email (Required for email verification)
 
@@ -157,10 +158,6 @@ GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxx
 # Apple Sign-In
 APPLE_ID=com.boardsesh.signin
 APPLE_SECRET=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9...
-
-# Facebook OAuth
-FACEBOOK_CLIENT_ID=1234567890
-FACEBOOK_CLIENT_SECRET=abcdef1234567890
 
 # Email (Fastmail)
 SMTP_HOST=smtp.fastmail.com
@@ -298,31 +295,6 @@ vp dlx ngrok http 3000
 # Update NEXTAUTH_URL and Apple Services ID configuration
 ```
 
-### 3. Facebook OAuth
-
-**Difficulty**: Medium | **Time**: ~15 minutes
-
-1. Go to [Facebook Developers](https://developers.facebook.com/)
-2. Click **My Apps** > **Create App**
-3. Select **Consumer** as app type > Next
-4. Fill in app details and create
-
-5. In the app dashboard:
-   - Go to **Settings** > **Basic**
-   - Copy **App ID** and **App Secret**
-
-6. Add Facebook Login product:
-   - Click **Add Product** > Find **Facebook Login** > **Set Up**
-   - Go to **Facebook Login** > **Settings**
-   - Add Valid OAuth Redirect URIs:
-     - `http://localhost:3000/api/auth/callback/facebook`
-     - `https://your-domain.com/api/auth/callback/facebook`
-
-7. For production:
-   - Go to **Settings** > **Basic**
-   - Add Privacy Policy URL and Terms of Service URL
-   - Toggle app to **Live** mode
-
 ---
 
 ## Email Verification Setup
@@ -394,20 +366,13 @@ open http://localhost:3000/auth/login
 4. Click "Continue with Apple"
 5. Complete Apple sign-in
 
-**Facebook:**
-
-1. Ensure Facebook app is in Development mode (for testing)
-2. Add your Facebook account as a tester
-3. Click "Continue with Facebook"
-4. Complete Facebook sign-in
-
 ### 3. Verify Provider Discovery
 
 Check that only configured providers appear:
 
 ```bash
 curl http://localhost:3000/api/auth/providers-config
-# Returns: {"google":true,"apple":false,"facebook":false}
+# Returns: {"google":true,"apple":false}
 ```
 
 ---
@@ -421,19 +386,19 @@ curl http://localhost:3000/api/auth/providers-config
 - [ ] **OAuth Redirect URIs**: Updated for production domain
 - [ ] **SMTP Credentials**: Production email service configured
 - [ ] **Apple Secret**: Valid JWT (check expiration date)
-- [ ] **Facebook App**: In Live mode
 - [ ] **Database**: Migrations applied
 
-### Vercel Deployment
+### Railway Deployment
 
-1. Add environment variables in Vercel dashboard:
-   - Project Settings > Environment Variables
-   - Add all required variables
+Railway is the only web deployer (see
+[Production deploys](../operations/production-deploy.md)).
 
-2. The `NEXTAUTH_URL` can be omitted on Vercel (auto-detected)
+1. Set the variables on the Railway `web` service, then redeploy it.
+
+2. Set `NEXTAUTH_URL` explicitly. Railway does not auto-detect it.
 
 3. Ensure callback URLs are added to OAuth providers:
-   - `https://your-app.vercel.app/api/auth/callback/[provider]`
+   - `https://www.boardsesh.com/api/auth/callback/[provider]`
 
 ### Security Recommendations
 
@@ -508,7 +473,7 @@ curl http://localhost:3000/api/auth/providers-config
 
 **Example**: User registered with email/password, then tried Google sign-in with same email
 
-**Note**: This error should not normally occur. OAuth providers (Google, Apple, Facebook) verify emails, so accounts are automatically linked when the email matches an existing user. If you see this error, check that `allowDangerousEmailAccountLinking: true` is set on the OAuth provider in `auth-options.ts`.
+**Note**: This error should not normally occur. OAuth providers (Google, Apple) verify emails, so accounts are automatically linked when the email matches an existing user. If you see this error, check that `allowDangerousEmailAccountLinking: true` is set on the OAuth provider in `auth-options.ts`.
 
 ### Social Buttons Not Appearing
 
@@ -567,7 +532,7 @@ Instead, the entire OAuth flow runs in the external browser, and the result is t
 2. `buildNativeOAuthSignInUrl()` constructs a URL to `/auth/native-start?provider=google&callbackUrl=...`
 3. The Capacitor Browser plugin opens that URL in the external browser (Chrome Custom Tab / SFSafariViewController)
 4. The `/auth/native-start` page fetches a CSRF token and auto-submits a POST to `/api/auth/signin/{provider}` — this bypasses the custom login page redirect and goes straight to the OAuth provider. A direct GET to `/api/auth/signin/{provider}` would redirect to the custom `pages.signIn` page instead, requiring a second tap.
-5. The OAuth provider flow completes normally (redirect to Google/Apple/Facebook → callback → session created in external browser)
+5. The OAuth provider flow completes normally (redirect to Google/Apple → callback → session created in external browser)
 6. NextAuth redirects to `/api/auth/native/callback`, which reads the session, issues a **transfer token** (HMAC-SHA256 signed, 120s TTL), and redirects to `com.boardsesh.app://auth/callback?transferToken=...`
 7. The native app intercepts the deep link, closes the external browser, and calls `signIn('native-oauth', { transferToken })` inside the WebView
 8. The `native-oauth` credentials provider verifies the token signature/expiry/iat, looks up the user, and creates a session in the WebView

@@ -619,28 +619,9 @@ On the server side (SSR), only the build-time env var is used.
 
 ### Preview Deploy Infrastructure
 
-```
-                                Internet
-                                   │
-                       ┌───────────▼───────────┐
-                       │   Main Traefik Proxy   │
-                       │  (boardsesh.com infra) │
-                       └───────┬───────┬────────┘
-                               │       │
-        *.preview.boardsesh.com│       │*.ws.preview.boardsesh.com
-                               │       │
-                       ┌───────▼───────▼────────┐
-                       │  Branch-Deploy VM       │
-                       │  Traefik Proxy          │
-                       └───────┬───────┬────────┘
-                               │       │
-                    ┌──────────▼──┐ ┌──▼──────────┐
-                    │ PR #42 Web  │ │ PR #42 WS   │
-                    │ Container   │ │ Container    │
-                    └─────────────┘ └──────────────┘
-```
-
-The main Traefik instance routes `*.preview.boardsesh.com` and `*.ws.preview.boardsesh.com` traffic to a dedicated branch-deploy VM. A second Traefik instance on that VM routes to the per-PR containers using the numeric prefix as the routing key.
+Branch deploys are dormant until #5012 and #5132 restore them. The routing to
+the per-PR containers and the restoration plan live in
+[branch-deploys.md](../operations/branch-deploys.md).
 
 ### Local dev: WSS via Tailscale cert
 

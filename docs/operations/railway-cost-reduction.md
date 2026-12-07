@@ -319,28 +319,22 @@ proxy.
 
 ## Remaining rollout
 
-Ship each item independently so it can be reviewed and rolled back separately:
+Three items shipped on 2026-09-26 and are recorded under
+[October 2026](#october-2026): the crawler allow-list (#5820), the backend
+replica reduction to two, and the ClickHouse lean image. Two are not recorded as
+shipped (neither is declared in `infra/railway/config.ts`), and no issue tracks
+them. Ship each independently so it can be reviewed and rolled back separately:
 
 1. Protect the web origin with a secret header shared by Cloudflare and deployment
    smoke tests. GPTBot bypassed Cloudflare using the public Railway hostname in
    84/501 and 116/501 requests in two short samples.
-2. Block automated AI training/search and commercial scraping crawlers while
-   retaining traditional search engines and share previews. Validate actual
-   origin logs, not just synthetic user-agent probes.
-3. Set the web service's existing `BACKEND_INTERNAL_URL` to the backend's private
+2. Set the web service's existing `BACKEND_INTERNAL_URL` to the backend's private
    Railway address. Browser URLs stay public; Postgres and Redis already use
    private networking.
-4. Reduce backend replicas from five to three, observe for at least 24 hours,
-   then reduce to two only if health, latency and collaborative sessions remain
-   healthy. Retain existing per-replica limits and Redis coordination. Roll back
-   to the preceding replica count on a regression.
-5. Inspect ClickHouse caches, system logs and retention before proposing tuning.
-   Preserve OTA monitoring during the other changes.
 
-Record the actual backend reduction time before beginning its observation
-period. Do not count the PostGIS observation period as the backend's period.
-Compare seven-day usage after rollout; traffic removal, smaller caches and fewer
-replicas overlap, so their estimated savings must not simply be added together.
+Compare seven-day usage after each change; traffic removal, smaller caches and
+fewer replicas overlap, so their estimated savings must not simply be added
+together.
 
 ## October 2026
 

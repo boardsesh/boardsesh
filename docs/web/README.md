@@ -28,13 +28,10 @@ a production rollout or a physical-device result.
 | [Gym place search](gym-place-search.md) | `gym-place-search.md` |
 | [Climb OG share cards (`GET /og/climb`)](og-climb.md) | `og-climb.md` |
 | [Public page design: climb pages and their siblings](public-page-design.md) | `public-page-design.md` |
-| [Supported-board image gallery](../www-refresh/boards-readability.md) | `../www-refresh/boards-readability.md` |
+| [Supported-board image gallery](boards-readability.md) | `boards-readability.md` |
 | [Share metadata and Open Graph images](og-smartlinks-roadmap.md) | `og-smartlinks-roadmap.md` |
 | [Sitemaps](sitemap.md) | `sitemap.md` |
-| [Supported-board image gallery](../www-refresh/boards-readability.md) | `../www-refresh/boards-readability.md` |
 | [The web app's canonical origin (and why a missing one logs everyone out)](web-canonical-origin.md) | `web-canonical-origin.md` |
 | [Web architecture: the SSR front door](web-reposition.md) | `web-reposition.md` |
 | [Homepage HTML budget](www-refresh/homepage-budget.md) | `www-refresh/homepage-budget.md` |
-| [Supported-board image gallery](../www-refresh/boards-readability.md) | `../www-refresh/boards-readability.md` |
 | [First-visit consent notice: current review evidence](www-refresh/consent-7845/README.md) | `www-refresh/consent-7845/README.md` |
-| [Supported-board image gallery](../www-refresh/boards-readability.md) | `../www-refresh/boards-readability.md` |

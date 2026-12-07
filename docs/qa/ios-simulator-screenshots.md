@@ -1,4 +1,4 @@
-# Ios screenshots
+# iOS simulator screenshots
 
 Use isolated view stories for deterministic captures:
 
@@ -47,6 +47,11 @@ Dispatch `mobile-screenshot-cache-recovery.yml` from `main` with `source_sha` se
 After the recovery job succeeds, retry only the unsuccessful capture jobs in the original campaign. Keep its successful artifacts and frozen source. A cache created by a temporary branch cannot be restored by the original main run.
 
 ### Frozen d585 campaign recovery (November 2026)
+
+Status (2026-12-07): this campaign is finished. The `phase=finalize` upload run
+`44080309304` succeeded on 2026-11-17. There is no 2.7.1 release tag; the next
+iOS release after 2.7.0 was 2.8.0. The workflow, its scripts and their
+tests are still in the repo, so this section stays until a PR retires them.
 
 `final-ios-screenshot-recovery.yml` is limited to campaign `43938833365` at
 `d5855045ff8170e4e72f9f2edfd1a2d5d396390d`. Its original 220 reviewed PNGs are

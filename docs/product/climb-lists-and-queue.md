@@ -973,16 +973,16 @@ Post this page in Discord before filing F1 to F6, and ask @brownbeagle whether i
 ## Follow-ups
 
 Filed on 2026-10-23 under #6238: F1 #6664, F2 #6665, F3 #6666, F4 #6667, F5 #6668, F6 #6669.
-A race found while filing them is #6670: swiping before a playlist finishes loading can jump back to the tapped climb.
+A race found while filing them, #6670 (swiping before a playlist finishes loading could jump back to the tapped climb), was fixed in #6671. F3 is the one still open.
 
 | ID | What changes for the climber                                                                                             | Closes or rescopes             | Notes                                                                          |
 | -- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------ |
-| F1 | The player names the list it is walking and stops at its end with "Keep going with your queue (N)".                     | Closes #3841                   | Header wording with #6229. Removes the 250-climb track cap or pages past it. Today only a committed climb falls back into the queue at a list's end; previews (wrong board, crew) stop dead, so the end card needs its own way into the queue for them. |
+| F1 | The player names the list it is walking and stops at its end with "Keep going with your queue (N)".                     | Closes #3841                   | **Done** (#6671). The end card is in [Today](#today-surface-by-surface): previews go back to the queue's Now, and search results page past the first load. |
 | F2 | Every list opens a climb the same way. Record history and the board history sheet stop taking a crew's wall.            | Closes #5157                   | **Done** (#6665). Home taps follow F2 (#6289). The crew half only reaches climbers once `shared-session-browse` is turned on; that ramp is its own decision. The board history track stops at what the sheet had loaded; it does not page older history yet. |
 | F3 | Looking at a climb stops adding it to Up next, opening a climb that is already queued stops adding a second copy, and connecting after a long gap doesn't light an old climb. | #4979                          | Risk 4/5: changes what the server's queue holds. Option (b) above.            |
-| F4 | Playlists, For You and setter pages play from the list without wiping the queue. The iOS playlist header gets a play button. | Rescopes #3511              | **Done** (#6667). Adds the "Tapping a playlist loads it into my queue" switch, default off. Capping the replace at the 500-climb queue limit is #6673. |
-| F5 | Closing the player returns you to the list and scroll position you came from.                                            | Closes #5924                   |                                                                                |
-| F6 | The queue sheet labels Up next, History and Suggestions.                                                                 | —                              | Also fixes the stale swipe comment in `persistent-queue-bar.tsx:10`.          |
+| F4 | Playlists, For You and setter pages play from the list without wiping the queue. The iOS playlist header gets a play button. | Rescopes #3511              | **Done** (#6667). Adds the "Tapping a playlist loads it into my queue" switch, default off. Capping the replace at the 500-climb queue limit was #6673, fixed in #6695. |
+| F5 | Closing the player returns you to the list and scroll position you came from.                                            | Closes #5924                   | **Done** (#6671). See [8. Getting back](#8-getting-back).                      |
+| F6 | The queue sheet labels Up next, History and Suggestions.                                                                 | —                              | **Done** (#6671).                                                              |
 
 Workouts keep their "add to queue" behaviour until workout stages land (#5379, under #5399).
 Web is out of scope: the climbing UI left the web app in W-16 (#4435).

@@ -1,7 +1,8 @@
 # Bluetooth controller evidence
 
-Issue #7950 investigates MoonBoard's documented twelve-digit controller
-identifier. Its actual encoding remains unverified. The instrumentation also
+Issue #7950 asked for MoonBoard's documented twelve-digit controller
+identifier. #7955 shipped this evidence collection and closed it; the actual
+encoding remains unverified. The instrumentation also
 collects evidence for other supported climbing-board families.
 
 Evidence belongs on existing Bluetooth events, not a separate event series.
@@ -85,7 +86,8 @@ correlation fields, not names or board configuration IDs. Repeated payloads
 and Android-address matches provide hypotheses; they do not by themselves
 verify the identifier described by the manufacturer.
 
-The next step after rollout is to compare observed formats across repeated
-connections and platforms. Keep #7950 open until corroborating evidence
-supports a decoder, its source and its normalization rules. Synthetic fixtures
+The next step is to compare observed formats across repeated connections and
+platforms. No open issue tracks the decoder yet (status 2026-12-07). Open one
+before writing a decoder, and hold it until corroborating evidence supports
+the decoder, its source and its normalization rules. Synthetic fixtures
 verify data flow, not the actual MoonBoard V5 encoding.

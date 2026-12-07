@@ -1,17 +1,19 @@
 # PostGIS cross-version spatial rehearsal
 
-Evidence for Blocker 2 of the PostgreSQL 18 rollout. The 2026-09-01 run below
-records the original 21 checks against the PostgreSQL 18.6 producer candidate.
+Evidence for Blocker 2 of the PostgreSQL 18 rollout. Production has run PostgreSQL 18.6 with
+PostGIS 3.6.4 from a digest-pinned image since the 2026-09-20 cutover, so the PG16 source below is
+historical. The 2026-09-01 run below records the original 21 checks against the PostgreSQL 18.6
+producer candidate.
 The 2026-11-13 expansion records all 24 checks, including the later `ST_Y`
 call site. Re-run the current fixture with `vp run test:postgres18-spatial-rehearsal`;
 the mutable source tag can change its versions and must be recorded again.
 
 ## The question
 
-`docs/operations/postgres-18-migration.md` §1 blocks the catalog audit unless source and target PostGIS
-versions are equal. Production reports `3.7.0dev` because the Railway service tracks the mutable
-`postgis/postgis:16-master` tag; the PG18 producer image ships stable 3.6.4, and PGDG publishes no
-stable 3.7 for PostgreSQL 18. `pg_extension.extversion` cannot be downgraded in place — PostGIS ships
+`docs/operations/postgres-18-migration.md` §1 used to block the catalog audit unless source and target
+PostGIS versions were equal. The PG16 production service reported `3.7.0dev` because it tracked the
+mutable `postgis/postgis:16-master` tag; the PG18 producer image ships stable 3.6.4, and PGDG publishes
+no stable 3.7 for PostgreSQL 18. `pg_extension.extversion` cannot be downgraded in place — PostGIS ships
 no downgrade script — so "move one side to match the other" is not available in either direction.
 
 The gate asks whether the versions are equal. The decision actually needs the narrower question:
@@ -25,7 +27,7 @@ no secret involved at any point.
 
 |                |                                                                                                                                                                                                                                                                                                                 |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Source         | `postgis/postgis:16-master` — the tag the Railway production service tracks                                                                                                                                                                                                                                     |
+| Source         | `postgis/postgis:16-master` — the tag the PG16 Railway production service tracked                                                                                                                                                                                                                               |
 | Target         | built from `packages/db/docker/Dockerfile.postgres`, the PostgreSQL 18.6 producer candidate                                                                                                                                                                                                                   |
 | Copy mechanics | the dump/restore flags, the byte-identical `pg_restore --list` awk filter, and the exit-status-and-any-diagnostic rule from `scripts/postgres-logical-replication.sh setup`. The real setup also carries the `drizzle` schema, which holds migration bookkeeping and no spatial object; this dumps `public` only |
 | Clients        | PostgreSQL 18.6 `pg_dump`/`pg_restore`, run from inside the target image — newer client, older server                                                                                                                                                                                                           |
@@ -54,7 +56,7 @@ proximity checks cover that. GEOS also moves, 3.15.0dev → 3.11.1, but it is **
 not need to be: GEOS backs planar `geometry` operations, and this application uses none. Geography
 distance and `ST_DWithin` run through PostGIS's own geodesic code in liblwgeom.
 
-**The source build is not the build production runs.** The production audit recorded
+**The source build is not the build PG16 production ran.** The production audit recorded
 `3.6.0rc2-339-g6d7299047`; this rehearsal ran `3.6.0rc2-620-gb8c7b0142`, roughly 280 commits of
 PostGIS master later. That is the mutable-tag problem in miniature, and it is why
 the [migration runbook](postgres-18-migration.md) requires a digest-pinned source

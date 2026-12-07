@@ -20,9 +20,9 @@ photographs, the telemetry, and the flag rollout.
 
 The photo above is the example used in the [climber's spray wall guide](https://www.boardsesh.com/help/spray-walls).
 
-**Sharing lands separately.**
-[SW-14 (#5447)](https://github.com/boardsesh/boardsesh/issues/5447) is in flight
-on the other stack and owns the visibility switch: private / unlisted with a link
+**Sharing.**
+[SW-14 (#5447)](https://github.com/boardsesh/boardsesh/issues/5447) shipped on
+2026-10-06 and owns the visibility switch: private / unlisted with a link
 / public, the QR share sheet, the gym attachment, and — on the storage side —
 copying a published photo out of the `private` bucket into world-readable `media`
 under a random key when a wall goes public, deleting it again when it goes back.
@@ -377,7 +377,7 @@ than a tuned threshold.
 every climber.
 
 The climber-facing guide is `/help/spray-walls`
-(`packages/web/app/help/spray-walls/`). It includes a setup walkthrough and a
+(`packages/docs/content/docs/help/spray-walls.mdx`). It includes a setup walkthrough and a
 separate editor video with real screenshots for adding missed holds, returning
 later, and understanding how published edits affect existing climbs. The guide
 also explains full-width iPad Pencil gestures. Recording and render steps are
@@ -1055,7 +1055,7 @@ stored homography that silently becomes the identity renders every hold at the
 wrong place, which is far harder to notice than a failed request.
 
 The homography is a 4-point DLT in pure TS
-(`packages/backend/src/lib/spray-wall-homography.ts`), nine row-major floats, and
+(`packages/shared/spray-wall-geometry/src/homography.ts`), nine row-major floats, and
 the identity matrix when a version has no anchors. A degenerate quad — anchors
 collinear or coincident — also falls back to the identity: a worse map than a
 correct one, and a far better outcome than a matrix of NaN that would render every
@@ -4664,7 +4664,7 @@ sitemap. Search, filter and pagination variants are `noindex, follow` and
 canonicalize to the clean directory. The `/spraywalls` setup page keeps its
 photo instructions; the `/boards` gallery instead says “Bring your own spray wall”
 and offers separate find and setup links.
-The [supported-board gallery guide](../www-refresh/boards-readability.md)
+The [supported-board gallery guide](../web/boards-readability.md)
 documents its image layout and navigation.
 
 ### Opening a shared wall

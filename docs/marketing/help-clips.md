@@ -2,7 +2,7 @@
 
 Current capture setup: showcase and tutorial recorders use the dev integration bootstrap with an injected simulator Bluetooth transport and ordinary live application controls. Deterministic stills use `vp run mobile:ios-shots -- --story player--lit`; see [Mobile view stories](../mobile/mobile-stories.md). Generic layout observation preserves the `[showcase-anchor]` protocol.
 
-The manual gesture descriptions below remain useful. Their old `screenshotDrive` query commands are historical: use the actual Connect/Put on board/Drive controls when recording manually. Automated showcase recipes translate their legacy board-selection links at the recorder boundary.
+The manual gesture descriptions below remain useful. The app no longer reads the old `screenshotDrive` query parameter: use the actual Connect/Put on board/Drive controls when recording manually. Automated showcase recipes translate their legacy board-selection links at the recorder boundary.
 
 Short silent screen recordings for the `/help` topic pages, for the gestures a
 still cannot teach: a long press that raises a sheet, a swipe that reveals row
@@ -69,8 +69,7 @@ names stay unchanged even though 10-board-view precedes 09-board-sheet.
 The fake adapter represents an available board on a simulator with no Bluetooth;
 the footage verifies the app's controls, not physical BLE delivery.
 
-For `wall-swipe-to-drive`, open a tracked climb and leave `screenshotDrive`
-unset. Start with Put on board or Disconnect board and visible chevrons. Record
+For `wall-swipe-to-drive`, open a tracked climb with no drive active. Start with Put on board or Disconnect board and visible chevrons. Record
 swiping the **button** left until Let go to light every climb, releasing into
 You are driving the wall, swiping the **board** to another climb, and tapping
 **You are driving the wall** to stop. The final label is Disconnect board,
@@ -83,8 +82,6 @@ Auto-disconnect on was migrated to on, and the take then ends on Put on board),
 and Stop driving after at its default. On a linked board the take opens with the
 preview chrome (the arrow back chip, Preview · not on the wall), which clears
 when the swipe lights the climb.
-`screenshotDrive=1` is for a driving **still**; it starts driving before the
-gesture and would skip the lesson this clip teaches.
 
 For `preview-browsing`, stop any drive first (tap You are driving the wall; a
 timed one shows a clock), and leave Always drive the wall off in Settings →
@@ -98,8 +95,7 @@ new-climb card) can have no swipe track; do not use one for this take.
 For `put-on-board-timed-drive`, open a tracked preview with no drive active,
 then tap **Put on board**. Hold long enough to show its clock and shrinking
 frost, swipe the board once to refill the timed window, then tap the driving
-button to stop. Do not use `screenshotDrive=1`: it starts the drive before the
-take and skips the tap being taught.
+button to stop.
 
 ### Refresh provenance: 2 November 2026 (#7208)
 
