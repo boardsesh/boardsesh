@@ -361,7 +361,16 @@ export function buildBoardRenderByteCacheKey(params: BoardImageRenderParams): st
  * Pure — no I/O beyond the memoised shard read, and no renderer. Exported for
  * the tests that pin what an Aura request actually sends.
  */
-export function prepareRender(params: BoardImageRenderParams): {
+export function prepareRender(
+  params: BoardImageRenderParams,
+  /**
+   * `mirrored` draws the climb mirrored. It is an option rather than a param
+   * because `buildBoardRenderByteCacheKey` does not key on it: the public routes
+   * never mirror (the web app flips a render with CSS), and only partner renders,
+   * which keep their own cache, ask for it.
+   */
+  { mirrored = false }: { mirrored?: boolean } = {},
+): {
   boardDetails: RenderableBoardDetails;
   config: WasmRenderConfig;
 } {
@@ -404,6 +413,7 @@ export function prepareRender(params: BoardImageRenderParams): {
     isOgVariant: params.isOgVariant,
     ...(params.ogBox ? { ogBox: params.ogBox } : {}),
     boardStates,
+    mirrored,
     renderMode: params.renderMode,
     glowFalloff: params.glowFalloff,
     glyphs: params.glyphs,
@@ -457,7 +467,7 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
   // Reject before parsing board geometry or allocating a WASM config. This
   // check and the semaphore enqueue below are synchronous, so no other request
   // can interleave between them on the JS thread.
-  if (renderSemaphore.pending >= MAX_QUEUED_RENDERS) {
+  if (publicRenderQueueIsFull()) {
     throw new RenderQueueSaturatedError();
   }
   const prepared = prepareRender(params);
@@ -532,10 +542,76 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
  * @throws RenderQueueSaturatedError when the queue is already at its ceiling.
  */
 export function runOnRenderSemaphore<T>(fn: () => Promise<T>): Promise<T> {
-  if (renderSemaphore.pending >= MAX_QUEUED_RENDERS) {
+  if (publicRenderQueueIsFull()) {
     throw new RenderQueueSaturatedError();
   }
   return renderSemaphore.run(fn);
+}
+
+/**
+ * Whether the shared queue has no room for another public render.
+ *
+ * `pending` counts every waiter, the low-priority ones included. The one partner
+ * job that may wait in the shared queue is taken off, so partner load never
+ * moves the point where a public request gets its 503. The boot warm-up still
+ * counts, as it always has.
+ */
+function publicRenderQueueIsFull(): boolean {
+  return renderSemaphore.pending - (partnerJobWaitingForSharedSlot ? 1 : 0) >= MAX_QUEUED_RENDERS;
+}
+
+// --- the partner lane --------------------------------------------------------
+
+/**
+ * Partner image misses (`services/partner-render.ts`) run one at a time through
+ * their own queue, and only the job at its head enters the shared semaphore, on
+ * its low-priority side. So public renders always take a free slot first, at
+ * most one partner job ever holds a shared slot or waits for one, and the public
+ * 503 threshold is unchanged (`publicRenderQueueIsFull`).
+ */
+const partnerLane = createSemaphore(1);
+/** Partner jobs that may wait behind the one running. Past this the lane answers 503. */
+const MAX_QUEUED_PARTNER_RENDERS = positiveIntegerFromEnv('BOARD_RENDER_PARTNER_MAX_QUEUE', 8);
+/** What a partner gets told to wait after a 503 from its lane. */
+export const PARTNER_RENDER_RETRY_AFTER_SECONDS = 5;
+/** True while the partner job at the head of its lane is queued for a shared slot. */
+let partnerJobWaitingForSharedSlot = false;
+
+export class PartnerRenderQueueSaturatedError extends Error {
+  readonly retryAfterSeconds = PARTNER_RENDER_RETRY_AFTER_SECONDS;
+
+  constructor() {
+    super('Partner render queue is saturated');
+    this.name = 'PartnerRenderQueueSaturatedError';
+  }
+}
+
+/**
+ * Run one partner render under the partner lane and a low-priority shared slot.
+ *
+ * Not `async`, for the reason `runOnRenderSemaphore` gives: the saturation check
+ * and the enqueue happen in one synchronous step.
+ *
+ * @throws PartnerRenderQueueSaturatedError when the lane already has its queue full.
+ */
+export function runOnPartnerRenderLane<T>(fn: () => Promise<T>): Promise<T> {
+  if (partnerLane.pending >= MAX_QUEUED_PARTNER_RENDERS) {
+    throw new PartnerRenderQueueSaturatedError();
+  }
+  return partnerLane.run(() => {
+    // Set before the enqueue; the semaphore clears it in the same synchronous
+    // step that grants the slot (at once when one is free, otherwise inside the
+    // `release` that hands it over), so the flag is true exactly while the job
+    // sits in the shared queue.
+    partnerJobWaitingForSharedSlot = true;
+    return renderSemaphore
+      .runLowPriority(fn, () => {
+        partnerJobWaitingForSharedSlot = false;
+      })
+      .finally(() => {
+        partnerJobWaitingForSharedSlot = false;
+      });
+  });
 }
 
 /** What the family renderer needs to light a board on a card. */
@@ -547,6 +623,11 @@ export type OgFamilyArtSpec = {
   setIds: string;
   /** Lit holds; `''` is the unlit board. */
   frames: string;
+  /**
+   * Draw the climb mirrored. Only partner cards set it, already resolved through
+   * `resolveRenderMirrored`; left out, a spec digests exactly as it always has.
+   */
+  mirrored?: boolean;
 };
 
 /**
@@ -617,7 +698,11 @@ async function loadOgFamilyPlane(
   return { plane: composed, hit: false };
 }
 
-async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
+/**
+ * Draw one board for the share-card family's art slot: the WASM overlay, and the
+ * board-sized plane from `ogFamilyPlaneCache`. The caller holds a render slot.
+ */
+export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
   layers: OgFamilyArtLayers;
   bokeh: ReturnType<typeof getOgBokehInput>;
   wasmMs: number;
@@ -626,21 +711,24 @@ async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
 }> {
   const renderer = overlayRenderer;
   if (!renderer) throw new Error('Board renderer is not initialised');
-  const prepared = prepareRender({
-    boardName: art.boardName,
-    layoutId: art.layoutId,
-    sizeId: art.sizeId,
-    setIds: art.setIds,
-    frames: art.frames,
-    format: 'jpeg',
-    renderMode: 'aura',
-    fieldColor: BOARD_FIELD_COLORS.dark,
-    thumbnail: false,
-    includeBackground: true,
-    dimBackground: 0,
-    isOgVariant: true,
-    ogBox: ogFamilyBoardBox(),
-  });
+  const prepared = prepareRender(
+    {
+      boardName: art.boardName,
+      layoutId: art.layoutId,
+      sizeId: art.sizeId,
+      setIds: art.setIds,
+      frames: art.frames,
+      format: 'jpeg',
+      renderMode: 'aura',
+      fieldColor: BOARD_FIELD_COLORS.dark,
+      thumbnail: false,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: true,
+      ogBox: ogFamilyBoardBox(),
+    },
+    { mirrored: art.mirrored },
+  );
   const wasmT0 = performance.now();
   const overlay = await renderer.render(JSON.stringify(prepared.config));
   const wasmMs = performance.now() - wasmT0;
@@ -663,6 +751,110 @@ async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
     planeMs,
     planeHit: hit,
   };
+}
+
+/** What `renderBoardPlane` draws: an Aura render with its board photos, before any encode. */
+export type BoardPlaneParams = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  /** Comma-separated set ids. */
+  setIds: string;
+  /** Flat frames. */
+  frames: string;
+  /** The 200 px thumbnail treatment, or the board's native width. */
+  thumbnail: boolean;
+  /** The play field the veil washes toward. */
+  fieldColor: string;
+  colorScheme: BoardArtColorScheme;
+  mirrored: boolean;
+};
+
+/**
+ * Key for a folded board base in `boardBaseCache`. The same string
+ * `renderBoardImageBuffer` (pipeline.ts) builds, so a partner render and a
+ * `/render/board` render of the same board share one entry. Written out here
+ * rather than shared because pipeline.ts is hashed into `BOARD_RENDER_VERSION`;
+ * board-render-service.test.ts fails if the two keys ever drift apart.
+ */
+function boardBaseCacheKey(backgroundPaths: readonly string[], width: number, height: number): string {
+  return `${backgroundPaths.join('|')}:${width}x${height}:d0`;
+}
+
+async function loadBoardBase(
+  boardDetails: RenderableBoardDetails,
+  width: number,
+  height: number,
+  thumbnail: boolean,
+  colorScheme: BoardArtColorScheme,
+): Promise<Buffer | null> {
+  const key = boardBaseCacheKey(getBackgroundRelPaths(boardDetails, thumbnail, colorScheme), width, height);
+  const cached = boardBaseCache.get(key);
+  if (cached) return cached;
+  const alreadyComposing = boardBaseInFlight.get(key);
+  const composePromise =
+    alreadyComposing ??
+    composeBoardBaseBuffer({
+      boardDetails,
+      width,
+      height,
+      thumbnail,
+      dimBackground: 0,
+      resolveImagePath,
+      colorScheme,
+    }).finally(() => {
+      boardBaseInFlight.delete(key);
+    });
+  if (!alreadyComposing) boardBaseInFlight.set(key, composePromise);
+  const composed = await composePromise;
+  if (composed) boardBaseCache.set(key, composed);
+  return composed;
+}
+
+/**
+ * The climb as `/render/board` draws an Aura render with its board photos, as
+ * raw RGBA at the render's own size, stopped before the encode so the caller
+ * can add to it and encode once. The caller holds a render slot.
+ *
+ * Without a single board photo on disk this is the overlay alone, the same
+ * fallback the public render takes.
+ */
+export async function renderBoardPlane(params: BoardPlaneParams): Promise<{
+  rgba: Buffer;
+  width: number;
+  height: number;
+}> {
+  const renderer = overlayRenderer;
+  if (!renderer) throw new Error('Board renderer is not initialised');
+  const prepared = prepareRender(
+    {
+      boardName: params.boardName,
+      layoutId: params.layoutId,
+      sizeId: params.sizeId,
+      setIds: params.setIds,
+      frames: params.frames,
+      format: 'png',
+      renderMode: 'aura',
+      fieldColor: params.fieldColor,
+      colorScheme: params.colorScheme,
+      thumbnail: params.thumbnail,
+      includeBackground: true,
+      dimBackground: 0,
+      isOgVariant: false,
+    },
+    { mirrored: params.mirrored },
+  );
+  const overlay = await renderer.render(JSON.stringify(prepared.config));
+  const { width, height } = overlay;
+  const overlayBuffer = Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength);
+  const base = await loadBoardBase(prepared.boardDetails, width, height, params.thumbnail, params.colorScheme);
+  if (!base) return { rgba: overlayBuffer, width, height };
+  const rawPlane = { width, height, channels: 4 as const };
+  const rgba = await sharp(base, { raw: rawPlane })
+    .composite([{ input: overlayBuffer, raw: rawPlane, blend: 'over' }])
+    .raw()
+    .toBuffer();
+  return { rgba, width, height };
 }
 
 /**
@@ -959,6 +1151,10 @@ export function getBoardRenderRuntimeStats(): {
   inFlightRenders: number;
   concurrency: number;
   queueLimit: number;
+  partnerActive: number;
+  partnerPending: number;
+  partnerQueueLimit: number;
+  partnerWaitingForSharedSlot: boolean;
   initializing: boolean;
   initializationAttempts: number;
   warmupRuns: number;
@@ -976,6 +1172,10 @@ export function getBoardRenderRuntimeStats(): {
     inFlightRenders: inFlightRenders.size,
     concurrency: RENDER_CONCURRENCY,
     queueLimit: MAX_QUEUED_RENDERS,
+    partnerActive: partnerLane.active,
+    partnerPending: partnerLane.pending,
+    partnerQueueLimit: MAX_QUEUED_PARTNER_RENDERS,
+    partnerWaitingForSharedSlot: partnerJobWaitingForSharedSlot,
     initializing: initPromise !== null,
     initializationAttempts,
     warmupRuns,

@@ -13,7 +13,10 @@
 import { and, inArray, isNull, or } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { RenderBoardCandidate } from '@boardsesh/board-config';
-import { db } from '../../../db/client';
+import { db, type Database } from '../../../db/client';
+
+/** What `fetchOwnerBoards` reads through: the app pool, or a caller's transaction. */
+export type OwnerBoardsExecutor = Pick<Database, 'select'>;
 
 export type OwnerBoardsByUserId = Map<string, RenderBoardCandidate[]>;
 
@@ -33,13 +36,20 @@ export function parseBoardSetIds(csv: string | null | undefined): number[] {
  * same size both fit.
  *
  * Returns an empty map for an empty input, and omits users with no boards.
+ *
+ * `executor` defaults to the app pool. A caller that reads inside its own
+ * transaction passes it, so the boards come from the same connection and
+ * snapshot as the rest of its read.
  */
-export async function fetchOwnerBoards(userIds: readonly string[]): Promise<OwnerBoardsByUserId> {
+export async function fetchOwnerBoards(
+  userIds: readonly string[],
+  executor: OwnerBoardsExecutor = db,
+): Promise<OwnerBoardsByUserId> {
   const byUserId: OwnerBoardsByUserId = new Map();
   const uniqueUserIds = Array.from(new Set(userIds.filter((userId) => userId.length > 0)));
   if (uniqueUserIds.length === 0) return byUserId;
 
-  const follows = await db
+  const follows = await executor
     .select({ userId: dbSchema.boardFollows.userId, boardUuid: dbSchema.boardFollows.boardUuid })
     .from(dbSchema.boardFollows)
     .where(inArray(dbSchema.boardFollows.userId, uniqueUserIds));
@@ -49,7 +59,7 @@ export async function fetchOwnerBoards(userIds: readonly string[]): Promise<Owne
   const matchCondition =
     followedUuids.length > 0 ? or(ownedCondition, inArray(dbSchema.userBoards.uuid, followedUuids))! : ownedCondition;
 
-  const boards = await db
+  const boards = await executor
     .select({
       id: dbSchema.userBoards.id,
       uuid: dbSchema.userBoards.uuid,

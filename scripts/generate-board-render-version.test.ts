@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -246,6 +246,19 @@ describe('PARTNER_RENDER_VERSION', () => {
     writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, '.DS_Store'), 'finder metadata');
     writeFileSync(path.join(scratchRoot, PARTNER_BADGE_ROOT, 'full-dark-old.png'), 'a stray badge');
     expect(computePartnerRenderVersion(scratchRoot, 'abcdef123456')).toBe(before);
+  });
+
+  it('hashes every partner-only file that decides a partner image, and nothing public', () => {
+    expect([...PARTNER_RENDER_INPUTS].sort()).toEqual(
+      [
+        'packages/backend/src/services/partner-render.ts',
+        'packages/shared/board-render/src/dark-art.ts',
+        'packages/shared/board-render/src/partner-watermark.ts',
+      ].sort(),
+    );
+    for (const partnerInput of PARTNER_RENDER_INPUTS) {
+      expect(existsSync(path.join(REPO_ROOT, partnerInput)), partnerInput).toBe(true);
+    }
   });
 
   it('keeps the partner inputs out of BOARD_RENDER_VERSION', () => {

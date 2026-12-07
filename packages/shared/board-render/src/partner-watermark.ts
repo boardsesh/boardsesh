@@ -4,6 +4,15 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import sharp from 'sharp';
 import { z } from 'zod';
+import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './headers';
+import {
+  OG_FAMILY_WORDMARK_RIGHT,
+  OG_FAMILY_WORDMARK_TOP,
+  composeOgFamilyCard,
+  renderOgFamilyTextLayers,
+  type OgFamilyArtLayers,
+  type OgFamilyCardContent,
+} from './og-family';
 import { PARTNER_BADGE_DIRECTORY, partnerBadgeDirectory } from './partner-badge-directory';
 
 /**
@@ -56,7 +65,10 @@ import { PARTNER_BADGE_DIRECTORY, partnerBadgeDirectory } from './partner-badge-
  * public one.
  *
  * The card preset has no band. A share-family card already carries the
- * BOARDSESH wordmark that `og-family.ts` draws, and that wordmark is its credit.
+ * BOARDSESH wordmark and app icon that `og-family.ts` draws, and those are its
+ * credit. `encodeWatermarkedCard` draws the card's words itself, so no caller
+ * can hand it text layers without the wordmark, and it throws where the share
+ * cards would go out without their icon.
  */
 
 export { PARTNER_BADGE_DIRECTORY };
@@ -388,30 +400,54 @@ export async function planPartnerBand(width: number, theme: PartnerImageTheme): 
 declare const watermarkedBrand: unique symbol;
 
 /**
- * Encoded image bytes that carry the Boardsesh credit band. Only
- * `encodeWatermarked` constructs one, so a function that takes a
- * `WatermarkedImage` cannot be handed bare render bytes.
+ * Encoded image bytes that carry the Boardsesh credit: the band below a climb
+ * (`encodeWatermarked`) or a share card's own wordmark (`encodeWatermarkedCard`).
+ * Only those two construct one, so a function that takes a `WatermarkedImage`
+ * cannot be handed bare render bytes.
  *
  * The brand is nominal at compile time only: a spread copy still has this type.
  * `isWatermarkedImage` is the runtime check, and it accepts only the exact
- * objects `encodeWatermarked` returned.
+ * objects the two encoders returned.
  */
 export type WatermarkedImage = {
   readonly bytes: Buffer;
-  /** Delivered width: the climb's width. */
+  /** Delivered width: the climb's width, or the card's. */
   readonly width: number;
-  /** Delivered height: the climb plus the band. */
+  /** Delivered height: the climb plus the band, or the card's. */
   readonly height: number;
+  /** Rows the band adds below the climb. 0 for a card, whose credit sits inside it. */
   readonly bandHeight: number;
   readonly contentType: 'image/webp' | 'image/png' | 'image/jpeg';
   readonly [watermarkedBrand]: true;
 };
 
-/** Every result `encodeWatermarked` has issued and nothing else. Frozen, so none can be edited after the fact. */
+/** Every result the two encoders have issued and nothing else. Frozen, so none can be edited after the fact. */
 const issuedImages = new WeakSet<object>();
 
 export function isWatermarkedImage(value: unknown): value is WatermarkedImage {
   return typeof value === 'object' && value !== null && issuedImages.has(value);
+}
+
+/**
+ * The one place a `WatermarkedImage` is made. Both encoders end here, after
+ * their credit is drawn, so the brand cannot be put on bytes any other way.
+ */
+function brandWatermarkedImage(fields: {
+  bytes: Buffer;
+  width: number;
+  height: number;
+  bandHeight: number;
+  contentType: WatermarkedImage['contentType'];
+}): WatermarkedImage {
+  const watermarked = Object.freeze({
+    bytes: fields.bytes,
+    width: fields.width,
+    height: fields.height,
+    bandHeight: fields.bandHeight,
+    contentType: fields.contentType,
+  }) as WatermarkedImage;
+  issuedImages.add(watermarked);
+  return watermarked;
 }
 
 // --- encode ---------------------------------------------------------------
@@ -518,13 +554,123 @@ export async function encodeWatermarked(
     .removeAlpha();
 
   const bytes = await encodeAs(image, format).toBuffer();
-  const watermarked = Object.freeze({
+  return brandWatermarkedImage({
     bytes,
     width,
     height: height + plan.bandHeight,
     bandHeight: plan.bandHeight,
     contentType: CONTENT_TYPES[format],
-  }) as WatermarkedImage;
-  issuedImages.add(watermarked);
-  return watermarked;
+  });
+}
+
+// --- the card ---------------------------------------------------------------
+
+/**
+ * The theme a partner card is drawn in, whatever theme was asked for. The share
+ * card family has one dark ground (`OG_FAMILY_GROUND`, the same `#181225` as the
+ * dark field), so a light card would be a second design, not a recolour.
+ */
+export const PARTNER_CARD_THEME: PartnerImageTheme = 'dark';
+
+const OPAQUE_ALPHA = 255;
+/** A wordmark raster with no pixel at least this opaque drew no letters. */
+const WORDMARK_MIN_INK_ALPHA = 128;
+
+export type EncodeWatermarkedCardOptions = {
+  /**
+   * The frosted backdrop as raw RGBA at `OG_IMAGE_WIDTH` x `OG_IMAGE_HEIGHT`
+   * (`renderFrostedBokehBuffer`). It must be opaque: every other layer goes
+   * over it, so an opaque backdrop is what makes the card opaque.
+   */
+  background: Buffer;
+  /** The climb's board in the `full` art slot. A partner card always shows its climb. */
+  art: OgFamilyArtLayers;
+  /** What the card says, on the `full` slot. The server writes it; a partner supplies no text. */
+  content: OgFamilyCardContent;
+  format: PartnerImageFormat;
+};
+
+/**
+ * Draw a share-family card for a partner app: the card exactly as
+ * `composeOgFamilyCard` draws it, with its own BOARDSESH wordmark and app icon
+ * as the credit.
+ *
+ * The text layers are drawn here, from `content`, by `renderOgFamilyTextLayers`,
+ * which always lays the wordmark down last. A caller therefore cannot pass layers
+ * that leave it out or cover it. Before encoding this also checks that the last
+ * layer is the wordmark in its fixed place with ink in it, so a later change to
+ * the family layout that dropped it fails here rather than serving an
+ * uncredited card.
+ *
+ * Throws when the app icon cannot be read. The share cards draw the wordmark
+ * alone in that case and skip their cache; a partner image is never served
+ * without its whole credit. The card's icon is `og-family.ts`'s own
+ * `og-app-icon.png`, not a badge, so the badge manifest does not cover it: its
+ * bytes are hashed into `BOARD_RENDER_VERSION` instead.
+ *
+ * The card has one look whatever theme was asked for: `PARTNER_CARD_THEME`.
+ */
+export async function encodeWatermarkedCard({
+  background,
+  art,
+  content,
+  format,
+}: EncodeWatermarkedCardOptions): Promise<WatermarkedImage> {
+  if (!PARTNER_IMAGE_FORMATS.includes(format)) {
+    throw new RangeError(`Unknown partner image format ${JSON.stringify(format)}`);
+  }
+  if (content.slot !== 'full') {
+    throw new RangeError(`A partner card draws its climb in the full art slot, not ${JSON.stringify(content.slot)}`);
+  }
+  const expectedLength = OG_IMAGE_WIDTH * OG_IMAGE_HEIGHT * 4;
+  if (background.length !== expectedLength) {
+    throw new RangeError(
+      `The card backdrop is ${background.length} bytes; a ${OG_IMAGE_WIDTH}x${OG_IMAGE_HEIGHT} RGBA plane is ${expectedLength}.`,
+    );
+  }
+  for (let alphaIndex = 3; alphaIndex < background.length; alphaIndex += 4) {
+    if (background[alphaIndex] !== OPAQUE_ALPHA) throw new RangeError('The card backdrop must be opaque.');
+  }
+
+  const { layers, brand, iconError } = await renderOgFamilyTextLayers(content);
+  if (iconError !== null) {
+    throw new Error(`The card's app icon could not be drawn, so its credit is incomplete: ${iconError}`);
+  }
+  await assertWordmarkOnTop(layers, brand);
+
+  const encoded = await composeOgFamilyCard({ background, slot: 'full', art, textLayers: layers, format });
+  return brandWatermarkedImage({
+    bytes: encoded.buffer,
+    width: OG_IMAGE_WIDTH,
+    height: OG_IMAGE_HEIGHT,
+    bandHeight: 0,
+    contentType: CONTENT_TYPES[format],
+  });
+}
+
+/** The last text layer is the wordmark: right-aligned at its fixed spot, inside the card, and inked. */
+async function assertWordmarkOnTop(
+  layers: readonly { input: Buffer; left: number; top: number }[],
+  brand: { left: number; top: number; width: number; height: number },
+): Promise<void> {
+  const wordmark = layers.at(-1);
+  if (!wordmark || wordmark.top !== OG_FAMILY_WORDMARK_TOP) {
+    throw new Error('The card has no wordmark on top of its text layers.');
+  }
+  const { info: wordmarkSize, data: wordmarkPixels } = await sharp(wordmark.input)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let inked = false;
+  for (let alphaIndex = 3; alphaIndex < wordmarkPixels.length && !inked; alphaIndex += 4) {
+    inked = wordmarkPixels[alphaIndex] >= WORDMARK_MIN_INK_ALPHA;
+  }
+  const inside =
+    brand.left >= 0 &&
+    brand.top >= 0 &&
+    brand.left + brand.width <= OG_IMAGE_WIDTH &&
+    brand.top + brand.height <= OG_IMAGE_HEIGHT;
+  if (wordmark.left + wordmarkSize.width !== OG_FAMILY_WORDMARK_RIGHT || !inked || !inside) {
+    throw new Error('The card wordmark is not drawn whole in its place.');
+  }
 }

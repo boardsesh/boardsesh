@@ -5,6 +5,7 @@ import {
   type LogbookChangesResponse,
 } from '@boardsesh/public-api';
 import {
+  LOGBOOK_TICK_ID,
   readLogbookFeedPage,
   readLogbookTick,
   type LogbookFeedEntry,
@@ -53,8 +54,6 @@ const SNAPSHOTS_CREATED_PER_CONNECTION = 2;
  * an app refused for capacity has nothing to gain by asking sooner.
  */
 const CAPACITY_RETRY_AFTER_SECONDS = 900;
-/** Tick ids are uuids. Anything else names no tick. */
-const TICK_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 const STATEMENT_TIMEOUT_CODE = '57014';
 const LOCK_TIMEOUT_CODE = '55P03';
@@ -146,7 +145,7 @@ export async function serveLogbookTick(context: LogbookRouteContext, tickId: str
   const notFound = errorOutcome(404, 'not_found', 'No such tick for this climber.', requestId, {
     refusal: 'not_found',
   });
-  if (tickId === undefined || !TICK_ID.test(tickId)) return notFound;
+  if (tickId === undefined || !LOGBOOK_TICK_ID.test(tickId)) return notFound;
 
   const collected = metadataCollector(logbook, principal);
   try {

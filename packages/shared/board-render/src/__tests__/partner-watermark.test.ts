@@ -7,18 +7,31 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BOARD_FIELD_COLORS } from '@boardsesh/board-look';
 import { getBoardDetailsForBoard } from '../board-details';
 import { setPartnerBadgeDirectoryForTests } from '../partner-badge-directory';
+import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from '../headers';
+import { buildOgClimbCardContent } from '../og-card';
+import {
+  OG_FAMILY_GROUND,
+  OG_FAMILY_ICON_PATH,
+  OG_FAMILY_WORDMARK_RIGHT,
+  OG_FAMILY_WORDMARK_TOP,
+  placeOgFamilyBoard,
+  resetOgFamilyIcon,
+  type OgFamilyArtLayers,
+} from '../og-family';
 import {
   PARTNER_BADGE_DIRECTORY,
   PARTNER_BADGE_MANIFEST_FILE,
   PARTNER_BADGE_RECIPES,
   PARTNER_BADGE_SPEC,
   PARTNER_BADGE_TIERS,
+  PARTNER_CARD_THEME,
   PARTNER_FULL_TIER_MIN_WIDTH,
   PARTNER_IMAGE_FIELD_COLORS,
   PARTNER_IMAGE_FORMATS,
   PARTNER_IMAGE_THEMES,
   PARTNER_WORDMARK_COLORS,
   encodeWatermarked,
+  encodeWatermarkedCard,
   isWatermarkedImage,
   partnerBadgeFileName,
   partnerBadgeManifestSchema,
@@ -381,5 +394,109 @@ describe('the committed badge manifest', () => {
       family: 'Noto Sans Bold',
       sha256: '1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913',
     });
+  });
+});
+
+describe('encodeWatermarkedCard', () => {
+  const [groundRed, groundGreen, groundBlue] = [1, 3, 5].map((offset) =>
+    Number.parseInt(OG_FAMILY_GROUND.slice(offset, offset + 2), 16),
+  );
+
+  /** A flat, opaque backdrop in the card's ground colour, so anything else on it was drawn. */
+  function flatBackdrop(alpha = 255): Buffer {
+    const pixels = Buffer.alloc(OG_IMAGE_WIDTH * OG_IMAGE_HEIGHT * 4);
+    for (let index = 0; index < pixels.length; index += 4) {
+      pixels[index] = groundRed;
+      pixels[index + 1] = groundGreen;
+      pixels[index + 2] = groundBlue;
+      pixels[index + 3] = alpha;
+    }
+    return pixels;
+  }
+
+  function boardArt(): OgFamilyArtLayers {
+    const width = 300;
+    const height = 400;
+    return {
+      plane: null,
+      overlay: syntheticRender(width, height),
+      width,
+      height,
+      placement: placeOgFamilyBoard(width, height),
+      frame: true,
+    };
+  }
+
+  const content = buildOgClimbCardContent({
+    name: 'Floats Your Boat',
+    grade: '6a/V3',
+    angle: 40,
+    boardLine: 'Kilter · 12 x 12',
+    fontFamily: 'Noto Sans',
+  });
+  if (!content) throw new Error('fixture card has nothing to say');
+
+  /** Pixels in the strip left of the wordmark's right edge that are not the backdrop. */
+  async function inkInWordmarkStrip(bytes: Buffer): Promise<number> {
+    const strip = { left: OG_FAMILY_WORDMARK_RIGHT - 240, top: OG_FAMILY_WORDMARK_TOP, width: 240, height: 30 };
+    const pixels = await sharp(bytes).extract(strip).removeAlpha().raw().toBuffer();
+    let inked = 0;
+    for (let index = 0; index < pixels.length; index += 3) {
+      const distance =
+        Math.abs(pixels[index] - groundRed) +
+        Math.abs(pixels[index + 1] - groundGreen) +
+        Math.abs(pixels[index + 2] - groundBlue);
+      if (distance > 120) inked++;
+    }
+    return inked;
+  }
+
+  it.each(PARTNER_IMAGE_FORMATS)('draws the card at 1200x630 with its wordmark as the credit (%s)', async (format) => {
+    const image = await encodeWatermarkedCard({ background: flatBackdrop(), art: boardArt(), content, format });
+
+    expect(isWatermarkedImage(image)).toBe(true);
+    expect(Object.isFrozen(image)).toBe(true);
+    expect([image.width, image.height, image.bandHeight]).toEqual([OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT, 0]);
+    expect(image.contentType).toBe(`image/${format}`);
+    const metadata = await sharp(image.bytes).metadata();
+    expect([metadata.width, metadata.height]).toEqual([OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT]);
+    // White letters on the dark ground where the wordmark sits.
+    expect(await inkInWordmarkStrip(image.bytes)).toBeGreaterThan(200);
+  });
+
+  it('draws every card in the dark theme, on the dark field colour', () => {
+    expect(PARTNER_CARD_THEME).toBe('dark');
+    expect(PARTNER_IMAGE_FIELD_COLORS[PARTNER_CARD_THEME].toUpperCase()).toBe(OG_FAMILY_GROUND.toUpperCase());
+  });
+
+  it('refuses a card with no art slot, a translucent backdrop, or a backdrop of the wrong size', async () => {
+    await expect(
+      encodeWatermarkedCard({
+        background: flatBackdrop(),
+        art: boardArt(),
+        content: { ...content, slot: 'none' },
+        format: 'png',
+      }),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      encodeWatermarkedCard({ background: flatBackdrop(254), art: boardArt(), content, format: 'png' }),
+    ).rejects.toThrow(/opaque/);
+    await expect(
+      encodeWatermarkedCard({ background: Buffer.alloc(16), art: boardArt(), content, format: 'png' }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('throws rather than send a card whose app icon could not be drawn', async () => {
+    resetOgFamilyIcon(`${OG_FAMILY_ICON_PATH}.missing`);
+    try {
+      await expect(
+        encodeWatermarkedCard({ background: flatBackdrop(), art: boardArt(), content, format: 'webp' }),
+      ).rejects.toThrow(/credit is incomplete/);
+    } finally {
+      resetOgFamilyIcon();
+    }
+    // The icon back, the same card goes out.
+    const image = await encodeWatermarkedCard({ background: flatBackdrop(), art: boardArt(), content, format: 'webp' });
+    expect(isWatermarkedImage(image)).toBe(true);
   });
 });

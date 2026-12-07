@@ -68,6 +68,12 @@ export type LogbookFeedPage =
     }
   | { status: 'expired'; reason: LogbookFeedExpiredReason };
 
+/**
+ * Tick ids are uuids. Anything else names no tick, and is answered as one that
+ * does not exist without a read (`GET /v1/logbook/ticks/{id}`, the image route).
+ */
+export const LOGBOOK_TICK_ID = /^[A-Za-z0-9-]{1,64}$/;
+
 export const LOGBOOK_FEED_MIN_PAGE_SIZE = 1;
 export const LOGBOOK_FEED_MAX_PAGE_SIZE = 200;
 
