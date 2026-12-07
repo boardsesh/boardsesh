@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T03:52:08.681Z",
+  "generatedAt": "2026-12-07T05:39:58.842Z",
   "entries": [
     {
       "prNumber": 8386,
@@ -11083,6 +11083,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-07T04:50:27Z",
+      "sha": "ced55bd7a560ade0b049d6fec112203ab6d1f87f",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "f243dd4134b6aeecc69ecc155596fe4a24d12c0e"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-06T20:04:03Z",

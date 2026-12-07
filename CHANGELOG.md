@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-07
 
+### App update
+
+A new version shipped to the App Store.
+
 ### Improved
 
 - Strava pilot: share your sends and save a session card that shows your board, its name and gym, and your top send of the day. Pick square or Story size. ([#8386](https://github.com/boardsesh/boardsesh/pull/8386))
