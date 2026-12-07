@@ -6,6 +6,7 @@ import {
   isValidFramesString,
   normalizeOgCardText,
 } from '@boardsesh/board-render';
+import { BOARDS_WITH_DARK_ART } from '@boardsesh/board-render/dark-art';
 import { renderFrostedBokehBuffer } from '@boardsesh/board-render/frosted-bokeh';
 import { describeBoardConfig } from '@boardsesh/board-render/og-board-line';
 import { buildOgClimbCardContent } from '@boardsesh/board-render/og-card';
@@ -117,13 +118,6 @@ const MIB = 1024 * 1024;
 const PARTNER_IMAGE_CACHE_MAX_BYTES = 16 * MIB;
 /** A thumbnail is ~10 kB, so the byte bound is what binds; this only caps the key overhead. */
 const PARTNER_IMAGE_CACHE_MAX_ENTRIES = 4_000;
-
-/**
- * Boards whose art ships dark siblings (www's `BOARDS_WITH_DARK_ART`). Every
- * other board keeps its light art on the dark field, which draws the same pixels
- * and shares the public render's cached board base.
- */
-const BOARDS_WITH_DARK_ART: ReadonlySet<string> = new Set(['moonboard', 'woods']);
 
 /**
  * The theme an image is actually drawn in. Every preset honours the asked theme

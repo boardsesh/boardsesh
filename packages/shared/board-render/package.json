@@ -40,6 +40,11 @@
       "import": "./src/render-version-projection.ts",
       "default": "./src/render-version-projection.ts"
     },
+    "./dark-art": {
+      "types": "./src/dark-art.ts",
+      "import": "./src/dark-art.ts",
+      "default": "./src/dark-art.ts"
+    },
     "./og-family": {
       "types": "./src/og-family.ts",
       "import": "./src/og-family.ts",

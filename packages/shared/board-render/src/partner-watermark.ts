@@ -657,17 +657,20 @@ async function assertWordmarkOnTop(
   if (!wordmark || wordmark.top !== OG_FAMILY_WORDMARK_TOP) {
     throw new Error('The card has no wordmark on top of its text layers.');
   }
-  const { info, data } = await sharp(wordmark.input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { info: wordmarkSize, data: wordmarkPixels } = await sharp(wordmark.input)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   let inked = false;
-  for (let alphaIndex = 3; alphaIndex < data.length && !inked; alphaIndex += 4) {
-    inked = data[alphaIndex] >= WORDMARK_MIN_INK_ALPHA;
+  for (let alphaIndex = 3; alphaIndex < wordmarkPixels.length && !inked; alphaIndex += 4) {
+    inked = wordmarkPixels[alphaIndex] >= WORDMARK_MIN_INK_ALPHA;
   }
   const inside =
     brand.left >= 0 &&
     brand.top >= 0 &&
     brand.left + brand.width <= OG_IMAGE_WIDTH &&
     brand.top + brand.height <= OG_IMAGE_HEIGHT;
-  if (wordmark.left + info.width !== OG_FAMILY_WORDMARK_RIGHT || !inked || !inside) {
+  if (wordmark.left + wordmarkSize.width !== OG_FAMILY_WORDMARK_RIGHT || !inked || !inside) {
     throw new Error('The card wordmark is not drawn whole in its place.');
   }
 }

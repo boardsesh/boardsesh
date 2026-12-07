@@ -142,11 +142,25 @@ export const BOARD_ART_GEOMETRY_ROOT = 'packages/shared/board-art-geometry/src/g
 export const BOARD_ART_GEOMETRY_UNRENDERED = ['shards.web.ts'];
 
 /**
- * Inputs to `PARTNER_RENDER_VERSION` alone: the partner credit band's code. Never
- * add these to `OPAQUE_RENDER_INPUTS`, which would turn over every public board
- * image URL for a badge edit.
+ * Inputs to `PARTNER_RENDER_VERSION` alone: the code that decides a partner
+ * image's bytes and no public image's. Never add these to `OPAQUE_RENDER_INPUTS`,
+ * which would turn over every public board image URL for a partner edit.
+ *
+ * - `partner-watermark.ts`: the credit band and the card's credit check.
+ * - `partner-render.ts`: the presets (thumbnail vs native width), the theme's
+ *   field colour and art pick, the card's font, words and theme.
+ * - `dark-art.ts`: which boards draw their dark art in the dark theme. A public
+ *   render carries its colour scheme in its URL, so this set moves no public
+ *   bytes; a partner URL names only the theme, so it moves partner bytes.
+ *
+ * `board-render.ts` (backend) is left out like it is from the public version:
+ * what it draws is projected through `buildRenderConfig` and the opaque inputs.
  */
-export const PARTNER_RENDER_INPUTS: readonly string[] = ['packages/shared/board-render/src/partner-watermark.ts'];
+export const PARTNER_RENDER_INPUTS: readonly string[] = [
+  'packages/shared/board-render/src/partner-watermark.ts',
+  'packages/backend/src/services/partner-render.ts',
+  'packages/shared/board-render/src/dark-art.ts',
+];
 
 /** The committed credit-band badges and their manifest. */
 export const PARTNER_BADGE_ROOT = 'packages/shared/board-render/assets/partner-badge';

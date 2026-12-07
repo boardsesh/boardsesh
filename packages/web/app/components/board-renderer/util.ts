@@ -3,6 +3,7 @@ import { BOARD_FIELD_COLORS } from '@boardsesh/board-look';
 import type { RenderMode } from '@boardsesh/board-render/render-config';
 // Leaf subpath: the dark-art naming rule the server renderer and the mobile app share.
 import { toDarkArtPath } from '@boardsesh/board-render/background';
+import { BOARDS_WITH_DARK_ART } from '@boardsesh/board-render/dark-art';
 // Leaf subpath for the same reason as the version constant below: `validation`
 // carries zod and nothing else, while the barrel would drag the sharp pipeline
 // into the client bundle.
@@ -92,20 +93,14 @@ function shouldUseCompatibilityPath(): boolean {
 }
 
 /**
- * Boards whose art has dark-mode siblings committed under public/images. www is dark-only,
- * so these boards always ask for their dark art.
- *
- * - MoonBoard is drawn for a white wall: its A-K / 1-18 labels and its black set B hold
- *   sheets measure ~1.1:1 against the dark field and vanish. scripts/generate-dark-board-art.ts
- *   lifts only those layers (issue #3885); the mobile app has drawn them since.
- * - Woods is hold sprites on an opaque white ground, which renders as a lit rectangle, so
- *   scripts/generate-woods-dark-art.ts keys that ground out (issue #4753).
+ * Boards whose art has dark-mode siblings (`@boardsesh/board-render/dark-art`, shared with
+ * the partner image service). www is dark-only, so these boards always ask for their dark art.
  *
  * This gate keeps every other board on the render URL it has always had: adding
  * `color_scheme=dark` there would re-render identical bytes under a new cache key.
  * util.test.ts fails if a board's image directory gains a `.dark.webp` this list lacks.
  */
-export const BOARDS_WITH_DARK_ART: ReadonlySet<string> = new Set(['moonboard', 'woods']);
+export { BOARDS_WITH_DARK_ART };
 
 /**
  * The subset of `BOARDS_WITH_DARK_ART` where EVERY light layer has a dark sibling, so the
