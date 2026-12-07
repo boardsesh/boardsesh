@@ -1,9 +1,5 @@
 {
   "title": "Board builders",
   "defaultOpen": false,
-  "pages": [
-    "../build-plans",
-    "../wall-devices",
-    "../wall-device-holds"
-  ]
+  "pages": ["../build-plans", "../wall-devices", "../wall-device-holds"]
 }
