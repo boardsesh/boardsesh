@@ -28,7 +28,7 @@ import {
   runOnPartnerRenderLane,
   waitForBoardRenderWarmup,
 } from '../services/board-render';
-import { resetPartnerRenderCaches } from '../services/partner-render';
+import { getPartnerRenderStats, resetPartnerRenderCaches } from '../services/partner-render';
 import {
   createPartnerTestEnvironment,
   TEST_CONFIGURATION,
@@ -56,6 +56,8 @@ const MINUTE_MS = 60_000;
 const TERMS = '2026-11-17';
 const IMAGES_PATH = '/v1/logbook/images';
 const KILTER_FRAMES = 'p1113r15p1131r15p1144r15p1165r15p1178r15p1198r12p1200r12p1234r13';
+/** Grasshopper 2020, Engage set: a start, a hand and a finish. */
+const GRASSHOPPER_FRAMES = 'p11r1p14r2p16r3';
 const MINTED_AT = new Date('2026-12-07T12:00:00.000Z');
 
 let clock = MINTED_AT;
@@ -67,6 +69,19 @@ function limiterKey(identity: string, operation: string): string {
 
 async function seedLimiter(identity: string, operation: string, count: number): Promise<void> {
   await redisClientManager.getClients().publisher.set(limiterKey(identity, operation), String(count), 'EX', 120);
+}
+
+/** What this minute's window has counted for `identity`, so a test proves a request was (or was not) charged. */
+async function countedInWindow(identity: string, operation: string): Promise<number> {
+  return Number((await redisClientManager.getClients().publisher.get(limiterKey(identity, operation))) ?? 0);
+}
+
+async function waitUntil(condition: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting until ${what}`);
+    await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+  }
 }
 
 /** Limits use fixed one-minute windows, so a counting test must not straddle a rollover. */
@@ -205,17 +220,21 @@ describe('the climb image routes', () => {
   let holdHost: ApiHost;
   let app: { client: TestClient; token: string };
   let otherClimberTick: string;
-  const climbs = { kilter: randomUUID(), draft: randomUUID(), laterDraft: randomUUID() };
+  const climbs = { kilter: randomUUID(), draft: randomUUID(), laterDraft: randomUUID(), grasshopper: randomUUID() };
   const ticks = { kilter: '', draft: '', laterDraft: '' };
 
-  async function insertTick(userId: string, climbUuid: string): Promise<string> {
+  async function insertTick(
+    userId: string,
+    climbUuid: string,
+    { boardType = 'kilter', angle = 40 }: { boardType?: string; angle?: number } = {},
+  ): Promise<string> {
     const uuid = randomUUID();
     await db.insert(schema.boardseshTicks).values({
       uuid,
       userId,
-      boardType: 'kilter',
+      boardType,
       climbUuid,
-      angle: 40,
+      angle,
       status: 'send',
       climbedAt: '2026-11-01 10:00:00',
     });
@@ -280,6 +299,16 @@ describe('the climb image routes', () => {
       { uuid: climbs.kilter, ...kilter, name: 'Floats Your Boat' },
       { uuid: climbs.draft, ...kilter, name: 'Not yet', isDraft: true },
       { uuid: climbs.laterDraft, ...kilter, name: 'Withdrawn later' },
+      {
+        uuid: climbs.grasshopper,
+        boardType: 'grasshopper',
+        layoutId: 1,
+        frames: GRASSHOPPER_FRAMES,
+        compatibleSizeIds: [1],
+        requiredSetIds: [1],
+        isListed: true,
+        name: 'Slab Day',
+      },
     ]);
     await db
       .insert(schema.boardClimbStats)
@@ -377,6 +406,31 @@ describe('the climb image routes', () => {
 
       expect([card.width, card.height, card.theme]).toEqual([1200, 630, 'dark']);
       expect((await mint(ticks.kilter, { preset: 'card', theme: 'dark' })).url).toBe(card.url);
+    });
+
+    it('mints and draws a card at any angle a tick holds, down to the -5 degree Grasshopper slab', async () => {
+      const slabTick = await insertTick(app.client.owner.userId, climbs.grasshopper, {
+        boardType: 'grasshopper',
+        angle: -5,
+      });
+      const card = await mint(slabTick, { preset: 'card', format: 'png' });
+
+      expect([card.width, card.height]).toEqual([1200, 630]);
+      const response = await imagesHost.send('GET', bytesPath(card));
+      expect(response.status, response.body.toString('utf8')).toBe(200);
+    });
+
+    it('answers a tick its URL cannot carry not_renderable, and still mints the others', async () => {
+      // A legacy row outside every board's angle range: the token refuses it.
+      const outOfRange = await insertTick(app.client.owner.userId, climbs.kilter, { angle: 120 });
+      const images = imagesOf(
+        await imagesHost.send('GET', imagesPath({ tickIds: `${outOfRange},${ticks.kilter}`, preset: 'card' }), {
+          token: app.token,
+        }),
+      );
+
+      expect(images[0]).toEqual({ tickId: outOfRange, url: null, unavailable: 'not_renderable' });
+      expect(imageOf(images[1]).tickId).toBe(ticks.kilter);
     });
 
     it.each([
@@ -537,6 +591,10 @@ describe('the climb image routes', () => {
       resetPartnerRenderCaches();
       const drawn = await mint(ownTick, { preset: 'board', theme: 'dark' }, limited.token);
       expect((await imagesHost.send('GET', bytesPath(drawn))).status).toBe(200);
+      expect(await countedInWindow(limited.client.clientId, 'image-render-app')).toBe(1);
+      // Drawn already: served from the cache, not counted.
+      expect((await imagesHost.send('GET', bytesPath(drawn))).status).toBe(200);
+      expect(await countedInWindow(limited.client.clientId, 'image-render-app')).toBe(1);
       const notDrawn = await mint(ownTick, { preset: 'board', theme: 'dark', format: 'png' }, limited.token);
 
       await seedLimiter(limited.client.clientId, 'image-render-app', CLIMB_IMAGE_RENDERS_PER_APP);
@@ -550,11 +608,47 @@ describe('the climb image routes', () => {
     it('limits image requests per address before opening the token', { timeout: 40_000 }, async () => {
       await enoughWindowLeft();
       const clientIp = randomClientIp();
+      const image = await mint(ticks.kilter, { format: 'jpeg' });
+      // Every request that reaches Boardsesh counts, whatever it answers.
+      expect((await imagesHost.send('GET', '/v1/images/not-a-token.webp', { clientIp })).status).toBe(404);
+      expect(await countedInWindow(clientIp, 'image-request-ip')).toBe(1);
+      expect((await imagesHost.send('GET', bytesPath(image), { clientIp })).status).toBe(200);
+      expect((await imagesHost.send('GET', bytesPath(image), { clientIp })).status).toBe(200);
+      expect(await countedInWindow(clientIp, 'image-request-ip')).toBe(3);
+
       await seedLimiter(clientIp, 'image-request-ip', CLIMB_IMAGE_REQUESTS_PER_ADDRESS);
 
       const response = await imagesHost.send('GET', '/v1/images/not-a-token.webp', { clientIp });
       imageErrorOf(response, 429, 'rate_limited');
       expect(response.headers['ratelimit-limit']).toBe(String(CLIMB_IMAGE_REQUESTS_PER_ADDRESS));
+    });
+
+    it('counts a request that joins a render under way as free', { timeout: 40_000 }, async () => {
+      await enoughWindowLeft();
+      const joining = await createImageApp();
+      const ownTick = await insertTick(joining.client.owner.userId, climbs.kilter);
+      resetPartnerRenderCaches();
+      const image = await mint(ownTick, { preset: 'board', format: 'png' }, joining.token);
+      // Hold the partner lane (one at a time), so the first render stays under way.
+      let release = () => {};
+      const gate = new Promise<void>((resolveGate) => {
+        release = resolveGate;
+      });
+      const holder = runOnPartnerRenderLane(() => gate);
+      try {
+        const first = imagesHost.send('GET', bytesPath(image));
+        await waitUntil(() => getPartnerRenderStats().inFlight === 1, 'the first request starts drawing');
+        const second = imagesHost.send('GET', bytesPath(image));
+        await waitUntil(() => getPartnerRenderStats().joined === 1, 'the second request joins it');
+        release();
+        const [firstAnswer, secondAnswer] = await Promise.all([first, second]);
+        expect([firstAnswer.status, secondAnswer.status]).toEqual([200, 200]);
+        expect(secondAnswer.body.equals(firstAnswer.body)).toBe(true);
+      } finally {
+        release();
+        await holder;
+      }
+      expect(await countedInWindow(joining.client.clientId, 'image-render-app')).toBe(1);
     });
 
     it('answers 503 with Retry-After when the partner render lane is full', async () => {

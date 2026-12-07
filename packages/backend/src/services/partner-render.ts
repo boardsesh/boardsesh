@@ -142,6 +142,8 @@ const partnerImageCache = new BoundedLru<WatermarkedImage>({
   sizeOf: (image) => image.bytes.length,
 });
 const partnerRendersInFlight = new Map<string, Promise<WatermarkedImage>>();
+/** Callers waiting on a render another caller started (`coalesced`). */
+let partnerRendersJoined = 0;
 
 /** The request for one preset of a resolved climb. Throws for a card whose words were not read. */
 export function buildPartnerRenderRequest(
@@ -225,6 +227,15 @@ export function peekPartnerImage(request: PartnerRenderRequest): WatermarkedImag
 }
 
 /**
+ * Whether this image is being drawn right now. A `renderPartnerImage` call made
+ * in the same synchronous step joins that render (`coalesced`) instead of
+ * drawing it again, so a caller can count it as free, like a hit.
+ */
+export function isPartnerImageInFlight(request: PartnerRenderRequest): boolean {
+  return partnerRendersInFlight.has(buildPartnerImageCacheKey(request));
+}
+
+/**
  * Render one partner image, or serve it from the partner cache.
  *
  * Callers run their gates first: the climb must be one a partner may see
@@ -239,7 +250,14 @@ export async function renderPartnerImage(request: PartnerRenderRequest): Promise
   const cached = partnerImageCache.get(key);
   if (cached) return { image: cached, cache: 'hit' };
   const alreadyRendering = partnerRendersInFlight.get(key);
-  if (alreadyRendering) return { image: await alreadyRendering, cache: 'coalesced' };
+  if (alreadyRendering) {
+    partnerRendersJoined += 1;
+    try {
+      return { image: await alreadyRendering, cache: 'coalesced' };
+    } finally {
+      partnerRendersJoined -= 1;
+    }
+  }
 
   // Throws synchronously when the lane is full, before anything is remembered.
   const rendering = runOnPartnerRenderLane(() => drawPartnerImage(request))
@@ -336,11 +354,17 @@ export function partnerImageSize(request: PartnerRenderRequest): { width: number
   return { width, height: boardHeight + partnerBandHeight(width) };
 }
 
-export function getPartnerRenderStats(): { cacheBytes: number; cacheMaxBytes: number; inFlight: number } {
+export function getPartnerRenderStats(): {
+  cacheBytes: number;
+  cacheMaxBytes: number;
+  inFlight: number;
+  joined: number;
+} {
   return {
     cacheBytes: partnerImageCache.byteSize,
     cacheMaxBytes: PARTNER_IMAGE_CACHE_MAX_BYTES,
     inFlight: partnerRendersInFlight.size,
+    joined: partnerRendersJoined,
   };
 }
 

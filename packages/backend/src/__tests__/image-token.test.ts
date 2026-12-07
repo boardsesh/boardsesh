@@ -42,7 +42,15 @@ function flipOneCharacter(token: string, position: number): string {
 
 describe('climb image tokens', () => {
   it('opens to the claims it sealed, for a board image and a card', () => {
-    for (const sealedClaims of [claims, cardClaims]) {
+    // A card at any angle a tick can hold, down to Grasshopper's -5 degree slab.
+    const slabCard: ClimbImageClaims = { ...cardClaims, boardName: 'grasshopper', angle: -5 };
+    for (const sealedClaims of [
+      claims,
+      cardClaims,
+      slabCard,
+      { ...cardClaims, angle: -90 },
+      { ...cardClaims, angle: 90 },
+    ]) {
       const token = sealClimbImageToken(sealedClaims, [current]);
 
       expect(token).toMatch(IMAGE_TOKEN_FORMAT);
@@ -123,6 +131,18 @@ describe('climb image tokens', () => {
     expect(openClimbImageToken(token, [{ version: 7, value: previous.value }])).toEqual({ status: 'invalid' });
   });
 
+  it('opens only the version spelled as it was sealed, so one image has one URL', () => {
+    const token = sealClimbImageToken(claims, [current]);
+    const sealedPart = token.slice('i1.7.'.length);
+
+    for (const spelling of ['07', '007', '000000007']) {
+      expect(openClimbImageToken(`i1.${spelling}.${sealedPart}`, [current])).toEqual({ status: 'invalid' });
+    }
+    // Not even as retired: a padded version of an unknown secret is not a URL we wrote.
+    expect(openClimbImageToken(`i1.06.${sealedPart}`, [current])).toEqual({ status: 'invalid' });
+    expect(openClimbImageToken(token, [current])).toEqual({ status: 'ok', claims });
+  });
+
   it('calls a token under a retired secret retired, and still opens one under an older configured secret', () => {
     const underPrevious = sealClimbImageToken(claims, [previous]);
 
@@ -148,6 +168,8 @@ describe('climb image tokens', () => {
     expect(() => sealClimbImageToken({ ...claims, angle: 40 }, [current])).toThrow();
     expect(() => sealClimbImageToken({ ...cardClaims, angle: null }, [current])).toThrow();
     expect(() => sealClimbImageToken({ ...cardClaims, theme: 'light' }, [current])).toThrow();
+    expect(() => sealClimbImageToken({ ...cardClaims, angle: 91 }, [current])).toThrow();
+    expect(() => sealClimbImageToken({ ...cardClaims, angle: -91 }, [current])).toThrow();
     expect(() => sealClimbImageToken({ ...claims, climbUuid: 'not/a/uuid' }, [current])).toThrow();
     expect(() => sealClimbImageToken(claims, [])).toThrow(/No secret/);
   });

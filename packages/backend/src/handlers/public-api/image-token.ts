@@ -96,7 +96,8 @@ const PayloadSchema = z
     p: z.enum(CLIMB_IMAGE_PRESETS),
     f: z.enum(CLIMB_IMAGE_FORMATS),
     h: z.enum(CLIMB_IMAGE_THEMES),
-    a: z.number().int().min(0).max(90).optional(),
+    // The /og/climb range: ticks go down to Grasshopper's -5 degree slab.
+    a: z.number().int().min(-90).max(90).optional(),
     r: z.string().regex(/^[0-9a-f]{1,64}$/),
     k: z.string().min(1).max(255),
     e: z.string().regex(ISO_DAY),
@@ -192,6 +193,9 @@ export function openClimbImageToken(raw: string, secrets: readonly PartnerSecret
   const match = IMAGE_TOKEN_FORMAT.exec(raw);
   if (!match) return { status: 'invalid' };
   const version = Number(match[1]);
+  // One spelling per version, as `sealClimbImageToken` writes it: `i1.01.` and
+  // `i1.001.` would open the same image under URLs the edge caches apart.
+  if (match[1] !== String(version)) return { status: 'invalid' };
   const secret = secrets.find((candidate) => candidate.version === version);
   // Sealed under a secret since retired, as far as anyone can tell: the app
   // asks for a new URL rather than being told the image is gone.

@@ -17,6 +17,7 @@ import {
   PARTNER_RENDER_RETRY_AFTER_SECONDS,
   PartnerRenderQueueSaturatedError,
   buildPartnerRenderRequest,
+  isPartnerImageInFlight,
   partnerImageDeliveredTheme,
   partnerImageSize,
   peekPartnerImage,
@@ -249,7 +250,22 @@ export async function serveClimbImages(context: ClimbImagesRouteContext, request
       clientId: principal.clientId,
       lastValidDay,
     };
-    const token = sealClimbImageToken(claims, runtime.configuration.secrets);
+    let token: string;
+    try {
+      token = sealClimbImageToken(claims, runtime.configuration.secrets);
+    } catch (error) {
+      // A row the token cannot carry (an angle outside -90..90, say). One bad
+      // tick must not fail the other 49, on this call and every retry.
+      logger.error('Partner climb image could not be sealed', {
+        requestId,
+        boardName: inputs.climb.boardName,
+        layoutId: inputs.climb.layoutId,
+        sizeId: inputs.climb.sizeId,
+        preset,
+        errorName: error instanceof Error ? error.name : 'unknown',
+      });
+      return { tickId: resolution.tickId, url: null, unavailable: 'not_renderable' };
+    }
     return {
       tickId: resolution.tickId,
       url: `${origin}/v1/images/${token}.${format}`,
@@ -471,7 +487,13 @@ export async function serveClimbImageRequest(
     if (cached) {
       return { kind: 'image', bytes: cached.bytes, contentType: cached.contentType, maxAgeSeconds, cache: 'hit' };
     }
-    await ledger.consume(claims.clientId, 'image-render-app', CLIMB_IMAGE_RENDERS_PER_APP);
+    // Joining a render already under way draws nothing new, so like a hit it
+    // is free. When one is under way, the check below and the join inside
+    // `renderPartnerImage` run in one synchronous step, so it cannot finish
+    // in between.
+    if (!isPartnerImageInFlight(renderRequest)) {
+      await ledger.consume(claims.clientId, 'image-render-app', CLIMB_IMAGE_RENDERS_PER_APP);
+    }
     try {
       const { image, cache } = await renderPartnerImage(renderRequest);
       return { kind: 'image', bytes: image.bytes, contentType: image.contentType, maxAgeSeconds, cache };
