@@ -34,10 +34,42 @@ expected API volume will come from the pilot; neither is invented here.
 
 ![Actual Boardsesh renderer output with synthetic demonstration statistics](../images/strava/session-card-example.png)
 
-This PNG is produced by the implementation, using synthetic example statistics.
-It is not an athlete's session, a live Strava screenshot, or AI-generated artwork.
-The current card uses English labels and dual Font/V grades. The surrounding app
-controls have all six supported locale catalogs.
+This PNG is produced by the implementation, using synthetic example statistics
+and a synthetic board and gym name. The climb on the board is a public Kilter
+catalogue climb drawn by the same renderer as our climb pages. It is not an
+athlete's session, a live Strava screenshot, or AI-generated artwork.
+Regenerate it with
+`cd packages/backend && vp exec tsx src/scripts/render-session-card-example.ts <dir>`
+and copy `session-card-example.png` here.
+
+What the card shows, top to bottom:
+
+1. **The board, with one climb lit.** The session's most notable ascent, in this
+   order: a new personal best grade on that board type ("New high point"), a
+   project sent (tried in an earlier session, never sent before), the hardest
+   send (a flash wins a tie, then most tries), or, in a session with no sends,
+   the most-tried climb ("Projecting"). Only published, listed climbs the
+   community has not hidden can be drawn, because a Strava post is public.
+   Spray walls and Quantum boards get a plain panel instead of art for now.
+2. **Where.** The board's name and gym, only when the board is public and
+   listed, or is the climber's own. The gym also needs the board to show its
+   location and the gym to be public and listed. Otherwise only the config line
+   shows ("Kilter · Original 12×12 · 40°").
+3. **The featured climb.** Grade (the V-grade is never cut; a long name gives
+   way instead), name, and why it was picked.
+4. **The session.** "14 sends · 6 flashes · 1h 30m", or for a workout its rep
+   row (one bar per 4x4 rep) or pyramid columns, plus a line for warm-up,
+   cool-down and sends outside the workout.
+5. **Footer.** Date and a small Boardsesh wordmark. No Strava name or logo.
+
+The climber picks a square card (1080×1080) or a Story (1080×1920) in the
+preview sheet. Labels are English with dual Font/V grades. The surrounding app
+controls have all six supported locale catalogs. A card stored before this
+layout keeps drawing the earlier text-only layout.
+
+The activity description no longer ends with a "Logged with Boardsesh" line
+(owner decision, 2026-12-07): it stays off until Strava answers the attribution
+question below.
 
 ## What Strava currently permits
 
@@ -121,6 +153,12 @@ message has been sent by this change.
 - Can a board-climbing recording app qualify for automatic activity-media upload
   before reaching Extended Access scale? Which review, credentials and restrictions
   apply to this specific card?
+- The card is a third-party image the athlete attaches to their own activity. It
+  carries a small Boardsesh wordmark and no Strava name or logo. Is that
+  acceptable under the API Policy, and in particular is it outside section 5.12
+  ("unsolicited advertising or promotions")? Separately, may we add an optional,
+  athlete-controlled attribution line such as "Logged with Boardsesh" to the
+  activity description? We left it off until Strava answers.
 - Is our requested pilot-to-public capacity appropriate for the measured audience,
   and what additional evidence would make review complete?
 - We delete API-origin identity/tokens/links and exported snapshot copies when

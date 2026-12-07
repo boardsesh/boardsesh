@@ -93,7 +93,13 @@ follow the same visibility rules as personal Health exports.
 `personal-session-export.ts` builds one immutable snapshot containing the activity
 text and card facts: board, actual start/end duration, sends, flashes, logged
 tries, hardest climb, grade distribution, and an available personal workout
-summary. The activity uses `RockClimbing`; no GPS, distance, heart rate or calories
+summary. Since the v2 card it also stores the board's config line and public
+identity, the one featured climb with its frames and render config, the workout
+blocks with a mark per rep, and up to 30 send dots. These fields are optional, so
+a snapshot stored earlier still parses and draws the earlier card; nothing is
+backfilled from the live session. The activity description has no "Logged with
+Boardsesh" line until Strava answers the attribution question in the
+[review packet](./strava-launch.md). The activity uses `RockClimbing`; no GPS, distance, heart rate or calories
 are invented. `start_date_local` uses the recorded IANA timezone, with UTC fallback
 for older sessions. Image/text copy is currently English with dual grade labels.
 
@@ -159,13 +165,42 @@ information. Do not infer absence from a timeout or a different athlete's feed.
 
 ## Summary card
 
-`integrationSessionPreview` rechecks the signed-in climber's session access, then
-renders the accepted snapshot if one exists, otherwise a fresh personal preview.
-`session-card.ts` draws a 1080×1080 PNG using local SVG and Sharp. Text is escaped
-and bounded; rendering does not fetch URLs. The response is an authenticated data
-URL, not a publicly hosted session image.
+`integrationSessionPreview(sessionId, format)` rechecks the signed-in climber's
+session access, then renders the accepted snapshot if one exists, otherwise a
+fresh personal preview. `format` is `SQUARE` (1080×1080, the default) or `STORY`
+(1080×1920). The response is an authenticated data URL, not a publicly hosted
+session image.
 
-Mobile previews the actual card and activity text. Its system share sheet can
+What goes on the card is decided when the snapshot is built
+(`session-card-model.ts` holds the rules, `session-card-facts.ts` the reads):
+
+- **One featured climb** (`selectNotableAscent`): new personal best on that board
+  type, then a project sent at the same climb and angle, then the hardest send
+  (flash, then most tries, then latest wins a tie), then for a session with no
+  sends the most-tried climb. Only ticks whose climb is published, listed, not
+  hidden and visible to a signed-out reader count. When every send is private,
+  nothing is featured. Never more than one climb on the board.
+- **Board identity** (`publicBoardIdentity`): the board's name only when it is
+  public, not unlisted and not deleted, or the climber's own and not deleted. The
+  gym under the same rule, plus the board not hiding its location and the gym
+  public, listed and not deleted. A board's free-text location is never used.
+- **Workout blocks** (`buildCardWorkoutBlocks`): one mark per rep (send, flash,
+  attempt, unlogged), 4x4 sets padded to their rep count, capped at 30 blocks,
+  60 climbs a block and 24 reps a climb.
+
+`session-card.ts` draws it. The board art comes from the board-render WASM
+pipeline (`renderSessionCardArt` in `services/board-render.ts`), the same aura on
+a dark field as the OG family, inside the shared render semaphore with a 4 s
+deadline. A saturated queue answers a retryable busy error rather than a card
+without its board. Spray walls and Quantum get a plain panel for now: a spray
+photo fetch can take 8 s and needs the wall's frame correction. Text is SVG drawn
+by librsvg with Noto Sans (installed in the backend image), escaped and fitted by
+measuring it; a long climb name gets an ellipsis, a V-grade never does. Rendering
+fetches no URLs. A snapshot without the v2 fields draws the earlier text-only
+card (centred on a Story canvas).
+
+Mobile previews the actual card and activity text, with a Square / Story picker
+(each shape is its own cached preview). Its system share sheet can
 save/share the PNG; the UI explains how to add it through Strava's Edit Activity
 screen. Temporary image files are cleaned up, including on account changes.
 Closing the share sheet never claims that a photo was attached. Automatic media
