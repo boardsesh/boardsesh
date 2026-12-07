@@ -312,3 +312,181 @@ describe('board renderer memory and concurrency core', () => {
     expect(settledStats.byteCacheBytes).toBeLessThanOrEqual(settledStats.byteCacheMaxBytes);
   }, 30_000);
 });
+
+/** A promise plus the handle to settle it from the test body. */
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+/** Let queued slot hand-overs reach their waiters. */
+const flushQueues = () => new Promise((settle) => setTimeout(settle, 0));
+
+describe('the partner render lane', () => {
+  // This file runs one shared slot and a public queue of one, so every slot the
+  // partner lane takes or waits for shows up in the shared counters.
+
+  it('runs one partner job at a time and holds at most one shared slot', async () => {
+    const gates = Array.from({ length: 3 }, () => deferred());
+    const started: number[] = [];
+    const jobs = gates.map((gate, index) =>
+      service.runOnPartnerRenderLane(async () => {
+        started.push(index);
+        await gate.promise;
+      }),
+    );
+    await flushQueues();
+
+    const during = service.getBoardRenderRuntimeStats();
+    expect(started).toEqual([0]);
+    expect(during.active).toBe(1);
+    // The two partner jobs behind the first wait in their own lane, not the shared queue.
+    expect(during.pending).toBe(0);
+    expect(during.partnerActive).toBe(1);
+    expect(during.partnerPending).toBe(2);
+    expect(during.partnerWaitingForSharedSlot).toBe(false);
+
+    for (const gate of gates) gate.resolve();
+    await Promise.all(jobs);
+    expect(started).toEqual([0, 1, 2]);
+    const settled = service.getBoardRenderRuntimeStats();
+    expect(settled.active).toBe(0);
+    expect(settled.partnerActive).toBe(0);
+    expect(settled.partnerPending).toBe(0);
+  });
+
+  it('lets public renders through first and keeps the public 503 threshold where it was', async () => {
+    const order: string[] = [];
+    const publicHolder = deferred();
+    const holding = service.runOnRenderSemaphore(async () => {
+      order.push('public-holder');
+      await publicHolder.promise;
+    });
+    await flushQueues();
+
+    const partnerGates = [deferred(), deferred()];
+    const partnerJobs = partnerGates.map((gate, index) =>
+      service.runOnPartnerRenderLane(async () => {
+        order.push(`partner-${index}`);
+        await gate.promise;
+      }),
+    );
+    await flushQueues();
+
+    const withPartnerQueued = service.getBoardRenderRuntimeStats();
+    // Only the lane's head job waits for the shared slot; the other waits in its lane.
+    expect(withPartnerQueued.pending).toBe(1);
+    expect(withPartnerQueued.partnerWaitingForSharedSlot).toBe(true);
+    expect(withPartnerQueued.partnerPending).toBe(1);
+
+    // The queue of one still takes its one public render with a partner job waiting...
+    const queuedPublic = service.runOnRenderSemaphore(async () => {
+      order.push('public-queued');
+    });
+    expect(service.getBoardRenderRuntimeStats().pending).toBe(2);
+    // ...and sheds the next one, exactly as it does with no partner load.
+    expect(() => service.runOnRenderSemaphore(async () => undefined)).toThrow(service.RenderQueueSaturatedError);
+
+    publicHolder.resolve();
+    await holding;
+    await queuedPublic;
+    await flushQueues();
+    // The queued public render took the freed slot ahead of the partner job.
+    expect(order).toEqual(['public-holder', 'public-queued', 'partner-0']);
+    expect(service.getBoardRenderRuntimeStats().partnerWaitingForSharedSlot).toBe(false);
+
+    for (const gate of partnerGates) gate.resolve();
+    await Promise.all(partnerJobs);
+    expect(order).toEqual(['public-holder', 'public-queued', 'partner-0', 'partner-1']);
+    const settled = service.getBoardRenderRuntimeStats();
+    expect(settled.active).toBe(0);
+    expect(settled.pending).toBe(0);
+  });
+
+  it('answers a full partner lane with the typed saturation error and leaves the public lane open', async () => {
+    const gate = deferred();
+    const limit = service.getBoardRenderRuntimeStats().partnerQueueLimit;
+    expect(limit).toBe(8);
+    // One running plus a full queue behind it.
+    const jobs = Array.from({ length: limit + 1 }, () => service.runOnPartnerRenderLane(() => gate.promise));
+    await flushQueues();
+    expect(service.getBoardRenderRuntimeStats().partnerPending).toBe(limit);
+
+    let saturation: unknown;
+    try {
+      // Throws before it enqueues, so there is no promise to await.
+      void service.runOnPartnerRenderLane(async () => undefined);
+    } catch (error) {
+      saturation = error;
+    }
+    expect(saturation).toBeInstanceOf(service.PartnerRenderQueueSaturatedError);
+    expect((saturation as InstanceType<typeof service.PartnerRenderQueueSaturatedError>).retryAfterSeconds).toBe(5);
+    expect(service.PARTNER_RENDER_RETRY_AFTER_SECONDS).toBe(5);
+
+    // A full partner lane takes no room from public renders: one may still queue.
+    const publicRender = service.runOnRenderSemaphore(async () => 'public');
+
+    gate.resolve();
+    await Promise.all(jobs);
+    await expect(publicRender).resolves.toBe('public');
+    expect(service.getBoardRenderRuntimeStats().partnerPending).toBe(0);
+  });
+
+  it('keys partner bytes apart from public bytes and caches them in their own store', async () => {
+    const partner = await import('../services/partner-render');
+    partner.resetPartnerRenderCaches();
+    const climb = {
+      boardName: 'kilter' as const,
+      layoutId: 1,
+      sizeId: 10,
+      setIds: [20, 1],
+      frames: 'p1080r15p1202r12',
+      mirrored: false,
+    };
+    const publicKeys = [true, false].flatMap((thumbnail) =>
+      (['webp', 'png', 'jpeg'] as const).flatMap((format) =>
+        (['light', 'dark'] as const).map((colorScheme) =>
+          service.buildBoardRenderByteCacheKey({
+            ...standardParams,
+            thumbnail,
+            format,
+            colorScheme,
+            renderMode: 'aura',
+            fieldColor: colorScheme === 'dark' ? '#181225' : '#FFFFFF',
+          }),
+        ),
+      ),
+    );
+    const partnerKeys = partner.PARTNER_IMAGE_PRESETS.flatMap((preset) =>
+      (['webp', 'png', 'jpeg'] as const).flatMap((format) =>
+        (['light', 'dark'] as const).map((theme) =>
+          partner.buildPartnerImageCacheKey(
+            partner.buildPartnerRenderRequest(
+              { climb, card: { name: 'Floats Your Boat', grade: '6a/V3', angle: 40 } },
+              { preset, format, theme },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (const key of partnerKeys) expect(key.startsWith('partner:')).toBe(true);
+    for (const key of publicKeys) expect(key.startsWith('partner:')).toBe(false);
+    expect(new Set([...publicKeys, ...partnerKeys]).size).toBe(publicKeys.length + new Set(partnerKeys).size);
+
+    const publicBytesBefore = service.getBoardRenderRuntimeStats().byteCacheBytes;
+    const request = partner.buildPartnerRenderRequest(
+      { climb, card: null },
+      { preset: 'thumbnail', format: 'webp', theme: 'light' },
+    );
+    const first = await partner.renderPartnerImage(request);
+    expect(first.cache).toBe('miss');
+    expect(service.getBoardRenderRuntimeStats().byteCacheBytes).toBe(publicBytesBefore);
+    expect(partner.getPartnerRenderStats().cacheBytes).toBeGreaterThan(0);
+    expect(partner.peekPartnerImage(request)).toBe(first.image);
+    partner.resetPartnerRenderCaches();
+  }, 30_000);
+});
