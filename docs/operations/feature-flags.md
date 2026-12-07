@@ -20,6 +20,15 @@ The fourth, `developer-registration`, is the pause for new partner app registrat
 
 The fifth, `moonboard-logbook-import`, opens the once-off MoonBoard logbook import (`packages/backend/src/services/moonboard-logbook-import-flag.ts`), backend and app. Same shape: one answer for the whole service (the fixed id `system:moonboard-logbook-import`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed; only a boolean `true` opens it. Closed (or with no usable `MOONBOARD_CREDENTIALS_SECRET`), `POST /api/moonboard-migration/account` and `POST /api/moonboard-migration/request` answer 503 with `code: moonboard_import_closed` before the request body is read, so no MoonBoard login is read or stored; status, cancel and unlink always answer, and every 200 answer carries `importOpen` so the app can tell. Turn it on only once the import runs. See "The app" in [moonboard-migration.md](../backend/moonboard-migration.md#the-app).
 
+## Gym management is enabled by default
+
+The former `gym-kiosk` rollout flag has been retired from www. Gym editors see
+the Manage gym link and setup prompts without waiting for feature flags. The
+server and deferred interaction providers still enforce the current viewer and
+editor permissions. These entry points no longer mount a feature-flag provider.
+Keep the PostHog flag enabled while any older deployed web bundle still reads it;
+this code cleanup does not change the dashboard flag.
+
 ## How a server flag resolves
 
 `packages/web/app/lib/feature-flags/server-feature-flag.ts`, in order:
