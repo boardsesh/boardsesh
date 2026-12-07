@@ -14,7 +14,7 @@ lists. The [browser-session contract](better-auth-browser-session.md#status)
 records the remaining owner preconditions and physical/browser acceptance.
 An empty code blocker list does not activate production.
 
-BA-05 was re-scoped on 2026-11-16 by [#7596](https://github.com/boardsesh/boardsesh/issues/7596). Its design is in [better-auth-browser-session.md](better-auth-browser-session.md). Docs carrying a "Superseded by #7596" banner describe historical browser binding decisions whose implementation has been removed. The [publication investigation](better-auth-session-publication.md) retains the race characterization; its superseded decisions do not override the replacement design.
+BA-05 was re-scoped on 2026-11-16 by [#7596](https://github.com/boardsesh/boardsesh/issues/7596). Its design is in [better-auth-browser-session.md](better-auth-browser-session.md). Docs carrying a "Superseded by #7596" banner describe historical browser binding decisions whose implementation has been removed. [Browser cookie response order](better-auth-browser-cookie-order.md#the-race-on-the-nextauth-design-before-7596) retains the NextAuth race characterization; the superseded publication decisions do not override the replacement design.
 
 ## Review by responsibility
 
@@ -28,7 +28,7 @@ for contracts and deliberate limits:
 | Identity writers and lock order | [Writer inventory](better-auth-writer-inventory.md), [fixed system-owner order](better-auth-fixed-system-owner-order.md), [board owners](better-auth-system-board-owner.md), [batch jobs](better-auth-batch-system-users.md), [location preparation](better-auth-location-batch-preparation.md) and [location adoption](better-auth-location-writer-adoption.md). |
 | Account deletion and developer fixtures | [Deletion transaction](better-auth-account-deletion.md), [deleted-account readers](better-auth-deletion-readers.md) and [development seed guard](better-auth-dev-auth-seed-guard.md). |
 | Credential and provider writes | [Password recovery](better-auth-password-recovery.md), [UID-bound verification](better-auth-uid-verification.md), [web OAuth identity](better-auth-web-oauth-identity.md), [provider security](better-auth-provider-security-adoption.md) and [App Router OAuth proof](better-auth-app-router-oauth.md). |
-| Browser publication and compatibility | [Browser-session design](better-auth-browser-session.md), [publication investigation](better-auth-session-publication.md), [cookie response order](better-auth-browser-cookie-order.md) and [released-client contracts](better-auth-released-client-contracts.md). |
+| Browser publication and compatibility | [Browser-session design](better-auth-browser-session.md), [cookie response order and NextAuth publication](better-auth-browser-cookie-order.md) and [released-client contracts](better-auth-released-client-contracts.md). |
 | Operator qualification and rollback | [Rollout order](better-auth-rollout.md), [writer fence](better-auth-writer-fence-proof.md), [credential capabilities](better-auth-credential-writer-capability.md), [user-reference catalog](better-auth-user-reference-catalog.md), [identity mirror](better-auth-identity-mirror.md) and [identity import](better-auth-identity-import.md). |
 
 [#7596](https://github.com/boardsesh/boardsesh/issues/7596) replaces the browser

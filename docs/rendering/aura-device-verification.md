@@ -29,7 +29,7 @@ These are instrumented process high-water measurements, not GPU-memory totals or
 
 Startup callback medians have not improved, and no visible-startup speedup is claimed. Request-ready GPU samples, callback latency and guarded full-art RAF are not all animation frames or physical scanout. The initial and replacement candidates are never pooled. Three sequential pairs without an A/A noise distribution do not establish population performance.
 
-The baseline uses viewport-sized fields; the replacement uses full native fields. The equal-resolution atlas result remains the separate [51-configuration census](aura-atlas-census.md): 114.58 MiB to 54.19 MiB for the reference, with no resolution reduction or larger budget.
+The baseline uses viewport-sized fields; the replacement uses full native fields. The equal-resolution atlas result remains the separate [51-configuration census](gpu-climb-overlay-experiment.md#full-atlas-catalogue-results): 114.58 MiB to 54.19 MiB for the reference, with no resolution reduction or larger budget.
 
 ## Regression found and corrected
 

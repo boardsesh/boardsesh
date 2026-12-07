@@ -45,11 +45,9 @@ a production rollout or a physical-device result.
 | [BA-03 location batch preparation](better-auth-location-batch-preparation.md) | `better-auth-location-batch-preparation.md` |
 | [Selected-authority location owner and data writes](better-auth-location-writer-adoption.md) | `better-auth-location-writer-adoption.md` |
 | [Better Auth migration: backend-owned identity without disrupting installed clients](better-auth-migration.md) | `better-auth-migration.md` |
-| [Legacy native JWT clock compatibility](better-auth-native-clock-proof.md) | `better-auth-native-clock-proof.md` |
 | [Staged normalized reservations for native OAuth](better-auth-native-oauth.md) | `better-auth-native-oauth.md` |
 | [Staged normalized reservations for native registration](better-auth-native-registration.md) | `better-auth-native-registration.md` |
 | [Native transfer and watch capability ancestry](better-auth-native-transfer-ancestry.md) | `better-auth-native-transfer-ancestry.md` |
-| [Public NextAuth4 callback and compound backend identity proof](better-auth-nextauth-public-handler-proof.md) | `better-auth-nextauth-public-handler-proof.md` |
 | [Default web password proofs before authority enforcement](better-auth-password-login-family.md) | `better-auth-password-login-family.md` |
 | [Backend-owned UID-bound password recovery](better-auth-password-recovery.md) | `better-auth-password-recovery.md` |
 | [BA-04 selected-authority provider security](better-auth-provider-security-adoption.md) | `better-auth-provider-security-adoption.md` |
@@ -59,7 +57,6 @@ a production rollout or a physical-device result.
 | [Better Auth implementation review guide](better-auth-review-guide.md) | `better-auth-review-guide.md` |
 | [Revocation follows the selected identity authority](better-auth-revocation-authority.md) | `better-auth-revocation-authority.md` |
 | [Better Auth rollout: every switch, and the order to turn them on](better-auth-rollout.md) | `better-auth-rollout.md` |
-| [Session encoding, publication and reader boundaries](better-auth-session-publication.md) | `better-auth-session-publication.md` |
 | [BA-03 shared-board system identity](better-auth-system-board-owner.md) | `better-auth-system-board-owner.md` |
 | [Staged verification bound to a user ID](better-auth-uid-verification.md) | `better-auth-uid-verification.md` |
 | [Fully migrated user-reference catalog proof](better-auth-user-reference-catalog.md) | `better-auth-user-reference-catalog.md` |

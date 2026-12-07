@@ -24,7 +24,6 @@ a production rollout or a physical-device result.
 | [Contributing to existing screens](contributing-to-screens.md) | `contributing-to-screens.md` |
 | [Repeatable local iOS profiling](ios-profiling.md) | `ios-profiling.md` |
 | [Live Activity Board Control Roadmap](live-activity-board-control.md) | `live-activity-board-control.md` |
-| [Device location permissions](location-permissions.md) | `location-permissions.md` |
 | [Mobile CPU profiling on physical phones](mobile-performance-profiling.md) | `mobile-performance-profiling.md` |
 | [Mobile: sheets vs. routes — which surface to use](mobile-sheets-vs-routes.md) | `mobile-sheets-vs-routes.md` |
 | [Mobile view stories](mobile-stories.md) | `mobile-stories.md` |
@@ -36,16 +35,13 @@ a production rollout or a physical-device result.
 | [Mobile board selection and discovery](screens/04-board-selection.md) | `screens/04-board-selection.md` |
 | [Mobile climb list](screens/05-climb-list.md) | `screens/05-climb-list.md` |
 | [Mobile climb player](screens/06-play-view.md) | `screens/06-play-view.md` |
-| [Climb detail surfaces](screens/07-climb-detail.md) | `screens/07-climb-detail.md` |
 | [Mobile climb authoring](screens/08-create-climb.md) | `screens/08-create-climb.md` |
 | [Mobile queue controls](screens/09-queue-control-bar.md) | `screens/09-queue-control-bar.md` |
 | [Mobile sessions](screens/10-session.md) | `screens/10-session.md` |
-| [Shared sessions and wall control](screens/11-party-mode.md) | `screens/11-party-mode.md` |
 | [Mobile Bluetooth integration](screens/12-bluetooth.md) | `screens/12-bluetooth.md` |
 | [Mobile onboarding](screens/13-onboarding.md) | `screens/13-onboarding.md` |
 | [Mobile playlists and Discover](screens/14-playlists.md) | `screens/14-playlists.md` |
 | [Mobile profiles](screens/15-profile.md) | `screens/15-profile.md` |
-| [Mobile feed](screens/16-feed.md) | `screens/16-feed.md` |
 | [Mobile notifications](screens/17-notifications.md) | `screens/17-notifications.md` |
 | [Mobile settings](screens/18-settings.md) | `screens/18-settings.md` |
 | [Mobile logbook](screens/19-logbook.md) | `screens/19-logbook.md` |

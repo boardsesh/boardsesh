@@ -1804,8 +1804,10 @@ refused; a lost `finalize` reply is recovered; a legacy-only browser gets
 Behind the eight gates sits a second design: host-only `__Host-boardsesh.*`
 cookies, a server row per browser (the "binding"), 120-second `bsbd1_` leases
 for app.boardsesh.com, per-request receipts and exact-ACK cookie publication.
-Its own doc calls its founding rules "agent engineering decisions"
-(`docs/auth/better-auth-session-publication.md:16`); no owner decision covers them.
+The publication investigation it grew from called its founding rules "agent
+engineering decisions, not new account-selection policy"; no owner decision
+covers them. What survives of that investigation is in
+[browser cookie response order](better-auth-browser-cookie-order.md#nextauth-server-reads-and-rolling-renewal).
 It needs every HTTP and GraphQL call site wrapped by hand (57 of 202 GraphQL
 sites are done), and it already caused a live native regression (climb delete,
 from #7547). #7596 estimates 50 to 80 agent-days to finish it, against 15 to 25

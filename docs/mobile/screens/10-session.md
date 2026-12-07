@@ -17,6 +17,27 @@ and realtime subscription ownership live under `packages/mobile/src/providers/qu
 Leaving and ending are distinct operations; retain the existing confirmation and
 ownership checks. The recorded summary uses `app/(tabs)/record/summary.tsx`.
 
+## Shared sessions and wall control
+
+This screen renders participant, invite and live session controls; the player
+and queue controls reuse the same session state. A shared queue is not proof of
+a Bluetooth connection or a lit wall. The board's presence/holder state, the
+currently displayed climb and confirmation of a physical write have separate
+lifetimes, coordinated by `board-presence-provider.tsx` and
+`bluetooth-provider.tsx`. The driving, preview, confirmation and disconnect
+rules are in [board connection holder](../../boards/board-connection-holder.md)
+and [local board QA](../../qa/local-board-qa.md); the old web always-live
+driverless interaction is not the mobile specification.
+
+A board or account switch must not let stale realtime events, delayed identity
+resolution or an old transport callback mutate a replacement binding. Read the
+[WebSocket architecture](../../backend/websocket-implementation.md) before changing room membership, sequencing,
+reconnection or delivery, and follow
+[the current-climb compatibility design](../../product/current-climb-outside-queue.md)
+when changing queue events that released clients or the Live Activity consume.
+
+## Routes and related contracts
+
 Historical session detail routes are shared by Home and Profile stacks, while
 `app/join/[sessionId].tsx` handles incoming app invitations. The website preserves
 public session/share links and its join compatibility route; do not recreate the
