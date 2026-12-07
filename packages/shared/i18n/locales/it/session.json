@@ -183,6 +183,7 @@
       "save": "Salva o condividi",
       "saveFailed": "Impossibile condividere la scheda. Riprova.",
       "loadFailed": "Impossibile preparare la scheda. Controlla che la session abbia finito di salvarsi.",
+      "busy": "Stiamo preparando molte schede in questo momento. Riprova tra poco.",
       "imageDescription": "Il riepilogo della tua session di arrampicata",
       "format": "Formato della scheda",
       "formatSquare": "Quadrato",

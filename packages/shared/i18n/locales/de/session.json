@@ -183,6 +183,7 @@
       "save": "Speichern oder teilen",
       "saveFailed": "Deine Karte konnte nicht geteilt werden. Versuche es erneut.",
       "loadFailed": "Deine Karte konnte nicht erstellt werden. Prüfe, ob deine Session vollständig gespeichert wurde.",
+      "busy": "Gerade werden viele Karten erstellt. Versuch es gleich noch mal.",
       "imageDescription": "Die Zusammenfassung deiner Klettersession",
       "format": "Kartenformat",
       "formatSquare": "Quadrat",

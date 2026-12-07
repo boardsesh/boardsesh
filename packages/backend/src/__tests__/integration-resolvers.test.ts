@@ -47,6 +47,7 @@ import { integrationQueries } from '../graphql/resolvers/integrations/queries';
 import { integrationMutations } from '../graphql/resolvers/integrations/mutations';
 import { verifyIntegrationHandoff } from '../integrations/state';
 import { PersonalSessionExportError } from '../integrations/personal-session-export';
+import { SessionCardBusyError } from '../integrations/session-card';
 
 const ctx = { isAuthenticated: true, userId: 'user-1', connectionId: 'conn-1' } as ConnectionContext;
 const args = { provider: 'STRAVA' as const, sessionId: 'session-1' };
@@ -86,6 +87,13 @@ describe('integrationSessionPreview', () => {
   ] as const)('draws format %s as the %s card', async (format, drawn) => {
     await integrationQueries.integrationSessionPreview(null, { sessionId: 'session-1', format }, ctx);
     expect(mocks.render).toHaveBeenCalledWith(snapshot, drawn);
+  });
+
+  it('tells the app the renderer is busy with a code, not the session-saving message', async () => {
+    mocks.render.mockRejectedValue(new SessionCardBusyError());
+    await expect(
+      integrationQueries.integrationSessionPreview(null, { sessionId: 'session-1', format: 'STORY' }, ctx),
+    ).rejects.toMatchObject({ extensions: { code: 'SESSION_CARD_BUSY' } });
   });
 
   it('rejects an unknown format before reading the session', async () => {

@@ -15,6 +15,7 @@ import {
 } from '../services/board-render';
 import type { PersonalSessionExportSnapshot, SessionCardFeatured, SessionCardSendDot } from './personal-session-export';
 import type { CardRepMark, CardWorkoutBlock } from './session-card-model';
+import { logger } from '../utils/logger';
 
 const CARD_SIZE = 1080;
 const STORY_HEIGHT = 1920;
@@ -527,24 +528,27 @@ async function workoutParts(
   blocks.forEach((block, index) => {
     if (index === mainIndex) return;
     const blockCount = blockTally(block);
-    extras.push(`${plain(block.title, 40)} ${countLabel(blockCount.done)}/${countLabel(blockCount.total)}`);
+    extras.push(`${plain(block.title, 120)} ${countLabel(blockCount.done)}/${countLabel(blockCount.total)}`);
   });
   const freeSendCount = summary.freeSendCount ?? 0;
   if (freeSendCount > 0)
     extras.push(`Then ${countLabel(freeSendCount)} more ${freeSendCount === 1 ? 'send' : 'sends'}`);
-  if (extras.length === 0) return parts;
-  const runs: Run[] = extras.flatMap((part, index) => [
-    ...(index === 0 ? [] : [{ text: SEPARATOR, weight: 400, color: COLOR.tertiary }]),
-    { text: part, weight: 500, color: COLOR.secondary },
-  ]);
-  // Past the margin the line ellipsizes; the dots then give way on their own.
-  let lineRuns = runs;
-  let lineWidth = await measure.width(runs, 24);
-  if (lineWidth > CONTENT_WIDTH) {
-    const fitted = await measure.ellipsize(extras.join(SEPARATOR), 500, 24, CONTENT_WIDTH);
-    lineRuns = [{ text: fitted, weight: 500, color: COLOR.secondary }];
-    lineWidth = await measure.width(lineRuns, 24);
+  // Past the margin whole items drop from the end, never part of one: an item
+  // carries a grade ("4x4 at V4 3/4"), and a V-grade is never cut.
+  const runsOf = (items: readonly string[]): Run[] =>
+    items.flatMap((part, index) => [
+      ...(index === 0 ? [] : [{ text: SEPARATOR, weight: 400, color: COLOR.tertiary }]),
+      { text: part, weight: 500, color: COLOR.secondary },
+    ]);
+  let kept = extras.length;
+  let lineRuns = runsOf(extras);
+  let lineWidth = await measure.width(lineRuns, 24);
+  while (kept > 0 && lineWidth > CONTENT_WIDTH) {
+    kept -= 1;
+    lineRuns = runsOf(extras.slice(0, kept));
+    lineWidth = kept === 0 ? 0 : await measure.width(lineRuns, 24);
   }
+  if (kept === 0) return parts;
   parts.push(svgRuns(lineRuns, LEFT, extrasBaseline, 24));
   const lineEnd = LEFT + lineWidth;
   (summary.freeSends ?? []).slice(0, 9).forEach((dot, index) => {
@@ -584,44 +588,73 @@ export class SessionCardBusyError extends Error {
   }
 }
 
-/** The board waits at most this long for a render slot and its WASM pass, inside the card's 5 s budget. */
-const ART_DEADLINE_MS = 4000;
+/**
+ * The card's time budget, about 5 s in all: the board gets 3 s for the
+ * renderer to start, a render slot and its WASM pass, and each sharp pass
+ * (text raster, final encode) at most 1 s. Measured locally: 85 to 250 ms.
+ */
+export const SESSION_CARD_ART_DEADLINE_MS = 3000;
+const SHARP_PASS_TIMEOUT_SECONDS = 1;
 
+/**
+ * The board tile, or null to draw the plain panel. Only a full render queue
+ * fails the card (the caller retries in a moment); a slow or failed render
+ * keeps the card and drops the board. A job still waiting for its slot when
+ * the deadline passes is cancelled before it starts.
+ */
 async function renderArt(
   featured: SessionCardFeatured,
   box: SessionCardLayers['artBox'],
 ): Promise<SessionCardArtTile | null> {
   const art = featured.art;
-  if (!art || !(await ensureBoardRendererAvailable())) return null;
+  if (!art) return null;
+  const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(null);
+    }, SESSION_CARD_ART_DEADLINE_MS);
+  });
+  const work = (async () => {
+    if (!(await ensureBoardRendererAvailable()) || abort.signal.aborted) return null;
+    return renderSessionCardArt(
+      {
+        boardName: art.boardName,
+        layoutId: art.layoutId,
+        sizeId: art.sizeId,
+        setIds: art.setIds.join(','),
+        frames: art.frames,
+        mirrored: art.mirrored,
+      },
+      { width: box.width, height: box.height },
+      ART_RADIUS,
+      abort.signal,
+    );
+  })();
+  // A render that fails after the deadline has nobody left to tell.
+  work.catch(() => undefined);
   try {
-    return await Promise.race([
-      renderSessionCardArt(
-        {
-          boardName: art.boardName,
-          layoutId: art.layoutId,
-          sizeId: art.sizeId,
-          setIds: art.setIds.join(','),
-          frames: art.frames,
-          mirrored: art.mirrored,
-        },
-        { width: box.width, height: box.height },
-        ART_RADIUS,
-      ),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new SessionCardBusyError()), ART_DEADLINE_MS);
-      }),
-    ]);
+    const tile = await Promise.race([work, deadline]);
+    if (abort.signal.aborted) {
+      logger.warn('[session-card] board art missed its deadline; drawing the panel', {
+        deadlineMs: SESSION_CARD_ART_DEADLINE_MS,
+      });
+    }
+    return tile;
   } catch (error) {
     if (error instanceof RenderQueueSaturatedError) throw new SessionCardBusyError();
-    throw error;
+    logger.warn('[session-card] board art failed; drawing the panel', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
 async function encode(image: sharp.Sharp): Promise<string> {
-  const png = await image.timeout({ seconds: 5 }).png({ compressionLevel: 9 }).toBuffer();
+  const png = await image.timeout({ seconds: SHARP_PASS_TIMEOUT_SECONDS }).png({ compressionLevel: 9 }).toBuffer();
   return `data:image/png;base64,${png.toString('base64')}`;
 }
 
@@ -666,6 +699,7 @@ export async function renderPersonalSessionCard(
   }
   if (icon) overlays.push({ input: icon, left: layers.icon.left, top: layers.icon.top });
   const base = await sharp(Buffer.from(layers.svg), { limitInputPixels: CARD_SIZE * STORY_HEIGHT })
+    .timeout({ seconds: SHARP_PASS_TIMEOUT_SECONDS })
     .png()
     .toBuffer();
   return encode(sharp(base).composite(overlays));

@@ -177,22 +177,40 @@ What goes on the card is decided when the snapshot is built
 - **One featured climb** (`selectNotableAscent`): new personal best on that board
   type, then a project sent at the same climb and angle, then the hardest send
   (flash, then most tries, then latest wins a tie), then for a session with no
-  sends the most-tried climb. Only ticks whose climb is published, listed, not
-  hidden and visible to a signed-out reader count. When every send is private,
-  nothing is featured. Never more than one climb on the board.
+  sends the most-tried climb. Climbs are matched by canonical uuid through
+  `board_climb_aliases`, and a project's try count includes the earlier
+  sessions. Only ticks whose climb is published, listed, not hidden and visible
+  to a signed-out reader count. When every send is private, nothing is
+  featured. Never more than one climb on the board.
+- **Hardest climb in the activity text** (`publicHardestClimb`): the same
+  featurable rule, because the description is as public as the card. A private
+  climb still counts in the totals and grade list, never by name.
 - **Board identity** (`publicBoardIdentity`): the board's name only when it is
   public, not unlisted and not deleted, or the climber's own and not deleted. The
   gym under the same rule, plus the board not hiding its location and the gym
-  public, listed and not deleted. A board's free-text location is never used.
+  public, listed and not deleted. A spray wall an admin hid (`spray_walls.hidden_at`)
+  or deleted says nothing, even to its owner. A board's free-text location is
+  never used. The config line names the board the climber climbed; the art may
+  sit on a bigger size of the same layout.
 - **Workout blocks** (`buildCardWorkoutBlocks`): one mark per rep (send, flash,
   attempt, unlogged), 4x4 sets padded to their rep count, capped at 30 blocks,
-  60 climbs a block and 24 reps a climb.
+  60 climbs a block and 24 reps a climb (a plan may ask for 100 a set; the
+  words keep the planned count). A featured climb over 4000 frame characters
+  draws no board rather than part of one. `buildPersonalSessionExport` checks
+  the snapshot against the stored schema before returning it, so a bad one
+  fails while the export can still retry, never on every later read. A failed
+  card read surfaces a fixed message; the database's text stays in `cause`.
 
 `session-card.ts` draws it. The board art comes from the board-render WASM
 pipeline (`renderSessionCardArt` in `services/board-render.ts`), the same aura on
-a dark field as the OG family, inside the shared render semaphore with a 4 s
-deadline. A saturated queue answers a retryable busy error rather than a card
-without its board. Spray walls and Quantum get a plain panel for now: a spray
+a dark field as the OG family, inside the shared render semaphore. The card's
+budget is about 5 s: 3 s for the renderer to start, a render slot and the WASM
+pass, then at most 1 s each for the text raster and the PNG encode (85 to 250 ms
+locally). A render that fails, or misses the 3 s, draws the plain panel and
+keeps the card; a job still waiting for its slot at the deadline is cancelled
+before it starts. Only a full render queue fails the card, as
+`extensions.code = SESSION_CARD_BUSY`, which the app shows as "try again in a
+moment". Spray walls and Quantum get a plain panel for now: a spray
 photo fetch can take 8 s and needs the wall's frame correction. Text is SVG drawn
 by librsvg with Noto Sans (installed in the backend image), escaped and fitted by
 measuring it; a long climb name gets an ellipsis, a V-grade never does. Rendering

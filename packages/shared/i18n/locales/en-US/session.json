@@ -183,6 +183,7 @@
       "save": "Save or share",
       "saveFailed": "Could not share your card. Try again.",
       "loadFailed": "Could not prepare your card. Check that your session has finished saving.",
+      "busy": "Lots of cards are being drawn right now. Try again in a moment.",
       "imageDescription": "Your personal climbing session summary",
       "format": "Card shape",
       "formatSquare": "Square",

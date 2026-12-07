@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
 import type {
   ConnectionContext,
   IntegrationStatus,
@@ -17,7 +18,11 @@ import {
   requirePersonalSessionExportAccess,
   renderPersonalSessionCard,
 } from '../../../integrations/personal-session-export';
+import { SessionCardBusyError } from '../../../integrations/session-card';
 import { IntegrationSessionPreviewSchema, SyncSessionToIntegrationSchema } from '../../../validation/schemas';
+
+/** `extensions.code` when the card renderer is busy; the app asks the climber to try again shortly. */
+export const SESSION_CARD_BUSY_CODE = 'SESSION_CARD_BUSY';
 
 export const integrationQueries = {
   sessionIntegrationExport: async (
@@ -59,11 +64,17 @@ export const integrationQueries = {
     const snapshot = existing?.snapshot
       ? parsePersonalSessionExportSnapshot(existing.snapshot)
       : await loadPersonalSessionExport(sessionId, ctx.userId!);
-    return {
-      name: snapshot.activity.name,
-      description: snapshot.activity.description,
-      imageDataUrl: await renderPersonalSessionCard(snapshot, format === 'STORY' ? 'story' : 'square'),
-    };
+    let imageDataUrl: string;
+    try {
+      imageDataUrl = await renderPersonalSessionCard(snapshot, format === 'STORY' ? 'story' : 'square');
+    } catch (error) {
+      // The shared render queue is full: a code the app can say "try again in a moment" for.
+      if (error instanceof SessionCardBusyError) {
+        throw new GraphQLError(error.message, { extensions: { code: SESSION_CARD_BUSY_CODE } });
+      }
+      throw error;
+    }
+    return { name: snapshot.activity.name, description: snapshot.activity.description, imageDataUrl };
   },
   /**
    * One IntegrationStatus per supported provider for the authenticated user.

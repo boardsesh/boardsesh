@@ -183,6 +183,7 @@
       "save": "Guardar o compartir",
       "saveFailed": "No se pudo compartir tu tarjeta. Inténtalo de nuevo.",
       "loadFailed": "No se pudo preparar tu tarjeta. Comprueba que tu sesión haya terminado de guardarse.",
+      "busy": "Ahora mismo se están creando muchas tarjetas. Vuelve a intentarlo en un momento.",
       "imageDescription": "El resumen de tu sesión de escalada",
       "format": "Formato de la tarjeta",
       "formatSquare": "Cuadrada",

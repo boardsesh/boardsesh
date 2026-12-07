@@ -747,14 +747,19 @@ function mirrorFrames(frames: string, holds: readonly { id: number; mirroredHold
  * folds the board photo through the family plane cache. Nothing is cached by
  * climb: the card is the caller's own and is never served to anyone else.
  *
+ * `signal` cancels a job still waiting for its slot (the card's deadline
+ * passed), so it never takes the slot; a render already running finishes.
+ *
  * @throws RenderQueueSaturatedError when the render queue is already full.
  */
 export function renderSessionCardArt(
   art: SessionCardArtSpec,
   box: { width: number; height: number },
   cornerRadius: number,
+  signal?: AbortSignal,
 ): Promise<SessionCardArtTile> {
   return runOnRenderSemaphore(async () => {
+    signal?.throwIfAborted();
     const renderer = overlayRenderer;
     if (!renderer) throw new Error('Board renderer is not initialised');
     const renderParams: BoardImageRenderParams = {

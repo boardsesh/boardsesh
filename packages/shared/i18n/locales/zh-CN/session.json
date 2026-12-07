@@ -184,6 +184,7 @@
       "save": "保存或分享",
       "saveFailed": "无法分享卡片。请重试。",
       "loadFailed": "无法生成卡片。请确认攀爬活动已保存完成。",
+      "busy": "当前正在生成的卡片较多，请稍后再试。",
       "imageDescription": "你的个人攀爬活动总结",
       "format": "卡片形状",
       "formatSquare": "方形",

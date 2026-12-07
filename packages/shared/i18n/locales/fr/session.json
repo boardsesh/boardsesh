@@ -183,6 +183,7 @@
       "save": "Enregistrer ou partager",
       "saveFailed": "Impossible de partager ta carte. Réessaie.",
       "loadFailed": "Impossible de préparer ta carte. Vérifie que ta session a fini de s’enregistrer.",
+      "busy": "Beaucoup de cartes sont en préparation. Réessaie dans un instant.",
       "imageDescription": "Le résumé de ta session d’escalade",
       "format": "Format de la carte",
       "formatSquare": "Carré",

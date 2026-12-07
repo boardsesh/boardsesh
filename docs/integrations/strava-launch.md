@@ -46,15 +46,17 @@ What the card shows, top to bottom:
 
 1. **The board, with one climb lit.** The session's most notable ascent, in this
    order: a new personal best grade on that board type ("New high point"), a
-   project sent (tried in an earlier session, never sent before), the hardest
+   project sent (tried in an earlier session, never sent before; its try count
+   covers every session), the hardest
    send (a flash wins a tie, then most tries), or, in a session with no sends,
    the most-tried climb ("Projecting"). Only published, listed climbs the
    community has not hidden can be drawn, because a Strava post is public.
    Spray walls and Quantum boards get a plain panel instead of art for now.
 2. **Where.** The board's name and gym, only when the board is public and
    listed, or is the climber's own. The gym also needs the board to show its
-   location and the gym to be public and listed. Otherwise only the config line
-   shows ("Kilter · Original 12×12 · 40°").
+   location and the gym to be public and listed. A spray wall an admin hid
+   shows neither. Otherwise only the config line shows
+   ("Kilter · Original 12×12 · 40°").
 3. **The featured climb.** Grade (the V-grade is never cut; a long name gives
    way instead), name, and why it was picked.
 4. **The session.** "14 sends · 6 flashes · 1h 30m", or for a workout its rep
@@ -67,7 +69,9 @@ preview sheet. Labels are English with dual Font/V grades. The surrounding app
 controls have all six supported locale catalogs. A card stored before this
 layout keeps drawing the earlier text-only layout.
 
-The activity description no longer ends with a "Logged with Boardsesh" line
+The activity description names its hardest send under the same rule as the
+board: a draft, an unlisted climb or one the community hid counts in the totals
+but is never named. It no longer ends with a "Logged with Boardsesh" line
 (owner decision, 2026-12-07): it stays off until Strava answers the attribution
 question below.
 

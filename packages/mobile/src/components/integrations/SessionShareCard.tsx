@@ -11,6 +11,7 @@ import { SheetTopBar } from '../SheetTopBar';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useIntegrationSessionPreview } from '../../lib/graphql/hooks/use-integrations';
+import { sessionCardLoadErrorMessage } from '../../lib/integrations/session-card-error';
 import { shareSessionCard } from '../../lib/integrations/share-session-card';
 import { spacing, borderRadius } from '../../theme/tokens';
 import type { SessionCardFormat } from '@boardsesh/shared-schema';
@@ -91,7 +92,7 @@ export function SessionShareCard({ sessionId, disabled }: { sessionId: string; d
           ) : null}
           {preview.isError ? (
             <>
-              <Text variant="body">{t('summary.stravaCard.loadFailed')}</Text>
+              <Text variant="body">{sessionCardLoadErrorMessage(preview.error, t)}</Text>
               <Button
                 title={t('summary.retry')}
                 variant="text"
