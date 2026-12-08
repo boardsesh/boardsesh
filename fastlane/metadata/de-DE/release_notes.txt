@@ -1,7 +1,7 @@
 Neu in 2.8.3
 
+- Ein Fehler, bei dem die App auf dem iPhone beim Wechsel zwischen Bouldern einfrieren konnte, ist behoben.
 - „Entdecken“ zeigt Playlists für dein Board, deine eigenen ganz oben und einen Boardsesh-Tipp. Erweitere jederzeit auf alle Boards.
-- Suche Playlists und Kletterer*innen auf allen Boards.
-- Speichere Playlists anderer Kletterer*innen und sieh, wer sie erstellt hat.
-- Teile jede Playlist mit einer Nachricht, die sagt, was drin ist. Neue Playlists sind öffentlich.
+- Finde auf allen Boards öffentliche Playlists und die Kletterer*innen, die sie erstellt haben. Speichere deine Lieblingsplaylists.
+- Wähle beim Erstellen einer Playlist, wer sie sehen kann. Beim Teilen einer öffentlichen Playlist zeigt die Nachricht das Board und die Anzahl der Boulder.
 - Playlists von Boardsesh gibt es jetzt auch für MoonBoard und weitere Boards.
