@@ -157,10 +157,17 @@ export function formatGradeByDifficultyId(
 
 /** What a grade band joins its two ends with (`"V3–V5"`). */
 const GRADE_BAND_SEPARATOR = '–';
+/**
+ * The separator when an end carries a "+": thin spaces around the dash, so
+ * `"V3+ – V6"` doesn't read as "V3 +– V6". A thin space is also a line break
+ * opportunity, so a narrow card can wrap the band there instead of cutting it.
+ */
+const SPACED_GRADE_BAND_SEPARATOR = '\u2009–\u2009';
 
 /**
  * A playlist's grade band, `"V3–V5"`, from its low and high difficulty ids
- * (the 10th and 90th percentile of its climbs). One label when both ends read
+ * (the 10th and 90th percentile of its climbs); `"V3+ – V6"`, with thin spaces,
+ * when an end carries a "+". One label when both ends read
  * the same (`"V4"`, which also covers 6b..6b+ under the V format), one end when
  * the other is off the scale, and null when neither is on it.
  *
@@ -177,7 +184,9 @@ export function formatGradeBand(
   const low = formatGradeByDifficultyId(lowDifficultyId, bandFormat, boardName);
   const high = formatGradeByDifficultyId(highDifficultyId, bandFormat, boardName);
   if (!low || !high) return low ?? high;
-  return low === high ? low : `${low}${GRADE_BAND_SEPARATOR}${high}`;
+  if (low === high) return low;
+  const separator = low.endsWith('+') || high.endsWith('+') ? SPACED_GRADE_BAND_SEPARATOR : GRADE_BAND_SEPARATOR;
+  return `${low}${separator}${high}`;
 }
 
 /**

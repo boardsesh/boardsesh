@@ -11,6 +11,7 @@ import {
   useUserPlaylists,
   type CommunityPlaylistFilters,
 } from '@boardsesh/playlists-react';
+import { playlistMixKind } from '@boardsesh/playlist-covers';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
@@ -20,6 +21,7 @@ import { StyleSheet, View } from 'react-native';
 import { FAB } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardThumbnailBoard } from '../../../src/components/boards/BoardThumbnail';
+import { Button } from '../../../src/components/Button';
 import { DiscoverTopChrome } from '../../../src/components/chrome';
 import { iconMap } from '../../../src/components/icon-map';
 import { TabBarHideFollower } from '../../../src/components/navigation/TabBarHideFollower';
@@ -40,9 +42,8 @@ import {
 import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
 import { DiscoverScopeLadder } from '../../../src/components/playlist/DiscoverScopeLadder';
 import { DiscoverSetterShelf, type DiscoverSetter } from '../../../src/components/playlist/DiscoverSetterShelf';
-import type { PlaylistCardSize } from '../../../src/components/playlist/playlist-card-layout';
+import type { PlaylistCardSize, PlaylistCardTextSource } from '../../../src/components/playlist/playlist-card-layout';
 import { PlaylistShelf } from '../../../src/components/playlist/PlaylistShelf';
-import { TextAction } from '../../../src/components/TextAction';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useHasBeenFocused } from '../../../src/hooks/use-has-been-focused';
 import { useHideOnScroll } from '../../../src/hooks/use-hide-on-scroll';
@@ -59,11 +60,13 @@ import {
   buildQuickGridTiles,
   discoverMutedLine,
   generatedPlaylistDisplay,
+  mixesForAngle,
   PERSONAL_SMART_PLAYLIST_TYPES,
   pickDiscoverHero,
   QUICK_GRID_LIMIT,
   quickGridTileKey,
   RECOMMENDED_SMART_PLAYLIST_TYPES,
+  withoutRepeatedLists,
 } from '../../../src/lib/discover/discover-hub-model';
 import { buildDiscoverLadder, isDiscoverLadderNeeded } from '../../../src/lib/discover/discover-ladder';
 import {
@@ -337,8 +340,11 @@ export default function DiscoverLibrary() {
     pageSize: SHELF_PAGE_SIZE,
     enabled: showFollowing && communityReady && isAuthenticated,
   });
-  const popularItems = useMemo(() => withoutOwn(popular.playlists, userId), [popular.playlists, userId]);
-  const newItems = useMemo(() => withoutOwn(fresh.playlists, userId), [fresh.playlists, userId]);
+  const popularItems = useMemo(
+    () => withoutRepeatedLists(withoutOwn(popular.playlists, userId)),
+    [popular.playlists, userId],
+  );
+  const newItems = useMemo(() => withoutRepeatedLists(withoutOwn(fresh.playlists, userId)), [fresh.playlists, userId]);
   const followingItems = following.playlists;
 
   // Made by Boardsesh: the lists Boardsesh rebuilds every night, on this width.
@@ -359,7 +365,9 @@ export default function DiscoverLibrary() {
   );
   const moreCards = useMemo<MoreCard[]>(() => {
     if (!showMore) return [];
-    const cohortCards: MoreCard[] = madeItems
+    // One list per kind, at the climber's angle: Boardsesh builds each kind at
+    // several angles, and "Fresh, Hidden Gems, Fresh" read as a repeat.
+    const cohortCards: MoreCard[] = mixesForAngle(madeItems, activeBoard?.angle)
       .filter((playlist) => playlist.uuid !== hero?.uuid)
       .map((playlist) => ({ kind: 'playlist', playlist }));
     // A smart list Boardsesh picks for this climber, once it has climbs for them.
@@ -371,7 +379,7 @@ export default function DiscoverLibrary() {
           })
         : [];
     return [...cohortCards, ...smartCards];
-  }, [showMore, madeItems, hero?.uuid, isAuthenticated, userId, smartCountsByType]);
+  }, [showMore, madeItems, activeBoard?.angle, hero?.uuid, isAuthenticated, userId, smartCountsByType]);
 
   // New benchmarks: Boardsesh's lists of the newest benchmarks, one per layout
   // and angle, on this width. The climber's own board's list leads and is the
@@ -556,38 +564,45 @@ export default function DiscoverLibrary() {
 
   // Grade first, then who made it; widened, the board replaces the creator.
   const formatPlaylistGradeBand = usePlaylistGradeBand();
-  const renderCommunityCard = useCallback(
-    (playlist: DiscoverablePlaylist, index: number, size: PlaylistCardSize) => {
+  // What a community card prints: the card and its shelf both read it, so the
+  // shelf makes room for exactly the lines its cards draw.
+  const communityCardText = useCallback(
+    (playlist: DiscoverablePlaylist): PlaylistCardTextSource => {
       const muted = discoverMutedLine({
         grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
         byline: playlist.creatorName,
         boardLabel: widened ? widenedBoardLabel(playlist, activeBoard) : null,
         widened,
       });
+      return { title: playlist.name, grade: muted.grade, detail: muted.detail };
+    },
+    [activeBoard, formatPlaylistGradeBand, widened],
+  );
+  const renderCommunityCard = useCallback(
+    (playlist: DiscoverablePlaylist, size: PlaylistCardSize) => {
+      const text = communityCardText(playlist);
       return (
         <DiscoverPlaylistCard
           uuid={playlist.uuid}
-          name={playlist.name}
+          name={text.title}
           size={size}
           color={playlist.color}
           icon={playlist.icon}
-          boardType={playlist.boardType}
-          layoutId={playlist.primaryLayoutId ?? playlist.layoutId}
-          index={index}
-          mutedGrade={muted.grade}
-          mutedDetail={muted.detail}
+          mixKind={playlistMixKind(playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
           onOpen={goToPlaylist}
         />
       );
     },
-    [activeBoard, formatPlaylistGradeBand, goToPlaylist, widened],
+    [communityCardText, goToPlaylist],
   );
   const renderLargeCommunityCard = useCallback(
-    ({ item, index }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, index, 'large'),
+    ({ item }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, 'large'),
     [renderCommunityCard],
   );
   const renderSmallCommunityCard = useCallback(
-    ({ item, index }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, index, 'small'),
+    ({ item }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, 'small'),
     [renderCommunityCard],
   );
 
@@ -607,61 +622,75 @@ export default function DiscoverLibrary() {
     [activeBoard, formatPlaylistGradeBand, widened],
   );
   const pickedForYou = t('library.moreFromBoardsesh.forYou');
+  const moreCardText = useCallback(
+    (card: MoreCard): PlaylistCardTextSource => {
+      if (card.kind === 'smart') return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      const { title, muted } = boardseshMuted(card.playlist);
+      return { title, grade: muted.grade, detail: muted.detail };
+    },
+    [boardseshMuted, pickedForYou, t],
+  );
   const renderMoreCard = useCallback(
-    ({ item: card, index }: ListRenderItemInfo<MoreCard>) => {
+    ({ item: card }: ListRenderItemInfo<MoreCard>) => {
+      const text = moreCardText(card);
       if (card.kind === 'smart') {
         return (
           <DiscoverSmartPlaylistCard
             smartType={card.preset.type}
-            name={t(card.preset.titleI18nKey)}
+            name={text.title}
             size="large"
             color={card.preset.color}
             icon={card.preset.icon}
-            index={index}
-            mutedDetail={pickedForYou}
+            mutedDetail={text.detail}
             onOpen={goToSmartPlaylist}
           />
         );
       }
-      const { title, muted } = boardseshMuted(card.playlist);
       return (
         <DiscoverPlaylistCard
           uuid={card.playlist.uuid}
-          name={title}
+          name={text.title}
           size="large"
           color={card.playlist.color}
           icon={card.playlist.icon}
-          boardType={card.playlist.boardType}
-          layoutId={card.playlist.primaryLayoutId ?? card.playlist.layoutId}
-          index={index}
-          mutedGrade={muted.grade}
-          mutedDetail={muted.detail}
+          mixKind={playlistMixKind(card.playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
           onOpen={goToPlaylist}
         />
       );
     },
-    [boardseshMuted, goToPlaylist, goToSmartPlaylist, pickedForYou, t],
+    [moreCardText, goToPlaylist, goToSmartPlaylist],
   );
 
   // New benchmarks: the card says the board and angle; the muted line, the grade
   // band and how many climbs it holds (at the default width, how many fit).
+  const newBenchmarksCardText = useCallback(
+    (playlist: DiscoverablePlaylist): PlaylistCardTextSource => ({
+      title: newBenchmarksCardTitle(playlist.name),
+      grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null,
+      detail: climbCountLabel(playlist.climbCount),
+    }),
+    [climbCountLabel, formatPlaylistGradeBand],
+  );
   const renderNewBenchmarksCard = useCallback(
-    ({ item: playlist, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
-      <DiscoverPlaylistCard
-        uuid={playlist.uuid}
-        name={newBenchmarksCardTitle(playlist.name)}
-        size="large"
-        color={playlist.color}
-        icon={playlist.icon}
-        boardType={playlist.boardType}
-        layoutId={playlist.primaryLayoutId ?? playlist.layoutId}
-        index={index}
-        mutedGrade={formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null}
-        mutedDetail={climbCountLabel(playlist.climbCount)}
-        onOpen={goToPlaylist}
-      />
-    ),
-    [climbCountLabel, formatPlaylistGradeBand, goToPlaylist],
+    ({ item: playlist }: ListRenderItemInfo<DiscoverablePlaylist>) => {
+      const text = newBenchmarksCardText(playlist);
+      return (
+        <DiscoverPlaylistCard
+          uuid={playlist.uuid}
+          name={text.title}
+          size="large"
+          color={playlist.color}
+          icon={playlist.icon}
+          mixKind={playlistMixKind(playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
+          onOpen={goToPlaylist}
+        />
+      );
+    },
+    [newBenchmarksCardText, goToPlaylist],
   );
   // See all opens the list for the climber's own board, in Discover's stack, the
   // way every Boardsesh list on the hub opens.
@@ -885,12 +914,20 @@ export default function DiscoverLibrary() {
           ? 'loading'
           : 'none';
 
-  const popularTitle = shelfScopeName
-    ? t('library.sections.popularOn', { board: shelfScopeName })
-    : t('library.sections.popularEverywhere');
-  const newTitle = shelfScopeName
-    ? t('library.sections.newOn', { board: shelfScopeName })
-    : t('library.sections.newEverywhere');
+  // The capsule already names the layout, so the default width says only what
+  // the shelf is; a widened scope says how wide.
+  const popularTitle =
+    scopeWidth === 'layout'
+      ? t('library.sections.popular')
+      : shelfScopeName
+        ? t('library.sections.popularOn', { board: shelfScopeName })
+        : t('library.sections.popularEverywhere');
+  const newTitle =
+    scopeWidth === 'layout'
+      ? t('library.sections.new')
+      : shelfScopeName
+        ? t('library.sections.newOn', { board: shelfScopeName })
+        : t('library.sections.newEverywhere');
   // The capsule already names the layout, so the default width keeps the plain
   // title; a widened scope says how wide, like the community shelves.
   const moreTitle =
@@ -979,13 +1016,14 @@ export default function DiscoverLibrary() {
         items={items}
         renderItem={cardSize === 'large' ? renderLargeCommunityCard : renderSmallCommunityCard}
         keyExtractor={playlistKey}
+        cardText={communityCardText}
         cardSize={cardSize}
       />
     ) : null;
 
   const gridTileNodes = useMemo<DiscoverQuickGridTile[]>(
     () =>
-      gridTiles.map((tile, index) => {
+      gridTiles.map((tile) => {
         const key = quickGridTileKey(tile);
         if (tile.kind === 'smart') {
           const preset = SMART_BY_TYPE.get(tile.smart.type);
@@ -995,10 +1033,8 @@ export default function DiscoverLibrary() {
               <DiscoverSmartQuickTile
                 smartType={tile.smart.type}
                 title={preset ? t(preset.titleI18nKey) : tile.smart.type}
-                countLabel={climbCountLabel(tile.smart.count)}
                 color={preset?.color}
                 icon={preset?.icon}
-                index={index}
                 onOpen={goToSmartPlaylist}
               />
             ),
@@ -1011,18 +1047,14 @@ export default function DiscoverLibrary() {
             <DiscoverPlaylistQuickTile
               uuid={playlist.uuid}
               title={playlist.name}
-              countLabel={climbCountLabel(playlist.climbCount)}
               color={playlist.color}
               icon={playlist.icon}
-              boardType={playlist.boardType}
-              layoutId={playlist.layoutId}
-              index={index}
               onOpen={goToPlaylist}
             />
           ),
         };
       }),
-    [gridTiles, climbCountLabel, goToPlaylist, goToSmartPlaylist, t],
+    [gridTiles, goToPlaylist, goToSmartPlaylist, t],
   );
 
   const sectionNodes: Record<DiscoverSectionId, () => ReactNode> = {
@@ -1031,18 +1063,13 @@ export default function DiscoverLibrary() {
         <DiscoverQuickGrid
           tiles={gridTileNodes}
           footer={
+            // One link to the library. When the only lists the grid left out are
+            // saved on other boards, it opens on the saved ones.
             savedOtherBoards > 0 || hasMoreOwnPlaylists ? (
-              <>
-                {savedOtherBoards > 0 ? (
-                  <DiscoverQuickGridLink
-                    label={t('library.savedOtherBoards', { count: savedOtherBoards })}
-                    onPress={openSavedPlaylists}
-                  />
-                ) : null}
-                {hasMoreOwnPlaylists ? (
-                  <DiscoverQuickGridLink label={t('library.quickGrid.seeAll')} onPress={openAllPlaylists} />
-                ) : null}
-              </>
+              <DiscoverQuickGridLink
+                label={t('library.quickGrid.seeAll')}
+                onPress={hasMoreOwnPlaylists ? openAllPlaylists : openSavedPlaylists}
+              />
             ) : null
           }
         />
@@ -1068,6 +1095,7 @@ export default function DiscoverLibrary() {
           items={moreCards}
           renderItem={renderMoreCard}
           keyExtractor={moreCardKey}
+          cardText={moreCardText}
           cardSize="large"
         />
       ) : null,
@@ -1084,6 +1112,7 @@ export default function DiscoverLibrary() {
           items={newBenchmarkItems}
           renderItem={renderNewBenchmarksCard}
           keyExtractor={playlistKey}
+          cardText={newBenchmarksCardText}
           cardSize="large"
         />
       ) : null,
@@ -1096,9 +1125,13 @@ export default function DiscoverLibrary() {
     setters: () =>
       activeBoard && (settersLoading || setters.length > 0) ? (
         <DiscoverSetterShelf
-          title={t('library.sections.settersOn', {
-            board: discoverLayoutLabel(activeBoard.boardType, activeBoard.layoutId, activeBoard.name),
-          })}
+          title={
+            scopeWidth === 'layout'
+              ? t('library.sections.setters')
+              : t('library.sections.settersOn', {
+                  board: discoverLayoutLabel(activeBoard.boardType, activeBoard.layoutId, activeBoard.name),
+                })
+          }
           setters={setters}
           loading={settersLoading}
           countLabel={climbCountLabel}
@@ -1143,7 +1176,13 @@ export default function DiscoverLibrary() {
       footer={
         emptyState === 'none' || emptyState === 'empty' ? (
           <View style={styles.customize}>
-            <TextAction label={t('library.customizeDiscover')} onPress={openDiscoverSettings} chevron />
+            <Button
+              title={t('library.customizeDiscover')}
+              variant="outlined"
+              size="small"
+              icon="view.options"
+              onPress={openDiscoverSettings}
+            />
           </View>
         ) : null
       }
@@ -1194,5 +1233,6 @@ export default function DiscoverLibrary() {
 
 const styles = StyleSheet.create({
   createFab: { position: 'absolute', right: spacing[4] },
-  customize: { flexDirection: 'row', justifyContent: 'center', paddingVertical: spacing[4] },
+  // The last shelf ends with its 28pt gap; the button sits centred under it.
+  customize: { flexDirection: 'row', justifyContent: 'center', paddingBottom: spacing[6] },
 });

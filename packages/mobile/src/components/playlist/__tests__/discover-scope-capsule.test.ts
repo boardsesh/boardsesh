@@ -19,6 +19,8 @@ describe('the Discover scope capsule', () => {
     const menu = capsule({ board: KILTER, width: 'layout', widths: ['layout', 'brand', 'all'], onChange: vi.fn() });
     expect(menu.label).toBe('Kilter Original');
     expect(menu.active).toBe(false);
+    // A chevron: it picks what Discover shows, it isn't a filter that is off.
+    expect(menu.chevron).toBe(true);
     expect(menu.options.map((option) => option.label)).toEqual([
       'Kilter Original',
       'library.scope.allBrand:{"brand":"Kilter"}',

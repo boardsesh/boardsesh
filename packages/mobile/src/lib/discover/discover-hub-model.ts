@@ -33,7 +33,7 @@ export const RECOMMENDED_SMART_PLAYLIST_TYPES: readonly SmartPlaylistType[] = [
   'RECOMMENDED_CROWD_FAVORITES',
 ];
 
-export type QuickGridPlaylist = { uuid: string };
+export type QuickGridPlaylist = { uuid: string; climbCount?: number };
 export type QuickGridSmartList = { type: SmartPlaylistType; count: number };
 
 export type QuickGridTile<Playlist extends QuickGridPlaylist> =
@@ -47,9 +47,10 @@ export function quickGridTileKey<Playlist extends QuickGridPlaylist>(tile: Quick
 
 /**
  * The quick grid: saved playlists first, then the climber's own (a playlist they
- * saved is not repeated), then their smart lists. Smart lists with climbs fill
- * any room left; empty ones only fill up to two rows, so a climber with nothing
- * saved yet still gets their Liked and Five Stars lists to start from.
+ * saved is not repeated, and one of their own with no climbs yet is left for the
+ * library), then their smart lists. Smart lists with climbs fill any room left;
+ * empty ones only fill up to two rows, so a climber with nothing saved yet still
+ * gets their Liked and Five Stars lists to start from.
  */
 export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
   saved,
@@ -73,7 +74,7 @@ export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
   }
   for (const playlist of own) {
     if (tiles.length >= limit) return tiles;
-    if (seen.has(playlist.uuid)) continue;
+    if (seen.has(playlist.uuid) || playlist.climbCount === 0) continue;
     seen.add(playlist.uuid);
     tiles.push({ kind: 'own', playlist });
   }
@@ -118,6 +119,51 @@ export function generatedPlaylistDisplay(name: string): GeneratedPlaylistDisplay
 }
 
 export type HeroCandidate = { uuid: string; name: string; icon?: string | null };
+
+/** What `withoutRepeatedLists` compares. */
+export type RepeatablePlaylist = { creatorId: string; name: string };
+
+/**
+ * A community shelf with one list per creator and name: the same climber's
+ * "Kids" twice (one per board, or saved over) reads as a bug, not as choice.
+ * Names compare without case or edge spaces. The first, most saved or newest
+ * by the shelf's order, stays.
+ */
+export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(playlists: readonly Playlist[]): Playlist[] {
+  const seen = new Set<string>();
+  return playlists.filter((playlist) => {
+    const key = `${playlist.creatorId}\u0000${playlist.name.trim().toLocaleLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** What `mixesForAngle` reads. */
+export type AngledMix = { name: string; boardType: string; layoutId?: number | null };
+
+/**
+ * One Boardsesh list per kind and layout: the one built at the climber's angle,
+ * else the first (the most saved). Boardsesh builds each kind at several angles,
+ * so without this a shelf read "Fresh, Hidden Gems, Fresh". Lists keep their
+ * order. Without an angle, the first of each kind stays.
+ */
+export function mixesForAngle<Mix extends AngledMix>(mixes: readonly Mix[], angle: number | null | undefined): Mix[] {
+  const chosen = new Map<string, Mix>();
+  for (const mix of mixes) {
+    const { title, angle: mixAngle } = generatedPlaylistDisplay(mix.name);
+    const key = `${mix.boardType}:${mix.layoutId ?? ''}:${title}`;
+    const current = chosen.get(key);
+    if (!current) {
+      chosen.set(key, mix);
+      continue;
+    }
+    const currentAtAngle = angle != null && generatedPlaylistDisplay(current.name).angle === angle;
+    if (!currentAtAngle && angle != null && mixAngle === angle) chosen.set(key, mix);
+  }
+  const kept = new Set(chosen.values());
+  return mixes.filter((mix) => kept.has(mix));
+}
 
 function isCrowdFavorites(candidate: HeroCandidate): boolean {
   return candidate.icon === CROWD_FAVORITES_ICON || candidate.name.startsWith(CROWD_FAVORITES_LABEL);

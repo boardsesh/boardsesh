@@ -6,11 +6,14 @@ import { GlassActionToolbar, GlassToolbarAction } from '../chrome/GlassActionToo
 import { ChromeIconButton } from '../ChromeIconButton';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { Text } from '../Text';
+import { Button } from '../Button';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
 import type { StoryModule } from '../../dev/stories/types';
+import { spacing } from '../../theme/tokens';
 import { DiscoverLibraryView, type DiscoverLibraryViewProps } from './DiscoverLibraryView';
 import { DiscoverScopeCapsule } from './DiscoverScopeCapsule';
 import { DiscoverScopeLadder } from './DiscoverScopeLadder';
@@ -22,20 +25,21 @@ import { DiscoverQuickGrid, DiscoverQuickGridLink, type DiscoverQuickGridTile } 
 import { DiscoverSetterShelf } from './DiscoverSetterShelf';
 import { PlaylistHeroCard } from './PlaylistHeroCard';
 import { PlaylistShelf } from './PlaylistShelf';
+import type { PlaylistCardTextSource } from './playlist-card-layout';
 
 import { MaterialAppBarTitle } from '../chrome/MaterialAppBarTitle';
 import { MaterialSearchAction, SearchToolbarAction } from '../chrome/SearchToolbarAction';
 import { useTheme } from '../../providers/theme-provider';
 
 const noop = () => {};
-const VIOLET = '#7855FF';
-const TEAL = '#0F9F8A';
 
 type StoryPlaylist = {
   uuid: string;
   name: string;
   color: string;
   icon?: string;
+  /** A Boardsesh mix: its cover takes the kind's colour and emoji. */
+  mixKind?: PlaylistMixKind;
   boardType: string;
   layoutId: number;
   grade?: string;
@@ -43,37 +47,60 @@ type StoryPlaylist = {
   climbCount: number;
 };
 
-const KILTER = { boardType: 'kilter', layoutId: 1 };
+// Kilter Homewall, as on the round-3 mocks: synced circuits keep Aurora's
+// paint-chart colours (#0000FF, #FF0000, #FF8000), which the covers tame.
+const HOMEWALL = { boardType: 'kilter', layoutId: 8 };
 const TENSION_MIRROR = { boardType: 'tension', layoutId: 10 };
 const MOON_2024 = { boardType: 'moonboard', layoutId: 3 };
+/** "V3+ – V6": thin spaces round the dash when an end carries a "+". */
+const CLASSICS_BAND = 'V3+\u2009–\u2009V6';
 
 // The quick grid: saved first, then your own, then your smart lists.
 const QUICK: StoryPlaylist[] = [
-  { uuid: 'q1', name: 'Power Endurance Circuit', color: VIOLET, ...KILTER, climbCount: 12 },
-  { uuid: 'q2', name: 'Kilter Original faves', icon: '⭐', color: '#0891B2', ...KILTER, climbCount: 9 },
-  { uuid: 'q3', name: 'Friday crew', color: TEAL, ...KILTER, climbCount: 6 },
-  { uuid: 'q4', name: 'Warm-up laps', color: '#2563EB', ...KILTER, climbCount: 9 },
-  { uuid: 'q5', name: 'Kilter Original projects', icon: '🔥', color: '#B86BFF', ...KILTER, climbCount: 10 },
+  { uuid: 'q1', name: 'aerobic hw 4x4', color: '#0000FF', ...HOMEWALL, climbCount: 16 },
+  { uuid: 'q2', name: 'Try Harder', icon: '💪', color: '#8000FF', ...HOMEWALL, climbCount: 24 },
+  { uuid: 'q3', name: 'my hw classics', color: '#FF8000', ...HOMEWALL, climbCount: 11 },
+  { uuid: 'q5', name: 'warmups', color: '#0000FF', ...HOMEWALL, climbCount: 3 },
+  { uuid: 'q6', name: 'Sunday sesh', icon: '🔥', color: '#FF0000', ...HOMEWALL, climbCount: 9 },
 ];
 
 const MORE: StoryPlaylist[] = [
   {
     uuid: 'g1',
     name: 'Hidden Gems',
-    icon: '💎',
+    mixKind: 'hidden-gems',
     color: '#9C27B0',
-    ...KILTER,
-    grade: 'V4–V7',
+    ...HOMEWALL,
+    grade: 'V1–V8+',
     by: '40°',
     climbCount: 50,
   },
-  { uuid: 'g2', name: 'Fresh', icon: '🌱', color: '#FBBF24', ...KILTER, grade: 'V3–V6', by: '40°', climbCount: 50 },
+  {
+    uuid: 'g2',
+    name: 'Fresh',
+    mixKind: 'fresh',
+    color: '#FBBF24',
+    ...HOMEWALL,
+    grade: 'V1–V8',
+    by: '40°',
+    climbCount: 50,
+  },
 ];
 
 const POPULAR: StoryPlaylist[] = [
-  { uuid: 'p1', name: 'Sunday Projects', color: TEAL, ...KILTER, grade: 'V7–V8', by: 'PowerPinch', climbCount: 14 },
   {
-    uuid: 'p2',
+    uuid: 'p1',
+    name: 'Classics',
+    color: '#FF8000',
+    ...HOMEWALL,
+    grade: CLASSICS_BAND,
+    by: 'Marek Sotola',
+    climbCount: 30,
+  },
+  { uuid: 'p2', name: 'Kids', color: '#808080', ...HOMEWALL, grade: 'V0–V1', by: 'Brian Carlson', climbCount: 22 },
+  { uuid: 'p3', name: 'Power endurance', color: '#0000FF', ...HOMEWALL, grade: 'V4–V6', by: 'jwilder', climbCount: 18 },
+  {
+    uuid: 'p4',
     name: 'TB2 Mirror Moves',
     color: '#DB2777',
     ...TENSION_MIRROR,
@@ -82,35 +109,32 @@ const POPULAR: StoryPlaylist[] = [
     climbCount: 22,
   },
   {
-    uuid: 'p3',
-    name: 'Flash Pyramid V3-V5',
-    color: '#047857',
-    ...KILTER,
-    grade: 'V3–V5',
-    by: 'FlashQueen',
+    uuid: 'p5',
+    name: 'Comp sim',
+    icon: '🏆',
+    color: '#8000FF',
+    ...HOMEWALL,
+    grade: 'V5–V7',
+    by: 'senderone',
     climbCount: 15,
   },
 ];
 
 const NEW: StoryPlaylist[] = [
-  { uuid: 'n1', name: 'Crimpy Warmups', color: VIOLET, ...KILTER, grade: 'V2–V3', by: 'CrimpLord', climbCount: 10 },
+  { uuid: 'n1', name: 'j', color: '#FF0000', ...HOMEWALL, grade: 'V0–V2', by: 'MH49X2', climbCount: 6 },
+  { uuid: 'n2', name: 'tension proj', color: '#0F9F8A', ...HOMEWALL, grade: 'V5–V7', by: 'MH49X2', climbCount: 8 },
+  // The widest band a 104pt card meets: it wraps at the largest text sizes (#8406).
+  { uuid: 'n3', name: 'dream x4', color: '#047857', ...HOMEWALL, grade: 'V10–V14', by: 'MH49X2', climbCount: 4 },
+  { uuid: 'n4', name: 'projects', color: '#2563EB', ...HOMEWALL, grade: 'V5–V9', by: 'MH49X2', climbCount: 7 },
   {
-    uuid: 'n2',
-    name: 'Heel Hook Heaven',
+    uuid: 'n5',
+    name: 'crimp week',
+    icon: '🤏',
     color: '#DB2777',
-    ...KILTER,
-    grade: 'V5–V7',
-    by: 'SpiderMonkey',
-    climbCount: 8,
-  },
-  {
-    uuid: 'n3',
-    name: 'Power Endurance Circuit',
-    color: TEAL,
-    ...KILTER,
+    ...HOMEWALL,
     grade: 'V4–V6',
-    by: 'DynoKing',
-    climbCount: 12,
+    by: 'tonykk',
+    climbCount: 10,
   },
 ];
 
@@ -118,7 +142,7 @@ const MOON_POPULAR: StoryPlaylist[] = [
   {
     uuid: 'pm1',
     name: 'MoonBoard 2024 benchmarks',
-    color: VIOLET,
+    color: '#7855FF',
     ...MOON_2024,
     grade: 'V4–V7',
     by: 'WoodsBeast',
@@ -127,20 +151,20 @@ const MOON_POPULAR: StoryPlaylist[] = [
 ];
 
 const SETTERS = [
-  { username: 'CrimpLord', climbCount: 8 },
-  { username: 'DynoKing', climbCount: 12 },
-  { username: 'FlashQueen', climbCount: 10 },
-  { username: 'PowerPinch', climbCount: 15 },
-  { username: 'SpiderMonkey', climbCount: 10 },
+  { username: 'kilterjackie', climbCount: 471 },
+  { username: 'jwilder', climbCount: 449 },
+  { username: 'briancarlson', climbCount: 447 },
+  { username: 'senderone', climbCount: 443 },
+  { username: 'tonykk', climbCount: 427 },
 ];
 
 const keyExtractor = (playlist: { uuid: string }) => playlist.uuid;
 const LAYOUT_NAMES: Record<string, string> = {
-  'kilter:1': 'Kilter Original',
+  'kilter:8': 'Kilter Homewall',
   'tension:10': 'Tension 2 Mirror',
   'moonboard:3': 'MoonBoard 2024',
 };
-const STORY_BOARD = { boardType: 'kilter', layoutId: 1, name: null };
+const STORY_BOARD = { boardType: 'kilter', layoutId: 8, name: null };
 const STORY_MOONBOARD = { boardType: 'moonboard', layoutId: 3, name: null };
 const STORY_WIDTHS = ['layout', 'brand', 'all'] as const;
 function moonLayoutName(layoutId: number): string {
@@ -164,40 +188,39 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
   const [chromeHeight, setChromeHeight] = useState(insets.top + 56);
   const widened = state === 'allBoards';
   const scopeWidth: DiscoverScopeWidth = widened ? 'all' : 'layout';
-  const renderCard = useCallback(
-    (item: StoryPlaylist, index: number, size: 'small' | 'large') => {
+  const cardText = useCallback(
+    (item: StoryPlaylist): PlaylistCardTextSource => {
       const muted = discoverMutedLine({
         grade: item.grade,
         byline: item.by,
         boardLabel: LAYOUT_NAMES[`${item.boardType}:${item.layoutId}`],
         widened,
       });
+      return { title: item.name, grade: muted.grade, detail: muted.detail };
+    },
+    [widened],
+  );
+  const renderCard = useCallback(
+    (item: StoryPlaylist, size: 'small' | 'large') => {
+      const text = cardText(item);
       return (
         <DiscoverPlaylistCard
           uuid={item.uuid}
-          name={item.name}
+          name={text.title}
           size={size}
           icon={item.icon}
           color={item.color}
-          boardType={item.boardType}
-          layoutId={item.layoutId}
-          index={index}
-          mutedGrade={muted.grade}
-          mutedDetail={muted.detail}
+          mixKind={item.mixKind}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
           onOpen={noop}
         />
       );
     },
-    [widened],
+    [cardText],
   );
-  const renderLarge = useCallback(
-    ({ item, index }: { item: StoryPlaylist; index: number }) => renderCard(item, index, 'large'),
-    [renderCard],
-  );
-  const renderSmall = useCallback(
-    ({ item, index }: { item: StoryPlaylist; index: number }) => renderCard(item, index, 'small'),
-    [renderCard],
-  );
+  const renderLarge = useCallback(({ item }: { item: StoryPlaylist }) => renderCard(item, 'large'), [renderCard]);
+  const renderSmall = useCallback(({ item }: { item: StoryPlaylist }) => renderCard(item, 'small'), [renderCard]);
   const moon = state === 'ladder';
   const quickTiles = useMemo<DiscoverQuickGridTile[]>(
     () =>
@@ -209,7 +232,6 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 <DiscoverSmartQuickTile
                   smartType="FIVE_STARS"
                   title="Five Stars"
-                  countLabel="1,073 climbs"
                   icon="⭐"
                   color="#FBBF24"
                   onOpen={noop}
@@ -222,7 +244,6 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 <DiscoverSmartQuickTile
                   smartType="CREATED_CLIMBS"
                   title="My climbs"
-                  countLabel="0 climbs"
                   icon="🛠️"
                   color="#9C27B0"
                   onOpen={noop}
@@ -235,7 +256,6 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 <DiscoverSmartQuickTile
                   smartType="LIKED_CLIMBS"
                   title="Liked Climbs"
-                  countLabel="0 climbs"
                   icon="❤️"
                   color="#EC4899"
                   onOpen={noop}
@@ -244,31 +264,26 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
             },
           ]
         : [
-            ...QUICK.map((playlist, index) => ({
+            ...QUICK.map((playlist) => ({
               key: playlist.uuid,
               element: (
                 <DiscoverPlaylistQuickTile
                   uuid={playlist.uuid}
                   title={playlist.name}
-                  countLabel={`${playlist.climbCount} climbs`}
                   icon={playlist.icon}
                   color={playlist.color}
-                  boardType={playlist.boardType}
-                  layoutId={playlist.layoutId}
-                  index={index}
                   onOpen={noop}
                 />
               ),
             })),
             {
-              key: 'five',
+              key: 'liked',
               element: (
                 <DiscoverSmartQuickTile
-                  smartType="FIVE_STARS"
-                  title="Five Stars"
-                  countLabel="1,073 climbs"
-                  icon="⭐"
-                  color="#FBBF24"
+                  smartType="LIKED_CLIMBS"
+                  title="Liked Climbs"
+                  icon="❤️"
+                  color="#EC4899"
                   onOpen={noop}
                 />
               ),
@@ -280,11 +295,13 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
     <PlaylistHeroCard
       title="Crowd Favorites"
       eyebrow={t('library.sections.madeByBoardsesh')}
-      muted={{ grade: moon ? 'V4–V8' : 'V3–V7', detail: '40°' }}
+      muted={{ grade: moon ? 'V4–V8' : 'V1–V6', detail: '40°' }}
+      coverId="crowd-favorites-40"
       color="#D65A4F"
+      mixKind="crowd-favorites"
       boardType={moon ? 'moonboard' : 'kilter'}
-      layoutId={moon ? 3 : 1}
-      board={storyThumbnailBoard(moon ? 'moonboard-2024' : 'kilter-original-12x12')}
+      layoutId={moon ? 3 : 8}
+      board={storyThumbnailBoard(moon ? 'moonboard-2024' : 'kilter-homewall-10x10')}
       onOpen={noop}
       onPlay={noop}
     />
@@ -376,11 +393,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
             <>
               <DiscoverQuickGrid
                 tiles={quickTiles}
-                footer={
-                  moon ? null : (
-                    <DiscoverQuickGridLink label={t('library.savedOtherBoards', { count: 3 })} onPress={noop} />
-                  )
-                }
+                footer={moon ? null : <DiscoverQuickGridLink label={t('library.quickGrid.seeAll')} onPress={noop} />}
               />
               {hero}
               <PlaylistShelf
@@ -388,19 +401,19 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 items={MORE}
                 renderItem={renderLarge}
                 keyExtractor={keyExtractor}
+                cardText={cardText}
                 hasMore={false}
                 onEndReached={noop}
                 cardSize="large"
               />
               <PlaylistShelf
-                title={
-                  widened
-                    ? t('library.sections.popularEverywhere')
-                    : t('library.sections.popularOn', { board: moon ? 'MoonBoard 2024' : 'Kilter Original' })
-                }
+                title={widened ? t('library.sections.popularEverywhere') : t('library.sections.popular')}
+                actionLabel={t('library.allPlaylists.seeAll')}
+                onActionPress={noop}
                 items={moon ? MOON_POPULAR : widened ? POPULAR : POPULAR.filter((item) => item.boardType === 'kilter')}
                 renderItem={renderLarge}
                 keyExtractor={keyExtractor}
+                cardText={cardText}
                 hasMore={false}
                 onEndReached={noop}
                 cardSize="large"
@@ -420,7 +433,11 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 />
               ) : null}
               <DiscoverSetterShelf
-                title={t('library.sections.settersOn', { board: moon ? 'MoonBoard 2024' : 'Kilter Original' })}
+                title={
+                  widened
+                    ? t('library.sections.settersOn', { board: 'Kilter Homewall' })
+                    : t('library.sections.setters')
+                }
                 setters={SETTERS}
                 loading={false}
                 countLabel={(count) => `${count} climbs`}
@@ -428,14 +445,13 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
               />
               {moon ? null : (
                 <PlaylistShelf
-                  title={
-                    widened
-                      ? t('library.sections.newEverywhere')
-                      : t('library.sections.newOn', { board: 'Kilter Original' })
-                  }
+                  title={widened ? t('library.sections.newEverywhere') : t('library.sections.new')}
+                  actionLabel={t('library.allPlaylists.seeAll')}
+                  onActionPress={noop}
                   items={NEW}
                   renderItem={renderSmall}
                   keyExtractor={keyExtractor}
+                  cardText={cardText}
                   hasMore={false}
                   onEndReached={noop}
                   cardSize="small"
@@ -443,6 +459,19 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
               )}
             </>
           ) : undefined
+        }
+        footer={
+          state === 'none' || state === 'ladder' || state === 'allBoards' ? (
+            <View style={styles.customize}>
+              <Button
+                title={t('library.customizeDiscover')}
+                variant="outlined"
+                size="small"
+                icon="view.options"
+                onPress={noop}
+              />
+            </View>
+          ) : null
         }
       />
     </View>
@@ -495,5 +524,8 @@ const stories: StoryModule = {
     },
   },
 };
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  customize: { flexDirection: 'row', justifyContent: 'center', paddingBottom: spacing[6] },
+});
 export default stories;

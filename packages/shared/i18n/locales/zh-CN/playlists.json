@@ -32,8 +32,10 @@
       "madeByBoardsesh": "Boardsesh 出品",
       "community": "社区线路集",
       "following": "来自你关注的岩友",
+      "popular": "热门",
       "popularOn": "{{board}} 热门",
       "popularEverywhere": "所有训练板热门",
+      "new": "最新",
       "newOn": "{{board}} 最新",
       "newEverywhere": "所有训练板最新",
       "moreFromBoardsesh": "更多 Boardsesh 出品",
@@ -44,6 +46,7 @@
       "newBenchmarksOn": "{{board}} 上新的基准线路",
       "newVerifiedOn": "{{board}} 上新的已认证线路",
       "newBenchmarksEverywhere": "所有训练板上新的基准线路",
+      "setters": "定线员",
       "settersOn": "{{board}} 的定线员"
     },
     "scope": {
@@ -83,8 +86,6 @@
       "shortSessions": "短时训练",
       "removeRecentA11y": "从最近中移除 {{name}}"
     },
-    "savedOtherBoards_one": "其他训练板上还保存了 {{count, number}} 个",
-    "savedOtherBoards_other": "其他训练板上还保存了 {{count, number}} 个",
     "customizeDiscover": "自定义发现",
     "ladder": {
       "noneHere": "这里还没有公开线路集。",

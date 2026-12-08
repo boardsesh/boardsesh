@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { playlistMixKind } from '@boardsesh/playlist-covers';
 import type { BoardThumbnailBoard } from '../boards/BoardThumbnail';
 import type { DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
 import { usePlaylistQuickPlay } from '../../lib/playlists/use-playlist-quick-play';
@@ -9,6 +10,9 @@ export type DiscoverHeroPlaylist = {
   uuid: string;
   name: string;
   color?: string;
+  /** With `isGeneratedRecommendation`, tells which Boardsesh mix it is, for its colour. */
+  icon?: string | null;
+  isGeneratedRecommendation?: boolean;
   boardType: string;
   layoutId?: number | null;
   primaryLayoutId?: number | null;
@@ -40,12 +44,18 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
   );
   const quickPlay = usePlaylistQuickPlay(quickPlayTarget);
   const handleOpen = useCallback(() => onOpen(playlist.uuid), [onOpen, playlist.uuid]);
+  const mixKind = playlistMixKind({
+    icon: playlist.icon,
+    isGeneratedRecommendation: playlist.isGeneratedRecommendation,
+  });
   return (
     <PlaylistHeroCard
       title={title}
       eyebrow={t('library.sections.madeByBoardsesh')}
       muted={muted}
+      coverId={playlist.uuid}
       color={playlist.color}
+      mixKind={mixKind}
       boardType={playlist.boardType}
       layoutId={layoutId}
       board={board}

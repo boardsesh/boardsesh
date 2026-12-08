@@ -94,20 +94,28 @@ describe('Discover card callback adapters', () => {
     fireEvent.click(card.getByText('Projects'));
     expect(onOpen).toHaveBeenCalledWith('PROJECTS');
 
-    const tile = render(
-      <DiscoverSmartQuickTile smartType="FIVE_STARS" title="Five Stars" countLabel="3 climbs" onOpen={onOpen} />,
-    );
+    const tile = render(<DiscoverSmartQuickTile smartType="FIVE_STARS" title="Five Stars" onOpen={onOpen} />);
     fireEvent.click(tile.getByText('Five Stars'));
     expect(onOpen).toHaveBeenCalledWith('FIVE_STARS');
   });
 
+  it('keys every cover on what it opens, so a grey list keeps its colour', () => {
+    const onOpen = vi.fn();
+    render(<DiscoverPlaylistCard uuid="kids" name="Kids" size="large" color="#808080" onOpen={onOpen} />);
+    expect((cardRender.mock.lastCall?.[0] as PlaylistCardProps | undefined)?.coverId).toBe('kids');
+    render(<DiscoverSmartPlaylistCard smartType="LIKED_CLIMBS" name="Liked" size="large" onOpen={onOpen} />);
+    expect((cardRender.mock.lastCall?.[0] as PlaylistCardProps | undefined)?.coverId).toBe('smart:LIKED_CLIMBS');
+    render(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" onOpen={onOpen} />);
+    expect((tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps | undefined)?.coverId).toBe('mine');
+    render(<DiscoverSmartQuickTile smartType="PROJECTS" title="Projects" onOpen={onOpen} />);
+    expect((tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps | undefined)?.coverId).toBe('smart:PROJECTS');
+  });
+
   it('playlist tiles open by uuid and keep their press handler across a relabel', () => {
     const onOpen = vi.fn();
-    const view = render(
-      <DiscoverPlaylistQuickTile uuid="mine" title="Crimps" countLabel="12 climbs" onOpen={onOpen} />,
-    );
+    const view = render(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" color="#0000FF" onOpen={onOpen} />);
     const first = tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps;
-    view.rerender(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" countLabel="13 climbs" onOpen={onOpen} />);
+    view.rerender(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" color="#FF0000" onOpen={onOpen} />);
     const second = tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps;
     expect(second.onPress).toBe(first.onPress);
     fireEvent.click(view.getByText('Crimps'));

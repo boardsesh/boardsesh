@@ -6,32 +6,31 @@ import { TextAction } from '../TextAction';
 import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
-import { PlaylistPreviewSquare } from './PlaylistPreviewSquare';
+import { SHELF_SECTION_GAP } from '../ShelfHeader';
+import { PlaylistCover } from './PlaylistCover';
 
-/** The tile's height and its art's side (#8387: 179x56 on a 402pt phone, art 56). */
+/** The tile's height and its cover's side (#8387: 179x56 on a 402pt phone, cover 56). */
 export const QUICK_TILE_HEIGHT = 56;
 
 export type PlaylistQuickTileProps = {
   title: string;
-  /** "12 climbs": the only Discover card that says how many climbs, because it is yours. */
-  countLabel: string;
+  /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
+  coverId: string;
   color?: string;
   icon?: string;
-  boardType?: string;
-  layoutId?: number | null;
-  index?: number;
   onPress: () => void;
 };
 
-/** One quick tile: the art flush left, a one-line title and a muted count. */
+/**
+ * One quick tile: the cover flush left and the title, up to two lines. No
+ * count: these are the climber's own lists, and a column of "1 climb" lines was
+ * noise (round 3).
+ */
 export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   title,
-  countLabel,
+  coverId,
   color,
   icon,
-  boardType,
-  layoutId,
-  index = 0,
   onPress,
 }: PlaylistQuickTileProps) {
   const { systemColors } = useTheme();
@@ -44,25 +43,13 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
       onPress={handlePress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${countLabel}`}
+      accessibilityLabel={title}
       style={[styles.tile, { backgroundColor: systemColors.secondaryBackground }]}
     >
-      <PlaylistPreviewSquare
-        color={color}
-        icon={icon}
-        index={index}
-        size={QUICK_TILE_HEIGHT}
-        boardType={boardType}
-        layoutId={layoutId}
-        emptyCover="board"
-        cornerRadius={0}
-      />
+      <PlaylistCover coverId={coverId} color={color} icon={icon} size={QUICK_TILE_HEIGHT} cornerRadius={0} />
       <View style={styles.text}>
-        <Text variant="footnote" emphasized numberOfLines={1}>
+        <Text variant="footnote" emphasized numberOfLines={2}>
           {title}
-        </Text>
-        <Text variant="caption1" tone="secondary" numberOfLines={1}>
-          {countLabel}
         </Text>
       </View>
     </PressableSurface>
@@ -74,7 +61,7 @@ export type DiscoverQuickGridTile = { key: string; element: ReactNode };
 export type DiscoverQuickGridProps = {
   /** The tiles, already built: at most six, two to a row. */
   tiles: readonly DiscoverQuickGridTile[];
-  /** Links under the grid ("3 more saved on other boards ›"), each a `TextAction`. */
+  /** The link under the grid ("All your playlists ›"), a `TextAction`. */
   footer?: ReactNode;
 };
 
@@ -110,9 +97,10 @@ export function DiscoverQuickGridLink({ label, onPress }: { label: string; onPre
 }
 
 const styles = StyleSheet.create({
-  section: { paddingTop: spacing[4], paddingBottom: spacing[6] },
+  // The capsule row above sits 16pt off; the next block starts one shelf gap below.
+  section: { paddingTop: spacing[4], paddingBottom: SHELF_SECTION_GAP },
   grid: { paddingHorizontal: spacing[4], gap: spacing[2] },
-  row: { flexDirection: 'row', gap: spacing[3] },
+  row: { flexDirection: 'row', gap: spacing[2] },
   cell: { flex: 1, minWidth: 0 },
   tile: {
     minHeight: QUICK_TILE_HEIGHT,
@@ -121,12 +109,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...cardCorners,
   },
-  text: { flex: 1, minWidth: 0, paddingHorizontal: spacing[2], gap: 1 },
+  text: { flex: 1, minWidth: 0, paddingHorizontal: spacing[2] },
   footer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: spacing[4],
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[3],
+    paddingTop: spacing[1],
   },
 });

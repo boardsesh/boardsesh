@@ -4,8 +4,10 @@ import {
   discoverMutedLine,
   generatedPlaylistDisplay,
   joinDiscoverMutedLine,
+  mixesForAngle,
   pickDiscoverHero,
   quickGridTileKey,
+  withoutRepeatedLists,
 } from '../discover-hub-model';
 import { migrateDiscoverSectionRecord } from '../discover-sections';
 import { widenedBoardLabel } from '../discover-scope';
@@ -72,6 +74,61 @@ describe('buildQuickGridTiles', () => {
       smart: [{ type: 'LIKED_CLIMBS', count: 0 }],
     });
     expect(tiles).toHaveLength(4);
+  });
+});
+
+describe('buildQuickGridTiles hygiene', () => {
+  it('leaves the climber’s own empty playlists for the library', () => {
+    const tiles = buildQuickGridTiles({
+      saved: [],
+      own: [
+        { uuid: 'test', climbCount: 0 },
+        { uuid: 'warmups', climbCount: 3 },
+      ],
+      smart: [],
+    });
+    expect(tiles.map(quickGridTileKey)).toEqual(['own:warmups']);
+  });
+
+  it('keeps a saved playlist even with no climbs: the climber chose it', () => {
+    const tiles = buildQuickGridTiles({ saved: [{ uuid: 'saved', climbCount: 0 }], own: [], smart: [] });
+    expect(tiles.map(quickGridTileKey)).toEqual(['saved:saved']);
+  });
+});
+
+describe('withoutRepeatedLists', () => {
+  it('keeps one list per creator and name, ignoring case and edge spaces', () => {
+    const lists = [
+      { uuid: 'a', creatorId: 'brian', name: 'Kids' },
+      { uuid: 'b', creatorId: 'brian', name: ' kids ' },
+      { uuid: 'c', creatorId: 'sam', name: 'Kids' },
+      { uuid: 'd', creatorId: 'brian', name: 'Kids 2' },
+    ];
+    expect(withoutRepeatedLists(lists).map((list) => list.uuid)).toEqual(['a', 'c', 'd']);
+  });
+});
+
+describe('mixesForAngle', () => {
+  const mix = (uuid: string, name: string, layoutId = 8) => ({ uuid, name, boardType: 'kilter', layoutId });
+
+  it('keeps each kind once, at the climber’s angle, in the shelf’s order', () => {
+    const lists = [
+      mix('fresh-45', 'Fresh · Kilter Homewall @ 45°'),
+      mix('gems-40', 'Hidden Gems · Kilter Homewall @ 40°'),
+      mix('fresh-40', 'Fresh · Kilter Homewall @ 40°'),
+      mix('gems-45', 'Hidden Gems · Kilter Homewall @ 45°'),
+    ];
+    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['gems-40', 'fresh-40']);
+  });
+
+  it('keeps the most saved of a kind with none at the climber’s angle, and one per layout', () => {
+    const lists = [
+      mix('fresh-45', 'Fresh · Kilter Homewall @ 45°'),
+      mix('fresh-50', 'Fresh · Kilter Homewall @ 50°'),
+      mix('fresh-original', 'Fresh · Kilter Original @ 45°', 1),
+    ];
+    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
+    expect(mixesForAngle(lists, null).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
   });
 });
 
