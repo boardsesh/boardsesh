@@ -286,6 +286,11 @@ The activation-to-adoption window returns 503 and must be qualified in the
 recorded rollout order; reverting that selector alone while enforcement remains
 does not restore registration. See [registration-family availability](better-auth-registration-family.md).
 
+Default native Google and Apple sign-in can still read an existing provider link
+under enforced current-store with mirroring off. Creating an account or linking
+a new subject returns 503 until `CURRENT_STORE_NATIVE_OAUTH_MODE=reserved-staging`
+is deployed. Include this interval when rehearsing activation and rollback.
+
 ### D. First-party clients (BA-05, BA-06)
 
 1. Native and watch (BA-06): code is on main (#7447, #7450, #7463, #7464). Open: installed original-key watch, queued ticks, hardware and FIT QA, downgrade.

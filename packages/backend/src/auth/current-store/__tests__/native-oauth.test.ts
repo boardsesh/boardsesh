@@ -38,6 +38,9 @@ import { CURRENT_EMAIL_NORMALIZER_VERSION, type CurrentStoreTransaction } from '
 import { getPostgresErrorCode, getPostgresConstraintName } from '../../../utils/postgres-errors';
 import { normalizeAccountEmail } from '../../normalize-email';
 import { createNativeOAuthProviderFixture } from './fixtures/native-oauth-provider-fixture';
+import { resolveLegacyNativeOAuthIdentity } from '../legacy-native-oauth-identity';
+import { captureRegistrationContext, insertPreEnforcementPasswordIdentity } from '../registration-context';
+import { prepareCurrentStorePasswordRegistration } from '../password-identity';
 import { recordSecurityMutation } from '../security-mutations';
 
 const suffix = randomUUID().replaceAll('-', '');
@@ -639,6 +642,83 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     expect((await post({ ...input, emailVerified: true, userId: randomUUID() })).status).toBe(200);
     expect((await db.select().from(users))[0].emailVerified).toBeNull();
   });
+  it('allows an established subject under enforced current-store but refuses new links and accounts', async () => {
+    const { input, reply } = await created('apple');
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
+    const returning = await providers.sign('apple', { sub: input.sub });
+    const response = await post({ provider: 'apple', identityToken: returning });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ userId: reply.userId });
+    const before = await counts();
+    expect((await post(await signed('google', input.email))).status).toBe(503);
+    expect((await post(await signed('google'))).status).toBe(503);
+    expect(await counts()).toEqual(before);
+  });
+  it('a legacy retry with a changed email waits for the first provider subject and returns its owner', async () => {
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
+    await db.delete(authEmailProjection);
+    const initial = await signed('apple');
+    const retry = await signed('apple', 'other@example.test', initial.sub);
+    let retryResponse: Promise<Response> | undefined;
+    const first = await nativeWriter.transaction(async (transaction) => {
+      const owner = await resolveLegacyNativeOAuthIdentity(transaction, 'apple', {
+        sub: initial.sub,
+        email: initial.email,
+        emailVerified: true,
+        name: null,
+      });
+      expect(owner.status).toBe('ok');
+      retryResponse = post(retry, 1);
+      await observedNativeLock(retryResponse);
+      return owner;
+    });
+    expect(first.status).toBe('ok');
+    const response = await retryResponse!;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      userId: first.status === 'ok' && first.userId,
+      accountCreation: { accountCreated: false },
+    });
+    expect(await counts()).toMatchObject({ users: 1, profiles: 1, accounts: 1, refresh: 1 });
+    expect((await db.select({ email: users.email }).from(users))[0].email).toBe(initial.email);
+  });
+
+  it('legacy OAuth waits for a password registration to commit before linking the verified mailbox', async () => {
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
+    await db.update(authEmailProjection).set({ phase: 'prepared' });
+    const input = await signed('google', 'Legacy@example.test');
+    const email = normalizeAccountEmail(input.email);
+    const prepared = await prepareCurrentStorePasswordRegistration(webWriter, { email, password });
+    let oauthResponse: Promise<Response> | undefined;
+    const registration = await webWriter.transaction(async (transaction) => {
+      const context = await captureRegistrationContext(transaction);
+      const registered = await insertPreEnforcementPasswordIdentity(transaction, context, email, prepared, false);
+      expect(registered.outcome).toBe('created');
+      oauthResponse = post(input);
+      await observedNativeLock(oauthResponse);
+      return registered;
+    });
+    const response = await oauthResponse!;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      userId: registration.outcome === 'created' && registration.identity.userId,
+      accountCreation: { accountCreated: false },
+    });
+    expect(await counts()).toMatchObject({ users: 1, profiles: 1, accounts: 1, credentials: 1, refresh: 1 });
+  });
+
+  it('keeps an address occupied by a historical whitespace alias without creating or linking', async () => {
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
+    await db.delete(authEmailProjection);
+    const input = await signed('google', 'held@example.test');
+    await db.insert(users).values({ id: randomUUID(), email: '  HELD@example.test  ' });
+    expect((await post(input)).status).toBe(409);
+    expect(await counts()).toMatchObject({ users: 1, profiles: 0, accounts: 0, refresh: 0 });
+  });
   it('serializes the same provider subject with different signed email claims across independent pools', async () => {
     const sub = randomUUID();
     const first = await signed('google', undefined, sub);
@@ -946,9 +1026,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     expect(await counts()).toEqual(before);
     vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
     vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
-    // Mirroring refuses the unsafe legacy writer while preserving the off baseline.
-    expect((await post(await signed('google'))).status).toBe(process.env.AUTH_IDENTITY_MIRROR === 'on' ? 503 : 200);
-    expect((await counts()).reservations).toBe(before.reservations);
+    // A stale selector may not create an account around an enforced reservation.
+    expect((await post(await signed('google'))).status).toBe(503);
+    expect(await counts()).toEqual(before);
   });
   it.each([
     ['https://accounts.google.com', googleAudience],
