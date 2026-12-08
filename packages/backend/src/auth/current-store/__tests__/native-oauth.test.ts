@@ -642,7 +642,7 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     expect((await post({ ...input, emailVerified: true, userId: randomUUID() })).status).toBe(200);
     expect((await db.select().from(users))[0].emailVerified).toBeNull();
   });
-  it('allows an established subject under enforced current-store but refuses new links and accounts', async () => {
+  it('keeps established subjects, requires a free reservation for new subjects under enforced current-store', async () => {
     const { input, reply } = await created('apple');
     vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
     vi.stubEnv('CURRENT_STORE_NATIVE_OAUTH_MODE', 'legacy');
@@ -651,9 +651,20 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ userId: reply.userId });
     const before = await counts();
-    expect((await post(await signed('google', input.email))).status).toBe(503);
-    expect((await post(await signed('google'))).status).toBe(503);
+    expect((await post(await signed('google', input.email))).status).toBe(409);
     expect(await counts()).toEqual(before);
+    const free = await signed('google');
+    const createdResponse = await post(free);
+    expect(createdResponse.status).toBe(200);
+    const owner = (await createdResponse.json()) as { userId: string };
+    expect(
+      await db
+        .select({ owner: authEmailReservations.ownerUserId })
+        .from(authEmailReservations)
+        .where(eq(authEmailReservations.normalizedEmail, free.email)),
+    ).toEqual([{ owner: owner.userId }]);
+    vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '2');
+    expect((await post(await signed('google'))).status).toBe(503);
   });
   it('a legacy retry with a changed email waits for the first provider subject and returns its owner', async () => {
     vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');

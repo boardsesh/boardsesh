@@ -191,7 +191,8 @@ export function expectedStageEvidence(mode: ServerMode): StageEvidence {
   return {
     manifest: mode.manifest,
     registrationReserved: selected('CURRENT_STORE_NATIVE_REGISTRATION_MODE', 'reserved-staging'),
-    oauthReserved: selected('CURRENT_STORE_NATIVE_OAUTH_MODE', 'reserved-staging'),
+    // Even a legacy-selector replica must reserve a new identity after enforcement.
+    oauthReserved: mode.manifest !== 'none',
     authorityRows: mode.manifest === 'better-auth' || selected('AUTH_IDENTITY_MIRROR', 'on'),
     canonicalSession: selected('AUTH_LEGACY_BRIDGE_MODE', 'on'),
     nativeGeneration: mode.generation ? 1 : null,

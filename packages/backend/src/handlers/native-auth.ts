@@ -53,6 +53,7 @@ import { decideCredential, type SubjectCutoffState } from '../auth/credential-cu
 import { logger } from '../utils/logger';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import {
+  currentStoreAuthorityConfiguration,
   currentStoreNativeRegistrationConfiguration,
   currentStoreNativeOAuthConfiguration,
 } from '../auth/current-store/authority-configuration';
@@ -1379,6 +1380,31 @@ function parseForwardedName(value: unknown): ForwardedName | undefined {
   return forwarded.firstName !== undefined || forwarded.lastName !== undefined ? forwarded : undefined;
 }
 
+/** Capture a reservation writer before outside-provider verification. The
+ * supported mixed deployment still calls the legacy native route after the
+ * current store starts enforcing reservations. It may only use that store.
+ * The explicit staged selector separately supports the selected authority. */
+async function captureNativeOAuthWriter(database: DbInstance) {
+  const configuration = currentStoreNativeOAuthConfiguration();
+  if (configuration.mode === 'legacy' && !process.env.CURRENT_STORE_AUTH_PROJECTION_ID) return null;
+  return database.transaction(async (transaction) => {
+    await transactionSettings(transaction);
+    if (configuration.mode === 'reserved-staging') {
+      return {
+        authority: configuration.authority,
+        receipt: await captureIdentityAuthority(transaction, configuration.authority),
+      };
+    }
+    const manifest = await lockIdentityManifest(transaction);
+    if (manifest?.phase !== 'enforced') return null;
+    if (manifest.writerAuthority !== 'current-store') throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    const authority = currentStoreAuthorityConfiguration(process.env);
+    const receipt = await captureIdentityAuthority(transaction, authority);
+    if (receipt.epoch !== authority.expectedWriterEpoch) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    return { authority, receipt };
+  });
+}
+
 export async function handleNativeAuthOAuth(
   req: IncomingMessage,
   res: ServerResponse,
@@ -1433,28 +1459,15 @@ export async function handleNativeAuthOAuth(
     return;
   }
 
-  let configuration: ReturnType<typeof currentStoreNativeOAuthConfiguration>;
+  let writer: Awaited<ReturnType<typeof captureNativeOAuthWriter>>;
   try {
-    configuration = currentStoreNativeOAuthConfiguration();
+    writer = await captureNativeOAuthWriter(database);
   } catch {
-    logger.warn('[NativeAuth] Reserved OAuth unavailable', { category: 'configuration' });
+    logger.warn('[NativeAuth] Reserved OAuth unavailable', { category: 'configuration-or-authority' });
     sendJson(res, 503, { error: 'Service temporarily unavailable' });
     return;
   }
-  const staged = configuration.mode === 'reserved-staging';
-  let receipt: IdentityAuthorityReceipt | undefined;
-  if (configuration.mode === 'reserved-staging') {
-    try {
-      receipt = await database.transaction(async (transaction) => {
-        await transactionSettings(transaction);
-        return captureIdentityAuthority(transaction, configuration.authority);
-      });
-    } catch (error) {
-      reportReservedNativeOAuthFailure(res, error);
-      return;
-    }
-  }
-  const verified = await verifyProviderIdentityToken(provider, identityToken, nonce, staged);
+  const verified = await verifyProviderIdentityToken(provider, identityToken, nonce, writer !== null);
   if (verified.status === 'invalid') {
     sendJson(res, 401, { error: 'Invalid or expired identity token' });
     return;
@@ -1465,20 +1478,16 @@ export async function handleNativeAuthOAuth(
   }
   const { identity } = verified;
   const origin = signedInNow();
-  if (configuration.mode === 'reserved-staging') {
-    if (!receipt) {
-      reportReservedNativeOAuthFailure(res, new CurrentStoreFoundationError('STALE_AUTHORITY'));
-      return;
-    }
+  if (writer) {
     await handleReservedNativeOAuth(
       res,
       database,
-      configuration.authority,
+      writer.authority,
       provider,
       identity,
       parseForwardedName(name),
       origin,
-      receipt,
+      writer.receipt,
     );
     return;
   }
