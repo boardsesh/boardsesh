@@ -217,7 +217,7 @@ const authUidPasswordRecoverySchema = readFileSync(
 );
 // Real password-write evidence, straight from the additive generated migration.
 const authPasswordChangeEvidenceSchema = readFileSync(
-  new URL('../../../db/drizzle/0351_auth_password_change_evidence.sql', import.meta.url),
+  new URL('../../../db/drizzle/0368_auth_password_change_evidence.sql', import.meta.url),
   'utf8',
 ).replaceAll('--> statement-breakpoint', '');
 
