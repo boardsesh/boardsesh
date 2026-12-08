@@ -16,12 +16,14 @@ vi.mock('react-native', async () => {
   return {
     Image: ({
       source,
+      fadeDuration,
       onLoad,
       onError,
       accessibilityLabel,
       style,
     }: {
       source: { uri: string };
+      fadeDuration?: number;
       onLoad?: () => void;
       onError?: () => void;
       accessibilityLabel?: string;
@@ -29,6 +31,7 @@ vi.mock('react-native', async () => {
     }) =>
       createElement('img', {
         src: source.uri,
+        'data-fade-duration': fadeDuration,
         onLoad,
         onError,
         'aria-label': accessibilityLabel,
@@ -211,6 +214,12 @@ describe('Avatar monogram fallback', () => {
     expect(circle?.contains(photo)).toBe(true);
     expect(styleOf(photo).backgroundColor).toBeUndefined();
     expect(styleOf(photo)).toMatchObject({ position: 'absolute', width: 40, height: 40, borderRadius: 20 });
+    // Android fades a remote photo in after `onLoad`; with the monogram gone by
+    // then, the circle would flash the page behind it.
+    expect(photo?.getAttribute('data-fade-duration')).toBe('0');
+    // One labelled element: the circle, not the photo inside it.
+    expect(circle?.getAttribute('aria-label')).toBe('crimp_lord');
+    expect(photo?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('drops the monogram once the photo has painted, keeping the same image', () => {

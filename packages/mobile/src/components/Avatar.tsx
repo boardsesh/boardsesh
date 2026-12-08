@@ -116,8 +116,12 @@ export function Avatar({
           </Text>
         )}
         {photoUri ? (
+          // No Android fade: `onLoad` fires as a remote photo's 300 ms fade-in
+          // starts, so the monogram would go while the photo is still see-through
+          // and the circle would flash the page behind it.
           <Image
             source={{ uri: sizedAvatarUri(photoUri, size) }}
+            fadeDuration={0}
             onLoad={() => setLoadedUri(photoUri)}
             onError={() => setFailedUri(photoUri)}
             style={[styles.photo, shape]}
