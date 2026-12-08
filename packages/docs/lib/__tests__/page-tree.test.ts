@@ -144,9 +144,8 @@ describe('docs sidebar tabs', () => {
       'help/privacy',
       'faq',
       '---',
-      '[help/(board-owners)]',
+      '[help/(your-wall)]',
       '[help/(gyms)]',
-      '[help/(builders)]',
     ]);
   });
 
@@ -156,9 +155,11 @@ describe('docs sidebar tabs', () => {
       const help = folder(tree(language).children, 'help');
       const english = folder(tree('en').children, 'help');
       const groups: Array<[string, string[]]> = [
-        ['help/(board-owners)', ['help/add-a-board', 'help/spray-walls']],
+        [
+          'help/(your-wall)',
+          ['help/add-a-board', 'help/spray-walls', 'help/build-plans', 'help/wall-devices', 'help/wall-device-holds'],
+        ],
         ['help/(gyms)', ['help/claim-your-gym', 'help/run-your-gym', 'help/gym-boards', 'help/gym-wall-displays']],
-        ['help/(builders)', ['help/build-plans', 'help/wall-devices', 'help/wall-device-holds']],
       ];
       for (const [group, pages] of groups) {
         const node = folder(help.children, group);
