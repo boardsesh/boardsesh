@@ -10054,6 +10054,23 @@ export type Query = {
    * see are left out along with their ticks.
    */
   sessionWorkouts: Array<SessionWorkout>;
+  /**
+   * Photos for setter names on one board, for the Discover setter row. Ask the
+   * network, not the device: setterStats answers from the device once a board
+   * is downloaded, and has no photos.
+   *
+   * Each name resolves to its Boardsesh account the way setterProfile names it,
+   * on this board only: the account that set the name's published climbs, else
+   * a linked board login the caller may see. A private account linked by its
+   * login alone stays hidden from callers who may not see its activity.
+   *
+   * Only names whose account has a photo get an entry, in request order; every
+   * other name, unknown ones included, is left out, so a missing name means
+   * "draw the monogram". Names match exactly as setterStats returns them (case
+   * matters) and repeats are answered once. At most 24 names: a longer list is
+   * rejected, not truncated. Rate-limited per caller.
+   */
+  setterAvatars: Array<SetterAvatar>;
   /** Get climbs created by a setter. */
   setterClimbs: SetterClimbsConnection;
   /**
@@ -11128,6 +11145,12 @@ export type QuerySessionWorkoutHeadlinesArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionWorkoutsArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySetterAvatarsArgs = {
+  boardType: Scalars['String']['input'];
+  usernames: Array<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -13178,6 +13201,21 @@ export type SetSprayWallRenderSettingsInput = {
    */
   renderSettings?: InputMaybe<Scalars['JSON']['input']>;
   uuid: Scalars['ID']['input'];
+};
+
+/**
+ * The photo for one setter name, from setterAvatars. Only returned for a name
+ * whose account has a photo, so userId and avatarUrl are always set today;
+ * they stay nullable so the query could later list a name without one.
+ */
+export type SetterAvatar = {
+  __typename?: 'SetterAvatar';
+  /** The account's photo URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** The setter name exactly as it was asked for, to join with SetterStat.setterUsername */
+  setterUsername: Scalars['String']['output'];
+  /** The Boardsesh account behind the name */
+  userId?: Maybe<Scalars['ID']['output']>;
 };
 
 /** A climb created by a setter, for display on profile pages. */
@@ -16387,6 +16425,7 @@ export type ResolversTypes = ResolversObject<{
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: ResolverTypeWrapper<SetterAvatar>;
   SetterClimb: ResolverTypeWrapper<SetterClimb>;
   SetterClimbsConnection: ResolverTypeWrapper<SetterClimbsConnection>;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -17056,6 +17095,7 @@ export type ResolversParentTypes = ResolversObject<{
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: SetterAvatar;
   SetterClimb: SetterClimb;
   SetterClimbsConnection: SetterClimbsConnection;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -23220,6 +23260,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QuerySessionWorkoutsArgs, 'sessionId'>
   >;
+  setterAvatars?: Resolver<
+    Array<ResolversTypes['SetterAvatar']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySetterAvatarsArgs, 'boardType' | 'usernames'>
+  >;
   setterClimbs?: Resolver<
     ResolversTypes['SetterClimbsConnection'],
     ParentType,
@@ -24310,6 +24356,16 @@ export type SetSessionRestCadencePayloadResolvers<
 > = ResolversObject<{
   applied?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   change?: Resolver<ResolversTypes['SessionRestCadenceChanged'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SetterAvatarResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SetterAvatar'] = ResolversParentTypes['SetterAvatar'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  setterUsername?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  userId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25735,6 +25791,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionWorkoutStage?: SessionWorkoutStageResolvers<ContextType>;
   SessionWorkoutTally?: SessionWorkoutTallyResolvers<ContextType>;
   SetSessionRestCadencePayload?: SetSessionRestCadencePayloadResolvers<ContextType>;
+  SetterAvatar?: SetterAvatarResolvers<ContextType>;
   SetterClimb?: SetterClimbResolvers<ContextType>;
   SetterClimbsConnection?: SetterClimbsConnectionResolvers<ContextType>;
   SetterProfile?: SetterProfileResolvers<ContextType>;
