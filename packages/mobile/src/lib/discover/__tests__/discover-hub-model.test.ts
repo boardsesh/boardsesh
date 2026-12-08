@@ -111,6 +111,20 @@ describe('withoutRepeatedLists', () => {
     ];
     expect(withoutRepeatedLists(lists).map((list) => list.uuid)).toEqual(['a', 'c', 'd']);
   });
+
+  it('widened, keeps one climber’s same-named lists on two boards: their cards name different boards', () => {
+    const lists = [
+      { uuid: 'original', creatorId: 'brian', name: 'Kids', board: 'Kilter Original' },
+      { uuid: 'homewall', creatorId: 'brian', name: 'Kids', board: 'Kilter Homewall' },
+      { uuid: 'original-again', creatorId: 'brian', name: 'kids', board: 'Kilter Original' },
+    ];
+    const uuids = (boardOf?: (list: (typeof lists)[number]) => string | null) =>
+      withoutRepeatedLists(lists, boardOf).map((list) => list.uuid);
+    expect(uuids((list) => list.board)).toEqual(['original', 'homewall']);
+    // At layout width the card names the creator, so the repeat reads as one list.
+    expect(uuids()).toEqual(['original']);
+    expect(uuids(() => null)).toEqual(['original']);
+  });
 });
 
 describe('mixesForBoard', () => {
@@ -257,6 +271,19 @@ describe('pickDiscoverHero', () => {
     expect(pickDiscoverHero(lists, { angle: null })?.uuid).toBe('crowd-45');
     expect(pickDiscoverHero([lists[0]], { angle: 40 })?.uuid).toBe('gems');
     expect(pickDiscoverHero([], { angle: 40 })).toBeNull();
+  });
+
+  it('with no Crowd Favorites, picks the most saved list’s kind at the climber’s angle', () => {
+    // More from Boardsesh leaves the pick's whole kind off at layout width, so a
+    // pick at 45° would hide the 40° Fresh from a climber at 40°.
+    const noCrowd = [
+      { uuid: 'fresh-45', name: 'Fresh · Kilter Original 12 x 12 @ 45°' },
+      { uuid: 'gems-40', name: 'Hidden Gems · Kilter Original 12 x 12 @ 40°' },
+      { uuid: 'fresh-40', name: 'Fresh · Kilter Original 12 x 12 @ 40°' },
+    ];
+    expect(pickDiscoverHero(noCrowd, { angle: 40 })?.uuid).toBe('fresh-40');
+    expect(pickDiscoverHero(noCrowd, { angle: 50 })?.uuid).toBe('fresh-45');
+    expect(pickDiscoverHero(noCrowd, { angle: null })?.uuid).toBe('fresh-45');
   });
 
   it('picks the Crowd Favorites for the climber’s board size first', () => {

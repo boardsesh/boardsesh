@@ -76,7 +76,7 @@ const MORE: StoryPlaylist[] = [
     mixKind: 'hidden-gems',
     color: '#9C27B0',
     ...HOMEWALL,
-    grade: 'V1–V8+',
+    grade: 'V1\u2009–\u2009V8+',
     by: '40°',
     climbCount: 50,
   },

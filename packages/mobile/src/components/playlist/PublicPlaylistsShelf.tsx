@@ -3,6 +3,7 @@ import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { playlistBoardLabel } from '@boardsesh/board-config';
 import type { DiscoverablePlaylist } from '@boardsesh/graphql/operations/playlists';
+import { playlistMixKind } from '@boardsesh/playlist-covers';
 import { usePlaylistGradeBand } from '../../hooks/use-playlist-grade-band';
 import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
 import type { PlaylistCardTextSource } from './playlist-card-layout';
@@ -61,6 +62,7 @@ export const PublicPlaylistsShelf = memo(function PublicPlaylistsShelf({
           size="small"
           color={item.color}
           icon={item.icon}
+          mixKind={playlistMixKind(item)}
           mutedGrade={text.grade}
           mutedDetail={text.detail}
           onOpen={openPlaylist}

@@ -387,11 +387,20 @@ export default function DiscoverLibrary() {
     document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: showFollowing && communityReady && isAuthenticated,
   });
-  const popularItems = useMemo(
-    () => withoutRepeatedLists(withoutOwn(popular.playlists, userId)),
-    [popular.playlists, userId],
+  // Widened, a card names its board instead of its creator, so one climber's
+  // "Kids" on two layouts reads as two lists and both stay.
+  const repeatBoardOf = useCallback(
+    (playlist: DiscoverablePlaylist) => (widened ? widenedBoardLabel(playlist, activeBoard) : null),
+    [widened, activeBoard],
   );
-  const newItems = useMemo(() => withoutRepeatedLists(withoutOwn(fresh.playlists, userId)), [fresh.playlists, userId]);
+  const popularItems = useMemo(
+    () => withoutRepeatedLists(withoutOwn(popular.playlists, userId), repeatBoardOf),
+    [popular.playlists, userId, repeatBoardOf],
+  );
+  const newItems = useMemo(
+    () => withoutRepeatedLists(withoutOwn(fresh.playlists, userId), repeatBoardOf),
+    [fresh.playlists, userId, repeatBoardOf],
+  );
   const followingItems = following.playlists;
 
   // Made by Boardsesh: the lists Boardsesh rebuilds every night, on this width.
