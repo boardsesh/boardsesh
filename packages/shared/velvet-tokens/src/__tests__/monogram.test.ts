@@ -69,7 +69,7 @@ describe('monogram hues', () => {
 
   it('spreads short usernames across all eight hues', () => {
     const names = Array.from({ length: 200 }, (_, index) => `setter${index}`);
-    const counts = new Array<number>(MONOGRAM_HUES.length).fill(0);
+    const counts = Array.from({ length: MONOGRAM_HUES.length }, () => 0);
     for (const name of names) counts[monogramHueIndex(name)] += 1;
     // An even spread is 25 a hue; no hue may be empty or take more than twice its share.
     for (const count of counts) {

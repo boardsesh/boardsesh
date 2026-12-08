@@ -30,12 +30,13 @@ vi.mock('../../Text', () => ({
 }));
 vi.mock('../../../theme/colors', () => ({
   avatarFallbackFill: { liquidGlass: { light: '#E5E5EA', dark: '#2C2C2E' } },
+  avatarFallbackInk: { liquidGlass: { light: '#5A5A5F', dark: '#9F9FA5' } },
 }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     variant: 'liquidGlass',
     colorScheme: 'dark',
-    systemColors: { secondaryBackground: '#eee', secondaryLabel: '#999' },
+    systemColors: { secondaryBackground: '#eee' },
   }),
 }));
 

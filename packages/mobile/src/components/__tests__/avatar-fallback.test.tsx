@@ -8,7 +8,6 @@ const themeState = vi.hoisted(() => ({
   theme: null as null | {
     variant: 'liquidGlass' | 'material';
     colorScheme: 'light' | 'dark';
-    systemColors: { secondaryLabel: string };
   },
 }));
 
@@ -71,12 +70,12 @@ function styleOf(element: Element | null): Record<string, unknown> {
   return JSON.parse(element?.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
 }
 
-function setTheme(
-  variant: 'liquidGlass' | 'material',
-  colorScheme: 'light' | 'dark',
-  secondaryLabel = 'secondaryLabel',
-) {
-  themeState.theme = { variant, colorScheme, systemColors: { secondaryLabel } };
+function setTheme(variant: 'liquidGlass' | 'material', colorScheme: 'light' | 'dark') {
+  themeState.theme = { variant, colorScheme };
+}
+
+function initialsColor(container: HTMLElement): string | null | undefined {
+  return container.querySelector('[data-initials]')?.getAttribute('data-color');
 }
 
 beforeEach(() => {
@@ -125,20 +124,22 @@ describe('Avatar initials fallback colours', () => {
     setTheme('liquidGlass', 'dark');
     const { container } = render(<Avatar uri={null} name="Alex Honnold" />);
     expect(styleOf(container.querySelector('[data-fallback]')).backgroundColor).toBe('#2C2C2E');
-    expect(container.querySelector('[data-initials]')?.getAttribute('data-color')).toBe('secondaryLabel');
+    expect(initialsColor(container)).toBe('#9F9FA5');
   });
 
-  it('is the matching light grey in light mode', () => {
+  it('is the matching light grey in light mode, with initials dark enough to read at 10pt', () => {
     setTheme('liquidGlass', 'light');
     const { container } = render(<Avatar uri={null} name="Alex Honnold" />);
     expect(styleOf(container.querySelector('[data-fallback]')).backgroundColor).toBe('#E5E5EA');
+    // Not iOS secondaryLabel: that is 3.14:1 on this grey.
+    expect(initialsColor(container)).toBe('#5A5A5F');
   });
 
-  it("takes M3's highest surface container on Material", () => {
-    setTheme('material', 'dark', '#B0B0B0');
+  it("takes M3's highest surface container and the Graphite secondary label on Material", () => {
+    setTheme('material', 'dark');
     const { container } = render(<Avatar uri={null} name="Alex Honnold" />);
     expect(styleOf(container.querySelector('[data-fallback]')).backgroundColor).toBe('#2E2E2E');
-    expect(container.querySelector('[data-initials]')?.getAttribute('data-color')).toBe('#B0B0B0');
+    expect(initialsColor(container)).toBe('#B0B0B0');
   });
 
   it('puts the same grey behind a photo while it loads', () => {
@@ -147,9 +148,10 @@ describe('Avatar initials fallback colours', () => {
     expect(styleOf(container.querySelector('img')).backgroundColor).toBe('#2C2C2E');
   });
 
-  it('falls back to the light grey with no theme provider mounted', () => {
+  it('falls back to the light pair with no theme provider mounted', () => {
     const { container } = render(<Avatar uri={null} name="Alex Honnold" />);
     expect(styleOf(container.querySelector('[data-fallback]')).backgroundColor).toBe('#E5E5EA');
+    expect(initialsColor(container)).toBe('#5A5A5F');
   });
 });
 

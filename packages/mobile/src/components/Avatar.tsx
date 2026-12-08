@@ -5,12 +5,12 @@ import { MONOGRAM_PALETTE, monogramHueIndex, monogramLetters } from '@boardsesh/
 import { Text } from './Text';
 import { getInitials } from '../lib/get-initials';
 import { gradientBackground } from '../lib/gradient-background';
-import { avatarFallbackFill, materialSurfaces } from '../theme/colors';
+import { avatarFallbackFill, avatarFallbackInk } from '../theme/colors';
 import { useOptionalTheme } from '../providers/theme-provider';
 
 /**
  * What an avatar shows with no photo (or once its photo fails to load):
- * - `initials` (the default): the name's initials in secondary label on a quiet grey.
+ * - `initials` (the default): the name's initials in a secondary-label grey on a quiet grey.
  * - `monogram`: a setter monogram, one or two letters on one of eight muted hues
  *   hashed from the name, so a row of setters reads as different people.
  */
@@ -32,9 +32,6 @@ type AvatarProps = {
   monogramHueIndex?: number;
   testID?: string;
 };
-
-/** Initials with no theme provider (the root error boundary): a neutral grey, 5.4:1 on the light fill. */
-const NO_THEME_INITIALS = materialSurfaces.light.secondaryLabel;
 
 /**
  * One fill style per monogram hue, built once: a top-to-bottom gradient with its
@@ -70,10 +67,12 @@ export function Avatar({
 }: AvatarProps) {
   const theme = useOptionalTheme();
   const borderRadius = size / 2;
-  // The grey behind a loading photo and under the initials. Theme-aware: the
-  // light-mode brand violet used to fill it in every scheme. No provider (the root
-  // error boundary) takes the light Liquid Glass grey.
-  const neutralFill = avatarFallbackFill[theme?.variant ?? 'liquidGlass'][theme?.colorScheme ?? 'light'];
+  // The grey behind a loading photo and under the initials, and the initials' ink.
+  // Theme-aware: the light-mode brand violet used to fill it in every scheme. No
+  // provider (the root error boundary) takes the light Liquid Glass pair.
+  const variant = theme?.variant ?? 'liquidGlass';
+  const colorScheme = theme?.colorScheme ?? 'light';
+  const neutralFill = avatarFallbackFill[variant][colorScheme];
 
   const accessibilityLabel = accessibilityLabelProp ?? name ?? undefined;
 
@@ -136,7 +135,7 @@ export function Avatar({
     >
       <Text
         variant="caption1"
-        color={theme?.systemColors.secondaryLabel ?? NO_THEME_INITIALS}
+        color={avatarFallbackInk[variant][colorScheme]}
         style={letterStyle}
         allowFontScaling={false}
       >

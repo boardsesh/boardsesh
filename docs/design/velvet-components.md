@@ -82,13 +82,17 @@ a person's photo in a circle of `size` points (40 by default). A backend photo i
 bucket near `size` × the screen scale. With no photo, or once the photo fails to load, it draws a
 fallback:
 
-- **`initials`** (the default): up to two initials of `name` in `secondaryLabel`, semibold at 0.4 ×
-  `size` (fixed: the letters are part of the circle and don't follow Dynamic Type; the name is the
-  accessibility label), on an opaque grey, `avatarFallbackFill` in `theme/colors.ts`. Liquid Glass takes iOS
-  `systemGray5` (`#E5E5EA` light, `#2C2C2E` dark); Material takes M3's `surfaceContainerHighest`
-  (`#D9D9D9` / `#2E2E2E`, where `secondaryLabel` is 4.89:1 and 6.26:1). The same grey sits behind a
-  photo while it loads and fills `AvatarGroup`'s "+N" tile. It is opaque because avatars overlap in a
-  group, and never the brand violet, which reads as selected and made every circle look alike.
+- **`initials`** (the default): up to two initials of `name`, semibold at 0.4 × `size` (fixed: the
+  letters are part of the circle and don't follow Dynamic Type; the name is the accessibility label),
+  on an opaque grey, `avatarFallbackFill` in `theme/colors.ts`. Liquid Glass takes iOS `systemGray5`
+  (`#E5E5EA` light, `#2C2C2E` dark); Material takes M3's `surfaceContainerHighest` (`#D9D9D9` /
+  `#2E2E2E`). The letters take `avatarFallbackInk`, a secondary-label grey fixed per pair because
+  they are about 10pt on a 24pt avatar and need 4.5:1: `#5A5A5F` (5.46:1) and `#9F9FA5` (5.29:1) on
+  Liquid Glass, where iOS `secondaryLabel` would be 3.14:1 on the light grey, and the Graphite
+  `secondaryLabel` on Material (4.89:1 and 6.26:1). `theme/__tests__/colors.test.ts` checks all four.
+  The same pair sits behind a photo while it loads and fills `AvatarGroup`'s "+N" tile. The grey is
+  opaque because avatars overlap in a group, and never the brand violet, which reads as selected and
+  made every circle look alike.
 - **`monogram`**: for a setter, whose name is usually an Aurora username. One letter, or two when
   the name splits at `_`, `-`, `.`, a space or camelCase (`crimp_lord` → CL, `KilterStudio` → KS).
   The fill is a top-to-bottom gradient from OKLCH lightness 0.42 to 0.30 at chroma 0.08, and the
