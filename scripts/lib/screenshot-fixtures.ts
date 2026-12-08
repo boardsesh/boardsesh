@@ -1876,6 +1876,16 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
+  // query GetSetterAvatars — packages/mobile/src/lib/graphql/operations.ts (#8475).
+  // Discover's setter row asks it for the photos of the setters it shows. A
+  // recording would pseudonymise every other climber's photo to null, and a
+  // setter with no photo draws its monogram, so an empty answer draws the row
+  // exactly as a recorded one would. The pinned set predates the query; record
+  // it in the next re-record.
+  GetSetterAvatars: {
+    response: { data: { setterAvatars: [] } },
+    reason: "recorded setters' photos are pseudonymised to null, so the row draws monograms either way",
+  },
 };
 
 /** This operation's replay default, or `null` when it has none. */
