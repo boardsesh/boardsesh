@@ -129,7 +129,10 @@ const HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['crowd-f
 );
 const NO_COVERS: PlaylistCoverRender[] = [];
 
-function CoverGallery() {
+/** One screen of the gallery each, so a shot shows every cover in it. */
+type GalleryPart = 'sizes' | 'boards' | 'heroes';
+
+function CoverGallery({ part }: { part: GalleryPart }) {
   const { systemColors } = useTheme();
   const bottomInset = useStoryBottomInset();
   return (
@@ -137,43 +140,53 @@ function CoverGallery() {
       style={{ backgroundColor: systemColors.background }}
       contentContainerStyle={[styles.content, { paddingBottom: bottomInset + spacing[6] }]}
     >
-      <Section title="160 cards">
-        <CoverRow covers={HOMEWALL_COVERS.slice(0, 2)} surface="card160" />
-      </Section>
-      <Section title="104 cards">
-        <CoverRow covers={HOMEWALL_COVERS} surface="card104" />
-      </Section>
-      <Section title="56 quick tiles">
-        <CoverRow covers={[...HOMEWALL_COVERS, ...FALLBACK_COVERS.slice(0, 1)]} surface="tile56" />
-      </Section>
-      <Section title="Other boards">
-        <CoverRow covers={OTHER_BOARD_COVERS} surface="card104" />
-      </Section>
-      <Section title="Colour covers">
-        <CoverRow covers={FALLBACK_COVERS} surface="card104" />
-      </Section>
-      <View style={styles.heroes}>
-        <PlaylistHeroCard
-          title="Crowd Favorites"
-          eyebrow="Made by Boardsesh"
-          muted={{ grade: 'V1–V6', detail: '40°' }}
-          coverId="crowd-favorites-40"
-          mixKind="crowd-favorites"
-          covers={HERO_COVERS}
-          onOpen={noop}
-          onPlay={noop}
-        />
-        <PlaylistHeroCard
-          title="Hidden Gems"
-          eyebrow="Made by Boardsesh"
-          muted={{ grade: 'V2–V7', detail: '40°' }}
-          coverId="hidden-gems-40"
-          mixKind="hidden-gems"
-          covers={NO_COVERS}
-          onOpen={noop}
-          onPlay={noop}
-        />
-      </View>
+      {part === 'sizes' ? (
+        <>
+          <Section title="160 cards">
+            <CoverRow covers={HOMEWALL_COVERS.slice(0, 2)} surface="card160" />
+          </Section>
+          <Section title="104 cards">
+            <CoverRow covers={HOMEWALL_COVERS} surface="card104" />
+          </Section>
+          <Section title="56 quick tiles">
+            <CoverRow covers={[...HOMEWALL_COVERS, ...FALLBACK_COVERS.slice(0, 1)]} surface="tile56" />
+          </Section>
+        </>
+      ) : null}
+      {part === 'boards' ? (
+        <>
+          <Section title="Other boards">
+            <CoverRow covers={OTHER_BOARD_COVERS} surface="card104" />
+          </Section>
+          <Section title="Colour covers">
+            <CoverRow covers={FALLBACK_COVERS} surface="card104" />
+          </Section>
+        </>
+      ) : null}
+      {part === 'heroes' ? (
+        <View style={styles.heroes}>
+          <PlaylistHeroCard
+            title="Crowd Favorites"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: 'V1–V6', detail: '40°' }}
+            coverId="crowd-favorites-40"
+            mixKind="crowd-favorites"
+            covers={HERO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+          />
+          <PlaylistHeroCard
+            title="Hidden Gems"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: 'V2–V7', detail: '40°' }}
+            coverId="hidden-gems-40"
+            mixKind="hidden-gems"
+            covers={NO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+          />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -181,11 +194,23 @@ function CoverGallery() {
 const stories: StoryModule = {
   title: 'Discover / Playlist covers',
   stories: {
-    gallery: {
-      name: 'Spine and climb, every size, and the colour covers',
+    sizes: {
+      name: 'Spine and climb at 160, 104 and 56',
       layout: 'fullscreen',
       tab: 'discover',
-      render: () => <CoverGallery />,
+      render: () => <CoverGallery part="sizes" />,
+    },
+    boards: {
+      name: 'Other boards, and the colour covers',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <CoverGallery part="boards" />,
+    },
+    heroes: {
+      name: 'The pick: three climbs, and none',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <CoverGallery part="heroes" />,
     },
   },
 };
