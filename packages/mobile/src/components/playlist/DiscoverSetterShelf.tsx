@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { monogramHueIndexes } from '@boardsesh/velvet-tokens';
+import { setterAvatarUrls, type SetterAvatarEntry } from '../../lib/discover/setter-avatars';
 import { Avatar } from '../Avatar';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { PressableSurface } from '../PressableSurface';
@@ -27,14 +28,17 @@ type SetterCircleCardProps = {
   countLabel: string;
   /** The monogram's hue, from `monogramHueIndexes`, so neighbours never share a colour. */
   monogramHueIndex: number;
+  /** The setter's Boardsesh photo, when they have one; the monogram shows until it loads. */
+  avatarUrl?: string;
   onOpen: (username: string) => void;
 };
 
-/** A setter reads as a person: a monogram circle, their name and how many climbs they set. */
+/** A setter reads as a person: their photo or a monogram circle, their name and how many climbs they set. */
 export const SetterCircleCard = memo(function SetterCircleCard({
   username,
   countLabel,
   monogramHueIndex,
+  avatarUrl,
   onOpen,
 }: SetterCircleCardProps) {
   const handlePress = useCallback(() => {
@@ -49,7 +53,13 @@ export const SetterCircleCard = memo(function SetterCircleCard({
       style={styles.setter}
     >
       <View style={styles.circle}>
-        <Avatar name={username} size={SETTER_CIRCLE} fallback="monogram" monogramHueIndex={monogramHueIndex} />
+        <Avatar
+          uri={avatarUrl}
+          name={username}
+          size={SETTER_CIRCLE}
+          fallback="monogram"
+          monogramHueIndex={monogramHueIndex}
+        />
       </View>
       <Text
         variant="footnote"
@@ -74,6 +84,11 @@ export type DiscoverSetterShelfProps = {
   loading: boolean;
   /** "8 climbs". */
   countLabel: (climbCount: number) => string;
+  /**
+   * `setterAvatars` for these names, once it answers. A name it leaves out keeps
+   * its monogram; offline or on error the row is all monograms, with no error.
+   */
+  avatars?: readonly SetterAvatarEntry[];
   onOpen: (username: string) => void;
 };
 
@@ -81,8 +96,17 @@ export type DiscoverSetterShelfProps = {
  * "Setters on Kilter Original" (#8387): a short, bounded row (the hub asks for
  * a dozen at most), so a plain horizontal ScrollView, not a recycling list.
  */
-export function DiscoverSetterShelf({ title, setters, loading, countLabel, onOpen }: DiscoverSetterShelfProps) {
+export function DiscoverSetterShelf({
+  title,
+  setters,
+  loading,
+  countLabel,
+  avatars,
+  onOpen,
+}: DiscoverSetterShelfProps) {
   const hueIndexes = useMemo(() => monogramHueIndexes(setters.map((setter) => setter.username)), [setters]);
+  // One lookup for the row, so a circle reads its photo in O(1).
+  const avatarUrls = useMemo(() => setterAvatarUrls(avatars), [avatars]);
   return (
     <ShelfSection title={title} testID="discover-setters">
       {loading && setters.length === 0 ? (
@@ -97,6 +121,7 @@ export function DiscoverSetterShelf({ title, setters, loading, countLabel, onOpe
               username={setter.username}
               countLabel={countLabel(setter.climbCount)}
               monogramHueIndex={hueIndexes[index]}
+              avatarUrl={avatarUrls.get(setter.username)}
               onOpen={onOpen}
             />
           ))}
