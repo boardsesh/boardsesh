@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lookup = vi.hoisted(() => ({ tryGetBackgroundPathsSync: vi.fn() }));
+const platform = vi.hoisted(() => ({ OS: 'ios' }));
+vi.mock('react-native', () => ({ Platform: platform }));
 vi.mock('../../background-image-cache', () => ({ tryGetBackgroundPathsSync: lookup.tryGetBackgroundPathsSync }));
 vi.mock('../../spray/spray-wall-registry', () => ({ subscribeToSprayWalls: () => () => {} }));
 
 import { coverBoardReady } from '../cover-board-ready';
 
-beforeEach(() => lookup.tryGetBackgroundPathsSync.mockReset());
+beforeEach(() => {
+  lookup.tryGetBackgroundPathsSync.mockReset();
+  platform.OS = 'ios';
+});
 
 describe('coverBoardReady', () => {
   it('draws a catalogue board without looking anything up: its art is bundled', () => {
@@ -30,5 +35,12 @@ describe('coverBoardReady', () => {
       sizeId: 9001,
       setIds: [1],
     });
+  });
+
+  it('never draws a spray wall in the browser, where its path is the photo’s URL', () => {
+    platform.OS = 'web';
+    lookup.tryGetBackgroundPathsSync.mockReturnValue({ paths: ['https://photos.example/9001?sig=1'], missingCount: 0 });
+    expect(coverBoardReady('spray', 9001, 9001, '1')).toBe(false);
+    expect(coverBoardReady('kilter', 8, 17, '26,27')).toBe(true);
   });
 });

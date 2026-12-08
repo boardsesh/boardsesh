@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { tryGetBackgroundPathsSync } from '../background-image-cache';
 import { parseSetIds } from '../board-presence/parse-set-ids';
@@ -12,9 +13,13 @@ import { subscribeToSprayWalls } from '../spray/spray-wall-registry';
  * art somebody scrolls past, not a reason to fetch a climber's wall, so it
  * never asks for one; the colour cover stands in until the wall's own screen,
  * a climb list or the climber's own sync has brought it in.
+ *
+ * Never a spray wall in the browser: there the "path" is the photo's signed
+ * URL, so drawing the cover would download the photo.
  */
 export function coverBoardReady(boardName: BoardName, layoutId: number, sizeId: number, setIds: string): boolean {
   if (boardName !== 'spray') return true;
+  if (Platform.OS === 'web') return false;
   const lookup = tryGetBackgroundPathsSync({ boardName, layoutId, sizeId, setIds: parseSetIds(setIds) });
   return lookup !== null && lookup.missingCount === 0 && lookup.paths.length > 0;
 }

@@ -40,7 +40,7 @@ export type PlaylistCoverRender = {
  * Null draws the colour cover instead:
  * - no climb, or a climb with no holds;
  * - a board type the app does not know;
- * - Woods without size data: its two boards number their holds from separate
+ * - Woods without size data (null or empty): its two boards number their holds from separate
  *   origins, so a guessed size draws a different climb. The active-board check
  *   cannot catch that either (an 8x10 climb's hold ids all exist on the 12x12).
  *
@@ -57,7 +57,8 @@ export function resolvePlaylistCoverRender(
   const boardName = toBoardName(boardType);
   if (!boardName) return null;
   const compatibleSizeIds = climb.compatibleSizeIds ?? null;
-  if (boardName === 'woods' && compatibleSizeIds == null) return null;
+  // An empty list says no more than a missing one (Postgres sends `{}` as `[]`).
+  if (boardName === 'woods' && !compatibleSizeIds?.length) return null;
 
   // The climber's board, as the ladder's one "board of theirs". Left out when the
   // climb is on its layout and size but a hold is missing: the ladder would pick

@@ -97,6 +97,11 @@ type ClimbListThumbnailProps = {
    * list's cached render instead of drawing one of its own.
    */
   renderWidth?: number;
+  /**
+   * `false`: draw a spray wall only from what the phone already holds, never
+   * asking the loader for it. A playlist cover passes `false`.
+   */
+  loadSprayWall?: boolean;
 };
 
 /**
@@ -126,6 +131,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   cornerRadius,
   placeholderColor,
   renderWidth,
+  loadSprayWall,
 }: ClimbListThumbnailProps) {
   const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
@@ -152,6 +158,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     setIds,
     filledStyle: true,
     renderStyleOverride,
+    loadSprayWall,
     renderWidth:
       renderWidth ??
       (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),

@@ -83,9 +83,11 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
 
   const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);
   const spineWidth = spine ?? 0;
+  // Only once the board is ready: a spray wall's shape is unknown until it
+  // registers (the aspect falls back to a phone photo's), and a reset can change it.
   const box = useMemo(
-    () => (render ? coverRenderBox(render, size - spineWidth, size) : null),
-    [render, size, spineWidth],
+    () => (render && boardReady ? coverRenderBox(render, size - spineWidth, size) : null),
+    [render, boardReady, size, spineWidth],
   );
   const frame = useMemo(
     () => ({
@@ -96,7 +98,7 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
     [size, cornerRadius],
   );
 
-  if (!render || !box || !boardReady || failedClimbUuid === render.climbUuid || spine == null) {
+  if (!render || !box || failedClimbUuid === render.climbUuid || spine == null) {
     return (
       <PlaylistCover
         coverId={coverId}
@@ -147,6 +149,7 @@ function CoverClimbRender({ render, box, ground, onArtError }: CoverClimbRenderP
       cornerRadius={0}
       placeholderColor={ground}
       renderWidth={LIST_RENDER_WIDTH_FLOOR}
+      loadSprayWall={false}
       onArtError={onArtError}
     />
   );
@@ -236,6 +239,7 @@ const TriptychSlot = memo(function TriptychSlot({
         cornerRadius={borderRadius.md}
         placeholderColor={ground}
         renderWidth={LIST_RENDER_WIDTH_FLOOR}
+        loadSprayWall={false}
         onArtError={handleArtError}
       />
     </View>

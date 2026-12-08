@@ -77,5 +77,14 @@ describe('resolvePlaylistCoverRender', () => {
         { boardName: 'woods', layoutId: 1, sizeId: 1, setIds: '1', angle: 40 },
       ),
     ).toBeNull();
+    // An empty size list (Postgres `{}`) knows no more than a missing one.
+    expect(
+      resolvePlaylistCoverRender(
+        'woods',
+        { ...EVEN_KEEL, layoutId: 1, compatibleSizeIds: [] },
+        { boardName: 'woods', layoutId: 1, sizeId: 1, setIds: '1', angle: 40 },
+      ),
+    ).toBeNull();
+    expect(resolvePlaylistCoverRender('woods', { ...EVEN_KEEL, layoutId: 1, compatibleSizeIds: [] }, null)).toBeNull();
   });
 });

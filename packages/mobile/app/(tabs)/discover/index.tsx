@@ -196,18 +196,29 @@ export default function DiscoverLibrary() {
   const queryClient = useQueryClient();
   // The board covers draw a list's climbs on when they fit it, so a cover
   // matches the climb list and shares its cached render.
+  // Keyed on the board's fields, not the object: a refetched board record with
+  // the same wall must not re-render every card.
+  const coverBoardName = activeBoard?.boardType;
+  const coverBoardLayoutId = activeBoard?.layoutId;
+  const coverBoardSizeId = activeBoard?.sizeId;
+  const coverBoardSetIds = activeBoard?.setIds;
+  const coverBoardAngle = activeBoard?.angle;
   const coverBoard = useMemo<PlaylistRenderBoard | null>(
     () =>
-      activeBoard
+      coverBoardName != null &&
+      coverBoardLayoutId != null &&
+      coverBoardSizeId != null &&
+      coverBoardSetIds != null &&
+      coverBoardAngle != null
         ? {
-            boardName: activeBoard.boardType,
-            layoutId: activeBoard.layoutId,
-            sizeId: activeBoard.sizeId,
-            setIds: activeBoard.setIds,
-            angle: activeBoard.angle,
+            boardName: coverBoardName,
+            layoutId: coverBoardLayoutId,
+            sizeId: coverBoardSizeId,
+            setIds: coverBoardSetIds,
+            angle: coverBoardAngle,
           }
         : null,
-    [activeBoard],
+    [coverBoardName, coverBoardLayoutId, coverBoardSizeId, coverBoardSetIds, coverBoardAngle],
   );
 
   const userId = profile?.id ?? null;

@@ -248,6 +248,13 @@ type NativeClimbRenderParams = {
    */
   prefetch?: boolean;
   /**
+   * `false`: never ask the spray loader for this wall, not even to revalidate
+   * one already held. A playlist cover draws a spray climb only while the wall
+   * is already on the phone, and is no reason to fetch a climber's wall.
+   * Default `true`.
+   */
+  loadSprayWall?: boolean;
+  /**
    * Draw under a DIFFERENT board-render settings bundle than the climber's
    * stored one — the board-look carousel, whose cards each show the same climb
    * under a different preset.
@@ -1916,6 +1923,7 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     cachedOnlyOnceGpuWarm = false,
     paintBridgingRef,
     prefetch = false,
+    loadSprayWall = true,
     maxVeilOpacity,
     fieldColorOverride,
     extraHoldStates,
@@ -2145,13 +2153,13 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // session. This is the ask, in the one place every board-drawing surface
   // already goes through. A Map lookup off spray, at most one request per wall.
   useEffect(() => {
-    if (boardName === 'spray') ensureSprayWallLoaded(layoutId);
+    if (boardName === 'spray' && loadSprayWall) ensureSprayWallLoaded(layoutId);
     // `sprayVersionToken` is here because a RESET moves it, and a wall whose
     // version changed under us is a wall worth asking about again. It says
     // nothing about time — it is `-sv<version>` — so it cannot be what refreshes
     // an expired presigned photo URL; `refreshSprayWall`, called by the photo
     // cache when a signature has lapsed, is what does that.
-  }, [boardName, layoutId, sprayVersionToken]);
+  }, [boardName, layoutId, loadSprayWall, sprayVersionToken]);
 
   // Web only, `false` everywhere else: is this board's traced-art chunk still in
   // flight? Read on every render rather than memoised, because the answer is not
