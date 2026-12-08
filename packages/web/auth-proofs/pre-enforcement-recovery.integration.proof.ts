@@ -11,6 +11,7 @@ import {
   users,
   userCredentials,
   verificationTokens,
+  authPasswordRecoveryTokens,
   authSubjectCutoffs,
   authPreEnforcementPasswordResetEvents,
 } from '@boardsesh/db/schema/auth';
@@ -38,7 +39,6 @@ const holder = vi.hoisted(() => {
     localCredentialReads: 0,
     claims: [] as { gen?: number; auth_time?: number; authSessionId?: string }[],
     admissions: [] as number[],
-    allowForgotLookup: false,
     mail: [] as { recipient: string; token: string; origin: string }[],
     publicIp: '',
   };
@@ -53,7 +53,7 @@ vi.mock('@/app/lib/db/db', () => ({
         if (property !== 'select') return Reflect.get(target, property);
         return (...arguments_: Parameters<typeof database.select>) => {
           const fields = arguments_[0];
-          if (!holder.allowForgotLookup && fields && ('generation' in fields || 'passwordHash' in fields)) {
+          if (fields && ('generation' in fields || 'passwordHash' in fields)) {
             holder.localCredentialReads += 1;
             throw new Error('LOCAL_PASSWORD_GENERATION_READ_FORBIDDEN');
           }
@@ -87,8 +87,7 @@ vi.mock('graphql', async () => {
   const { createRequire } = await import('node:module');
   return createRequire(import.meta.url)('graphql') as typeof import('graphql');
 });
-// Only the external SMTP side effect is replaced; public UUID issuance, stored hash,
-// recipient and raw token are produced by the unchanged real forgot route.
+// The public route delivers the private backend’s committed mail plan to this offline SMTP sink.
 vi.mock('@boardsesh/email', async (original) => ({
   ...(await original<typeof import('@boardsesh/email')>()),
   sendPasswordResetEmail: async (recipient: string, token: string, origin: string) => {
@@ -112,7 +111,7 @@ let server: Server;
 let origin: string;
 let privatePaths: string[] = [];
 let recoveryGuards = createRecoveryCommandGuards({ redis: () => null });
-let loseNextResetAck = false;
+let loseNextRecoveryAck: string | undefined;
 let publicCase = 0;
 let guards: Parameters<typeof handleCurrentStorePasswordLogin>[3];
 function latch() {
@@ -162,28 +161,27 @@ function request(path: string, payload: unknown, cookie = '') {
 }
 async function publicForgot() {
   const before = holder.mail.length;
-  holder.allowForgotLookup = true;
-  try {
-    const response = await forgotPassword(request('/api/auth/forgot-password', { email }));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      message: 'If an account exists for this email, a reset link will be sent.',
-    });
-    expect(response.headers.getSetCookie()).toEqual([]);
-  } finally {
-    holder.publicIp = `192.0.2.${++publicCase}`;
-    holder.allowForgotLookup = false;
-  }
+  const response = await forgotPassword(request('/api/auth/forgot-password', { email }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    message: 'If an account exists for this email, a reset link will be sent.',
+  });
+  expect(response.headers.getSetCookie()).toEqual([]);
   expect(holder.mail).toHaveLength(before + 1);
   const delivery = holder.mail.at(-1);
   if (!delivery) throw new Error('Owned offline mail missing');
   expect(delivery.recipient).toBe(email);
-  expect(delivery.token).toMatch(/^[0-9a-f-]{36}$/);
+  expect(delivery.origin).toBe('https://www.boardsesh.com');
+  expect(delivery.token).toMatch(/^pr1_[A-Za-z0-9_-]{43}$/);
+  const digest = createHash('sha256').update(`password-recovery-v1\0${delivery.token}`).digest('hex');
   const [stored] = await environment.ownerDatabase
     .select()
-    .from(verificationTokens)
-    .where(eq(verificationTokens.identifier, `password-reset:${email}`));
-  expect(stored.token).toBe(createHash('sha256').update(delivery.token).digest('hex'));
+    .from(authPasswordRecoveryTokens)
+    .where(eq(authPasswordRecoveryTokens.tokenHash, digest));
+  expect(stored).toMatchObject({ deliveredEmail: email, purpose: 'password-reset', consumedAt: null });
+  expect(await environment.ownerDatabase.select().from(verificationTokens)).not.toContainEqual(
+    expect.objectContaining({ identifier: `password-reset:${email}` }),
+  );
   return delivery.token;
 }
 async function publicReset(token: string, hint: unknown = email, cookie = '') {
@@ -210,7 +208,7 @@ async function defaultReset() {
   expect(response.headers.getSetCookie()).toEqual([]);
 }
 
-describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Yoga emitted-cookie revocation', () => {
+describe('public UID forgot → default reset RPC → real NextAuth/Yoga emitted-cookie revocation', () => {
   beforeAll(async () => {
     const target = ownedCredentialProofUrl();
     const template = target.pathname.slice(1);
@@ -247,8 +245,8 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
           return response;
         }) as typeof response.end;
       }
-      if (request.url === RECOVERY_COMMAND_PATHS['reset-password'] && loseNextResetAck) {
-        loseNextResetAck = false;
+      if (loseNextRecoveryAck && request.url === loseNextRecoveryAck) {
+        loseNextRecoveryAck = undefined;
         response.end = (() => {
           response.destroy();
           return response;
@@ -290,6 +288,7 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
       CURRENT_STORE_AUTH_RPC_SECRET: rpcSecret,
       NEXTAUTH_SECRET: jwtSecret,
       NEXTAUTH_URL: 'https://www.boardsesh.com',
+      BASE_URL: 'https://www.boardsesh.com',
       CURRENT_STORE_WEB_AUTH_MODE: 'legacy',
       CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE: 'off',
       AUTH_BROWSER_SESSION_MODE: 'legacy',
@@ -308,9 +307,9 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
       gate: createPasswordCompareGate(),
     };
     recoveryGuards = createRecoveryCommandGuards({ redis: () => null });
-    holder.allowForgotLookup = false;
+    holder.publicIp = `192.0.2.${++publicCase}`;
     holder.mail = [];
-    loseNextResetAck = false;
+    loseNextRecoveryAck = undefined;
     holder.localCredentialReads = 0;
     holder.claims = [];
     holder.admissions = [];
@@ -393,7 +392,11 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
         .from(authSubjectCutoffs)
         .where(eq(authSubjectCutoffs.userId, userId));
       expect(cutoff.generation).toBe(1);
-      expect(privatePaths).toEqual([PRE_ENFORCEMENT_PASSWORD_PATH, RECOVERY_COMMAND_PATHS['reset-password']]);
+      expect(privatePaths).toEqual([
+        PRE_ENFORCEMENT_PASSWORD_PATH,
+        RECOVERY_COMMAND_PATHS['forgot-password'],
+        RECOVERY_COMMAND_PATHS['reset-password'],
+      ]);
       const events = await environment.ownerDatabase.select().from(authPreEnforcementPasswordResetEvents);
       expect(events).toHaveLength(1);
       expect(events[0].contextPhase).toBe(prepared ? 'prepared' : 'absent');
@@ -434,29 +437,44 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
   });
   it('accepts an immutable UID receipt through the capable default reader despite an unrelated email hint', async () => {
     const userId = await seed();
-    const response = await fetch(`${origin}${RECOVERY_COMMAND_PATHS['forgot-password']}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${rpcSecret}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        protocolVersion: 2,
-        operation: 'forgot-password',
-        requestId: randomUUID(),
-        issuedAt: Date.now(),
-        payload: { email },
-      }),
-    });
-    expect(response.status).toBe(200);
-    const reply = (await response.json()) as { mailPlan: { token: string } };
-    expect(reply.mailPlan.token).toMatch(/^pr1_/);
-    const reset = await publicReset(reply.mailPlan.token, { untrusted: 'hint' });
+    const token = await publicForgot();
+    const reset = await publicReset(token, { untrusted: 'hint' });
     expect(reset.status).toBe(200);
     expect(reset.headers.getSetCookie()).toEqual([]);
-    expect(holder.mail).toEqual([]); // Public forgot was never switched to pr1 issuance.
+    expect(holder.mail).toHaveLength(1);
     const [cutoff] = await environment.ownerDatabase
       .select()
       .from(authSubjectCutoffs)
       .where(eq(authSubjectCutoffs.userId, userId));
     expect(cutoff.generation).toBe(1);
+  });
+  it('returns the same public result for unknown, passwordless and ambiguous accounts without issuing mail', async () => {
+    await environment.ownerDatabase.insert(users).values({ id: randomUUID(), email: 'passwordless@example.test' });
+    await seed();
+    await environment.ownerDatabase.insert(users).values({ id: randomUUID(), email: email.toLowerCase() });
+    for (const address of ['missing@example.test', 'passwordless@example.test', email]) {
+      const response = await forgotPassword(request('/api/auth/forgot-password', { email: address }));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        message: 'If an account exists for this email, a reset link will be sent.',
+      });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+    expect(holder.mail).toEqual([]);
+    expect(await environment.ownerDatabase.select().from(authPasswordRecoveryTokens)).toEqual([]);
+    expect(holder.localCredentialReads).toBe(0);
+  });
+  it('never delivers mail or retries after a committed issuer response is lost', async () => {
+    const userId = await seed();
+    loseNextRecoveryAck = RECOVERY_COMMAND_PATHS['forgot-password'];
+    const response = await forgotPassword(request('/api/auth/forgot-password', { email }));
+    expect(response.status).toBe(503);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(holder.mail).toEqual([]);
+    expect(privatePaths).toEqual([RECOVERY_COMMAND_PATHS['forgot-password']]);
+    const rows = await environment.ownerDatabase.select().from(authPasswordRecoveryTokens);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId, consumedAt: null });
   });
   it('returns unavailable without retry or cookie changes when the actual committed reset acknowledgement is lost', async () => {
     const userId = await seed();
@@ -465,7 +483,7 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
     const before = jar.header();
     const token = await publicForgot();
     const requests = privatePaths.length;
-    loseNextResetAck = true;
+    loseNextRecoveryAck = RECOVERY_COMMAND_PATHS['reset-password'];
     const response = await publicReset(token, email, before);
     expect(response.status).toBe(503);
     expect(response.headers.getSetCookie()).toEqual([]);
@@ -486,9 +504,15 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
     await seed();
     const jar = new CookieJar();
     jar.apply(await login(jar));
-    const before = jar.header(),
-      token = await publicForgot(),
-      requests = privatePaths.length;
+    const before = jar.header();
+    // A still-live link from the released UUID issuer predates this web revision.
+    const token = randomUUID();
+    await environment.ownerDatabase.insert(verificationTokens).values({
+      identifier: `password-reset:${email}`,
+      token: createHash('sha256').update(token).digest('hex'),
+      expires: new Date(Date.now() + 3_600_000),
+    });
+    const requests = privatePaths.length;
     vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', '');
     const response = await publicReset(token, email, before);
     expect(response.status).toBe(503);
@@ -501,6 +525,9 @@ describe('unchanged public UUID forgot → default reset RPC → real NextAuth/Y
         (row) => row.identifier === `password-reset:${email}`,
       ),
     ).toBe(true);
+    vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', origin);
+    expect((await publicReset(token)).status).toBe(200);
+    expect((await publicReset(token)).status).toBe(400);
     expect(holder.localCredentialReads).toBe(0);
   });
 });
