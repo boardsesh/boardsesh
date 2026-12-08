@@ -31,6 +31,13 @@ export type UseUserPlaylistsOptions = {
   layoutId?: number;
   /** Page size for each loadMore call. Defaults to 20. */
   pageSize?: number;
+  /**
+   * The query to send instead of the one `source` and `countOtherBoards` pick:
+   * the same variables and the same `allUserPlaylists` result, with more fields
+   * selected (the mobile hub asks for cover climbs). Web passes none. Changing
+   * it resets pagination.
+   */
+  document?: string;
   /** SSR-provided initial data. When supplied, the first page fetch is skipped. */
   initialData?: Playlist[];
   /** Whether SSR initial data exhausts the user's library. Pass the server's
@@ -86,6 +93,7 @@ export function useUserPlaylists({
   boardType,
   layoutId,
   pageSize = 20,
+  document,
   initialData,
   initialHasMore,
   initialTotalCount,
@@ -132,7 +140,7 @@ export function useUserPlaylists({
           : { boardType, layoutId, page, pageSize };
         const variables: GetAllUserPlaylistsQueryVariables = { input };
         const response = await executeGraphQL<GetAllUserPlaylistsQueryResponse, GetAllUserPlaylistsQueryVariables>(
-          source || countOtherBoards ? GET_LIBRARY_PLAYLISTS : GET_ALL_USER_PLAYLISTS,
+          document ?? (source || countOtherBoards ? GET_LIBRARY_PLAYLISTS : GET_ALL_USER_PLAYLISTS),
           variables,
         );
         // A refresh supersedes this page. Keep the old library until page 0
@@ -176,7 +184,7 @@ export function useUserPlaylists({
         refresh?.();
       }
     },
-    [token, source, countOtherBoards, boardType, layoutId, pageSize, executeGraphQL],
+    [token, source, countOtherBoards, boardType, layoutId, pageSize, document, executeGraphQL],
   );
   currentFetchPageRef.current = fetchPage;
 

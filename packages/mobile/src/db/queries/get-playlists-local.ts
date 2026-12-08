@@ -12,6 +12,7 @@ import { PLAYLIST_SORT_DEFAULT_ORDER } from '@boardsesh/climb-filters';
 import type { ClimbSearchInput } from '@boardsesh/shared-schema';
 import type {
   Playlist,
+  PlaylistCoverClimb,
   GetAllUserPlaylistsInput,
   GetAllUserPlaylistsQueryResponse,
   GetUserPlaylistsInput,
@@ -144,6 +145,124 @@ export async function getAllUserPlaylistsLocal(
         playlists: rows.slice(0, pageSize).map(mapPlaylist),
         totalCount: Number(count?.total ?? 0),
         hasMore: rows.length > pageSize,
+      },
+    };
+  });
+}
+
+/**
+ * `coverClimbs` as the server answers it (`cover-climbs.ts` in the backend), read
+ * from the phone: how many climbs a cover asks for at most, and how many rows of
+ * one playlist the walk reads before it gives up and the list keeps its colour.
+ */
+export const LOCAL_COVER_CLIMBS_MAX_LIMIT = 3;
+export const LOCAL_COVER_CLIMBS_WALK_CAP = 12;
+
+type CoverClimbRow = {
+  playlist_uuid: string;
+  uuid: string;
+  frames: string;
+  layout_id: number;
+  compatible_size_ids: string | null;
+};
+
+/**
+ * The first `limit` climbs of each playlist by position that a cover can draw,
+ * from `playlist_climbs ⋈ board_climbs`, so the climber's own lists keep their
+ * covers with no signal. A climb whose board is not downloaded has no
+ * `board_climbs` row and is skipped, as the server skips one it cannot draw.
+ *
+ * The same rules as the server's cover, so a cover does not change when the
+ * phone goes offline:
+ *  - the first {@link LOCAL_COVER_CLIMBS_WALK_CAP} rows by position are walked,
+ *    and a skipped climb's place goes to the next one;
+ *  - on the playlist's own board type, with frames and a layout;
+ *  - published and listed, so no draft is drawn, the owner's own included
+ *    (`publicClimbCondition`; stricter than the draft rule a climb read uses,
+ *    `COALESCE(is_draft, 0) = 0 OR user_id = viewer`);
+ *  - not hidden by the community, and not a retired Quantum route.
+ * A spray climb reaches the phone only through a wall the climber may see (the
+ * sync and the privacy cleanup keep it that way), as the playlist read assumes.
+ *
+ * Ties on position fall back to added-at, then the climb's uuid, so the answer
+ * is the same on every read (the server breaks them in index order instead).
+ */
+async function readCoverClimbsLocal(
+  db: OfflineDatabase,
+  playlistUuids: readonly string[],
+  limit: number,
+): Promise<Map<string, PlaylistCoverClimb[]>> {
+  const covers = new Map<string, PlaylistCoverClimb[]>();
+  const uuids = [...new Set(playlistUuids)];
+  if (uuids.length === 0) return covers;
+  const coverLimit = Math.min(LOCAL_COVER_CLIMBS_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
+  for (let start = 0; start < uuids.length; start += 400) {
+    const chunk = uuids.slice(start, start + 400);
+    const rows = await db.getAllAsync<CoverClimbRow>(
+      `WITH walked AS (
+        SELECT pc.playlist_uuid, pc.climb_uuid,
+          ROW_NUMBER() OVER (PARTITION BY pc.playlist_uuid ORDER BY pc.position, pc.added_at, pc.climb_uuid) AS walk_rank
+        FROM playlist_climbs pc
+        WHERE pc.playlist_uuid IN (${chunk.map(() => '?').join(', ')})
+      ), drawable AS (
+        SELECT w.playlist_uuid, c.uuid, c.frames, c.layout_id, c.compatible_size_ids,
+          ROW_NUMBER() OVER (PARTITION BY w.playlist_uuid ORDER BY w.walk_rank) AS cover_rank
+        FROM walked w
+        JOIN playlists p ON p.uuid = w.playlist_uuid
+        JOIN board_climbs c ON c.uuid = w.climb_uuid
+        WHERE w.walk_rank <= ?
+          AND c.board_type = p.board_type
+          AND c.frames IS NOT NULL AND c.frames <> ''
+          AND c.layout_id IS NOT NULL
+          AND COALESCE(c.is_draft, 0) = 0 AND c.is_listed = 1
+          AND COALESCE(c.is_hidden, 0) = 0
+          AND ${PLAYLIST_MEMBER_NOT_RETIRED}
+      )
+      SELECT playlist_uuid, uuid, frames, layout_id, compatible_size_ids FROM drawable
+      WHERE cover_rank <= ? ORDER BY playlist_uuid, cover_rank`,
+      [...chunk, LOCAL_COVER_CLIMBS_WALK_CAP, coverLimit],
+    );
+    for (const row of rows) {
+      const cover: PlaylistCoverClimb = {
+        uuid: row.uuid,
+        frames: row.frames,
+        layoutId: row.layout_id,
+        compatibleSizeIds: parseCompatibleSizeIds(row.compatible_size_ids),
+      };
+      const existing = covers.get(row.playlist_uuid);
+      if (existing) existing.push(cover);
+      else covers.set(row.playlist_uuid, [cover]);
+    }
+  }
+  return covers;
+}
+
+/**
+ * `getAllUserPlaylistsLocal` with each playlist's `coverClimbs`, for the hub's
+ * documents that ask for them (`GET_OWN_PLAYLISTS_WITH_COVER`,
+ * `GET_LIBRARY_PLAYLISTS_WITH_COVER`). A playlist with nothing to draw gets an
+ * empty list, as the server answers, and its tile shows its colour.
+ */
+export async function getAllUserPlaylistsWithCoversLocal(
+  db: OfflineDatabase,
+  input: GetAllUserPlaylistsInput,
+  viewerId: string,
+  coverLimit: number,
+): Promise<GetAllUserPlaylistsQueryResponse | null> {
+  if (input.source && input.source !== 'OWNED') return null;
+  return withOwner(db, viewerId, async () => {
+    const library = await getAllUserPlaylistsLocal(db, input, viewerId);
+    if (!library) return null;
+    const { playlists } = library.allUserPlaylists;
+    const covers = await readCoverClimbsLocal(
+      db,
+      playlists.map((playlist) => playlist.uuid),
+      coverLimit,
+    );
+    return {
+      allUserPlaylists: {
+        ...library.allUserPlaylists,
+        playlists: playlists.map((playlist) => ({ ...playlist, coverClimbs: covers.get(playlist.uuid) ?? [] })),
       },
     };
   });

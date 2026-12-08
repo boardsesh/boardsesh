@@ -5,10 +5,11 @@ import { PlaylistsAdapterProvider, type ExecutePlaylistsGraphQL, type PlaylistsA
 import { noopRecentsAdapter } from '../recents-adapter';
 import { useCommunityPlaylists } from '../use-community-playlists';
 import type { CommunityPlaylistsInput } from '../community-playlist-filters';
-import type {
-  DiscoverablePlaylist,
-  DiscoverPlaylistsInput,
-  DiscoverPlaylistsQueryResponse,
+import {
+  DISCOVER_PLAYLISTS,
+  type DiscoverablePlaylist,
+  type DiscoverPlaylistsInput,
+  type DiscoverPlaylistsQueryResponse,
 } from '@boardsesh/graphql/operations/playlists';
 
 function makeDiscoverable(uuid: string): DiscoverablePlaylist {
@@ -261,5 +262,31 @@ describe('useCommunityPlaylists', () => {
     // Loading from the very first enabled render, before the request starts.
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(pending).toHaveLength(1));
+  });
+
+  it('sends DISCOVER_PLAYLISTS unless the caller names another document, and refetches page 0 for a new one', async () => {
+    const { pending, executeGraphQL } = deferredTransport();
+    const coversDocument = 'query DiscoverPlaylistsWithCovers { discoverPlaylists { totalCount } }';
+    const { result, rerender } = renderHook(
+      ({ document }: { document?: string }) =>
+        useCommunityPlaylists({ input: BASE_INPUT, pageSize: 2, document, executeGraphQL }),
+      { initialProps: {} as { document?: string }, wrapper },
+    );
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(vi.mocked(executeGraphQL).mock.calls[0][0]).toBe(DISCOVER_PLAYLISTS);
+    await act(async () => pending[0].resolve(page(['a', 'b'], true, 4)));
+    await act(async () => result.current.loadMore());
+    expect(pending).toHaveLength(2);
+    await act(async () => pending[1].resolve(page(['c'], false, 4)));
+
+    rerender({ document: coversDocument });
+    await waitFor(() => expect(pending).toHaveLength(3));
+    expect(vi.mocked(executeGraphQL).mock.calls[2]).toEqual([
+      coversDocument,
+      { input: { ...BASE_INPUT, page: 0, pageSize: 2 } },
+    ]);
+    expect(result.current.playlists).toEqual([]);
+    await act(async () => pending[2].resolve(page(['a'], false, 1)));
+    expect(result.current.playlists.map((playlist) => playlist.uuid)).toEqual(['a']);
   });
 });

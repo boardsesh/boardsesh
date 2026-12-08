@@ -34,6 +34,7 @@ import { getTicksLocal } from '../../db/queries/get-ticks-local';
 import { getFavoriteStatusLocal } from '../../db/queries/get-favorite-status-local';
 import {
   getAllUserPlaylistsLocal,
+  getAllUserPlaylistsWithCoversLocal,
   getUserPlaylistsLocal,
   getPlaylistLocal,
   getPlaylistClimbsLocal,
@@ -42,6 +43,7 @@ import {
   getPlaylistSettersLocal,
   getPlaylistReadUnavailableReason,
 } from '../../db/queries/get-playlists-local';
+import { GET_LIBRARY_PLAYLISTS_WITH_COVER, GET_OWN_PLAYLISTS_WITH_COVER, QUICK_GRID_COVER_CLIMBS } from './operations';
 import type { OfflineOperation } from './offline-request';
 import type { OfflineUserReadFamily } from './offline-user-read-recovery';
 
@@ -103,6 +105,17 @@ export function registerOfflineUserOperations(register: Register): void {
     ({ input }) => input.boardType ?? 'all',
     (db, { input }, owner) => getAllUserPlaylistsLocal(db, input, owner),
   );
+  // The hub's quick grid asks for the same lists with their first climb, for
+  // the cover. Offline, your own lists fill it from the climbs on the phone, so
+  // the grid keeps its covers; saved lists decline as above.
+  for (const document of [GET_OWN_PLAYLISTS_WITH_COVER, GET_LIBRARY_PLAYLISTS_WITH_COVER]) {
+    add<GetAllUserPlaylistsQueryVariables, GetAllUserPlaylistsQueryResponse>(
+      document,
+      'playlists',
+      ({ input }) => input.boardType ?? 'all',
+      (db, { input }, owner) => getAllUserPlaylistsWithCoversLocal(db, input, owner, QUICK_GRID_COVER_CLIMBS),
+    );
+  }
   add<GetUserPlaylistsQueryVariables, GetUserPlaylistsQueryResponse>(
     GET_USER_PLAYLISTS,
     'playlists',
