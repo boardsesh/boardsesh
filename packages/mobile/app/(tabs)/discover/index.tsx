@@ -88,7 +88,7 @@ import {
 } from '../../../src/lib/discover/discover-scope';
 import { useDiscoverSectionLayout, type DiscoverSectionId } from '../../../src/lib/discover/discover-sections';
 import { reportHandledError } from '../../../src/lib/error-reporting';
-import { useProfile, useSetterStats } from '../../../src/lib/graphql/hooks';
+import { useProfile, useSetterAvatars, useSetterStats } from '../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { useAuthToken } from '../../../src/lib/graphql/use-auth-token';
 import { getBoardConfigForPlaylist } from '../../../src/lib/playlists/board-details-for-playlist';
@@ -439,6 +439,9 @@ export default function DiscoverLibrary() {
         .map((setter) => ({ username: setter.setterUsername, climbCount: setter.climbCount })),
     [setterStats.data, settersEnabled],
   );
+  // Their Boardsesh photos, network only: the circles stay monograms offline.
+  const setterNames = useMemo(() => setters.map((setter) => setter.username), [setters]);
+  const setterAvatars = useSetterAvatars(activeBoard?.boardType, setterNames, settersEnabled);
   const settersLoading = settersEnabled && setterStats.isLoading;
   const settersError = settersEnabled && setterStats.isError;
   const refetchSetters = setterStats.refetch;
@@ -1138,6 +1141,7 @@ export default function DiscoverLibrary() {
           setters={setters}
           loading={settersLoading}
           countLabel={climbCountLabel}
+          avatars={setterAvatars.data}
           onOpen={goToSetterPlaylist}
         />
       ) : null,

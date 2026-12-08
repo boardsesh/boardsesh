@@ -16,17 +16,20 @@ vi.mock('react-native', async () => {
   return {
     Image: ({
       source,
+      onLoad,
       onError,
       accessibilityLabel,
       style,
     }: {
       source: { uri: string };
+      onLoad?: () => void;
       onError?: () => void;
       accessibilityLabel?: string;
       style?: unknown;
     }) =>
       createElement('img', {
         src: source.uri,
+        onLoad,
         onError,
         'aria-label': accessibilityLabel,
         'data-style': JSON.stringify(flattenStyle(style)),
@@ -192,6 +195,44 @@ describe('Avatar monogram fallback', () => {
     const { container } = render(<Avatar uri={AVATAR_URI} name="crimp_lord" fallback="monogram" />);
     expect(container.querySelector('img')).not.toBeNull();
     fireEvent.error(container.querySelector('img') as HTMLImageElement);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[data-initials]')?.textContent).toBe('CL');
+  });
+
+  it('keeps the monogram under a loading photo instead of the grey', () => {
+    setTheme('liquidGlass', 'dark');
+    const hueIndex = monogramHueIndex('crimp_lord');
+    const { container } = render(<Avatar uri={AVATAR_URI} name="crimp_lord" fallback="monogram" />);
+    const circle = container.querySelector('[data-fallback]');
+    expect(styleOf(circle).backgroundColor).toBe(MONOGRAM_PALETTE[hueIndex].fillBottom);
+    expect(container.querySelector('[data-initials]')?.textContent).toBe('CL');
+    // The photo sits on top with nothing behind it of its own: no grey to flash.
+    const photo = container.querySelector('img');
+    expect(circle?.contains(photo)).toBe(true);
+    expect(styleOf(photo).backgroundColor).toBeUndefined();
+    expect(styleOf(photo)).toMatchObject({ position: 'absolute', width: 40, height: 40, borderRadius: 20 });
+  });
+
+  it('drops the monogram once the photo has painted, keeping the same image', () => {
+    const { container } = render(<Avatar uri={AVATAR_URI} name="crimp_lord" fallback="monogram" />);
+    const photo = container.querySelector('img');
+    fireEvent.load(photo as HTMLImageElement);
+    expect(container.querySelector('[data-initials]')).toBeNull();
+    expect(styleOf(container.querySelector('[data-fallback]')).backgroundColor).toBeUndefined();
+    expect(container.querySelector('img')).toBe(photo);
+  });
+
+  it('shows the monogram again under a new photo until that one paints', () => {
+    const { container, rerender } = render(<Avatar uri={AVATAR_URI} name="crimp_lord" fallback="monogram" />);
+    fireEvent.load(container.querySelector('img') as HTMLImageElement);
+    expect(container.querySelector('[data-initials]')).toBeNull();
+    rerender(
+      <Avatar
+        uri="https://ws.example.com/static/avatars/user-1.jpg?v=upload-2"
+        name="crimp_lord"
+        fallback="monogram"
+      />,
+    );
     expect(container.querySelector('[data-initials]')?.textContent).toBe('CL');
   });
 });
