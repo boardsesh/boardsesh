@@ -2110,6 +2110,35 @@ describe('pseudonymiseResponse', () => {
     expect(playlist.name).toBe('Warm up');
   });
 
+  it('nulls a setter photo and keeps the setter name the Discover row joins it on', () => {
+    // `setterAvatars` entries carry `userId`, so the photo is that person's and
+    // goes; `setterUsername` is the public name on the climbs (see the note on
+    // `PSEUDONYMISED_PERSON_FIELDS`) and must still match `setterStats`.
+    const options = { ownUserId: OWN_USER_ID };
+    const { response, persons, fields } = pseudonymiseResponse(
+      {
+        data: {
+          setterAvatars: [
+            { setterUsername: 'kilterjackie', userId: OTHER_USER_ID, avatarUrl: 'https://cdn/jackie.jpg' },
+            { setterUsername: 'Test User', userId: OWN_USER_ID, avatarUrl: 'https://cdn/own.jpg' },
+          ],
+        },
+      },
+      options,
+    );
+    expect(response).toEqual({
+      data: {
+        setterAvatars: [
+          { setterUsername: 'kilterjackie', userId: OTHER_USER_ID, avatarUrl: null },
+          { setterUsername: 'Test User', userId: OWN_USER_ID, avatarUrl: 'https://cdn/own.jpg' },
+        ],
+      },
+    });
+    expect(persons).toBe(1);
+    expect(fields).toBe(1);
+    expect(findUnpseudonymisedPersonFields(response, options)).toEqual([]);
+  });
+
   it('never touches a climb, playlist, board or grade name', () => {
     const catalogue = {
       data: {
