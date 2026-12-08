@@ -12,6 +12,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
   Climbers without a profile photo get a quiet grey circle instead of a purple one in dark mode
 - The spray wall page now lives in Docs, in your language, next to the full photo and hold guide. ([#8356](https://github.com/boardsesh/boardsesh/pull/8356))
 
+### Fixed
+
+- Playlist covers in Discover show their board instead of a plain colour block ([#8467](https://github.com/boardsesh/boardsesh/pull/8467))
+
 ## 2026-12-07
 
 ### App update

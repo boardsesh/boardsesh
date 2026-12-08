@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-08T21:55:40.602Z",
+  "generatedAt": "2026-12-08T22:59:09.476Z",
   "entries": [
+    {
+      "prNumber": 8467,
+      "category": "fixed",
+      "title": "Playlist covers in Discover show their board instead of a plain colour block",
+      "mergedAt": "2026-12-08T22:54:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8467"
+    },
     {
       "prNumber": 8471,
       "category": "improved",
