@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -24,6 +24,8 @@ async function insertClimb(params: {
   ascensionistCount: number;
   /** Community-moderation flag; defaults to visible. */
   isHidden?: boolean;
+  /** Defaults to listed. */
+  isListed?: boolean;
 }) {
   await db.execute(sql`
     INSERT INTO "board_climbs" (
@@ -54,7 +56,7 @@ async function insertClimb(params: {
       'p1r1',
       1,
       false,
-      true,
+      ${params.isListed ?? true},
       ${params.isHidden ?? false},
       0,
       100,
@@ -368,5 +370,222 @@ describe('setterFollowMutations: the account behind a setter name (real DB)', ()
     await expect(unfollowName()).resolves.toBe(true);
     expect(await strangerSetterFollows()).toEqual([]);
     expect(await strangerFollowsOf(PUBLIC_LINK)).toEqual([]);
+  });
+});
+
+// The Discover setter row's faces. Every name resolves through the same
+// `getSetterAccounts` rule `setterProfile` and the follow mutations read, on
+// the board asked about, and only a name whose account has a photo answers.
+describe('setterFollowQueries.setterAvatars (real DB)', () => {
+  const NAME = (suffix: string) => `setter-avatars-${suffix}`;
+  const photoOf = (userId: string) => `https://cdn.test/avatars/${userId}.jpg`;
+
+  const STRANGER = 'setter-avatars-stranger';
+  /** A public account with a photo that set the Kilter climbs under ten names. */
+  const AUTHOR = 'setter-avatars-author';
+  /** A private account with a photo that set the climbs under its name. */
+  const PRIVATE_AUTHOR = 'setter-avatars-private-author';
+  /** A public account with no photo at all. */
+  const NO_PHOTO_AUTHOR = 'setter-avatars-no-photo-author';
+  /** A public account whose only photo is its sign-in provider's picture. */
+  const PROVIDER_PHOTO_AUTHOR = 'setter-avatars-provider-photo-author';
+  /** A public account with a photo whose only climb under its name the community hid. */
+  const HIDDEN_AUTHOR = 'setter-avatars-hidden-author';
+  /** A public account with a photo whose only climb under its name is unlisted. */
+  const UNLISTED_AUTHOR = 'setter-avatars-unlisted-author';
+  /** A public account with a photo linked by its Kilter login. */
+  const PUBLIC_LINK = 'setter-avatars-public-link';
+  /** A private account with a photo linked by its Kilter login alone. */
+  const PRIVATE_LINK = 'setter-avatars-private-link';
+  /** An approved follower of PRIVATE_LINK. */
+  const FOLLOWER = 'setter-avatars-follower';
+  /** A public account with a photo linked on Tension, under a name with Kilter climbs only. */
+  const OTHER_BOARD_LINK = 'setter-avatars-other-board-link';
+  const USERS = [
+    STRANGER,
+    AUTHOR,
+    PRIVATE_AUTHOR,
+    NO_PHOTO_AUTHOR,
+    PROVIDER_PHOTO_AUTHOR,
+    HIDDEN_AUTHOR,
+    UNLISTED_AUTHOR,
+    PUBLIC_LINK,
+    PRIVATE_LINK,
+    FOLLOWER,
+    OTHER_BOARD_LINK,
+  ];
+  const AUTHORED_NAMES = Array.from({ length: 10 }, (_, index) => NAME(`authored-${index}`));
+
+  const ctxFor = (userId: string) => ({ isAuthenticated: true, userId, connectionId: userId }) as ConnectionContext;
+  const anonymous = {
+    isAuthenticated: false,
+    userId: undefined,
+    connectionId: 'setter-avatars-anon',
+  } as ConnectionContext;
+  const avatars = (usernames: string[], ctx: ConnectionContext = ctxFor(STRANGER), boardType = 'kilter') =>
+    setterFollowQueries.setterAvatars(null, { boardType, usernames }, ctx);
+
+  async function climbUnder(
+    name: string,
+    userId: string | null,
+    extra: { boardType?: string; isHidden?: boolean; isListed?: boolean } = {},
+  ) {
+    await insertClimb({
+      uuid: `${CLIMB_PREFIX}avatars-${name}-${userId ?? 'synced'}-${extra.boardType ?? 'kilter'}`,
+      boardType: extra.boardType ?? 'kilter',
+      setterUsername: name,
+      userId,
+      ascensionistCount: 1,
+      isHidden: extra.isHidden,
+      isListed: extra.isListed,
+    });
+  }
+
+  beforeEach(async () => {
+    for (const id of USERS) await insertUser(id);
+    await db
+      .insert(dbSchema.userProfiles)
+      .values([
+        { userId: STRANGER },
+        { userId: AUTHOR, avatarUrl: photoOf(AUTHOR) },
+        { userId: PRIVATE_AUTHOR, isPrivate: true, avatarUrl: photoOf(PRIVATE_AUTHOR) },
+        { userId: NO_PHOTO_AUTHOR },
+        { userId: HIDDEN_AUTHOR, avatarUrl: photoOf(HIDDEN_AUTHOR) },
+        { userId: UNLISTED_AUTHOR, avatarUrl: photoOf(UNLISTED_AUTHOR) },
+        { userId: PUBLIC_LINK, avatarUrl: photoOf(PUBLIC_LINK) },
+        { userId: PRIVATE_LINK, isPrivate: true, avatarUrl: photoOf(PRIVATE_LINK) },
+        { userId: OTHER_BOARD_LINK, avatarUrl: photoOf(OTHER_BOARD_LINK) },
+      ]);
+    await db
+      .update(dbSchema.users)
+      .set({ image: photoOf(PROVIDER_PHOTO_AUTHOR) })
+      .where(eq(dbSchema.users.id, PROVIDER_PHOTO_AUTHOR));
+    await db.insert(dbSchema.userFollows).values({ followerId: FOLLOWER, followingId: PRIVATE_LINK });
+    await db.insert(dbSchema.userBoardMappings).values([
+      { userId: PUBLIC_LINK, boardType: 'kilter', boardUsername: NAME('public-link') },
+      { userId: PRIVATE_LINK, boardType: 'kilter', boardUsername: NAME('private-link') },
+      { userId: OTHER_BOARD_LINK, boardType: 'tension', boardUsername: NAME('other-board') },
+    ]);
+
+    for (const name of AUTHORED_NAMES) await climbUnder(name, AUTHOR);
+    await climbUnder(NAME('private-author'), PRIVATE_AUTHOR);
+    await climbUnder(NAME('no-photo'), NO_PHOTO_AUTHOR);
+    await climbUnder(NAME('provider-photo'), PROVIDER_PHOTO_AUTHOR);
+    await climbUnder(NAME('hidden'), HIDDEN_AUTHOR, { isHidden: true });
+    await climbUnder(NAME('unlisted'), UNLISTED_AUTHOR, { isListed: false });
+    // Synced climbs carry no account; the linked logins are what name one.
+    await climbUnder(NAME('public-link'), null);
+    await climbUnder(NAME('private-link'), null);
+    await climbUnder(NAME('other-board'), null);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await cleanup();
+    // Cascades to the mappings, profiles and follows.
+    await db.delete(dbSchema.users).where(inArray(dbSchema.users.id, USERS));
+  });
+
+  it('answers a page of names in at most two queries, in request order', async () => {
+    const lookups = vi.spyOn(db, 'selectDistinctOn');
+    const names = [NAME('public-link'), ...AUTHORED_NAMES, NAME('unknown')];
+
+    const result = await avatars(names);
+
+    expect(result).toEqual([
+      { setterUsername: NAME('public-link'), userId: PUBLIC_LINK, avatarUrl: photoOf(PUBLIC_LINK) },
+      ...AUTHORED_NAMES.map((name) => ({ setterUsername: name, userId: AUTHOR, avatarUrl: photoOf(AUTHOR) })),
+    ]);
+    // One for the twelve names' authors, one for the two names left over.
+    expect(lookups).toHaveBeenCalledTimes(2);
+
+    lookups.mockClear();
+    await avatars(AUTHORED_NAMES);
+    // Every name resolved from its climbs, so no linked-login query.
+    expect(lookups).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a private account's photo from a caller who may not see it, when only its linked login names it", async () => {
+    for (const ctx of [ctxFor(STRANGER), anonymous]) {
+      expect(await avatars([NAME('private-link')], ctx)).toEqual([]);
+    }
+    const shown = [{ setterUsername: NAME('private-link'), userId: PRIVATE_LINK, avatarUrl: photoOf(PRIVATE_LINK) }];
+    expect(await avatars([NAME('private-link')], ctxFor(FOLLOWER))).toEqual(shown);
+    expect(await avatars([NAME('private-link')], ctxFor(PRIVATE_LINK))).toEqual(shown);
+  });
+
+  it("shows a private account's photo when it set the name's published climbs, as setterProfile names it", async () => {
+    for (const ctx of [ctxFor(STRANGER), anonymous]) {
+      expect(await avatars([NAME('private-author')], ctx)).toEqual([
+        { setterUsername: NAME('private-author'), userId: PRIVATE_AUTHOR, avatarUrl: photoOf(PRIVATE_AUTHOR) },
+      ]);
+    }
+  });
+
+  it('names no one behind a climb the community hid or an unlisted climb', async () => {
+    expect(await avatars([NAME('hidden'), NAME('unlisted')])).toEqual([]);
+    expect(await avatars([NAME('hidden'), NAME('unlisted')], ctxFor(HIDDEN_AUTHOR))).toEqual([]);
+  });
+
+  it('never names a login on a board the name has no visible climbs on', async () => {
+    // Linked on Tension, but the name's climbs are on Kilter.
+    expect(await avatars([NAME('other-board')], ctxFor(STRANGER), 'kilter')).toEqual([]);
+    expect(await avatars([NAME('other-board')], ctxFor(STRANGER), 'tension')).toEqual([]);
+  });
+
+  it('only looks on the board asked about', async () => {
+    expect(await avatars([AUTHORED_NAMES[0]], ctxFor(STRANGER), 'tension')).toEqual([]);
+  });
+
+  it('leaves out unknown names and accounts with no photo, and falls back to the sign-in picture', async () => {
+    expect(await avatars([NAME('unknown'), NAME('no-photo'), NAME('provider-photo')])).toEqual([
+      {
+        setterUsername: NAME('provider-photo'),
+        userId: PROVIDER_PHOTO_AUTHOR,
+        avatarUrl: photoOf(PROVIDER_PHOTO_AUTHOR),
+      },
+    ]);
+  });
+
+  it('matches names case-sensitively, as setterProfile does, and answers a repeated name once', async () => {
+    const shouted = AUTHORED_NAMES[0].toUpperCase();
+    expect(await avatars([shouted])).toEqual([]);
+    expect(
+      await setterFollowQueries.setterProfile(null, { input: { username: shouted } }, ctxFor(STRANGER)),
+    ).toBeNull();
+
+    expect(await avatars([AUTHORED_NAMES[0], AUTHORED_NAMES[0]])).toEqual([
+      { setterUsername: AUTHORED_NAMES[0], userId: AUTHOR, avatarUrl: photoOf(AUTHOR) },
+    ]);
+  });
+
+  it('gives every name the photo setterProfile shows for it', async () => {
+    const names = [
+      AUTHORED_NAMES[0],
+      NAME('private-author'),
+      NAME('no-photo'),
+      NAME('provider-photo'),
+      NAME('hidden'),
+      NAME('public-link'),
+      NAME('private-link'),
+      NAME('other-board'),
+    ];
+    for (const ctx of [ctxFor(STRANGER), ctxFor(FOLLOWER), anonymous]) {
+      const byName = new Map((await avatars(names, ctx)).map((entry) => [entry.setterUsername, entry.avatarUrl]));
+      for (const username of names) {
+        const profile = await setterFollowQueries.setterProfile(null, { input: { username } }, ctx);
+        expect(byName.get(username) ?? null).toBe(profile?.linkedUserAvatarUrl ?? null);
+      }
+    }
+  });
+
+  it('takes at most 24 names, and rejects a longer list rather than cutting it', async () => {
+    const twentyFour = [...AUTHORED_NAMES, ...Array.from({ length: 14 }, (_, index) => NAME(`filler-${index}`))];
+    await expect(avatars(twentyFour)).resolves.toHaveLength(AUTHORED_NAMES.length);
+    await expect(avatars([...twentyFour, NAME('one-too-many')])).rejects.toThrow('At most 24 usernames');
+  });
+
+  it('rejects a board it does not know', async () => {
+    await expect(avatars([AUTHORED_NAMES[0]], ctxFor(STRANGER), 'not-a-board')).rejects.toThrow('Board name must be');
   });
 });

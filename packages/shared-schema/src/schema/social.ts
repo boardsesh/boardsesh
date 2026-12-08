@@ -135,6 +135,20 @@ export const socialTypeDefs = /* GraphQL */ `
   }
 
   """
+  The photo for one setter name, from setterAvatars. Only returned for a name
+  whose account has a photo, so userId and avatarUrl are always set today;
+  they stay nullable so the query could later list a name without one.
+  """
+  type SetterAvatar {
+    "The setter name exactly as it was asked for, to join with SetterStat.setterUsername"
+    setterUsername: String!
+    "The Boardsesh account behind the name"
+    userId: ID
+    "The account's photo URL"
+    avatarUrl: String
+  }
+
+  """
   A setter result from unified search.
   """
   type SetterSearchResult {

@@ -1,7 +1,7 @@
 import { requestPrivacyFollow, removePrivacyFollow } from '../privacy';
 import { fetchUserClimbs } from '../shared/user-climbs';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
-import { eq, and, count, desc, sql, ilike, inArray } from 'drizzle-orm';
+import { eq, and, count, desc, sql, ilike, inArray, exists, isNotNull } from 'drizzle-orm';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
 import { type ConnectionContext, type Climb, type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
@@ -12,6 +12,7 @@ import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/h
 import {
   FollowSetterInputSchema,
   SetterProfileInputSchema,
+  SetterAvatarsInputSchema,
   SetterClimbsInputSchema,
   SetterClimbsFullInputSchema,
   SearchUsersInputSchema,
@@ -42,11 +43,15 @@ const DEFAULT_ANGLE = 40;
  * any climb, and stays private to viewers who may not see its activity.
  */
 function visibleSetterClimbConditions(username: string, viewerUserId: string | null | undefined) {
+  return [eq(dbSchema.boardClimbs.setterUsername, username), ...publishedClimbConditions(viewerUserId)];
+}
+
+/** `visibleSetterClimbConditions` without the name: published, listed, and not on a spray wall the viewer can't read. */
+function publishedClimbConditions(viewerUserId: string | null | undefined) {
   return [
-    eq(dbSchema.boardClimbs.setterUsername, username),
     eq(dbSchema.boardClimbs.isListed, true),
     eq(dbSchema.boardClimbs.isDraft, false),
-    // The docblock above says `is_listed` IS the visibility rule here, and spray is
+    // `visibleSetterClimbConditions` says `is_listed` IS the visibility rule, and spray is
     // the board that breaks that: a spray climb is stored listed, so without this a
     // caller could name a setter, filter `boardType: "spray"`, and read the climbs
     // they set on their own private home wall. A no-op on every other board type.
@@ -69,12 +74,44 @@ function listableSetterClimbConditions(username: string, viewerUserId: string | 
   return [...visibleSetterClimbConditions(username, viewerUserId), eq(dbSchema.boardClimbs.isHidden, false)];
 }
 
+/** The account a setter name points to, with the fields that name it. */
+type SetterAccount = {
+  userId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  userName: string | null;
+  userImage: string | null;
+};
+
+/** The photo a setter account shows: its Boardsesh avatar, else its sign-in provider's picture. */
+function setterAccountAvatarUrl(account: SetterAccount | null | undefined): string | null {
+  return account?.avatarUrl || account?.userImage || null;
+}
+
 /**
- * The Boardsesh account a setter name points to for this viewer, or null.
- * `boardTypes` are the boards the name has visible climbs on.
+ * The Boardsesh account each setter name points to for this viewer, keyed by
+ * the name exactly as stored (`setter_username` and `board_username` match
+ * case-sensitively). A name with no such account is absent from the map.
+ *
+ * The one place the rule lives: `setterProfile` and the follow mutations
+ * (through `getSetterAccount`) and `setterAvatars` all read it. At most two
+ * queries, however many names: one for the accounts that set the names'
+ * climbs, and one for the linked logins of the names that one left unresolved.
+ *
+ * `boardTypes` are the boards to look on. A linked login only counts on a board
+ * type the name has visible climbs on, checked here per name, so a caller may
+ * pass a board without first proving every name has climbs there.
  */
-async function getSetterAccount(username: string, viewerUserId: string | null | undefined, boardTypes: string[]) {
-  // The Boardsesh account behind the name. First the account that set this
+async function getSetterAccounts(
+  boardTypes: readonly string[],
+  usernames: readonly string[],
+  viewerUserId: string | null | undefined,
+): Promise<Map<string, SetterAccount>> {
+  const names = [...new Set(usernames)];
+  const accounts = new Map<string, SetterAccount>();
+  if (names.length === 0 || boardTypes.length === 0) return accounts;
+
+  // The Boardsesh account behind each name. First the account that set the
   // name's listable climbs: who set a published, listed climb is public with
   // it, a private account included, and a MoonBoard or other Boardsesh climb
   // has no linked login to find it by. A climb the community hid names no
@@ -87,44 +124,91 @@ async function getSetterAccount(username: string, viewerUserId: string | null | 
     userImage: dbSchema.users.image,
   };
   const authors = await db
-    .select({ userId: dbSchema.users.id, ...identityColumns })
+    .selectDistinctOn([dbSchema.boardClimbs.setterUsername], {
+      setterUsername: dbSchema.boardClimbs.setterUsername,
+      userId: dbSchema.users.id,
+      ...identityColumns,
+    })
     .from(dbSchema.boardClimbs)
     .innerJoin(dbSchema.users, eq(dbSchema.boardClimbs.userId, dbSchema.users.id))
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
-    .where(and(...listableSetterClimbConditions(username, viewerUserId)))
+    .where(
+      and(
+        inArray(dbSchema.boardClimbs.setterUsername, names),
+        inArray(dbSchema.boardClimbs.boardType, [...boardTypes]),
+        ...publishedClimbConditions(viewerUserId),
+        eq(dbSchema.boardClimbs.isHidden, false),
+        // Implied by the join. Spelled out so the planner may use the partial
+        // `board_climbs_user_id_idx` rather than read every synced climb.
+        isNotNull(dbSchema.boardClimbs.userId),
+      ),
+    )
     .groupBy(
+      dbSchema.boardClimbs.setterUsername,
       dbSchema.users.id,
       dbSchema.userProfiles.displayName,
       dbSchema.userProfiles.avatarUrl,
       dbSchema.users.name,
       dbSchema.users.image,
     )
-    .orderBy(desc(count()), dbSchema.users.id)
-    .limit(1);
+    .orderBy(dbSchema.boardClimbs.setterUsername, desc(count()), dbSchema.users.id);
+  for (const { setterUsername, ...account } of authors) {
+    if (setterUsername !== null) accounts.set(setterUsername, account);
+  }
 
-  // Otherwise a Kilter or Tension login linked under this name, on a board
+  // Otherwise a Kilter or Tension login linked under the name, on a board
   // type the name has visible climbs on. That login is on no climb, so a
   // private account's stays with the viewers who may see its activity.
   // Ordered as the web setter hero orders it.
-  const linkedUsers =
-    authors.length > 0
-      ? authors
-      : await db
-          .select({ userId: dbSchema.userBoardMappings.userId, ...identityColumns })
-          .from(dbSchema.userBoardMappings)
-          .innerJoin(dbSchema.users, eq(dbSchema.userBoardMappings.userId, dbSchema.users.id))
-          .leftJoin(dbSchema.userProfiles, eq(dbSchema.userBoardMappings.userId, dbSchema.userProfiles.userId))
-          .where(
-            and(
-              eq(dbSchema.userBoardMappings.boardUsername, username),
-              inArray(dbSchema.userBoardMappings.boardType, boardTypes),
-              userActivityVisibilityCondition(dbSchema.userBoardMappings.userId, viewerUserId),
+  const unresolved = names.filter((name) => !accounts.has(name));
+  if (unresolved.length === 0) return accounts;
+  const linkedLogins = await db
+    .selectDistinctOn([dbSchema.userBoardMappings.boardUsername], {
+      setterUsername: dbSchema.userBoardMappings.boardUsername,
+      userId: dbSchema.userBoardMappings.userId,
+      ...identityColumns,
+    })
+    .from(dbSchema.userBoardMappings)
+    .innerJoin(dbSchema.users, eq(dbSchema.userBoardMappings.userId, dbSchema.users.id))
+    .leftJoin(dbSchema.userProfiles, eq(dbSchema.userBoardMappings.userId, dbSchema.userProfiles.userId))
+    .where(
+      and(
+        inArray(dbSchema.userBoardMappings.boardUsername, unresolved),
+        inArray(dbSchema.userBoardMappings.boardType, [...boardTypes]),
+        exists(
+          db
+            .select({ uuid: dbSchema.boardClimbs.uuid })
+            .from(dbSchema.boardClimbs)
+            .where(
+              and(
+                eq(dbSchema.boardClimbs.setterUsername, dbSchema.userBoardMappings.boardUsername),
+                eq(dbSchema.boardClimbs.boardType, dbSchema.userBoardMappings.boardType),
+                ...publishedClimbConditions(viewerUserId),
+              ),
             ),
-          )
-          .orderBy(sql`${dbSchema.userProfiles.userId} IS NULL`, dbSchema.userBoardMappings.userId)
-          .limit(1);
+        ),
+        userActivityVisibilityCondition(dbSchema.userBoardMappings.userId, viewerUserId),
+      ),
+    )
+    .orderBy(
+      dbSchema.userBoardMappings.boardUsername,
+      sql`${dbSchema.userProfiles.userId} IS NULL`,
+      dbSchema.userBoardMappings.userId,
+    );
+  for (const { setterUsername, ...account } of linkedLogins) {
+    if (setterUsername !== null) accounts.set(setterUsername, account);
+  }
 
-  return linkedUsers[0] ?? null;
+  return accounts;
+}
+
+/**
+ * The Boardsesh account a setter name points to for this viewer, or null.
+ * `boardTypes` are the boards the name has visible climbs on.
+ */
+async function getSetterAccount(username: string, viewerUserId: string | null | undefined, boardTypes: string[]) {
+  const accounts = await getSetterAccounts(boardTypes, [username], viewerUserId);
+  return accounts.get(username) ?? null;
 }
 
 /**
@@ -242,8 +326,37 @@ export const setterFollowQueries = {
       isFollowedByMe,
       linkedUserId: linkedUser?.userId ?? null,
       linkedUserDisplayName: linkedUser?.displayName || linkedUser?.userName || null,
-      linkedUserAvatarUrl: linkedUser?.avatarUrl || linkedUser?.userImage || null,
+      linkedUserAvatarUrl: setterAccountAvatarUrl(linkedUser),
     };
+  },
+
+  /**
+   * Photos for a page of setter names on one board: the Discover setter row.
+   * A separate, network-only query because `setterStats` answers from the
+   * device once a board is downloaded, so a photo on `SetterStat` would be
+   * missing for exactly those climbers.
+   *
+   * Each name resolves to its account by `getSetterAccounts`, the rule
+   * `setterProfile` names it by, on this board only. A name gets an entry only
+   * when that account has a photo; every other name is left out, so the client
+   * reads "no entry" as "draw the monogram". `userId` is on every entry, which
+   * also lets the screenshot recorder recognise the photo as a person's.
+   */
+  setterAvatars: async (
+    _: unknown,
+    args: { boardType: string; usernames: string[] },
+    ctx: ConnectionContext,
+  ): Promise<Array<{ setterUsername: string; userId: string; avatarUrl: string }>> => {
+    // A public read, budgeted like the other per-screen public queries.
+    await applyRateLimit(ctx, 60, 'setterAvatars');
+    const { boardType, usernames } = validateInput(SetterAvatarsInputSchema, args, 'setterAvatars');
+
+    const accounts = await getSetterAccounts([boardType], usernames, ctx.isAuthenticated ? ctx.userId : null);
+    return [...new Set(usernames)].flatMap((setterUsername) => {
+      const account = accounts.get(setterUsername);
+      const avatarUrl = setterAccountAvatarUrl(account);
+      return account && avatarUrl ? [{ setterUsername, userId: account.userId, avatarUrl }] : [];
+    });
   },
 
   /**
