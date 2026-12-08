@@ -139,6 +139,8 @@ describe('backend-first registration commands without future web adapters', () =
   });
 
   it('claims a default browser transfer using the private registration LOGIN', async () => {
+    vi.stubEnv('AUTH_BROWSER_SESSION_MODE', 'legacy');
+    vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
     const id = randomUUID();
     await environment.ownerDatabase.insert(users).values({ id, email: 'transfer@example.test' });
     const now = Math.floor(Date.now() / 1000);
