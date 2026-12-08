@@ -148,12 +148,18 @@ describe('usePlaylistDetailCover', () => {
     expect(uuids(result.current.candidates)).toEqual(['super-sweet']);
   });
 
-  it('keeps the same array while the same climbs come back, so a next page re-renders nothing', () => {
+  it('keeps the same array when a next page lands, so the cover re-renders nothing', () => {
+    // A full first page: the walk only reads its first 12 rows.
+    const firstPage = Array.from({ length: DETAIL_COVER_WALK_CAP }, (_, index) => ({
+      ...EVEN_KEEL,
+      uuid: `climb-${index}`,
+    }));
     const { result, rerender } = renderHook((props: UsePlaylistDetailCoverOptions) => usePlaylistDetailCover(props), {
-      initialProps: options({ rows: [EVEN_KEEL, SUPER_SWEET] }),
+      initialProps: options({ rows: firstPage }),
     });
     const first = result.current;
-    rerender(options({ rows: [EVEN_KEEL, SUPER_SWEET, HEAT_WAVE].slice(0, 2) }));
+    expect(first.candidates).toHaveLength(DETAIL_COVER_WALK_CAP);
+    rerender(options({ rows: [...firstPage, SUPER_SWEET, HEAT_WAVE] }));
     expect(result.current).toBe(first);
     expect(result.current.candidates).toBe(first.candidates);
   });

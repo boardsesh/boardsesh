@@ -1002,14 +1002,18 @@ export default function PlaylistDetail() {
   // server walks a Discover cover; no request of its own, so it shows offline
   // wherever the list does. Drawn on the climber's board when it fits, as the
   // Discover card does, so the two share one render.
+  // The view the rows on screen belong to. `settledView` catches up a render
+  // later, so in the pass where a sort's rows first land it still says "plain".
+  const rowsViewKey = viewRowsOnScreen ? viewKey : settledView.key;
   const cover = usePlaylistDetailCover({
     rows: editMode ? editClimbs : visibleAllClimbs,
     // The editor and the plain view are the list's own order; under a sort or a
     // filter the cover keeps the climb it had.
-    inOwnOrder: editMode || settledView.key === null,
+    inOwnOrder: editMode || rowsViewKey === null,
     boardType: playlist?.boardType,
     activeBoard: activeBoardConfig,
-    loading: query.isLoading && !climbsOffline.isBlocked,
+    // The board type comes with the metadata: until it lands, keep the frame.
+    loading: (query.isLoading || metaLoading) && !climbsOffline.isBlocked,
   });
 
   const hero = useMemo(

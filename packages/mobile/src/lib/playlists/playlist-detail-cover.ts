@@ -12,8 +12,11 @@ import type { PlaylistRenderBoard } from './use-playlist-render-board';
 export const DETAIL_COVER_WALK_CAP = 12;
 
 /**
- * What the walk reads off a loaded row. Online rows carry none of the three
- * flags; the offline reader's rows carry `is_draft` and `is_hidden`.
+ * What the walk reads off a loaded row. The offline reader's rows carry
+ * `is_draft` and `is_hidden`. Online rows carry none of the three flags (the
+ * playlist climbs query doesn't select them), so online the walk can't skip
+ * what the server's cover skips: the cover may draw a climb the Discover card
+ * passed over. It is always a climb already in the list below it.
  */
 export type DetailCoverRow = Pick<Climb, 'uuid' | 'frames' | 'layoutId' | 'boardType' | 'compatibleSizeIds'> & {
   is_draft?: boolean | null;
@@ -29,8 +32,8 @@ const NO_CANDIDATES: readonly PlaylistCoverRender[] = [];
  *
  * - Only the first {@link DETAIL_COVER_WALK_CAP} rows.
  * - Skips what a browse surface never shows, where the row says so: a draft,
- *   an unlisted climb, a climb hidden by moderation. (Online rows don't say;
- *   everyone else's drafts never reach them.)
+ *   an unlisted climb, a climb hidden by moderation. Online rows don't say
+ *   (see {@link DetailCoverRow}).
  * - Skips a climb on another board type than the playlist's, and one with no
  *   holds or no layout.
  * - Each kept climb is drawn on the climber's board when it fits, else its own

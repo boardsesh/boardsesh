@@ -183,14 +183,15 @@ describe('PlaylistCoverArt on the playlist screen', () => {
     expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ size: 240 });
   });
 
-  it('tells the screen which climb failed to draw', () => {
+  it('hands a failed climb to the screen, which picks the next one', () => {
     const onRenderError = vi.fn();
     render(
       <PlaylistCoverArt coverId="p1" color="#0000FF" surface="detail" onRenderError={onRenderError} {...COVER_PROPS} />,
     );
     act(() => (lastThumbnail().onArtError as (error: unknown) => void)(new Error('no art')));
     expect(onRenderError).toHaveBeenCalledWith('even-keel');
-    expect(screen.getByTestId('colour-cover')).toBeTruthy();
+    // The screen owns the failure: the cover doesn't fall back on its own.
+    expect(screen.queryByTestId('colour-cover')).toBeNull();
   });
 });
 

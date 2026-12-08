@@ -41,7 +41,11 @@ export type PlaylistCoverArtProps = PlaylistCoverRenderProps & {
    * colour cover.
    */
   pending?: boolean;
-  /** The climb's render failed. The cover draws its colour until the next climb comes. */
+  /**
+   * The climb's render failed. Given, the caller owns the failure and moves on
+   * to another climb; without it, the cover draws its colour until another
+   * climb comes.
+   */
   onRenderError?: (climbUuid: string) => void;
 };
 
@@ -90,8 +94,9 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   // refetched page with another cover climb tries again.
   const [failedClimbUuid, setFailedClimbUuid] = useState<string | null>(null);
   const handleArtError = useCallback(() => {
-    setFailedClimbUuid(coverClimbUuid ?? null);
-    if (coverClimbUuid) onRenderError?.(coverClimbUuid);
+    if (onRenderError) {
+      if (coverClimbUuid) onRenderError(coverClimbUuid);
+    } else setFailedClimbUuid(coverClimbUuid ?? null);
   }, [coverClimbUuid, onRenderError]);
 
   const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);

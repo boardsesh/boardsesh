@@ -79,6 +79,17 @@ describe('PlaylistDetailCover', () => {
     expect(lastCover().coverClimbUuid).toBeUndefined();
   });
 
+  it('tries a failed climb again once the climbs change', () => {
+    const { rerender } = render(<PlaylistDetailCover coverId="p1" candidates={CANDIDATES} pending={false} />);
+    act(() => (lastCover().onRenderError as (climbUuid: string) => void)('even-keel'));
+    expect(lastCover().coverClimbUuid).toBe('super-sweet');
+    // The editor moved a climb: new candidates, a clean slate.
+    rerender(<PlaylistDetailCover coverId="p1" candidates={[...CANDIDATES].reverse()} pending={false} />);
+    expect(lastCover().coverClimbUuid).toBe('heat-wave');
+    rerender(<PlaylistDetailCover coverId="p1" candidates={CANDIDATES.slice(0, 1)} pending={false} />);
+    expect(lastCover().coverClimbUuid).toBe('even-keel');
+  });
+
   it('passes pending through while no climb is picked yet', () => {
     render(<PlaylistDetailCover coverId="p1" candidates={[]} pending />);
     expect(lastCover()).toMatchObject({ pending: true });

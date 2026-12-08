@@ -284,7 +284,8 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   // rows to land pick it, and only the default order re-picks it.
   const cover = usePlaylistDetailCover({
     rows: allClimbs,
-    inOwnOrder: settledView.key === null,
+    // The view the rows on screen belong to: `settledView` catches up a render later.
+    inOwnOrder: (viewRowsOnScreen ? viewKey : settledView.key) === null,
     boardType: renderBoard?.boardName,
     activeBoard: renderBoard,
     loading: query.isLoading,

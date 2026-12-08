@@ -3,6 +3,9 @@ import { useCoverBoardsReady } from '../../lib/playlists/cover-board-ready';
 import { playlistCoverRenderProps, type PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
 import { PlaylistCoverArt } from './PlaylistCoverArt';
 
+type Failures = { candidates: readonly PlaylistCoverRender[]; climbUuids: readonly string[] };
+const NO_FAILURES: readonly string[] = [];
+
 export type PlaylistDetailCoverProps = {
   /** Keys the palette colour a grey or missing colour gets. */
   coverId: string;
@@ -30,11 +33,18 @@ export const PlaylistDetailCover = memo(function PlaylistDetailCover({
   pending,
 }: PlaylistDetailCoverProps) {
   const ready = useCoverBoardsReady(candidates);
-  const [failedClimbUuids, setFailedClimbUuids] = useState<readonly string[]>([]);
+  // Failures count against these candidates only: new climbs (the editor, a
+  // refetch that changed them) try again, so a passing renderer fault doesn't
+  // leave the colour cover up for the rest of the visit.
+  const [failures, setFailures] = useState<Failures | null>(null);
+  const failedClimbUuids = failures?.candidates === candidates ? failures.climbUuids : NO_FAILURES;
   const handleRenderError = useCallback(
     (climbUuid: string) =>
-      setFailedClimbUuids((failed) => (failed.includes(climbUuid) ? failed : [...failed, climbUuid])),
-    [],
+      setFailures((current) => {
+        const failed = current?.candidates === candidates ? current.climbUuids : NO_FAILURES;
+        return failed.includes(climbUuid) ? current : { candidates, climbUuids: [...failed, climbUuid] };
+      }),
+    [candidates],
   );
   const render =
     candidates.find((candidate, index) => ready[index] === '1' && !failedClimbUuids.includes(candidate.climbUuid)) ??
