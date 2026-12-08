@@ -1,6 +1,6 @@
 # Recovery before authority enforcement
 
-This backend family and its separate default reset consumer do not activate identity authority or adopt the default forgot-password issuer. Production adoption remains gated by the actual backend, profile, ingress, reader and historical-writer evidence. No deployment, role provisioning or production setting changes are part of this source change.
+The backend family, default reset reader and default forgot-password issuer are delivered in separate revisions. The issuer requires the reader to be deployed first. Production adoption remains gated by the actual backend, profile, ingress, reader and historical-writer evidence. No deployment, role provisioning or production setting changes are part of this source change.
 
 ## Private backend boundary
 
@@ -18,9 +18,9 @@ The new UID-only path uses live JavaScript `trim().toLowerCase()` sole-holder el
 
 A `pr1_` receipt is bound to UID, purpose, generation, delivered address and its original deadline. The email hint in a submitted reset cannot choose the account. Revalidation after waits must use current database clocks and the immutable receipt; replay, supersession, deletion or binding drift cannot mint freshness or reassign a receipt.
 
-Default public forgot still issues its existing UUID link and hashed email-keyed row. Its source is unchanged by the reset consumer revision. Legacy UUID consumption retains the web compatibility validation and exact stored-address/creation-clock rule. Today's UUID issuer uses a one-hour lifetime and the shared legacy helper allows 60 seconds of creation-clock tolerance; a recreated same-address account within that window is not proven to be the original owner. Those bounds do not inventory every historical issuer or its actual original deadline. That rule is not proof of immutable historical ownership: original-owner uncertainty, the existing creation-clock tolerance, outstanding original deadlines and historical formats remain rollout limits. A compatible legacy success is not cutover provenance. Do not replace the accepted retirement/provenance gates with a new operator attestation.
+Public forgot on the parent reset-reader revision continues to issue UUID links. This dependent web issuer issues UID links through the private backend. Existing UUID links remain consumable through their original deadlines. Legacy UUID consumption retains the web compatibility validation and exact stored-address/creation-clock rule. Today's UUID issuer uses a one-hour lifetime and the shared legacy helper allows 60 seconds of creation-clock tolerance; a recreated same-address account within that window is not proven to be the original owner. Those bounds do not inventory every historical issuer or its actual original deadline. That rule is not proof of immutable historical ownership: original-owner uncertainty, the existing creation-clock tolerance, outstanding original deadlines and historical formats remain rollout limits. A compatible legacy success is not cutover provenance. Do not replace the accepted retirement/provenance gates with a new operator attestation.
 
-The private forgot endpoint can create UID receipts for authorized callers, but default public issuance is separate future work. New backend source does not make every public replica capable. Delivered UID issuance must wait for real evidence that all readers and their configured private backend are capable; an old reader returning unavailable is a retryable outage, not a successful delivery rollout.
+The private forgot endpoint can create UID receipts for authorized callers, and this dependent issuer delivers only its committed mail plan. New backend source does not make every public replica capable. Delivered UID issuance must wait for real evidence that all readers and their configured private backend are capable; an old reader returning unavailable is a retryable outage, not a successful delivery rollout.
 
 ## Bounded work and uncertainty
 
@@ -32,9 +32,9 @@ The command retains its active work slot through real pool, SQL and bcrypt settl
 
 1. Deploy and qualify the backend, canonical journal and intended `private-recovery-v1` LOGIN first. Preserve the separately qualified staged mode for enforced/canonical stores.
 2. Adopt the dependent reset consumer only after its backend origin, distinct RPC secret, compatible keys/profile and actual ingress are evidenced. This revision requires the private service even with `CURRENT_STORE_WEB_AUTH_MODE=legacy`.
-3. Keep default UUID forgot issuance unchanged until the later issuer adoption has its own all-reader, mail-origin and configuration evidence. Do not infer that coverage from source tests or deploy readers and issuers simultaneously as its substitute.
+3. Hold the default forgot issuer revision until every public reset reader, including rollback targets, can reach the qualified backend and the configured mail origin has been verified. Older web revisions keep issuing UUIDs. Do not infer that coverage from source tests or deploy readers and issuers simultaneously as its substitute.
 
-Keep capable consumers and the qualifying backend available through actual outstanding capability deadlines, including when issuance stops. Returning to a release that owns password SQL restores an unfenced writer. Mode flags alone are not a mutation-safe rollback protocol. Historical deployment/rollback issuer retirement, remaining forgot/set-password/adapter writers, role fences, collision cleanup, provenance and every required revocation reader remain separate gates in [the rollout](better-auth-rollout.md) and [#7430](https://github.com/boardsesh/boardsesh/issues/7430).
+Keep capable consumers and the qualifying backend available through actual outstanding capability deadlines, including when issuance stops. Returning to a release that owns password SQL restores an unfenced writer. Mode flags alone are not a mutation-safe rollback protocol. Historical deployment/rollback issuer retirement, older UUID issuers, set-password and adapter writers, role fences, collision cleanup, provenance and every required revocation reader remain separate gates in [the rollout](better-auth-rollout.md) and [#7430](https://github.com/boardsesh/boardsesh/issues/7430).
 
 Existing recovery telemetry/referrer/cache controls and the measured framework/early-redirect counterexamples in [the staged recovery contract](better-auth-password-recovery.md) remain in force. Route-export tests cannot prove deployed ingress privacy or a full browser/device run.
 
@@ -44,7 +44,7 @@ Existing recovery telemetry/referrer/cache controls and the measured framework/e
 
 ## Default web reset consumer
 
-The dependent web revision delegates both UUID and `pr1_` reset payloads unchanged through the strict recovery client. It performs no credential SQL, hash, generation fallback or automatic retry. `backend-staging` keeps the existing explicitly qualified client and protocol. Default public forgot retains the released UUID issuer, generic responses and mail behavior.
+The dependent web revision delegates both UUID and `pr1_` reset payloads unchanged through the strict recovery client. It performs no credential SQL, hash, generation fallback or automatic retry. `backend-staging` keeps the existing explicitly qualified client and protocol. Public forgot keeps its generic reply, exact backend-selected recipient, privacy headers and SMTP failure behavior. The dependent issuer selects the private pre-enforcement client in default mode and the original qualified client in staged mode. Its five-per-minute public cap and 1,500 ms response floor apply before returning any outcome. A missing or incompatible backend returns unavailable without a retry or local token write.
 
 Public forgot/reset keep their separate five-per-minute guards and 1500 ms minimum response floors. Malformed default JSON keeps its fixed safe 500; malformed explicitly staged JSON remains unavailable. Reserved future `prN_` versions return 503 before RPC, malformed supported `pr1_` syntax has the finite invalid-link 400, and neither reaches legacy SQL.
 
@@ -59,7 +59,7 @@ Public forgot/reset keep their separate five-per-minute guards and 1500 ms minim
 
 Success creates no login, token pair or authentication age. An optional host-only HttpOnly device-recognition cookie is auxiliary recognition only. Public replies expose no private mail plan or credential. Failure/uncertainty neither sets nor clears authentication cookies; an existing sibling cookie is preserved. API results keep private/no-store and no-referrer headers.
 
-`vp run test:recovery-web` is the dependent joined proof task. It must drive public reset/default UUID issuance, the strict client, actual private HTTP/restricted LOGIN and PostgreSQL before a successful publication receipt is recorded. Distinguish mounted route exports and real framework libraries from a running Next server, deployed ingress and actual native/device execution. The backend-only intermediate tree does not contain this task, config or proof; add its mandatory CI artifact in the dependent web commit.
+`vp run test:recovery-web` is the dependent joined proof task. It must drive public default UID issuance, outstanding UUID compatibility and reset, the strict client, actual private HTTP/restricted LOGIN and PostgreSQL before a successful publication receipt is recorded. Distinguish mounted route exports and real framework libraries from a running Next server, deployed ingress and actual native/device execution. The backend-only intermediate tree does not contain this task, config or proof; add its mandatory CI artifact in the dependent web commit.
 
 ## Qualification seams
 

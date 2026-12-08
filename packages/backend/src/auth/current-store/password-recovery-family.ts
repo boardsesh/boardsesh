@@ -157,7 +157,7 @@ async function lockCutoffAndCredential(transaction: CurrentStoreTransaction, use
     .for('update');
 }
 
-/** The default issuer is not adopted by this PR; only private capable callers use it. */
+/** The private issuer commits the UID-bound receipt before the public web route sends its mail plan. */
 export async function requestRecoveryBeforeEnforcement(
   database: DbInstance,
   input: ForgotPasswordCommand,

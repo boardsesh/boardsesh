@@ -31,11 +31,21 @@ function recoveryError(reply: ForgotPasswordReply | ResetPasswordReply): NextRes
   return passwordRecoveryUnavailableResponse();
 }
 
-export async function forgotPasswordWithCommand(request: NextRequest, payload: unknown): Promise<NextResponse> {
+export async function forgotPasswordWithCommand(
+  request: NextRequest,
+  payload: unknown,
+  mode: ReturnType<typeof webPasswordMode>,
+): Promise<NextResponse> {
   try {
     // Validate trusted mail configuration before a command can commit a receipt.
     const origin = registrationMailOrigin(request.nextUrl.origin);
-    const reply = await createPasswordCommandClient().forgotPassword(payload);
+    const reply =
+      mode === 'backend-staging'
+        ? await createPasswordCommandClient().forgotPassword(payload)
+        : await createPreEnforcementRecoveryCommandClient().forgotPassword(
+            payload,
+            cloudflareVouchedVisitorAddress(request) ?? undefined,
+          );
     if (reply.outcome !== 'accepted') return recoveryError(reply);
     if (reply.mailPlan) {
       try {

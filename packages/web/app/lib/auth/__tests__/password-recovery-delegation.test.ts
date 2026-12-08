@@ -23,8 +23,6 @@ vi.mock('@sentry/nextjs', () => ({ captureException: mocks.capture }));
 vi.mock('@/app/lib/auth/rate-limiter', () => ({ checkRateLimit: mocks.rate, getClientIp: () => 'owned-ip' }));
 vi.mock('@/app/lib/auth/password-reset', () => ({
   consistentDelay: mocks.delay,
-  hashResetToken: vi.fn(),
-  getPasswordResetIdentifier: vi.fn(),
 }));
 import { POST as forgot } from '../../../api/auth/forgot-password/route';
 import { POST as reset } from '../../../api/auth/reset-password/route';
