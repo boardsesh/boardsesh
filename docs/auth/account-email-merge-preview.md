@@ -9,27 +9,49 @@ send contact emails, merge accounts or delete records. The original
 
 ## Generate private planning evidence
 
-Supply `ACCOUNT_EMAIL_MERGE_PREVIEW_DATABASE_URL` through the normal secret
-manager. Use the DR standby and a read-only role with catalog and table access.
+Use the homelab standby tunnel with the `boardsesh_homelab_readonly` login
+for production planning. Preserve `target_session_attrs=standby` when setting
+the preview's dedicated URL from the existing `BOARDSESH_READONLY_DATABASE_URL`.
+
+```sh
+export ACCOUNT_EMAIL_MERGE_PREVIEW_DATABASE_URL="$BOARDSESH_READONLY_DATABASE_URL"
+```
+
+Before collecting a worksheet, verify the connection using that same URL.
+
+```sh
+psql -X "$ACCOUNT_EMAIL_MERGE_PREVIEW_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT current_user, pg_is_in_recovery(), current_setting('transaction_read_only');
+ROLLBACK;
+SQL
+```
+
+Continue only when the result is `boardsesh_homelab_readonly`, `t` and `on`.
+The standby worksheet provides planning evidence. The canonical
+[account email audit](./account-email-audit.md#run-the-audit) separately requires
+a qualified primary snapshot for the migration decision.
+
 The command accepts no database URL argument and never falls back to application
 connection variables. Remote TLS verification is required. Leave `DEBUG_SQL` off.
 
 ```sh
 vp exec tsx packages/backend/src/scripts/account-email-merge-preview.ts \
-  --out ~/Private/boardsesh-ba02/merge-preview-2026-11-11.json
+  --out ~/Private/boardsesh-ba02/merge-preview-YYYY-MM-DD.json
 ```
 
 The destination directory must already exist, belong to the operator and have
 mode 0700. Every parent must be outside Git repositories and worktrees. The
 report is created exclusively with mode 0600; an existing file is never
-replaced. `--allow-primary` explicitly permits a primary read, but a standby is
-preferred to avoid primary load and deploy lock queues.
+replaced. Use `--allow-primary` for a disposable local rehearsal. Production analysis
+runs on the standby.
 
 Accept only an exit-zero receipt with `status: "complete"` and
 `connectionClosed: true`. Verify its SHA-256 and byte count against the private
 file. Complete means the planning report was collected and written; it does not
 mean a merge is safe. Stdout contains aggregate counts and snapshot metadata,
-never addresses, user IDs, names, hashes, tokens or the private report itself.
+including the worksheet checksum. Addresses, user IDs, names, credential hashes
+and tokens stay out of stdout.
 Keep the report outside chat, issues, pull requests and CI artifacts.
 
 All account evidence and additional conflict counts share one

@@ -33,6 +33,7 @@ export async function runAccountEmailMergePreview(
       {
         applicationName: 'boardsesh_account_email_merge_preview',
         targetSessionAttrs: 'read-only',
+        allowStandbyPin: true,
         statementTimeoutMs: ACCOUNT_EMAIL_EVIDENCE_LIMITS.statementTimeoutMs,
         lockTimeoutMs: 5000,
         idleInTransactionTimeoutMs: 120000,
@@ -62,15 +63,26 @@ export async function runAccountEmailMergePreview(
   }
   clearTimeout(deadline);
   try {
-    if (interruptedClose) await interruptedClose;
-    else await client.end({ timeout: 5 });
+    if (interruptedClose) {
+      await interruptedClose;
+    } else {
+      await client.end({ timeout: 5 });
+    }
   } catch {
     closeFailed = true;
   }
-  if (timedOut) failure = new AccountEmailEvidenceError('TIME_LIMIT');
-  if (closeFailed) failure = new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
-  if (failure) throw failure;
-  if (!collected) throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  if (timedOut) {
+    failure = new AccountEmailEvidenceError('TIME_LIMIT');
+  }
+  if (closeFailed) {
+    failure = new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  }
+  if (failure) {
+    throw failure;
+  }
+  if (!collected) {
+    throw new AccountEmailEvidenceError('SNAPSHOT_UNAVAILABLE');
+  }
   const report = buildAccountEmailMergePreview(collected.evidence, collected.conflicts);
   let written: { readonly sha256: string; readonly bytes: number };
   try {
@@ -81,9 +93,12 @@ export async function runAccountEmailMergePreview(
       { removeOnFailure: true },
     );
   } catch (error) {
-    if (error instanceof PrivateFileError && error.code === 'EXISTS')
+    if (error instanceof PrivateFileError && error.code === 'EXISTS') {
       throw new AccountEmailEvidenceError('OUTPUT_EXISTS');
-    if (error instanceof PrivateFileError && error.code === 'LIMIT') throw new AccountEmailEvidenceError('INPUT_LIMIT');
+    }
+    if (error instanceof PrivateFileError && error.code === 'LIMIT') {
+      throw new AccountEmailEvidenceError('INPUT_LIMIT');
+    }
     throw new AccountEmailEvidenceError('OUTPUT_UNAVAILABLE');
   }
   return {
@@ -130,4 +145,6 @@ async function main() {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

@@ -52,7 +52,8 @@ type IndexCatalogRow = {
 /**
  * The least ID is an internal equivalence-class symbol, never a proposed keeper.
  * Using an existing member ID also prevents collisions with unrelated real IDs.
- * No ID or email is sent as a parameter or returned in conflict facts.
+ * SQL derives membership without binding addresses or user IDs. Conflict counts use the
+ * normalized address to join the private worksheet and exclude member IDs.
  */
 const MEMBER_MAP = sql`members AS (
   SELECT member.id, ${sqlNormalizedAccountEmail(sql`member.email`)} AS address,
@@ -63,8 +64,9 @@ const MEMBER_MAP = sql`members AS (
 
 function safeCount(total: unknown): number {
   const parsed = typeof total === 'string' ? Number(total) : total;
-  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0)
+  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0) {
     throw new AccountEmailEvidenceError('INVALID_ROW');
+  }
   return parsed;
 }
 
@@ -72,10 +74,14 @@ function checkedCollisions(
   rows: readonly MergeCollisionCount[],
   addresses: ReadonlySet<string>,
 ): MergeCollisionCount[] {
-  if (rows.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxMembers) throw new AccountEmailEvidenceError('INPUT_LIMIT');
+  if (rows.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxMembers) {
+    throw new AccountEmailEvidenceError('INPUT_LIMIT');
+  }
   const seen = new Set<string>();
   return rows.map((row) => {
-    if (!addresses.has(row.address) || seen.has(row.address)) throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+    if (!addresses.has(row.address) || seen.has(row.address)) {
+      throw new AccountEmailEvidenceError('GROUPING_MISMATCH');
+    }
     seen.add(row.address);
     return { address: row.address, duplicateKeys: safeCount(row.duplicateKeys), rows: safeCount(row.rows) };
   });
@@ -91,7 +97,9 @@ export function mergeIndexCollisionQuery(
   index: Pick<IndexCatalogRow, 'schema' | 'table' | 'columns' | 'userColumns' | 'nullsNotDistinct'>,
 ): SQL {
   const keys = index.columns.map((column, position) => {
-    if (column === null) throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+    if (column === null) {
+      throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+    }
     const source = sql`source.${sql.identifier(column)}`;
     const userPosition = index.userColumns.indexOf(column);
     return {
@@ -152,8 +160,9 @@ async function collectMergeConflicts(
   const retain = (record: unknown, rows: number) => {
     retainedRows += rows;
     retainedBytes += Buffer.byteLength(JSON.stringify(record));
-    if (retainedRows > 10000 || retainedBytes > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxWorksheetBytes)
+    if (retainedRows > 10000 || retainedBytes > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxWorksheetBytes) {
       throw new AccountEmailEvidenceError('INPUT_LIMIT');
+    }
   };
   const addresses = new Set<string>();
   const counts = new Map<string, number>();
@@ -161,7 +170,11 @@ async function collectMergeConflicts(
     const address = normalizeAccountEmail(user.email);
     counts.set(address, (counts.get(address) ?? 0) + 1);
   }
-  for (const [address, total] of counts) if (total > 1) addresses.add(address);
+  for (const [address, total] of counts) {
+    if (total > 1) {
+      addresses.add(address);
+    }
+  }
   const catalog = await transaction.execute<IndexCatalogRow>(sql`WITH user_columns AS (
     SELECT constraint_row.conrelid AS relation,
       pg_catalog.array_agg(DISTINCT column_row.attname::text ORDER BY column_row.attname::text) AS columns
@@ -196,8 +209,9 @@ async function collectMergeConflicts(
     index_row.indpred::text, access_method.amname
   HAVING pg_catalog.bool_or(key_column.attname::text = ANY(user_columns.columns)) OR index_row.indexprs::text IS NOT NULL OR index_row.indpred::text IS NOT NULL
   ORDER BY 1, 2, 3 LIMIT ${ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxReferencingColumns + 1}`);
-  if (catalog.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxReferencingColumns)
+  if (catalog.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxReferencingColumns) {
     throw new AccountEmailEvidenceError('INPUT_LIMIT');
+  }
   checkTime();
   const uniqueIndexes: MergeUniqueIndex[] = [];
   for (const index of catalog) {
@@ -217,8 +231,9 @@ async function collectMergeConflicts(
       !index.userColumns.every(identifier) ||
       typeof index.nullsNotDistinct !== 'boolean' ||
       (typeof index.supported !== 'boolean' && index.supported !== null)
-    )
+    ) {
       throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+    }
     const hasSensitiveKey = index.columns.some(
       (column) => column !== null && /password|token|secret|nonce|providerAccountId/i.test(column),
     );
@@ -228,16 +243,15 @@ async function collectMergeConflicts(
       : [];
     retain(index, 1);
     retain(collisions, collisions.length);
+    const unsupportedReason = hasSensitiveKey
+      ? 'Sensitive index keys are not read by this preflight.'
+      : 'Expression, partial, custom operator/collation, invalid or unsupported index requires manual analysis.';
     uniqueIndexes.push({
       schema: index.schema,
       table: index.table,
       index: index.index,
       analysis: supported ? 'counted' : 'unsupported',
-      reason: supported
-        ? null
-        : hasSensitiveKey
-          ? 'Sensitive index keys are not read by this preflight.'
-          : 'Expression, partial, custom operator/collation, invalid or unsupported index requires manual analysis.',
+      reason: supported ? null : unsupportedReason,
       collisions,
     });
     checkTime();
@@ -260,14 +274,17 @@ async function collectMergeConflicts(
     FROM public.user_board_mappings AS mapping JOIN members ON members.id = mapping.user_id
     GROUP BY members.address, mapping.board_type HAVING pg_catalog.count(*) > 1
     ORDER BY 1, 2 LIMIT ${ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxMembers + 1}`);
-  if (mappingRows.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxMembers) throw new AccountEmailEvidenceError('INPUT_LIMIT');
+  if (mappingRows.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxMembers) {
+    throw new AccountEmailEvidenceError('INPUT_LIMIT');
+  }
   const boardMappings = mappingRows.map((row) => {
     if (
       !addresses.has(row.address) ||
       typeof row.boardType !== 'string' ||
       row.boardType.length > ACCOUNT_EMAIL_EVIDENCE_LIMITS.maxFieldBytes
-    )
+    ) {
       throw new AccountEmailEvidenceError('INVALID_ROW');
+    }
     return {
       address: row.address,
       boardType: row.boardType,
