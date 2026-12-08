@@ -1,7 +1,7 @@
 Nouveautés de la version 2.8.3
 
+- Sur iPhone, nous avons corrigé un bug qui pouvait figer l’app quand tu passais d’un bloc à l’autre.
 - Découvre les playlists de ta board, les tiennes en haut et une sélection Boardsesh. Élargis à toutes les boards.
-- Cherche playlists et grimpeurs sur toutes les boards.
-- Enregistre les playlists d'autres grimpeurs et vois qui les a créées.
-- Partage une playlist avec un message qui dit ce qu'elle contient. Les nouvelles playlists sont publiques.
+- Retrouve les playlists publiques de différentes boards et les grimpeurs qui les ont créées. Enregistre tes playlists préférées.
+- Choisis qui peut voir ta playlist quand tu la crées. Quand tu partages une playlist publique, le message indique la board et le nombre de blocs.
 - Playlists faites par Boardsesh pour la MoonBoard et d'autres boards.

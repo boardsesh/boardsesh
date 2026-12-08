@@ -1,7 +1,7 @@
 New in 2.8.3
 
+- Fixed a freeze that could happen when switching climbs on iPhone.
 - Discover shows playlists for your board, with yours up top and a Boardsesh pick. Widen to all boards any time.
-- Search playlists and climbers on every board.
-- Save other climbers' playlists and see who made them.
-- Share any playlist with a message that says what's in it. New playlists start public.
+- Search across boards for public playlists and the climbers who made them. Save your favorite playlists.
+- Choose who can see a playlist when you create it. Share a public playlist with its board and climb count.
 - Boardsesh-made playlists now cover MoonBoard and more boards.
