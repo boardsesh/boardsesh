@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
-import { getAllLayouts } from '@boardsesh/board-constants/catalog-metadata';
+import { getAllLayouts, ORPHANED_KILTER_LAYOUT_DEFAULTS } from '@boardsesh/board-constants/catalog-metadata';
 import { QUANTUM_RELEASED_LAYOUT_IDS } from '@boardsesh/board-constants/quantum';
 import { MOONBOARD_LAYOUTS, WOODS_LAYOUTS, getDefaultRenderBoard } from '@boardsesh/board-config';
 
@@ -36,7 +36,11 @@ function layoutIdsFor(boardName: BoardName): number[] {
   if (boardName === 'woods') return Object.values(WOODS_LAYOUTS).map((layout) => layout.id);
   // The Belay Board has no released photograph yet, so it draws no board at all.
   if (boardName === 'quantum') return [...QUANTUM_RELEASED_LAYOUT_IDS];
-  return getAllLayouts(boardName).map((layout) => layout.id);
+  const catalogueLayoutIds = getAllLayouts(boardName).map((layout) => layout.id);
+  if (boardName !== 'kilter') return catalogueLayoutIds;
+  // Kilter's retired layouts (JUUL, Spire, Orbit...) are gone from the catalogue
+  // but still arrive on old ticks, and as a synced circuit's `primaryLayoutId`.
+  return [...catalogueLayoutIds, ...Object.keys(ORPHANED_KILTER_LAYOUT_DEFAULTS).map(Number)];
 }
 
 // A spray wall's background is the wall's own photo, downloaded per wall; it is
@@ -51,7 +55,7 @@ describe('bundled art for every layout default render board', () => {
   it('walks a non-trivial set of layouts', () => {
     // Guards the walk itself: an import that resolved to an empty catalogue
     // would make every case below vacuous.
-    expect(layoutCases.length).toBeGreaterThanOrEqual(19);
+    expect(layoutCases.length).toBeGreaterThanOrEqual(25);
     expect(new Set(layoutCases.map(({ boardName }) => boardName))).toEqual(new Set(BUNDLED_BOARDS));
   });
 

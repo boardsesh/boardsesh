@@ -11,8 +11,9 @@ import { Platform } from 'react-native';
  * Handed over bare, iOS reads the string as a literal path
  * (`URL(fileURLWithPath:)`), looks for a folder named `Application%20Support`
  * and draws nothing. Putting the scheme back makes it a URI again, so the `%20`
- * decodes. Debug builds load assets from Metro into a cache folder with no space
- * in its name, which is why only installed builds showed the blank.
+ * decodes. A debug build (Metro assets in `Library/Caches`) and a store build
+ * still on its embedded bundle (assets inside the `.app`) have no space in the
+ * path, which is why only phones running an OTA update showed the blank.
  *
  * On web the path is already a URL (absolute or root-relative), and a value
  * that already has a scheme is returned as is.
