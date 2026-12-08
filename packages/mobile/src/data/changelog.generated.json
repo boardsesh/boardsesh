@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-08T00:22:45.485Z",
+  "generatedAt": "2026-12-08T01:38:20.700Z",
   "entries": [
+    {
+      "prNumber": 8356,
+      "category": "improved",
+      "title": "The spray wall page now lives in Docs, in your language, next to the full photo and hold guide.",
+      "mergedAt": "2026-12-08T01:33:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8356"
+    },
     {
       "prNumber": 8433,
       "category": "fixed",
@@ -11104,6 +11111,19 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-07T23:56:20Z",
+      "sha": "c83ff447f3e385053f91ad93a5698907e098f1db",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "106dfb3d202cdcb79b37e09afac48589bcce57f5",
+        "ios": "d5607914ba72a757d4311c2df614493eacfafb0c"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-07T04:50:27Z",
