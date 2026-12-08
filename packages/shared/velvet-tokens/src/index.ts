@@ -376,3 +376,7 @@ export type MarketingSurfaces = typeof marketingSurfaces;
 export type MaterialSurfaceKey = keyof typeof materialSurfaces.light;
 /** One scheme's container table, widened to plain strings so a fixture can supply its own. */
 export type MaterialSurfaceContainers = Record<keyof typeof materialSurfaceContainers.light, string>;
+
+// OKLCH maths (the one copy the apps share) and the setter monograms built on it.
+export * from './oklch';
+export * from './monogram';

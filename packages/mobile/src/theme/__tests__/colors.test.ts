@@ -4,7 +4,8 @@ import { describe, it, expect, vi } from 'vitest';
 // colors.ts touches Platform/PlatformColor at import; Android skips the iOS branch.
 vi.mock('react-native', () => ({ Platform: { OS: 'android' }, PlatformColor: (name: string) => name }));
 
-import { blendOpaque, withAlpha } from '../colors';
+import { contrastRatioHex } from '../../lib/color-contrast-oracle';
+import { avatarFallbackFill, avatarFallbackInk, blendOpaque, withAlpha } from '../colors';
 
 describe('withAlpha', () => {
   it('emits rgba() for hex input', () => {
@@ -33,5 +34,20 @@ describe('blendOpaque', () => {
 
   it('returns the background unchanged when an input is not hex', () => {
     expect(blendOpaque('rgba(0,0,0,1)', '#1F1A1B', 0.2)).toBe('#1F1A1B');
+  });
+});
+
+describe('avatar fallback pair', () => {
+  // The initials sit at 0.4 × the avatar: about 10pt on a 24pt avatar, so small
+  // text at every size. 4.5:1 in every variant and scheme, the "+N" tile included.
+  it.each([
+    ['liquidGlass', 'light'],
+    ['liquidGlass', 'dark'],
+    ['material', 'light'],
+    ['material', 'dark'],
+  ] as const)('%s %s initials clear 4.5:1 on their grey', (variant, scheme) => {
+    expect(
+      contrastRatioHex(avatarFallbackInk[variant][scheme], avatarFallbackFill[variant][scheme]),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

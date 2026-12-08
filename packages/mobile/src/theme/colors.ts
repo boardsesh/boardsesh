@@ -148,6 +148,35 @@ export const tertiaryFillFallback = {
 } as const satisfies Record<UiVariant, Record<'light' | 'dark', string>>;
 
 /**
+ * The ground of an avatar with no photo (`Avatar`, and `AvatarGroup`'s "+N" tile): a
+ * quiet opaque grey, with the initials in `avatarFallbackInk`. Opaque because avatars
+ * overlap in a group. Never the brand violet: a row of violet discs read as selected
+ * or tappable, and they all looked alike.
+ *
+ * Liquid Glass takes iOS `systemGray5` (#E5E5EA light, #2C2C2E dark). Material takes
+ * M3's `surfaceContainerHighest` from the Graphite ladder.
+ */
+export const avatarFallbackFill = {
+  liquidGlass: { light: '#E5E5EA', dark: '#2C2C2E' },
+  material: { light: materialSurfaceContainers.light.highest, dark: materialSurfaceContainers.dark.highest },
+} as const satisfies Record<UiVariant, Record<'light' | 'dark', string>>;
+
+/**
+ * The initials on `avatarFallbackFill`: a secondary-label grey, opaque and fixed so
+ * the pair is checked, because the letters sit at 0.4 × the avatar (about 10pt on a
+ * 24pt avatar) and need 4.5:1 at every size.
+ *
+ * iOS `secondaryLabel` itself fails on Liquid Glass light: 60% #3C3C43 over #E5E5EA
+ * is 3.14:1. So light takes #5A5A5F (5.46:1) and dark takes what that label
+ * composites to on #2C2C2E, #9F9FA5 (5.29:1). Material keeps its own Graphite
+ * `secondaryLabel`: 4.89:1 on #D9D9D9 and 6.26:1 on #2E2E2E.
+ */
+export const avatarFallbackInk = {
+  liquidGlass: { light: '#5A5A5F', dark: '#9F9FA5' },
+  material: { light: materialSurfaces.light.secondaryLabel, dark: materialSurfaces.dark.secondaryLabel },
+} as const satisfies Record<UiVariant, Record<'light' | 'dark', string>>;
+
+/**
  * Android / Material `tertiaryGroupedBackground`: a block inside a grouped card.
  *
  * Their card is `secondaryBackground`, which is white in light, the same as

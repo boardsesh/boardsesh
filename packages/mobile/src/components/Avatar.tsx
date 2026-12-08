@@ -1,10 +1,20 @@
 import { useState } from 'react';
-import { View, Image, StyleSheet, PixelRatio } from 'react-native';
+import { View, Image, StyleSheet, PixelRatio, type ViewStyle } from 'react-native';
 import { snapToAllowedImageSize } from '@boardsesh/shared-schema';
+import { MONOGRAM_PALETTE, monogramHueIndex, monogramLetters } from '@boardsesh/velvet-tokens';
 import { Text } from './Text';
 import { getInitials } from '../lib/get-initials';
-import { brandColors } from '../theme/colors';
-import { iosSystemColors, neutralGray } from '../theme/ios-colors';
+import { gradientBackground } from '../lib/gradient-background';
+import { avatarFallbackFill, avatarFallbackInk } from '../theme/colors';
+import { useOptionalTheme } from '../providers/theme-provider';
+
+/**
+ * What an avatar shows with no photo (or once its photo fails to load):
+ * - `initials` (the default): the name's initials in a secondary-label grey on a quiet grey.
+ * - `monogram`: a setter monogram, one or two letters on one of eight muted hues
+ *   hashed from the name, so a row of setters reads as different people.
+ */
+export type AvatarFallback = 'initials' | 'monogram';
 
 type AvatarProps = {
   uri?: string | null;
@@ -12,8 +22,25 @@ type AvatarProps = {
   size?: number;
   /** Overrides the derived label (defaults to `name`). */
   accessibilityLabel?: string;
+  /** What shows with no photo. Defaults to `initials`. */
+  fallback?: AvatarFallback;
+  /**
+   * With `fallback="monogram"`: the hue to use, from `monogramHueIndexes` in
+   * `@boardsesh/velvet-tokens`, so two neighbours in a row never share a colour.
+   * Defaults to the name's own hue.
+   */
+  monogramHueIndex?: number;
   testID?: string;
 };
+
+/**
+ * One fill style per monogram hue, built once: a top-to-bottom gradient with its
+ * darker end as the solid colour underneath.
+ */
+const monogramFillStyles: readonly ViewStyle[] = MONOGRAM_PALETTE.map(({ fillTop, fillBottom }) => ({
+  backgroundColor: fillBottom,
+  ...gradientBackground(`linear-gradient(to bottom, ${fillTop}, ${fillBottom})`),
+}));
 
 /**
  * Request a pre-sized variant for backend-served avatars so the device
@@ -29,8 +56,23 @@ export function sizedAvatarUri(uri: string, displaySize: number): string {
   return `${uri}${separator}size=${bucket}`;
 }
 
-export function Avatar({ uri, name, size = 40, accessibilityLabel: accessibilityLabelProp, testID }: AvatarProps) {
+export function Avatar({
+  uri,
+  name,
+  size = 40,
+  accessibilityLabel: accessibilityLabelProp,
+  fallback = 'initials',
+  monogramHueIndex: monogramHueIndexProp,
+  testID,
+}: AvatarProps) {
+  const theme = useOptionalTheme();
   const borderRadius = size / 2;
+  // The grey behind a loading photo and under the initials, and the initials' ink.
+  // Theme-aware: the light-mode brand violet used to fill it in every scheme. No
+  // provider (the root error boundary) takes the light Liquid Glass pair.
+  const variant = theme?.variant ?? 'liquidGlass';
+  const colorScheme = theme?.colorScheme ?? 'light';
+  const neutralFill = avatarFallbackFill[variant][colorScheme];
 
   const accessibilityLabel = accessibilityLabelProp ?? name ?? undefined;
 
@@ -52,27 +94,50 @@ export function Avatar({ uri, name, size = 40, accessibilityLabel: accessibility
         source={{ uri: sizedAvatarUri(uri, size) }}
         accessibilityLabel={accessibilityLabel}
         onError={() => setFailedUri(uri)}
-        style={[styles.image, { width: size, height: size, borderRadius }]}
+        style={{ width: size, height: size, borderRadius, backgroundColor: neutralFill }}
       />
     );
   }
 
-  const initials = name ? getInitials(name) : '?';
   const fontSize = size * 0.4;
+  // Override lineHeight too: the caption1 variant pins it to 16, which is smaller
+  // than fontSize once size > 40 and clips the top of the letters. Match it to
+  // fontSize so the glyph's line box fits. The letters are part of a fixed-size
+  // circle, so they don't follow Dynamic Type (`allowFontScaling={false}` below):
+  // at the accessibility sizes they grew past the circle's edge. The name is the
+  // avatar's accessibility label.
+  const letterStyle = { fontSize, lineHeight: fontSize, fontWeight: '600' } as const;
+  const shape = { width: size, height: size, borderRadius };
+
+  if (fallback === 'monogram') {
+    const hueIndex = monogramHueIndexProp ?? monogramHueIndex(name ?? '');
+    const palette = MONOGRAM_PALETTE[hueIndex] ?? MONOGRAM_PALETTE[0];
+    return (
+      <View
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}
+        style={[styles.fallback, monogramFillStyles[hueIndex] ?? monogramFillStyles[0], shape]}
+      >
+        <Text variant="caption1" color={palette.ink} style={letterStyle} allowFontScaling={false}>
+          {monogramLetters(name ?? '') || '?'}
+        </Text>
+      </View>
+    );
+  }
+
+  const initials = (name ? getInitials(name) : '') || '?';
 
   return (
     <View
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.fallback, { width: size, height: size, borderRadius }]}
+      style={[styles.fallback, shape, { backgroundColor: neutralFill }]}
     >
-      {/* Override lineHeight too: the caption1 variant pins it to 16, which is
-          smaller than fontSize once size > 40 and clips the top of the
-          initials. Match it to fontSize so the glyph's line box fits. */}
       <Text
         variant="caption1"
-        color={iosSystemColors.white}
-        style={{ fontSize, lineHeight: fontSize, fontWeight: '600' }}
+        color={avatarFallbackInk[variant][colorScheme]}
+        style={letterStyle}
+        allowFontScaling={false}
       >
         {initials}
       </Text>
@@ -81,11 +146,7 @@ export function Avatar({ uri, name, size = 40, accessibilityLabel: accessibility
 }
 
 const styles = StyleSheet.create({
-  image: {
-    backgroundColor: neutralGray,
-  },
   fallback: {
-    backgroundColor: brandColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

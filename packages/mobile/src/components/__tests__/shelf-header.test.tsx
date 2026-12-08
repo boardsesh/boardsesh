@@ -118,11 +118,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ShelfHeader', () => {
-  it('sets the title in title 3 at its emphasized weight, as a heading', () => {
+  it('sets the title in title 2 at its emphasized weight, as a heading', () => {
     render(<ShelfHeader title="Your boards" />);
     const title = screen.getByRole('heading', { name: 'Your boards' });
-    expect(title.getAttribute('data-variant')).toBe('title3');
+    expect(title.getAttribute('data-variant')).toBe('title2');
     expect(title.getAttribute('data-emphasized')).toBe('true');
+  });
+
+  it('resolves that to 22/700 on Liquid Glass and 22/500 on Material', async () => {
+    const { textStyles, materialTextStyles, emphasizedWeights, materialEmphasizedWeights } =
+      await import('../../theme/typography');
+    expect([textStyles.title2.fontSize, emphasizedWeights.title2]).toEqual([22, '700']);
+    // M3 keeps heavy weights for display roles: title large in medium.
+    expect([materialTextStyles.title2.fontSize, materialEmphasizedWeights.title2]).toEqual([22, '500']);
   });
 
   it('owns the 16pt gutter and no height of its own', () => {
