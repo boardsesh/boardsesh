@@ -61,9 +61,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     layoutName: String
     """
     The list's first climbs in the author's order that the viewer may see, for
-    its cover art. Only climbs on the playlist's board that have holds; drafts,
-    private spray walls and unreleased Quantum climbs follow the same rules as
-    playlistClimbs. limit is clamped to 1-3. Empty when there is nothing to draw.
+    its cover art. Only published, listed climbs not hidden by moderation, on
+    the playlist's board, that have holds; private spray walls and unreleased
+    Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+    place goes to the next one. limit is clamped to 1-3. Empty when there is
+    nothing to draw, or when the lookup fails.
     """
     coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
   }
@@ -594,9 +596,11 @@ export const playlistsTypeDefs = /* GraphQL */ `
     gradeSummary: PlaylistGradeSummary
     """
     The list's first climbs in the author's order that the viewer may see, for
-    its cover art. Only climbs on the playlist's board that have holds; drafts,
-    private spray walls and unreleased Quantum climbs follow the same rules as
-    playlistClimbs. limit is clamped to 1-3. Empty when there is nothing to draw.
+    its cover art. Only published, listed climbs not hidden by moderation, on
+    the playlist's board, that have holds; private spray walls and unreleased
+    Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+    place goes to the next one. limit is clamped to 1-3. Empty when there is
+    nothing to draw, or when the lookup fails.
     """
     coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
   }

@@ -5,9 +5,10 @@ import { inArray, like, sql } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../db/client';
+import { logger } from '../utils/logger';
 import { schema as executableSchema } from '../graphql/index';
 import { playlistFieldResolvers } from '../graphql/resolvers/playlists/queries';
-import { clampCoverClimbLimit } from '../graphql/resolvers/playlists/helpers/cover-climbs';
+import { clampCoverClimbLimit, COVER_CLIMBS_WALK_CAP } from '../graphql/resolvers/playlists/helpers/cover-climbs';
 
 // ---------------------------------------------------------------------------
 // `coverClimbs` on Playlist and DiscoverablePlaylist, against a real database
@@ -55,6 +56,8 @@ type SeedClimb = {
   layoutId?: number;
   frames?: string | null;
   isDraft?: boolean;
+  isListed?: boolean;
+  isHidden?: boolean;
   userId?: string | null;
   angle?: number | null;
   compatibleSizeIds?: number[] | null;
@@ -66,6 +69,9 @@ async function seedClimb({
   layoutId = 1,
   frames = `p1r12-${uuid}`,
   isDraft = false,
+  // A Boardsesh draft is stored unlisted (`isListed: !isDraft` on save).
+  isListed = !isDraft,
+  isHidden = false,
   userId = null,
   angle = 40,
   compatibleSizeIds = [10, 11],
@@ -79,7 +85,8 @@ async function seedClimb({
     userId,
     angle,
     compatibleSizeIds,
-    isListed: true,
+    isListed,
+    isHidden,
     name: uuid,
     setterUsername: 'setter',
   });
@@ -153,6 +160,9 @@ beforeAll(async () => {
   // with NULL frames, and a Tension climb a legacy row put in a Kilter list.
   for (const climb of ['a', 'b', 'c', 'd']) await seedClimb({ uuid: climb });
   await seedClimb({ uuid: 'draft', isDraft: true, userId: OWNER });
+  // Published but unlisted, the owner's own; and published, listed, hidden by moderation.
+  await seedClimb({ uuid: 'unlisted', isListed: false, userId: OWNER });
+  await seedClimb({ uuid: 'hidden', isHidden: true });
   await seedClimb({ uuid: 'blank', frames: '' });
   await seedClimb({ uuid: 'no-frames', frames: null });
   await seedClimb({ uuid: 'tension', boardType: 'tension', layoutId: 9 });
@@ -202,6 +212,29 @@ beforeAll(async () => {
   });
   await seedPlaylist({ name: 'empty' });
   await seedPlaylist({ name: 'only-hidden', rows: [{ climb: 'draft', position: 0 }] });
+  // A run of hidden climbs as long as the walk cap, then a drawable one: just past
+  // the cap, and as the cap's last row.
+  const skipped = Array.from({ length: COVER_CLIMBS_WALK_CAP }, (_, index) => `skipped-${index}`);
+  for (const climb of skipped) await seedClimb({ uuid: climb, isHidden: true });
+  await seedPlaylist({
+    name: 'past-cap',
+    rows: [...skipped.map((climb, position) => ({ climb, position })), { climb: 'a', position: skipped.length }],
+  });
+  await seedPlaylist({
+    name: 'at-cap',
+    rows: [
+      ...skipped.slice(1).map((climb, position) => ({ climb, position })),
+      { climb: 'a', position: skipped.length - 1 },
+    ],
+  });
+  await seedPlaylist({
+    name: 'browse',
+    rows: [
+      { climb: 'unlisted', position: 0 },
+      { climb: 'hidden', position: 1 },
+      { climb: 'a', position: 2 },
+    ],
+  });
   await seedPlaylist({ name: 'circuit', layoutId: null, rows: [{ climb: 'setter-angle', position: 0, angle: null }] });
   await seedPlaylist({
     name: 'spray',
@@ -277,11 +310,39 @@ describe('coverClimbs', () => {
     ]);
   });
 
-  it('skips drafts for everyone but their owner, and climbs it cannot draw for everyone', async () => {
+  it('skips drafts, their owner’s included, and climbs it cannot draw', async () => {
+    // A draft, blank and NULL frames, and a Tension row in a Kilter list: none leads a cover.
     expect(uuids(await playlistCover('hidden-first', 3, OTHER))).toEqual(['a', 'b', 'c']);
     expect(uuids(await playlistCover('hidden-first', 3, null))).toEqual(['a', 'b', 'c']);
-    // The owner's own draft leads their cover; blank frames and the Tension row never do.
-    expect(uuids(await playlistCover('hidden-first', 3, OWNER))).toEqual(['draft', 'a', 'b']);
+    expect(uuids(await playlistCover('hidden-first', 3, OWNER))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('skips unlisted and moderation-hidden climbs for every viewer, the next climb taking their place', async () => {
+    for (const viewerId of [OWNER, OTHER, null]) {
+      expect(uuids(await playlistCover('browse', 1, viewerId)), String(viewerId)).toEqual(['a']);
+    }
+  });
+
+  it('reads no further than the walk cap: a list led by that many skipped climbs shows no cover', async () => {
+    expect(uuids(await playlistCover('at-cap', 1, OTHER))).toEqual(['a']);
+    expect(await playlistCover('past-cap', 1, OTHER)).toEqual([]);
+  });
+
+  it('leaves playlistClimbs listing the climbs a cover skips', async () => {
+    const reply = await run<{ playlistClimbs: { climbs: Array<{ uuid: string }> } }>(
+      /* GraphQL */ `
+        query Climbs($input: GetPlaylistClimbsInput!) {
+          playlistClimbs(input: $input) {
+            climbs {
+              uuid
+            }
+          }
+        }
+      `,
+      { input: { playlistId: `${PREFIX}browse` } },
+      OWNER,
+    );
+    expect(uuids(reply.playlistClimbs.climbs)).toEqual(['unlisted', 'hidden', 'a']);
   });
 
   it('shows a private spray wall’s climb to the wall’s owner only', async () => {
@@ -347,17 +408,17 @@ describe('coverClimbs', () => {
     ]);
   });
 
-  it('keeps two viewers resolving in the same tick apart: the owner’s draft never reaches the other', async () => {
+  it('keeps two viewers resolving in the same tick apart: the owner’s private wall never reaches the other', async () => {
     const select = vi.spyOn(db, 'select');
-    const parents = [{ id: id('hidden-first') }, { id: id('ordered') }];
+    const parents = [{ id: id('spray') }, { id: id('ordered') }];
     // graphql-js starts every list item's field in one synchronous pass; two
     // requests can land in the same pass too.
     const [ownerCovers, otherCovers] = await Promise.all([
       Promise.all(parents.map((parent) => playlistFieldResolvers.coverClimbs(parent, { limit: 1 }, viewer(OWNER)))),
       Promise.all(parents.map((parent) => playlistFieldResolvers.coverClimbs(parent, { limit: 1 }, viewer(OTHER)))),
     ]);
-    expect(ownerCovers.map(uuids)).toEqual([['draft'], ['a']]);
-    expect(otherCovers.map(uuids)).toEqual([['a'], ['a']]);
+    expect(ownerCovers.map(uuids)).toEqual([['spray'], ['a']]);
+    expect(otherCovers.map(uuids)).toEqual([[], ['a']]);
     // One query per viewer, each answering both playlists.
     expect(coverSelects(select)).toBe(2);
   });
@@ -420,6 +481,31 @@ describe('coverClimbs on a page of playlists', () => {
     expect(coverSelects(select)).toBe(1);
   });
 
+  it('draws no covers, and fails nothing else, when the cover lookup throws', async () => {
+    const realSelect = db.select.bind(db);
+    vi.spyOn(db, 'select').mockImplementation(((fields?: Record<string, unknown>) => {
+      if (fields && 'playlistId' in fields && 'compatibleSizeIds' in fields && 'frames' in fields) {
+        throw new Error('cover lookup down');
+      }
+      return realSelect(fields as never);
+    }) as unknown as typeof db.select);
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+
+    const reply = await run<DiscoverReply>(DISCOVER, { input: discoverInput, withCovers: true }, OTHER);
+
+    expect(reply.discoverPlaylists.playlists.length).toBeGreaterThanOrEqual(3);
+    expect(reply.discoverPlaylists.playlists.map((playlist) => playlist.coverClimbs)).toEqual(
+      reply.discoverPlaylists.playlists.map(() => []),
+    );
+    // Once for the page, not once per playlist, and with the error so it reaches Sentry.
+    // winston's typings name only the one-argument overload; the call passes two.
+    const coverLogs = (logged.mock.calls as unknown[][]).filter(([message]) =>
+      String(message).includes('[coverClimbs]'),
+    );
+    expect(coverLogs).toHaveLength(1);
+    expect(coverLogs[0]?.[1]).toBeInstanceOf(Error);
+  });
+
   it('runs no cover query when a discover page does not ask for covers', async () => {
     const select = vi.spyOn(db, 'select');
     const reply = await run<DiscoverReply>(DISCOVER, { input: discoverInput, withCovers: false }, OTHER);
@@ -428,7 +514,7 @@ describe('coverClimbs on a page of playlists', () => {
     expect(coverSelects(select)).toBe(0);
   });
 
-  it('reads every Playlist cover in the owner’s list with one query, drafts included for them', async () => {
+  it('reads every Playlist cover in the owner’s list with one query', async () => {
     const select = vi.spyOn(db, 'select');
     const reply = await run<UserPlaylistsReply>(
       USER_PLAYLISTS,
@@ -437,7 +523,7 @@ describe('coverClimbs on a page of playlists', () => {
     );
     const byUuid = new Map(reply.userPlaylists.map((playlist) => [playlist.uuid, uuids(playlist.coverClimbs ?? [])]));
     expect(byUuid.get(`${PREFIX}ordered`)).toEqual(['a']);
-    expect(byUuid.get(`${PREFIX}hidden-first`)).toEqual(['draft']);
+    expect(byUuid.get(`${PREFIX}hidden-first`)).toEqual(['a']);
     expect(byUuid.get(`${PREFIX}empty`)).toEqual([]);
     expect(coverSelects(select)).toBe(1);
   });
