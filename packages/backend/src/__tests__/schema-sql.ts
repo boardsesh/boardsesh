@@ -292,7 +292,7 @@ const sprayWallDeletionSchema = readFileSync(
 );
 
 const requestPushBudgetSchema = readFileSync(
-  new URL('../../../db/drizzle/0353_request_notification_push_budget.sql', import.meta.url),
+  new URL('../../../db/drizzle/0368_request_notification_push_budget.sql', import.meta.url),
   'utf8',
 );
 
