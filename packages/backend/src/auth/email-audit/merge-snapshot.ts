@@ -52,7 +52,8 @@ type IndexCatalogRow = {
 /**
  * The least ID is an internal equivalence-class symbol, never a proposed keeper.
  * Using an existing member ID also prevents collisions with unrelated real IDs.
- * No ID or email is sent as a parameter or returned in conflict facts.
+ * SQL derives membership without binding addresses or user IDs. Conflict counts use the
+ * normalized address to join the private worksheet and exclude member IDs.
  */
 const MEMBER_MAP = sql`members AS (
   SELECT member.id, ${sqlNormalizedAccountEmail(sql`member.email`)} AS address,
