@@ -29,7 +29,6 @@ import type { ReadyBoardArtSnapshot } from '../../lib/board-render/ready-board-a
 import type { PlaylistBoardBanner, PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
-import { iosSystemColors } from '../../theme/ios-colors';
 import { glassSize } from '../../theme/layout';
 import { spacing } from '../../theme/tokens';
 import { selectByVariant } from '../../theme/variants';
@@ -43,21 +42,19 @@ import { PressableSurface } from '../PressableSurface';
 import { ProgressiveBlur } from '../ProgressiveBlur';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
-import { coverSpineColor } from '@boardsesh/playlist-covers';
-import { normalizePlaylistColor, PLAYLIST_COLORS } from './playlist-colors';
+import { playlistCoverColors } from '@boardsesh/playlist-covers';
+import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
 import { createStyles } from './playlist-detail-styles';
-import { buildHeroGradient } from './playlist-gradient';
-import { resolvePlaylistEmojiIcon } from './playlist-icon';
 import { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
+import { PlaylistDetailCover } from './PlaylistDetailCover';
 import { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 import { PlaylistPlayHeaderButton } from './PlaylistPlayHeaderButton';
 
-/** Bottom scrim that keeps white title/meta legible across the palette (amber
- *  and green included) without per-colour luminance branching. */
-const HERO_SCRIM_COLORS = ['transparent', 'transparent', 'rgba(0, 0, 0, 0.28)'] as const;
-const HERO_SCRIM_LOCATIONS = [0, 0.45, 1] as const;
 const GRADIENT_START = { x: 0, y: 0 } as const;
-const GRADIENT_END = { x: 1, y: 1 } as const;
+const GRADIENT_END = { x: 0, y: 1 } as const;
+/** The page's top wash holds the cover colour through the header, then fades out by the cover's foot. */
+const PAGE_WASH_LOCATIONS = [0, 0.3, 1] as const;
+const NO_COVER_CANDIDATES: readonly PlaylistCoverRender[] = [];
 /** Nav-bar height (below the status-bar inset) for the collapsed header — tall
  *  enough to contain the header buttons, so they sit inside the bar rather than
  *  poking out under it. */
@@ -87,24 +84,28 @@ export type PlaylistDetailEmptyAction = {
 export type PlaylistDetailHero = {
   name: string;
   climbCount: number;
+  /** The saved colour. Never drawn as it is: the cover and the page's wash tame it. */
   color?: string;
   /**
-   * The playlist's uuid (`smart:TYPE` for a smart list). With it, the banner
-   * takes the colour its Discover cover has: tamed in OKLCH, and a palette
-   * colour for a grey one (`@boardsesh/playlist-covers`). Without it, the colour as saved.
+   * The playlist's uuid (`smart:TYPE` for a smart list), so the cover and the
+   * wash take the colour its Discover cover has: tamed in OKLCH, and a palette
+   * colour for a grey one (`@boardsesh/playlist-covers`). Defaults to the name.
    */
   coverId?: string;
   icon?: string;
-  /** Playlist description, shown under the hero row. */
+  /**
+   * The climbs the cover may draw, best first (`usePlaylistDetailCover`): it
+   * draws the first that renders. None: the colour cover with the emoji.
+   */
+  coverCandidates?: readonly PlaylistCoverRender[];
+  /** No cover climb yet because the first page is loading: the cover's frame, not the colour cover. */
+  coverPending?: boolean;
+  /** Playlist description, shown under the muted line. */
   description?: string;
-  /** Secondary line under the climb count (e.g. the smart-playlist creator). */
+  /** Secondary line under the description (e.g. the smart-playlist creator). */
   subtitle?: string;
-  /** Already-translated "Saved by N climbers" line (public playlists, hidden at 0). */
+  /** Already-translated "Saved by N climbers" (public playlists, hidden at 0): the muted line's second half. */
   savedLabel?: string;
-  /** Board for the optional frosted board backdrop behind the hero square. */
-  boardType?: string;
-  layoutId?: number | null;
-  showBoardBackdrop?: boolean;
 };
 
 /** The ≡ filter button in the header: what it shows and what it opens. */
@@ -174,8 +175,8 @@ export type PlaylistDetailViewProps = {
    *  board-mismatch banner. Stays inside the existing FlashList header so no
    *  second scroll container is introduced. */
   headerSlot?: ReactNode;
-  /** "by Sam ›" for someone else's playlist: right under the hero, above its
-   *  description, in both variants (#8387). */
+  /** "by Sam" for someone else's playlist: under the title, above the muted
+   *  line, in both variants (#8387). */
   creatorSlot?: ReactNode;
   /** A card for the owner right under the hero, above the filters: the one-time
    *  "Share it?" ask on a private playlist (#8387). Never over the climbs. */
@@ -225,18 +226,21 @@ const renderNoHeaderTitle = () => <View collapsable={false} accessible={false} /
 
 /**
  * Shared hero + paginated climb list for the playlist-detail and
- * smart-playlist-detail screens. Renders the colour/emoji hero, then a FlashList
- * of `ClimbListRow`s rendered from `renderBoard`, paginating via
+ * smart-playlist-detail screens. Renders the cover header (direction B of the
+ * Discover round-3 covers: a 240pt cover with a tamed colour spine beside one
+ * of the list's climbs, then the title, the creator and a muted line), then a
+ * FlashList of `ClimbListRow`s rendered from `renderBoard`, paginating via
  * `fetchNextPage` as the list nears its end.
  *
  * `renderBoard` is the user's active board for the common case. Rows whose
  * climbs do not fit that board render against their own board config and are
  * dimmed; the play drawer owns the incompatibility message when opened.
  *
- * Two presentations: the Liquid Glass variant keeps the full-bleed gradient hero
- * with white text and floating FABs; the Material 3 variant swaps in a Paper
- * `Appbar.Header` over a tonal hero band. Both share the scroll math, FlashList,
- * list state, and row rendering — only the hero chrome + state visuals branch.
+ * Two presentations: the Liquid Glass variant runs the page's top under the
+ * transparent native header in a wash of the cover's spine colour; the Material
+ * 3 variant swaps in a Paper `Appbar.Header` over a tonal hero band. Both share
+ * the cover, the scroll math, FlashList, list state, and row rendering — only
+ * the hero chrome + state visuals branch.
  */
 export type PlaylistDetailPresentationProps = PlaylistDetailViewProps & {
   renderItem: import('@shopify/flash-list').FlashListProps<Climb>['renderItem'];
@@ -247,7 +251,6 @@ export type PlaylistDetailPresentationProps = PlaylistDetailViewProps & {
   setHeaderOptions: (options: Record<string, unknown>) => void;
   wrapList: (list: ReactNode) => ReactNode;
   loadingRows: ReactNode;
-  boardBackdrop?: ReactNode;
 };
 export function PlaylistDetailPresentation({
   renderItem,
@@ -258,7 +261,6 @@ export function PlaylistDetailPresentation({
   setHeaderOptions,
   wrapList,
   loadingRows,
-  boardBackdrop,
   hero,
   climbs,
   boardBanner,
@@ -293,7 +295,6 @@ export function PlaylistDetailPresentation({
   const { systemColors, brandColors, variant } = useTheme();
   const insets = useSafeAreaInsets();
   const isMaterial = selectByVariant(variant, { material: true, liquidGlass: false });
-  const heroEmojiIcon = resolvePlaylistEmojiIcon(hero.icon);
 
   // Scroll offset + measured hero-banner height drive the collapsed colour header
   // bar (the playlist colour + centered name) that fades in once the hero scrolls
@@ -474,8 +475,7 @@ export function PlaylistDetailPresentation({
   const handleEndReached = loadNextPage;
 
   // Cog shown beside the playlist name only in edit mode — opens the
-  // edit-details sheet (name / colour / icon / visibility). Tinted to match the
-  // hero text of the current variant (white on glass, label on Material).
+  // edit-details sheet (name / colour / icon / visibility), in the name's colour.
   const renderEditDetailsCog = (color: ColorValue) =>
     editMode && onEditDetails ? (
       <PressableSurface
@@ -489,9 +489,13 @@ export function PlaylistDetailPresentation({
       </PressableSurface>
     ) : null;
 
-  const baseColor = hero.coverId
-    ? coverSpineColor(hero.color, hero.coverId)
-    : (normalizePlaylistColor(hero.color) ?? PLAYLIST_COLORS[0]);
+  // The cover's own spine colour: the saved colour tamed (a mix of Boardsesh's
+  // keeps its saved colour too until `Playlist` says which kind it is, #8488).
+  const coverId = hero.coverId ?? hero.name;
+  const baseColor = useMemo(
+    () => playlistCoverColors({ color: hero.color, playlistId: coverId }).spine,
+    [hero.color, coverId],
+  );
   const islandFillStyle = useMemo(
     () => ({
       experimental_backgroundImage: `linear-gradient(to bottom, ${baseColor} ${insets.top}px, transparent ${insets.top}px)`,
@@ -559,6 +563,20 @@ export function PlaylistDetailPresentation({
       <PlaylistAddToQueueRow onQueue={onQueueAll} pendingPlacement={pendingQueueAll} count={addToQueueCount} />
     ) : null;
 
+  // The cover, then the title, the creator and the muted line under it: the
+  // same pieces in both variants (direction B of the round-3 covers).
+  const coverNode = (
+    <PlaylistDetailCover
+      coverId={coverId}
+      color={hero.color}
+      icon={hero.icon}
+      candidates={hero.coverCandidates ?? NO_COVER_CANDIDATES}
+      pending={hero.coverPending ?? false}
+    />
+  );
+  // "14 climbs · Saved by 12 climbers".
+  const mutedLine = [t('detail.climbCount', { count: hero.climbCount }), hero.savedLabel].filter(Boolean).join(' · ');
+
   // ── Material 3 branch ───────────────────────────────────────────────────────
   if (isMaterial) {
     const accent = brandColors.primary;
@@ -590,21 +608,12 @@ export function PlaylistDetailPresentation({
                         { paddingTop: headerBarHeight + spacing[4], backgroundColor: systemColors.secondaryBackground },
                       ]}
                     >
-                      <View
-                        style={[styles.materialHeroEmojiCircle, { backgroundColor: systemColors.tertiaryBackground }]}
-                      >
-                        {heroEmojiIcon ? (
-                          <Text style={styles.materialHeroEmoji} allowFontScaling={false}>
-                            {heroEmojiIcon}
-                          </Text>
-                        ) : (
-                          <Icon name="tag" size={36} color={systemColors.secondaryLabel} />
-                        )}
-                      </View>
+                      <View style={styles.coverFrame}>{coverNode}</View>
                       <View style={styles.materialHeroNameRow}>
                         <Text
-                          variant="title2"
-                          numberOfLines={2}
+                          variant="title1"
+                          emphasized
+                          numberOfLines={3}
                           color={systemColors.label}
                           style={styles.materialHeroName}
                         >
@@ -612,16 +621,11 @@ export function PlaylistDetailPresentation({
                         </Text>
                         {renderEditDetailsCog(systemColors.label)}
                       </View>
+                      {creatorSlot}
                       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.materialHeroMeta}>
-                        {t('detail.climbCount', { count: hero.climbCount })}
+                        {mutedLine}
                       </Text>
-                      {hero.savedLabel ? (
-                        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.materialHeroMeta}>
-                          {hero.savedLabel}
-                        </Text>
-                      ) : null}
                     </View>
-                    {creatorSlot}
                     {hero.description || hero.subtitle ? (
                       <View style={styles.heroBelow}>
                         {hero.description ? (
@@ -698,89 +702,50 @@ export function PlaylistDetailPresentation({
   }
 
   // ── Liquid Glass branch ──────────────────────────────────────────────────────
-  const gradient = buildHeroGradient(baseColor);
-  const showBackdrop = !!(hero.showBoardBackdrop && hero.boardType);
-  // With the board backdrop on, drop the gradient to a translucent wash so the
-  // blurred board ghosts through; otherwise it's the opaque colour banner.
-  const gradientColors = showBackdrop
-    ? ([
-        withAlpha(gradient.colors[0], 0.82),
-        withAlpha(gradient.colors[1], 0.82),
-        withAlpha(gradient.colors[2], 0.82),
-      ] as [string, string, string])
-    : gradient.colors;
+  // The page's top: a wash of the cover's spine colour, solid under the header
+  // and its buttons, gone by the cover's foot, so the title sits on the page.
+  // Tamed, so the header's glass over it stays quiet.
+  const pageWash = [baseColor, baseColor, withAlpha(baseColor, 0)] as const;
 
   const header = (
     <View style={styles.hero}>
-      {/* Full-bleed colour banner running up under the (transparent) header,
-          replacing the small colour square. White text + a bottom scrim keep it
-          legible across every palette colour and arbitrary user hex. */}
-      {/* Clear the native header's back + action buttons over the banner top. */}
-      <View
-        onLayout={handleHeroLayout}
-        style={[styles.heroBanner, { paddingTop: insets.top + spacing[12] + spacing[2], backgroundColor: baseColor }]}
-      >
-        {showBackdrop && hero.boardType ? boardBackdrop : null}
-        <LinearGradient
-          pointerEvents="none"
-          colors={gradientColors}
-          locations={gradient.locations}
-          start={GRADIENT_START}
-          end={GRADIENT_END}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={HERO_SCRIM_COLORS}
-          locations={HERO_SCRIM_LOCATIONS}
-          start={GRADIENT_START}
-          end={GRADIENT_END}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.heroBannerContent}>
-          {heroEmojiIcon ? (
-            <Text style={styles.heroEmoji} allowFontScaling={false}>
-              {heroEmojiIcon}
-            </Text>
-          ) : (
-            <Icon name="tag" size={40} color={iosSystemColors.white} />
-          )}
-          <View style={styles.heroNameRow}>
-            <Text
-              variant="title2"
-              numberOfLines={2}
-              color={iosSystemColors.white}
-              style={[styles.heroName, styles.heroNameFlex]}
-            >
-              {hero.name}
-            </Text>
-            {renderEditDetailsCog(iosSystemColors.white)}
-          </View>
-          <Text variant="subheadline" color={iosSystemColors.white} style={styles.heroBannerMeta}>
-            {t('detail.climbCount', { count: hero.climbCount })}
+      {/* Measured: the header bar takes over once the title has gone under it. */}
+      <View onLayout={handleHeroLayout}>
+        {/* Clear the native header's back + action buttons over the wash. */}
+        <View style={[styles.coverWash, { paddingTop: insets.top + spacing[12] + spacing[2] }]}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={pageWash}
+            locations={PAGE_WASH_LOCATIONS}
+            start={GRADIENT_START}
+            end={GRADIENT_END}
+            style={StyleSheet.absoluteFill}
+          />
+          {coverNode}
+        </View>
+        <View style={styles.heroTitleRow}>
+          <Text variant="title1" emphasized numberOfLines={3} color={systemColors.label} style={styles.heroNameFlex}>
+            {hero.name}
           </Text>
-          {hero.savedLabel ? (
-            <Text variant="footnote" color={iosSystemColors.white} style={styles.heroBannerMeta}>
-              {hero.savedLabel}
-            </Text>
-          ) : null}
+          {renderEditDetailsCog(systemColors.label)}
         </View>
       </View>
-      {creatorSlot}
-      {hero.description || hero.subtitle ? (
-        <View style={styles.heroBelow}>
-          {hero.description ? (
-            <Text variant="footnote" numberOfLines={3} style={styles.heroDescription}>
-              {hero.description}
-            </Text>
-          ) : null}
-          {hero.subtitle ? (
-            <Text variant="footnote" numberOfLines={1} style={styles.heroSubtitle}>
-              {hero.subtitle}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={styles.heroMeta}>
+        {creatorSlot}
+        <Text variant="subheadline" color={systemColors.secondaryLabel}>
+          {mutedLine}
+        </Text>
+        {hero.description ? (
+          <Text variant="footnote" numberOfLines={3} style={styles.heroDescription}>
+            {hero.description}
+          </Text>
+        ) : null}
+        {hero.subtitle ? (
+          <Text variant="footnote" numberOfLines={1} style={styles.heroSubtitle}>
+            {hero.subtitle}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 

@@ -18,6 +18,7 @@ import { act, render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { Climb as SchemaClimb } from '@boardsesh/shared-schema';
+import { COVER_FALLBACK_PALETTE } from '@boardsesh/playlist-covers';
 
 const ctrl = vi.hoisted(() => ({
   // The queue's current climb and a view-only preview's, for the row highlight.
@@ -391,8 +392,29 @@ vi.mock('../PlaylistAddToQueueRow', () => ({
     }),
 }));
 
-vi.mock('../PlaylistBoardBackdrop', () => ({
-  PlaylistBoardBackdrop: ({ boardType }: { boardType: string }) => createElement('div', { 'data-backdrop': boardType }),
+// The cover's own drawing is covered by playlist-detail-cover.test; here only
+// what the header hands it.
+vi.mock('../PlaylistDetailCover', () => ({
+  PlaylistDetailCover: ({
+    coverId,
+    color,
+    icon,
+    candidates,
+    pending,
+  }: {
+    coverId: string;
+    color?: string;
+    icon?: string;
+    candidates: readonly { climbUuid: string }[];
+    pending: boolean;
+  }) =>
+    createElement('div', {
+      'data-detail-cover': coverId,
+      'data-cover-color': color ?? '',
+      'data-cover-icon': icon ?? '',
+      'data-cover-candidates': candidates.map((candidate) => candidate.climbUuid).join(','),
+      'data-cover-pending': String(pending),
+    }),
 }));
 
 // Edit-mode helpers pull in react-native-gesture-handler / reanimated worklets
@@ -410,7 +432,7 @@ vi.mock('../PlaylistEditClimbRow', () => ({
   },
 }));
 
-// Use real playlist-gradient and playlist-colors (pure TS, no RN imports).
+// Use the real @boardsesh/playlist-covers (pure TS, no RN imports).
 
 // ── Subject ───────────────────────────────────────────────────────────────────
 import { PlaylistDetailView, type PlaylistDetailViewProps } from '../PlaylistDetailView';
@@ -708,16 +730,55 @@ describe('PlaylistDetailView', () => {
     expect(nodes.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders the emoji icon when hero.icon is set', () => {
-    const { getByText } = render(
-      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, icon: '🏔️' } })} />,
+  it('hands the cover its colour, emoji, climbs and loading state', () => {
+    const coverCandidates = [
+      { climbUuid: 'even-keel', frames: 'p1r42', boardName: 'kilter' as const, layoutId: 8, sizeId: 17, setIds: '26' },
+    ];
+    const { container } = render(
+      <PlaylistDetailView
+        {...makeProps({
+          hero: {
+            name: 'P',
+            climbCount: 1,
+            coverId: 'playlist-1',
+            color: '#0000FF',
+            icon: '🏔️',
+            coverCandidates,
+            coverPending: false,
+          },
+        })}
+      />,
     );
-    expect(getByText('🏔️')).not.toBeNull();
+    const cover = container.querySelector('[data-detail-cover]') as HTMLElement;
+    expect(cover.getAttribute('data-detail-cover')).toBe('playlist-1');
+    expect(cover.getAttribute('data-cover-color')).toBe('#0000FF');
+    expect(cover.getAttribute('data-cover-icon')).toBe('🏔️');
+    expect(cover.getAttribute('data-cover-candidates')).toBe('even-keel');
+    expect(cover.getAttribute('data-cover-pending')).toBe('false');
   });
 
-  it('falls back to the tag icon when hero.icon is absent', () => {
-    const { container } = render(<PlaylistDetailView {...makeProps()} />);
-    expect(container.querySelector('[data-icon="tag"]')).not.toBeNull();
+  it('keys the cover on the name when the list has no id, with no climbs to draw', () => {
+    const { container } = render(
+      <PlaylistDetailView {...makeProps({ hero: { name: 'crimp_lord', climbCount: 0 } })} />,
+    );
+    const cover = container.querySelector('[data-detail-cover]') as HTMLElement;
+    expect(cover.getAttribute('data-detail-cover')).toBe('crimp_lord');
+    expect(cover.getAttribute('data-cover-candidates')).toBe('');
+  });
+
+  it('puts the title, the creator and the muted line under the cover, in that order', () => {
+    const { container } = render(
+      <PlaylistDetailView
+        {...makeProps({
+          hero: { name: 'Tuesday power', climbCount: 14, savedLabel: 'Saved by 12 climbers' },
+          creatorSlot: <span data-creator="true">by Sam</span>,
+        })}
+      />,
+    );
+    const text = container.textContent ?? '';
+    expect(container.querySelector('[data-detail-cover]')).not.toBeNull();
+    expect(text.indexOf('Tuesday power')).toBeLessThan(text.indexOf('by Sam'));
+    expect(text.indexOf('by Sam')).toBeLessThan(text.indexOf('detail.climbCount · Saved by 12 climbers'));
   });
 
   it('renders description when provided', () => {
@@ -742,11 +803,16 @@ describe('PlaylistDetailView', () => {
     expect(getByText('by Setter A').getAttribute('data-color')).toBe('#666666');
   });
 
-  it('renders the saved-by label when provided', () => {
+  it('joins the count and the saved-by label into one muted line', () => {
     const { getByText } = render(
       <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, savedLabel: 'Saved by 12 climbers' } })} />,
     );
-    expect(getByText('Saved by 12 climbers')).not.toBeNull();
+    expect(getByText('detail.climbCount · Saved by 12 climbers').getAttribute('data-color')).toBe('#666666');
+  });
+
+  it('shows the count alone when nobody else has saved it', () => {
+    const { getByText } = render(<PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 3 } })} />);
+    expect(getByText('detail.climbCount')).not.toBeNull();
   });
 
   it('renders the creator slot under the hero', () => {
@@ -1035,50 +1101,29 @@ describe('PlaylistDetailView', () => {
     expect(capturedEditRows[1]?.board).toBe(capturedEditRows[0]?.board);
   });
 
-  // ── Board backdrop ──────────────────────────────────────────────────────────
+  // ── Page wash ───────────────────────────────────────────────────────────────
 
-  it('renders PlaylistBoardBackdrop when showBoardBackdrop and boardType are set', () => {
+  // The wash fades from the cover's tamed spine colour, never the saved one: a
+  // synced circuit's #0000FF would otherwise tint the header and its glass.
+  it('fades the page top from the tamed spine colour, not the saved colour', () => {
     const { container } = render(
-      <PlaylistDetailView
-        {...makeProps({ hero: { name: 'P', climbCount: 0, showBoardBackdrop: true, boardType: 'kilter' } })}
-      />,
+      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, coverId: 'q1', color: '#0000FF' } })} />,
     );
-    expect(container.querySelector('[data-backdrop="kilter"]')).not.toBeNull();
+    const wash: string[] = JSON.parse(
+      container.querySelector('[data-gradient]')?.getAttribute('data-gradient') ?? '[]',
+    );
+    expect(wash).toEqual(['#335298', '#335298', '#335298|0']);
   });
 
-  it('does not render backdrop when showBoardBackdrop is false', () => {
+  it('gives a grey playlist a palette colour, never grey', () => {
     const { container } = render(
-      <PlaylistDetailView
-        {...makeProps({ hero: { name: 'P', climbCount: 0, showBoardBackdrop: false, boardType: 'kilter' } })}
-      />,
+      <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, coverId: 'p2', color: '#808080' } })} />,
     );
-    expect(container.querySelector('[data-backdrop]')).toBeNull();
-  });
-
-  it('uses translucent gradient colors when board backdrop is enabled', () => {
-    const { container } = render(
-      <PlaylistDetailView
-        {...makeProps({
-          hero: { name: 'P', climbCount: 0, showBoardBackdrop: true, boardType: 'kilter', color: '#8C4A52' },
-        })}
-      />,
+    const wash: string[] = JSON.parse(
+      container.querySelector('[data-gradient]')?.getAttribute('data-gradient') ?? '[]',
     );
-    const gradients = container.querySelectorAll('[data-gradient]');
-    // The first gradient is the colour wash — its colors should be the withAlpha strings
-    const firstGradientColors: string[] = JSON.parse(gradients[0]?.getAttribute('data-gradient') ?? '[]');
-    expect(firstGradientColors.every((c) => c.includes('|0.82'))).toBe(true);
-  });
-
-  it('uses opaque gradient colors when board backdrop is disabled', () => {
-    const { container } = render(
-      <PlaylistDetailView
-        {...makeProps({ hero: { name: 'P', climbCount: 0, showBoardBackdrop: false, color: '#8C4A52' } })}
-      />,
-    );
-    const gradients = container.querySelectorAll('[data-gradient]');
-    const firstGradientColors: string[] = JSON.parse(gradients[0]?.getAttribute('data-gradient') ?? '[]');
-    // No alpha suffix means opaque colors from buildHeroGradient
-    expect(firstGradientColors.every((c) => !c.includes('|0.82'))).toBe(true);
+    expect(wash[0]).not.toBe('#808080');
+    expect(COVER_FALLBACK_PALETTE).toContain(wash[0]);
   });
 
   // ── Material 3 branch ─────────────────────────────────────────────────────────
@@ -1087,11 +1132,18 @@ describe('PlaylistDetailView', () => {
       ctrl.variant = 'material';
     });
 
-    it('renders the Paper app bar instead of the gradient hero', () => {
+    it('renders the Paper app bar instead of the colour wash', () => {
       const { container } = render(<PlaylistDetailView {...makeProps({ climbs: [CLIMB] })} />);
       expect(container.querySelector('[data-appbar]')).not.toBeNull();
-      // No gradient hero in the Material branch.
+      // No colour wash in the Material branch: its band is tonal.
       expect(container.querySelector('[data-gradient]')).toBeNull();
+    });
+
+    it('draws the same cover in its band', () => {
+      const { container } = render(
+        <PlaylistDetailView {...makeProps({ hero: { name: 'P', climbCount: 0, coverId: 'playlist-1' } })} />,
+      );
+      expect(container.querySelector('[data-detail-cover="playlist-1"]')).not.toBeNull();
     });
 
     it('pins the app bar wrapper to the top, not the Appbar.Header style (#6568)', () => {

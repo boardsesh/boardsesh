@@ -20,8 +20,8 @@ import { coverRenderBox } from './playlist-cover-layout';
 import { PlaylistCover } from './PlaylistCover';
 import { resolvePlaylistEmojiIcon } from './playlist-icon';
 
-/** The surfaces a spine cover is drawn at: 160 and 104 cards, the 56 quick tile. */
-export type PlaylistCoverArtSurface = 'card160' | 'card104' | 'tile56';
+/** The surfaces a spine cover is drawn at: 160 and 104 cards, the 56 quick tile, the playlist screen's 240. */
+export type PlaylistCoverArtSurface = 'card160' | 'card104' | 'tile56' | 'detail';
 
 export type PlaylistCoverArtProps = PlaylistCoverRenderProps & {
   /** The playlist's uuid (`smart:TYPE` for a smart list): a grey colour takes a palette colour picked by it. */
@@ -35,6 +35,14 @@ export type PlaylistCoverArtProps = PlaylistCoverRenderProps & {
   surface: PlaylistCoverArtSurface;
   /** Overrides the corner radius (a quick tile's cover sits flush in its tile: 0). */
   cornerRadius?: number;
+  /**
+   * The cover climb is still loading: draw the spine and the empty ground, so
+   * the cover keeps its shape when the climb lands instead of swapping from the
+   * colour cover.
+   */
+  pending?: boolean;
+  /** The climb's render failed. The cover draws its colour until the next climb comes. */
+  onRenderError?: (climbUuid: string) => void;
 };
 
 /**
@@ -59,6 +67,8 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   mixKind,
   surface,
   cornerRadius,
+  pending = false,
+  onRenderError,
   ...coverProps
 }: PlaylistCoverArtProps) {
   const { size, spine, spineEmoji } = COVER_SURFACES[surface];
@@ -79,7 +89,10 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   // A render that failed falls back to the colour for that climb only: a
   // refetched page with another cover climb tries again.
   const [failedClimbUuid, setFailedClimbUuid] = useState<string | null>(null);
-  const handleArtError = useCallback(() => setFailedClimbUuid(coverClimbUuid ?? null), [coverClimbUuid]);
+  const handleArtError = useCallback(() => {
+    setFailedClimbUuid(coverClimbUuid ?? null);
+    if (coverClimbUuid) onRenderError?.(coverClimbUuid);
+  }, [coverClimbUuid, onRenderError]);
 
   const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);
   const spineWidth = spine ?? 0;
@@ -98,7 +111,28 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
     [size, cornerRadius],
   );
 
-  if (!render || !box || failedClimbUuid === render.climbUuid || spine == null) {
+  const emoji = spineEmoji ? (mixKind ? PLAYLIST_MIX_IDENTITIES[mixKind].emoji : resolvePlaylistEmojiIcon(icon)) : null;
+  const spineNode =
+    spine == null ? null : (
+      <View style={[styles.spine, { width: spine, backgroundColor: colors.spine }]}>
+        {emoji && spineEmoji ? (
+          <Text style={{ fontSize: spineEmoji, lineHeight: Math.round(spineEmoji * 1.25) }} allowFontScaling={false}>
+            {emoji}
+          </Text>
+        ) : null}
+      </View>
+    );
+
+  if (!render && pending && spineNode) {
+    return (
+      <View style={[styles.cover, frame]} accessible={false} importantForAccessibility="no-hide-descendants">
+        {spineNode}
+        <View style={[styles.ground, { backgroundColor: colors.ground }]} />
+      </View>
+    );
+  }
+
+  if (!render || !box || failedClimbUuid === render.climbUuid || !spineNode) {
     return (
       <PlaylistCover
         coverId={coverId}
@@ -111,16 +145,9 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
     );
   }
 
-  const emoji = spineEmoji ? (mixKind ? PLAYLIST_MIX_IDENTITIES[mixKind].emoji : resolvePlaylistEmojiIcon(icon)) : null;
   return (
     <View style={[styles.cover, frame]} accessible={false} importantForAccessibility="no-hide-descendants">
-      <View style={[styles.spine, { width: spine, backgroundColor: colors.spine }]}>
-        {emoji && spineEmoji ? (
-          <Text style={{ fontSize: spineEmoji, lineHeight: Math.round(spineEmoji * 1.25) }} allowFontScaling={false}>
-            {emoji}
-          </Text>
-        ) : null}
-      </View>
+      {spineNode}
       <View style={[styles.ground, { backgroundColor: colors.ground }]}>
         <CoverClimbRender render={render} box={box} ground={colors.ground} onArtError={handleArtError} />
       </View>

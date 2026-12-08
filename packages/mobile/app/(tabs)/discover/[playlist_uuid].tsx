@@ -78,6 +78,7 @@ import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { usePlaylistActivation } from '../../../src/lib/playlists/use-playlist-activation';
 import { usePlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/playlist-climb-render-board';
+import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-detail-cover';
 import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
@@ -997,6 +998,20 @@ export default function PlaylistDetail() {
     [refetchMeta, refetchClimbs, refetchDiscussion, discussionEntityId],
   );
 
+  // The cover's climb comes from the rows already on screen, walked as the
+  // server walks a Discover cover; no request of its own, so it shows offline
+  // wherever the list does. Drawn on the climber's board when it fits, as the
+  // Discover card does, so the two share one render.
+  const cover = usePlaylistDetailCover({
+    rows: editMode ? editClimbs : visibleAllClimbs,
+    // The editor and the plain view are the list's own order; under a sort or a
+    // filter the cover keeps the climb it had.
+    inOwnOrder: editMode || settledView.key === null,
+    boardType: playlist?.boardType,
+    activeBoard: activeBoardConfig,
+    loading: query.isLoading && !climbsOffline.isBlocked,
+  });
+
   const hero = useMemo(
     () => ({
       name: playlist?.name ?? t('metadata.detail.fallbackTitle'),
@@ -1006,14 +1021,13 @@ export default function PlaylistDetail() {
       color: playlist?.color,
       coverId: playlist?.uuid,
       icon: playlist?.icon,
+      coverCandidates: cover.candidates,
+      coverPending: cover.pending,
       description: playlist?.description,
-      boardType: playlist?.boardType,
-      layoutId: playlist?.layoutId,
-      showBoardBackdrop: !!playlist?.boardType,
       // "Saved by N climbers", hidden at 0. Counts climbers other than the owner.
       savedLabel: playlist?.isPublic && saveCount > 0 ? t('save.savedCount', { count: saveCount }) : undefined,
     }),
-    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t],
+    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t, cover],
   );
 
   // "Share it?" once, at the top of the owner's own private playlist (#8387).
@@ -1030,7 +1044,7 @@ export default function PlaylistDetail() {
     [isOwner, playlist, viewerId, editMode, pendingEdit],
   );
 
-  // "by Sam ›" and "More by Sam" for someone else's playlist (#8387).
+  // "by Sam" and "More by Sam" for someone else's playlist (#8387).
   const creator = !isOwner ? (playlist?.creator ?? null) : null;
   const creatorSlot = useMemo(() => (creator ? <PlaylistCreatorRow creator={creator} /> : null), [creator]);
   const footerSlot = useMemo(
