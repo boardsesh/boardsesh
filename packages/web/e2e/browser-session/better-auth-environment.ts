@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import type { Environment } from '../../partner-oauth-e2e/server-environment';
-import { APP_ORIGIN, BACKEND_ORIGIN, WWW_ORIGIN } from './stack';
 
 /**
  * Every variable `AUTH_BROWSER_SESSION_MODE=better-auth` checks before it
@@ -34,13 +33,12 @@ const secret = () => randomBytes(32).toString('base64url');
 
 export function betterAuthEnvironments(
   database: BetterAuthDatabase,
-  { backendRelayOrigin, certificatePath }: { backendRelayOrigin: string; certificatePath: string },
+  { backendRelayOrigin, certificatePath }: { backendRelayOrigin: string; certificatePath?: string },
 ): BetterAuthEnvironments {
   const rpcSecret = secret();
   const cookieSecret = secret();
   const shared: Environment = {
     AUTH_BROWSER_SESSION_MODE: 'better-auth',
-    BOARDSESH_E2E_BROWSER_SESSION_CUTOVER: 'allow',
     CURRENT_STORE_WEB_SESSION_MODE: 'backend-staging',
     CURRENT_STORE_WEB_AUTH_MODE: 'backend-staging',
     CURRENT_STORE_WEB_OAUTH_MODE: 'backend-staging',
@@ -59,10 +57,6 @@ export function betterAuthEnvironments(
   return {
     backend: {
       ...shared,
-      // The backend's own public origin, which the e2e seam reads with BOARDSESH_URL.
-      BACKEND_PUBLIC_URL: BACKEND_ORIGIN,
-      BOARDSESH_URL: WWW_ORIGIN,
-      APP_ORIGIN,
       AUTH_CUTOFF_ENFORCEMENT: 'enforce',
       DEBUG_SQL: 'false',
       CURRENT_STORE_AUTH_PROJECTION_ID: database.projectionId,
@@ -80,7 +74,7 @@ export function betterAuthEnvironments(
       ...shared,
       // https even to a loopback backend: the production build accepts nothing else.
       CURRENT_STORE_AUTH_BACKEND_ORIGIN: backendRelayOrigin,
-      NODE_EXTRA_CA_CERTS: certificatePath,
+      ...(certificatePath ? { NODE_EXTRA_CA_CERTS: certificatePath } : {}),
     },
   };
 }

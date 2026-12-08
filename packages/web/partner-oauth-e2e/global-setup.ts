@@ -15,6 +15,7 @@ import {
 } from '@boardsesh/auth-protocol/partner-oauth';
 import { startEdge, type Edge } from './edge';
 import { startCallbackServer } from './callback-server';
+import { betterAuthEnvironments, type BetterAuthDatabase } from '../e2e/browser-session/better-auth-environment';
 import { startMailSink, type MailSink } from './mail-sink';
 import {
   assertLocalOnly,
@@ -254,17 +255,26 @@ function readMode(config: FullConfig): PartnerOAuthE2EMode {
   return mode;
 }
 
-export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
+export default function globalSetup(config: FullConfig) {
+  return startPartnerStack(config);
+}
+
+export async function startPartnerStack(
+  config: FullConfig,
+  disposable?: { databaseUrl: string; redisUrl: string },
+): Promise<() => Promise<void>> {
   const mode = readMode(config);
-  const logDirectory = LOG_DIRECTORIES[mode];
+  const logDirectory = disposable
+    ? resolve(WEB_DIRECTORY, 'test-results/partner-oauth-canonical')
+    : LOG_DIRECTORIES[mode];
   // One seed per engine the config runs, so a run never seeds for a browser it skips.
   const browserNames = [...new Set(config.projects.map((project) => project.use.browserName ?? 'chromium'))];
-  const devDatabase = readEnvironmentFile(join(REPO_ROOT, '.boardsesh/dev-db.env'));
-  const databaseUrl = process.env.DATABASE_URL || devDatabase.DATABASE_URL;
+  const devDatabase = disposable ? {} : readEnvironmentFile(join(REPO_ROOT, '.boardsesh/dev-db.env'));
+  const databaseUrl = disposable?.databaseUrl ?? (process.env.DATABASE_URL || devDatabase.DATABASE_URL);
   if (!databaseUrl) {
     throw new Error('No DATABASE_URL. Start the dev database with `vp run db:up` first.');
   }
-  const redisUrl = process.env.REDIS_URL || devDatabase.REDIS_URL || '';
+  const redisUrl = disposable?.redisUrl ?? (process.env.REDIS_URL || devDatabase.REDIS_URL || '');
   // Chosen here, so teardown can remove them even after a seed that failed halfway.
   const userIds: string[] = [];
 
@@ -280,7 +290,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     await edge?.close();
     await callbacks?.close();
     await mailSink?.close();
-    if (seededAny && process.env.PARTNER_OAUTH_E2E_KEEP_DATA !== '1') {
+    if (!disposable && seededAny && process.env.PARTNER_OAUTH_E2E_KEEP_DATA !== '1') {
       runDatabaseStep(databaseUrl, ['cleanup', ...userIds]);
     }
     rmSync(workDirectory, { recursive: true, force: true });
@@ -292,7 +302,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     // Invalid registrations also spend the real developer write budget. Give
     // each case its own account rather than weakening limits or waiting them out.
     for (const browserName of browserNames) {
-      for (const scenario of SCENARIOS_BY_MODE[mode]) {
+      for (const scenario of disposable ? ['journey'] : SCENARIOS_BY_MODE[mode]) {
         const developerId = `partner-e2e-developer-${randomUUID()}`;
         const climberId = `partner-e2e-climber-${randomUUID()}`;
         userIds.push(developerId, climberId);
@@ -309,6 +319,31 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
     const certificate = createCertificate(workDirectory);
     const [backendPort, webPort] = [await freePort(), await freePort()];
+    // Project the already-seeded accounts. This fixture changes cluster-wide
+    // LOGINs and grants and may run only on the new Compose project's database.
+    let canonical: ReturnType<typeof betterAuthEnvironments> | undefined;
+    if (disposable) {
+      const prepared = execFileSync(
+        'vp',
+        ['exec', 'tsx', 'src/auth/authority/__tests__/fixtures/browser-session-e2e-database.ts'],
+        {
+          cwd: BACKEND_DIRECTORY,
+          env: {
+            ...inheritedEnvironment(process.env),
+            DATABASE_URL: databaseUrl,
+            BROWSER_SESSION_E2E_PREPARE_DATABASE: '1',
+          } as unknown as NodeJS.ProcessEnv,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'inherit'],
+        },
+      )
+        .split('\n')
+        .find((line) => line.startsWith('BROWSER_SESSION_E2E_SEED='));
+      if (!prepared) throw new Error('The disposable credential database did not return its authority receipt.');
+      const database = JSON.parse(prepared.slice('BROWSER_SESSION_E2E_SEED='.length)) as BetterAuthDatabase;
+      // next dev permits a private HTTP transport only on loopback.
+      canonical = betterAuthEnvironments(database, { backendRelayOrigin: `http://127.0.0.1:${backendPort}` });
+    }
     const mailDirectory = join(workDirectory, 'mail');
     if (mode === 'open') mailSink = await startMailSink(mailDirectory);
     /**
@@ -352,6 +387,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     const backendEnvironment = serverEnvironment(
       {
         ...shared,
+        ...canonical?.backend,
         PORT: String(backendPort),
         PARTNER_OAUTH_SECRETS: `1:${randomBytes(32).toString('base64url')}`,
         [FEATURE_FLAG_OVERRIDES_ENV]: developerConsoleOverride,
@@ -391,6 +427,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     const webEnvironment = serverEnvironment(
       {
         ...shared,
+        ...canonical?.web,
         // The production origin: NextAuth then writes `__Secure-next-auth.session-token` for `.boardsesh.com`.
         NEXTAUTH_URL: WWW_ORIGIN,
         // Any call NextAuth makes to itself stays on this machine.
@@ -412,6 +449,24 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     );
     assertLocalOnly('backend', backendEnvironment);
     assertLocalOnly('web server', webEnvironment);
+    if (canonical) {
+      for (const [resolved, expected] of [
+        [backendEnvironment.environment, canonical.backend],
+        [webEnvironment.environment, canonical.web],
+      ] as const) {
+        for (const [name, setting] of Object.entries({
+          ...expected,
+          DATABASE_URL: databaseUrl,
+          REDIS_URL: redisUrl,
+          READ_REPLICA_URL: '',
+        })) {
+          if (resolved[name] !== setting)
+            throw new Error(`A local override replaced the disposable fixture's ${name}.`);
+        }
+        if (resolved.BOARDSESH_E2E_BROWSER_SESSION_CUTOVER)
+          throw new Error('The combined grant uses the ordinary first-party startup checks.');
+      }
+    }
     // The backend loads `.env.development.local` over its environment at startup
     // (src/instrument.ts), so a FEATURE_FLAG_OVERRIDES line there replaces the one
     // above and nothing set here can win. Stop now, rather than at registration
@@ -506,6 +561,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     }
 
     const stack: SerializedPartnerOAuthStack = {
+      canonicalSession: Boolean(canonical),
       proxyServer: edge.proxyServer,
       appEdgePort: edge.appPort,
       certificatePem: certificate.cert.toString('utf8'),
