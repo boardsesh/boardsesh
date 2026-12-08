@@ -25,8 +25,8 @@
 -- nothing else: Postgres checks the constraint on every INSERT and on every UPDATE
 -- of a row, whichever column the UPDATE sets. Such a row can still be read and
 -- deleted, but any UPDATE of it (a verify-email or OAuth verified stamp, a password
--- reset) fails with 23514 until its email is normalized. Production has no such
--- row: the owner's audit counts zero and VALIDATE proves it.
+-- reset) fails with 23514 until its email is normalized. Before landing, the
+-- owner must record a fresh clean audit and validate the production constraint.
 -- `docker compose down -v && vp run db:up` replaces a dev volume with normalized rows.
 --
 -- LOCKS. CREATE INDEX takes SHARE on users (blocks writes, not reads) even when the
