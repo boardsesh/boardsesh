@@ -28,8 +28,49 @@ export function registerTransferPublicationTests({
   signInAt,
   transferSignIn,
 }: PublicationFixture) {
+  function enableDelegation(
+    overwrite?: (reply: Record<string, unknown>) => Record<string, unknown>,
+    mode: 'backend-staging' | 'legacy' = 'backend-staging',
+  ) {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://localhost:8080');
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'native-transfer-synthetic-private-rpc-secret');
+    const claimed = new Set<string>();
+    const backend = vi.fn<typeof fetch>(async (input, init) => {
+      const path =
+        mode === 'legacy'
+          ? '/api/internal/auth/current-store/native-transfer/v1/claim'
+          : '/api/internal/auth/current-store/native-transfer';
+      expect(input).toBe('http://localhost:8080' + path);
+      const request = JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as {
+        requestId: string;
+        payload: { transferToken: string };
+      };
+      const decoded = verifyNativeOAuthTransferToken(request.payload.transferToken);
+      if (!decoded) {
+        throw new Error('Fixture expects the original signed transfer');
+      }
+      const metadata = { nativeTransferProtocolVersion: 1, operation: 'claim', requestId: request.requestId };
+      if (claimed.has(request.payload.transferToken)) {
+        return Response.json({ ...metadata, outcome: 'denied' }, { status: 401 });
+      }
+      claimed.add(request.payload.transferToken);
+      const reply = {
+        ...metadata,
+        outcome: 'claimed',
+        user: { id: climber.id, email: climber.email, name: climber.name, image: climber.image },
+        sourceGeneration: decoded.generation,
+        ...(decoded.credentialProof ? { credentialProof: decoded.credentialProof } : {}),
+      };
+      return Response.json(overwrite ? overwrite(reply) : reply);
+    });
+    vi.stubGlobal('fetch', backend);
+    return backend;
+  }
+
   describe('native transfers through the mounted cookie publisher', () => {
     it('never records a native transfer sign-in', async () => {
+      enableDelegation(undefined, 'legacy');
       const response = await transferSignIn(issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/' }));
       expect(response.status).toBe(200);
       remember(response);
@@ -40,6 +81,7 @@ export function registerTransferPublicationTests({
     });
 
     it('signs in once per native transfer token', async () => {
+      enableDelegation(undefined, 'legacy');
       const transferToken = issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/' });
       const signIn = () => transferSignIn(transferToken);
 
@@ -55,6 +97,7 @@ export function registerTransferPublicationTests({
     it.each([0, 3])(
       'inherits native transfer generation %s despite a later primary generation, without claiming authentication age',
       async (generation) => {
+        enableDelegation(undefined, 'legacy');
         databaseRows.set(schema.authSubjectCutoffs, [{ generation: 4 }]);
         remember(
           await transferSignIn(issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/', generation })),
@@ -69,6 +112,7 @@ export function registerTransferPublicationTests({
     it.each([0, 3, 4])(
       'admits only the unchanged signed legacy generation %s after primary reset',
       async (generation) => {
+        enableDelegation(undefined, 'legacy');
         transferAdmission.enabled = true;
         databaseRows.set(schema.authSubjectCutoffs, [{ generation: 4 }]);
         const response = await transferSignIn(
@@ -90,37 +134,6 @@ export function registerTransferPublicationTests({
   });
 
   describe('delegated browser native-transfer publication', () => {
-    function enableDelegation(overwrite?: (reply: Record<string, unknown>) => Record<string, unknown>) {
-      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
-      vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://localhost:8080');
-      vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'native-transfer-synthetic-private-rpc-secret');
-      const claimed = new Set<string>();
-      const backend = vi.fn<typeof fetch>(async (_input, init) => {
-        const request = JSON.parse(typeof init?.body === 'string' ? init.body : 'null') as {
-          requestId: string;
-          payload: { transferToken: string };
-        };
-        const decoded = verifyNativeOAuthTransferToken(request.payload.transferToken);
-        if (!decoded) {
-          throw new Error('Fixture expects the original signed transfer');
-        }
-        const metadata = { nativeTransferProtocolVersion: 1, operation: 'claim', requestId: request.requestId };
-        if (claimed.has(request.payload.transferToken)) {
-          return Response.json({ ...metadata, outcome: 'denied' }, { status: 401 });
-        }
-        claimed.add(request.payload.transferToken);
-        const reply = {
-          ...metadata,
-          outcome: 'claimed',
-          user: { id: climber.id, email: climber.email, name: climber.name, image: climber.image },
-          sourceGeneration: decoded.generation,
-          ...(decoded.credentialProof ? { credentialProof: decoded.credentialProof } : {}),
-        };
-        return Response.json(overwrite ? overwrite(reply) : reply);
-      });
-      vi.stubGlobal('fetch', backend);
-      return backend;
-    }
     function providerAuthorize(transferToken: string) {
       const provider = authOptions.providers.find((entry) => (entry.options?.id ?? entry.id) === 'native-oauth');
       if (!provider || provider.type !== 'credentials') {
@@ -209,6 +222,15 @@ export function registerTransferPublicationTests({
         transferSignIn(issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/', generation: 3 })),
       ).rejects.toThrow('Backend web credential proof required');
       expect(backend).toHaveBeenCalledOnce();
+      expect(insertedMarkers.size).toBe(0);
+    });
+    it('returns 503 before sending a default claim when the private channel is missing', async () => {
+      const backend = enableDelegation(undefined, 'legacy');
+      vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', '');
+      const response = await transferSignIn(issueNativeOAuthTransferToken({ userId: climber.id, nextPath: '/' }));
+      expect(response.status).toBe(503);
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(backend).not.toHaveBeenCalled();
       expect(insertedMarkers.size).toBe(0);
     });
     it('answers an unavailable backend with retryable 503 and no session cookie or local fallback', async () => {

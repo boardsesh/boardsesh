@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import type { WebCredentialProof } from '@boardsesh/auth-protocol';
-import { users, verificationTokens } from '@boardsesh/db/schema';
+import { users, verificationTokens, authEmailProjection } from '@boardsesh/db/schema';
 import type { createEnvironment } from '../../backend/src/auth/authority/__tests__/environment';
 import { recordSecurityMutation } from '../../backend/src/auth/current-store/security-mutations';
 import { lockEnforcedProjection } from '../../backend/src/auth/current-store/foundation-context';
@@ -54,6 +54,45 @@ export function registerTransferProofs({
         .from(verificationTokens)
         .where(eq(verificationTokens.identifier, marker.identifier));
     }
+    it('publishes a legacy browser transfer through the pre-enforcement backend, once', async () => {
+      const userId = randomUUID();
+      await getDatabase()
+        .insert(users)
+        .values({ id: userId, email: `transfer-${userId}@example.test` });
+      const proof = {
+        version: 1 as const,
+        userId,
+        authSessionId: randomUUID(),
+        generation: 0,
+        authenticatedAt: null,
+        linkGuarded: false,
+        requiresAccountCutoff: true as const,
+      };
+      const transfer = issueNativeOAuthTransferToken({ userId, nextPath: '/', credentialProof: proof });
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+      vi.stubEnv('CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE', 'off');
+      await getDatabase()
+        .update(authEmailProjection)
+        .set({ phase: 'prepared' })
+        .where(eq(authEmailProjection.projectionId, authority.expectedProjectionId));
+      try {
+        const { response, cookie, claims } = await publish(transfer);
+        expect(response.status).toBe(200);
+        expect(cookie).toBeTruthy();
+        expect(claims).toMatchObject({ sub: userId, gen: 0, authSessionId: proof.authSessionId, legacy_no_sid: true });
+        expect(claims).not.toHaveProperty('auth_time');
+        expect(await markerRows(transfer)).toHaveLength(1);
+        const replay = await publish(transfer);
+        expect(replay.response.status).toBe(401);
+        expect(replay.cookie).toBeUndefined();
+        expect(holder.nativeTransferRequests).toBe(2);
+      } finally {
+        await getDatabase()
+          .update(authEmailProjection)
+          .set({ phase: 'enforced' })
+          .where(eq(authEmailProjection.projectionId, authority.expectedProjectionId));
+      }
+    });
     it.each([true, false])(
       'publishes the exact source proof through real HTTP with unknown age=%s',
       async (unknownAge) => {
