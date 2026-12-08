@@ -17,8 +17,14 @@
  * only where at least `COHORT_MIN_QUALIFYING_CLIMBS` climbs qualify for it. A
  * board with too little data gets fewer variants or none.
  */
-import { getLayoutById, MOONBOARD_LAYOUTS, MOONBOARD_SETS, type MoonBoardLayoutKey } from '@boardsesh/board-config';
-import { getProductSize, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
+import {
+  generatedPlaylistSizeName,
+  getLayoutById,
+  MOONBOARD_LAYOUTS,
+  MOONBOARD_SETS,
+  type MoonBoardLayoutKey,
+} from '@boardsesh/board-config';
+import { getSetsForLayoutAndSize } from '@boardsesh/board-constants/product-sizes';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
   buildGeneratedRecommendationKey,
@@ -187,29 +193,11 @@ export function cohortKey(cohort: Cohort, variant: CohortVariant): string {
   });
 }
 
-/**
- * The size's name, or null when the layout comes in one size (MoonBoard,
- * Touchstone), where it only adds a word like "Standard". When two sizes of the
- * layout share a name (Grasshopper 2020 has a "Master" with and without
- * Tweeners), every size of that layout also carries its description, so
- * "Master 8 x 12" never reads as the Tweeners board.
- */
-function cohortSizeName(cohort: Cohort): string | null {
-  const sizes = getSizesForLayoutId(cohort.boardType, cohort.layoutId);
-  if (sizes.length <= 1) return null;
-  const size = getProductSize(cohort.boardType, cohort.sizeId);
-  if (!size) return `size ${cohort.sizeId}`;
-  // Kilter and Tension names are published and pinned by the tests; Kilter
-  // Homewall repeats its size names too, but its names already say which board.
-  if (cohort.boardType === 'kilter' || cohort.boardType === 'tension') return size.name;
-  const sharedNames = new Set(sizes.map((entry) => entry.name)).size < sizes.length;
-  return sharedNames && size.description ? `${size.name} ${size.description}` : size.name;
-}
-
 /** "Crowd Favorites · Kilter Board Homewall 10x12 @ 40°". */
 export function cohortPlaylistName(variantLabel: string, cohort: Cohort): string {
   // Layout names disambiguate same-size cohorts (e.g. TB2 Mirror vs Spray).
   const base = generatedPlaylistBoardLabel(cohort.boardType, cohort.layoutId);
-  const sizeName = cohortSizeName(cohort);
+  // Discover reads the size back from this name, through the same helper.
+  const sizeName = generatedPlaylistSizeName(cohort.boardType, cohort.layoutId, cohort.sizeId);
   return `${variantLabel} · ${sizeName ? `${base} ${sizeName}` : base} @ ${cohort.angle}°`;
 }

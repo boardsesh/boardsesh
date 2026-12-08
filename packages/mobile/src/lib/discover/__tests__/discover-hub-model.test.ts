@@ -4,8 +4,12 @@ import {
   discoverMutedLine,
   generatedPlaylistDisplay,
   joinDiscoverMutedLine,
-  mixesForAngle,
+  boardMixSizeName,
+  mixesForBoard,
+  mixesNeedingSize,
   mixGroupKey,
+  mixKindKey,
+  mixSizeName,
   pickDiscoverHero,
   quickGridTileKey,
   withoutRepeatedLists,
@@ -109,8 +113,18 @@ describe('withoutRepeatedLists', () => {
   });
 });
 
-describe('mixesForAngle', () => {
+describe('mixesForBoard', () => {
   const mix = (uuid: string, name: string, layoutId = 8) => ({ uuid, name, boardType: 'kilter', layoutId });
+  const decoy = (uuid: string, name: string) => ({ uuid, name, boardType: 'decoy', layoutId: 2 });
+  const ids = (lists: readonly { uuid: string }[]) => lists.map((list) => list.uuid);
+  /** A Decoy Dungeon Trainer at 40°: 1 is 12 x 12, 2 is 8 x 12, 3 is 8 x 10. */
+  const onDecoy = (sizeId: number) => ({ angle: 40, board: { boardType: 'decoy', layoutId: 2, sizeId } });
+  const DECOY_CROWDS = [
+    decoy('crowd-12-45', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 45°'),
+    decoy('crowd-12-40', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+    decoy('crowd-8-40', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°'),
+    decoy('gems-12-40', 'Hidden Gems · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+  ];
 
   it('keeps each kind once, at the climber’s angle, in the shelf’s order', () => {
     const lists = [
@@ -119,7 +133,7 @@ describe('mixesForAngle', () => {
       mix('fresh-40', 'Fresh · Kilter Homewall @ 40°'),
       mix('gems-45', 'Hidden Gems · Kilter Homewall @ 45°'),
     ];
-    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['gems-40', 'fresh-40']);
+    expect(ids(mixesForBoard(lists, { angle: 40 }))).toEqual(['gems-40', 'fresh-40']);
   });
 
   it('keeps the most saved of a kind with none at the climber’s angle, and one per layout', () => {
@@ -128,27 +142,89 @@ describe('mixesForAngle', () => {
       mix('fresh-50', 'Fresh · Kilter Homewall @ 50°'),
       mix('fresh-original', 'Fresh · Kilter Original @ 45°', 1),
     ];
-    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
-    expect(mixesForAngle(lists, null).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
+    expect(ids(mixesForBoard(lists, { angle: 40 }))).toEqual(['fresh-45', 'fresh-original']);
+    expect(ids(mixesForBoard(lists, { angle: null }))).toEqual(['fresh-45', 'fresh-original']);
   });
 
-  it('keeps one per board size: an 8 x 12 board can’t climb all of a 12 x 12 list', () => {
+  it('at layout width, shows only the list for the climber’s board size', () => {
+    expect(ids(mixesForBoard(DECOY_CROWDS, onDecoy(2), mixKindKey))).toEqual(['crowd-8-40', 'gems-12-40']);
+    expect(ids(mixesForBoard(DECOY_CROWDS, onDecoy(1), mixKindKey))).toEqual(['crowd-12-40', 'gems-12-40']);
+  });
+
+  it('puts the climber’s size before their angle', () => {
     const lists = [
-      mix('crowd-12-45', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 45°'),
-      mix('crowd-12-40', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
-      mix('crowd-8-40', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°'),
+      decoy('crowd-12-40', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+      decoy('crowd-8-45', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 45°'),
     ];
-    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['crowd-12-40', 'crowd-8-40']);
+    expect(ids(mixesForBoard(lists, onDecoy(2), mixKindKey))).toEqual(['crowd-8-45']);
+  });
+
+  it('falls back to the best other size when none is built for the climber’s, as for the angle', () => {
+    // 8 x 10 has no Crowd Favorites: the one at their angle stays.
+    expect(ids(mixesForBoard(DECOY_CROWDS, onDecoy(3), mixKindKey))).toEqual(['crowd-12-40', 'gems-12-40']);
+  });
+
+  it('reads the size only on the climber’s own layout', () => {
+    const elsewhere = { angle: 40, board: { boardType: 'decoy', layoutId: 99, sizeId: 2 } };
+    expect(ids(mixesForBoard(DECOY_CROWDS, elsewhere, mixKindKey))).toEqual(['crowd-12-40', 'gems-12-40']);
+  });
+
+  it('widened, keeps one per board size: an 8 x 12 board can’t climb all of a 12 x 12 list', () => {
+    expect(ids(mixesForBoard(DECOY_CROWDS, onDecoy(2)))).toEqual(['crowd-12-40', 'crowd-8-40', 'gems-12-40']);
   });
 });
 
-describe('mixGroupKey', () => {
-  it('matches the same kind and board at another angle, never another size or layout', () => {
-    const at = (name: string, layoutId = 8) => mixGroupKey({ name, boardType: 'kilter', layoutId });
+describe('mixGroupKey and mixKindKey', () => {
+  const key = (group: typeof mixGroupKey, name: string, layoutId = 8) => group({ name, boardType: 'kilter', layoutId });
+
+  it('mixGroupKey: the same kind and board at another angle, never another size or layout', () => {
+    const at = (name: string, layoutId = 8) => key(mixGroupKey, name, layoutId);
     expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).toBe(at('Fresh · Kilter Homewall 10 x 12 @ 45°'));
     expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Fresh · Kilter Homewall 8 x 12 @ 40°'));
     expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Fresh · Kilter Homewall 10 x 12 @ 40°', 1));
     expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Hidden Gems · Kilter Homewall 10 x 12 @ 40°'));
+  });
+
+  it('mixKindKey: the same kind on the layout at any size, never another kind or layout', () => {
+    const at = (name: string, layoutId = 8) => key(mixKindKey, name, layoutId);
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).toBe(at('Fresh · Kilter Homewall 8 x 12 @ 45°'));
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Fresh · Kilter Homewall 10 x 12 @ 40°', 1));
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Hidden Gems · Kilter Homewall 10 x 12 @ 40°'));
+  });
+});
+
+describe('mixSizeName and boardMixSizeName', () => {
+  it('reads the size a mix names, as the nightly job writes it', () => {
+    const decoy = (name: string) => mixSizeName({ name, boardType: 'decoy', layoutId: 2 });
+    expect(decoy('Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°')).toBe('8 x 12');
+    expect(decoy('Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°')).toBe('12 x 12');
+    expect(
+      mixSizeName({ name: 'Crowd Favorites · Touchstone Winter 2020 @ 40°', boardType: 'touchstone', layoutId: 1 }),
+    ).toBeNull();
+    expect(boardMixSizeName({ boardType: 'decoy', layoutId: 2, sizeId: 2 })).toBe('8 x 12');
+    expect(boardMixSizeName({ boardType: 'touchstone', layoutId: 1, sizeId: 1 })).toBeNull();
+  });
+});
+
+describe('mixesNeedingSize', () => {
+  const decoy = (uuid: string, name: string) => ({ uuid, name, boardType: 'decoy', layoutId: 2 });
+  const label = () => 'Dungeon Trainer';
+
+  it('names the size only where two lists of one kind would read the same', () => {
+    const lists = [
+      decoy('crowd-12', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+      decoy('crowd-8', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°'),
+      decoy('gems-12', 'Hidden Gems · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+    ];
+    expect([...mixesNeedingSize(lists, label)].sort()).toEqual(['crowd-12', 'crowd-8']);
+  });
+
+  it('leaves lists alone that their board already tells apart', () => {
+    const lists = [
+      decoy('crowd-12', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+      decoy('crowd-8', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°'),
+    ];
+    expect(mixesNeedingSize(lists, (mix) => mix.uuid).size).toBe(0);
   });
 });
 
@@ -173,14 +249,34 @@ describe('pickDiscoverHero', () => {
   ];
 
   it('picks Crowd Favorites at the climber’s angle', () => {
-    expect(pickDiscoverHero(lists, 40)?.uuid).toBe('crowd-40');
+    expect(pickDiscoverHero(lists, { angle: 40 })?.uuid).toBe('crowd-40');
   });
 
   it('falls back to the most saved Crowd Favorites, then to the most saved list', () => {
-    expect(pickDiscoverHero(lists, 25)?.uuid).toBe('crowd-45');
-    expect(pickDiscoverHero(lists, null)?.uuid).toBe('crowd-45');
-    expect(pickDiscoverHero([lists[0]], 40)?.uuid).toBe('gems');
-    expect(pickDiscoverHero([], 40)).toBeNull();
+    expect(pickDiscoverHero(lists, { angle: 25 })?.uuid).toBe('crowd-45');
+    expect(pickDiscoverHero(lists, { angle: null })?.uuid).toBe('crowd-45');
+    expect(pickDiscoverHero([lists[0]], { angle: 40 })?.uuid).toBe('gems');
+    expect(pickDiscoverHero([], { angle: 40 })).toBeNull();
+  });
+
+  it('picks the Crowd Favorites for the climber’s board size first', () => {
+    const decoy = [
+      {
+        uuid: 'crowd-12',
+        name: 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°',
+        boardType: 'decoy',
+        layoutId: 2,
+      },
+      {
+        uuid: 'crowd-8',
+        name: 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 45°',
+        boardType: 'decoy',
+        layoutId: 2,
+      },
+    ];
+    const board = { boardType: 'decoy', layoutId: 2, sizeId: 2 };
+    expect(pickDiscoverHero(decoy, { angle: 40, board })?.uuid).toBe('crowd-8');
+    expect(pickDiscoverHero(decoy, { angle: 40 })?.uuid).toBe('crowd-12');
   });
 });
 
