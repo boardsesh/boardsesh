@@ -113,7 +113,13 @@ export function AvatarGroup({
             },
           ]}
         >
-          <Text variant="caption2" color={systemColors.secondaryLabel} style={styles.overflowText}>
+          {/* Fixed to the circle like an avatar's initials: no Dynamic Type growth past its edge. */}
+          <Text
+            variant="caption2"
+            color={systemColors.secondaryLabel}
+            style={styles.overflowText}
+            allowFontScaling={false}
+          >
             {`+${overflow}`}
           </Text>
         </View>

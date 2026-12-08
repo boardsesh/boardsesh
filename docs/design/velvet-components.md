@@ -83,7 +83,8 @@ bucket near `size` × the screen scale. With no photo, or once the photo fails t
 fallback:
 
 - **`initials`** (the default): up to two initials of `name` in `secondaryLabel`, semibold at 0.4 ×
-  `size`, on an opaque grey, `avatarFallbackFill` in `theme/colors.ts`. Liquid Glass takes iOS
+  `size` (fixed: the letters are part of the circle and don't follow Dynamic Type; the name is the
+  accessibility label), on an opaque grey, `avatarFallbackFill` in `theme/colors.ts`. Liquid Glass takes iOS
   `systemGray5` (`#E5E5EA` light, `#2C2C2E` dark); Material takes M3's `surfaceContainerHighest`
   (`#D9D9D9` / `#2E2E2E`, where `secondaryLabel` is 4.89:1 and 6.26:1). The same grey sits behind a
   photo while it loads and fills `AvatarGroup`'s "+N" tile. It is opaque because avatars overlap in a

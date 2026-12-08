@@ -103,7 +103,10 @@ export function Avatar({
   const fontSize = size * 0.4;
   // Override lineHeight too: the caption1 variant pins it to 16, which is smaller
   // than fontSize once size > 40 and clips the top of the letters. Match it to
-  // fontSize so the glyph's line box fits.
+  // fontSize so the glyph's line box fits. The letters are part of a fixed-size
+  // circle, so they don't follow Dynamic Type (`allowFontScaling={false}` below):
+  // at the accessibility sizes they grew past the circle's edge. The name is the
+  // avatar's accessibility label.
   const letterStyle = { fontSize, lineHeight: fontSize, fontWeight: '600' } as const;
   const shape = { width: size, height: size, borderRadius };
 
@@ -116,7 +119,7 @@ export function Avatar({
         accessibilityLabel={accessibilityLabel}
         style={[styles.fallback, monogramFillStyles[hueIndex] ?? monogramFillStyles[0], shape]}
       >
-        <Text variant="caption1" color={palette.ink} style={letterStyle}>
+        <Text variant="caption1" color={palette.ink} style={letterStyle} allowFontScaling={false}>
           {monogramLetters(name ?? '') || '?'}
         </Text>
       </View>
@@ -131,7 +134,12 @@ export function Avatar({
       accessibilityLabel={accessibilityLabel}
       style={[styles.fallback, shape, { backgroundColor: neutralFill }]}
     >
-      <Text variant="caption1" color={theme?.systemColors.secondaryLabel ?? NO_THEME_INITIALS} style={letterStyle}>
+      <Text
+        variant="caption1"
+        color={theme?.systemColors.secondaryLabel ?? NO_THEME_INITIALS}
+        style={letterStyle}
+        allowFontScaling={false}
+      >
         {initials}
       </Text>
     </View>
