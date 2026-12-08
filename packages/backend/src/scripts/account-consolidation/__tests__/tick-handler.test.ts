@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { sql } from 'drizzle-orm';
+import { tickReportingEvidenceSql } from '../tick-reporting';
 import { getWorkerDatabaseName } from '../../../__tests__/worker-db';
 import { createConsolidationTickHandler } from '../tick-handler';
 import { buildAccountConsolidationPlan } from '../planner';
@@ -17,7 +19,7 @@ let admin: postgres.Sql;
 let client: postgres.Sql;
 let created = false;
 const migration = readFileSync(
-  new URL('../../../../../db/drizzle/0328_account_consolidation.sql', import.meta.url),
+  new URL('../../../../../db/drizzle/0368_account_consolidation.sql', import.meta.url),
   'utf8',
 ).replaceAll('--> statement-breakpoint', '');
 function context(
@@ -51,6 +53,14 @@ function context(
     group: plan.groups[0],
   };
 }
+async function contextWithReportingFacts() {
+  const rows = await drizzle(client).execute<{ boardId: string | null; hasReportingEvidence: boolean }>(
+    sql`SELECT board_id::text AS "boardId", ${tickReportingEvidenceSql} AS "hasReportingEvidence"
+        FROM boardsesh_ticks AS tick ORDER BY uuid`,
+  );
+  expect(rows).toHaveLength(2);
+  return context(rows[0], rows[1]);
+}
 async function apply(plan = context()) {
   const archived: Readonly<Record<string, unknown>>[] = [];
   const handler = createConsolidationTickHandler({
@@ -67,7 +77,7 @@ describe('explicit consolidation tick transaction', () => {
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
     created = true;
     client = postgres(adminUrl.replace(/\/[^/]+$/, `/${databaseName}`), { max: 1, onnotice: () => {} });
-    await client.unsafe(`CREATE TABLE boardsesh_ticks(id bigserial PRIMARY KEY,uuid text UNIQUE NOT NULL,user_id text NOT NULL,board_type text NOT NULL,climb_uuid text NOT NULL,climb_revision integer,angle integer NOT NULL,is_mirror boolean,origin text NOT NULL,status text NOT NULL,attempt_count integer NOT NULL,quality integer,difficulty integer,is_benchmark boolean,comment text,climbed_at timestamp NOT NULL,created_at timestamp DEFAULT now(),updated_at timestamp NOT NULL,session_id text,board_id bigint,aurora_type text,aurora_id text UNIQUE,aurora_synced_at timestamp,aurora_sync_error text,kilter_type text,kilter_id text UNIQUE,kilter_synced_at timestamp,kilter_sync_error text,kilter_detached_at timestamp);
+    await client.unsafe(`CREATE TABLE boardsesh_ticks(id bigserial PRIMARY KEY,uuid text UNIQUE NOT NULL,user_id text NOT NULL,board_type text NOT NULL,climb_uuid text NOT NULL,climb_revision integer,angle integer NOT NULL,is_mirror boolean,origin text NOT NULL,status text NOT NULL,attempt_count integer NOT NULL,quality integer,difficulty integer,is_benchmark boolean,comment text,climbed_at timestamp NOT NULL,created_at timestamp DEFAULT now(),updated_at timestamp NOT NULL,session_id text,board_id bigint,reporting_board_id bigint,reporting_gym_id bigint,reporting_attribution text,reporting_time_precision text,reporting_climbed_at timestamp,reporting_date date,reporting_date_time_zone text,aurora_type text,aurora_id text UNIQUE,aurora_synced_at timestamp,aurora_sync_error text,kilter_type text,kilter_id text UNIQUE,kilter_synced_at timestamp,kilter_sync_error text,kilter_detached_at timestamp);
    CREATE TABLE board_sessions(id text PRIMARY KEY,anchor_tick_id bigint,origin text NOT NULL DEFAULT 'inferred');
    ALTER TABLE boardsesh_ticks ADD FOREIGN KEY(session_id) REFERENCES board_sessions(id) ON DELETE SET NULL;
    CREATE TABLE board_beta_links(tick_uuid text);
@@ -174,6 +184,43 @@ describe('explicit consolidation tick transaction', () => {
     expect(await client`SELECT entity_id,owner_id,audience,public_consent_revision FROM content_privacy`).toEqual([
       { entity_id: 'tick-one', owner_id: 'canonical', audience: 'only_me', public_consent_revision: null },
     ]);
+  });
+  it('keeps both ticks when retirement would discard gym reporting evidence', async () => {
+    await client`UPDATE boardsesh_ticks SET reporting_date = '2026-01-01' WHERE uuid = 'tick-two'`;
+    expect((await contextWithReportingFacts()).group).toMatchObject({
+      blockers: ['TICK_REPORTING_CONFLICT'],
+      tickMerges: [],
+    });
+    await expect(apply()).rejects.toMatchObject({ code: 'UNSAFE_PLAN' });
+    expect(await client`SELECT uuid FROM boardsesh_ticks ORDER BY uuid`).toEqual([
+      { uuid: 'tick-one' },
+      { uuid: 'tick-two' },
+    ]);
+  });
+  it('refuses to activate reporting by transferring a source board onto the retained tick', async () => {
+    await client`UPDATE boardsesh_ticks SET board_id = 42 WHERE uuid = 'tick-two'`;
+    const priorPlan = await contextWithReportingFacts();
+    expect(priorPlan.group.tickMerges[0].resultingLinkage.boardId).toBe('42');
+    await client`UPDATE boardsesh_ticks SET reporting_board_id = 42, reporting_gym_id = 7 WHERE uuid = 'tick-one'`;
+    expect((await contextWithReportingFacts()).group).toMatchObject({
+      blockers: ['TICK_REPORTING_CONFLICT'],
+      tickMerges: [],
+    });
+    await expect(apply(priorPlan)).rejects.toMatchObject({ code: 'UNSAFE_PLAN' });
+    expect(await client`SELECT uuid, board_id::text FROM boardsesh_ticks ORDER BY uuid`).toEqual([
+      { uuid: 'tick-one', board_id: null },
+      { uuid: 'tick-two', board_id: '42' },
+    ]);
+  });
+  it('preserves existing reporting eligibility when the retained board stays the same', async () => {
+    await client`UPDATE boardsesh_ticks SET board_id = 42, reporting_board_id = 42, reporting_gym_id = 7 WHERE uuid = 'tick-one'`;
+    const plan = await contextWithReportingFacts();
+    expect(plan.group.blockers).toEqual([]);
+    expect(plan.group.tickMerges).toHaveLength(1);
+    await apply(plan);
+    expect(
+      await client`SELECT uuid, reporting_board_id = board_id AS eligible, reporting_gym_id::text FROM boardsesh_ticks`,
+    ).toEqual([{ uuid: 'tick-one', eligible: true, reporting_gym_id: '7' }]);
   });
   it('rolls back the entire tick change when a new social reference is present', async () => {
     await client`INSERT INTO comments VALUES('tick','tick-two')`;

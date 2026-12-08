@@ -33,6 +33,7 @@ export async function runAccountEmailMergePreview(
       {
         applicationName: 'boardsesh_account_email_merge_preview',
         targetSessionAttrs: 'read-only',
+        allowStandbyPin: true,
         statementTimeoutMs: ACCOUNT_EMAIL_EVIDENCE_LIMITS.statementTimeoutMs,
         lockTimeoutMs: 5000,
         idleInTransactionTimeoutMs: 120000,

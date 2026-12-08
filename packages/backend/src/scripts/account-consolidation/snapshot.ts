@@ -6,6 +6,7 @@ import { buildAccountEmailEvidence } from '../../auth/email-audit/evidence';
 import { collectAccountEmailEvidenceWith } from '../../auth/email-audit/evidence-snapshot';
 import { sqlNormalizedAccountEmail } from '../../auth/account-email-sql';
 import { ConsolidationError, type ConsolidationTick } from './planner';
+import { tickReportingEvidenceSql } from './tick-reporting';
 
 const text = z.string().max(4096);
 const nullableText = text.nullable();
@@ -31,6 +32,7 @@ const tickSchema = z
     sessionId: nullableText,
     sessionOrigin: z.enum(['explicit', 'inferred']).nullable(),
     boardId: nullableText,
+    hasReportingEvidence: z.boolean(),
     auroraId: nullableText,
     auroraType: nullableText,
     kilterId: nullableText,
@@ -56,7 +58,7 @@ export async function collectAccountConsolidationSnapshot(client: postgres.Sql, 
        'climbUuid',tick.climb_uuid,'angle',tick.angle,'climbedAt',tick.climbed_at::text,'isMirror',tick.is_mirror,
        'status',tick.status,'attemptCount',tick.attempt_count,'quality',tick.quality,'difficulty',tick.difficulty,
        'isBenchmark',tick.is_benchmark,'comment',tick.comment,'climbRevision',tick.climb_revision,'origin',tick.origin,
-       'sessionId',tick.session_id,'sessionOrigin',session.origin,'boardId',tick.board_id::text,'auroraId',tick.aurora_id,'auroraType',tick.aurora_type,
+       'sessionId',tick.session_id,'sessionOrigin',session.origin,'boardId',tick.board_id::text,'hasReportingEvidence',${tickReportingEvidenceSql},'auroraId',tick.aurora_id,'auroraType',tick.aurora_type,
        'kilterId',tick.kilter_id,'kilterType',tick.kilter_type,'kilterDetachedAt',tick.kilter_detached_at::text,
        'updatedAt',tick.updated_at::text) END AS payload
        FROM public.boardsesh_ticks AS tick LEFT JOIN public.board_sessions AS session ON session.id=tick.session_id WHERE tick.user_id IN (

@@ -87,6 +87,7 @@ export function tickFixture(overrides: Partial<ConsolidationTick> = {}): Consoli
     sessionId: 'session-one',
     sessionOrigin: 'inferred',
     boardId: null,
+    hasReportingEvidence: false,
     auroraId: 'json-import-one',
     auroraType: 'ascents',
     kilterId: null,

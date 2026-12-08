@@ -92,6 +92,7 @@ function tick(id: string, userId: string, extra: Partial<ConsolidationTick> = {}
     sessionId: null,
     sessionOrigin: null,
     boardId: null,
+    hasReportingEvidence: false,
     auroraId: null,
     auroraType: null,
     kilterId: null,

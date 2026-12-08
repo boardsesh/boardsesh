@@ -3,6 +3,7 @@ import { boardseshTicks, boardSessions, contentPrivacy } from '@boardsesh/db/sch
 import { accountConsolidationImportAliases, accountConsolidationTickAliases } from '@boardsesh/db/schema/auth';
 import type { ConsolidationContext, ConsolidationDomainHandler, ConsolidationTransaction } from './executor';
 import { ConsolidationError } from './planner';
+import { hasTickReportingEvidence } from './tick-reporting';
 
 type TickRow = typeof boardseshTicks.$inferSelect;
 function migratedSyncTimestamp(row: TickRow | undefined, syncedAt: string | null | undefined, mutationTime: string) {
@@ -80,6 +81,14 @@ export function createConsolidationTickHandler(archive: ConsolidationArchive): C
           (merge.resultingLinkage.boardId !== null && !Number.isSafeInteger(Number(merge.resultingLinkage.boardId)))
         )
           throw new ConsolidationError('UNSAFE_PLAN');
+        const resultingBoardId =
+          merge.resultingLinkage.boardId === null ? null : Number(merge.resultingLinkage.boardId);
+        // Preserve reporting on its original tick and physical board.
+        if (
+          hasTickReportingEvidence(retired) ||
+          (retained.boardId !== resultingBoardId && hasTickReportingEvidence(retained))
+        )
+          throw new ConsolidationError('UNSAFE_PLAN');
         // The sessions domain may already have remapped inferred IDs. Preserve
         // the sole current assignment, including one carried only by the source.
         const currentSessionIds = [
@@ -154,7 +163,7 @@ export function createConsolidationTickHandler(archive: ConsolidationArchive): C
           .update(boardseshTicks)
           .set({
             userId: context.survivorUserId,
-            boardId: merge.resultingLinkage.boardId === null ? null : Number(merge.resultingLinkage.boardId),
+            boardId: resultingBoardId,
             auroraId: merge.resultingLinkage.auroraId,
             auroraType: merge.resultingLinkage.auroraType as TickRow['auroraType'],
             kilterId: merge.resultingLinkage.kilterId,

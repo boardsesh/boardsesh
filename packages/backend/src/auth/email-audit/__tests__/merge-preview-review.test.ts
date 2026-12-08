@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildAccountEmailEvidence, type CollectedEvidence, type EvidenceMemberFacts } from '../evidence';
+import { explicitReadOnlyConnectionOptions } from '../connection';
 import { buildAccountEmailMergePreview } from '../merge-preview';
 import type { MergeConflictFacts } from '../merge-snapshot';
 import { runAccountEmailMergePreviewCli } from '../../../scripts/account-email-merge-preview';
@@ -61,6 +62,36 @@ function fixture(secondHasData = false): CollectedEvidence {
 const NO_CONFLICTS: MergeConflictFacts = { uniqueIndexes: [], tickCandidates: [], boardMappings: [], limitations: [] };
 
 describe('independent merge-preview safety review', () => {
+  it('keeps the standby pin from the homelab URL without relaxing URL validation', () => {
+    const profile = {
+      applicationName: 'preview-test',
+      targetSessionAttrs: 'read-only',
+      allowStandbyPin: true,
+      statementTimeoutMs: 60_000,
+      lockTimeoutMs: 5000,
+      idleInTransactionTimeoutMs: 120_000,
+      maxLifetimeSeconds: 3600,
+    } as const;
+    const url = 'postgresql://reader@127.0.0.1:55432/boardsesh?target_session_attrs=standby&sslmode=disable';
+    expect(explicitReadOnlyConnectionOptions(url, undefined, profile)).toMatchObject({
+      ssl: false,
+      target_session_attrs: 'standby',
+      connection: { default_transaction_read_only: true },
+    });
+    for (const invalid of [
+      url.replace('standby', 'primary'),
+      url.replace('standby', 'prefer-standby'),
+      url + '&target_session_attrs=standby',
+      url + '&sslmode=disable',
+      url + '&options=invalid',
+      url.replace('127.0.0.1', 'remote.example'),
+    ])
+      expect(() => explicitReadOnlyConnectionOptions(invalid, undefined, profile)).toThrow();
+    expect(() =>
+      explicitReadOnlyConnectionOptions(url, undefined, { ...profile, allowStandbyPin: undefined }),
+    ).toThrow();
+  });
+
   it('does not carry a retirement keeper into an approved merge, even with every historical proof flag', () => {
     const evidence = fixture();
     // This is a regression trap: the earlier retirement worksheet proposes A.

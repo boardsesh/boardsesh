@@ -40,6 +40,7 @@ export interface ConsolidationTick {
   readonly sessionId: string | null;
   readonly sessionOrigin: 'explicit' | 'inferred' | null;
   readonly boardId: string | null;
+  readonly hasReportingEvidence: boolean;
   readonly auroraId: string | null;
   readonly auroraType: string | null;
   readonly kilterId: string | null;
@@ -245,6 +246,7 @@ export function buildAccountConsolidationPlan(
       !tick.uuid ||
       tickUuids.has(tick.uuid) ||
       tickIds.has(tick.id) ||
+      typeof tick.hasReportingEvidence !== 'boolean' ||
       !Number.isSafeInteger(tick.angle) ||
       !Number.isSafeInteger(tick.attemptCount) ||
       tick.attemptCount < 1 ||
@@ -327,6 +329,11 @@ export function buildAccountConsolidationPlan(
           );
         });
         const [retained, retired] = ordered;
+        const resultingBoardId = retained.boardId ?? retired.boardId;
+        if (retired.hasReportingEvidence || (retained.hasReportingEvidence && retained.boardId !== resultingBoardId)) {
+          blockers.push('TICK_REPORTING_CONFLICT');
+          continue;
+        }
         tickMerges.push({
           retainedUuid: retained.uuid,
           retiredUuid: retired.uuid,
@@ -337,7 +344,7 @@ export function buildAccountConsolidationPlan(
           auroraIds: uniqueText(ordered.map((tick) => tick.auroraId)),
           kilterIds: uniqueText(ordered.map((tick) => tick.kilterId)),
           resultingLinkage: {
-            boardId: uniqueText(ordered.map((tick) => tick.boardId))[0] ?? null,
+            boardId: resultingBoardId,
             auroraId: realAurora[0] ?? retained.auroraId ?? retired.auroraId,
             auroraType: uniqueText(ordered.map((tick) => tick.auroraType))[0] ?? null,
             kilterId: uniqueText(ordered.map((tick) => tick.kilterId))[0] ?? null,

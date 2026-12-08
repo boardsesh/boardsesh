@@ -5,6 +5,8 @@ export interface ExplicitConnectionProfile {
   readonly applicationName: string;
   /** `read-only` accepts a hot standby as well as a primary. */
   readonly targetSessionAttrs: 'primary' | 'read-only';
+  /** Honor an explicit, stricter standby requirement on a read-only report URL. */
+  readonly allowStandbyPin?: true;
   readonly statementTimeoutMs: number;
   readonly lockTimeoutMs: number;
   readonly idleInTransactionTimeoutMs: number;
@@ -42,6 +44,13 @@ export function explicitReadOnlyConnectionOptions(
       address.pathname.length < 2
     )
       throw new ExplicitConnectionConfigurationError();
+    const targetPins = address.searchParams.getAll('target_session_attrs');
+    const pinnedToStandby =
+      profile.allowStandbyPin &&
+      profile.targetSessionAttrs === 'read-only' &&
+      targetPins.length === 1 &&
+      targetPins[0] === 'standby';
+    if (pinnedToStandby) address.searchParams.delete('target_session_attrs');
     const entries = [...address.searchParams.entries()];
     const isLoopback = address.hostname === 'localhost' || address.hostname === '127.0.0.1';
     if (
@@ -72,7 +81,7 @@ export function explicitReadOnlyConnectionOptions(
       prepare: false,
       debug: false,
       fetch_types: false,
-      target_session_attrs: profile.targetSessionAttrs,
+      target_session_attrs: pinnedToStandby ? 'standby' : profile.targetSessionAttrs,
       connect_timeout: 10,
       idle_timeout: 5,
       max_lifetime: profile.maxLifetimeSeconds,
