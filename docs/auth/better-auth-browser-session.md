@@ -2114,6 +2114,7 @@ section 4).
 | `acceptance-8-one-switch.spec.ts` | 8: two refused preconditions per service, by restart | Chromium |
 | `cookie-order.spec.ts` | 1 (the cookie-order fixture, B7c): races of login replies, held reads, a host-only copy, a late bridging reply, held Apple sign-ins; results per engine in [the cookie-order doc](./better-auth-browser-cookie-order.md) | Chromium, WebKit |
 | `provider-sign-in.spec.ts` | B5b in a browser: Google and Apple sign-in through www's buttons from a signed-in browser; Apple's cross-site `form_post` held with no session cookie, the same-site GET publishing the login | Chromium, WebKit |
+| `partner-consent.spec.ts` | The partner consent page asks a signed-out browser to sign in and shows the signed-in account beside the fixture app name after a real www login. Public app metadata comes from a fixture. | Chromium, WebKit |
 | `app-cold-start-offline.spec.ts` | #6979 criterion 4 on the app: one failed first session read is read again and the app opens signed in; with www unreachable the retry screen shows (never the splash for good) and its retry signs the same account back in | Chromium, WebKit |
 | `scripts/check-native-unchanged.ts` (workflow `web-lane-native-unchanged.yml`) | 7: no file that ships to phones changes in the web lane | not a browser test |
 
@@ -2151,9 +2152,9 @@ cutover lists after run 44397800602 passed five attempts in a row on one head
 (`45ee32ceae`; attempt 1 had 47 passed and 1 flaky, the one sanctioned WebKit
 rerun after a lost context; the others 48 passed and no harness retry). The
 nightly first runs the legacy baseline. Google and Apple sign-in in a browser
-and the cookie-order rerun are covered since #7880 (the table above). Not
-covered here: the partner consent page under the mode (it needs the partner
-OAuth journey's own stack, which runs in `legacy`; a follow-up). A lost WebKit
+and the cookie-order rerun are covered since #7880 (the table above). The
+partner journey exercises grant issuance and exchange on its own stack.
+A full partner grant with first-party Better Auth still needs qualification. A lost WebKit
 context counts once against the retry budget however many of its pages see it
 (`firstLossOfContext`).
 
