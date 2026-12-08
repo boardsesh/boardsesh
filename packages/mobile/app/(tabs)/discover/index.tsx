@@ -58,8 +58,12 @@ import {
   buildQuickGridTiles,
   discoverMutedLine,
   generatedPlaylistDisplay,
-  mixesForAngle,
+  mixesForBoard,
+  mixesNeedingSize,
   mixGroupKey,
+  mixKindKey,
+  mixSizeName,
+  type MixPreference,
   PERSONAL_SMART_PLAYLIST_TYPES,
   pickDiscoverHero,
   QUICK_GRID_LIMIT,
@@ -126,6 +130,8 @@ const FOLLOWING_FILTERS: CommunityPlaylistFilters = {
   creator: 'following',
 };
 
+/** No widened shelf, nothing to size: one shared empty set keeps the memo stable. */
+const NO_SIZED_MIXES: ReadonlySet<string> = new Set();
 const SMART_BY_TYPE = new Map(SMART_PLAYLISTS.map((preset) => [preset.type, preset]));
 
 /** A card on "More from Boardsesh": one of Boardsesh's nightly lists, or a smart list it picks for the climber. */
@@ -399,20 +405,38 @@ export default function DiscoverLibrary() {
     enabled: madeWanted && communityReady,
   });
   const madeItems = madeByBoardsesh.playlists;
+  // What makes one Boardsesh list fit the climber: their board's size, then its angle.
+  const activeBoardType = activeBoard?.boardType;
+  const activeLayoutId = activeBoard?.layoutId;
+  const activeBoardSizeId = activeBoard?.sizeId;
+  const activeAngle = activeBoard?.angle;
+  const mixPreference = useMemo<MixPreference>(
+    () => ({
+      angle: activeAngle,
+      board:
+        activeBoardType != null && activeLayoutId != null && activeBoardSizeId != null
+          ? { boardType: activeBoardType, layoutId: activeLayoutId, sizeId: activeBoardSizeId }
+          : null,
+    }),
+    [activeBoardType, activeLayoutId, activeBoardSizeId, activeAngle],
+  );
   const hero = useMemo(
     // From the first page only: a later page loading as the shelf scrolls must
     // never swap the pick under the climber.
-    () => (showPick ? pickDiscoverHero(madeItems.slice(0, SHELF_PAGE_SIZE), activeBoard?.angle) : null),
-    [showPick, madeItems, activeBoard?.angle],
+    () => (showPick ? pickDiscoverHero(madeItems.slice(0, SHELF_PAGE_SIZE), mixPreference) : null),
+    [showPick, madeItems, mixPreference],
   );
   const moreCards = useMemo<MoreCard[]>(() => {
     if (!showMore) return [];
-    // One list per kind, at the climber's angle: Boardsesh builds each kind at
-    // several angles, and "Fresh, Hidden Gems, Fresh" read as a repeat. The pick's
-    // kind stays off too, so a later page can't add a second Crowd Favorites.
-    const heroGroup = hero ? mixGroupKey(hero) : null;
-    const cohortCards: MoreCard[] = mixesForAngle(madeItems, activeBoard?.angle)
-      .filter((playlist) => mixGroupKey(playlist) !== heroGroup)
+    // Boardsesh builds each kind at several sizes and angles, and "Fresh, Hidden
+    // Gems, Fresh" read as a repeat. At layout width: one list per kind, for the
+    // climber's size and angle. Widened: one per kind and board size, each saying
+    // its size when two would read the same. The pick's group stays off too, so a
+    // later page can't add a second Crowd Favorites.
+    const groupOf = widened ? mixGroupKey : mixKindKey;
+    const heroGroup = hero ? groupOf(hero) : null;
+    const cohortCards: MoreCard[] = mixesForBoard(madeItems, mixPreference, groupOf)
+      .filter((playlist) => groupOf(playlist) !== heroGroup)
       .map((playlist) => ({ kind: 'playlist', playlist }));
     // A smart list Boardsesh picks for this climber, once it has climbs for them.
     const smartCards: MoreCard[] =
@@ -423,7 +447,7 @@ export default function DiscoverLibrary() {
           })
         : [];
     return [...cohortCards, ...smartCards];
-  }, [showMore, madeItems, activeBoard?.angle, hero, isAuthenticated, userId, smartCountsByType]);
+  }, [showMore, widened, madeItems, mixPreference, hero, isAuthenticated, userId, smartCountsByType]);
 
   // New benchmarks: Boardsesh's lists of the newest benchmarks, one per layout
   // and angle, on this width. The climber's own board's list leads and is the
@@ -441,9 +465,6 @@ export default function DiscoverLibrary() {
     document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: newBenchmarksWanted && communityReady,
   });
-  const activeBoardType = activeBoard?.boardType;
-  const activeLayoutId = activeBoard?.layoutId;
-  const activeAngle = activeBoard?.angle;
   const newBenchmarksShelf = useMemo(
     () =>
       orderNewBenchmarkLists(
@@ -656,18 +677,32 @@ export default function DiscoverLibrary() {
 
   // Boardsesh's lists: the shelf title names the maker, so the card says the
   // list's kind ("Hidden Gems") and the angle it was built at.
+  // Widened, two lists of one kind for one layout at two sizes would read the
+  // same, so those say their size after the board.
+  const sizedMixes = useMemo(
+    () =>
+      widened
+        ? mixesNeedingSize(
+            moreCards.flatMap((card) => (card.kind === 'playlist' ? [card.playlist] : [])),
+            (playlist) => widenedBoardLabel(playlist, activeBoard),
+          )
+        : NO_SIZED_MIXES,
+    [widened, moreCards, activeBoard],
+  );
   const boardseshMuted = useCallback(
     (playlist: DiscoverablePlaylist) => {
       const { title, angle } = generatedPlaylistDisplay(playlist.name);
+      const boardLabel = widened ? widenedBoardLabel(playlist, activeBoard) : null;
+      const sizeName = sizedMixes.has(playlist.uuid) ? mixSizeName(playlist) : null;
       const muted = discoverMutedLine({
         grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
         byline: angleLabel(angle),
-        boardLabel: widened ? widenedBoardLabel(playlist, activeBoard) : null,
+        boardLabel: boardLabel && sizeName ? `${boardLabel} ${sizeName}` : (sizeName ?? boardLabel),
         widened,
       });
       return { title, muted };
     },
-    [activeBoard, formatPlaylistGradeBand, widened],
+    [activeBoard, formatPlaylistGradeBand, sizedMixes, widened],
   );
   const pickedForYou = t('library.moreFromBoardsesh.forYou');
   const moreCardText = useCallback(

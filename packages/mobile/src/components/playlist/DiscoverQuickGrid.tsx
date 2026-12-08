@@ -1,17 +1,26 @@
-import { memo, useCallback, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { createContext, memo, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
+import { textStyles as fallbackTextStyles } from '../../theme/typography';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
 import { PlaylistCoverArt } from './PlaylistCoverArt';
+import {
+  QUICK_TILE_HEIGHT,
+  quickGridColumns,
+  quickTileTitleMaxScale,
+  quickTileTitleWidth,
+} from './discover-quick-grid-layout';
 
-/** The tile's height and its cover's side (#8387: 179x56 on a 402pt phone, cover 56). */
-export const QUICK_TILE_HEIGHT = 56;
+export { QUICK_TILE_HEIGHT };
+
+/** How wide a tile's title can draw, from the grid it sits in; 0 outside one. */
+const QuickTileTitleWidth = createContext(0);
 
 export type PlaylistQuickTileProps = PlaylistCoverRenderProps & {
   title: string;
@@ -26,7 +35,8 @@ export type PlaylistQuickTileProps = PlaylistCoverRenderProps & {
  * One quick tile: the cover flush left (a 15pt colour spine and the list's first
  * climb, or the colour cover) and the title, up to two lines. No
  * count: these are the climber's own lists, and a column of "1 climb" lines was
- * noise (round 3).
+ * noise (round 3). The title stops growing where its longest word would fill
+ * the line, so no word breaks mid-word at the accessibility sizes.
  */
 export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   title,
@@ -36,7 +46,13 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   onPress,
   ...coverRender
 }: PlaylistQuickTileProps) {
-  const { systemColors } = useTheme();
+  const { systemColors, textStyles } = useTheme();
+  const titleWidth = useContext(QuickTileTitleWidth);
+  const baseFontSize = textStyles.footnote.fontSize ?? fallbackTextStyles.footnote.fontSize ?? 0;
+  const titleMaxScale = useMemo(
+    () => quickTileTitleMaxScale(title, titleWidth, baseFontSize),
+    [title, titleWidth, baseFontSize],
+  );
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();
@@ -58,7 +74,7 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
         {...coverRender}
       />
       <View style={styles.text}>
-        <Text variant="footnote" emphasized numberOfLines={2}>
+        <Text variant="footnote" emphasized numberOfLines={2} maxFontSizeMultiplier={titleMaxScale}>
           {title}
         </Text>
       </View>
@@ -69,7 +85,7 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
 export type DiscoverQuickGridTile = { key: string; element: ReactNode };
 
 export type DiscoverQuickGridProps = {
-  /** The tiles, already built: at most six, two to a row. */
+  /** The tiles, already built: at most six, two to a row (one from AX1 up). */
   tiles: readonly DiscoverQuickGridTile[];
   /** The link under the grid ("All your playlists ›"), a `TextAction`. */
   footer?: ReactNode;
@@ -77,25 +93,38 @@ export type DiscoverQuickGridProps = {
 
 /**
  * Discover's first block (#8387): what is yours, as a 2×3 grid of quick tiles,
- * with no header: like a music app's home, the grid speaks for itself.
+ * with no header: like a music app's home, the grid speaks for itself. From AX1
+ * up it is one column, so a title keeps whole words on a line.
  */
 export function DiscoverQuickGrid({ tiles, footer }: DiscoverQuickGridProps) {
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  // The window until the grid has laid out: the same on a phone, and a pane on
+  // iPad is only narrower for the one frame before this measures it.
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    const width = Math.round(event.nativeEvent.layout.width);
+    setMeasuredWidth((current) => (current === width ? current : width));
+  }, []);
+  const columns = quickGridColumns(fontScale);
+  const titleWidth = quickTileTitleWidth(measuredWidth ?? windowWidth, columns);
   const rows: DiscoverQuickGridTile[][] = [];
-  for (let start = 0; start < tiles.length; start += 2) rows.push(tiles.slice(start, start + 2));
+  for (let start = 0; start < tiles.length; start += columns) rows.push(tiles.slice(start, start + columns));
   return (
-    <View style={styles.section} testID="discover-quick-grid">
-      <View style={styles.grid}>
-        {rows.map((row) => (
-          <View key={row[0].key} style={styles.row}>
-            {row.map((tile) => (
-              <View key={tile.key} style={styles.cell}>
-                {tile.element}
-              </View>
-            ))}
-            {row.length === 1 ? <View style={styles.cell} /> : null}
-          </View>
-        ))}
-      </View>
+    <View style={styles.section} testID="discover-quick-grid" onLayout={handleLayout}>
+      <QuickTileTitleWidth.Provider value={titleWidth}>
+        <View style={styles.grid}>
+          {rows.map((row) => (
+            <View key={row[0].key} style={styles.row} testID="discover-quick-grid-row">
+              {row.map((tile) => (
+                <View key={tile.key} style={styles.cell}>
+                  {tile.element}
+                </View>
+              ))}
+              {row.length < columns ? <View style={styles.cell} /> : null}
+            </View>
+          ))}
+        </View>
+      </QuickTileTitleWidth.Provider>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
