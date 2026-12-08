@@ -9,6 +9,7 @@ import { authEmailProjection, users, verificationTokens, authSubjectCutoffs } fr
 import {
   nativeTransferCommandSchema,
   NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
   type NativeTransferCommand,
 } from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { getWorkerDatabaseUrl, setupWorkerDatabase } from '../../../__tests__/worker-db';
@@ -244,6 +245,50 @@ describe('restricted browser native-transfer command', () => {
       await expect(writer.delete(verificationTokens)).rejects.toMatchObject({ cause: { code: '42501' } });
     },
   );
+  it.each(['absent', 'prepared'] as const)('claims before enforcement with a %s manifest', async (phase) => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
+    vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
+    if (phase === 'absent') await db.delete(authEmailProjection);
+    else await db.update(authEmailProjection).set({ phase });
+    const options = { path: PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH };
+    const token = transfer({ authSessionId: 'original-sid', legacy_no_sid: true });
+    const response = await post(command(token), options);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      outcome: 'claimed',
+      user: { id: userId },
+      sourceGeneration: 3,
+      credentialProof: { authSessionId: 'original-sid', authenticatedAt: null, requiresAccountCutoff: true },
+    });
+    expect(dependencies.database).toHaveBeenCalledWith('private-registration-v1');
+    expect(await rows(token)).toEqual([oldMarker(token)]);
+    expect(await oldClaim(token)).toEqual([]);
+    const prior = transfer({ authSessionId: 'previously-spent' });
+    expect(await oldClaim(prior)).toHaveLength(1);
+    expect((await post(command(prior), options)).status).toBe(401);
+  });
+  it.each(['current-store', 'better-auth'] as const)(
+    'refuses the pre-enforcement path under enforced %s',
+    async (writerAuthority) => {
+      await db.update(authEmailProjection).set({ writerAuthority });
+      const token = transfer();
+      const response = await post(command(token), { path: PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH });
+      expect(response.status).toBe(503);
+      expect(await rows(token)).toEqual([]);
+      expect((await post(command(token))).status).toBe(200);
+    },
+  );
+  it.each([
+    ['AUTH_BROWSER_SESSION_MODE', 'better-auth', 404],
+    ['AUTH_CUTOFF_ENFORCEMENT', 'observe', 503],
+    ['DEBUG_SQL', 'true', 503],
+  ] as const)('refuses pre-enforcement claim before storage with %s=%s', async (name, setting, status) => {
+    vi.stubEnv(name, setting);
+    const response = await post(command(), { path: PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH });
+    expect(response.status).toBe(status);
+    expect(dependencies.database).not.toHaveBeenCalled();
+  });
   it('preserves generation-only transfers without creating a fresh proof', async () => {
     const response = await post(command());
     expect(response.status).toBe(200);

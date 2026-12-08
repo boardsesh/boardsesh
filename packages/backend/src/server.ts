@@ -100,7 +100,10 @@ import { handleCurrentStoreWebAuth } from './handlers/current-store-web-auth';
 import { handleCurrentStorePasswordLogin } from './handlers/current-store-password-login';
 import { handleCurrentStoreRegistration } from './handlers/current-store-registration';
 import { handleCurrentStoreNativeTransfer } from './handlers/current-store-native-transfer';
-import { NATIVE_TRANSFER_COMMAND_PATH } from '@boardsesh/auth-protocol/native-oauth-transfer';
+import {
+  NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
+} from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { handleGuessLimitCommand } from './handlers/guess-limit-commands';
 import { GUESS_LIMIT_PREFIX } from '@boardsesh/auth-protocol';
 import { handleCurrentStoreWebOAuth } from './handlers/current-store-web-oauth';
@@ -868,7 +871,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         await handleCurrentStoreWebOAuth(req, res);
         return;
       }
-      if (pathname === NATIVE_TRANSFER_COMMAND_PATH) {
+      if (pathname === NATIVE_TRANSFER_COMMAND_PATH || pathname === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH) {
         await handleCurrentStoreNativeTransfer(req, res);
         return;
       }

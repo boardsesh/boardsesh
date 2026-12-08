@@ -8,7 +8,13 @@ import {
   type NativeTransferReply,
 } from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { captureIdentityAuthority, revalidateIdentityAuthority } from '../authority/router';
-import { captureExpectedAuthority, lockSubjectRow, type ExpectedCurrentStoreAuthority } from './foundation-context';
+import {
+  captureExpectedAuthority,
+  lockSubjectRow,
+  type ExpectedCurrentStoreAuthority,
+  type CurrentStoreTransaction,
+} from './foundation-context';
+import { capturePreEnforcementContext, revalidatePreEnforcementContext } from './pre-enforcement-context';
 import { assertFresh, boundSignInLockWaits, transactionSettings } from './command-context';
 
 const codec = createNativeOAuthTransferCodec({
@@ -27,6 +33,17 @@ export function readBrowserNativeTransfer(token: string, secret: string) {
 }
 class TransferExpired extends Error {}
 
+type TransferAuthority = ExpectedCurrentStoreAuthority | 'pre-enforcement';
+
+async function captureTransferAuthority(transaction: CurrentStoreTransaction, authority: TransferAuthority) {
+  if (authority === 'pre-enforcement') {
+    const receipt = await capturePreEnforcementContext(transaction);
+    return () => revalidatePreEnforcementContext(transaction, receipt);
+  }
+  const receipt = await captureIdentityAuthority(transaction, authority);
+  return () => revalidateIdentityAuthority(transaction, receipt);
+}
+
 /**
  * Claims the browser's existing single-use transfer, not a native exchange or a
  * fresh authentication. Old web callers and this command insert the same marker.
@@ -34,11 +51,11 @@ class TransferExpired extends Error {}
  */
 export async function claimBrowserNativeTransfer(
   database: DbInstance,
-  authorityInput: ExpectedCurrentStoreAuthority,
+  authorityInput: TransferAuthority,
   command: NativeTransferCommand,
   secret: string,
 ): Promise<NativeTransferReply> {
-  const authority = captureExpectedAuthority(authorityInput);
+  const authority = authorityInput === 'pre-enforcement' ? authorityInput : captureExpectedAuthority(authorityInput);
   const {
     requestId,
     issuedAt,
@@ -54,7 +71,7 @@ export async function claimBrowserNativeTransfer(
   try {
     return await database.transaction(async (transaction): Promise<NativeTransferReply> => {
       await transactionSettings(transaction);
-      const receipt = await captureIdentityAuthority(transaction, authority);
+      const revalidate = await captureTransferAuthority(transaction, authority);
       await boundSignInLockWaits(transaction);
       const decoded = codec.readNativeOAuthTransfer(transferToken, secret, Date.now());
       if (!decoded) throw new TransferExpired();
@@ -71,7 +88,7 @@ export async function claimBrowserNativeTransfer(
         .onConflictDoNothing()
         .returning({ token: verificationTokens.token });
       if (claimed.length !== 1) return { ...metadata, outcome: 'denied' };
-      await revalidateIdentityAuthority(transaction, receipt);
+      await revalidate();
       if (!codec.readNativeOAuthTransfer(transferToken, secret, Date.now())) throw new TransferExpired();
       assertFresh(issuedAt);
       return {
