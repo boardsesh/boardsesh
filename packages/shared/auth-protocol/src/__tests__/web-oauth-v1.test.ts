@@ -8,6 +8,8 @@ import {
   WEB_OAUTH_PATH_PREFIX,
   WEB_OAUTH_COMMAND_PATHS,
   WEB_OAUTH_FIELD_LIMITS,
+  preEnforcementWebOAuthCommandSchema,
+  preEnforcementWebOAuthReplySchema,
   webOAuthCommandSchema,
   webOAuthIntentCommandSchema,
   webOAuthResolveCommandSchema,
@@ -82,6 +84,29 @@ describe('independent web OAuth identity v1 contract', () => {
         payload: {},
       }).success,
     ).toBe(false);
+  });
+
+  it('requires a verified-email assertion and credential proof on the identity-only family', () => {
+    const callback = { ...resolve, credentialProofVersion: 1, payload: { ...resolve.payload, emailVerified: false } };
+    const reply = {
+      ...resolved,
+      credentialProof: {
+        version: 1,
+        userId: resolved.user.id,
+        authSessionId: requestId,
+        generation: 0,
+        authenticatedAt: null,
+        linkGuarded: false,
+      },
+    };
+    expect(preEnforcementWebOAuthCommandSchema.safeParse(callback).success).toBe(true);
+    expect(preEnforcementWebOAuthCommandSchema.safeParse({ ...callback, payload: resolve.payload }).success).toBe(
+      false,
+    );
+    expect(preEnforcementWebOAuthCommandSchema.safeParse({ ...callback, webSession: {} }).success).toBe(false);
+    expect(preEnforcementWebOAuthReplySchema.safeParse(reply).success).toBe(true);
+    expect(preEnforcementWebOAuthReplySchema.safeParse(resolved).success).toBe(false);
+    expect(preEnforcementWebOAuthReplySchema.safeParse({ ...reply, webSession: {} }).success).toBe(false);
   });
 
   it.each(['google', 'apple'])('admits only the configured provider family: %s', (provider) => {

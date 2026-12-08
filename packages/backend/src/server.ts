@@ -862,7 +862,10 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         await handleCurrentStoreWebSession(req, res);
         return;
       }
-      if (pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/')) {
+      if (
+        pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/') ||
+        pathname.startsWith('/api/internal/auth/current-store/pre-enforcement-web-oauth/v1/')
+      ) {
         await handleCurrentStoreWebOAuth(req, res);
         return;
       }
