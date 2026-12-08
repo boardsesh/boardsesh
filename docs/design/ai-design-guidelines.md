@@ -376,14 +376,15 @@ Shadows `xs`…`xl` carry iOS shadow keys and Android `elevation` (1, 2, 4, 8, 1
 
 In `packages/mobile/src/components/`, each with a story (`dev/stories/<id>`). Reach for these before hand-rolling a heading, row, pill or placard. Full props, spacing numbers and accessibility rules: [velvet-components.md](velvet-components.md).
 
-- **`ShelfHeader` / `ShelfSection`**: the heading of a shelf of content; title 3 emphasized, a VoiceOver heading; 8pt to content, 28pt between shelves.
+- **`ShelfHeader` / `ShelfSection`**: the heading of a shelf of content; title 2 emphasized (22/700, 22/500 on Material), a VoiceOver heading; 8pt to content, 28pt between shelves.
+- **`Avatar`**: a person's photo, else their initials in `secondaryLabel` on a quiet opaque grey, never the brand violet; `fallback="monogram"` gives a setter one or two letters on one of eight muted hues.
 - **`TextAction`**: a borderless accent text button that adds no height to its row; 44pt (Liquid Glass) / 48dp (Material) target.
 - **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter.
 - **`ArtRow`**: a row leading with art (board, playlist, icon); `selected` takes `theme.selection`; presses dip in opacity, never scale.
 - **`StatusPill`**: something you can't tap; never shrinks or truncates.
 - **`EmptyState`**: `screen`, `section` or `quiet` (one footnote line plus a `TextAction`).
 - **`BoardThumbnail`**: a board's bare art in a 36×44, 44×56 or 72×92 slot; spray walls show the cached photo.
-- **Other primitives** (`components/index.ts`): `Text`, `Button`, `Card`, `ListRow`, `Avatar`, `Badge`, `Separator`, `SectionHeader`, `Sheet`, `ModalSheet`, `GlassSurface`, `Icon`, `SegmentedControl`, `Toast`, `SwitchRow`. Prefer them over raw RN host components. Touch feedback goes through `PressableSurface` (Material ripple on Android, scale or opacity spring on iOS), never a hand-rolled `AnimatedPressable`.
+- **Other primitives** (`components/index.ts`): `Text`, `Button`, `Card`, `ListRow`, `Badge`, `Separator`, `SectionHeader`, `Sheet`, `ModalSheet`, `GlassSurface`, `Icon`, `SegmentedControl`, `Toast`, `SwitchRow`. Prefer them over raw RN host components. Touch feedback goes through `PressableSurface` (Material ripple on Android, scale or opacity spring on iOS), never a hand-rolled `AnimatedPressable`.
 
 ---
 

@@ -148,6 +148,21 @@ export const tertiaryFillFallback = {
 } as const satisfies Record<UiVariant, Record<'light' | 'dark', string>>;
 
 /**
+ * The ground of an avatar with no photo (`Avatar`, and `AvatarGroup`'s "+N" tile): a
+ * quiet opaque grey, with the initials in `secondaryLabel`. Opaque because avatars
+ * overlap in a group. Never the brand violet: a row of violet discs read as selected
+ * or tappable, and they all looked alike.
+ *
+ * Liquid Glass takes iOS `systemGray5` (#E5E5EA light, #2C2C2E dark). Material takes
+ * M3's `surfaceContainerHighest` from the Graphite ladder, where `secondaryLabel` is
+ * 4.89:1 (light) and 6.26:1 (dark).
+ */
+export const avatarFallbackFill = {
+  liquidGlass: { light: '#E5E5EA', dark: '#2C2C2E' },
+  material: { light: materialSurfaceContainers.light.highest, dark: materialSurfaceContainers.dark.highest },
+} as const satisfies Record<UiVariant, Record<'light' | 'dark', string>>;
+
+/**
  * Android / Material `tertiaryGroupedBackground`: a block inside a grouped card.
  *
  * Their card is `secondaryBackground`, which is white in light, the same as

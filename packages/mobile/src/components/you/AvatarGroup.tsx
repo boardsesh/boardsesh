@@ -2,8 +2,7 @@ import { View, StyleSheet, type ColorValue } from 'react-native';
 import { Avatar } from '../Avatar';
 import { PressableAvatar } from '../PressableAvatar';
 import { Text } from '../Text';
-import { brandColors } from '../../theme/colors';
-import { iosSystemColors } from '../../theme/ios-colors';
+import { avatarFallbackFill } from '../../theme/colors';
 import { useTheme } from '../../providers/theme-provider';
 
 // userId is the profile to open on tap; it's nullable because some rosters
@@ -44,7 +43,7 @@ export function AvatarGroup({
   highlightUserId,
   highlightColor,
 }: AvatarGroupProps) {
-  const { systemColors } = useTheme();
+  const { systemColors, variant, colorScheme } = useTheme();
   const separatorRing = ringColor ?? systemColors.secondaryBackground;
 
   const shown = participants.slice(0, max);
@@ -109,10 +108,12 @@ export function AvatarGroup({
               borderRadius: size / 2,
               marginStart: shown.length === 0 ? 0 : -overlap,
               borderColor: separatorRing,
+              // The same quiet grey as an avatar with no photo beside it.
+              backgroundColor: avatarFallbackFill[variant][colorScheme],
             },
           ]}
         >
-          <Text variant="caption2" color={iosSystemColors.white} style={styles.overflowText}>
+          <Text variant="caption2" color={systemColors.secondaryLabel} style={styles.overflowText}>
             {`+${overflow}`}
           </Text>
         </View>
@@ -126,7 +127,6 @@ const styles = StyleSheet.create({
   ring: { borderWidth: 2 },
   onTop: { zIndex: 1 },
   overflow: {
-    backgroundColor: brandColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
