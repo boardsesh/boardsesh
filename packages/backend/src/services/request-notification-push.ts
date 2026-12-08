@@ -55,7 +55,9 @@ export async function enqueueRequestPush(
     .onConflictDoUpdate({
       target: budget.recipientId,
       set: { day, count: sql`CASE WHEN ${budget.day} = ${day}::date THEN ${budget.count} + 1 ELSE 1 END` },
-      setWhere: sql`${budget.day} <> ${day}::date OR ${budget.count} < ${REQUEST_PUSHES_PER_DAY}`,
+      // A transaction that read the clock before UTC midnight must not reset a
+      // row another one already moved to the next day.
+      setWhere: sql`${budget.day} < ${day}::date OR (${budget.day} = ${day}::date AND ${budget.count} < ${REQUEST_PUSHES_PER_DAY})`,
     })
     .returning({ recipientId: budget.recipientId });
   if (claimed.length === 0) return;
@@ -98,7 +100,9 @@ const catalogs: Record<string, typeof english> = {
 export function requestPushCopy(locale: string, type: RequestType, actorName: string | null) {
   const { push } = catalogs[locale] ?? english;
   const template = type === 'follow_request' ? push.followRequestBody : push.boardAccessRequestBody;
-  return { title: push.requestTitle, body: template.replaceAll('{{name}}', actorName || push.requestAnonymous) };
+  const name = actorName || push.requestAnonymous;
+  // A function replacer, so a display name holding `$&` or `$'` is inserted verbatim.
+  return { title: push.requestTitle, body: template.replaceAll('{{name}}', () => name) };
 }
 
 /** Same pending-state and ownership rules as the inbox, checked anew on every send attempt. */

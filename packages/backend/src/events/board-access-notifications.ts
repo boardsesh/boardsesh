@@ -153,7 +153,16 @@ async function writeBoardAccessNotification(input: {
       entityType: 'board',
       entityId: boardUuid,
     });
-    if (type === 'board_access_requested') await enqueueRequestPush(transaction, uuid, recipientId);
+    if (type === 'board_access_requested') {
+      // This write runs once with no retry, so a push that cannot be queued
+      // must not cost the owner the inbox row. The savepoint also returns the
+      // budget and the device rows.
+      try {
+        await transaction.transaction((savepoint) => enqueueRequestPush(savepoint, uuid, recipientId));
+      } catch (error) {
+        logger.error('[Privacy] board access request push could not be queued', { boardUuid, error });
+      }
+    }
     return true;
   });
   if (!written) return null;

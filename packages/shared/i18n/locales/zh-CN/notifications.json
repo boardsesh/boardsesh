@@ -131,8 +131,8 @@
     "boardRelistBody": "添加它的攀岩者请求重新列出。",
     "requestTitle": "请求",
     "requestAnonymous": "有人",
-    "followRequestBody": "{{name}}想关注你",
-    "boardAccessRequestBody": "{{name}}想在你的训练板上攀爬"
+    "followRequestBody": "{{name}} 想关注你",
+    "boardAccessRequestBody": "{{name}} 想在你的训练板上攀爬"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",

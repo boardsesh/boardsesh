@@ -201,6 +201,23 @@ describe('request push enqueue', () => {
     expect(await budgetFor(recipientId)).toMatchObject([{ count: 1 }]);
   });
 
+  it('keeps the board inbox row but spends nothing when its push cannot be queued', async () => {
+    const recipientId = await owner(2);
+    const boardUuid = await board(recipientId);
+    const requesterId = await user();
+    await db.insert(schema.resourceGrants).values({ kind: 'board', resourceId: boardUuid, userId: requesterId });
+    const boss = await startJobQueue();
+    const send = vi.spyOn(boss, 'send').mockResolvedValueOnce(null);
+    const notificationUuid = await notifyBoardAccessRequested(requesterId, recipientId, boardUuid);
+    expect(send).toHaveBeenCalledOnce();
+    expect(notificationUuid).not.toBeNull();
+    expect(
+      await db.select().from(schema.notifications).where(eq(schema.notifications.uuid, notificationUuid!)),
+    ).toHaveLength(1);
+    expect(await deliveries(notificationUuid!)).toEqual([]);
+    expect(await budgetFor(recipientId)).toEqual([]);
+  });
+
   it('shares a strict recipient cap across simultaneous follow and board requests', async () => {
     const recipientId = await owner();
     const requests = await Promise.all(
@@ -238,6 +255,15 @@ describe('request push enqueue', () => {
     const tomorrow = await followRequest(recipientId);
     expect(await deliveries(tomorrow.notificationUuid)).toHaveLength(1);
     expect(await budgetFor(recipientId)).toMatchObject([{ count: 1 }]);
+  });
+
+  it('never moves a budget another request already rolled into the next UTC day back', async () => {
+    const recipientId = await owner();
+    const nextDay = new Date(Date.now() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+    await db.insert(schema.requestNotificationPushBudgets).values({ recipientId, day: nextDay, count: 1 });
+    const request = await followRequest(recipientId);
+    expect(await deliveries(request.notificationUuid)).toEqual([]);
+    expect(await budgetFor(recipientId)).toMatchObject([{ day: nextDay, count: 1 }]);
   });
 
   it('does not spend the budget when no device can receive the push', async () => {
@@ -410,6 +436,9 @@ describe('request push translations', () => {
       expect(copy.body).toContain('Kim');
       expect(copy.body).not.toContain('{{');
     }
+  });
+  it('inserts a display name holding replacement patterns verbatim', () => {
+    expect(requestPushCopy('en-US', 'follow_request', "Kim $' $& $`").body).toBe("Kim $' $& $` wants to follow you");
   });
   it('falls back to English for an unknown device locale', () => {
     expect(requestPushCopy('unknown', 'follow_request', 'Kim')).toEqual(

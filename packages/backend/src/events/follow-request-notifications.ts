@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { enqueueRequestPush } from '../services/request-notification-push';
@@ -100,6 +100,7 @@ export async function writeFollowRequestNotification(requesterId: string, recipi
           eq(dbSchema.notifications.recipientId, recipientId),
         ),
       )
+      .orderBy(desc(dbSchema.notifications.createdAt))
       .limit(1);
     if (
       recent &&

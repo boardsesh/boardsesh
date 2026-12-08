@@ -167,14 +167,14 @@ export default function NotificationsScreen() {
   useEffect(() => {
     navigation.setOptions({
       headerRight:
-        unreadCount > 0 && groups.length > 0
+        !showingRequest && unreadCount > 0 && groups.length > 0
           ? () => <HeaderTrailingButton label={t('markAllRead')} onPress={handleMarkAllAsRead} />
           : undefined,
     });
     // `groups.length` is a dep here on purpose. The perf playbook's ban on array
     // `.length` deps is about `renderItem` (it re-renders every row); this effect
     // only re-runs `setOptions` on the native header.
-  }, [navigation, unreadCount, groups.length, handleMarkAllAsRead, t]);
+  }, [navigation, showingRequest, unreadCount, groups.length, handleMarkAllAsRead, t]);
 
   const renderItem = useCallback(
     ({ item }: { item: GroupedNotification }) => (

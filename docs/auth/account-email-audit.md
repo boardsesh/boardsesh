@@ -163,7 +163,8 @@ ACCOUNT_EMAIL_EVIDENCE_DATABASE_URL='postgresql://<role>@<standby-host>/boardses
 - **Own data.** A member has data when any of their rows sits in a referencing
   column, with three exceptions:
   - identity housekeeping: profile, credentials, provider links, tokens,
-    sessions, devices, `auth_*` and `oauth_*`;
+    sessions, devices, push deliveries, the daily request-push budget,
+    `auth_*` and `oauth_*`;
   - `user_climb_percentiles`, which is computed for everyone;
   - rows other people caused: feed and notification recipient, follows
     received, follow requests received, community roles granted
