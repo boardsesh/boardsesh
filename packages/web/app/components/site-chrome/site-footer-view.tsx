@@ -67,7 +67,7 @@ export default function SiteFooterView({
       id: 'walls',
       heading: labels.walls,
       links: [
-        { href: '/spraywalls', label: labels.setupSpray, target: '/spraywalls' },
+        { href: buildDocsUrl('help/spray-walls', locale), label: labels.setupSpray, target: '/spraywalls' },
         { href: '/gyms?claim=1', label: labels.claimGym, target: '/gyms' },
         { href: '/for-gyms#partners', label: labels.partners, target: '/for-gyms' },
       ],

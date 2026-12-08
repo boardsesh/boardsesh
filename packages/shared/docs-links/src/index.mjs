@@ -38,6 +38,8 @@ export const LEGACY_DOCS_REDIRECTS = [
   { source: '/developers/changelog.md', destination: '/developers/changelog.md' },
   { source: '/llms.txt', destination: '/llms.txt' },
   { source: '/docs', destination: '/api' },
+  // Moved after the help cut-over; `soak` keeps it 307 until 2026-12-22 (docs-site.md).
+  { source: '/spraywalls', destination: '/help/spray-walls#how-it-works', soak: true },
 ];
 export function buildDocsUrl(path = '', locale = 'en-US') {
   const segment = Object.hasOwn(DOCS_LOCALE_SEGMENTS, locale)

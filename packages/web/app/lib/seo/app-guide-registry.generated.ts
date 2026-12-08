@@ -1467,7 +1467,7 @@ export const APP_GUIDE_REGISTRY = {
     sources: [
       {
         id: 'bs-features',
-        url: 'https://www.boardsesh.com/spraywalls',
+        url: 'https://docs.boardsesh.com/en/help/spray-walls',
         checkedAt: '2026-11-24',
       },
       {

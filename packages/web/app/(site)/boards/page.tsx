@@ -1,3 +1,4 @@
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import BoardAppGuideLink from '@/app/components/marketing/board-app-guide-link';
 import React from 'react';
 import Box from '@mui/material/Box';
@@ -137,14 +138,16 @@ export default async function SupportedBoardsPage() {
                 </Box>
               )}
               <WebsiteJourneyLink
-                href={localeHref(
+                href={
                   board === 'spray'
-                    ? '/spraywalls'
-                    : ['kilter', 'tension', 'moonboard'].includes(board)
-                      ? `/gyms/${board}`
-                      : `/gyms?boardType=${board}`,
-                  locale,
-                )}
+                    ? buildDocsUrl('help/spray-walls', locale)
+                    : localeHref(
+                        ['kilter', 'tension', 'moonboard'].includes(board)
+                          ? `/gyms/${board}`
+                          : `/gyms?boardType=${board}`,
+                        locale,
+                      )
+                }
                 event={compatibilityBoardSelected(board, 'board-compat')}
                 underline="hover"
                 className={styles.action}

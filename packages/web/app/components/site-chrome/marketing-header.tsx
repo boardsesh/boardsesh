@@ -1,6 +1,6 @@
 'use client';
 
-import { buildDocsUrl } from '@boardsesh/docs-links';
+import { docsNavHref } from '@/app/lib/docs-nav-href';
 import { useDocumentLocale } from '@/app/lib/i18n/document-locale-context';
 import { navLinkClicked, webAppOpened, type WebsiteNavTarget } from '@boardsesh/analytics';
 import { trackWebsiteJourneyEvent, trackWebsiteJourneyLinkClick } from '@/app/lib/website-journey-analytics';
@@ -71,6 +71,8 @@ const SIGN_IN_SX = { textTransform: 'none', flexShrink: 0, color: 'var(--neutral
 /** Route prefixes that render a simple title header instead of the default marketing header */
 
 function isNavigationActive(pathname: string, destination: string) {
+  // A destination that moved to Docs is never the www page being viewed.
+  if (docsNavHref(destination, 'en-US') !== null) return false;
   return (
     pathname === destination ||
     pathname.startsWith(`${destination}/`) ||
@@ -302,7 +304,7 @@ export default function MarketingHeader() {
           <MuiLink
             key={href}
             component={LocaleLink}
-            href={href === '/help' ? buildDocsUrl('help', locale) : href}
+            href={docsNavHref(href, locale) ?? href}
             onClick={() => trackWebsiteJourneyEvent(navLinkClicked('header', href))}
             variant="body2"
             aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
@@ -355,7 +357,7 @@ export default function MarketingHeader() {
             <MenuItem
               key={href}
               component={LocaleLink}
-              href={href === '/help' ? buildDocsUrl('help', locale) : href}
+              href={docsNavHref(href, locale) ?? href}
               selected={isNavigationActive(pathname, href)}
               aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
               onClick={() => {
