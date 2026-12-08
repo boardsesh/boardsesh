@@ -171,6 +171,14 @@ digest of the verified owner ID; token/request variants share the same budget.
 One owner's replays cannot spend another owner's allowance. Entries use the
 existing limiter's TTL cleanup; this is not a hard bound on active-owner count.
 
+Before enforcement the backend also accepts the same private claim at
+`/api/internal/auth/current-store/native-transfer/v1/claim` on the qualified
+`private-registration-v1` LOGIN. Like the pre-enforcement password command, it
+requires cutoff enforcement. It holds the shared authority lock and accepts
+only an absent manifest or a prepared current-store manifest. It refuses
+enforced authority and browser cutover. Deploy this endpoint, its private RPC
+channel and its qualified role before adopting it on www.
+
 Old, staged and reverted browser callers share the same marker:
 `sha256('native-oauth-transfer-v1\0' + encodedPayload)` under `ba03-web-auth:`,
 expiring at signed `exp + 5 seconds skew + 300 seconds cleanup margin`.

@@ -127,6 +127,7 @@ export function createNativeOAuthTransferCodec(crypto: NativeOAuthAttemptCrypto)
 }
 
 export const NATIVE_TRANSFER_PROTOCOL_VERSION = 1;
+export const PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH = '/api/internal/auth/current-store/native-transfer/v1/claim';
 export const NATIVE_TRANSFER_COMMAND_PATH = '/api/internal/auth/current-store/native-transfer';
 export const NATIVE_TRANSFER_REQUEST_BYTES = 65_536;
 const requestId = z.uuidv4();

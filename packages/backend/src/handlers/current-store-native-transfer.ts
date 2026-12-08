@@ -5,6 +5,7 @@ import { AUTH_COMMAND_ENV, parseWebAuthMode } from '@boardsesh/auth-protocol';
 import { parseBrowserSessionMode } from '@boardsesh/auth-protocol/browser-session-mode';
 import {
   NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
   NATIVE_TRANSFER_PROTOCOL_VERSION,
   NATIVE_TRANSFER_REQUEST_BYTES,
   nativeTransferCommandSchema,
@@ -12,6 +13,7 @@ import {
   nativeTransferReplyStatus,
   type NativeTransferCommand,
 } from '@boardsesh/auth-protocol/native-oauth-transfer';
+import { parseCutoffEnforcement } from '../auth/credential-cutoffs';
 import { getCredentialDatabase } from '../auth/credential-database';
 import {
   currentStoreAuthorityConfiguration,
@@ -24,29 +26,35 @@ import { logger } from '../utils/logger';
 import { authenticatesPrivateAuth, readPrivateAuthCommand } from './current-store-private-transport';
 import { sendJson } from './http-utils';
 
-/** Default-off, service-authenticated transport; no public token or browser origin grants access. */
+/** Only the private service channel may claim a signed browser transfer. */
 export async function handleCurrentStoreNativeTransfer(
   request: IncomingMessage,
   response: ServerResponse,
   database?: DbInstance,
 ): Promise<void> {
+  const preEnforcement = request.url === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH;
   let configuration: {
-    authority: ReturnType<typeof currentStoreAuthorityConfiguration>;
+    authority: ReturnType<typeof currentStoreAuthorityConfiguration> | 'pre-enforcement';
     rpcSecret: string;
     transferSecret: string;
   };
   try {
     if (
-      parseWebAuthMode(process.env[AUTH_COMMAND_ENV.mode]) === 'legacy' ||
+      (parseWebAuthMode(process.env[AUTH_COMMAND_ENV.mode]) === 'legacy' && !preEnforcement) ||
       parseBrowserSessionMode(process.env.AUTH_BROWSER_SESSION_MODE) !== 'legacy'
     ) {
       sendJson(response, 404, { error: 'disabled' });
       return;
     }
+    if (
+      preEnforcement &&
+      (process.env.DEBUG_SQL === 'true' || parseCutoffEnforcement(process.env.AUTH_CUTOFF_ENFORCEMENT) !== 'enforce')
+    )
+      throw new Error('Transfer claim unavailable');
     const transferSecret = process.env.NEXTAUTH_SECRET;
     if (!transferSecret) throw new Error('Transfer issuer key unavailable');
     configuration = {
-      authority: currentStoreAuthorityConfiguration(process.env),
+      authority: preEnforcement ? 'pre-enforcement' : currentStoreAuthorityConfiguration(process.env),
       rpcSecret: currentStoreRpcSecret(process.env),
       transferSecret,
     };
@@ -62,7 +70,7 @@ export async function handleCurrentStoreNativeTransfer(
     return;
   }
   if (
-    request.url !== NATIVE_TRANSFER_COMMAND_PATH ||
+    (!preEnforcement && request.url !== NATIVE_TRANSFER_COMMAND_PATH) ||
     request.method !== 'POST' ||
     request.headers['content-type']?.split(';')[0].trim() !== 'application/json'
   ) {
@@ -103,7 +111,8 @@ export async function handleCurrentStoreNativeTransfer(
     // existing limiter expires these process-local entries under its TTL cleanup.
     const ownerKey = createHash('sha256').update(source.userId).digest('hex');
     checkRateLimit(`current-store-native-transfer:${ownerKey}`, 180, 60_000);
-    const commandDatabase = database ?? (await getCredentialDatabase('private-web-v1'));
+    const commandDatabase =
+      database ?? (await getCredentialDatabase(preEnforcement ? 'private-registration-v1' : 'private-web-v1'));
     const reply = nativeTransferReplySchema.parse(
       await claimBrowserNativeTransfer(commandDatabase, configuration.authority, command, configuration.transferSecret),
     );

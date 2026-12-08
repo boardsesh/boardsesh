@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import postgres from 'postgres';
 import { eq } from 'drizzle-orm';
@@ -17,6 +17,11 @@ import {
   users,
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
+import {
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
+  nativeTransferReplySchema,
+} from '@boardsesh/auth-protocol/native-oauth-transfer';
+import { handleCurrentStoreNativeTransfer } from '../../../handlers/current-store-native-transfer';
 import { qualifyCredentialWriter } from '@boardsesh/db/credential-writer-acl';
 import { createCredentialWriterEnvironment, ownedCredentialProofUrl } from './fixtures/credential-writer-environment';
 import {
@@ -76,6 +81,10 @@ describe('backend-first registration commands without future web adapters', () =
     await admin.unsafe(`CREATE DATABASE "${copyName}" TEMPLATE "${template}"`);
     environment = await createCredentialWriterEnvironment('private-registration-v1', { copyDatabase: copyName });
     server = createServer((request, response) => {
+      if (request.url === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH) {
+        void handleCurrentStoreNativeTransfer(request, response);
+        return;
+      }
       const pending =
         request.url === '/auth/native/register'
           ? handleNativeAuthRegister(request, response, environment.ownerDatabase)
@@ -129,6 +138,34 @@ describe('backend-first registration commands without future web adapters', () =
     }
   });
 
+  it('claims a default browser transfer using the private registration LOGIN', async () => {
+    vi.stubEnv('AUTH_BROWSER_SESSION_MODE', 'legacy');
+    vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
+    const id = randomUUID();
+    await environment.ownerDatabase.insert(users).values({ id, email: 'transfer@example.test' });
+    const now = Math.floor(Date.now() / 1000);
+    const payload = Buffer.from(JSON.stringify({ userId: id, nextPath: '/', iat: now, exp: now + 120 })).toString(
+      'base64url',
+    );
+    const signature = createHmac('sha256', 'owned-backend-registration-jwt-secret').update(payload).digest('base64url');
+    const request = {
+      nativeTransferProtocolVersion: 1,
+      operation: 'claim',
+      requestId: randomUUID(),
+      issuedAt: Date.now(),
+      payload: { transferToken: `${payload}.${signature}` },
+    };
+    const options = { path: PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH };
+    const result = await post(request, options);
+    expect(result.status).toBe(200);
+    expect(nativeTransferReplySchema.parse(result.body)).toMatchObject({
+      outcome: 'claimed',
+      user: { id },
+      sourceGeneration: 0,
+    });
+    expect(result.body).not.toHaveProperty('credentialProof');
+    expect((await post(request, options)).status).toBe(401);
+  });
   it('qualifies the new exact current profile without relaxing the historical web receipt', async () => {
     expect(
       (
