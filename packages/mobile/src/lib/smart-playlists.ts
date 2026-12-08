@@ -130,6 +130,15 @@ export function smartPlaylistHref(type: SmartPlaylistType, source: SmartPlaylist
   return { pathname: '/(tabs)/discover/smart/[type]', params: { type, source } } as const;
 }
 
+/**
+ * A smart list's cover key (`@boardsesh/playlist-covers` picks a grey list's
+ * colour by it): one per type, so Liked Climbs looks the same on every card and
+ * on its own page.
+ */
+export function smartPlaylistCoverId(type: SmartPlaylistType): string {
+  return `smart:${type}`;
+}
+
 /** Resolve a smart-playlist type to its presentation, or null when unknown. */
 export function smartPlaylistByType(type: string): SmartPlaylistPresentation | null {
   return BY_TYPE.get(type as SmartPlaylistType) ?? null;

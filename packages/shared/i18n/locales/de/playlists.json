@@ -32,8 +32,10 @@
       "madeByBoardsesh": "Von Boardsesh",
       "community": "Community-Playlists",
       "following": "Von Leuten, denen du folgst",
+      "popular": "Beliebt",
       "popularOn": "Beliebt auf {{board}}",
       "popularEverywhere": "Beliebt auf allen Boards",
+      "new": "Neu",
       "newOn": "Neu auf {{board}}",
       "newEverywhere": "Neu auf allen Boards",
       "moreFromBoardsesh": "Mehr von Boardsesh",
@@ -44,6 +46,7 @@
       "newBenchmarksOn": "Neue Benchmark-Boulder auf {{board}}",
       "newVerifiedOn": "Neue verifizierte Boulder auf {{board}}",
       "newBenchmarksEverywhere": "Neue Benchmark-Boulder auf allen Boards",
+      "setters": "Routenbauer*innen",
       "settersOn": "Routenbauer*innen auf {{board}}"
     },
     "scope": {
@@ -83,8 +86,6 @@
       "shortSessions": "Kurze Sessions",
       "removeRecentA11y": "{{name}} aus Zuletzt entfernen"
     },
-    "savedOtherBoards_one": "{{count, number}} weitere auf einem anderen Board gespeichert",
-    "savedOtherBoards_other": "{{count, number}} weitere auf anderen Boards gespeichert",
     "customizeDiscover": "Entdecken anpassen",
     "ladder": {
       "noneHere": "Hier gibt es noch keine öffentlichen Playlists.",

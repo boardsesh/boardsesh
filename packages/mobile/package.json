@@ -42,6 +42,7 @@
     "@boardsesh/party-profile": "workspace:*",
     "@boardsesh/play-view": "workspace:*",
     "@boardsesh/playback-react": "workspace:*",
+    "@boardsesh/playlist-covers": "workspace:*",
     "@boardsesh/playlist-generator": "workspace:*",
     "@boardsesh/playlists-react": "workspace:*",
     "@boardsesh/profile-stats": "workspace:*",

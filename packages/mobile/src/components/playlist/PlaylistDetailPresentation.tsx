@@ -43,6 +43,7 @@ import { PressableSurface } from '../PressableSurface';
 import { ProgressiveBlur } from '../ProgressiveBlur';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
+import { coverSpineColor } from '@boardsesh/playlist-covers';
 import { normalizePlaylistColor, PLAYLIST_COLORS } from './playlist-colors';
 import { createStyles } from './playlist-detail-styles';
 import { buildHeroGradient } from './playlist-gradient';
@@ -87,6 +88,12 @@ export type PlaylistDetailHero = {
   name: string;
   climbCount: number;
   color?: string;
+  /**
+   * The playlist's uuid (`smart:TYPE` for a smart list). With it, the banner
+   * takes the colour its Discover cover has: tamed in OKLCH, and a palette
+   * colour for a grey one (`@boardsesh/playlist-covers`). Without it, the colour as saved.
+   */
+  coverId?: string;
   icon?: string;
   /** Playlist description, shown under the hero row. */
   description?: string;
@@ -482,7 +489,9 @@ export function PlaylistDetailPresentation({
       </PressableSurface>
     ) : null;
 
-  const baseColor = normalizePlaylistColor(hero.color) ?? PLAYLIST_COLORS[0];
+  const baseColor = hero.coverId
+    ? coverSpineColor(hero.color, hero.coverId)
+    : (normalizePlaylistColor(hero.color) ?? PLAYLIST_COLORS[0]);
   const islandFillStyle = useMemo(
     () => ({
       experimental_backgroundImage: `linear-gradient(to bottom, ${baseColor} ${insets.top}px, transparent ${insets.top}px)`,
@@ -689,7 +698,7 @@ export function PlaylistDetailPresentation({
   }
 
   // ── Liquid Glass branch ──────────────────────────────────────────────────────
-  const gradient = buildHeroGradient(hero.color);
+  const gradient = buildHeroGradient(baseColor);
   const showBackdrop = !!(hero.showBoardBackdrop && hero.boardType);
   // With the board backdrop on, drop the gradient to a translucent wash so the
   // blurred board ghosts through; otherwise it's the opaque colour banner.

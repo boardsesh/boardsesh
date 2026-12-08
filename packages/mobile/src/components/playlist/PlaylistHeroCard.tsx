@@ -1,7 +1,8 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
+import { playlistCoverColors, type PlaylistMixKind } from '@boardsesh/playlist-covers';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { BoardThumbnail, type BoardThumbnailBoard } from '../boards/BoardThumbnail';
 import { Icon } from '../Icon';
@@ -12,7 +13,7 @@ import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discove
 import { useTheme } from '../../providers/theme-provider';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { cardCorners, spacing } from '../../theme/tokens';
-import { normalizePlaylistColor, PLAYLIST_COLORS } from './playlist-colors';
+import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { PlaylistBoardBackdrop } from './PlaylistBoardBackdrop';
 import { DiscoverMutedLineText } from './DiscoverMutedLineText';
 
@@ -23,6 +24,8 @@ const PLAY_BUTTON = 44;
 const BOARD_INSET = spacing[4];
 /** Under the wash, so a light board image never shows through as grey. */
 const HERO_GROUND = '#141218';
+/** The title is title 1 (28pt), one line, and shrinks to fit down to 22pt, the shelf titles' size. */
+const TITLE_MIN_SCALE = 22 / 28;
 
 export type PlaylistHeroCardProps = {
   /** "Crowd Favorites". */
@@ -31,7 +34,11 @@ export type PlaylistHeroCardProps = {
   eyebrow: string;
   /** "V3–V7 · 40°". */
   muted: DiscoverMutedLine;
+  /** The playlist's uuid: a grey or missing colour takes a palette colour picked by it. */
+  coverId: string;
   color?: string;
+  /** The list's kind: the wash takes the kind's own colour, as its cards do. */
+  mixKind?: PlaylistMixKind | null;
   boardType: string;
   layoutId?: number | null;
   /** The board drawn in the middle of the art; null draws only the washed backdrop. */
@@ -52,7 +59,9 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
   title,
   eyebrow,
   muted,
+  coverId,
   color,
+  mixKind,
   boardType,
   layoutId,
   board,
@@ -62,8 +71,12 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
 }: PlaylistHeroCardProps) {
   const { t } = useTranslation('playlists');
   const { brandColors } = useTheme();
-  const tint = normalizePlaylistColor(color) ?? PLAYLIST_COLORS[0];
-  const solidTint = /^#[0-9a-f]{6}$/i.test(tint) ? tint : null;
+  // The colour tamed as a cover's is (`@boardsesh/playlist-covers`), so the
+  // pick never glows brighter than the shelves under it.
+  const tint = useMemo(
+    () => playlistCoverColors({ color, playlistId: coverId, mixKind }).spine,
+    [color, coverId, mixKind],
+  );
   const mutedText = joinDiscoverMutedLine(muted);
 
   const handleOpen = useCallback(() => {
@@ -85,17 +98,13 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
       >
         <View style={[styles.art, { backgroundColor: HERO_GROUND }]}>
           <PlaylistBoardBackdrop boardType={boardType} layoutId={layoutId} blurRadius={30} opacity={0.3} />
-          {solidTint ? (
-            <LinearGradient
-              colors={[`${solidTint}F2`, `${solidTint}40`]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: 0.6 }]} pointerEvents="none" />
-          )}
+          <LinearGradient
+            colors={[`${tint}F2`, `${tint}40`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
           {board ? <BoardThumbnail board={board} size={HERO_ART_HEIGHT - BOARD_INSET * 2} /> : null}
         </View>
       </PressableSurface>
@@ -110,7 +119,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
           <Text variant="caption1" emphasized tone="secondary" style={styles.eyebrow} numberOfLines={1}>
             {eyebrow}
           </Text>
-          <Text variant="title3" emphasized numberOfLines={1}>
+          <Text variant="title1" emphasized numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TITLE_MIN_SCALE}>
             {title}
           </Text>
           <DiscoverMutedLineText line={muted} variant="subheadline" />
@@ -137,7 +146,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
 });
 
 const styles = StyleSheet.create({
-  block: { paddingHorizontal: spacing[4], paddingBottom: spacing[6] },
+  block: { paddingHorizontal: spacing[4], paddingBottom: SHELF_SECTION_GAP },
   art: {
     height: HERO_ART_HEIGHT,
     overflow: 'hidden',

@@ -1004,6 +1004,7 @@ export default function PlaylistDetail() {
       // `totalCount` is the whole playlist, so this never shows a filtered count.
       climbCount: playlist?.climbCount ?? unfilteredCount ?? totalCount ?? allClimbs.length,
       color: playlist?.color,
+      coverId: playlist?.uuid,
       icon: playlist?.icon,
       description: playlist?.description,
       boardType: playlist?.boardType,

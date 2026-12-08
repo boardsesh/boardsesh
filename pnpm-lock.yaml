@@ -899,6 +899,9 @@ importers:
       '@boardsesh/playback-react':
         specifier: workspace:*
         version: link:../shared/playback-react
+      '@boardsesh/playlist-covers':
+        specifier: workspace:*
+        version: link:../shared/playlist-covers
       '@boardsesh/playlist-generator':
         specifier: workspace:*
         version: link:../shared/playlist-generator
@@ -1885,6 +1888,19 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
+  packages/shared/playlist-covers:
+    dependencies:
+      '@boardsesh/velvet-tokens':
+        specifier: workspace:*
+        version: link:../velvet-tokens
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.5
+        version: 25.9.5
       typescript:
         specifier: ~7.0.2
         version: 7.0.2

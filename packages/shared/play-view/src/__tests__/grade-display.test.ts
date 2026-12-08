@@ -280,6 +280,18 @@ describe('formatGradeBand', () => {
     expect(formatGradeBand(16, 16, 'v-grade', 'moonboard')).toBe('V2');
   });
 
+  it('sets thin spaces round the dash when an end carries a "+"', () => {
+    // 6a+ (17) is V3+ on Kilter.
+    expect(formatGradeBand(17, 22, 'v-grade')).toBe('V3+ – V6');
+    expect(formatGradeBand(16, 17, 'v-grade', 'kilter')).toBe('V3 – V3+');
+    // Font grades carry "+" too.
+    expect(formatGradeBand(17, 20, 'font')).toBe('6A+ – 6C');
+    // No "+" at either end: no spaces.
+    expect(formatGradeBand(16, 22, 'v-grade')).toBe('V3–V6');
+    // MoonBoard's 6a+ is a plain V3.
+    expect(formatGradeBand(17, 22, 'v-grade', 'moonboard')).not.toContain(' ');
+  });
+
   it('falls back to the end that is on the scale, and to null when neither is', () => {
     expect(formatGradeBand(16, 999, 'v-grade')).toBe('V3');
     expect(formatGradeBand(null, 20, 'v-grade')).toBe('V5');
