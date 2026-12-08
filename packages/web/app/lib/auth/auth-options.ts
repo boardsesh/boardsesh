@@ -15,7 +15,7 @@ import { compare } from 'bcryptjs';
 import { ABSENT_PASSWORD_HASH } from '@boardsesh/auth-protocol/password-hash';
 import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
 import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
-import { nativeOAuthTransferSpentMarker, verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
+import { verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
 import { isSecureCookieContext, sessionCookieDomain } from '@/app/lib/auth/secure-cookies';
 import { isAllowedAppOrigin } from '@/app/lib/auth/app-origin-allowlist';
 import { applyCanonicalAuthUrl } from '@/app/lib/auth/canonical-auth-url';
@@ -164,55 +164,20 @@ providers.push(
         return null;
       }
 
-      // Explicit staging delegates the write. An unavailable backend never falls
-      // back to the web login, which is being fenced away from identity tables.
-      if (webPasswordMode() === 'backend-staging') {
-        const reply = await createNativeTransferCommandClient().claim(credentials.transferToken);
-        if (reply.outcome === 'denied') return null;
-        // The service may confirm the claim, never restamp the signed source.
-        if (
-          reply.user.id !== decoded.userId ||
-          reply.sourceGeneration !== decoded.generation ||
-          JSON.stringify(reply.credentialProof) !== JSON.stringify(decoded.credentialProof)
-        )
-          throw new AuthBackendUnavailableError();
-        return {
-          ...reply.user,
-          nativeOAuthSourceGeneration: reply.sourceGeneration,
-          ...(reply.credentialProof ? { webCredentialProof: reply.credentialProof } : {}),
-        };
-      }
-
-      const db = getDb();
-      const users = await db.select().from(schema.users).where(eq(schema.users.id, decoded.userId)).limit(1);
-
-      if (users.length === 0) {
-        return null;
-      }
-
-      // A transfer token signs in once. The insert is the claim: a second use
-      // meets the row the first one wrote and is refused.
-      const spentMarker = nativeOAuthTransferSpentMarker(credentials.transferToken);
-      if (!spentMarker) {
-        return null;
-      }
-      const claimed = await db
-        .insert(schema.verificationTokens)
-        .values(spentMarker)
-        .onConflictDoNothing()
-        .returning({ token: schema.verificationTokens.token });
-      if (claimed.length !== 1) {
-        return null;
-      }
-
-      const user = users[0];
+      const client = createNativeTransferCommandClient({ preEnforcement: webPasswordMode() === 'legacy' });
+      const reply = await client.claim(credentials.transferToken);
+      if (reply.outcome === 'denied') return null;
+      // The backend may confirm the claim, never restamp the signed source.
+      if (
+        reply.user.id !== decoded.userId ||
+        reply.sourceGeneration !== decoded.generation ||
+        JSON.stringify(reply.credentialProof) !== JSON.stringify(decoded.credentialProof)
+      )
+        throw new AuthBackendUnavailableError();
       return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        image: user.image,
-        nativeOAuthSourceGeneration: decoded.generation ?? 0,
-        ...(decoded.credentialProof ? { webCredentialProof: decoded.credentialProof } : {}),
+        ...reply.user,
+        nativeOAuthSourceGeneration: reply.sourceGeneration,
+        ...(reply.credentialProof ? { webCredentialProof: reply.credentialProof } : {}),
       };
     },
   }),

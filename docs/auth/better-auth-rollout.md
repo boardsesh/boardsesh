@@ -159,7 +159,7 @@ again, and deleting the row alone makes the bridge deny that login.
 ## Legacy browser native-transfer claim (#6977)
 
 The browser `native-oauth` credentials fallback retains its existing wire format
-and defaults to its explicit legacy implementation. With
+and sends its signed transfer to the backend in both modes. With
 `CURRENT_STORE_WEB_AUTH_MODE=backend-staging`, www forwards the original signed
 transfer to `/api/internal/auth/current-store/native-transfer` over the existing
 private service transport. The backend uses the qualified `private-web-v1`
@@ -171,13 +171,16 @@ digest of the verified owner ID; token/request variants share the same budget.
 One owner's replays cannot spend another owner's allowance. Entries use the
 existing limiter's TTL cleanup; this is not a hard bound on active-owner count.
 
-Before enforcement the backend also accepts the same private claim at
+With the default `CURRENT_STORE_WEB_AUTH_MODE=legacy`, www sends the claim to
 `/api/internal/auth/current-store/native-transfer/v1/claim` on the qualified
 `private-registration-v1` LOGIN. Like the pre-enforcement password command, it
 requires cutoff enforcement. It holds the shared authority lock and accepts
 only an absent manifest or a prepared current-store manifest. It refuses
 enforced authority and browser cutover. Deploy this endpoint, its private RPC
-channel and its qualified role before adopting it on www.
+channel (`CURRENT_STORE_AUTH_BACKEND_ORIGIN` and `CURRENT_STORE_AUTH_RPC_SECRET`)
+and its qualified role before deploying this www consumer. Without that private
+channel, valid transfers receive a 503. Roll back www before the backend;
+older www versions still see every committed marker.
 
 Old, staged and reverted browser callers share the same marker:
 `sha256('native-oauth-transfer-v1\0' + encodedPayload)` under `ba03-web-auth:`,
