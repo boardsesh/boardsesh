@@ -74,8 +74,8 @@ function testConcurrentSessionDiscoverySharesOneRotationAndRetriesOnce(logger as
     Test.assertEqual(client.sent.size(), 5);
     Test.assertEqual(first.calls, 1);
     Test.assertEqual(second.calls, 1);
-    Test.assertEqual(first.result, null);
-    Test.assertEqual(second.result, null);
+    Test.assert(first.result == null);
+    Test.assert(second.result == null);
     return true;
 }
 

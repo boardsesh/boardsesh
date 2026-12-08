@@ -476,6 +476,12 @@ so whether the heaviest drain callback (refuse, then adopt, beside full queues)
 fits on a real watch is a hardware check. Real-watch behaviour is not covered
 by that run.
 
+On 2026-12-09 all 115 tests passed on the `fenix7` simulator with Connect IQ
+9.2.0 and a disposable signing key. The session-discovery tests cover an
+expired login, an authenticated empty list, and two requests sharing a single
+refresh. The installed-watch update and queued-tick checks still require the
+original signing key and a physical watch.
+
 The backend pairing alphabet matches `PairingView.CHARSET`. SDK 9.2.0 documents
 `Activity.SPORT_ROCK_CLIMBING`, `Gregorian.utcInfo` with numeric `FORMAT_SHORT`
 fields, and the signed `System.getTimer` rollover. The staging build uses an
