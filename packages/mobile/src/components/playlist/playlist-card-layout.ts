@@ -152,6 +152,28 @@ function breakableWords(text: string): string[] {
   return words;
 }
 
+/** A word without its trailing space, which hangs past a line's end. */
+function inkOf(word: string): string {
+  return word.replace(/[  ]+$/, '');
+}
+
+/**
+ * The largest font size at which every word of `text` fits a line `width`
+ * wide, so none breaks mid-word. Infinity for no text. Errs small, as the
+ * width estimate errs wide.
+ */
+export function largestUnbrokenFontSize(text: string, width: number): number {
+  let widestEms = 0;
+  for (const word of breakableWords(text)) {
+    let ems = 0;
+    for (const glyph of inkOf(word)) ems += glyphEm(glyph);
+    widestEms = Math.max(widestEms, ems);
+  }
+  if (widestEms === 0) return Infinity;
+  const display = width / (widestEms * DISPLAY_SCALE);
+  return display >= DISPLAY_FROM ? display : width / widestEms;
+}
+
 /**
  * About how many lines `text` takes in a box `width` wide, breaking as iOS and
  * Android do: after a space or a dash, and inside a word too long for a line of
@@ -164,7 +186,7 @@ export function estimateLineCount(text: string, fontSize: number, width: number)
   for (const word of breakableWords(text)) {
     const advance = estimateTextWidth(word, fontSize);
     // A trailing space hangs past the line's end, so it never forces a break.
-    const ink = estimateTextWidth(word.replace(/[  ]+$/, ''), fontSize);
+    const ink = estimateTextWidth(inkOf(word), fontSize);
     if (used + ink <= width) {
       used += advance;
       continue;

@@ -1,3 +1,4 @@
+import { generatedPlaylistNamedSize, generatedPlaylistSizeName, toBoardName } from '@boardsesh/board-config';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 
 // What the Discover hub (#8387, "Hub B") draws, worked out away from the
@@ -118,7 +119,13 @@ export function generatedPlaylistDisplay(name: string): GeneratedPlaylistDisplay
   };
 }
 
-export type HeroCandidate = { uuid: string; name: string; icon?: string | null };
+export type HeroCandidate = {
+  uuid: string;
+  name: string;
+  icon?: string | null;
+  boardType?: string;
+  layoutId?: number | null;
+};
 
 /** What `withoutRepeatedLists` compares. */
 export type RepeatablePlaylist = { creatorId: string; name: string };
@@ -139,39 +146,118 @@ export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(playli
   });
 }
 
-/** What `mixesForAngle` reads. */
+/** What the mix rules read. */
 export type AngledMix = { name: string; boardType: string; layoutId?: number | null };
+
+/** A mix as the size and angle checks read it; a hero candidate may not say its board. */
+type MixNameAndBoard = { name: string; boardType?: string | null; layoutId?: number | null };
+
+/** The climber's board, as the mix rules compare it. */
+export type MixBoard = { boardType: string; layoutId: number; sizeId: number };
+
+/** What a mix's name says after its kind and before its angle: "Dungeon Trainer 8 x 12". */
+function mixBoardWords(name: string): string {
+  const separatorAt = name.indexOf(GENERATED_NAME_SEPARATOR);
+  const tail = separatorAt > 0 ? name.slice(separatorAt + GENERATED_NAME_SEPARATOR.length) : name;
+  return tail.replace(GENERATED_ANGLE, '').trimEnd();
+}
+
+/**
+ * The board size a Boardsesh mix names ("8 x 12"), read back from its name the
+ * way the nightly job writes it. Null for a one-size layout, or when the name
+ * names no size of the mix's layout.
+ */
+export function mixSizeName(mix: MixNameAndBoard): string | null {
+  const boardName = toBoardName(mix.boardType);
+  if (!boardName || mix.layoutId == null) return null;
+  return generatedPlaylistNamedSize(boardName, mix.layoutId, mixBoardWords(mix.name));
+}
+
+/** The climber's board size as a mix names it; null for a one-size layout. */
+export function boardMixSizeName(board: MixBoard): string | null {
+  const boardName = toBoardName(board.boardType);
+  return boardName ? generatedPlaylistSizeName(boardName, board.layoutId, board.sizeId) : null;
+}
 
 /**
  * One Boardsesh list's kind and board, without its angle:
- * "Crowd Favorites · Kilter Original 8 x 12 @ 40°" and its 45° copy share a key,
- * the 12 x 12 list does not. The size stays in the key because a climber on an
- * 8 x 12 board can't climb everything on a 12 x 12 list.
+ * "Crowd Favorites · Dungeon Trainer 8 x 12 @ 40°" and its 45° copy share a key;
+ * the 12 x 12 list does not. How a widened shelf groups mixes, where each size
+ * stays and says which it is.
  */
 export function mixGroupKey(mix: AngledMix): string {
   return `${mix.boardType}:${mix.layoutId ?? ''}:${mix.name.replace(GENERATED_ANGLE, '').trimEnd()}`;
 }
 
 /**
- * One Boardsesh list per kind and board: the one built at the climber's angle,
- * else the first (the most saved). Boardsesh builds each kind at several angles,
- * so without this a shelf read "Fresh, Hidden Gems, Fresh". Lists keep their
- * order. Without an angle, the first of each kind stays.
+ * One Boardsesh list's kind on its layout, whatever its size and angle. How the
+ * layout-width shelf groups mixes: one Crowd Favorites, the one for the
+ * climber's board.
  */
-export function mixesForAngle<Mix extends AngledMix>(mixes: readonly Mix[], angle: number | null | undefined): Mix[] {
-  const chosen = new Map<string, Mix>();
+export function mixKindKey(mix: AngledMix): string {
+  return `${mix.boardType}:${mix.layoutId ?? ''}:${generatedPlaylistDisplay(mix.name).title}`;
+}
+
+/** What makes one mix fit the climber better than another of its group. */
+export type MixPreference = {
+  angle: number | null | undefined;
+  /** The climber's board; its size counts only for mixes on its layout. */
+  board?: MixBoard | null;
+};
+
+/** 3 for the climber's size and angle, 2 for the size alone, 1 for the angle alone. */
+function mixFit(mix: MixNameAndBoard, { angle, board }: MixPreference): number {
+  const onBoard = board != null && mix.boardType === board.boardType && mix.layoutId === board.layoutId;
+  const boardSize = onBoard ? boardMixSizeName(board) : null;
+  const sizeFits = boardSize != null && mixSizeName(mix) === boardSize ? 2 : 0;
+  const angleFits = angle != null && generatedPlaylistDisplay(mix.name).angle === angle ? 1 : 0;
+  return sizeFits + angleFits;
+}
+
+/**
+ * One Boardsesh list per group (`groupOf`): the one that best fits the climber's
+ * board, its size first, then its angle; among equals the first, the most saved.
+ * Boardsesh builds each kind at several sizes and angles, so without this a
+ * shelf read "Fresh, Hidden Gems, Fresh". A kind with nothing at the climber's
+ * size still shows its best other list, as one with nothing at their angle does.
+ * Lists keep their order.
+ */
+export function mixesForBoard<Mix extends AngledMix>(
+  mixes: readonly Mix[],
+  preference: MixPreference,
+  groupOf: (mix: Mix) => string = mixGroupKey,
+): Mix[] {
+  const chosen = new Map<string, { mix: Mix; fit: number }>();
   for (const mix of mixes) {
-    const key = mixGroupKey(mix);
+    const key = groupOf(mix);
+    const fit = mixFit(mix, preference);
     const current = chosen.get(key);
-    if (!current) {
-      chosen.set(key, mix);
-      continue;
-    }
-    const currentAtAngle = angle != null && generatedPlaylistDisplay(current.name).angle === angle;
-    if (!currentAtAngle && angle != null && generatedPlaylistDisplay(mix.name).angle === angle) chosen.set(key, mix);
+    if (!current || fit > current.fit) chosen.set(key, { mix, fit });
   }
-  const kept = new Set(chosen.values());
+  const kept = new Set(Array.from(chosen.values(), (entry) => entry.mix));
   return mixes.filter((mix) => kept.has(mix));
+}
+
+/**
+ * The mixes on a widened shelf that need their size said: two of one kind whose
+ * muted lines (`labelOf`, the board) would otherwise read the same, as a layout
+ * built at two sizes does. Only mixes whose name says a size.
+ */
+export function mixesNeedingSize<Mix extends AngledMix & { uuid: string }>(
+  mixes: readonly Mix[],
+  labelOf: (mix: Mix) => string | null,
+): Set<string> {
+  const byLook = new Map<string, Mix[]>();
+  for (const mix of mixes) {
+    const look = `${generatedPlaylistDisplay(mix.name).title}\u0000${labelOf(mix) ?? ''}`;
+    byLook.set(look, [...(byLook.get(look) ?? []), mix]);
+  }
+  const needing = new Set<string>();
+  for (const group of byLook.values()) {
+    if (group.length < 2) continue;
+    for (const mix of group) if (mixSizeName(mix)) needing.add(mix.uuid);
+  }
+  return needing;
 }
 
 function isCrowdFavorites(candidate: HeroCandidate): boolean {
@@ -180,20 +266,21 @@ function isCrowdFavorites(candidate: HeroCandidate): boolean {
 
 /**
  * The one Boardsesh list the hub puts up front: Crowd Favorites for the board,
- * at the climber's angle when Boardsesh builds one there, else the most saved
- * Crowd Favorites, else the most saved list Boardsesh made. The candidates come
- * most saved first. Null when Boardsesh made nothing here.
+ * the one that best fits the climber's board (size, then angle), else the most
+ * saved Crowd Favorites, else the most saved list Boardsesh made. The candidates
+ * come most saved first. Null when Boardsesh made nothing here.
  */
 export function pickDiscoverHero<Candidate extends HeroCandidate>(
   candidates: readonly Candidate[],
-  angle: number | null | undefined,
+  preference: MixPreference,
 ): Candidate | null {
-  const crowdFavorites = candidates.filter(isCrowdFavorites);
-  if (angle != null) {
-    const atAngle = crowdFavorites.find((candidate) => generatedPlaylistDisplay(candidate.name).angle === angle);
-    if (atAngle) return atAngle;
+  let best: { candidate: Candidate; fit: number } | null = null;
+  for (const candidate of candidates) {
+    if (!isCrowdFavorites(candidate)) continue;
+    const fit = mixFit(candidate, preference);
+    if (!best || fit > best.fit) best = { candidate, fit };
   }
-  return crowdFavorites[0] ?? candidates[0] ?? null;
+  return best?.candidate ?? candidates[0] ?? null;
 }
 
 /** Two parts so a card can keep the grade whole and shorten only what follows it. */
