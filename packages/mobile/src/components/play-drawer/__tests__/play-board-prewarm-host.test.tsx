@@ -33,7 +33,7 @@ vi.mock('../../../hooks/use-native-climb-render', () => ({
 }));
 vi.mock('../../../hooks/use-play-drawer-surface', () => ({ usePlayDrawerSurface: () => ({ fieldColor: '#1C1C1E' }) }));
 vi.mock('../../../lib/board-render/warm-board-art-memory', () => ({ warmBoardArtMemory: vi.fn() }));
-vi.mock('../../LayeredClimbImage', () => ({ backgroundImageUri: (path: string) => path }));
+vi.mock('../../../lib/board-art-uri', () => ({ backgroundImageUri: (path: string) => path }));
 vi.mock('../../../lib/board-render/gpu-native-capability', () => ({ climbOverlayGpuApiVersion: 6 }));
 vi.mock('../../../../modules/climb-overlay-gpu/src', () => ({
   get NativeMotionClimbOverlayGPU() {
