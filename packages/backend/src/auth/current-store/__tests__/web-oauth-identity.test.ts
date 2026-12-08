@@ -30,7 +30,7 @@ import {
   type WebOAuthIntentCommand,
   type WebOAuthResolveCommand,
 } from '@boardsesh/auth-protocol';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { handleCurrentStoreWebOAuth } from '../../../handlers/current-store-web-oauth';
@@ -1052,6 +1052,15 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
     expect(resolved(await post('resolve', resolveCommand(await intent(), { subject }))).createdUser).toBe(true);
   });
   describe('pre-enforcement identity-only commands on distinct private paths', () => {
+    const suiteMirrorMode = process.env.AUTH_IDENTITY_MIRROR;
+    const suiteCutoffMode = process.env.AUTH_CUTOFF_ENFORCEMENT;
+    const suiteCommandMode = process.env.CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE;
+    afterEach(() => {
+      // The outer fixture must revoke the same grants it installed in the mirror suite.
+      vi.stubEnv('AUTH_IDENTITY_MIRROR', suiteMirrorMode);
+      vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', suiteCutoffMode);
+      vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', suiteCommandMode);
+    });
     beforeEach(async () => {
       vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', 'backend-staging');
       vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
