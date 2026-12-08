@@ -50,10 +50,12 @@ vi.mock('next-auth/providers/credentials', () => ({
 
 // Mock native-oauth transfer verification
 const mockVerifyNativeOAuthTransferToken = vi.fn();
-const mockNativeOAuthTransferSpentMarker = vi.fn();
+const mockNativeTransferClaim = vi.fn();
+vi.mock('../native-transfer-command-client.server', () => ({
+  createNativeTransferCommandClient: () => ({ claim: mockNativeTransferClaim }),
+}));
 vi.mock('../native-oauth-transfer', () => ({
   verifyNativeOAuthTransferToken: (...args: unknown[]) => mockVerifyNativeOAuthTransferToken(...args),
-  nativeOAuthTransferSpentMarker: (...args: unknown[]) => mockNativeOAuthTransferSpentMarker(...args),
 }));
 
 // Mock bcrypt
@@ -1039,26 +1041,9 @@ describe('CredentialsProvider.authorize — email/password', () => {
 // =============================================================================
 
 describe('CredentialsProvider.authorize — native-oauth', () => {
-  const spentMarker = { identifier: 'ba03-web-auth:abc', token: 'abc', expires: new Date('2026-04-03T12:07:05Z') };
-  const mockClaimReturning = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mockNativeOAuthTransferSpentMarker.mockReturnValue(spentMarker);
-    mockClaimReturning.mockResolvedValue([{ token: spentMarker.token }]);
-    mockDbInsertValues.mockImplementation(() => ({
-      onConflictDoNothing: vi.fn(() => ({ returning: mockClaimReturning })),
-    }));
-
-    mockDbSelect.mockReturnValue({ from: mockDbFrom });
-    mockDbFrom.mockReturnValue({ where: mockDbWhere });
-    mockDbWhere.mockReturnValue({ limit: mockDbLimit });
-    mockDbLimit.mockResolvedValue([]);
-  });
-
-  afterEach(() => {
-    mockDbInsertValues.mockImplementation(() => ({ onConflictDoNothing: vi.fn().mockResolvedValue(undefined) }));
+    mockNativeTransferClaim.mockReset();
   });
 
   it('returns null when transferToken is missing', async () => {
@@ -1081,52 +1066,23 @@ describe('CredentialsProvider.authorize — native-oauth', () => {
     expect(result).toBeNull();
   });
 
-  it('returns null when user not found in DB', async () => {
-    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: 'user-99', nextPath: '/' });
-    mockDbLimit.mockResolvedValue([]);
-
-    const provider = getNativeOAuthProvider();
-    const result = await provider.authorize?.({ transferToken: 'valid.token' });
-    expect(result).toBeNull();
+  it('returns null when the backend declines a missing user or a spent transfer', async () => {
+    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: 'user-99', generation: 0 });
+    mockNativeTransferClaim.mockResolvedValue({ outcome: 'denied' });
+    expect(await getNativeOAuthProvider().authorize?.({ transferToken: 'valid.token' })).toBeNull();
+    expect(mockDbInsertValues).not.toHaveBeenCalled();
   });
 
-  it('returns user object when token is valid and user exists', async () => {
+  it('returns the claimed user and signed generation without querying the web database', async () => {
     const user = { id: 'user-1', email: 'user@example.com', name: 'Test', image: '/img.png' };
-    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: 'user-1', nextPath: '/feed' });
-    mockDbLimit.mockResolvedValue([user]);
-
-    const provider = getNativeOAuthProvider();
-    const result = await provider.authorize?.({ transferToken: 'valid.token' });
-
-    expect(result).toEqual({
-      id: 'user-1',
-      email: 'user@example.com',
-      name: 'Test',
-      image: '/img.png',
-      nativeOAuthSourceGeneration: 0,
+    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: user.id, generation: 3 });
+    mockNativeTransferClaim.mockResolvedValue({ outcome: 'claimed', user, sourceGeneration: 3 });
+    expect(await getNativeOAuthProvider().authorize?.({ transferToken: 'valid.token' })).toEqual({
+      ...user,
+      nativeOAuthSourceGeneration: 3,
     });
-    expect(mockDbInsertValues).toHaveBeenCalledWith(spentMarker);
-  });
-
-  it('refuses a transfer token that was already spent', async () => {
-    const user = { id: 'user-1', email: 'user@example.com', name: 'Test', image: '/img.png' };
-    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: 'user-1', nextPath: '/feed' });
-    mockDbLimit.mockResolvedValue([user]);
-    mockClaimReturning.mockResolvedValue([]);
-
-    const provider = getNativeOAuthProvider();
-    expect(await provider.authorize?.({ transferToken: 'valid.token' })).toBeNull();
-    expect(mockDbInsertValues).toHaveBeenCalledWith(spentMarker);
-  });
-
-  it('refuses when no spent marker can be derived', async () => {
-    const user = { id: 'user-1', email: 'user@example.com', name: 'Test', image: '/img.png' };
-    mockVerifyNativeOAuthTransferToken.mockReturnValue({ userId: 'user-1', nextPath: '/feed' });
-    mockDbLimit.mockResolvedValue([user]);
-    mockNativeOAuthTransferSpentMarker.mockReturnValue(null);
-
-    const provider = getNativeOAuthProvider();
-    expect(await provider.authorize?.({ transferToken: 'valid.token' })).toBeNull();
+    expect(mockNativeTransferClaim).toHaveBeenCalledWith('valid.token');
+    expect(mockDbSelect).not.toHaveBeenCalled();
     expect(mockDbInsertValues).not.toHaveBeenCalled();
   });
 });

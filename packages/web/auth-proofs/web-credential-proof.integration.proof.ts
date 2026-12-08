@@ -25,7 +25,10 @@ import {
 import { handleCurrentStoreWebSignOut } from '../../backend/src/handlers/current-store-web-signout';
 import { handleCurrentStoreWebAuth } from '../../backend/src/handlers/current-store-web-auth';
 import { handleCurrentStoreNativeTransfer } from '../../backend/src/handlers/current-store-native-transfer';
-import { NATIVE_TRANSFER_COMMAND_PATH } from '@boardsesh/auth-protocol/native-oauth-transfer';
+import {
+  NATIVE_TRANSFER_COMMAND_PATH,
+  PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH,
+} from '@boardsesh/auth-protocol/native-oauth-transfer';
 import { handleCurrentStoreWebOAuth } from '../../backend/src/handlers/current-store-web-oauth';
 import { recordSecurityMutation } from '../../backend/src/auth/current-store/security-mutations';
 import { lockEnforcedProjection } from '../../backend/src/auth/current-store/foundation-context';
@@ -184,7 +187,7 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     });
     patchNextRequestIo();
     server = createServer((request, response) => {
-      if (request.url === NATIVE_TRANSFER_COMMAND_PATH) {
+      if (request.url === NATIVE_TRANSFER_COMMAND_PATH || request.url === PRE_ENFORCEMENT_NATIVE_TRANSFER_PATH) {
         holder.nativeTransferRequests += 1;
         let database = environment.database;
         if (holder.nativeTransferUnavailable) {
@@ -680,6 +683,43 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
         .from(verificationTokens)
         .where(eq(verificationTokens.identifier, marker.identifier));
     }
+    it('publishes a legacy browser transfer through the pre-enforcement backend, once', async () => {
+      const userId = randomUUID();
+      await environment.database.insert(users).values({ id: userId, email: `transfer-${userId}@example.test` });
+      const proof = {
+        version: 1 as const,
+        userId,
+        authSessionId: randomUUID(),
+        generation: 0,
+        authenticatedAt: null,
+        linkGuarded: false,
+        requiresAccountCutoff: true as const,
+      };
+      const transfer = issueNativeOAuthTransferToken({ userId, nextPath: '/', credentialProof: proof });
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+      vi.stubEnv('CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE', 'off');
+      await environment.database
+        .update(authEmailProjection)
+        .set({ phase: 'prepared' })
+        .where(eq(authEmailProjection.projectionId, projectionId));
+      try {
+        const { response, cookie, claims } = await publish(transfer);
+        expect(response.status).toBe(200);
+        expect(cookie).toBeTruthy();
+        expect(claims).toMatchObject({ sub: userId, gen: 0, authSessionId: proof.authSessionId, legacy_no_sid: true });
+        expect(claims).not.toHaveProperty('auth_time');
+        expect(await markerRows(transfer)).toHaveLength(1);
+        const replay = await publish(transfer);
+        expect(replay.response.status).toBe(401);
+        expect(replay.cookie).toBeUndefined();
+        expect(holder.nativeTransferRequests).toBe(2);
+      } finally {
+        await environment.database
+          .update(authEmailProjection)
+          .set({ phase: 'enforced' })
+          .where(eq(authEmailProjection.projectionId, projectionId));
+      }
+    });
     it.each([true, false])(
       'publishes the exact source proof through real HTTP with unknown age=%s',
       async (unknownAge) => {
