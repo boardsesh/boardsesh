@@ -66,8 +66,11 @@ Nothing turns it on but the owner. Before setting it, the owner (runbook #7430):
    `prompt=select_account consent` forces a password), real Apple sign-in and
    link in Safari and Chrome (the form_post hold and resume; a second sign-in
    with no name), app.boardsesh.com signed in after a Google and an Apple
-   return, and the partner consent page under the mode (not covered by the
-   browser run; a follow-up).
+   return, and a full partner OAuth grant under the first-party browser mode.
+   `partner-consent.spec.ts` checks the consent page in Chromium and WebKit
+   with a real first-party session and local app metadata. A signed-out browser
+   sees the sign-in prompt. The partner journey exercises real grants in its
+   own allowlist and open-registration runs.
 6. **Decide the WebKit finding** (#7880, `cookie-order.spec.ts`): WebKit keeps
    a host-only login copy on www after a login sent from the app host, so such
    a browser stays signed out until it logs in on www. Production www should
