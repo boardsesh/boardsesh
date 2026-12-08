@@ -8,6 +8,12 @@ import { GetPlaylistsForClimbInputSchema, GetPlaylistsForClimbsInputSchema } fro
 import { getPlaylistFollowStats } from '../helpers/follow-stats';
 import { loadPlaylistPrimaryLayoutId, playlistLayoutName } from '../helpers/layout-name';
 import {
+  clampCoverClimbLimit,
+  coverClimbsViewerId,
+  loadPlaylistCoverClimbs,
+  type PlaylistCoverClimb,
+} from '../helpers/cover-climbs';
+import {
   loadCreatorSummary,
   loadPlaylistOwnerSummary,
   loadPlaylistSaveCount,
@@ -191,6 +197,19 @@ export const playlistsForClimbs = async (
 };
 
 /**
+ * The first climbs in the author's order that the viewer may see, for the
+ * cover art. Same field on both playlist types; one query per page for each
+ * viewer and limit (`loadPlaylistCoverClimbs`).
+ */
+function coverClimbs(
+  parent: { id: string },
+  args: { limit?: number | null },
+  ctx: ConnectionContext,
+): Promise<PlaylistCoverClimb[]> {
+  return loadPlaylistCoverClimbs(parent.id, coverClimbsViewerId(ctx), clampCoverClimbLimit(args.limit));
+}
+
+/**
  * `Playlist.gradeSummary`: a primary-key read of `playlist_grade_summaries`,
  * the same table and shape Discover's band uses. A field resolver rather than
  * a join in `playlist`, so the app's playlist reads keep their query plan and
@@ -224,6 +243,7 @@ export const playlistFieldResolvers = {
     loadPlaylistPrimaryLayoutId(parent),
   layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
     playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
+  coverClimbs,
 };
 
 /**
@@ -244,4 +264,5 @@ export const discoverablePlaylistFieldResolvers = {
     loadPlaylistPrimaryLayoutId(parent),
   layoutName: async (parent: { id: string; boardType: string; layoutId: number | null }): Promise<string | null> =>
     playlistLayoutName(parent.boardType, await loadPlaylistPrimaryLayoutId(parent)),
+  coverClimbs,
 };

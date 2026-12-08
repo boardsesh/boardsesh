@@ -2847,6 +2847,32 @@ type Playlist {
   primaryLayoutId: Int
   "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
   layoutName: String
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
+}
+
+"""
+One climb on a playlist's cover: enough to draw it on the playlist's board.
+Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+"""
+type PlaylistCoverClimb {
+  "Climb UUID"
+  uuid: ID!
+  "Encoded hold positions and colors"
+  frames: String!
+  "Layout the climb was set on"
+  layoutId: Int!
+  "Product sizes the climb fits on. Null when the server has no compatibility data for it."
+  compatibleSizeIds: [Int!]
+  "The angle it was added to the playlist at, else the setter's angle. Null when neither is known."
+  angle: Int
 }
 
 """
@@ -3356,6 +3382,15 @@ type DiscoverablePlaylist {
   generatedAngle: Int
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
   gradeSummary: PlaylistGradeSummary
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
 }
 
 """
