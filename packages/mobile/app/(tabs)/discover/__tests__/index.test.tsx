@@ -1079,6 +1079,19 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
     expect(container.querySelector('[data-hero]')?.getAttribute('data-hero')).toBe('crowd-45');
   });
 
+  it('keeps a later page’s copy of the pick at another angle off the shelf', () => {
+    madeHook.playlists = [
+      made('crowd-45', 'Crowd Favorites · Kilter Original 12 x 12 @ 45°'),
+      ...Array.from({ length: 9 }, (_, index) => made(`gems-${index}`, `Hidden Gems · Board ${index} @ 40°`)),
+      // Page two: the same list at the climber's angle.
+      made('crowd-40', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°'),
+    ];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-hero')).toBe('crowd-45');
+    const more = container.querySelector('[data-scroll-section="library.sections.moreFromBoardsesh"]');
+    expect(more?.querySelector('[data-card="Crowd Favorites"]')).toBeNull();
+  });
+
   it('adds the smart lists Boardsesh picks for the climber after its nightly lists', () => {
     madeHook.playlists = [made('hidden', 'Hidden Gems · Kilter Original 12 x 12 @ 40°')];
     const { container } = renderHub();

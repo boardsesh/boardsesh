@@ -143,7 +143,17 @@ export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(playli
 export type AngledMix = { name: string; boardType: string; layoutId?: number | null };
 
 /**
- * One Boardsesh list per kind and layout: the one built at the climber's angle,
+ * One Boardsesh list's kind and board, without its angle:
+ * "Crowd Favorites · Kilter Original 8 x 12 @ 40°" and its 45° copy share a key,
+ * the 12 x 12 list does not. The size stays in the key because a climber on an
+ * 8 x 12 board can't climb everything on a 12 x 12 list.
+ */
+export function mixGroupKey(mix: AngledMix): string {
+  return `${mix.boardType}:${mix.layoutId ?? ''}:${mix.name.replace(GENERATED_ANGLE, '').trimEnd()}`;
+}
+
+/**
+ * One Boardsesh list per kind and board: the one built at the climber's angle,
  * else the first (the most saved). Boardsesh builds each kind at several angles,
  * so without this a shelf read "Fresh, Hidden Gems, Fresh". Lists keep their
  * order. Without an angle, the first of each kind stays.
@@ -151,15 +161,14 @@ export type AngledMix = { name: string; boardType: string; layoutId?: number | n
 export function mixesForAngle<Mix extends AngledMix>(mixes: readonly Mix[], angle: number | null | undefined): Mix[] {
   const chosen = new Map<string, Mix>();
   for (const mix of mixes) {
-    const { title, angle: mixAngle } = generatedPlaylistDisplay(mix.name);
-    const key = `${mix.boardType}:${mix.layoutId ?? ''}:${title}`;
+    const key = mixGroupKey(mix);
     const current = chosen.get(key);
     if (!current) {
       chosen.set(key, mix);
       continue;
     }
     const currentAtAngle = angle != null && generatedPlaylistDisplay(current.name).angle === angle;
-    if (!currentAtAngle && angle != null && mixAngle === angle) chosen.set(key, mix);
+    if (!currentAtAngle && angle != null && generatedPlaylistDisplay(mix.name).angle === angle) chosen.set(key, mix);
   }
   const kept = new Set(chosen.values());
   return mixes.filter((mix) => kept.has(mix));

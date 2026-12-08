@@ -21,7 +21,7 @@ import { StyleSheet, View } from 'react-native';
 import { FAB } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardThumbnailBoard } from '../../../src/components/boards/BoardThumbnail';
-import { Button } from '../../../src/components/Button';
+import { DiscoverCustomizeButton } from '../../../src/components/playlist/DiscoverCustomizeButton';
 import { DiscoverTopChrome } from '../../../src/components/chrome';
 import { iconMap } from '../../../src/components/icon-map';
 import { TabBarHideFollower } from '../../../src/components/navigation/TabBarHideFollower';
@@ -61,6 +61,7 @@ import {
   discoverMutedLine,
   generatedPlaylistDisplay,
   mixesForAngle,
+  mixGroupKey,
   PERSONAL_SMART_PLAYLIST_TYPES,
   pickDiscoverHero,
   QUICK_GRID_LIMIT,
@@ -366,9 +367,11 @@ export default function DiscoverLibrary() {
   const moreCards = useMemo<MoreCard[]>(() => {
     if (!showMore) return [];
     // One list per kind, at the climber's angle: Boardsesh builds each kind at
-    // several angles, and "Fresh, Hidden Gems, Fresh" read as a repeat.
+    // several angles, and "Fresh, Hidden Gems, Fresh" read as a repeat. The pick's
+    // kind stays off too, so a later page can't add a second Crowd Favorites.
+    const heroGroup = hero ? mixGroupKey(hero) : null;
     const cohortCards: MoreCard[] = mixesForAngle(madeItems, activeBoard?.angle)
-      .filter((playlist) => playlist.uuid !== hero?.uuid)
+      .filter((playlist) => mixGroupKey(playlist) !== heroGroup)
       .map((playlist) => ({ kind: 'playlist', playlist }));
     // A smart list Boardsesh picks for this climber, once it has climbs for them.
     const smartCards: MoreCard[] =
@@ -379,7 +382,7 @@ export default function DiscoverLibrary() {
           })
         : [];
     return [...cohortCards, ...smartCards];
-  }, [showMore, madeItems, activeBoard?.angle, hero?.uuid, isAuthenticated, userId, smartCountsByType]);
+  }, [showMore, madeItems, activeBoard?.angle, hero, isAuthenticated, userId, smartCountsByType]);
 
   // New benchmarks: Boardsesh's lists of the newest benchmarks, one per layout
   // and angle, on this width. The climber's own board's list leads and is the
@@ -1175,15 +1178,7 @@ export default function DiscoverLibrary() {
         ))}
       footer={
         emptyState === 'none' || emptyState === 'empty' ? (
-          <View style={styles.customize}>
-            <Button
-              title={t('library.customizeDiscover')}
-              variant="outlined"
-              size="small"
-              icon="view.options"
-              onPress={openDiscoverSettings}
-            />
-          </View>
+          <DiscoverCustomizeButton title={t('library.customizeDiscover')} onPress={openDiscoverSettings} />
         ) : null
       }
       chrome={
@@ -1234,5 +1229,4 @@ export default function DiscoverLibrary() {
 const styles = StyleSheet.create({
   createFab: { position: 'absolute', right: spacing[4] },
   // The last shelf ends with its 28pt gap; the button sits centred under it.
-  customize: { flexDirection: 'row', justifyContent: 'center', paddingBottom: spacing[6] },
 });

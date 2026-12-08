@@ -56,22 +56,30 @@ export function playlistCardMetrics(
 }
 
 /**
- * Glyph advances in ems. Semibold digits and capitals run about 0.62em in SF and
- * Roboto (see lib/chart/label-metrics.ts); most lower-case letters are narrower,
- * so the guess errs wide. A line it calls full may still have room, which costs
- * a blank line; the reverse would cut text.
+ * Glyph advances in ems, rounded up from SF Pro Text semibold as Core Text lays
+ * it out (Roboto is narrower; regular weight and the Display cut used from 20pt
+ * up are narrower too). Capitals run 0.6-0.79em and digits 0.5-0.68, so each
+ * class takes about its widest common glyph and the glyphs grades lean on get
+ * their own. Most lower-case letters are narrower than their 0.62, so the guess
+ * errs wide: a line it calls full may still have room, which costs a blank line;
+ * the reverse would cut text.
  */
-const GLYPH_EM = 0.62;
+const LOWER_EM = 0.62;
+const CAPITAL_EM = 0.8;
+const DIGIT_EM = 0.67;
 const GLYPH_EM_BY_CHARACTER: Readonly<Record<string, number>> = {
   ' ': 0.28,
-  ' ': 0.2,
-  '·': 0.28,
+  '\u2009': 0.2,
+  '·': 0.3,
   '.': 0.28,
   ',': 0.28,
   "'": 0.24,
   '/': 0.32,
   '-': 0.36,
-  '–': 0.5,
+  '–': 0.6,
+  '+': 0.68,
+  '1': 0.52,
+  V: 0.72,
   '°': 0.4,
   i: 0.28,
   j: 0.28,
@@ -85,6 +93,18 @@ const GLYPH_EM_BY_CHARACTER: Readonly<Record<string, number>> = {
   M: 0.92,
   W: 1,
 };
+/**
+ * From 28pt up SF Pro draws its Display cut, about 6% narrower per em than the
+ * Text cut the table is measured from ("V10–V14" is 4.33em at 12pt, 4.08em at
+ * 100pt). Without it a grade at the largest text sizes would wrap a line early.
+ */
+const DISPLAY_FROM = 28;
+const DISPLAY_SCALE = 0.94;
+
+/** One em at `fontSize`, in points. */
+function emWidth(fontSize: number): number {
+  return fontSize >= DISPLAY_FROM ? fontSize * DISPLAY_SCALE : fontSize;
+}
 /** A line can break after these, as it can after a space (UAX #14). */
 const BREAK_AFTER = new Set([' ', ' ', '-', '–', '/']);
 /** CJK and emoji: about 1em, and a line can break between any two. */
@@ -97,7 +117,9 @@ function glyphEm(glyph: string): number {
   // Joiners and variation selectors draw nothing on their own.
   if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f)) return 0;
   if (code >= WIDE_FROM) return code >= 0x1f000 ? 1.3 : 1;
-  return GLYPH_EM;
+  if (glyph >= 'A' && glyph <= 'Z') return CAPITAL_EM;
+  if (glyph >= '0' && glyph <= '9') return DIGIT_EM;
+  return LOWER_EM;
 }
 
 function isWide(glyph: string): boolean {
@@ -108,7 +130,7 @@ function isWide(glyph: string): boolean {
 export function estimateTextWidth(text: string, fontSize: number): number {
   let ems = 0;
   for (const glyph of text) ems += glyphEm(glyph);
-  return ems * fontSize;
+  return ems * emWidth(fontSize);
 }
 
 /** `text` cut where a line may break: after a space or a dash, and around each wide glyph. */
@@ -156,7 +178,7 @@ export function estimateLineCount(text: string, fontSize: number, width: number)
       continue;
     }
     for (const glyph of word) {
-      const glyphAdvance = glyphEm(glyph) * fontSize;
+      const glyphAdvance = glyphEm(glyph) * emWidth(fontSize);
       if (used > 0 && used + glyphAdvance > width) {
         lines += 1;
         used = 0;

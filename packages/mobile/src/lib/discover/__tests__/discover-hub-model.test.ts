@@ -5,6 +5,7 @@ import {
   generatedPlaylistDisplay,
   joinDiscoverMutedLine,
   mixesForAngle,
+  mixGroupKey,
   pickDiscoverHero,
   quickGridTileKey,
   withoutRepeatedLists,
@@ -129,6 +130,25 @@ describe('mixesForAngle', () => {
     ];
     expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
     expect(mixesForAngle(lists, null).map((list) => list.uuid)).toEqual(['fresh-45', 'fresh-original']);
+  });
+
+  it('keeps one per board size: an 8 x 12 board can’t climb all of a 12 x 12 list', () => {
+    const lists = [
+      mix('crowd-12-45', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 45°'),
+      mix('crowd-12-40', 'Crowd Favorites · Decoy Dungeon Trainer 12 x 12 @ 40°'),
+      mix('crowd-8-40', 'Crowd Favorites · Decoy Dungeon Trainer 8 x 12 @ 40°'),
+    ];
+    expect(mixesForAngle(lists, 40).map((list) => list.uuid)).toEqual(['crowd-12-40', 'crowd-8-40']);
+  });
+});
+
+describe('mixGroupKey', () => {
+  it('matches the same kind and board at another angle, never another size or layout', () => {
+    const at = (name: string, layoutId = 8) => mixGroupKey({ name, boardType: 'kilter', layoutId });
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).toBe(at('Fresh · Kilter Homewall 10 x 12 @ 45°'));
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Fresh · Kilter Homewall 8 x 12 @ 40°'));
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Fresh · Kilter Homewall 10 x 12 @ 40°', 1));
+    expect(at('Fresh · Kilter Homewall 10 x 12 @ 40°')).not.toBe(at('Hidden Gems · Kilter Homewall 10 x 12 @ 40°'));
   });
 });
 

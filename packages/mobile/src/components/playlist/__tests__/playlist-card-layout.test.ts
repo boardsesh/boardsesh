@@ -53,8 +53,19 @@ describe('estimateLineCount', () => {
   });
 
   it('errs wide: a digit-and-capital band measures at least its real width', () => {
-    // "V10–V14" in SF Pro semibold at 12pt draws about 43pt.
-    expect(estimateTextWidth('V10–V14', 12)).toBeGreaterThanOrEqual(43);
+    // "V10–V14" in SF Pro Text regular at 12pt draws 49.6pt.
+    expect(estimateTextWidth('V10–V14', 12)).toBeGreaterThanOrEqual(49.6);
+  });
+
+  // Widths below were measured in SF Pro semibold through Core Text.
+  it('gives an all-caps title that really wraps its second line', () => {
+    // 107.6pt at 13pt: one line would cut it to "DOOM CRUS…" on a 104pt card.
+    expect(estimateLineCount('DOOM CRUSHER', 13, 104)).toBe(2);
+  });
+
+  it('wraps a Font grade that lands within a point of the edge', () => {
+    // 104.3pt at 26pt (caption1 at the second accessibility size) on a 104pt card.
+    expect(estimateLineCount('6C – 6C+', 26, 104)).toBe(2);
   });
 });
 

@@ -6,14 +6,13 @@ import { GlassActionToolbar, GlassToolbarAction } from '../chrome/GlassActionToo
 import { ChromeIconButton } from '../ChromeIconButton';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { Text } from '../Text';
-import { Button } from '../Button';
+import { DiscoverCustomizeButton } from './DiscoverCustomizeButton';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
 import type { StoryModule } from '../../dev/stories/types';
-import { spacing } from '../../theme/tokens';
 import { DiscoverLibraryView, type DiscoverLibraryViewProps } from './DiscoverLibraryView';
 import { DiscoverScopeCapsule } from './DiscoverScopeCapsule';
 import { DiscoverScopeLadder } from './DiscoverScopeLadder';
@@ -462,15 +461,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
         }
         footer={
           state === 'none' || state === 'ladder' || state === 'allBoards' ? (
-            <View style={styles.customize}>
-              <Button
-                title={t('library.customizeDiscover')}
-                variant="outlined"
-                size="small"
-                icon="view.options"
-                onPress={noop}
-              />
-            </View>
+            <DiscoverCustomizeButton title={t('library.customizeDiscover')} onPress={noop} />
           ) : null
         }
       />
@@ -526,6 +517,5 @@ const stories: StoryModule = {
 };
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  customize: { flexDirection: 'row', justifyContent: 'center', paddingBottom: spacing[6] },
 });
 export default stories;
