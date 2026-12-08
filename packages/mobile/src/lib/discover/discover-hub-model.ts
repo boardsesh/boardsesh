@@ -135,11 +135,19 @@ export type RepeatablePlaylist = { creatorId: string; name: string };
  * "Kids" twice (one per board, or saved over) reads as a bug, not as choice.
  * Names compare without case or edge spaces. The first, most saved or newest
  * by the shelf's order, stays.
+ *
+ * `boardOf` is the board a widened card prints in place of its creator. Lists
+ * it tells apart ("Kids · Kilter Original", "Kids · Kilter Homewall") are two
+ * real lists that no longer look alike, so both stay.
  */
-export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(playlists: readonly Playlist[]): Playlist[] {
+export function withoutRepeatedLists<Playlist extends RepeatablePlaylist>(
+  playlists: readonly Playlist[],
+  boardOf?: (playlist: Playlist) => string | null,
+): Playlist[] {
   const seen = new Set<string>();
   return playlists.filter((playlist) => {
-    const key = `${playlist.creatorId}\u0000${playlist.name.trim().toLocaleLowerCase()}`;
+    const board = boardOf?.(playlist) ?? '';
+    const key = `${playlist.creatorId}\u0000${playlist.name.trim().toLocaleLowerCase()}\u0000${board}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -267,20 +275,29 @@ function isCrowdFavorites(candidate: HeroCandidate): boolean {
 /**
  * The one Boardsesh list the hub puts up front: Crowd Favorites for the board,
  * the one that best fits the climber's board (size, then angle), else the most
- * saved Crowd Favorites, else the most saved list Boardsesh made. The candidates
- * come most saved first. Null when Boardsesh made nothing here.
+ * saved Crowd Favorites. With no Crowd Favorites, the kind of the most saved list
+ * Boardsesh made, again the one that best fits: More from Boardsesh leaves the
+ * pick's whole group off, so a pick at another angle would hide the climber's.
+ * The candidates come most saved first. Null when Boardsesh made nothing here.
  */
 export function pickDiscoverHero<Candidate extends HeroCandidate>(
   candidates: readonly Candidate[],
   preference: MixPreference,
 ): Candidate | null {
+  const first = candidates[0];
+  if (!first) return null;
+  const hasCrowdFavorites = candidates.some(isCrowdFavorites);
+  const firstKind = generatedPlaylistDisplay(first.name).title;
   let best: { candidate: Candidate; fit: number } | null = null;
   for (const candidate of candidates) {
-    if (!isCrowdFavorites(candidate)) continue;
+    const inKind = hasCrowdFavorites
+      ? isCrowdFavorites(candidate)
+      : generatedPlaylistDisplay(candidate.name).title === firstKind;
+    if (!inKind) continue;
     const fit = mixFit(candidate, preference);
     if (!best || fit > best.fit) best = { candidate, fit };
   }
-  return best?.candidate ?? candidates[0] ?? null;
+  return best?.candidate ?? first;
 }
 
 /** Two parts so a card can keep the grade whole and shorten only what follows it. */
