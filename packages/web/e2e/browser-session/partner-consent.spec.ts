@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { signInOnWww } from './helpers';
-import { LOGIN_COOKIE, SESSION_COOKIE_NAME, WWW_ORIGIN } from './stack';
+import { LEGACY_COOKIE, LOGIN_COOKIE, SESSION_COOKIE_NAME, WWW_ORIGIN } from './stack';
 import { PARTNER_CONSENT_DETAILS_URL, PARTNER_CONSENT_PATH } from '../../app/lib/partner-oauth/authorization-query';
 
 test.skip(
@@ -67,6 +67,9 @@ test('partner consent names the first-party account and asks a signed-out browse
 
     const account = freshAccount();
     await signInOnWww(page, account);
+    // A real login also writes a legacy rollback cookie. Exercise the consent
+    // page with only the first-party session available to its server-side read.
+    await context.clearCookies({ name: LEGACY_COOKIE });
     const sessionCookieNames = (await context.cookies(WWW_ORIGIN))
       .map((cookie) => cookie.name)
       .filter((name) => SESSION_COOKIE_NAME.test(name));
