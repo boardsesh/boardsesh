@@ -7,6 +7,7 @@ import type {
   Climb,
   ClimbSearchInput,
   Grade,
+  SetterAvatar,
   SetterStat,
   SetterStatsInput,
   Angle,
@@ -353,6 +354,33 @@ export type GetSetterStatsQueryVariables = {
 
 export type GetSetterStatsQueryResponse = {
   setterStats: SetterStat[];
+};
+
+/**
+ * Photos for the Discover setter row. Network only: `setterStats` answers from
+ * the device once a board is downloaded, and the device has no photos.
+ *
+ * `userId` is selected though the row never reads it: the screenshot recorder's
+ * pseudonymiser only blanks an `avatarUrl` that sits beside a `userId`, so
+ * without it a recording would keep other climbers' photos.
+ */
+export const GET_SETTER_AVATARS = gql`
+  query GetSetterAvatars($boardType: String!, $usernames: [String!]!) {
+    setterAvatars(boardType: $boardType, usernames: $usernames) {
+      setterUsername
+      userId
+      avatarUrl
+    }
+  }
+`;
+
+export type GetSetterAvatarsQueryVariables = {
+  boardType: string;
+  usernames: string[];
+};
+
+export type GetSetterAvatarsQueryResponse = {
+  setterAvatars: SetterAvatar[];
 };
 
 export const SEARCH_CLIMBS_COUNT = gql`

@@ -12,7 +12,8 @@ import { useOptionalTheme } from '../providers/theme-provider';
  * What an avatar shows with no photo (or once its photo fails to load):
  * - `initials` (the default): the name's initials in a secondary-label grey on a quiet grey.
  * - `monogram`: a setter monogram, one or two letters on one of eight muted hues
- *   hashed from the name, so a row of setters reads as different people.
+ *   hashed from the name, so a row of setters reads as different people. A photo
+ *   loads over it, so the monogram shows until the photo has painted.
  */
 export type AvatarFallback = 'initials' | 'monogram';
 
@@ -81,23 +82,10 @@ export function Avatar({
   // uri (rather than a boolean) auto-retries when a re-upload produces a new
   // `?v=`-versioned URL.
   const [failedUri, setFailedUri] = useState<string | null>(null);
-
-  if (uri && uri !== failedUri) {
-    return (
-      // Uses react-native's core <Image> (not expo-image), so there's no
-      // allowDownscaling prop — but none is needed: RCTImageLoader decodes
-      // and downscales off the main thread, and sizedAvatarUri requests a
-      // ≤280px source, so any resize is trivial. Avatars were never part of
-      // the expo-image main-thread hang this PR fixes.
-      <Image
-        testID={testID}
-        source={{ uri: sizedAvatarUri(uri, size) }}
-        accessibilityLabel={accessibilityLabel}
-        onError={() => setFailedUri(uri)}
-        style={{ width: size, height: size, borderRadius, backgroundColor: neutralFill }}
-      />
-    );
-  }
+  // Which photo has painted, tracked by uri for the same reason: a monogram
+  // stays under its photo until then (see below).
+  const [loadedUri, setLoadedUri] = useState<string | null>(null);
+  const photoUri = uri && uri !== failedUri ? uri : null;
 
   const fontSize = size * 0.4;
   // Override lineHeight too: the caption1 variant pins it to 16, which is smaller
@@ -112,16 +100,51 @@ export function Avatar({
   if (fallback === 'monogram') {
     const hueIndex = monogramHueIndexProp ?? monogramHueIndex(name ?? '');
     const palette = MONOGRAM_PALETTE[hueIndex] ?? MONOGRAM_PALETTE[0];
+    // A photo loads over the monogram rather than over the grey, so a setter
+    // row never flashes grey circles. Once the photo has painted, the fill and
+    // letters go: nothing can show through a transparent photo or rim its edge.
+    const photoShown = photoUri !== null && photoUri === loadedUri;
     return (
       <View
         testID={testID}
         accessibilityLabel={accessibilityLabel}
-        style={[styles.fallback, monogramFillStyles[hueIndex] ?? monogramFillStyles[0], shape]}
+        style={[styles.fallback, photoShown ? null : (monogramFillStyles[hueIndex] ?? monogramFillStyles[0]), shape]}
       >
-        <Text variant="caption1" color={palette.ink} style={letterStyle} allowFontScaling={false}>
-          {monogramLetters(name ?? '') || '?'}
-        </Text>
+        {photoShown ? null : (
+          <Text variant="caption1" color={palette.ink} style={letterStyle} allowFontScaling={false}>
+            {monogramLetters(name ?? '') || '?'}
+          </Text>
+        )}
+        {photoUri ? (
+          // No Android fade: `onLoad` fires as a remote photo's 300 ms fade-in
+          // starts, so the monogram would go while the photo is still see-through
+          // and the circle would flash the page behind it.
+          <Image
+            source={{ uri: sizedAvatarUri(photoUri, size) }}
+            fadeDuration={0}
+            onLoad={() => setLoadedUri(photoUri)}
+            onError={() => setFailedUri(photoUri)}
+            style={[styles.photo, shape]}
+          />
+        ) : null}
       </View>
+    );
+  }
+
+  if (photoUri) {
+    return (
+      // Uses react-native's core <Image> (not expo-image), so there's no
+      // allowDownscaling prop — but none is needed: RCTImageLoader decodes
+      // and downscales off the main thread, and sizedAvatarUri requests a
+      // ≤280px source, so any resize is trivial. Avatars were never part of
+      // the expo-image main-thread hang this PR fixes.
+      <Image
+        testID={testID}
+        source={{ uri: sizedAvatarUri(photoUri, size) }}
+        accessibilityLabel={accessibilityLabel}
+        onError={() => setFailedUri(photoUri)}
+        style={{ width: size, height: size, borderRadius, backgroundColor: neutralFill }}
+      />
     );
   }
 
@@ -149,5 +172,10 @@ const styles = StyleSheet.create({
   fallback: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  photo: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
 });
