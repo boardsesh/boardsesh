@@ -642,14 +642,20 @@ const NOT_APPLICABLE: Record<string, string> = {
   'Query.notificationActors': 'the users behind a notification',
 
   // --- playlist METADATA, as opposed to playlist CLIMBS -----------------------
-  'Query.playlist': 'one playlist row — name, board type, counts. `playlistClimbs` is the reader that names climbs',
-  'Query.userPlaylists': 'playlist rows, no climbs',
-  'Query.allUserPlaylists': 'playlist rows, no climbs',
-  'Query.myPinnedPlaylists': 'playlist rows, no climbs, and the seed pins none',
-  'Query.discoverPlaylists': 'playlist rows, no climbs',
-  'Query.userPublicPlaylists': 'playlist rows, no climbs: the same rows as discoverPlaylists, narrowed to one creator',
+  // `coverClimbs` on Playlist and DiscoverablePlaylist does name climbs (frames).
+  // Query.playlist and Query.userPlaylists reach it within the depth-2 selection,
+  // so they are swept like any climb reader. The rows below return no seeded
+  // playlist, or wrap it a level deeper than depth 2; their cover is the same
+  // field resolver, pinned by those two rows and by playlist-cover-climbs.test.ts.
+  'Query.allUserPlaylists': 'playlist rows behind a result wrapper, so coverClimbs is past the depth-2 selection',
+  'Query.myPinnedPlaylists': 'playlist rows, and the seed pins none',
+  'Query.discoverPlaylists':
+    'playlist rows behind a result wrapper, and the owner gets none for the seeded layout-scoped call',
+  'Query.userPublicPlaylists':
+    'the same rows as discoverPlaylists, narrowed to one creator, behind the same wrapper (coverClimbs past depth 2)',
   'Query.playlistCreators': 'the users who made playlists on a board config',
-  'Query.searchPlaylists': 'playlist rows and their creators, no climbs: the same rows as discoverPlaylists',
+  'Query.searchPlaylists':
+    'the same rows as discoverPlaylists, behind the same wrapper; the sweep sends an empty query, which validation refuses',
   'Query.playlistScopeCounts':
     'counts of public playlists per board type and layout, never a climb; otherLayouts leaves spray out so it cannot list walls',
   'Query.playlistsForClimb': 'playlist ids for the climb uuid the caller sent',
