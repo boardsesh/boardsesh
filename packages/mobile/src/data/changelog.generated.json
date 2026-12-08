@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-07T22:13:44.656Z",
+  "generatedAt": "2026-12-08T00:22:45.485Z",
   "entries": [
+    {
+      "prNumber": 8433,
+      "category": "fixed",
+      "title": "Keep switching climbs and tabs without the app freezing.",
+      "mergedAt": "2026-12-07T23:56:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8433"
+    },
     {
       "prNumber": 8464,
       "category": "fixed",
