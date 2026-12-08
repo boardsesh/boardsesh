@@ -173,6 +173,10 @@ beforeAll(async () => {
 
   // Rows inserted out of position order, so the row id order is not the answer;
   // two rows share position 2 and come back in the list's order, earlier add first.
+  // Only while the limit keeps both: a limit that cuts through the tie picks in
+  // index order (`playlistCoverClimbsQuery`), and this test schema has no
+  // `playlist_climbs_position_idx`, so its plan is not production's. Read this
+  // list with limit 1 or 3; the limit-2 cases use `hidden-first`.
   await seedPlaylist({
     name: 'ordered',
     rows: [
@@ -193,6 +197,7 @@ beforeAll(async () => {
       { climb: 'a', position: 4 },
       { climb: 'b', position: 5 },
       { climb: 'c', position: 6 },
+      { climb: 'd', position: 7 },
     ],
   });
   await seedPlaylist({ name: 'empty' });
@@ -323,7 +328,9 @@ describe('coverClimbs', () => {
           }
         }
       `,
-      { id: `${PREFIX}ordered` },
+      // No position ties here, so limit 2 has one answer whatever the plan; and four
+      // climbs the other climber may see, so the cap at 3 shows.
+      { id: `${PREFIX}hidden-first` },
       OTHER,
     );
     expect(uuids(reply.playlist.byDefault)).toEqual(['a']);
@@ -455,7 +462,7 @@ describe('coverClimbs on a page of playlists', () => {
           searchPlaylists(input: $input) {
             playlists {
               uuid
-              coverClimbs(limit: 2) {
+              coverClimbs(limit: 3) {
                 uuid
               }
             }
@@ -466,6 +473,6 @@ describe('coverClimbs on a page of playlists', () => {
       OTHER,
     );
     const ordered = reply.searchPlaylists.playlists.find((playlist) => playlist.uuid === `${PREFIX}ordered`);
-    expect(ordered && uuids(ordered.coverClimbs)).toEqual(['a', 'b']);
+    expect(ordered && uuids(ordered.coverClimbs)).toEqual(['a', 'b', 'c']);
   });
 });
