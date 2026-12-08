@@ -1137,6 +1137,9 @@ export function useSetterStats(input: SetterStatsInput, enabled = true) {
   });
 }
 
+/** The setter row's photos, network only; see the module. */
+export { useSetterAvatars } from './use-setter-avatars';
+
 export function useClimb(variables: GetClimbQueryVariables | null) {
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const eligibleVariables = variables && isBoardConfigVisible(variables) ? variables : null;

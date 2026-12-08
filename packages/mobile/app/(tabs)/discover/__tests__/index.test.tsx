@@ -64,6 +64,12 @@ const setterHook = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 const setterStats = vi.hoisted(() => vi.fn((_input: Record<string, unknown>, _enabled: boolean) => setterHook));
+const setterAvatarHook = vi.hoisted(() => ({
+  data: undefined as { setterUsername: string; userId: string; avatarUrl: string }[] | undefined,
+}));
+const setterAvatars = vi.hoisted(() =>
+  vi.fn((_boardType: string | undefined, _usernames: readonly string[], _enabled: boolean) => setterAvatarHook),
+);
 const authState = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }));
 const connectivityState = vi.hoisted(() => ({ effectiveOffline: false, reason: null as string | null }));
 const focusState = vi.hoisted(() => ({ active: true, callback: undefined as (() => void) | undefined }));
@@ -357,6 +363,8 @@ vi.mock('../../../../src/lib/graphql/use-auth-token', () => ({
 vi.mock('../../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: { id: 'me' } }),
   useSetterStats: (input: Record<string, unknown>, enabled: boolean) => setterStats(input, enabled),
+  useSetterAvatars: (boardType: string | undefined, usernames: readonly string[], enabled: boolean) =>
+    setterAvatars(boardType, usernames, enabled),
 }));
 vi.mock('../../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => activeBoardState,
@@ -551,17 +559,23 @@ vi.mock('../../../../src/components/playlist/DiscoverSetterShelf', () => ({
     setters,
     loading,
     countLabel,
+    avatars,
     onOpen,
   }: {
     title: string;
     setters: { username: string; climbCount: number }[];
     loading: boolean;
     countLabel: (count: number) => string;
+    avatars?: { setterUsername: string; avatarUrl?: string | null }[];
     onOpen: (username: string) => void;
   }) =>
     createElement(
       'section',
-      { 'data-setters': title, 'data-loading': loading },
+      {
+        'data-setters': title,
+        'data-loading': loading,
+        'data-avatars': (avatars ?? []).map((avatar) => avatar.setterUsername).join(','),
+      },
       createElement('h2', null, title),
       setters.map((setter) =>
         createElement(
@@ -701,6 +715,8 @@ beforeEach(() => {
   setterHook.isError = false;
   setterHook.refetch.mockClear();
   setterStats.mockClear();
+  setterAvatarHook.data = undefined;
+  setterAvatars.mockClear();
   authState.isAuthenticated = true;
   connectivityState.effectiveOffline = false;
   connectivityState.reason = null;
@@ -1215,7 +1231,44 @@ describe('DiscoverLibrary setters', () => {
     setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
     const { container } = renderHub();
     expect(setterStats.mock.calls.at(-1)?.[1]).toBe(false);
+    expect(setterAvatars.mock.calls.at(-1)?.[2]).toBe(false);
     expect(container.querySelector('[data-setters]')).toBeNull();
+  });
+
+  it('asks for photos of exactly the setters the row shows, on its board', () => {
+    setterHook.data = [
+      { setterUsername: 'lee', climbCount: 40 },
+      { setterUsername: 'nobody', climbCount: 0 },
+      ...Array.from({ length: 14 }, (_, index) => ({ setterUsername: `setter-${index}`, climbCount: 3 })),
+    ];
+    renderHub();
+    const [boardType, usernames, enabled] = setterAvatars.mock.calls.at(-1) ?? [];
+    expect(boardType).toBe('kilter');
+    expect(enabled).toBe(true);
+    expect(usernames).toHaveLength(12);
+    expect(usernames?.[0]).toBe('lee');
+    expect(usernames).not.toContain('nobody');
+  });
+
+  it('hands the photos to the row, and nothing before they arrive', () => {
+    setterHook.data = [
+      { setterUsername: 'lee', climbCount: 40 },
+      { setterUsername: 'sam', climbCount: 12 },
+    ];
+    const first = renderHub();
+    expect(first.container.querySelector('[data-setters]')?.getAttribute('data-avatars')).toBe('');
+    first.unmount();
+
+    setterAvatarHook.data = [{ setterUsername: 'sam', userId: 'user-2', avatarUrl: 'https://cdn.example/sam.jpg' }];
+    const { container } = renderHub();
+    expect(container.querySelector('[data-setters]')?.getAttribute('data-avatars')).toBe('sam');
+  });
+
+  it('asks for no photos while the setters row is hidden', () => {
+    sectionsState.visible = { ...sectionsState.visible, setters: false };
+    setterHook.data = [{ setterUsername: 'lee', climbCount: 40 }];
+    renderHub();
+    expect(setterAvatars.mock.calls.at(-1)?.[2]).toBe(false);
   });
 });
 
