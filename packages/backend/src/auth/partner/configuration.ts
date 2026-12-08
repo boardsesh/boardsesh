@@ -79,11 +79,12 @@ export function parsePartnerSecrets(rawSecrets: string | undefined): PartnerSecr
   }
   const secrets = rawSecrets.split(',').map((entry) => {
     const separatorIndex = entry.indexOf(':');
-    const version = Number.parseInt(entry.slice(0, separatorIndex), 10);
+    const versionText = entry.slice(0, separatorIndex).trim();
     const value = entry.slice(separatorIndex + 1).trim();
-    if (separatorIndex < 1 || !Number.isInteger(version) || version < 0 || !value) {
+    if (separatorIndex < 1 || !/^\d+$/.test(versionText) || !value) {
       throw new PartnerAuthorityConfigurationError('PARTNER_OAUTH_SECRETS entries must be "version:value".');
     }
+    const version = Number(versionText);
     if (version > PARTNER_SECRET_MAX_VERSION) {
       throw new PartnerAuthorityConfigurationError(
         `PARTNER_OAUTH_SECRETS version ${version} is above ${PARTNER_SECRET_MAX_VERSION}: logbook cursors carry at most nine digits of version.`,
