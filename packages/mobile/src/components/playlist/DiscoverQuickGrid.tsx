@@ -7,12 +7,13 @@ import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
-import { PlaylistCover } from './PlaylistCover';
+import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
+import { PlaylistCoverArt } from './PlaylistCoverArt';
 
 /** The tile's height and its cover's side (#8387: 179x56 on a 402pt phone, cover 56). */
 export const QUICK_TILE_HEIGHT = 56;
 
-export type PlaylistQuickTileProps = {
+export type PlaylistQuickTileProps = PlaylistCoverRenderProps & {
   title: string;
   /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
   coverId: string;
@@ -22,7 +23,8 @@ export type PlaylistQuickTileProps = {
 };
 
 /**
- * One quick tile: the cover flush left and the title, up to two lines. No
+ * One quick tile: the cover flush left (a 15pt colour spine and the list's first
+ * climb, or the colour cover) and the title, up to two lines. No
  * count: these are the climber's own lists, and a column of "1 climb" lines was
  * noise (round 3).
  */
@@ -32,6 +34,7 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   color,
   icon,
   onPress,
+  ...coverRender
 }: PlaylistQuickTileProps) {
   const { systemColors } = useTheme();
   const handlePress = useCallback(() => {
@@ -46,7 +49,14 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
       accessibilityLabel={title}
       style={[styles.tile, { backgroundColor: systemColors.secondaryBackground }]}
     >
-      <PlaylistCover coverId={coverId} color={color} icon={icon} size={QUICK_TILE_HEIGHT} cornerRadius={0} />
+      <PlaylistCoverArt
+        coverId={coverId}
+        color={color}
+        icon={icon}
+        surface="tile56"
+        cornerRadius={0}
+        {...coverRender}
+      />
       <View style={styles.text}>
         <Text variant="footnote" emphasized numberOfLines={2}>
           {title}

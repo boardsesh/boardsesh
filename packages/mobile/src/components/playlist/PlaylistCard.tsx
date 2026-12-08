@@ -5,7 +5,8 @@ import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
 import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
 import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
-import { PlaylistCover } from './PlaylistCover';
+import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
+import { PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
 import { DiscoverMutedLineText } from './DiscoverMutedLineText';
 import {
   PLAYLIST_CARD_ART,
@@ -18,7 +19,10 @@ import {
 } from './playlist-card-layout';
 import { PlaylistShelfTextContext } from './playlist-card-text-context';
 
-export type PlaylistCardProps = {
+/** The cover surface each card size draws (`@boardsesh/playlist-covers`). */
+const CARD_COVER_SURFACE: Record<PlaylistCardSize, PlaylistCoverArtSurface> = { small: 'card104', large: 'card160' };
+
+export type PlaylistCardProps = PlaylistCoverRenderProps & {
   name: string;
   size: PlaylistCardSize;
   /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
@@ -33,8 +37,10 @@ export type PlaylistCardProps = {
 };
 
 /**
- * A square Discover card: the cover, a title of up to two lines and the muted
- * line. Nothing is drawn on the art: no pin, no grade pill (#8387). Inside a
+ * A square Discover card: the cover (a colour spine beside the list's first
+ * climb, or the colour cover when it has none to draw), a title of up to two
+ * lines and the muted line. Nothing is drawn on the art: no pin, no grade pill
+ * (#8387). Inside a
  * `PlaylistShelf` the title takes the lines the shelf made room for, and the
  * muted line drops what follows the grade when it would be cut (#8406).
  */
@@ -47,6 +53,7 @@ export const PlaylistCard = memo(function PlaylistCard({
   mixKind,
   muted,
   onPress,
+  ...coverRender
 }: PlaylistCardProps) {
   const handlePress = useCallback(() => {
     hapticLight();
@@ -75,7 +82,14 @@ export const PlaylistCard = memo(function PlaylistCard({
       accessibilityLabel={accessibilityLabel}
       style={[styles.card, { width: artSize }]}
     >
-      <PlaylistCover coverId={coverId} color={color} icon={icon} mixKind={mixKind} size={artSize} />
+      <PlaylistCoverArt
+        coverId={coverId}
+        color={color}
+        icon={icon}
+        mixKind={mixKind}
+        surface={CARD_COVER_SURFACE[size]}
+        {...coverRender}
+      />
       <View style={styles.text}>
         <Text
           variant={playlistCardTitleVariant(size)}

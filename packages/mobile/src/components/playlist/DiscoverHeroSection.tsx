@@ -1,8 +1,8 @@
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playlistMixKind } from '@boardsesh/playlist-covers';
-import type { BoardThumbnailBoard } from '../boards/BoardThumbnail';
 import type { DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
+import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
 import { usePlaylistQuickPlay } from '../../lib/playlists/use-playlist-quick-play';
 import { PlaylistHeroCard } from './PlaylistHeroCard';
 
@@ -23,8 +23,8 @@ export type DiscoverHeroSectionProps = {
   /** "Crowd Favorites": the list's kind, without the board its name repeats. */
   title: string;
   muted: DiscoverMutedLine;
-  /** The board drawn on the art. */
-  board: BoardThumbnailBoard | null;
+  /** The list's first climbs on their boards, for the art: three side by side. */
+  covers: readonly PlaylistCoverRender[];
   onOpen: (uuid: string) => void;
 };
 
@@ -33,7 +33,7 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
   playlist,
   title,
   muted,
-  board,
+  covers,
   onOpen,
 }: DiscoverHeroSectionProps) {
   const { t } = useTranslation('playlists');
@@ -55,10 +55,9 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
       muted={muted}
       coverId={playlist.uuid}
       color={playlist.color}
+      icon={playlist.icon}
       mixKind={mixKind}
-      boardType={playlist.boardType}
-      layoutId={layoutId}
-      board={board}
+      covers={covers}
       onOpen={handleOpen}
       onPlay={quickPlay.canPlay ? quickPlay.play : undefined}
       playPending={quickPlay.pending}

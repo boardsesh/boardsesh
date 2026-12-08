@@ -1,6 +1,6 @@
 import type { BoardRenderStyle } from '../lib/board-render-style';
 import React, { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
-import { PixelRatio, View, StyleSheet } from 'react-native';
+import { PixelRatio, View, StyleSheet, type ColorValue } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { getBoardImageMirrored } from '../lib/board-image-mirroring';
 import { useNativeClimbRender } from '../hooks/use-native-climb-render';
@@ -84,6 +84,19 @@ type ClimbListThumbnailProps = {
   onArtDisplayed?: () => void;
   renderStyleOverride?: BoardRenderStyle;
   onArtError?: (error: unknown) => void;
+  /** Overrides the cell's corner radius (a playlist cover's render sits flush against its spine: 0). */
+  cornerRadius?: number;
+  /**
+   * What fills the cell until the holds have painted. Defaults to the system
+   * fill; a playlist cover passes its own ground so the cover never flashes grey.
+   */
+  placeholderColor?: ColorValue;
+  /**
+   * Overrides the overlay width a sized cell renders at. A playlist cover asks
+   * for the list's width (`LIST_RENDER_WIDTH_FLOOR`) so it shares the climb
+   * list's cached render instead of drawing one of its own.
+   */
+  renderWidth?: number;
 };
 
 /**
@@ -110,6 +123,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   onArtDisplayed,
   renderStyleOverride,
   onArtError,
+  cornerRadius,
+  placeholderColor,
+  renderWidth,
 }: ClimbListThumbnailProps) {
   const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
@@ -136,9 +152,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     setIds,
     filledStyle: true,
     renderStyleOverride,
-    renderWidth: size
-      ? sizedThumbnailRenderWidth(size.width)
-      : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get()),
+    renderWidth:
+      renderWidth ??
+      (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),
   });
 
   useEffect(() => {
@@ -198,7 +214,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   }
 
   return (
-    <View style={[styles.container, cell]}>
+    <View style={[styles.container, cell, cornerRadius !== undefined && { borderRadius: cornerRadius }]}>
       <LayeredClimbImage
         onArtError={onArtError}
         onArtReadinessChange={handleArtReadinessChange}
@@ -227,7 +243,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         revealWithOverlay={
           frames.length > 0 && !overlayPaintsWithBoard && !overlayUnavailable ? 'each-climb' : undefined
         }
-        revealPlaceholderColor={systemColors.fill}
+        revealPlaceholderColor={placeholderColor ?? systemColors.fill}
       />
     </View>
   );
