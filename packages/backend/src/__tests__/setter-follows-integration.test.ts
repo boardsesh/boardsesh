@@ -26,6 +26,8 @@ async function insertClimb(params: {
   isHidden?: boolean;
   /** Defaults to listed. */
   isListed?: boolean;
+  /** Defaults to published. */
+  isDraft?: boolean;
 }) {
   await db.execute(sql`
     INSERT INTO "board_climbs" (
@@ -55,7 +57,7 @@ async function insertClimb(params: {
       ${params.uuid},
       'p1r1',
       1,
-      false,
+      ${params.isDraft ?? false},
       ${params.isListed ?? true},
       ${params.isHidden ?? false},
       0,
@@ -401,6 +403,12 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
   const FOLLOWER = 'setter-avatars-follower';
   /** A public account with a photo linked on Tension, under a name with Kilter climbs only. */
   const OTHER_BOARD_LINK = 'setter-avatars-other-board-link';
+  /** A public account with a photo linked on Kilter, under a name whose only Kilter climb is unlisted. */
+  const UNLISTED_LINK = 'setter-avatars-unlisted-link';
+  /** A public account with a photo linked on Kilter, under a name whose only Kilter climb is a draft. */
+  const DRAFT_LINK = 'setter-avatars-draft-link';
+  /** A public account with a photo linked on Tension, under a name with climbs on Kilter and Tension. */
+  const CROSS_BOARD_LINK = 'setter-avatars-cross-board-link';
   const USERS = [
     STRANGER,
     AUTHOR,
@@ -413,6 +421,9 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
     PRIVATE_LINK,
     FOLLOWER,
     OTHER_BOARD_LINK,
+    UNLISTED_LINK,
+    DRAFT_LINK,
+    CROSS_BOARD_LINK,
   ];
   const AUTHORED_NAMES = Array.from({ length: 10 }, (_, index) => NAME(`authored-${index}`));
 
@@ -428,7 +439,7 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
   async function climbUnder(
     name: string,
     userId: string | null,
-    extra: { boardType?: string; isHidden?: boolean; isListed?: boolean } = {},
+    extra: { boardType?: string; isHidden?: boolean; isListed?: boolean; isDraft?: boolean } = {},
   ) {
     await insertClimb({
       uuid: `${CLIMB_PREFIX}avatars-${name}-${userId ?? 'synced'}-${extra.boardType ?? 'kilter'}`,
@@ -438,6 +449,7 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
       ascensionistCount: 1,
       isHidden: extra.isHidden,
       isListed: extra.isListed,
+      isDraft: extra.isDraft,
     });
   }
 
@@ -455,6 +467,9 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
         { userId: PUBLIC_LINK, avatarUrl: photoOf(PUBLIC_LINK) },
         { userId: PRIVATE_LINK, isPrivate: true, avatarUrl: photoOf(PRIVATE_LINK) },
         { userId: OTHER_BOARD_LINK, avatarUrl: photoOf(OTHER_BOARD_LINK) },
+        { userId: UNLISTED_LINK, avatarUrl: photoOf(UNLISTED_LINK) },
+        { userId: DRAFT_LINK, avatarUrl: photoOf(DRAFT_LINK) },
+        { userId: CROSS_BOARD_LINK, avatarUrl: photoOf(CROSS_BOARD_LINK) },
       ]);
     await db
       .update(dbSchema.users)
@@ -465,6 +480,9 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
       { userId: PUBLIC_LINK, boardType: 'kilter', boardUsername: NAME('public-link') },
       { userId: PRIVATE_LINK, boardType: 'kilter', boardUsername: NAME('private-link') },
       { userId: OTHER_BOARD_LINK, boardType: 'tension', boardUsername: NAME('other-board') },
+      { userId: UNLISTED_LINK, boardType: 'kilter', boardUsername: NAME('unlisted-link') },
+      { userId: DRAFT_LINK, boardType: 'kilter', boardUsername: NAME('draft-link') },
+      { userId: CROSS_BOARD_LINK, boardType: 'tension', boardUsername: NAME('cross-board') },
     ]);
 
     for (const name of AUTHORED_NAMES) await climbUnder(name, AUTHOR);
@@ -477,6 +495,10 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
     await climbUnder(NAME('public-link'), null);
     await climbUnder(NAME('private-link'), null);
     await climbUnder(NAME('other-board'), null);
+    await climbUnder(NAME('unlisted-link'), null, { isListed: false });
+    await climbUnder(NAME('draft-link'), null, { isDraft: true });
+    await climbUnder(NAME('cross-board'), null);
+    await climbUnder(NAME('cross-board'), null, { boardType: 'tension' });
   });
 
   afterEach(async () => {
@@ -533,8 +555,19 @@ describe('setterFollowQueries.setterAvatars (real DB)', () => {
     expect(await avatars([NAME('other-board')], ctxFor(STRANGER), 'tension')).toEqual([]);
   });
 
+  it('never names a login by a name whose only climbs on the board are unlisted or drafts', async () => {
+    // setterStats never lists these names, so a caller could only reach them by
+    // guessing; the linked login must still need a published, listed climb.
+    expect(await avatars([NAME('unlisted-link'), NAME('draft-link')])).toEqual([]);
+  });
+
   it('only looks on the board asked about', async () => {
     expect(await avatars([AUTHORED_NAMES[0]], ctxFor(STRANGER), 'tension')).toEqual([]);
+    // Linked on Tension, with climbs on both boards: only Tension names it.
+    expect(await avatars([NAME('cross-board')], ctxFor(STRANGER), 'kilter')).toEqual([]);
+    expect(await avatars([NAME('cross-board')], ctxFor(STRANGER), 'tension')).toEqual([
+      { setterUsername: NAME('cross-board'), userId: CROSS_BOARD_LINK, avatarUrl: photoOf(CROSS_BOARD_LINK) },
+    ]);
   });
 
   it('leaves out unknown names and accounts with no photo, and falls back to the sign-in picture', async () => {
