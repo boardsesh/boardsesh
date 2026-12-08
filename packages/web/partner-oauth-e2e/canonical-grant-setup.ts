@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import type { FullConfig } from '@playwright/test';
 import { startPartnerStack } from './global-setup';
 import { inheritedEnvironment } from './server-environment';
-import { prepareMigrations } from '../../../scripts/dev-db-discover';
 
 // The credential fixture changes database grants and cluster-wide LOGINs. Give
 // this run a new Compose project and volume, even if a dev database is running.
@@ -41,27 +40,11 @@ export default async function setup(config: FullConfig) {
     compose('up', '--detach', '--wait', 'postgres', 'redis');
     const databaseUrl = `postgresql://postgres:password@127.0.0.1:${port('postgres', '5432')}/main`;
     const redisUrl = `redis://127.0.0.1:${port('redis', '6379')}`;
-    const dbDirectory = resolve(root, 'packages/db');
-    // Use the seeded dev image's existing Drizzle ledger, just as db:up does.
-    // Its default cutoff bootstrap uses port 5432; this project owns another port.
-    await prepareMigrations(
-      { source: 'local-standalone', host: '127.0.0.1', label: project, connectionString: databaseUrl },
-      {
-        installCutoffHelper: () =>
-          execFileSync('vp', ['exec', 'tsx', 'scripts/bootstrap-sync-deletions-cutoff-development.ts', '--apply'], {
-            cwd: dbDirectory,
-            env: {
-              ...environment,
-              SYNC_CUTOFF_DEVELOPMENT_BOOTSTRAP: 'true',
-              SYNC_CUTOFF_ADMIN_DATABASE_URL: databaseUrl,
-            },
-            stdio: 'inherit',
-          }),
-      },
-    );
-    execFileSync('vp', ['exec', 'tsx', 'scripts/ensure-dev-job-queue-schema.ts'], {
-      cwd: dbDirectory,
-      env: { ...environment, DATABASE_URL: databaseUrl },
+    // Run under tsx: the shared migration script uses import.meta.url, which
+    // Playwright cannot load in this CommonJS global setup.
+    execFileSync('vp', ['exec', 'tsx', 'partner-oauth-e2e/prepare-canonical-grant.ts', project], {
+      cwd: resolve(root, 'packages/web'),
+      env: environment,
       stdio: 'inherit',
     });
     const stop = await startPartnerStack(config, { databaseUrl, redisUrl });

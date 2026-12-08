@@ -9,9 +9,9 @@ import type { Environment } from '../../partner-oauth-e2e/server-environment';
  * packages/web/app/lib/auth/browser-session-mode.server.ts. Nothing here forces
  * a check to pass: each value is one production would set.
  *
- * The one test-only variable is BOARDSESH_E2E_BROWSER_SESSION_CUTOVER=allow,
- * which empties both cutover blocker lists on these `.test` origins only
- * (`cutoverBlockersInEffect` in each of the two modules).
+ * The browser-session global setup adds its reserved `.test` origins and
+ * BOARDSESH_E2E_BROWSER_SESSION_CUTOVER there. The partner grant fixture
+ * exercises the ordinary startup checks on its locally mapped hostnames.
  *
  * The secrets are made for this run, at least 32 bytes each and all different,
  * as both checks require. They guard a throwaway database and die with the run.
@@ -72,7 +72,8 @@ export function betterAuthEnvironments(
     },
     web: {
       ...shared,
-      // https even to a loopback backend: the production build accepts nothing else.
+      // The production www build uses a trusted HTTPS relay. The partner
+      // journey runs next dev, which also accepts an HTTP loopback channel.
       CURRENT_STORE_AUTH_BACKEND_ORIGIN: backendRelayOrigin,
       ...(certificatePath ? { NODE_EXTRA_CA_CERTS: certificatePath } : {}),
     },
