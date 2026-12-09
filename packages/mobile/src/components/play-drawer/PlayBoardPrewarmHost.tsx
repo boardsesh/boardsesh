@@ -1,7 +1,7 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { useNativeClimbRender } from '../../hooks/use-native-climb-render';
 import { usePlayDrawerSurface } from '../../hooks/use-play-drawer-surface';
-import { backgroundImageUri } from '../LayeredClimbImage';
+import { backgroundImageUri } from '../../lib/board-art-uri';
 import { warmBoardArtMemory } from '../../lib/board-render/warm-board-art-memory';
 import { usePlayerGpuBoard } from './use-player-gpu-board';
 import { climbOverlayGpuApiVersion } from '../../lib/board-render/gpu-native-capability';

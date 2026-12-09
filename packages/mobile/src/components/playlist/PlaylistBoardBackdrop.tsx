@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { getBoardConfigForPlaylist } from '../../lib/playlists/board-details-for-playlist';
 import { tryGetBackgroundPathsSync, ensureBackgroundsCached } from '../../lib/background-image-cache';
+import { backgroundImageUri } from '../../lib/board-art-uri';
 import { useAppColorScheme } from '../../providers/theme-provider';
 
 type PlaylistBoardBackdropProps = {
@@ -91,7 +92,9 @@ function PlaylistBoardBackdropImpl({
 
   return (
     <Image
-      source={{ uri: path }}
+      // The scheme matters: a bare path keeps the asset's %20 and finds no file
+      // on a phone running an OTA update (see backgroundImageUri).
+      source={{ uri: backgroundImageUri(path) }}
       style={imageStyle}
       contentFit="cover"
       blurRadius={blurRadius}

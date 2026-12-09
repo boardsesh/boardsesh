@@ -162,6 +162,10 @@ describe('own-data rules', () => {
     expect(rowKeys.has('public.boardsesh_ticks.user_id:pending-invite')).toBe(false);
     // A table nobody listed is own data, so a new table counts by default.
     expect(referencingColumnRole({ table: 'trip_reports', column: 'author_id' })).toBe('own-data');
+    // Receiving request pushes spends a delivery budget; that is not own data.
+    expect(referencingColumnRole({ table: 'request_notification_push_budgets', column: 'recipient_id' })).toBe(
+      'housekeeping',
+    );
   });
 
   it('keeps a member with only excluded rows empty and still shows those rows', () => {

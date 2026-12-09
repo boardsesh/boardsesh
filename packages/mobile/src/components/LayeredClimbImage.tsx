@@ -8,12 +8,13 @@ import React, {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Platform, View, StyleSheet, type ColorValue } from 'react-native';
+import { View, StyleSheet, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import type { ImageErrorEventData } from 'expo-image';
 import { useIsAppBackgrounded } from '../lib/app-visibility';
 import { useBoardArtVisible } from './board-art-visibility-context';
 import { noteBoardArtInMemory } from '../lib/board-render/warm-board-art-memory';
+import { backgroundImageUri } from '../lib/board-art-uri';
 
 type LayeredClimbImageProps = {
   overlayUri: string | null;
@@ -156,11 +157,6 @@ type LayeredClimbImageProps = {
  * so this only ever fires for a render that failed or is stuck in a long queue.
  */
 const OVERLAY_REVEAL_TIMEOUT_MS = 600;
-
-export function backgroundImageUri(path: string): string {
-  if (Platform.OS === 'web' || path.includes('://')) return path;
-  return `file://${path}`;
-}
 
 type NativeImageToken = { displayed: boolean };
 

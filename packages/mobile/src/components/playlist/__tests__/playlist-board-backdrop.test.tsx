@@ -10,6 +10,7 @@ const ctrl = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   StyleSheet: {
     create: (styles: Record<string, unknown>) => styles,
     absoluteFill: {},
@@ -53,7 +54,7 @@ describe('PlaylistBoardBackdrop', () => {
     expect(ctrl.tryGetBackgroundPathsSync).toHaveBeenCalledWith(
       expect.objectContaining({ variant: 'thumb', colorScheme: 'dark' }),
     );
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/bundled/moonboard.dark.webp');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('file:///bundled/moonboard.dark.webp');
   });
 
   it('resolves the light MoonBoard art when the app is in light mode', () => {
@@ -68,6 +69,6 @@ describe('PlaylistBoardBackdrop', () => {
     expect(ctrl.tryGetBackgroundPathsSync).toHaveBeenCalledWith(
       expect.objectContaining({ variant: 'thumb', colorScheme: 'light' }),
     );
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/bundled/moonboard.webp');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('file:///bundled/moonboard.webp');
   });
 });
