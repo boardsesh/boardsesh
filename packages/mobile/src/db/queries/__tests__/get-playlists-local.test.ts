@@ -747,6 +747,36 @@ describe('local playlist covers (Discover quick grid offline)', () => {
     expect(await covers(9)).toEqual({ playlist: ['first', 'second', 'third'] });
   });
 
+  it.each([
+    ['quantum', 9101, 2],
+    ['kilter', 1, 3],
+    ['moonboard', 1, 3],
+  ] as const)(
+    'keeps %s withdrawal counts and covers consistent in the owned library',
+    async (boardType, layoutId, climbCount) => {
+      await playlist('withdrawal-policy', { boardType, layoutId });
+      for (const [uuid, isBoardseshAuthored] of [
+        ['withdrawn-supplier', 0],
+        ['ownerless-authored', 1],
+      ] as const) {
+        await db.runAsync(
+          `INSERT INTO board_climbs (uuid, board_type, layout_id, frames, is_draft, is_listed, is_hidden, is_boardsesh_authored)
+         VALUES (?, ?, ?, NULL, 0, 0, 1, ?)`,
+          [uuid, boardType, layoutId, isBoardseshAuthored],
+        );
+        await member(uuid, isBoardseshAuthored, { playlistId: 'withdrawal-policy' });
+      }
+      await climb({ uuid: 'drawable', boardType, layoutId });
+      await member('drawable', 2, { playlistId: 'withdrawal-policy' });
+
+      const response = await getAllUserPlaylistsWithCoversLocal(db, { source: 'OWNED', boardType }, 'owner', 3);
+      expect(response?.allUserPlaylists.playlists.find((entry) => entry.uuid === 'withdrawal-policy')).toMatchObject({
+        climbCount,
+        coverClimbs: [{ uuid: 'drawable' }],
+      });
+    },
+  );
+
   it('breaks a position tie by when the climb was added, then by uuid', async () => {
     await climb({ uuid: 'b-late' });
     await climb({ uuid: 'a-early' });
