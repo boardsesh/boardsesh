@@ -14,6 +14,7 @@ import {
   type ClimbImagesResponse,
 } from '@boardsesh/public-api';
 import { PARTNER_IMAGE_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
+import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
 import * as schema from '@boardsesh/db/schema';
 import { oauthAppPolicy, oauthClient } from '@boardsesh/db/schema/auth';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../auth/partner/authority';
@@ -59,6 +60,10 @@ const IMAGES_PATH = '/v1/logbook/images';
 const KILTER_FRAMES = 'p1113r15p1131r15p1144r15p1165r15p1178r15p1198r12p1200r12p1234r13';
 /** Grasshopper 2020, Engage set: a start, a hand and a finish. */
 const GRASSHOPPER_FRAMES = 'p11r1p14r2p16r3';
+const QUANTUM_FRAMES = getQuantumBundledGeometry(9101, 9201)!
+  .placements.slice(0, 3)
+  .map((placement, index) => `p${placement.placementId}r${[12, 13, 14][index]}`)
+  .join('');
 const MINTED_AT = new Date('2026-12-07T12:00:00.000Z');
 
 let clock = MINTED_AT;
@@ -583,6 +588,61 @@ describe('the climb image routes', () => {
       await db.update(schema.boardClimbs).set({ isDraft: true }).where(eq(schema.boardClimbs.uuid, climbs.laterDraft));
       imageErrorOf(await imagesHost.send('GET', bytesPath(image)), 404, 'not_found');
     });
+
+    it.each(['canonical', 'merged'] as const)(
+      'withholds withdrawn Quantum supplier content from new URLs and cached %s URLs',
+      async (urlKind) => {
+        const originalUuid = randomUUID();
+        const quantum = {
+          boardType: 'quantum',
+          layoutId: 9101,
+          name: 'Quantum supplier climb',
+          frames: QUANTUM_FRAMES,
+          compatibleSizeIds: [9201],
+          requiredSetIds: [1],
+          isDraft: false,
+          isListed: true,
+          isBoardseshAuthored: false,
+          userId: null,
+          controllerRouteUuid: randomUUID(),
+        };
+        await db.insert(schema.boardClimbs).values({ uuid: originalUuid, ...quantum });
+        const tickId = await insertTick(app.client.owner.userId, originalUuid, { boardType: 'quantum' });
+        const image = await mint(tickId);
+        resetPartnerRenderCaches();
+        expect((await imagesHost.send('GET', bytesPath(image))).status).toBe(200);
+        const cachedBytes = getPartnerRenderStats().cacheBytes;
+        expect(cachedBytes).toBeGreaterThan(0);
+
+        let withdrawnUuid = originalUuid;
+        if (urlKind === 'merged') {
+          withdrawnUuid = randomUUID();
+          await db
+            .insert(schema.boardClimbs)
+            .values({ uuid: withdrawnUuid, ...quantum, controllerRouteUuid: randomUUID() });
+          await db.insert(schema.boardClimbAliases).values({
+            boardType: 'quantum',
+            aliasUuid: originalUuid,
+            canonicalUuid: withdrawnUuid,
+            source: 'test',
+          });
+        }
+        // Keep the supplier's holds and route id: a warm image cache must not
+        // replace the live availability check, including after a catalogue merge.
+        await db.update(schema.boardClimbs).set({ isListed: false }).where(eq(schema.boardClimbs.uuid, withdrawnUuid));
+        const withdrawnImage = await imagesHost.send('GET', bytesPath(image));
+        expect(withdrawnImage.status).toBe(404);
+        imageErrorOf(withdrawnImage, 404, 'not_found');
+        const head = await imagesHost.send('HEAD', bytesPath(image));
+        expect(head.status).toBe(404);
+        expect(head.headers['cache-control']).toBe('no-store');
+        expect(head.body.length).toBe(0);
+        expect(getPartnerRenderStats().cacheBytes).toBe(cachedBytes);
+        expect(imagesOf(await imagesHost.send('GET', imagesPath({ tickIds: tickId }), { token: app.token }))).toEqual([
+          { tickId, url: null, unavailable: 'not_renderable' },
+        ]);
+      },
+    );
 
     it('answers 503 in hold mode', async () => {
       const response = await holdHost.send('GET', bytesPath(await mint(ticks.kilter)));
