@@ -13,6 +13,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
   Your playlists keep their covers when you're offline
 - Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline. ([#8219](https://github.com/boardsesh/boardsesh/pull/8219))
 
+### Fixed
+
+- More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles. ([#8511](https://github.com/boardsesh/boardsesh/pull/8511))
+
 ## 2026-12-08
 
 ### Improved

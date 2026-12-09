@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-09T01:18:07.198Z",
+  "generatedAt": "2026-12-09T10:20:03.881Z",
   "entries": [
+    {
+      "prNumber": 8511,
+      "category": "fixed",
+      "title": "More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles.",
+      "mergedAt": "2026-12-09T07:04:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8511"
+    },
     {
       "prNumber": 8476,
       "category": "new",
