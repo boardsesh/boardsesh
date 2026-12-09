@@ -15,6 +15,10 @@
     "types": ["node"]
   },
   "include": [
+    "__tests__/native-silent-connectors.test.ts",
+    "__tests__/native-silent-cookies.test.ts",
+    "__tests__/native-silent-http.test.ts",
+    "__tests__/fixtures/native-silent-*.ts",
     "mobile-ota-backport-replay.ts",
     "mobile-ota-backport-replay.test.ts",
     "retained-next-assets-smoke.ts",
