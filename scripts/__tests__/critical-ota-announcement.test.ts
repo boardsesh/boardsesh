@@ -18,7 +18,7 @@ const options = {
 describe('critical OTA announcements', () => {
   it('publishes the verified runtime/update identity and marks its snapshot successful', async () => {
     const fetchMock = vi
-      .fn<typeof fetch>()
+      .fn<(input: unknown, init?: RequestInit) => Promise<Response>>()
       .mockResolvedValueOnce(Response.json({ id: 123 }))
       .mockResolvedValueOnce(Response.json({}));
     await publishCriticalOtaAnnouncements({ ...options, fetchImpl: (input, init) => fetchMock(input, init) });
@@ -42,14 +42,16 @@ describe('critical OTA announcements', () => {
     });
   });
   it('never marks a failed or invalid deployment successful', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ message: 'denied' }, { status: 403 }));
+    const fetchMock = vi
+      .fn<(input: unknown, init?: RequestInit) => Promise<Response>>()
+      .mockResolvedValue(Response.json({ message: 'denied' }, { status: 403 }));
     await expect(
       publishCriticalOtaAnnouncements({ ...options, fetchImpl: (input, init) => fetchMock(input, init) }),
     ).rejects.toThrow('HTTP 403');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it('rejects invalid publication identity before network writes', async () => {
-    const fetchMock = vi.fn<typeof fetch>();
+    const fetchMock = vi.fn<(input: unknown, init?: RequestInit) => Promise<Response>>();
     await expect(
       publishCriticalOtaAnnouncements({ ...options, token: '', fetchImpl: (input, init) => fetchMock(input, init) }),
     ).rejects.toThrow('requires');
