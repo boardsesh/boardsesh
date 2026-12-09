@@ -72,16 +72,20 @@ export type WallControlState =
  *
  * - `name` — the target as the label says it: a gym board's name, the
  *   climber's own board's name, or the climb's board model for the picker.
- * - `brand` — the board family ("Kilter", "Spray wall"), the shorter label
+ * - `brand` — the board family ("Kilter", "Spraywall"), the shorter label
  *   when `name` doesn't fit.
  * - `activeName` — the board the climber is on now, for "You're on …"; null
  *   with no board selected.
+ * - `activeBrand` — that board's family, in the same words as `brand`. The
+ *   label never offers a word that names where the climber already is:
+ *   "Switch to Kilter" on a Kilter reads as a tap that does nothing.
  */
 export type WallSwitchBoard = {
   via: 'gym' | 'owned' | 'picker';
   name: string;
   brand: string;
   activeName: string | null;
+  activeBrand: string | null;
 };
 
 export type WallControlStateInput = {
@@ -98,9 +102,10 @@ export type WallControlStateInput = {
   /** The climb on screen is lit on the wall (`resolveWallLit` says `lit`). */
   displayedLit: boolean;
   /**
-   * The connected wall can't light the climb on screen: the switch-board
-   * overlay is up, the climb belongs to another board, or the board has no
-   * lights. A tap would only re-send the queue head, so there is no control.
+   * The connected wall can't light the climb on screen: the climb belongs to
+   * another board, or the board has no lights. A tap would only re-send the
+   * queue head, so there is no control, unless the climb's board is somewhere
+   * to go (`gymBoardName`, `switchBoard`).
    */
   offWall: boolean;
   /** Board presence names the climb on screen as the wall's climb. */
@@ -813,13 +818,16 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
 /**
  * Switch to {board} (#8510): the climb is drawn on a board the climber isn't
  * at. The tap goes there and nothing else: no face (whoever holds this wall
- * says nothing about that one), no swipe to drive or keep-lighting, no board
- * sheet on a hold, and the plain tonal look, never the frost.
+ * says nothing about that one), no swipe to drive or keep-lighting, and no
+ * board sheet on a hold. The wall button keeps its plain tonal look and the
+ * transfer glyph, never the frost; a bulb (the first row's, the MiniPlayer's)
+ * shows this phone's link as it is, as it does for a preview's Put on board.
  */
 function switchBoardControl(input: WallControlInput): WallControlModel {
   const switchBoard = input.switchBoard ?? null;
   const tapAction: WallControlAction = input.confirmArmed ? 'noop' : 'switch_board';
   const youAreOn = switchBoard?.activeName ? 'youAreOn' : null;
+  const selfHolds = input.localConnected || input.wallHeldLocally;
   return {
     ...EMPTY_WALL_CONTROL,
     state: 'switch_board',
@@ -831,7 +839,7 @@ function switchBoardControl(input: WallControlInput): WallControlModel {
     bulbValueKey: youAreOn ?? 'valueOff',
     // A connect or a write in flight is this wall's, not the board a tap goes
     // to: no spinner, and the hint stays the switch's.
-    look: 'off',
+    look: resolveWallBulbLook('switch_board', selfHolds),
   };
 }
 

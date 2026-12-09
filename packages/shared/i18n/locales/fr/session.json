@@ -995,7 +995,7 @@
       "backToCurrentNamed": "Revenir à ton bloc : {{name}}",
       "backToWallNamed": "Revenir au bloc au mur : {{name}}",
       "otherBoardClimb": "Bloc {{board}}",
-      "otherBoardClimbYoureOn": "Bloc {{board}} · tu es sur la {{active}}"
+      "otherBoardClimbYoureOn": "Bloc {{board}} · tu es sur {{active}}"
     },
     "wallControl": {
       "connectHint": "Connecte ta board et allume ce bloc",
@@ -1043,10 +1043,10 @@
       "windowStartedMinutes_other": "Tu pilotes la board. Le pilotage s'arrête {{count}} minutes après le dernier bloc allumé. Allumer chaque bloc le prolonge.",
       "sheetStatusPreview": "Aperçu · pas au mur",
       "sheetStatusDriving": "Tu pilotes la board. Chaque bloc que tu choisis s'allume.",
-      "switchToBoard": "Passer sur la {{board}}",
+      "switchToBoard": "Passer à {{board}}",
       "switchBoard": "Changer de board",
-      "youAreOn": "Tu es sur la {{board}}",
-      "switchBoardHint": "Fait de la {{board}} ta board. Ce bloc reste ouvert.",
+      "youAreOn": "Tu es sur {{board}}",
+      "switchBoardHint": "Passe à {{board}}. Ce bloc reste ouvert.",
       "switchBoardPickerHint": "Ouvre tes boards"
     },
     "setActive": "Activer",

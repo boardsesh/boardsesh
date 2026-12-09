@@ -1181,13 +1181,25 @@ describe('PlayDrawer opened on a board at this gym', () => {
     expect(recorded.lightbulb.at(-1)?.canRelay).toBe(true);
   });
 
+  // Only a board elsewhere names itself on Log and in the tick sheet: a board
+  // at this gym keeps the sheet's own subtitle (#8510 review).
+  it('names no board on Log or in the tick sheet for a board at this gym', () => {
+    openFromLogbook(new Set(['kilter:8']));
+    expect(recorded.actionBar.at(-1)?.tickBoardValue ?? null).toBeNull();
+
+    pressBar('onTickPress');
+    expect(recorded.logAscent.at(-1)).toMatchObject({ visible: true, climbUuid: HOMEWALL_TICK.uuid });
+    expect(recorded.logAscent.at(-1)?.boardLabel ?? null).toBeNull();
+  });
+
   it('says Switch to {board} for a tick on a board in another building, and switches on a tap', () => {
     switchHarness.owned = { board: { uuid: 'home-homewall' } as UserBoard, name: 'Home Homewall' };
     const onSwitchBoard = vi.fn();
     openFromLogbook(new Set<string>(), onSwitchBoard);
 
-    // The opener's board: the host reads its own override.
-    expect(resolveSwitchBoard).toHaveBeenCalledWith(undefined);
+    // The opener's board: the host reads its own override. A spray wall is
+    // named in the climber's language.
+    expect(resolveSwitchBoard).toHaveBeenCalledWith(undefined, { sprayKindLabel: 'mobile.boardDetail.spray.kind' });
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
     expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
       labelKey: 'switchToBoard',
@@ -1233,10 +1245,14 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
     // Not the bare brand: "Switch to Kilter" reads as a no-op on a Kilter board,
     // and Homewall vs Original is the whole of #5099.
+    // It knows the climber is on a Kilter already, so the label skips the brand.
     expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
-      switchBoard: { via: 'picker', name: 'Kilter Board Homewall', brand: 'Kilter' },
+      switchBoard: { via: 'picker', name: 'Kilter Board Homewall', brand: 'Kilter', activeBrand: 'Kilter' },
     });
-    expect(resolveSwitchBoard).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'kilter', layoutId: 8 }));
+    expect(resolveSwitchBoard).toHaveBeenCalledWith(
+      expect.objectContaining({ boardName: 'kilter', layoutId: 8 }),
+      expect.anything(),
+    );
     // The top bar names the climb's board (the short form: this harness's stage
     // label shares the line); the bar's Log names it to a screen reader.
     expect(recorded.topBar.at(-1)?.caption).toBe('playView.wallState.otherBoardClimb');
@@ -3070,5 +3086,89 @@ describe('preview-first angle changes', () => {
     expect(recorded.playback.at(-1)?.viewOnly).toBe(true);
     expect(setCurrentClimb).not.toHaveBeenCalled();
     view.unmount();
+  });
+
+  // Driving the wall, an angle change takes the player back to the wall's
+  // climb. A switch lands on the new board's remembered angle (#8510), which
+  // is not the climber changing the angle: the climb they switched for stays.
+  describe('across a board switch while driving', () => {
+    afterEach(() => resetDriveModeForTests());
+    // The climb on screen, as the heart asks about it.
+    const shownClimbUuid = () => recorded.favoriteStatus.at(-1)?.uuid;
+    const HOMEWALL_HERE = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 35 };
+    // No holds to place, so it fits the Homewall it is switched to.
+    const homewallClimb = { ...climbOn('kilter', 8, 30, 'HOMEWALLSWITCH00000000000000DDDD'), frames: '' } as Climb;
+    const homewallItem = queueItem(homewallClimb, 'preview-homewall');
+    const target = { climb: homewallClimb, options: { previewQueueItem: homewallItem }, nonce: 1 };
+    const element = (boardConfig: BoardConfig, onSwitchBoard: () => void) =>
+      createElement(PlayDrawer, {
+        presentation: 'pane',
+        boardConfig,
+        onOpenQueue: onOpenQueueForDrawer,
+        onSwitchBoard,
+        resolveSwitchBoard,
+        openTarget: target,
+      });
+
+    it('keeps the climb it switched for on screen, now ready to put up', () => {
+      queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+      // Bluetooth on, the switched-to board not linked yet.
+      bluetoothContext.value = {
+        isConnected: false,
+        loading: false,
+        staleCurrentHold: null,
+        reassertWall: vi.fn(),
+        armUndoWallChangeToast: vi.fn(),
+        setMirrorIntent: vi.fn(),
+        getMirrorIntent: vi.fn(() => undefined),
+        retainMirrorIntentFor: vi.fn(),
+        sendFramesToBoard: vi.fn(async () => true),
+        wallHeldByOtherUser: false,
+      };
+      lightbulbState.pressAction = 'connect';
+      act(() => {
+        enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
+        markDriveLive();
+      });
+      const onSwitchBoard = vi.fn();
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+      expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      // The switch lands: the Homewall is the board now, at its own angle.
+      view.rerender(element(HOMEWALL_HERE, onSwitchBoard));
+
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+      expect(recorded.playback.at(-1)?.viewOnly).toBe(true);
+      expect(recorded.actionBar.at(-1)?.commitButton).toBe('putOnWall');
+      expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ labelKey: 'putOnBoard' });
+      expect(setCurrentClimb).not.toHaveBeenCalled();
+      view.unmount();
+    });
+
+    it('still goes back to the wall climb for an angle change of its own', () => {
+      queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+      const previewClimb = { ...TWELVE_CLIMB, uuid: 'angle-preview', frames: 'p1200r15' };
+      const previewItem = queueItem(previewClimb, 'preview-slot');
+      const sameBoardTarget = { climb: previewClimb, options: { previewQueueItem: previewItem }, nonce: 1 };
+      act(() => {
+        enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
+        markDriveLive();
+      });
+      const sameBoard = (angle: number) =>
+        createElement(PlayDrawer, {
+          presentation: 'pane',
+          boardConfig: { ...TWELVE_BY_TWELVE, angle },
+          onOpenQueue: onOpenQueueForDrawer,
+          openTarget: sameBoardTarget,
+        });
+      const view = render(sameBoard(40));
+      expect(shownClimbUuid()).toBe(previewClimb.uuid);
+      view.rerender(sameBoard(45));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      view.unmount();
+    });
   });
 });

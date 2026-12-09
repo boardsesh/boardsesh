@@ -58,7 +58,11 @@ import { useDeferredSheetData } from '../hooks/use-deferred-sheet-data';
 import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 import { boardLooselyMatches } from '../lib/boards/board-matches';
 import { findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
-import { resolveSwitchBoardTarget, type SwitchBoardTarget } from '../lib/boards/switch-board-target';
+import {
+  resolveSwitchBoardTarget,
+  type SwitchBoardLabels,
+  type SwitchBoardTarget,
+} from '../lib/boards/switch-board-target';
 import {
   ClimbBoardConnectContext,
   type ClimbBoardConnectValue,
@@ -190,8 +194,11 @@ export type PlayDrawerPaneProps = {
   /** Board models standing at this gym. A climb on one of them invites the walk
    *  (Put on {board}) instead of Switch to {board}. */
   reachableBoardKeys: ReadonlySet<string>;
-  /** Where Switch to {board} goes for a climb's board, and what it is called (#8510). */
-  resolveSwitchBoard: (climbBoardConfig?: BoardConfig) => SwitchBoardTarget | null;
+  /**
+   * Where Switch to {board} goes for a climb's board, and what it is called
+   * (#8510), in the words the caller's catalogue hands in.
+   */
+  resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
   onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
   /** The climb to show in the pane, with a bumped nonce per selection so the pane
    *  re-applies even when the same climb is re-tapped. Set by `openPlayDrawer` on
@@ -298,8 +305,11 @@ type PlayDrawerRouteValue = {
    *  (Put on {board}) instead of Switch to {board}. */
   reachableBoardKeys: ReadonlySet<string>;
   onAngleChange: (angle: number, analyticsContext?: AnalyticsEventProperties) => void;
-  /** Where Switch to {board} goes for a climb's board, and what it is called (#8510). */
-  resolveSwitchBoard: (climbBoardConfig?: BoardConfig) => SwitchBoardTarget | null;
+  /**
+   * Where Switch to {board} goes for a climb's board, and what it is called
+   * (#8510), in the words the caller's catalogue hands in.
+   */
+  resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
   onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
   /** Run from the route's unmount cleanup: clears the board override + open
    *  target so the next open starts clean. */
@@ -549,8 +559,8 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   const sprayViewerUserId = profile?.id ?? storedUserId ?? null;
   // The user's STORED active board as a BoardConfig (never the override). Used
   // by non-drawer surfaces and to decide whether a climb opened with a board
-  // override is genuinely a different board (→ switch-board gate) or the same
-  // board (→ drop the override and render against the user's precise board).
+  // override is genuinely a different board (→ the player's Switch to {board})
+  // or the same board (→ drop the override and render against the user's precise board).
   const storedActiveBoardConfig = useMemo<BoardConfig | null>(() => {
     if (!activeBoard) return null;
     return {
@@ -1092,10 +1102,10 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   gymBoardsRef.current = gymBoards;
   const activeBoardRef = useRef(activeBoard);
   activeBoardRef.current = activeBoard;
-  // Handed to both player surfaces so a climb on a board at this gym invites the
-  // walk instead of raising the blocking scrim. The iPad pane renders its own
-  // PlayDrawer from `playDrawerPaneProps`, so computing this only in the phone
-  // route would leave the pane on the old lock overlay.
+  // Handed to both player surfaces so a climb on a board at this gym offers the
+  // walk (Put on {board}) rather than Switch to {board}. The iPad pane renders
+  // its own PlayDrawer from `playDrawerPaneProps`, so computing this only in the
+  // phone route would leave the pane offering the switch.
   const reachableBoardKeys = useReachableBoardKeys(activeBoard);
 
   const handleSelectGymWall = useCallback(
@@ -1123,13 +1133,14 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   // board would send the climber somewhere the button never mentioned (#5099).
   const myOwnedBoards = myBoardsConn?.boards;
   const resolveSwitchBoardForDrawer = useCallback(
-    (climbBoardConfig?: BoardConfig) =>
+    (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) =>
       resolveSwitchBoardTarget({
         climbBoard: climbBoardConfig ?? boardConfigOverride,
         activeBoard,
         gymBoards,
         ownedBoards: myOwnedBoards,
         isBoardVisible: isBoardConfigVisible,
+        sprayKindLabel: labels?.sprayKindLabel,
       }),
     [boardConfigOverride, activeBoard, gymBoards, myOwnedBoards, isBoardConfigVisible],
   );
@@ -1181,12 +1192,12 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   );
   const climbBoardConnectValue = useMemo<ClimbBoardConnectValue>(() => ({ moveToClimbBoard }), [moveToClimbBoard]);
 
-  // The switch-board gate fires only when the drawer is showing a climb from a
-  // genuinely DIFFERENT board model (board name + layout) than the user's stored
-  // active board — not merely a different size/sets/angle on the same board
-  // (e.g. a board-sheet climb logged at another angle keeps its override without
-  // a gate). A null stored board (user hasn't picked one) also counts as a
-  // mismatch, prompting them to choose a board to control.
+  // A board mismatch (the player's Switch to {board}, #8510) means the drawer is
+  // showing a climb from a genuinely DIFFERENT board model (board name + layout)
+  // than the user's stored active board — not merely a different size/sets/angle
+  // on the same board (e.g. a board-sheet climb logged at another angle keeps
+  // its override and plays as this board's climb). A null stored board (user
+  // hasn't picked one) also counts as a mismatch: the switch opens the board picker.
   const boardMismatch =
     boardConfigOverride != null && !boardLooselyMatches(boardConfigOverride, storedActiveBoardConfig);
 

@@ -207,6 +207,56 @@ describe('useWallStateAnnouncer — another board', () => {
     expect(spoken()).toEqual([LINE, "You're on Spray wall"]);
   });
 
+  // The two halves of a switch can land in separate commits, in either order.
+  it("says You're on {board} when the board changes before the climb stops being elsewhere", () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    // The new board first, the climb still reading as elsewhere for a commit.
+    rerender(onSpray('climb-1', { activeBoardName: 'Spray wall' }));
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE, "You're on Spray wall"]);
+  });
+
+  it("says You're on {board} when the climb stops being elsewhere before the board's name changes", () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null }));
+    // Later than the announcement's own 600 ms wait.
+    act(() => {
+      vi.advanceTimersByTime(900);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE, "You're on Spray wall"]);
+  });
+
+  it('takes a change of board well after the climb came here as something else, not the switch', () => {
+    // The gym's boards loaded (the climb is here), then much later the climber
+    // moved boards some other way.
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null }));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'MoonBoard' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE]);
+  });
+
   it('says nothing more when the climb turns out to be on a board here, with no switch', () => {
     // The gym's boards loaded: the climb is reachable, and the board the
     // climber is on never changed.

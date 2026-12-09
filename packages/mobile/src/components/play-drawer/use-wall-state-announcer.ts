@@ -22,8 +22,8 @@
 // announceForAccessibility is deprecated from API 36.
 //
 // The same way it says a climb is drawn on a board the climber isn't at
-// (#8510), once on landing or swiping onto it ("Spray wall climb, you're on
-// Kilter"), and after Switch to {board} lands, once, "You're on Spray wall".
+// (#8510), once on landing or swiping onto it ("Spraywall climb, you're on
+// Kilter"), and after Switch to {board} lands, once, "You're on Spraywall".
 // Both wait out the same debounce, so a fast swipe past such a climb says
 // nothing.
 
@@ -43,6 +43,21 @@ const ANNOUNCE_DEBOUNCE_MS = 600;
  * later never lands on a sentence that is no longer news.
  */
 export const LIVE_REGION_CLEAR_MS = 5_000;
+/**
+ * How far apart a switch's two halves may land (the climb no longer on a board
+ * elsewhere, the board's new name) and still be said as "You're on {board}".
+ * A later change of board is something else, a Put on {board} say.
+ */
+export const SWITCH_LANDS_WITHIN_MS = 2_000;
+
+/** A climb seen on a board elsewhere, watched for the switch that brings it here. */
+type SwitchWatch = {
+  climbUuid: string | null;
+  /** The board the climber was on while the climb was elsewhere. */
+  fromBoard: string | null;
+  /** When the climb stopped being elsewhere; null while it still is. */
+  clearedAt: number | null;
+};
 
 export type WallStateAnnouncer = {
   markLatchExit: (exit: WallLatchExit) => void;
@@ -194,29 +209,53 @@ export function useWallStateAnnouncer({
     return () => clearTimeout(handle);
   }, [climbUuid, onOtherBoard, speakPolitely]);
   // The switch landed: the same climb, now on the board the climber is on.
-  // Only a board change says so, never a climb that became reachable when the
-  // gym's boards loaded.
-  const otherBoardSeenRef = useRef<{ climbUuid: string | null; activeBoardName: string | null } | null>(null);
+  // Its two halves, the climb no longer elsewhere and the new board's name,
+  // land in one commit or in either order, so whichever comes second says it
+  // (within `SWITCH_LANDS_WITHIN_MS` of the first). The board the climber was
+  // on is the first name seen while the climb was elsewhere: one that loads a
+  // moment later fills it in, and the switch never overwrites it. A climb that
+  // turns out to be on a board here, with no change of board, says nothing.
+  const switchWatchRef = useRef<SwitchWatch | null>(null);
+  const climbUuidRef = useRef(climbUuid);
+  climbUuidRef.current = climbUuid;
+  const youAreOnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (youAreOnTimerRef.current !== null) clearTimeout(youAreOnTimerRef.current);
+    },
+    [],
+  );
   useEffect(() => {
-    const seen = otherBoardSeenRef.current;
-    if (onOtherBoard) {
-      otherBoardSeenRef.current = { climbUuid, activeBoardName: activeBoardNameRef.current };
+    const watch = switchWatchRef.current;
+    if (watch === null || watch.climbUuid !== climbUuid) {
+      switchWatchRef.current = onOtherBoard ? { climbUuid, fromBoard: activeBoardName, clearedAt: null } : null;
       return;
     }
-    otherBoardSeenRef.current = null;
-    if (seen === null || seen.climbUuid !== climbUuid) return;
-    const handle = setTimeout(() => {
+    if (onOtherBoard) {
+      watch.clearedAt = null;
+      watch.fromBoard ??= activeBoardName;
+      return;
+    }
+    const now = Date.now();
+    watch.clearedAt ??= now;
+    const landed = activeBoardName !== null && activeBoardName !== watch.fromBoard;
+    const inTime = now - watch.clearedAt <= SWITCH_LANDS_WITHIN_MS;
+    // Still the board it was: wait for the new name, but not past the window.
+    if (!landed) {
+      if (!inTime) switchWatchRef.current = null;
+      return;
+    }
+    switchWatchRef.current = null;
+    if (!inTime) return;
+    if (youAreOnTimerRef.current !== null) clearTimeout(youAreOnTimerRef.current);
+    // Read at fire time, so a name that settles a moment later is the one said,
+    // and a climb swiped away from in the meantime says nothing.
+    youAreOnTimerRef.current = setTimeout(() => {
+      youAreOnTimerRef.current = null;
       const board = activeBoardNameRef.current;
-      if (board && board !== seen.activeBoardName) speakPolitely(t('playView.wallControl.youAreOn', { board }));
+      if (board && climbUuidRef.current === climbUuid) speakPolitely(t('playView.wallControl.youAreOn', { board }));
     }, ANNOUNCE_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [onOtherBoard, climbUuid, speakPolitely, t]);
-  // A board that loads while the climber looks at the climb is where they
-  // were, not where the switch took them. After the effect above, so a switch
-  // that changes the board in the same commit has already been read.
-  useEffect(() => {
-    if (otherBoardSeenRef.current) otherBoardSeenRef.current.activeBoardName = activeBoardName;
-  }, [activeBoardName]);
+  }, [onOtherBoard, climbUuid, activeBoardName, speakPolitely, t]);
 
   useEffect(() => {
     if (liveRegionText === null) return;

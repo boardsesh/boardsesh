@@ -154,7 +154,7 @@ flat amber fallback; the label still says what the next press does.
 | A crewmate holds the board (`crew`) | tonal "💡 Put on board", outline bulb and their face; no swipe-to-drive | relays the climb to their phone |
 | This account holds it on another device (`crew`, `holderIsSelfAccount`) | tonal "💡 Put on board", no face; screen readers hear "On your other phone" | relays it to that phone |
 | A crewmate's board, nothing to relay | tonal "💡 On Sam's board" / "On your other phone" / "On your crew's board": the only labels left that say where things stand | nothing |
-| The climb is drawn on a board that isn't at this gym (`switch_board`, #8510) | tonal "⇄ Switch to Spray wall", the transfer glyph in place of the bulb, no face, no chevrons; screen readers hear "You're on Kilter" and "Makes Spray wall your board. This climb stays open." ("Opens your boards" when it goes to the picker) | makes that board the climber's (`onSwitchBoard`), or opens the board picker; the climb stays open. No buzz of its own: the switch gives one selection tick. A hold does nothing |
+| The climb is drawn on a board that isn't at this gym (`switch_board`, #8510) | tonal "⇄ Switch to Spraywall", the transfer glyph in place of the bulb, no face, no chevrons; screen readers hear "You're on Kilter" and "Makes Spraywall your board. This climb stays open." ("Opens your boards" when it goes to the picker) | makes that board the climber's (`onSwitchBoard`), or opens the board picker; the climb stays open. No buzz of its own: the switch gives one selection tick. A hold does nothing |
 | A wall with no lights | Take the wall / Release the wall | as the bulb always did |
 | Nothing to offer (`null`) | an empty slot of the same height | nothing |
 
@@ -318,11 +318,17 @@ flat amber fallback; the label still says what the next press does.
   climb with nowhere to switch (a board this build hides). A tap there could only re-send the queue head.
 - **Switch to {board} for a board elsewhere** (#8510): it ranks after the gym's own states (Put on {board}, a
   crewmate on that board) and before a preview's Put on board, so it wins over every state of the wall this phone is
-  linked to. The label is "Switch to" plus the target's name when that fits 22 characters, else the climb's brand
-  ("Switch to Kilter"), else "Switch board"; the hint keeps the whole name. It keeps the wall button's place with no
+  linked to. The label is "Switch to" plus the target's name when the name fits 12 characters, else the climb's brand
+  ("Switch to Kilter"), else "Switch board". It never names the board the climber is on: from a Kilter to another
+  Kilter elsewhere it says "Switch board", not "Switch to Kilter". A spray wall is named in the climber's language
+  ("Spraywall", "喷点墙"). The hint keeps the whole name. The budget is the name's, so every language gets the same
+  12 characters; German's "Zu {board} wechseln" is the longest, 186 pt at 15 pt semibold with an 11-character name,
+  inside the full-width button's 255 pt label room on a 375 pt phone and the tablet pane's 200 pt. The bulb view's gap
+  between three side buttons leaves about 97 pt, where a long label shrinks to 80% and then cuts, as Put on board
+  already does there in Spanish, French, German and Italian. It keeps the wall button's place with no
   Bluetooth or no lights here: the second row with the wall button chosen, the gap between the side buttons with the
-  bulb chosen (the first row's bulb taps the same switch), the first row beside a MiniPlayer. A signed-out reader gets
-  none. Once the switch lands, the label cross-fades over 150 ms (`timing.fast`) to what the new board offers and the
+  bulb chosen (the first row's bulb taps the same switch, and stays lit while this phone holds the link, as it does
+  for a preview's Put on board), the first row beside a MiniPlayer. A signed-out reader gets none. Once the switch lands, the label cross-fades over 150 ms (`timing.fast`) to what the new board offers and the
   bulb comes back; Reduce Motion swaps at once.
 - **A tap while the busy-wall question is up does nothing**: Put mine up is the one answer
   (`resolveWallControlAction`'s `confirmArmed`).

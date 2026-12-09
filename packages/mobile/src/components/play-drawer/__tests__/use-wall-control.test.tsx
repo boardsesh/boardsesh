@@ -166,7 +166,7 @@ describe('useWallControl', () => {
     (via) => {
       const { hook, run } = setup(
         modelFor('switch_board', 'switch_board', {
-          switchBoard: { via, name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter' },
+          switchBoard: { via, name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter', activeBrand: 'Kilter' },
         }),
       );
       act(() => hook.result.current.press('bulb'));
@@ -205,7 +205,7 @@ describe('useWallControl', () => {
       otherClimbLit: true,
       writing: false,
       navigationCommits: false,
-      switchBoard: { via: 'gym', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter' },
+      switchBoard: { via: 'gym', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter', activeBrand: 'Kilter' },
     });
     expect(model.state).toBe('switch_board');
     const { hook, run } = setup(model);
@@ -398,7 +398,13 @@ describe('useWallControl', () => {
 
   it('counts Wall Control Shown for Switch to {board} too, once per climb', () => {
     const switching = modelFor('switch_board', 'switch_board', {
-      switchBoard: { via: 'owned', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter' },
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
     });
     const { hook } = setup(switching);
     hook.rerender({ model: switching });

@@ -23,8 +23,8 @@ export type WallLitInput = {
   /** The climb is on a board elsewhere: the wall button's Switch to {board} says what's wrong itself. */
   boardMismatch: boolean;
   /**
-   * The climb belongs to another board the climber can reach, so no overlay
-   * covers it, but the connected wall refuses to light its holds.
+   * The climb belongs to another board the climber can reach (Put on {board}
+   * walks there), but the connected wall refuses to light its holds.
    */
   otherBoard: boolean;
   displayedClimbUuid: string | null;

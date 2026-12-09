@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions } from '@boardsesh/queue';
 import type { ReadyBoardArtSnapshot } from '../../lib/board-render/ready-board-art';
-import type { SwitchBoardTarget } from '../../lib/boards/switch-board-target';
+import type { SwitchBoardLabels, SwitchBoardTarget } from '../../lib/boards/switch-board-target';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import type { SwipeDismissAnimation } from './use-drawer-dismiss-gesture';
 
@@ -142,9 +142,10 @@ export type PlayDrawerProps = {
   /**
    * Where Switch to {board} goes for the displayed climb's board, and what it is
    * called: the same rule `onSwitchBoard` runs, so the label and the tap name
-   * one board. Omitted, the wall button offers no switch.
+   * one board. `labels` carries the catalogue's words (a spray wall is a
+   * "Spraywall" in every locale). Omitted, the wall button offers no switch.
    */
-  resolveSwitchBoard?: (boardConfig?: BoardConfig) => SwitchBoardTarget | null;
+  resolveSwitchBoard?: (boardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
   /** Switch to the climb's board (one-tap if owned, else the board picker). The
    *  drawer passes the board it resolved for the displayed climb when the
    *  mismatch was discovered from the climb rather than handed in as an

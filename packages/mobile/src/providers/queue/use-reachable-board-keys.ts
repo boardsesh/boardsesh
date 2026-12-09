@@ -79,8 +79,8 @@ export function useGymWallKeys(activeBoard: UserBoard | null | undefined): GymWa
       // size, so a gym with a Kilter 12x12 beside a Kilter 12x14 produces one
       // key for both — and that pair is the single most common multi-board gym
       // there is. Dropping the key because it matches the active board would
-      // send exactly those climbs back to being skipped with a blocking scrim,
-      // which is the case this whole change exists for.
+      // send exactly those climbs back to being skipped, and to Switch to
+      // {board} in the player, which is the case this whole change exists for.
       //
       // Nothing downstream misreads it: a climb this board CAN draw is
       // 'compatible' and never reaches the reachability question, and the add

@@ -75,7 +75,13 @@ describe('resolveWallControlState', () => {
 
   // #8510: a climb drawn on a board the climber isn't at. Nothing here can
   // light it, so going there wins over everything this wall could offer.
-  const SPRAY: WallSwitchBoard = { via: 'owned', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter' };
+  const SPRAY: WallSwitchBoard = {
+    via: 'owned',
+    name: 'Spray wall',
+    brand: 'Spray wall',
+    activeName: 'Kilter',
+    activeBrand: 'Kilter',
+  };
   it.each([
     ['no board linked', {}],
     ['linked, lit', { pressAction: 'disconnect', localConnected: true, displayedLit: true }],

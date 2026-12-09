@@ -1046,7 +1046,7 @@
       "switchToBoard": "切换到 {{board}}",
       "switchBoard": "切换训练板",
       "youAreOn": "你在 {{board}} 上",
-      "switchBoardHint": "将 {{board}} 设为你的训练板。此线路保持打开。",
+      "switchBoardHint": "切换到 {{board}}。此线路保持打开。",
       "switchBoardPickerHint": "打开你的训练板"
     },
     "setActive": "设为当前使用",

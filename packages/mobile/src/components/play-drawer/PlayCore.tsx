@@ -40,6 +40,7 @@ import type { ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue'
 import { boardSupportsMirroring } from '@boardsesh/play-view';
 import { BoardPresenceClientContext } from '@boardsesh/board-presence-react';
 import {
+  formatBoardKindLabel,
   formatRenderBoardLabel,
   isClimbBoardAvailable,
   resolveClimbRenderBoard,
@@ -211,7 +212,7 @@ import { useMiniPlayerMirrorsPlayer } from './use-mini-player-mirrors';
 import { isWallPresenceTrusted, usePresenceFresh } from '../../lib/board-presence/presence-freshness';
 import { resolvePlayerAngle } from './player-angle';
 import { activeBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
-import { formatBoardDisplayName, isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
+import { isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { LostHoldsBanner } from './LostHoldsBanner';
 import { useLostHoldRemix } from './use-lost-hold-remix';
@@ -372,6 +373,7 @@ export function PlayCore({
   // The copy-name toast strings live in the `climbs` namespace, with the rest
   // of the climb actions' copy.
   const { t: tClimbs } = useTranslation('climbs');
+  const { t: tBoards } = useTranslation('boards');
   const insets = useSafeAreaInsets();
   // Clear of iPhone Duo's side status bar on the route; none in the pane. 0 on a
   // portrait iPhone. See playContentSideInsets.
@@ -826,7 +828,14 @@ export function PlayCore({
   // resolved so Switch to {board} lands on the CLIMB's board. The label asks
   // the same resolver the tap runs, so the two never name different boards.
   const switchBoardConfig = climbBoardMismatch ? renderBoardConfig : undefined;
+  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
+  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
+  // The preview Switch to {board} was tapped on. The switch lands on the new
+  // board's remembered angle, and the angle effect below reads this so that
+  // angle change keeps the climb on screen, driving or not.
+  const previewUuidAtSwitchRef = useRef<string | null>(null);
   const handleSwitchBoard = useCallback(() => {
+    previewUuidAtSwitchRef.current = previewItemUuidRef.current;
     onSwitchBoard?.(switchBoardConfig);
   }, [onSwitchBoard, switchBoardConfig]);
 
@@ -1280,8 +1289,6 @@ export function PlayCore({
   // THAT wall, so a crewmate who lit something while the player was closed is
   // still asked about. Only for the preview it came with.
   const latchSeedRef = useRef<{ itemUuid: string; start: PickLatchStart } | null>(null);
-  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
-  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
   const browseLatchActiveRef = useRef(browseLatchActive);
   browseLatchActiveRef.current = browseLatchActive;
   useEffect(() => {
@@ -1555,52 +1562,52 @@ export function PlayCore({
   );
   // Switch to {board} (#8510): where the switch goes and what it says, from the
   // host's one rule, the one the tap runs (`onSwitchBoard`). Signed out there
-  // is no board of one's own to switch, so no switch.
+  // is no board of one's own to switch, so no switch. A spray wall is named in
+  // the climber's language ("Spraywall"), as every board list names it.
+  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
   const switchTarget = useMemo(
-    () => (showBoardMismatch && !isAnonymous && resolveSwitchBoard ? resolveSwitchBoard(switchBoardConfig) : null),
-    [showBoardMismatch, isAnonymous, resolveSwitchBoard, switchBoardConfig],
+    () =>
+      showBoardMismatch && !isAnonymous && resolveSwitchBoard
+        ? resolveSwitchBoard(switchBoardConfig, { sprayKindLabel })
+        : null,
+    [showBoardMismatch, isAnonymous, resolveSwitchBoard, switchBoardConfig, sprayKindLabel],
   );
-  const activeBoardName = formatActiveBoardLabel(activeBoardForNavigation, { includeAngle: false });
+  const activeBoardName = formatActiveBoardLabel(activeBoardForNavigation, { includeAngle: false, sprayKindLabel });
+  const activeBoardType = activeBoardForNavigation?.boardType ?? null;
   const wallSwitchBoard = useMemo<WallSwitchBoard | null>(
     () =>
       switchTarget
         ? {
             via: switchTarget.via,
             name: switchTarget.name,
-            brand: formatBoardDisplayName(renderBoardConfig.boardName),
+            brand: formatBoardKindLabel(renderBoardConfig.boardName, sprayKindLabel),
             activeName: activeBoardName,
+            activeBrand: activeBoardType ? formatBoardKindLabel(activeBoardType, sprayKindLabel) : null,
           }
         : null,
-    [switchTarget, renderBoardConfig.boardName, activeBoardName],
+    [switchTarget, renderBoardConfig.boardName, sprayKindLabel, activeBoardName, activeBoardType],
   );
-  // The top bar's caption for such a climb (#8510): the board as Switch to
-  // {board} names it (the climb's board model with nowhere to switch), and the
-  // board the climber is on. Beside the art, never on it.
-  const otherBoardCaptionInput = useMemo(
-    () =>
-      showBoardMismatch && !isAnonymous
-        ? { boardName: switchTarget?.name ?? formatRenderBoardLabel(renderBoardConfig), activeName: activeBoardName }
-        : null,
-    [showBoardMismatch, isAnonymous, switchTarget, renderBoardConfig, activeBoardName],
-  );
-  // Log names the board the tick goes in when it isn't the climber's own: the
-  // one Switch to {board} or Put on {board} names, as the caption does.
-  const tickBoardValue =
-    climbOnOtherBoard && !isAnonymous
-      ? t('playView.wallState.otherBoardClimb', {
-          board: otherBoardCaptionInput?.boardName ?? climbGymBoardName ?? formatRenderBoardLabel(renderBoardConfig),
-        })
+  // The climb's board as the player names it while it is elsewhere (#8510):
+  // as Switch to {board} names it, else the climb's board model.
+  const elsewhereBoardName =
+    showBoardMismatch && !isAnonymous
+      ? (switchTarget?.name ?? formatRenderBoardLabel(renderBoardConfig, sprayKindLabel))
       : null;
-  // The tick sheet's subtitle, for the board its tick was opened on ("Spray
-  // wall · 40°"): named only when that isn't the climber's own board.
-  const tickBoardLabel = useMemo(() => {
-    if (!tickTarget || !activeBoardForNavigation) return null;
-    const onActiveBoard = boardLooselyMatches(
-      { boardName: activeBoardForNavigation.boardType, layoutId: activeBoardForNavigation.layoutId },
-      tickTarget.boardConfig,
-    );
-    return onActiveBoard ? null : formatRenderBoardLabel(tickTarget.boardConfig);
-  }, [tickTarget, activeBoardForNavigation]);
+  // The top bar's caption for such a climb: that board, and the board the
+  // climber is on. Beside the art, never on it.
+  const otherBoardCaptionInput = useMemo(
+    () => (elsewhereBoardName !== null ? { boardName: elsewhereBoardName, activeName: activeBoardName } : null),
+    [elsewhereBoardName, activeBoardName],
+  );
+  // Log names the board the tick goes in while that board is elsewhere. A
+  // climb on another board at this gym reads as it always has.
+  const tickBoardValue =
+    elsewhereBoardName !== null ? t('playView.wallState.otherBoardClimb', { board: elsewhereBoardName }) : null;
+  // The tick sheet's subtitle ("Spraywall · 40°") for a tick opened on the
+  // climb on screen while its board is elsewhere. Every other tick, a same-gym
+  // board's included, keeps the crowd's grade.
+  const tickBoardLabel =
+    elsewhereBoardName !== null && tickTarget?.climb.uuid === displayedClimbUuid ? elsewhereBoardName : null;
   // Said once on landing or swiping onto the climb, as a screen reader reads the caption.
   const otherBoardSpokenLine = otherBoardCaptionInput
     ? spokenCaption(formatBrowseCaption({ kind: 'otherBoard', ...otherBoardCaptionInput }, t) ?? '')
@@ -1961,6 +1968,12 @@ export function PlayCore({
   useEffect(() => {
     setDrawerPreviewIsWallClimb(false);
     const policy = angleBrowsePolicyRef.current;
+    // A board switch's angle, not one the climber picked: the climb they
+    // switched for stays (#8510). By then it is on the active board, so the
+    // foreign-board rule no longer covers it.
+    const switchedPreviewUuid = previewUuidAtSwitchRef.current;
+    previewUuidAtSwitchRef.current = null;
+    if (switchedPreviewUuid !== null && switchedPreviewUuid === previewItemUuidRef.current) return;
     if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) return;
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
@@ -2447,7 +2460,7 @@ export function PlayCore({
   const letsGo = useLetsGo();
   const letsGoCaption = letsGo ? formatLetsGo(letsGo, t, { short: true }) : null;
   // Line 2's order: the busy wall, the board letting go, a crewmate's put-up,
-  // another board's climb ("Spray wall climb · you're on Kilter", #8510), the
+  // another board's climb ("Spraywall climb · you're on Kilter", #8510), the
   // preview note ("Preview · Up next: 4 waiting", in place of "not on the
   // wall"), the browse caption, then on the climber's own climb "Up next first
   // · 4 climbs".

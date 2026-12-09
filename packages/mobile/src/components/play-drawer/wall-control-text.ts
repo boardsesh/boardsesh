@@ -39,25 +39,31 @@ export type WallControlText = {
 };
 
 /**
- * The most characters Switch to {board} may take on the wall button (#8510).
- * Past it the label names the board's family ("Switch to Kilter"), then just
- * "Switch board". Counted on the label in the climber's language, so a longer
- * verb leaves less room for the name.
+ * The most characters of a board's name Switch to {board} carries on the wall
+ * button (#8510). Past it the label names the board's family ("Switch to
+ * Kilter"), then just "Switch board". Counted on the name, not the label, so
+ * a longer verb ("Zu … wechseln") doesn't push every name out: in English,
+ * "Switch to " plus 12 is the 22 characters the button was sized for.
  */
-export const SWITCH_LABEL_MAX_CHARS = 22;
+export const SWITCH_BOARD_NAME_MAX_CHARS = 12;
 
-function fitsSwitchLabel(label: string): boolean {
-  return Array.from(label).length <= SWITCH_LABEL_MAX_CHARS;
+function fitsSwitchLabel(boardWord: string): boolean {
+  return Array.from(boardWord).length <= SWITCH_BOARD_NAME_MAX_CHARS;
 }
 
-/** Switch to {name}, then Switch to {brand}, then Switch board: the first that fits. */
+/**
+ * Switch to {name}, then Switch to {brand}, then Switch board: the first that
+ * fits and doesn't name where the climber already is. "Switch to Kilter" on a
+ * Kilter would read as a tap that does nothing, so a word that is the active
+ * board's family or name goes straight on to the next.
+ */
 export function switchBoardLabel(t: TFunction, switchBoard: WallSwitchBoard | null): string {
   if (switchBoard) {
-    const byName = t('playView.wallControl.switchToBoard', { board: switchBoard.name });
-    if (fitsSwitchLabel(byName)) return byName;
-    if (switchBoard.brand) {
-      const byBrand = t('playView.wallControl.switchToBoard', { board: switchBoard.brand });
-      if (fitsSwitchLabel(byBrand)) return byBrand;
+    const here = new Set([switchBoard.activeBrand, switchBoard.activeName].filter((word) => word !== null));
+    for (const word of [switchBoard.name, switchBoard.brand]) {
+      if (word && fitsSwitchLabel(word) && !here.has(word)) {
+        return t('playView.wallControl.switchToBoard', { board: word });
+      }
     }
   }
   return t('playView.wallControl.switchBoard');

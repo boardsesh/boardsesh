@@ -528,7 +528,8 @@ describe('WallControlButton', () => {
     }
   });
 
-  // #8510: Switch to {board} is the one state without the bulb.
+  // #8510: Switch to {board} is the one state without the bulb. This phone
+  // holds the link, so the model's bulb look is lit; the button stays tonal.
   it('draws the transfer glyph for Switch to {board}, with no face, no chevrons and no hold', () => {
     const model = resolveWallControl({
       commitButton: null,
@@ -538,7 +539,13 @@ describe('WallControlButton', () => {
       pending: false,
       displayedLit: false,
       offWall: true,
-      switchBoard: { via: 'owned', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter' },
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
       wallHeldLocally: false,
       holderIsSelfAccount: false,
       selfFace: { name: 'Me', avatarUrl: 'me.png' },
@@ -550,21 +557,21 @@ describe('WallControlButton', () => {
       navigationCommits: true,
       swipeToDriveEnabled: true,
     });
+    expect(model.look).toBe('lit');
     const onSwipe = vi.fn(() => 'started' as const);
     const { container, getByTestId } = renderButton(model, { onSwipe });
     expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
     expect(container.querySelector('[data-avatar]')).toBeNull();
     expect(container.querySelector('[data-testid="play-drawer-wall-control-swipe-hint"]')).toBeNull();
     expect(getByTestId('play-drawer-wall-control').getAttribute('data-long-press')).toBe('false');
-    // This file's `t` echoes keys, far past 22 characters, so the label is the
-    // last fallback (wall-control-model test measures real English).
+    // This file's `t` echoes keys (wall-control-model test measures real English).
     expect(getByTestId('play-drawer-wall-control').getAttribute('aria-label')).toBe(
-      'playView.wallControl.switchBoard, playView.wallControl.youAreOn:{"board":"Kilter"}',
+      'playView.wallControl.switchToBoard:{"board":"Spray wall"}, playView.wallControl.youAreOn:{"board":"Kilter"}',
     );
     // The fade wraps the resting row, and knows the state it leaves from.
     expect(switchFadeCtrl.calls.at(-1)).toMatchObject({
       state: 'switch_board',
-      label: 'playView.wallControl.switchBoard',
+      label: 'playView.wallControl.switchToBoard:{"board":"Spray wall"}',
       reduceMotion: false,
     });
   });

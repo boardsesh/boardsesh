@@ -158,6 +158,22 @@ describe('resolveSwitchBoardTarget (#8510)', () => {
     });
   });
 
+  // The label words come from the caller's catalogue: a spray wall is a
+  // Spraywall in every locale, never formatBoardDisplayName's English.
+  it('names a spray wall the way the climber’s language does', () => {
+    const SPRAY_CLIMB: BoardConfig = { boardName: 'spray', layoutId: 9001, sizeId: 9001, setIds: '1', angle: 40 };
+    expect(resolve({ climbBoard: SPRAY_CLIMB, sprayKindLabel: 'Spraywall' })).toEqual({
+      via: 'picker',
+      name: 'Spraywall',
+    });
+    const gymSpray = makeBoard({ uuid: 'gym-spray', boardType: 'spray', layoutId: 9001, name: 'The cave' });
+    expect(
+      resolve({ climbBoard: SPRAY_CLIMB, gymBoards: [GYM_KILTER, gymSpray], sprayKindLabel: 'Spraywall' }),
+    ).toEqual({ via: 'gym', board: gymSpray, name: 'Spraywall' });
+    // Without the catalogue's word, the English it always had.
+    expect(resolve({ climbBoard: SPRAY_CLIMB })).toEqual({ via: 'picker', name: 'Spray wall' });
+  });
+
   it('switches to an owned board with no active board bound', () => {
     expect(
       resolve({ climbBoard: HOMEWALL_CLIMB, activeBoard: null, gymBoards: [], ownedBoards: [HOME_HOMEWALL] }),

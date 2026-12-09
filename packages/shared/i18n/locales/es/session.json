@@ -995,7 +995,7 @@
       "backToCurrentNamed": "Volver a tu bloque: {{name}}",
       "backToWallNamed": "Volver al bloque del plafón: {{name}}",
       "otherBoardClimb": "Bloque de {{board}}",
-      "otherBoardClimbYoureOn": "Bloque de {{board}} · estás en el {{active}}"
+      "otherBoardClimbYoureOn": "Bloque de {{board}} · estás en {{active}}"
     },
     "wallControl": {
       "connectHint": "Conecta tu plafón y enciende este bloque",
@@ -1045,8 +1045,8 @@
       "sheetStatusDriving": "Estás al mando del plafón. Cada bloque que elijas se enciende.",
       "switchToBoard": "Cambiar a {{board}}",
       "switchBoard": "Cambiar de plafón",
-      "youAreOn": "Estás en el {{board}}",
-      "switchBoardHint": "Hace del {{board}} tu plafón. Este bloque sigue abierto.",
+      "youAreOn": "Estás en {{board}}",
+      "switchBoardHint": "Cambia a {{board}}. Este bloque sigue abierto.",
       "switchBoardPickerHint": "Abre tus plafones"
     },
     "setActive": "Activar",

@@ -59,7 +59,8 @@ export function resolvePickBulb({
   const { renderBoard, boardMismatch, climbBoardMismatch } = resolvePickBoard(pick, activeBoardConfig);
   if (boardMismatch || climbBoardMismatch) {
     // As the player: only a board at this gym that draws the climb is
-    // somewhere to put it (Put on {board}); anything else is the scrim.
+    // somewhere to put it (Put on {board}); anything else is the player's
+    // Switch to {board}, which the bar's bulb leaves to the player.
     const gymBoard =
       climbBoardMismatch && renderBoard
         ? findGymBoardToConnectForClimb(

@@ -109,7 +109,13 @@ export function PlayerScene({
   const otherBoardName = formatBoardDisplayName(board.boardName);
   const wallControl = resolveWallControl({
     switchBoard: onOtherBoard
-      ? { via: 'owned', name: otherBoardName, brand: otherBoardName, activeName: OTHER_BOARD_ACTIVE_NAME }
+      ? {
+          via: 'owned',
+          name: otherBoardName,
+          brand: otherBoardName,
+          activeName: OTHER_BOARD_ACTIVE_NAME,
+          activeBrand: OTHER_BOARD_ACTIVE_NAME,
+        }
       : null,
     commitButton: preview ? 'putOnWall' : null,
     pressAction: fixture.spray
