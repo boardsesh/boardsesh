@@ -216,7 +216,7 @@ async function readCoverClimbsLocal(
           AND c.layout_id IS NOT NULL
           AND COALESCE(c.is_draft, 0) = 0 AND c.is_listed = 1
           AND COALESCE(c.is_hidden, 0) = 0
-          AND ${PLAYLIST_MEMBER_NOT_RETIRED}
+          AND ${PLAYLIST_MEMBER_NOT_WITHDRAWN}
       )
       SELECT playlist_uuid, uuid, frames, layout_id, compatible_size_ids FROM drawable
       WHERE cover_rank <= ? ORDER BY playlist_uuid, cover_rank`,
