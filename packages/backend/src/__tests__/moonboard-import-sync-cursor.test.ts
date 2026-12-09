@@ -354,6 +354,103 @@ describe('MoonBoard import against concurrent offline sync and the partner feed'
     }
   }, 120_000);
 
+  it('delivers imported ticks and fresh statistics after waiting on a playlist edit', async () => {
+    const claimedTick = await seed();
+    const importedPlaylist = 'moonboard-sync-cursor-existing-playlist';
+    const [existingPlaylist] = await db
+      .insert(playlists)
+      .values({ uuid: importedPlaylist, boardType: 'moonboard', name: 'Projects', isPublic: false })
+      .returning({ id: playlists.id });
+    await db.insert(playlistOwnership).values({ playlistId: existingPlaylist.id, userId: CLIMBER, role: 'owner' });
+    await db.execute(sql`INSERT INTO moonboard_list_receipts (user_id, account_id, list_id, playlist_uuid)
+      VALUES (${CLIMBER}, 'account', '11', ${importedPlaylist})`);
+    const otherClimber = 'moonboard-sync-cursor-other-climber';
+    await db.execute(sql`
+      INSERT INTO users (id, email, name, created_at, updated_at)
+      VALUES (${otherClimber}, ${`${otherClimber}@test.com`}, 'Another Climber', now(), now())
+      ON CONFLICT (id) DO NOTHING
+    `);
+    const empty: Cursors = { ticks: null, favourites: null, playlists: null, playlistClimbs: null, stats: null };
+    const before = await pullAll(empty);
+    const locked = deferred();
+    const release = deferred();
+    let blockerPid: number | undefined;
+    const holding = openClient().begin(async (transaction) => {
+      const [backend] = await transaction<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      blockerPid = backend.pid;
+      // updatePlaylist takes this lock before editing an existing playlist.
+      await transaction`SELECT id FROM playlists WHERE uuid = ${importedPlaylist} FOR UPDATE`;
+      locked.resolve();
+      await release.promise;
+    });
+    let importing: ReturnType<typeof applyMoonBoardLogbook> | undefined;
+    try {
+      await Promise.race([locked.promise, holding]);
+      expect(blockerPid).toBeTypeOf('number');
+      importing = applyMoonBoardLogbook(openClient(IMPORT_APPLICATION), CLIMBER, 'account', snapshot);
+      // The import's KEY SHARE must wait for this particular playlist editor.
+      // A zero stability window makes a newer committed phone write sufficient
+      // to reproduce a wait exceeding the production window, without a sleep.
+      await importWaitingSince(blockerPid);
+      const phone = await savePhoneWrites();
+      const during = await pullAll(before.cursors);
+      expect(during.documents.ticks).toEqual([phone.tick]);
+      expect(during.documents.stats).toEqual([`${NATIVE}:40`]);
+
+      // A different climber's tick can commit while the import holds statistics
+      // locks. Simulate their recompute being lost: the final import aggregate
+      // must read this send, rather than merely stamp its earlier aggregate.
+      await db.insert(boardseshTicks).values({
+        uuid: 'moonboard-sync-cursor-concurrent-send',
+        userId: otherClimber,
+        boardType: 'moonboard',
+        climbUuid: CLAIMED,
+        angle: 40,
+        status: 'flash',
+        attemptCount: 1,
+        climbedAt: '2026-02-02 18:00:00',
+      });
+
+      release.resolve();
+      await holding;
+      const imported = await importing;
+      expect(imported.lists).toEqual({
+        count: 2,
+        favouritesAdded: 1,
+        playlistsCreated: 0,
+        playlistItemsAdded: 1,
+        unmatched: 0,
+      });
+      const importedTicks = (
+        await db
+          .select({ uuid: boardseshTicks.uuid })
+          .from(boardseshTicks)
+          .where(and(eq(boardseshTicks.userId, CLIMBER), eq(boardseshTicks.origin, 'moonboard_import')))
+      )
+        .map(({ uuid }) => uuid)
+        .sort();
+      expect(importedTicks).toHaveLength(3);
+      expect(importedTicks).toContain(claimedTick);
+      const after = await pullAll(during.cursors);
+      expect([...after.documents.ticks].sort()).toEqual(importedTicks);
+      expect(after.documents.stats).toContain(`${CLAIMED}:40`);
+      expect(after.documents.favourites).toEqual([`${LOGGED}:40`]);
+      expect(after.documents.playlists).toEqual([importedPlaylist]);
+      expect(after.documents.playlistClimbs).toEqual([`${importedPlaylist}:${CLAIMED}`]);
+      const [claimedStats] = await db
+        .select({ nativeSenders: boardClimbStats.boardseshAscensionistCount })
+        .from(boardClimbStats)
+        .where(and(eq(boardClimbStats.climbUuid, CLAIMED), eq(boardClimbStats.angle, 40)));
+      expect(claimedStats.nativeSenders).toBe(1);
+      const stale = await findStaleClimbStatsKeys(db);
+      expect(stale).not.toContainEqual({ boardType: 'moonboard', climbUuid: CLAIMED, angle: 40 });
+    } finally {
+      release.resolve();
+      await holding;
+      await importing;
+    }
+  }, 120_000);
+
   it('delivers every imported row to a device and a partner that read while the import was open', async () => {
     const claimedTick = await seed();
     const empty: Cursors = { ticks: null, favourites: null, playlists: null, playlistClimbs: null, stats: null };
