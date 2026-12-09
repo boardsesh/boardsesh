@@ -245,17 +245,30 @@ export function FeatureTiles({
   /** `columns`: art on top (board pages). `rows`: art beside the text, two up (hub). */
   layout?: 'columns' | 'rows';
 }) {
-  const gridClass = layout === 'rows' ? styles.tilesTwo : tiles.length === 4 ? styles.tilesFour : '';
+  const resolveGridClass = () => {
+    if (layout === 'rows') {
+      return styles.tilesTwo;
+    }
+    if (tiles.length === 4) {
+      return styles.tilesFour;
+    }
+    return '' as const;
+  };
+  const gridClass = resolveGridClass();
   return (
     <Box component="ul" className={`${styles.tiles} ${gridClass}`}>
       {tiles.map((tile) => {
         const art = tileArt(tile.id, pageId);
-        const artClass =
-          art.kind === 'profile-card'
-            ? `${styles.tileArt} ${styles.tileArtCard}`
-            : art.kind === 'browser-shot'
-              ? `${styles.tileArt} ${styles.tileArtBrowser}`
-              : styles.tileArt;
+        const resolveArtClass = () => {
+          if (art.kind === 'profile-card') {
+            return `${styles.tileArt} ${styles.tileArtCard}`;
+          }
+          if (art.kind === 'browser-shot') {
+            return `${styles.tileArt} ${styles.tileArtBrowser}`;
+          }
+          return styles.tileArt;
+        };
+        const artClass = resolveArtClass();
         return (
           <li key={tile.id} className={styles.tile}>
             <Box className={artClass}>

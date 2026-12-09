@@ -75,7 +75,16 @@ function stubKilter() {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const resolveUrl = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.toString();
+        }
+        return input.url;
+      };
+      const url = resolveUrl();
       const { pathname } = new URL(url);
       if (pathname.endsWith('/sync/stream')) {
         return new Response(reference, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });

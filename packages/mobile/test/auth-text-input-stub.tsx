@@ -41,6 +41,15 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
 
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
 
+  const resolveAuthTextInput = () => {
+    if (error) {
+      return <Text accessibilityLiveRegion="polite">{error}</Text>;
+    }
+    if (hint) {
+      return <Text>{hint}</Text>;
+    }
+    return null;
+  };
   return (
     <View>
       <RNTextInput
@@ -64,7 +73,7 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
           <Text>{revealed ? hideLabel : showLabel}</Text>
         </Pressable>
       ) : null}
-      {error ? <Text accessibilityLiveRegion="polite">{error}</Text> : hint ? <Text>{hint}</Text> : null}
+      {resolveAuthTextInput()}
     </View>
   );
 });

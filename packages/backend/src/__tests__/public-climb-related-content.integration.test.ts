@@ -154,10 +154,22 @@ describe('public related content cached IDs against current catalogue', () => {
     if (change === 'deleted') {
       await db.delete(boardClimbs).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
     } else {
-      await db
-        .update(boardClimbs)
-        .set(change === 'hidden' ? { isHidden: true } : change === 'unlisted' ? { isListed: false } : { isDraft: true })
-        .where(eq(boardClimbs.uuid, CANDIDATE.uuid));
+      const resolveClimbPrivacyChange = () => {
+        if (change === 'hidden') {
+          return {
+            isHidden: true,
+          };
+        }
+        if (change === 'unlisted') {
+          return {
+            isListed: false,
+          };
+        }
+        return {
+          isDraft: true,
+        };
+      };
+      await db.update(boardClimbs).set(resolveClimbPrivacyChange()).where(eq(boardClimbs.uuid, CANDIDATE.uuid));
     }
     expect((await service.read(INPUT)).similarClimbs).toEqual([]);
     expect(buildSnapshot).not.toHaveBeenCalled();
@@ -234,17 +246,29 @@ describe('public related content cached IDs against current catalogue', () => {
           .set({ displayDifficulty: 30 })
           .where(eq(boardClimbStats.climbUuid, CANDIDATE.uuid));
       } else {
+        const resolveNeighborEligibilityChange = () => {
+          if (change === 'hidden') {
+            return {
+              isHidden: true,
+            };
+          }
+          if (change === 'unlisted') {
+            return {
+              isListed: false,
+            };
+          }
+          if (change === 'size') {
+            return {
+              compatibleSizeIds: [11],
+            };
+          }
+          return {
+            isDraft: true,
+          };
+        };
         await db
           .update(boardClimbs)
-          .set(
-            change === 'hidden'
-              ? { isHidden: true }
-              : change === 'unlisted'
-                ? { isListed: false }
-                : change === 'size'
-                  ? { compatibleSizeIds: [11] }
-                  : { isDraft: true },
-          )
+          .set(resolveNeighborEligibilityChange())
           .where(eq(boardClimbs.uuid, CANDIDATE.uuid));
       }
       const response = await service.read(INPUT);

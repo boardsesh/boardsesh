@@ -137,6 +137,56 @@ export function QaBriefScreen() {
   const planSteps = preview?.testPlanSteps ?? [];
   const rawPlan = preview?.testPlan ?? null;
 
+  const renderTestPlan = () => {
+    if (planSteps.length > 0) {
+      return (
+        <View
+          style={[
+            styles.planCard,
+            {
+              backgroundColor: systemColors.elevatedSurface,
+            },
+          ]}
+        >
+          {/* Keyed on the position, not the text: a test plan may legitimately
+                repeat a step ("Relaunch the app"), and duplicate keys drop the
+                second copy from the render. */}
+          {planSteps.map((step, index) => (
+            <View key={`${String(index)}-${step}`} style={styles.planRow}>
+              <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.planNumber}>
+                {`${index + 1}.`}
+              </Text>
+              <Text variant="subheadline" style={styles.planStep}>
+                {step}
+              </Text>
+            </View>
+          ))}
+        </View>
+      );
+    }
+    if (rawPlan !== null) {
+      return (
+        <View
+          style={[
+            styles.planCard,
+            {
+              backgroundColor: systemColors.elevatedSurface,
+            },
+          ]}
+        >
+          <Text variant="subheadline">{rawPlan}</Text>
+        </View>
+      );
+    }
+    if (!showLoading) {
+      return (
+        <Text variant="subheadline" color={systemColors.secondaryLabel}>
+          {t('qa.brief.noPlanText')}
+        </Text>
+      );
+    }
+    return null;
+  };
   return (
     <View style={containerStyle}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -177,31 +227,7 @@ export function QaBriefScreen() {
           </Text>
         ) : null}
 
-        {planSteps.length > 0 ? (
-          <View style={[styles.planCard, { backgroundColor: systemColors.elevatedSurface }]}>
-            {/* Keyed on the position, not the text: a test plan may legitimately
-                repeat a step ("Relaunch the app"), and duplicate keys drop the
-                second copy from the render. */}
-            {planSteps.map((step, index) => (
-              <View key={`${String(index)}-${step}`} style={styles.planRow}>
-                <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.planNumber}>
-                  {`${index + 1}.`}
-                </Text>
-                <Text variant="subheadline" style={styles.planStep}>
-                  {step}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : rawPlan !== null ? (
-          <View style={[styles.planCard, { backgroundColor: systemColors.elevatedSurface }]}>
-            <Text variant="subheadline">{rawPlan}</Text>
-          </View>
-        ) : !showLoading ? (
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {t('qa.brief.noPlanText')}
-          </Text>
-        ) : null}
+        {renderTestPlan()}
 
         {!surfingAvailable ? (
           <Text variant="footnote" color={systemColors.secondaryLabel}>

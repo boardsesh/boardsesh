@@ -165,13 +165,19 @@ export async function runPullWrite<T = void>(
           if (!firstAttemptLostLock) {
             return;
           }
-          const outcome: PullWriteOutcome = recovered
-            ? options.refusedWhen?.(result as T)
-              ? 'refused'
-              : 'committed'
-            : isDatabaseLockedError(error)
-              ? 'exhausted'
-              : 'aborted';
+          const resolveOnSettled = (): PullWriteOutcome => {
+            if (recovered) {
+              if (options.refusedWhen?.(result as T)) {
+                return 'refused' as const;
+              }
+              return 'committed' as const;
+            }
+            if (isDatabaseLockedError(error)) {
+              return 'exhausted' as const;
+            }
+            return 'aborted' as const;
+          };
+          const outcome: PullWriteOutcome = resolveOnSettled();
           pullWriteSettledReporter?.({ site: options.site, sizing, attempts, outcome, elapsedMs });
         },
       },

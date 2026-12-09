@@ -155,6 +155,32 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
   // fields (reset-password, the read-only email) would render as blank boxes.
   const visiblePlaceholder = placeholder ?? label;
 
+  const resolveAuthTextInput = () => {
+    if (error) {
+      return (
+        <Text
+          variant="footnote"
+          style={[
+            styles.message,
+            {
+              color: systemColors.error,
+            },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
+          {error}
+        </Text>
+      );
+    }
+    if (hint) {
+      return (
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.message}>
+          {hint}
+        </Text>
+      );
+    }
+    return null;
+  };
   return (
     <View>
       <Host matchContents={{ vertical: true }} style={styles.host}>
@@ -176,19 +202,7 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
           />
         )}
       </Host>
-      {error ? (
-        <Text
-          variant="footnote"
-          style={[styles.message, { color: systemColors.error }]}
-          accessibilityLiveRegion="polite"
-        >
-          {error}
-        </Text>
-      ) : hint ? (
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.message}>
-          {hint}
-        </Text>
-      ) : null}
+      {resolveAuthTextInput()}
     </View>
   );
 });

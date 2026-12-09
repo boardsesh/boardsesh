@@ -390,6 +390,15 @@ const BoardImageNative = React.memo(function BoardImageNative({
     }
     wait.reported = true;
     const context = firstHoldsContextRef.current;
+    const resolveReportFirstHolds = () => {
+      if (shownBy === 'gpu') {
+        return 'gpu' as const;
+      }
+      if (wait.cachedAtStart) {
+        return 'cached-png-bridge' as const;
+      }
+      return 'hedged-png' as const;
+    };
     reportGpuFirstHolds(
       {
         boardName: context.boardName,
@@ -397,7 +406,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
         surface: context.editorSurface ? 'editor' : 'player',
       },
       wait.requestId,
-      shownBy === 'gpu' ? 'gpu' : wait.cachedAtStart ? 'cached-png-bridge' : 'hedged-png',
+      resolveReportFirstHolds(),
       Date.now() - wait.startedAtMs,
       wait.cold,
     );
@@ -484,13 +493,16 @@ const BoardImageNative = React.memo(function BoardImageNative({
     if (!hasGpuTransition) {
       return;
     }
-    onGpuTransitionStateChange?.(
-      !gpuSurface || gpuStatus === 'unavailable'
-        ? 'unavailable'
-        : gpuPresented === gpuRequestId && gpuConfigJson
-          ? 'ready'
-          : 'loading',
-    );
+    const resolveBoardImageNative = () => {
+      if (!gpuSurface || gpuStatus === 'unavailable') {
+        return 'unavailable' as const;
+      }
+      if (gpuPresented === gpuRequestId && gpuConfigJson) {
+        return 'ready' as const;
+      }
+      return 'loading' as const;
+    };
+    onGpuTransitionStateChange?.(resolveBoardImageNative());
   }, [hasGpuTransition, gpuSurface, gpuConfigJson, gpuStatus, gpuPresented, gpuRequestId, onGpuTransitionStateChange]);
 
   // GPU first, once the drawing is warm in this process (`gpu-warm-configs`). A
@@ -611,16 +623,23 @@ const BoardImageNative = React.memo(function BoardImageNative({
   const gpuDisplayedRef = useRef(false);
   gpuDisplayedRef.current = liveOverlay?.displayed ?? false;
   const publishArtReadiness = useCallback(() => {
-    onArtReadinessChange?.(
-      (missingBackgroundCount > 0 && !backgroundsLoading) ||
+    const resolvePublishArtReadiness = () => {
+      if (
+        (missingBackgroundCount > 0 && !backgroundsLoading) ||
         (!liveOverlay && (overlayFailed || (frames.length > 0 && rendererUnavailable)))
-        ? 'failed'
-        : (liveArtReadyRef.current || pngBridgeReadyForRef.current === shownArtIdentityRef.current) &&
-            !bridging &&
-            !backgroundsLoading
-          ? 'ready'
-          : 'loading',
-    );
+      ) {
+        return 'failed' as const;
+      }
+      if (
+        (liveArtReadyRef.current || pngBridgeReadyForRef.current === shownArtIdentityRef.current) &&
+        !bridging &&
+        !backgroundsLoading
+      ) {
+        return 'ready' as const;
+      }
+      return 'loading' as const;
+    };
+    onArtReadinessChange?.(resolvePublishArtReadiness());
   }, [
     onArtReadinessChange,
     overlayFailed,
@@ -723,6 +742,46 @@ const BoardImageNative = React.memo(function BoardImageNative({
     [showGridLabels, boardName, layoutId, mirrored, artColorScheme, renderStyleOverride?.gridLabels],
   );
 
+  const resolveBoardImageNative2 = () => {
+    if (liveOverlay && !liveOverlay.displayed && gpuPaintedConfig !== gpuConfigJson && overlayUri && !bridging) {
+      return (
+        <View
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 1,
+          }}
+          pointerEvents="none"
+        >
+          <LayeredClimbImage
+            overlayUri={overlayUri}
+            overlayLoadKey={overlayLoadKey}
+            backgroundPaths={backgroundPaths}
+            baseColor={backgroundBaseColor}
+            mirrored={mirrored}
+            suppressOverlayTransition
+            underOverlay={underOverlay}
+            aboveOverlay={gridLabels}
+            onArtReadinessChange={handlePngBridgeReadiness}
+            onArtDisplayed={handlePngBridgeDisplayed}
+          />
+        </View>
+      );
+    }
+    return null;
+  };
+  const resolveRevealWithOverlay = () => {
+    if (
+      frames &&
+      !bridging &&
+      !overlayPaintsWithBoard &&
+      !overlayUnavailable &&
+      (!liveOverlay || gpuPaintedConfig !== gpuConfigJson)
+    ) {
+      return revealWithOverlay;
+    }
+    return undefined;
+  };
   return (
     <View
       accessible={accessible}
@@ -747,22 +806,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
       {/* The exact PNG for this climb, held over a GPU surface that has not
           presented yet: one that was already cached (free), or the hedge the
           board started after the grace period. Never a PNG handoff. */}
-      {liveOverlay && !liveOverlay.displayed && gpuPaintedConfig !== gpuConfigJson && overlayUri && !bridging ? (
-        <View style={{ position: 'absolute', inset: 0, zIndex: 1 }} pointerEvents="none">
-          <LayeredClimbImage
-            overlayUri={overlayUri}
-            overlayLoadKey={overlayLoadKey}
-            backgroundPaths={backgroundPaths}
-            baseColor={backgroundBaseColor}
-            mirrored={mirrored}
-            suppressOverlayTransition
-            underOverlay={underOverlay}
-            aboveOverlay={gridLabels}
-            onArtReadinessChange={handlePngBridgeReadiness}
-            onArtDisplayed={handlePngBridgeDisplayed}
-          />
-        </View>
-      ) : null}
+      {resolveBoardImageNative2()}
       <View
         style={{
           position: 'absolute',
@@ -809,15 +853,7 @@ const BoardImageNative = React.memo(function BoardImageNative({
           recyclingKey={recyclingKey}
           // Nothing to wait for when the holds are already rendered and decoded,
           // when there are none to draw, or when no overlay is coming.
-          revealWithOverlay={
-            frames &&
-            !bridging &&
-            !overlayPaintsWithBoard &&
-            !overlayUnavailable &&
-            (!liveOverlay || gpuPaintedConfig !== gpuConfigJson)
-              ? revealWithOverlay
-              : undefined
-          }
+          revealWithOverlay={resolveRevealWithOverlay()}
           // An overlay that paints with the board has nothing to fade from.
           suppressOverlayTransition={suppressOverlayTransition || overlayPaintsWithBoard || bridging}
           overlayTestID={overlayTestID}

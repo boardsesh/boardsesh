@@ -92,18 +92,25 @@ export function SetupChangeNotificationRow({ notification, onPress, onUndo }: Se
   }, [notification, onUndo]);
   const handleUndo = useCallback(() => void undo(), [undo]);
 
-  const statusLine =
-    state === 'CHANGED_SINCE'
-      ? t('setupChange.changedSince')
-      : state === 'UNDONE'
-        ? ended === 'already_undone'
-          ? t('setupChange.alreadyUndone')
-          : t('setupChange.undone')
-        : ended === 'not_allowed'
-          ? t('setupChange.notAllowed')
-          : failed
-            ? t('setupChange.failed')
-            : null;
+  const resolveStatusLine = () => {
+    if (state === 'CHANGED_SINCE') {
+      return t('setupChange.changedSince');
+    }
+    if (state === 'UNDONE') {
+      if (ended === 'already_undone') {
+        return t('setupChange.alreadyUndone');
+      }
+      return t('setupChange.undone');
+    }
+    if (ended === 'not_allowed') {
+      return t('setupChange.notAllowed');
+    }
+    if (failed) {
+      return t('setupChange.failed');
+    }
+    return null;
+  };
+  const statusLine = resolveStatusLine();
 
   return (
     <View

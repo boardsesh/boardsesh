@@ -186,7 +186,17 @@ function buildLogbookRows({
         groupItems: bucketItems,
       };
     });
-    units.sort((a, b) => (a.climbedAt < b.climbedAt ? 1 : a.climbedAt > b.climbedAt ? -1 : 0));
+    units.sort((a, b) => {
+      if (a.climbedAt < b.climbedAt) {
+        return 1;
+      } else {
+        if (a.climbedAt > b.climbedAt) {
+          return -1;
+        } else {
+          return 0;
+        }
+      }
+    });
     return buildLogbookListRows(units, { hasMore: groupedHasMore });
   }
   const items =

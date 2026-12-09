@@ -61,7 +61,16 @@ export const BOARDSESH_RENDERER_UNAVAILABLE_MESSAGE =
 // JSON, disk full, etc.) — those should propagate so the hook's catch
 // can log them.
 function looksLikeMissingNativeMethod(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const resolveMessage = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
   if (!message) {
     return false;
   }

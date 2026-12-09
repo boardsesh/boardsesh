@@ -148,6 +148,27 @@ export function InRangeSection({
   // One spinner while the scan listens, by the title of what it is filling.
   const spinner = scanning ? <ActivityIndicator size="small" /> : undefined;
 
+  const renderDiscoveryNotice = () => {
+    if (notice?.kind === 'permission_card') {
+      return (
+        <PromptCard
+          title={t('mobile.inRange.permissionTitle')}
+          body={t('mobile.inRange.permissionBody')}
+          action={t('mobile.inRange.continue')}
+          onAction={onStart}
+          secondaryAction={onBluetoothNotNow ? t('mobile.inRange.notNow') : undefined}
+          onSecondaryAction={onBluetoothNotNow}
+        />
+      );
+    }
+    if (notice?.kind === 'tap_to_scan') {
+      return <PromptCard title={t('mobile.inRange.scanTitle')} action={t('mobile.inRange.scan')} onAction={onStart} />;
+    }
+    if (notice?.kind === 'lookup_failed' && !notice.besideHeardBoards) {
+      return <LookupFailedCard onRetry={onRetryLookup} />;
+    }
+    return null;
+  };
   return (
     <>
       {isQuietNotice(notice) ? (
@@ -180,20 +201,7 @@ export function InRangeSection({
       {hasInRangeSection(view) ? (
         <ShelfSection title={t('mobile.inRange.title')} trailing={content.kind === 'at_gym' ? undefined : spinner}>
           <View style={[styles.gutter, styles.stack]}>
-            {notice?.kind === 'permission_card' ? (
-              <PromptCard
-                title={t('mobile.inRange.permissionTitle')}
-                body={t('mobile.inRange.permissionBody')}
-                action={t('mobile.inRange.continue')}
-                onAction={onStart}
-                secondaryAction={onBluetoothNotNow ? t('mobile.inRange.notNow') : undefined}
-                onSecondaryAction={onBluetoothNotNow}
-              />
-            ) : notice?.kind === 'tap_to_scan' ? (
-              <PromptCard title={t('mobile.inRange.scanTitle')} action={t('mobile.inRange.scan')} onAction={onStart} />
-            ) : notice?.kind === 'lookup_failed' && !notice.besideHeardBoards ? (
-              <LookupFailedCard onRetry={onRetryLookup} />
-            ) : null}
+            {renderDiscoveryNotice()}
             {content.kind === 'looking' ? <LookingRow /> : null}
             {unnamed !== null ? (
               <UnnamedCard
@@ -450,6 +458,31 @@ const HeroCard = memo(function HeroCard({
 }) {
   const { t } = useTranslation('boards');
   const handlePick = useCallback(() => onPick(item), [item, onPick]);
+  const resolveHeroCard = () => {
+    if (item.askToClimb === 'ask') {
+      return (
+        <Button
+          title={t('mobile.friendBoards.ask')}
+          size="small"
+          icon="lock"
+          onPress={handlePick}
+          testID="in-range-ask-to-climb"
+        />
+      );
+    }
+    if (item.askToClimb === 'waiting') {
+      return (
+        <Button
+          title={t('mobile.friendBoards.requested')}
+          size="small"
+          variant="tonal"
+          onPress={handlePick}
+          testID="in-range-ask-waiting"
+        />
+      );
+    }
+    return <Button title={t('mobile.discovery.menu.climbHere')} size="small" icon="play.fill" onPress={handlePick} />;
+  };
   return (
     <Card>
       <View style={styles.heroRow}>
@@ -466,27 +499,7 @@ const HeroCard = memo(function HeroCard({
               {item.subtitle}
             </Text>
           ) : null}
-          <View style={styles.buttonRow}>
-            {item.askToClimb === 'ask' ? (
-              <Button
-                title={t('mobile.friendBoards.ask')}
-                size="small"
-                icon="lock"
-                onPress={handlePick}
-                testID="in-range-ask-to-climb"
-              />
-            ) : item.askToClimb === 'waiting' ? (
-              <Button
-                title={t('mobile.friendBoards.requested')}
-                size="small"
-                variant="tonal"
-                onPress={handlePick}
-                testID="in-range-ask-waiting"
-              />
-            ) : (
-              <Button title={t('mobile.discovery.menu.climbHere')} size="small" icon="play.fill" onPress={handlePick} />
-            )}
-          </View>
+          <View style={styles.buttonRow}>{resolveHeroCard()}</View>
         </View>
       </View>
     </Card>

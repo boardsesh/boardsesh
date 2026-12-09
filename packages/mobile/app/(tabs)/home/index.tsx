@@ -482,12 +482,16 @@ export default function HomeTab() {
       run: handleFindGym,
     });
 
-    const title =
-      mode === 'crew'
-        ? t('mobile.home.scope.myCrew')
-        : selectedBoard == null
-          ? t('mobile.home.scope.everyone')
-          : (selectedBoard.gymName ?? selectedBoard.name);
+    const resolveTitle = () => {
+      if (mode === 'crew') {
+        return t('mobile.home.scope.myCrew');
+      }
+      if (selectedBoard == null) {
+        return t('mobile.home.scope.everyone');
+      }
+      return selectedBoard.gymName ?? selectedBoard.name;
+    };
+    const title = resolveTitle();
 
     return {
       title,
@@ -566,6 +570,21 @@ export default function HomeTab() {
     ],
   );
 
+  const resolveOutcome = () => {
+    if (!feedVisible) {
+      if (homeEmpty) {
+        return 'empty' as const;
+      }
+      return 'content' as const;
+    }
+    return homeEmptyStartupOutcome({
+      authenticated: isAuthenticated,
+      blockedReason: feedOffline.isBlocked ? feedOffline.reason : null,
+      loading: feed.isLoading,
+      scopeReady,
+      error: feed.isError,
+    });
+  };
   return (
     <HomeView
       isAuthenticated={isAuthenticated}
@@ -621,25 +640,7 @@ export default function HomeTab() {
       selectedBoard={selectedBoard}
       feedOffline={feedOffline}
       feed={feed}
-      emptyMarker={
-        STARTUP_PROFILING_ENABLED ? (
-          <HomeStartupCommit
-            outcome={
-              !feedVisible
-                ? homeEmpty
-                  ? 'empty'
-                  : 'content'
-                : homeEmptyStartupOutcome({
-                    authenticated: isAuthenticated,
-                    blockedReason: feedOffline.isBlocked ? feedOffline.reason : null,
-                    loading: feed.isLoading,
-                    scopeReady,
-                    error: feed.isError,
-                  })
-            }
-          />
-        ) : undefined
-      }
+      emptyMarker={STARTUP_PROFILING_ENABLED ? <HomeStartupCommit outcome={resolveOutcome()} /> : undefined}
     />
   );
 }

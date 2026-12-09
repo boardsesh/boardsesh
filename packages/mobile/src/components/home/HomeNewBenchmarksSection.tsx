@@ -94,12 +94,16 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection({
     ? t('mobile.home.sections.newBenchmarks.caption', { count: model.totalNew, size: sizeName })
     : t('mobile.home.sections.newBenchmarks.captionBoards', { count: model.totalNew });
   const seeAllLabel = t('mobile.home.sections.newBenchmarks.seeAll', { count: model.totalNew });
-  const title =
-    model.titleKind === 'verified'
-      ? t('mobile.home.sections.newBenchmarks.titleVerified')
-      : model.titleKind === 'benchmark'
-        ? t('mobile.home.sections.newBenchmarks.titleBenchmarks')
-        : t('mobile.home.sections.newBenchmarks.titleMixed');
+  const resolveTitle = () => {
+    if (model.titleKind === 'verified') {
+      return t('mobile.home.sections.newBenchmarks.titleVerified');
+    }
+    if (model.titleKind === 'benchmark') {
+      return t('mobile.home.sections.newBenchmarks.titleBenchmarks');
+    }
+    return t('mobile.home.sections.newBenchmarks.titleMixed');
+  };
+  const title = resolveTitle();
 
   return (
     <HomeSectionFrame

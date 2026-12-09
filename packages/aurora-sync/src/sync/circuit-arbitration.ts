@@ -38,9 +38,17 @@ export function normalizeAuroraCircuitItems<CircuitItem extends { uuid?: unknown
     lastItemByUuid.set(circuitItem.uuid, circuitItem as CircuitItem & { uuid: string });
   }
 
-  const items = [...lastItemByUuid.values()].sort((left, right) =>
-    left.uuid < right.uuid ? -1 : left.uuid > right.uuid ? 1 : 0,
-  );
+  const items = [...lastItemByUuid.values()].sort((left, right) => {
+    if (left.uuid < right.uuid) {
+      return -1;
+    } else {
+      if (left.uuid > right.uuid) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  });
   return { items, rejectedCount };
 }
 

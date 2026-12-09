@@ -642,9 +642,10 @@ function printOwnTombstoneIfPresent(lockDir: string): void {
 }
 
 function getErrorCode(error: unknown): string | undefined {
-  return error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+    return error.code;
+  }
+  return undefined;
 }
 
 function isProcessAlive(pid: number): boolean {

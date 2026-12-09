@@ -792,17 +792,20 @@ describe('pre-raised native version adoption and explicit restoration', { timeou
         repository.git(['commit', '--quiet', '-m', 'version below the 2.6.0 baseline']);
         parent = repository.git(['rev-parse', 'HEAD']);
       }
-      const source = forgedStamp(
-        repository,
-        parent,
-        'version-adoption',
-        failure === 'lowered' ? '2.5.0' : failure === 'wrong-version' ? '2.8.0' : '2.7.0',
-        {
-          ...(failure === 'changed-tree' ? { tree: repository.git(['rev-parse', `${bad.sha}^{tree}`]) } : {}),
-          ...(failure === 'wrong-author' ? { author: 'Impersonator' } : {}),
-          ...(failure === 'unchanged-fingerprints' ? { pair: baselineFingerprints } : {}),
-        },
-      );
+      const resolveSource = () => {
+        if (failure === 'lowered') {
+          return '2.5.0' as const;
+        }
+        if (failure === 'wrong-version') {
+          return '2.8.0' as const;
+        }
+        return '2.7.0' as const;
+      };
+      const source = forgedStamp(repository, parent, 'version-adoption', resolveSource(), {
+        ...(failure === 'changed-tree' ? { tree: repository.git(['rev-parse', `${bad.sha}^{tree}`]) } : {}),
+        ...(failure === 'wrong-author' ? { author: 'Impersonator' } : {}),
+        ...(failure === 'unchanged-fingerprints' ? { pair: baselineFingerprints } : {}),
+      });
       expect(() => validateNativeStampSource(source, source, repository.directory)).toThrow();
     },
   );

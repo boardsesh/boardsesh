@@ -194,12 +194,16 @@ export function createLedStripes(
   orientation: SprayLedStripes['orientation'],
   ledsPerStripe = DEFAULT_STRIPE_LED_COUNT,
 ): TnutLayout | 'capacity' {
-  const total =
-    orientation === 'vertical'
-      ? layout.pattern === 'offset' && layout.columnConvention !== 'all'
-        ? 2 * layout.columns - 1
-        : layout.columns
-      : layout.rows;
+  const resolveTotal = () => {
+    if (orientation === 'vertical') {
+      if (layout.pattern === 'offset' && layout.columnConvention !== 'all') {
+        return 2 * layout.columns - 1;
+      }
+      return layout.columns;
+    }
+    return layout.rows;
+  };
+  const total = resolveTotal();
   if (!countValid(ledsPerStripe) || total * ledsPerStripe > MAX_LED_POSITIONS) {
     return 'capacity';
   }

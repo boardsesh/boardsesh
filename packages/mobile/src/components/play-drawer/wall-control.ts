@@ -658,10 +658,31 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
   // The crew's gym board is lit from a crewmate's phone, whatever this one holds.
   const onCrewGymBoard = Boolean(input.gymBoardName) && input.crewGymBoard === true;
   const crewHolds = onCrewGymBoard || (!selfHolds && input.holderIsAuthoritative && !input.holderIsSelfAccount);
-  const holder: WallHolder = onCrewGymBoard ? 'crew' : selfHolds ? 'self' : crewHolds ? 'crew' : null;
+  const resolveHolder = (): WallHolder => {
+    if (onCrewGymBoard) {
+      return 'crew' as const;
+    }
+    if (selfHolds) {
+      return 'self' as const;
+    }
+    if (crewHolds) {
+      return 'crew' as const;
+    }
+    return null;
+  };
+  const holder: WallHolder = resolveHolder();
   // The crew face is the holder of this phone's board, so it says nothing about
   // who lights the crew's gym board: that one reads as "your crew".
-  const holderFace = holder === 'self' ? input.selfFace : holder === 'crew' && !onCrewGymBoard ? input.crewFace : null;
+  const resolveHolderFace = () => {
+    if (holder === 'self') {
+      return input.selfFace;
+    }
+    if (holder === 'crew' && !onCrewGymBoard) {
+      return input.crewFace;
+    }
+    return null;
+  };
+  const holderFace = resolveHolderFace();
   // Only a crewmate is named; this climber's own name is "You".
   const holderName = holder === 'crew' && !onCrewGymBoard ? (input.crewFace?.name ?? null) : null;
   // On the crew's gym board a preview is relayed (made the session's climb, so
@@ -696,7 +717,16 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
   // keeps the link; a press on the plain lit button disconnects (Marco). A
   // timed drive's press is the same stop, told apart for Wall Control Tapped.
   else if (drivingLit) {
-    tapAction = input.confirmArmed ? 'noop' : windowLit ? 'stop_window' : 'stop_driving';
+    const resolveStopIntent = () => {
+      if (input.confirmArmed) {
+        return 'noop' as const;
+      }
+      if (windowLit) {
+        return 'stop_window' as const;
+      }
+      return 'stop_driving' as const;
+    };
+    tapAction = resolveStopIntent();
   } else {
     tapAction = resolveWallControlAction({
       state,
@@ -723,10 +753,13 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
     // follows the swipe, so a press there arms no window it can't go live on.
     (state === 'put_on_wall' && !input.offWall && !onCrewGymBoard && holder !== 'crew' && labelKey !== 'setActive');
   // Driving already, only a timed drive is offered the swipe: it makes it open-ended.
-  const swipeAction: WallControlSwipeAction =
-    swipeable && (!driving || windowLit) && !input.confirmArmed && !input.pending && driveMode !== 'arming'
-      ? 'drive'
-      : null;
+  const resolveSwipeAction = (): WallControlSwipeAction => {
+    if (swipeable && (!driving || windowLit) && !input.confirmArmed && !input.pending && driveMode !== 'arming') {
+      return 'drive' as const;
+    }
+    return null;
+  };
+  const swipeAction: WallControlSwipeAction = resolveSwipeAction();
   // A press puts one climb up. Where Always drive the wall drives, its own
   // open-ended drive lights the next ones, so the press only drops a stop.
   // Otherwise the Stop driving after choice (2.7) starts a timed

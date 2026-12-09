@@ -39,7 +39,16 @@ type FetchCall = { url: string; init: RequestInit | undefined };
 function stubGitHub(options: { token?: string; expiresAt?: string; failOn?: 'installation' | 'token' } = {}) {
   const calls: FetchCall[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
+    const resolveUrl = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     calls.push({ url, init });
 
     if (url.endsWith('/installation')) {

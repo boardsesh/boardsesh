@@ -72,11 +72,15 @@ function rowsFor(query: QueryRecord): unknown[] {
     if (query.lock && state.boardLockFailure) {
       throw state.boardLockFailure;
     }
-    return query.lock === 'update'
-      ? state.boardAfterLock
-      : query.lock === 'share'
-        ? state.qualifyingBoards
-        : state.boardBeforeLock;
+    if (query.lock === 'update') {
+      return state.boardAfterLock;
+    } else {
+      if (query.lock === 'share') {
+        return state.qualifyingBoards;
+      } else {
+        return state.boardBeforeLock;
+      }
+    }
   }
   throw new Error(`Unexpected table ${query.table}`);
 }

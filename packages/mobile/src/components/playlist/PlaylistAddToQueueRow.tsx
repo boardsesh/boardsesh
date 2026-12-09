@@ -92,6 +92,15 @@ type PlacementRowProps = {
 
 function PlacementRow({ title, subtitle, icon, onPress, isPending, isBlocked, showSeparator }: PlacementRowProps) {
   const { systemColors } = useTheme();
+  const resolveAccessibilityState = () => {
+    if (isPending) {
+      return BUSY_STATE;
+    }
+    if (isBlocked) {
+      return DISABLED_STATE;
+    }
+    return undefined;
+  };
   return (
     <ListRow
       title={title}
@@ -114,7 +123,7 @@ function PlacementRow({ title, subtitle, icon, onPress, isPending, isBlocked, sh
       // from firing on a tap that does nothing.
       onPress={isBlocked ? noop : onPress}
       haptic={!isBlocked}
-      accessibilityState={isPending ? BUSY_STATE : isBlocked ? DISABLED_STATE : undefined}
+      accessibilityState={resolveAccessibilityState()}
       accessibilityLabel={title}
       accessibilityHint={subtitle}
     />

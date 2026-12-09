@@ -188,16 +188,25 @@ describe('versioned four-command private contract', () => {
   it.each(['register', 'password', 'verify-email', 'resend-verification'] as const)(
     'requires JSON body version2 for %s, not a permissive absent/default version',
     (operation) => {
+      const resolvePayload = () => {
+        if (operation === 'password') {
+          return {
+            email: 'legacy',
+            password: 'x',
+          };
+        }
+        if (operation === 'verify-email') {
+          return {
+            token: `ev1_${'A'.repeat(43)}`,
+          };
+        }
+        return {};
+      };
       const command = {
         requestId,
         issuedAt: 0,
         operation,
-        payload:
-          operation === 'password'
-            ? { email: 'legacy', password: 'x' }
-            : operation === 'verify-email'
-              ? { token: `ev1_${'A'.repeat(43)}` }
-              : {},
+        payload: resolvePayload(),
       };
       expect(authCommandSchema.safeParse(command).success).toBe(false);
       expect(authCommandSchema.safeParse({ ...command, protocolVersion: 1 }).success).toBe(false);

@@ -26,7 +26,16 @@ function WallKioskScreenComponent({ boardConfig }: { boardConfig: BoardConfig })
   });
 
   const preview = useWallPreview();
-  const mode: WallStateMode = preview.isPreviewing ? 'history' : preview.liveClimb ? 'live' : 'idle';
+  const resolveMode = (): WallStateMode => {
+    if (preview.isPreviewing) {
+      return 'history' as const;
+    }
+    if (preview.liveClimb) {
+      return 'live' as const;
+    }
+    return 'idle' as const;
+  };
+  const mode: WallStateMode = resolveMode();
   return (
     <WallKioskView
       renderData={renderData}

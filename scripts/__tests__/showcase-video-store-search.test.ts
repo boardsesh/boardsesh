@@ -1,5 +1,6 @@
 import {
   searchPhonePose,
+  storeSearchDefaultPhonePose,
   searchPhoneMotionPose,
   searchWordTiming,
   closerPose,
@@ -619,8 +620,38 @@ describe('store search crew framing', () => {
     expect(searchPhonePose('crew', 1, defaultPose, undefined)).toBe(defaultPose);
     expect(timeline).toContain('searchPhonePose(');
     expect(timeline).toContain('paintSearchScene(opening, 0, frame)');
-    expect(timeline).toContain("cy: single ? (scene.id === 'lock-screen' ? 925 : 910) : 820");
-    expect(timeline).toContain('scale: single ? 1.6 : index === Math.floor(count / 2) ? 1.12 : 0.92');
+    expect(timeline).toContain('storeSearchDefaultPhonePose(scene, index, count)');
+    expect(storeSearchDefaultPhonePose({ id: 'crew' }, 0, 1)).toEqual(defaultPose);
+    expect(storeSearchDefaultPhonePose({ id: 'lock-screen' }, 0, 1)).toEqual({ ...defaultPose, cy: 925 });
+    const groupedScene = {
+      get id(): string {
+        throw new Error('Grouped phone framing must not read the scene ID');
+      },
+    };
+    expect(storeSearchDefaultPhonePose(groupedScene, 0, 3)).toEqual({
+      cx: 1150,
+      cy: 820,
+      scale: 0.92,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+    });
+    expect(storeSearchDefaultPhonePose(groupedScene, 1, 3)).toEqual({
+      cx: 1390,
+      cy: 820,
+      scale: 1.12,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+    });
+    expect(storeSearchDefaultPhonePose(groupedScene, 2, 3)).toEqual({
+      cx: 1630,
+      cy: 820,
+      scale: 0.92,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+    });
   });
 });
 

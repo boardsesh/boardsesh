@@ -57,6 +57,39 @@ export function CommentSheetView({
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
+  const renderCommentList = () => {
+    if (loading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (comments.length === 0) {
+      return (
+        <Text variant="subheadline" style={styles.empty}>
+          {t('mobile.comments.empty')}
+        </Text>
+      );
+    }
+    return comments.map((comment) => (
+      <View key={comment.uuid} style={styles.commentRow}>
+        {renderAvatar(comment)}
+        <View style={styles.commentBody}>
+          <View style={styles.commentMeta}>
+            <Text variant="subheadline" style={styles.commentName}>
+              {comment.userDisplayName ?? t('mobile.unknownName')}
+            </Text>
+            <Text variant="caption2" color={systemColors.secondaryLabel}>
+              {formatTime(comment.createdAt)}
+            </Text>
+          </View>
+          <Text variant="subheadline">{comment.body}</Text>
+          {renderAudienceControl(comment)}
+        </View>
+      </View>
+    ));
+  };
   return (
     <Sheet
       ref={sheetRef}
@@ -102,33 +135,7 @@ export function CommentSheetView({
       <Text variant="title3" style={styles.title}>
         {t('mobile.comments.title')}
       </Text>
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator />
-        </View>
-      ) : comments.length === 0 ? (
-        <Text variant="subheadline" style={styles.empty}>
-          {t('mobile.comments.empty')}
-        </Text>
-      ) : (
-        comments.map((comment) => (
-          <View key={comment.uuid} style={styles.commentRow}>
-            {renderAvatar(comment)}
-            <View style={styles.commentBody}>
-              <View style={styles.commentMeta}>
-                <Text variant="subheadline" style={styles.commentName}>
-                  {comment.userDisplayName ?? t('mobile.unknownName')}
-                </Text>
-                <Text variant="caption2" color={systemColors.secondaryLabel}>
-                  {formatTime(comment.createdAt)}
-                </Text>
-              </View>
-              <Text variant="subheadline">{comment.body}</Text>
-              {renderAudienceControl(comment)}
-            </View>
-          </View>
-        ))
-      )}
+      {renderCommentList()}
     </Sheet>
   );
 }

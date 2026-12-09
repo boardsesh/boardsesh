@@ -283,7 +283,16 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // so the body can't `flex: 1` into it — it takes its content height at rest
   // (this is what closes the void) and `flexShrink: 1` so it shrinks and scrolls
   // once a keyboard-up long note pushes the column into that ceiling.
-  const bodyStyle = hasChrome ? (contentSizedOnAndroid ? styles.contentShrink : styles.content) : columnStyle;
+  const resolveBodyStyle = () => {
+    if (hasChrome) {
+      if (contentSizedOnAndroid) {
+        return styles.contentShrink;
+      }
+      return styles.content;
+    }
+    return columnStyle;
+  };
+  const bodyStyle = resolveBodyStyle();
   // Without a pinned footer the body sits against the bottom edge, so it has to
   // clear the Android edge-to-edge navigation bar itself — the native sheet does
   // not pad content for it. With a footer the body scrolls above the footer, which
@@ -314,28 +323,37 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
     activeIndex,
     snapToIndex: snapWithoutHaptic,
   });
-  const body = scrollable ? (
-    <BottomSheetScrollView
-      {...scrollProps}
-      style={bodyStyle}
-      contentContainerStyle={bodyContentContainerStyle}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      <SheetScrollIntoViewProvider value={scrollIntoView}>{children}</SheetScrollIntoViewProvider>
-    </BottomSheetScrollView>
-  ) : useContentFitting && !hasChrome && Platform.OS === 'web' ? (
-    // Web + dynamic sizing only, where the column is never bounded and the
-    // #3922 probe stays idle — so there is nothing to measure here.
-    <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>
-      {onPresented ? <View onLayout={handleBodyLayout}>{children}</View> : children}
-    </BottomSheetView>
-  ) : (
-    <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
-      {children}
-    </View>
-  );
+  const resolveBody = () => {
+    if (scrollable) {
+      return (
+        <BottomSheetScrollView
+          {...scrollProps}
+          style={bodyStyle}
+          contentContainerStyle={bodyContentContainerStyle}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <SheetScrollIntoViewProvider value={scrollIntoView}>{children}</SheetScrollIntoViewProvider>
+        </BottomSheetScrollView>
+      );
+    }
+    if (useContentFitting && !hasChrome && Platform.OS === 'web') {
+      return (
+        // Web + dynamic sizing only, where the column is never bounded and the
+        // #3922 probe stays idle — so there is nothing to measure here.
+        <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>
+          {onPresented ? <View onLayout={handleBodyLayout}>{children}</View> : children}
+        </BottomSheetView>
+      );
+    }
+    return (
+      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
+        {children}
+      </View>
+    );
+  };
+  const body = resolveBody();
 
   const footerBar = footer ? (
     <View

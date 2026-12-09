@@ -202,14 +202,28 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { board?: string; count?: number; age?: string }) =>
-      key === 'mobile.listOptions.history'
-        ? `Board history, ${options?.board}`
-        : options?.age !== undefined
-          ? `${key}(${options.age})`
-          : options?.count === undefined
-            ? key
-            : `${key}:${options.count}`,
+    t: (
+      key: string,
+      options?: {
+        board?: string;
+        count?: number;
+        age?: string;
+      },
+    ) => {
+      if (key === 'mobile.listOptions.history') {
+        return `Board history, ${options?.board}`;
+      } else {
+        if (options?.age !== undefined) {
+          return `${key}(${options.age})`;
+        } else {
+          if (options?.count === undefined) {
+            return key;
+          } else {
+            return `${key}:${options.count}`;
+          }
+        }
+      }
+    },
   }),
 }));
 

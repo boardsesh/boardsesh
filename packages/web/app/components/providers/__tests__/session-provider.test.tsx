@@ -645,7 +645,16 @@ describe('owned session response acceptance', () => {
     act(() => requestWebSessionRefresh());
     await vi.waitFor(() => expect(releaseOldBody).toBeTypeOf('function'));
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const endpoint = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveEndpoint = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const endpoint = resolveEndpoint();
       if (endpoint.endsWith('/providers')) {
         return Response.json({
           credentials: { id: 'credentials', type: 'credentials', name: 'Credentials', signinUrl: '', callbackUrl: '' },

@@ -24,8 +24,16 @@ import {
 // every call. Each platform sees exactly one non-null module; the other is null
 // (and so is everything in Expo Go / a preview build predating the modules), in
 // which case every method is a safe no-op.
-const sessionModule =
-  Platform.OS === 'ios' ? liveActivityNative : Platform.OS === 'android' ? sessionPresenceNative : null;
+const resolveSessionModule = () => {
+  if (Platform.OS === 'ios') {
+    return liveActivityNative;
+  }
+  if (Platform.OS === 'android') {
+    return sessionPresenceNative;
+  }
+  return null;
+};
+const sessionModule = resolveSessionModule();
 
 // The on-device notification thumbnail (BoardRenderer overlay + bundled
 // backgrounds) is consumed only by the Android foreground service; iOS fetches

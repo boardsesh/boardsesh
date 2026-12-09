@@ -325,13 +325,16 @@ async function signInWithProviderWeb(provider: AuthProvider): Promise<OAuthSignI
       addAppStateListener: (listener) => AppState.addEventListener('change', listener),
       getCurrentAppState: () => {
         const currentState = AppState.currentState;
-        return currentState === 'active' ||
+        if (
+          currentState === 'active' ||
           currentState === 'background' ||
           currentState === 'inactive' ||
           currentState === 'unknown' ||
           currentState === 'extension'
-          ? currentState
-          : null;
+        ) {
+          return currentState;
+        }
+        return null;
       },
       openBrowser: (url) => WebBrowser.openBrowserAsync(url),
       dismissBrowser: async () => WebBrowser.dismissBrowser(),

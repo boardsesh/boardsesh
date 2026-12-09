@@ -50,11 +50,16 @@ export async function notifyCommand(argv: string[], environment = process.env): 
     throw new Error('Provide exactly one --state or --events file.');
   }
   const state = flags.has('--state') ? parseStableState(JSON.parse(readFileSync(path, 'utf8')) as unknown) : null;
-  const outbox: DeploymentOutbox = state
-    ? (state.notifications ??= emptyDeploymentOutbox())
-    : existsSync(path)
-      ? parseDeploymentOutbox(JSON.parse(readFileSync(path, 'utf8')) as unknown)
-      : emptyDeploymentOutbox();
+  const resolveOutbox = (): DeploymentOutbox => {
+    if (state) {
+      return (state.notifications ??= emptyDeploymentOutbox());
+    }
+    if (existsSync(path)) {
+      return parseDeploymentOutbox(JSON.parse(readFileSync(path, 'utf8')) as unknown);
+    }
+    return emptyDeploymentOutbox();
+  };
+  const outbox: DeploymentOutbox = resolveOutbox();
   const save = () => {
     mkdirSync(dirname(resolve(path)), { recursive: true });
     writeFileSync(`${path}.tmp`, `${JSON.stringify(state ?? outbox, null, 2)}\n`);

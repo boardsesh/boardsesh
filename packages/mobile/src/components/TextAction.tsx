@@ -78,12 +78,16 @@ function hitAreaFor(variant: UiVariant, textVariant: TextVariant, reach: TextAct
   const extra = Math.max(0, TEXT_ACTION_MIN_TARGET[variant] - textStylesByVariant[variant][textVariant].lineHeight);
   const half = Math.ceil(extra / 2);
   const leaning = Math.max(0, extra - TEXT_ACTION_NEIGHBOUR_REACH);
-  const [top, bottom] =
-    reach === 'up'
-      ? [leaning, TEXT_ACTION_NEIGHBOUR_REACH]
-      : reach === 'down'
-        ? [TEXT_ACTION_NEIGHBOUR_REACH, leaning]
-        : [half, half];
+  const resolveVerticalReachInsets = () => {
+    if (reach === 'up') {
+      return [leaning, TEXT_ACTION_NEIGHBOUR_REACH];
+    }
+    if (reach === 'down') {
+      return [TEXT_ACTION_NEIGHBOUR_REACH, leaning];
+    }
+    return [half, half];
+  };
+  const [top, bottom] = resolveVerticalReachInsets();
   return {
     paddingTop: top,
     marginTop: -top,

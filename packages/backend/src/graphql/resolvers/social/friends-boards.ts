@@ -108,8 +108,17 @@ export async function readFriendsBoards(
     if (row.canClimb && !fullBoard) {
       continue;
     }
+    const resolveViewerAccess = () => {
+      if (fullBoard) {
+        return 'CAN_CLIMB' as const;
+      }
+      if (row.requested) {
+        return 'REQUESTED' as const;
+      }
+      return 'CAN_REQUEST' as const;
+    };
     items.push({
-      viewerAccess: fullBoard ? 'CAN_CLIMB' : row.requested ? 'REQUESTED' : 'CAN_REQUEST',
+      viewerAccess: resolveViewerAccess(),
       owner: { userId: row.board.ownerId, displayName: row.ownerName, avatarUrl: row.ownerAvatar },
       preview: {
         uuid: row.board.uuid,

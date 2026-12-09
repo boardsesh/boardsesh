@@ -300,17 +300,26 @@ export function useTickSaver({
           onError: (error: unknown) => {
             hapticError();
             track(SHARED_EVENTS.QuickTickFailed, { climbUuid, layoutId: layoutId ?? null, surface });
-            const message = hasGraphqlErrorCode(error, 'PRIVACY_REVISION_CONFLICT')
-              ? tSettings('privacy.revisionChanged')
-              : isOfflineRef.current
-                ? tClimbs('mobile.logAscent.offlineErrorMessage')
-                : isClimbNotFound(error)
-                  ? // The setter deleted it (#5960), or it never existed. The server's
-                    // own words are English-only, so say it in the climber's language.
-                    tClimbs('mobile.logAscent.climbDeletedMessage')
-                  : error instanceof Error && error.message
-                    ? error.message
-                    : tClimbs('mobile.logAscent.errorMessage');
+            const resolveOnError = () => {
+              if (hasGraphqlErrorCode(error, 'PRIVACY_REVISION_CONFLICT')) {
+                return tSettings('privacy.revisionChanged');
+              }
+              if (isOfflineRef.current) {
+                return tClimbs('mobile.logAscent.offlineErrorMessage');
+              }
+              if (isClimbNotFound(error)) {
+                return (
+                  // The setter deleted it (#5960), or it never existed. The server's
+                  // own words are English-only, so say it in the climber's language.
+                  tClimbs('mobile.logAscent.climbDeletedMessage')
+                );
+              }
+              if (error instanceof Error && error.message) {
+                return error.message;
+              }
+              return tClimbs('mobile.logAscent.errorMessage');
+            };
+            const message = resolveOnError();
             handlers?.onFailed?.(message);
           },
         },

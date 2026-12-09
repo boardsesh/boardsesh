@@ -293,7 +293,16 @@ export async function renderBoardImageBuffer({
         ogBase = await composeOgBaseBuffer(composeParams);
       }
       caches?.ogBase?.set(ogKey, ogBase);
-      cache = caches?.ogBase ? (reusedInFlightBase ? 'hit' : 'miss') : 'none';
+      const resolveBaseCacheStatus = () => {
+        if (caches?.ogBase) {
+          if (reusedInFlightBase) {
+            return 'hit' as const;
+          }
+          return 'miss' as const;
+        }
+        return 'none' as const;
+      };
+      cache = resolveBaseCacheStatus();
     }
     bgMs = performance.now() - bgT0;
 

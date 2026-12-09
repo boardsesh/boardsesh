@@ -317,12 +317,18 @@ function numeric(input: unknown): number | null {
 
 function angle(input: unknown): number | null {
   const parsed = numeric(input);
-  return parsed !== null && parsed !== -1 && Number.isInteger(parsed) && parsed >= -90 && parsed <= 90 ? parsed : null;
+  if (parsed !== null && parsed !== -1 && Number.isInteger(parsed) && parsed >= -90 && parsed <= 90) {
+    return parsed;
+  }
+  return null;
 }
 
 function count(input: unknown): number | null {
   const parsed = numeric(input);
-  return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 2_147_483_647 ? parsed : null;
+  if (parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 2_147_483_647) {
+    return parsed;
+  }
+  return null;
 }
 
 export function normalizeEwallsTimestamp(input: unknown): string | null {
@@ -659,13 +665,24 @@ export function prepareEwallsCatalog(
     }
     const climbUuid = quantumCanonicalClimbUuid(routeModel.layoutId, routeId);
     const preparedHolds = boundLights
-      .map(({ diode, step }): PreparedQuantumHold => ({
-        boardType: QUANTUM_BOARD_TYPE,
-        climbUuid,
-        holdId: diode.placementId,
-        frameNumber: 0,
-        holdState: step === 1 ? 'STARTING' : step === 2 ? 'HAND' : 'FINISH',
-      }))
+      .map(({ diode, step }): PreparedQuantumHold => {
+        const resolveHoldState = () => {
+          if (step === 1) {
+            return 'STARTING' as const;
+          }
+          if (step === 2) {
+            return 'HAND' as const;
+          }
+          return 'FINISH' as const;
+        };
+        return {
+          boardType: QUANTUM_BOARD_TYPE,
+          climbUuid,
+          holdId: diode.placementId,
+          frameNumber: 0,
+          holdState: resolveHoldState(),
+        };
+      })
       .sort((first, second) => first.holdId - second.holdId);
     const positions = physicalPositions(
       Object.values(QUANTUM_MODELS).find((model) => model.sizeId === compatibleSizeIds[0])!,
@@ -693,7 +710,18 @@ export function prepareEwallsCatalog(
       framesCount: 1,
       framesPace: 0,
       frames: preparedHolds
-        .map((hold) => `p${hold.holdId}r${hold.holdState === 'STARTING' ? 12 : hold.holdState === 'HAND' ? 13 : 14}`)
+        .map((hold) => {
+          const resolveFrames = () => {
+            if (hold.holdState === 'STARTING') {
+              return 12 as const;
+            }
+            if (hold.holdState === 'HAND') {
+              return 13 as const;
+            }
+            return 14 as const;
+          };
+          return `p${hold.holdId}r${resolveFrames()}`;
+        })
         .join(''),
       controllerRouteUuid: routeId,
       isDraft: false,

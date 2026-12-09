@@ -787,15 +787,16 @@ export async function startAppRouterCompound(options: {
         failure = candidate.cause;
       }
       if (!response.destroyed && !response.headersSent) {
-        json(
-          response,
-          error instanceof Rejected
-            ? error.status
-            : error instanceof z.ZodError || error instanceof SyntaxError
-              ? 400
-              : 503,
-          { error: 'denied' },
-        );
+        const resolvePending = () => {
+          if (error instanceof Rejected) {
+            return error.status;
+          }
+          if (error instanceof z.ZodError || error instanceof SyntaxError) {
+            return 400 as const;
+          }
+          return 503 as const;
+        };
+        json(response, resolvePending(), { error: 'denied' });
       } else {
         response.destroy();
       }

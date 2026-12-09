@@ -618,7 +618,16 @@ export async function startSignalServer(): Promise<SignalServer> {
       response.end(values.get(parsed.name) ?? '');
       return;
     }
-    response.end(parsed.kind === 'signal' ? (raised.has(parsed.name) ? 'go' : 'wait') : 'ok');
+    const resolveServer = () => {
+      if (parsed.kind === 'signal') {
+        if (raised.has(parsed.name)) {
+          return 'go' as const;
+        }
+        return 'wait' as const;
+      }
+      return 'ok' as const;
+    };
+    response.end(resolveServer());
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

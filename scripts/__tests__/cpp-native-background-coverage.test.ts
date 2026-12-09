@@ -299,14 +299,19 @@ describe('recorded unsupported renderer response', () => {
     async (failure) => {
       const plan = sample().plan();
       const request = vi.fn<typeof fetch>();
-      const bytes =
-        failure === 'oversize'
-          ? Buffer.alloc(1025)
-          : failure === 'wrong error'
-            ? Buffer.from('{"error":"Invalid board_name"}')
-            : failure === 'extra field'
-              ? Buffer.from('{"error":"Invalid board configuration","secret":"token"}')
-              : body;
+      const resolveBytes = () => {
+        if (failure === 'oversize') {
+          return Buffer.alloc(1025);
+        }
+        if (failure === 'wrong error') {
+          return Buffer.from('{"error":"Invalid board_name"}');
+        }
+        if (failure === 'extra field') {
+          return Buffer.from('{"error":"Invalid board configuration","secret":"token"}');
+        }
+        return body;
+      };
+      const bytes = resolveBytes();
       if (failure === 'network') {
         request.mockRejectedValue(new Error('SECRET upstream body'));
       } else {
@@ -625,13 +630,25 @@ describe('bounded background completion', () => {
         }
       })();
     });
-    sockets.on('connection', (socket) =>
-      socket.on('message', (raw) => {
-        const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+    sockets.on('connection', (socket) => {
+      return socket.on('message', (raw) => {
+        const resolveBytes2 = () => {
+          if (Array.isArray(raw)) {
+            return Buffer.concat(raw);
+          }
+          if (Buffer.isBuffer(raw)) {
+            return raw;
+          }
+          return Buffer.from(raw);
+        };
+        const bytes = resolveBytes2();
         const frame = JSON.parse(bytes.toString('utf8')) as {
           type: string;
           id: string;
-          payload: { query: string; variables: unknown };
+          payload: {
+            query: string;
+            variables: unknown;
+          };
         };
         if (frame.type === 'connection_init') {
           socket.send('{"type":"connection_ack"}');
@@ -642,12 +659,34 @@ describe('bounded background completion', () => {
         subscriptions.push(frame.payload);
         const result =
           frame.payload.query === NATIVE_CAMPAIGN_JOIN_QUERY
-            ? { id: session, clientId: 'actual-new-client' }
-            : { id: session, isPublic: false, boardPath: '/b/home-spray-wall/40' };
-        socket.send(JSON.stringify({ id: frame.id, type: 'next', payload: { data: { joinSession: result } } }));
-        socket.send(JSON.stringify({ id: frame.id, type: 'complete' }));
-      }),
-    );
+            ? {
+                id: session,
+                clientId: 'actual-new-client',
+              }
+            : {
+                id: session,
+                isPublic: false,
+                boardPath: '/b/home-spray-wall/40',
+              };
+        socket.send(
+          JSON.stringify({
+            id: frame.id,
+            type: 'next',
+            payload: {
+              data: {
+                joinSession: result,
+              },
+            },
+          }),
+        );
+        socket.send(
+          JSON.stringify({
+            id: frame.id,
+            type: 'complete',
+          }),
+        );
+      });
+    });
     cleanup.push(async () => {
       for (const socket of sockets.clients) {
         socket.terminate();

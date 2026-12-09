@@ -307,7 +307,16 @@ describe('the erasure worker', () => {
   /** The distinct_ids of every bulk_delete PostHog received, per account. */
   const deletedIds = new Map<string, string[][]>();
   const fetchImpl: typeof fetch = async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.href;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
       query?: { values?: { account_id?: string } };
       distinct_ids?: string[];

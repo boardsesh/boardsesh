@@ -726,7 +726,15 @@ function segmentsCross(
 ): boolean {
   const orientation = (aX: number, aY: number, bX: number, bY: number, cX: number, cY: number): number => {
     const cross = (bX - aX) * (cY - aY) - (bY - aY) * (cX - aX);
-    return cross > 0 ? 1 : cross < 0 ? -1 : 0;
+    if (cross > 0) {
+      return 1;
+    } else {
+      if (cross < 0) {
+        return -1;
+      } else {
+        return 0;
+      }
+    }
   };
   const onSegment = (aX: number, aY: number, bX: number, bY: number, pX: number, pY: number): boolean =>
     Math.min(aX, bX) <= pX && pX <= Math.max(aX, bX) && Math.min(aY, bY) <= pY && pY <= Math.max(aY, bY);

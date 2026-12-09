@@ -97,43 +97,68 @@ export function AppMenu(props: AppMenuProps) {
 
   // Memoised so a re-render with stable inputs doesn't hand the native Menu a fresh
   // modifier array (avoids redundant SwiftUI diffs).
-  const menuModifiers = useMemo(
-    () =>
-      iconName != null
-        ? [
-            // A glyph anchor deliberately skips `buttonStyle('glass')`: the glass
-            // style grows a capsule around its label, which around three dots reads
-            // as a stretched pill next to round siblings. Instead it copies the
-            // creator header's own buttons — a 44pt `systemFill` circle — so the
-            // overflow trigger sits in the same row as the close chevron and the BLE
-            // lightbulb without looking like a different control.
-            frame({ width: anchorSize, height: anchorSize }),
-            ...(!plainIcon ? [backgroundOverlay({ color: fillColor }), clipShape('circle')] : []),
-            buttonStyle('plain'),
-            ...(accessibilityLabel ? [a11yLabel(accessibilityLabel)] : []),
-            ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
-          ]
-        : headline != null
+  const menuModifiers = useMemo(() => {
+    if (iconName != null) {
+      return [
+        // A glyph anchor deliberately skips `buttonStyle('glass')`: the glass
+        // style grows a capsule around its label, which around three dots reads
+        // as a stretched pill next to round siblings. Instead it copies the
+        // creator header's own buttons — a 44pt `systemFill` circle — so the
+        // overflow trigger sits in the same row as the close chevron and the BLE
+        // lightbulb without looking like a different control.
+        frame({
+          width: anchorSize,
+          height: anchorSize,
+        }),
+        ...(!plainIcon
           ? [
-              // The Material title-menu (a user who forces Material on iOS): flat
-              // text in the app bar, no glass capsule around the title.
-              buttonStyle('plain'),
-              ...(maxWidth != null ? [frame({ maxWidth, alignment: 'leading' })] : []),
-              ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
-              ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
+              backgroundOverlay({
+                color: fillColor,
+              }),
+              clipShape('circle'),
             ]
-          : [
-              // Neutral translucent glass capsule (no brand tint) — matches the old
-              // `clear` GlassSurface pill. iOS 26 Liquid Glass, degrades gracefully on
-              // older iOS.
-              buttonStyle('glass'),
-              controlSize('large'),
-              ...(maxWidth != null ? [frame({ maxWidth })] : []),
-              ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
-              ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
-            ],
-    [iconName, headline, anchorSize, plainIcon, fillColor, maxWidth, resolvedLabel, accessibilityHint],
-  );
+          : []),
+        buttonStyle('plain'),
+        ...(accessibilityLabel ? [a11yLabel(accessibilityLabel)] : []),
+        ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
+      ];
+    } else {
+      if (headline != null) {
+        return [
+          // The Material title-menu (a user who forces Material on iOS): flat
+          // text in the app bar, no glass capsule around the title.
+          buttonStyle('plain'),
+          ...(maxWidth != null
+            ? [
+                frame({
+                  maxWidth,
+                  alignment: 'leading',
+                }),
+              ]
+            : []),
+          ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
+          ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
+        ];
+      } else {
+        return [
+          // Neutral translucent glass capsule (no brand tint) — matches the old
+          // `clear` GlassSurface pill. iOS 26 Liquid Glass, degrades gracefully on
+          // older iOS.
+          buttonStyle('glass'),
+          controlSize('large'),
+          ...(maxWidth != null
+            ? [
+                frame({
+                  maxWidth,
+                }),
+              ]
+            : []),
+          ...(resolvedLabel ? [a11yLabel(resolvedLabel)] : []),
+          ...(accessibilityHint ? [a11yHint(accessibilityHint)] : []),
+        ];
+      }
+    }
+  }, [iconName, headline, anchorSize, plainIcon, fillColor, maxWidth, resolvedLabel, accessibilityHint]);
 
   // A long-press anchor stays mounted while its target changes, and an open
   // SwiftUI context menu keeps the items it was drawn with. Keying the items on
@@ -244,64 +269,80 @@ export function AppMenu(props: AppMenuProps) {
   // to a whole button lower than its frame. The player's ⋯ sits in the
   // drawer's scrolling top row and remounts on every climb, and ended up on top
   // of the grade that way. Same fix as Button's `ignoreContainerSafeArea`.
+  const resolveLabel = () => {
+    if (props.iconName != null) {
+      return (
+        <Image
+          systemName={iconMap[props.iconName].ios}
+          size={ICON_ANCHOR_GLYPH_SIZE}
+          color={systemColors.label}
+          modifiers={glyphModifiers}
+        />
+      );
+    }
+    if (headline != null) {
+      return (
+        <VStack spacing={0} alignment="leading">
+          <Text
+            modifiers={[
+              font({
+                textStyle: 'title2',
+              }),
+              lineLimit(1),
+              truncationMode('tail'),
+              foregroundStyle(systemColors.label),
+            ]}
+          >
+            {headline}
+          </Text>
+          <HStack spacing={spacing[1]} alignment="center">
+            <Text
+              modifiers={[
+                font({
+                  textStyle: 'subheadline',
+                }),
+                lineLimit(1),
+                truncationMode('tail'),
+                foregroundStyle(systemColors.secondaryLabel),
+              ]}
+            >
+              {props.label}
+            </Text>
+            {props.showCaret !== false ? (
+              <Image systemName="chevron.down" size={11} color={systemColors.secondaryLabel} />
+            ) : null}
+          </HStack>
+        </VStack>
+      );
+    }
+    return (
+      <HStack spacing={spacing[1]} alignment="center">
+        {/* Headline weight + label colour by default — reads like the old pill's
+                  bold title; truncates a long scope name within the capped frame. */}
+        <Text
+          modifiers={[
+            font({
+              textStyle: 'headline',
+            }),
+            lineLimit(1),
+            truncationMode('tail'),
+          ]}
+        >
+          {props.label}
+        </Text>
+        {props.showCaret !== false ? (
+          <Image systemName="chevron.down" size={13} color={systemColors.secondaryLabel} />
+        ) : null}
+      </HStack>
+    );
+  };
   return (
     <Host
       matchContents
       ignoreSafeArea="all"
       style={[styles.host, props.anchorSize != null && { minHeight: props.anchorSize }, style]}
     >
-      <Menu
-        modifiers={menuModifiers}
-        label={
-          props.iconName != null ? (
-            <Image
-              systemName={iconMap[props.iconName].ios}
-              size={ICON_ANCHOR_GLYPH_SIZE}
-              color={systemColors.label}
-              modifiers={glyphModifiers}
-            />
-          ) : headline != null ? (
-            <VStack spacing={0} alignment="leading">
-              <Text
-                modifiers={[
-                  font({ textStyle: 'title2' }),
-                  lineLimit(1),
-                  truncationMode('tail'),
-                  foregroundStyle(systemColors.label),
-                ]}
-              >
-                {headline}
-              </Text>
-              <HStack spacing={spacing[1]} alignment="center">
-                <Text
-                  modifiers={[
-                    font({ textStyle: 'subheadline' }),
-                    lineLimit(1),
-                    truncationMode('tail'),
-                    foregroundStyle(systemColors.secondaryLabel),
-                  ]}
-                >
-                  {props.label}
-                </Text>
-                {props.showCaret !== false ? (
-                  <Image systemName="chevron.down" size={11} color={systemColors.secondaryLabel} />
-                ) : null}
-              </HStack>
-            </VStack>
-          ) : (
-            <HStack spacing={spacing[1]} alignment="center">
-              {/* Headline weight + label colour by default — reads like the old pill's
-                  bold title; truncates a long scope name within the capped frame. */}
-              <Text modifiers={[font({ textStyle: 'headline' }), lineLimit(1), truncationMode('tail')]}>
-                {props.label}
-              </Text>
-              {props.showCaret !== false ? (
-                <Image systemName="chevron.down" size={13} color={systemColors.secondaryLabel} />
-              ) : null}
-            </HStack>
-          )
-        }
-      >
+      <Menu modifiers={menuModifiers} label={resolveLabel()}>
         {menuItems}
       </Menu>
     </Host>

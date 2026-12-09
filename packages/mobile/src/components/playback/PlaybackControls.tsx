@@ -523,7 +523,16 @@ export function PlaybackControls({
   const atFirstFrame = frameIndex <= 0;
   const atLastFrame = frameIndex >= frameCount - 1;
   // Pause while playing; replay (restart from 0) at the end; otherwise play.
-  const mainIcon: IconName = isPlaying ? 'pause' : atLastFrame ? 'refresh' : 'play.fill';
+  const resolveMainIcon = (): IconName => {
+    if (isPlaying) {
+      return 'pause' as const;
+    }
+    if (atLastFrame) {
+      return 'refresh' as const;
+    }
+    return 'play.fill' as const;
+  };
+  const mainIcon: IconName = resolveMainIcon();
 
   const [showSlider, setShowSlider] = useState(false);
   // Pill shows the live value while dragging, the committed one otherwise.
@@ -608,6 +617,73 @@ export function PlaybackControls({
 
   const pillLabel = formatPace(liveValue);
 
+  const renderFrameStatusControls = () => {
+    if (frameEditing) {
+      return (
+        <FrameEditPair
+          frameIndex={frameIndex}
+          frameCount={frameCount}
+          onAddFrame={frameEditing.onAddFrame}
+          onDeleteFrame={frameEditing.onDeleteFrame}
+        />
+      );
+    }
+    if (wallStateLabel) {
+      return (
+        <Text
+          variant="caption1"
+          color={systemColors.secondaryLabel}
+          numberOfLines={1}
+          style={[
+            styles.wallStateChip,
+            {
+              backgroundColor: systemColors.fill,
+            },
+          ]}
+        >
+          {wallStateLabel}
+        </Text>
+      );
+    }
+    return (
+      <Text
+        variant="footnote"
+        style={styles.counter}
+        numberOfLines={1}
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={t('playView.frameCounterA11y', {
+          index: frameIndex + 1,
+          total: frameCount,
+        })}
+      >
+        <Text
+          emphasized
+          style={[
+            {
+              color: systemColors.label,
+            },
+          ]}
+        >
+          {frameIndex + 1}
+        </Text>
+        <Text
+          style={{
+            color: systemColors.secondaryLabel,
+          }}
+        >{` / ${frameCount}`}</Text>
+      </Text>
+    );
+  };
+  const resolveAccessibilityLabel = () => {
+    if (isPlaying) {
+      return t('playView.pause');
+    }
+    if (atLastFrame) {
+      return t('playView.replay');
+    }
+    return t('playView.play');
+  };
   return (
     <View
       style={[
@@ -641,39 +717,7 @@ export function PlaybackControls({
         {/* Sized to its content in edit mode, not `flex: 1`. Two 44dp halves need
             88 and an even third of an SE's 311dp card is 81.5 — the capsule would
             have overflowed a container that clips. */}
-        <View style={[styles.sideLeft, frameEditing && styles.sideLeftEditing]}>
-          {frameEditing ? (
-            <FrameEditPair
-              frameIndex={frameIndex}
-              frameCount={frameCount}
-              onAddFrame={frameEditing.onAddFrame}
-              onDeleteFrame={frameEditing.onDeleteFrame}
-            />
-          ) : wallStateLabel ? (
-            <Text
-              variant="caption1"
-              color={systemColors.secondaryLabel}
-              numberOfLines={1}
-              style={[styles.wallStateChip, { backgroundColor: systemColors.fill }]}
-            >
-              {wallStateLabel}
-            </Text>
-          ) : (
-            <Text
-              variant="footnote"
-              style={styles.counter}
-              numberOfLines={1}
-              accessible
-              accessibilityRole="text"
-              accessibilityLabel={t('playView.frameCounterA11y', { index: frameIndex + 1, total: frameCount })}
-            >
-              <Text emphasized style={[{ color: systemColors.label }]}>
-                {frameIndex + 1}
-              </Text>
-              <Text style={{ color: systemColors.secondaryLabel }}>{` / ${frameCount}`}</Text>
-            </Text>
-          )}
-        </View>
+        <View style={[styles.sideLeft, frameEditing && styles.sideLeftEditing]}>{renderFrameStatusControls()}</View>
 
         {/* One cluster, one height: iOS 26 merges the three into a single glass
             lozenge and Material into one surfaceContainer, which is only true
@@ -696,9 +740,7 @@ export function PlaybackControls({
             }}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={
-              isPlaying ? t('playView.pause') : atLastFrame ? t('playView.replay') : t('playView.play')
-            }
+            accessibilityLabel={resolveAccessibilityLabel()}
             accessibilityState={{ selected: isPlaying }}
             style={[styles.playButton, playStyle]}
           >

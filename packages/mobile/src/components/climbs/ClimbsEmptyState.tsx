@@ -51,76 +51,111 @@ export function ClimbsEmptyState({
   downloadAction,
 }: ClimbsEmptyStateProps) {
   const { t } = useTranslation('climbs');
-  return status === 'loading' ? (
-    loadingContent
-  ) : status === 'authors-sync' ? (
-    <EmptyState
-      size="screen"
-      style={styles.listTop}
-      title={t('authors.syncNeeded')}
-      actions={<Button title={t('authors.retry')} onPress={onRetry} />}
-    />
-  ) : status === 'error' ? (
-    <OfflineStateView reason="error" onRetry={onRetry} effectiveOffline={false} />
-  ) : status === 'offline-filter' ? (
-    // The glyph carries the same blame as the title: a wifi-slash over "needs
-    // our server" would contradict itself. "Needs a signal" is a lie when the
-    // phone has four bars and we are the ones who are down, or when the climber
-    // chose Offline mode. Literal keys: the i18n linter rejects a computed one.
-    <EmptyState
-      size="screen"
-      style={styles.listTop}
-      icon={offlineFilterReason === 'backend_unreachable' ? 'server.unreachable' : 'offline.unavailable'}
-      title={
-        offlineFilterReason === 'backend_unreachable'
-          ? t('mobile.emptyState.offlineFilter.titleServer')
-          : offlineFilterReason === 'offline_mode'
-            ? t('mobile.emptyState.offlineFilter.titleOfflineMode')
-            : t('mobile.emptyState.offlineFilter.title')
+  if (status === 'loading') {
+    return loadingContent;
+  } else {
+    if (status === 'authors-sync') {
+      return (
+        <EmptyState
+          size="screen"
+          style={styles.listTop}
+          title={t('authors.syncNeeded')}
+          actions={<Button title={t('authors.retry')} onPress={onRetry} />}
+        />
+      );
+    } else {
+      if (status === 'error') {
+        return <OfflineStateView reason="error" onRetry={onRetry} effectiveOffline={false} />;
+      } else {
+        if (status === 'offline-filter') {
+          const resolveTitle = () => {
+            if (offlineFilterReason === 'backend_unreachable') {
+              return t('mobile.emptyState.offlineFilter.titleServer');
+            }
+            if (offlineFilterReason === 'offline_mode') {
+              return t('mobile.emptyState.offlineFilter.titleOfflineMode');
+            }
+            return t('mobile.emptyState.offlineFilter.title');
+          };
+          return (
+            // The glyph carries the same blame as the title: a wifi-slash over "needs
+            // our server" would contradict itself. "Needs a signal" is a lie when the
+            // phone has four bars and we are the ones who are down, or when the climber
+            // chose Offline mode. Literal keys: the i18n linter rejects a computed one.
+            <EmptyState
+              size="screen"
+              style={styles.listTop}
+              icon={offlineFilterReason === 'backend_unreachable' ? 'server.unreachable' : 'offline.unavailable'}
+              title={resolveTitle()}
+              body={t('mobile.emptyState.offlineFilter.subtitle')}
+              actions={
+                <Button title={t('mobile.emptyState.offlineFilter.cta')} variant="outlined" onPress={onClearFilters} />
+              }
+            />
+          );
+        } else {
+          if (status === 'offline-missing') {
+            return (
+              <EmptyState
+                size="screen"
+                style={styles.listTop}
+                icon="offline.download"
+                title={t('mobile.emptyState.offlineNoCatalog.title')}
+                body={t('mobile.emptyState.offlineNoCatalog.subtitle')}
+                actions={downloadAction}
+              />
+            );
+          } else {
+            if (status === 'offline-queued') {
+              return (
+                <EmptyState
+                  size="screen"
+                  style={styles.listTop}
+                  icon="offline.download"
+                  title={t('mobile.emptyState.offlineCatalogQueued.title')}
+                  body={t('mobile.emptyState.offlineCatalogQueued.subtitle', {
+                    name: boardName,
+                  })}
+                />
+              );
+            } else {
+              if (status === 'unset-wall') {
+                return (
+                  <EmptyState
+                    size="screen"
+                    style={styles.listTop}
+                    icon="add"
+                    title={t('mobile.emptyState.unsetWall.title')}
+                    body={t('mobile.emptyState.unsetWall.subtitle')}
+                    actions={
+                      canCreateClimb ? (
+                        <Button title={t('mobile.emptyState.unsetWall.cta')} variant="outlined" onPress={onCreate} />
+                      ) : undefined
+                    }
+                  />
+                );
+              } else {
+                if (status === 'empty') {
+                  return (
+                    <SearchEmptyRecovery
+                      query={query}
+                      boardName={boardName}
+                      angle={angle}
+                      tokens={tokens}
+                      lockedDimensions={lockedDimensions}
+                      onOpenFilters={onOpenFilters}
+                    />
+                  );
+                } else {
+                  return null;
+                }
+              }
+            }
+          }
+        }
       }
-      body={t('mobile.emptyState.offlineFilter.subtitle')}
-      actions={<Button title={t('mobile.emptyState.offlineFilter.cta')} variant="outlined" onPress={onClearFilters} />}
-    />
-  ) : status === 'offline-missing' ? (
-    <EmptyState
-      size="screen"
-      style={styles.listTop}
-      icon="offline.download"
-      title={t('mobile.emptyState.offlineNoCatalog.title')}
-      body={t('mobile.emptyState.offlineNoCatalog.subtitle')}
-      actions={downloadAction}
-    />
-  ) : status === 'offline-queued' ? (
-    <EmptyState
-      size="screen"
-      style={styles.listTop}
-      icon="offline.download"
-      title={t('mobile.emptyState.offlineCatalogQueued.title')}
-      body={t('mobile.emptyState.offlineCatalogQueued.subtitle', { name: boardName })}
-    />
-  ) : status === 'unset-wall' ? (
-    <EmptyState
-      size="screen"
-      style={styles.listTop}
-      icon="add"
-      title={t('mobile.emptyState.unsetWall.title')}
-      body={t('mobile.emptyState.unsetWall.subtitle')}
-      actions={
-        canCreateClimb ? (
-          <Button title={t('mobile.emptyState.unsetWall.cta')} variant="outlined" onPress={onCreate} />
-        ) : undefined
-      }
-    />
-  ) : status === 'empty' ? (
-    <SearchEmptyRecovery
-      query={query}
-      boardName={boardName}
-      angle={angle}
-      tokens={tokens}
-      lockedDimensions={lockedDimensions}
-      onOpenFilters={onOpenFilters}
-    />
-  ) : null;
+    }
+  }
 }
 
 const styles = StyleSheet.create({

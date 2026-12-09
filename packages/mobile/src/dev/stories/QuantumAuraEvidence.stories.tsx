@@ -61,7 +61,16 @@ function buildFixture(model: Model): StoryBoardFixture {
             : closest,
         );
         selected.add(nearest.id);
-        return `p${nearest.id}r${roleCode(targetIndex < 2 ? 'STARTING' : targetIndex === 5 ? 'FINISH' : 'HAND')}`;
+        const resolveFrames = () => {
+          if (targetIndex < 2) {
+            return 'STARTING' as const;
+          }
+          if (targetIndex === 5) {
+            return 'FINISH' as const;
+          }
+          return 'HAND' as const;
+        };
+        return `p${nearest.id}r${roleCode(resolveFrames())}`;
       })
       .join('');
     return {
@@ -186,17 +195,20 @@ function Evidence({
   ) {
     throw new Error(`Quantum evidence requires Aura silhouettes; simulator settings: ${JSON.stringify(settings)}`);
   }
+  const renderEvidenceSurface = () => {
+    if (surface === 'player') {
+      return <PlayerScene fixture={fixture} swipeBoard onReady={onReady} onError={onError} />;
+    }
+    if (surface === 'list') {
+      return <ClimbsStory scene="populated" onReady={onReady} onError={onError} />;
+    }
+    return <Editor model={model} onReady={onReady} onError={onError} />;
+  };
   return (
     <FeatureFlagsProvider flags={flags}>
       <StoryBoardFixtureContext.Provider value={presentation}>
         <ContentRenderObserverProvider onContentRendered={displayed}>
-          {surface === 'player' ? (
-            <PlayerScene fixture={fixture} swipeBoard onReady={onReady} onError={onError} />
-          ) : surface === 'list' ? (
-            <ClimbsStory scene="populated" onReady={onReady} onError={onError} />
-          ) : (
-            <Editor model={model} onReady={onReady} onError={onError} />
-          )}
+          {renderEvidenceSurface()}
         </ContentRenderObserverProvider>
       </StoryBoardFixtureContext.Provider>
     </FeatureFlagsProvider>

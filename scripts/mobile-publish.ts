@@ -176,18 +176,23 @@ export function buildSelfHostedEoasArgs(
   const productionDeployBranch = branchName === 'production' || branchName === 'pr-staging';
   const repositoryCheckArgs =
     productionDeployBranch && options.allowDirtyTree === true ? ['--disableRepositoryCheck'] : [];
-  const sourceMapArgs = productionDeployBranch
-    ? [
+  const resolveSourceMapArgs = () => {
+    if (productionDeployBranch) {
+      return [
         // Keep the exact production export that eoas uploads on disk with
         // external source maps. The platform-specific workflow uploads this
         // directory to Sentry immediately; the next publish replaces `dist`.
         '--dumpSourcemap',
         '--outputDir',
         'dist',
-      ]
-    : options.retainExport === true
-      ? ['--outputDir', 'dist']
-      : [];
+      ];
+    }
+    if (options.retainExport === true) {
+      return ['--outputDir', 'dist'];
+    }
+    return [];
+  };
+  const sourceMapArgs = resolveSourceMapArgs();
   return [
     EOAS_PACKAGE_SPEC,
     'publish',

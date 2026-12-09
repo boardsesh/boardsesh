@@ -146,8 +146,17 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
             .map((stamp) => stamp.offset),
           Infinity,
         );
-        const offset = (stamp) =>
-          stamp ? (relocated ? chunk.sourceOffset + stamp.offset - begin : stamp.offset) : NONE;
+        const offset = (stamp) => {
+          if (stamp) {
+            if (relocated) {
+              return chunk.sourceOffset + stamp.offset - begin;
+            } else {
+              return stamp.offset;
+            }
+          } else {
+            return NONE;
+          }
+        };
         const float = (at, number) => output.writeFloatLE(number, rowStart + at);
         const integer = (at, number) => output.writeUInt32LE(number, rowStart + at);
         role.color.forEach((channel, index) => float(index * 4, channel / 255));
@@ -160,13 +169,27 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
           offset(role.plate),
           offset(role.glyphPasses[0]),
         ].forEach((address, index) => integer(48 + index * 4, address));
-        const [before, after] =
-          slot === 0
-            ? [membershipMaps[1], membershipMaps[2]]
-            : slot === 1
-              ? [new Map(), membershipMaps[0]]
-              : [membershipMaps[0], new Map()];
-        const membership = (other) => (!other.has(id) ? 0 : other.get(id) === role.identity ? 1 : 2);
+        const resolveNeighborMemberships = () => {
+          if (slot === 0) {
+            return [membershipMaps[1], membershipMaps[2]];
+          }
+          if (slot === 1) {
+            return [new Map(), membershipMaps[0]];
+          }
+          return [membershipMaps[0], new Map()];
+        };
+        const [before, after] = resolveNeighborMemberships();
+        const membership = (other) => {
+          if (!other.has(id)) {
+            return 0;
+          } else {
+            if (other.get(id) === role.identity) {
+              return 1;
+            } else {
+              return 2;
+            }
+          }
+        };
         [
           hold.reach,
           Number(slot === 0 && (editor || baseline.get(id) !== role.identity)),
@@ -279,7 +302,15 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
     if (sharedOf(sample) >= 1) {
       return progress;
     }
-    return progress < F32_EPSILON ? F32_EPSILON : progress > BELOW_ONE ? BELOW_ONE : progress;
+    if (progress < F32_EPSILON) {
+      return F32_EPSILON;
+    } else {
+      if (progress > BELOW_ONE) {
+        return BELOW_ONE;
+      } else {
+        return progress;
+      }
+    }
   }
   function uniforms(sample, tiled) {
     const output = Buffer.alloc(144),
@@ -298,9 +329,18 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
       sample.swap && progress > 0 && progress < 1 ? sharedOf(sample) : 0,
     ];
     floats.forEach((number, index) => output.writeFloatLE(number, index * 4));
+    const resolveActiveLayerMask = () => {
+      if (progress <= 0) {
+        return layers[lower];
+      }
+      if (progress >= 1) {
+        return layers[upper];
+      }
+      return layers[lower] | layers[upper];
+    };
     [
       NONE,
-      progress <= 0 ? layers[lower] : progress >= 1 ? layers[upper] : layers[lower] | layers[upper],
+      resolveActiveLayerMask(),
       tiled ? packet.scenes[lower].tile_directory : 0,
       tiled ? packet.scenes[upper].tile_directory : 0,
     ].forEach((number, index) => output.writeUInt32LE(number, 64 + index * 4));

@@ -128,15 +128,29 @@ export function HoldFilterPicker({
         {options.map((option) => {
           const selected = option.type === selectedType;
           const excluded = selected && applyMode === 'exclude';
-          const stateSuffix = excluded
-            ? t('mobile.holdFilter.excludedSuffix')
-            : selected
-              ? t('mobile.holdFilter.includedSuffix')
-              : '';
+          const resolveStateSuffix = () => {
+            if (excluded) {
+              return t('mobile.holdFilter.excludedSuffix');
+            }
+            if (selected) {
+              return t('mobile.holdFilter.includedSuffix');
+            }
+            return '' as const;
+          };
+          const stateSuffix = resolveStateSuffix();
           const swatchColor = option.color;
           const swatchShape = shapeByType.get(option.type) ?? 'circle';
           const markerDiameter = 22 * shapeSize;
           const markerStrokeWidth = Math.max(2, 2 * brushThickness);
+          const resolveFillOpacity = () => {
+            if (excluded) {
+              return 0.55 as const;
+            }
+            if (selected) {
+              return 0.32 as const;
+            }
+            return 0 as const;
+          };
           return (
             <PressableSurface
               key={option.type}
@@ -156,7 +170,7 @@ export function HoldFilterPicker({
                   color={excluded ? '#000000' : swatchColor}
                   diameter={markerDiameter}
                   strokeWidth={excluded ? 0 : markerStrokeWidth}
-                  fillOpacity={excluded ? 0.55 : selected ? 0.32 : 0}
+                  fillOpacity={resolveFillOpacity()}
                   equalArea={false}
                 />
                 {excluded ? (

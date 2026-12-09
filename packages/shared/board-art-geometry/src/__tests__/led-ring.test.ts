@@ -78,7 +78,19 @@ function twoToneHold(options: { warmRim?: boolean; rimOnlyAtCentre?: boolean } =
       const shaded = y > CENTRE;
       const isRim = options.rimOnlyAtCentre === true ? distance <= 5 : distance > BODY_RADIUS;
       const plate = isRim && warmRim;
-      const colour = plate ? (shaded ? SHADED_RIM : RIM_LIT) : shaded ? SHADED_BODY : BODY_LIT;
+      const resolveColour = () => {
+        if (plate) {
+          if (shaded) {
+            return SHADED_RIM;
+          }
+          return RIM_LIT;
+        }
+        if (shaded) {
+          return SHADED_BODY;
+        }
+        return BODY_LIT;
+      };
+      const colour = resolveColour();
       pixels[index * 4] = colour[0];
       pixels[index * 4 + 1] = colour[1];
       pixels[index * 4 + 2] = colour[2];

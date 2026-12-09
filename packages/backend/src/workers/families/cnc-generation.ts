@@ -174,11 +174,16 @@ export const cncGenerationFamily: BackgroundJobFamilyModule<CncGenerationRequest
       // Mail and analytics stay on the backend, claimed by its reconciler.
     } catch (error) {
       const failure = classifyFailure(error);
-      const status = failure.retryable
-        ? nextStatusAfterFailure(order.attempts, undefined, request.deliverable)
-        : request.deliverable === 'preview'
-          ? 'preview_failed'
-          : 'failed';
+      const resolveStatus = () => {
+        if (failure.retryable) {
+          return nextStatusAfterFailure(order.attempts, undefined, request.deliverable);
+        }
+        if (request.deliverable === 'preview') {
+          return 'preview_failed' as const;
+        }
+        return 'failed' as const;
+      };
+      const status = resolveStatus();
       const recordFailure = async (executor: BackgroundJobTransaction) => {
         await transitionOrder(
           order.id,

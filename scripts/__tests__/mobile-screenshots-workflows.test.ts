@@ -348,7 +348,16 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
           duo: { name: 'iPhone Duo', slug: 'iphone-duo' },
         };
         const singleDevice = singleDevices[selection];
-        expect(matrix.device).toHaveLength(selection === 'common' ? 5 : singleDevice ? 1 : 2);
+        const resolveExpectedDeviceCount = () => {
+          if (selection === 'common') {
+            return 5 as const;
+          }
+          if (singleDevice) {
+            return 1 as const;
+          }
+          return 2 as const;
+        };
+        expect(matrix.device).toHaveLength(resolveExpectedDeviceCount());
         if (singleDevice) {
           expect(matrix.device).toEqual([singleDevice]);
           expect(matrix.locale.length * matrix.device.length).toBe(selectedLocales.length);
@@ -913,13 +922,16 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
       for (const step of checkouts) {
         const tooling =
           step.with?.path === '.boardsesh/cache-tooling' || step.with?.path === '.boardsesh/store-upload-tooling';
-        expect(step.with?.ref, `${jobName} must pin its application or tooling sha`).toBe(
-          tooling || jobName === entry.firstJob
-            ? '${{ github.workflow_sha }}'
-            : entry.platform === 'ios'
-              ? '${{ needs.setup.outputs.source_sha }}'
-              : '${{ needs.gate.outputs.source_sha }}',
-        );
+        const resolveExpectedCheckoutRef = () => {
+          if (tooling || jobName === entry.firstJob) {
+            return '${{ github.workflow_sha }}' as const;
+          }
+          if (entry.platform === 'ios') {
+            return '${{ needs.setup.outputs.source_sha }}' as const;
+          }
+          return '${{ needs.gate.outputs.source_sha }}' as const;
+        };
+        expect(step.with?.ref, `${jobName} must pin its application or tooling sha`).toBe(resolveExpectedCheckoutRef());
       }
     }
     for (const step of shardActionCheckoutSteps()) {

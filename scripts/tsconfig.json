@@ -15,6 +15,8 @@
     "types": ["node"]
   },
   "include": [
+    "lint/**/*.ts",
+    "__tests__/readable-ternaries.test.ts",
     "mobile-ota-backport-replay.ts",
     "mobile-ota-backport-replay.test.ts",
     "retained-next-assets-smoke.ts",

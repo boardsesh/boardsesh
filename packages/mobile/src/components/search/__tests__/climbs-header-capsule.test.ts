@@ -208,8 +208,16 @@ describe('resolveClimbsHeaderCapsule', () => {
         heldCue,
         ...head(queueHeadUuid, dismissed ? 'wall-climb' : null),
       });
-      const kind =
-        capsule === null ? 'none' : capsule.kind === 'held' && capsule.wall === null ? 'held-bare' : capsule.kind;
+      const resolveKind = () => {
+        if (capsule === null) {
+          return 'none' as const;
+        }
+        if (capsule.kind === 'held' && capsule.wall === null) {
+          return 'held-bare' as const;
+        }
+        return capsule.kind;
+      };
+      const kind = resolveKind();
       expect(kind).toBe(expected);
     });
   });

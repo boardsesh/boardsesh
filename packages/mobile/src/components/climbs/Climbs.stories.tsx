@@ -246,8 +246,19 @@ export function ClimbsStory({
         {children}
       </CollapsingLargeTitleHeader>
     );
-  const emptyStatus: ClimbsEmptyStateProps['status'] =
-    scene === 'loading' ? 'loading' : scene === 'error' ? 'error' : scene === 'offline' ? 'offline-filter' : 'empty';
+  const resolveEmptyStatus = (): ClimbsEmptyStateProps['status'] => {
+    if (scene === 'loading') {
+      return 'loading' as const;
+    }
+    if (scene === 'error') {
+      return 'error' as const;
+    }
+    if (scene === 'offline') {
+      return 'offline-filter' as const;
+    }
+    return 'empty' as const;
+  };
+  const emptyStatus: ClimbsEmptyStateProps['status'] = resolveEmptyStatus();
   return (
     <ErrorContext.Provider value={onError}>
       <ReadyContext.Provider value={markArtReady}>

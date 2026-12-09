@@ -15,12 +15,16 @@ export function recordGymMcpToolResult(
 }
 
 export function gymMcpToolFailure(error: unknown, tool?: string, startedAt?: number) {
-  const code =
-    error instanceof ZodError
-      ? 'BAD_USER_INPUT'
-      : error instanceof GraphQLError && typeof error.extensions.code === 'string'
-        ? error.extensions.code
-        : 'INTERNAL_SERVER_ERROR';
+  const resolveCode = () => {
+    if (error instanceof ZodError) {
+      return 'BAD_USER_INPUT' as const;
+    }
+    if (error instanceof GraphQLError && typeof error.extensions.code === 'string') {
+      return error.extensions.code;
+    }
+    return 'INTERNAL_SERVER_ERROR' as const;
+  };
+  const code = resolveCode();
   if (code === 'INTERNAL_SERVER_ERROR' && !wasErrorReported(error)) {
     if (isDatabaseLeakError(error)) {
       // Receipt and authorization failures happen outside graphql(). Report the
@@ -31,24 +35,34 @@ export function gymMcpToolFailure(error: unknown, tool?: string, startedAt?: num
     }
     markErrorReported(error);
     const original = error instanceof GraphQLError ? (error.originalError ?? error) : error;
-    const errorType =
-      original instanceof TypeError
-        ? 'TypeError'
-        : original instanceof ReferenceError
-          ? 'ReferenceError'
-          : original instanceof RangeError
-            ? 'RangeError'
-            : original instanceof Error
-              ? 'Error'
-              : 'unknown';
+    const resolveErrorType = () => {
+      if (original instanceof TypeError) {
+        return 'TypeError' as const;
+      }
+      if (original instanceof ReferenceError) {
+        return 'ReferenceError' as const;
+      }
+      if (original instanceof RangeError) {
+        return 'RangeError' as const;
+      }
+      if (original instanceof Error) {
+        return 'Error' as const;
+      }
+      return 'unknown' as const;
+    };
+    const errorType = resolveErrorType();
     logger.warn('Gym MCP internal failure', { tool, errorType });
   }
-  const message =
-    error instanceof ZodError
-      ? 'Check the tool arguments and try again.'
-      : error instanceof Error && !isDatabaseLeakError(error) && code !== 'INTERNAL_SERVER_ERROR'
-        ? error.message
-        : 'The gym action could not be completed. Try again.';
+  const resolveMessage = () => {
+    if (error instanceof ZodError) {
+      return 'Check the tool arguments and try again.' as const;
+    }
+    if (error instanceof Error && !isDatabaseLeakError(error) && code !== 'INTERNAL_SERVER_ERROR') {
+      return error.message;
+    }
+    return 'The gym action could not be completed. Try again.' as const;
+  };
+  const message = resolveMessage();
   if (tool !== undefined && startedAt !== undefined) {
     recordGymMcpToolResult(tool, 'error', startedAt, code);
   }

@@ -169,7 +169,16 @@ export function SprayPhotoAdjustStep({
   // One slot for the three things that can sit under the photo, as tall as the
   // tallest at this width and text size — so the photo is never re-fitted
   // because a crop crossed the small-photo line.
-  const hint = failed || previewFailed ? 'failed' : small ? 'small' : 'hint';
+  const resolveHint = () => {
+    if (failed || previewFailed) {
+      return 'failed' as const;
+    }
+    if (small) {
+      return 'small' as const;
+    }
+    return 'hint' as const;
+  };
+  const hint = resolveHint();
   const [slotHeights, setSlotHeights] = useState({ hint: 0, small: 0, failed: 0 });
   const probe = useCallback(
     (key: 'hint' | 'small' | 'failed') => (event: LayoutChangeEvent) => {
@@ -205,6 +214,34 @@ export function SprayPhotoAdjustStep({
     },
   });
 
+  const renderCropPreviewStage = () => {
+    if (displayed) {
+      return (
+        <SprayCropMarker
+          photo={displayed}
+          maxWidth={fittedStage.maxPhotoWidth}
+          maxHeight={fittedStage.maxPhotoHeight}
+          value={edit.crop}
+          onChange={onCropChange}
+          minSize={minSize}
+          onDragActiveChange={fittedStage.onDragActiveChange}
+        />
+      );
+    }
+    if (previewFailed) {
+      return null;
+    }
+    return <ActivityIndicator />;
+  };
+  const resolveColor = () => {
+    if (hint === 'failed') {
+      return systemColors.error;
+    }
+    if (hint === 'small') {
+      return iosSystemColors.systemOrange;
+    }
+    return systemColors.secondaryLabel;
+  };
   return (
     <ScrollView
       style={styles.flex}
@@ -242,30 +279,12 @@ export function SprayPhotoAdjustStep({
         />
       </View>
       <View style={styles.stage} onLayout={fittedStage.onStageLayout}>
-        {displayed ? (
-          <SprayCropMarker
-            photo={displayed}
-            maxWidth={fittedStage.maxPhotoWidth}
-            maxHeight={fittedStage.maxPhotoHeight}
-            value={edit.crop}
-            onChange={onCropChange}
-            minSize={minSize}
-            onDragActiveChange={fittedStage.onDragActiveChange}
-          />
-        ) : previewFailed ? null : (
-          <ActivityIndicator />
-        )}
+        {renderCropPreviewStage()}
       </View>
       <View style={{ minHeight: Math.max(slotHeights.hint, slotHeights.small, slotHeights.failed) }}>
         <Text
           variant="footnote"
-          color={
-            hint === 'failed'
-              ? systemColors.error
-              : hint === 'small'
-                ? iosSystemColors.systemOrange
-                : systemColors.secondaryLabel
-          }
+          color={resolveColor()}
           style={styles.hint}
           accessibilityLiveRegion={hint === 'hint' ? 'none' : 'polite'}
         >

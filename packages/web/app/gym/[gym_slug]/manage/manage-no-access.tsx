@@ -40,6 +40,22 @@ export default async function ManageNoAccess({
   // `canClaim` is a permission bit and stays true while a claim sits in the queue.
   const canClaim = claimOpen && pending === null;
 
+  const resolveGymManagerDescription = () => {
+    if (runner === 'staff') {
+      return t('whoCanEdit.gymStaff', {
+        gym: gym.name,
+      });
+    }
+    if (runner === 'climber') {
+      return t('whoCanEdit.gymClimber', {
+        name: gym.ownerDisplayName ?? '',
+      });
+    }
+    if (runner === 'climber_hidden') {
+      return t('whoCanEdit.gymClimberHidden');
+    }
+    return t('whoCanEdit.gymUnclaimed');
+  };
   return (
     <Box>
       <Alert severity="info" icon={<LockOutlined />} sx={{ mb: 2 }}>
@@ -50,13 +66,7 @@ export default async function ManageNoAccess({
           {t('whoCanEdit.gymTitle')}
         </AlertTitle>
         <Typography variant="body2" sx={{ mb: 0.5 }}>
-          {runner === 'staff'
-            ? t('whoCanEdit.gymStaff', { gym: gym.name })
-            : runner === 'climber'
-              ? t('whoCanEdit.gymClimber', { name: gym.ownerDisplayName ?? '' })
-              : runner === 'climber_hidden'
-                ? t('whoCanEdit.gymClimberHidden')
-                : t('whoCanEdit.gymUnclaimed')}
+          {resolveGymManagerDescription()}
         </Typography>
         {canClaim && <Typography variant="body2">{t('whoCanEdit.claimHint')}</Typography>}
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

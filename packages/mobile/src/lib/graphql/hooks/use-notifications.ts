@@ -209,13 +209,22 @@ export function useMarkGroupAsRead() {
       return response.markGroupNotificationsRead;
     },
     onSuccess: (markedCount, notification) => {
-      queryClient.setQueriesData<GroupedNotification | null>({ queryKey: REQUEST_NOTIFICATION_QUERY_KEY }, (previous) =>
-        previous &&
-        previous.type === notification.type &&
-        previous.entityType === notification.entityType &&
-        previous.entityId === notification.entityId
-          ? { ...previous, isRead: true }
-          : previous,
+      queryClient.setQueriesData<GroupedNotification | null>(
+        { queryKey: REQUEST_NOTIFICATION_QUERY_KEY },
+        (previous) => {
+          if (
+            previous &&
+            previous.type === notification.type &&
+            previous.entityType === notification.entityType &&
+            previous.entityId === notification.entityId
+          ) {
+            return {
+              ...previous,
+              isRead: true,
+            };
+          }
+          return previous;
+        },
       );
       queryClient.setQueriesData<GroupedNotificationPages>({ queryKey: GROUPED_NOTIFICATIONS_QUERY_KEY }, (previous) =>
         previous

@@ -204,6 +204,31 @@ export function BugReportConversation({
     [retryMessage, retrying, retryingId],
   );
 
+  const resolveListEmptyComponent = () => {
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRefresh} />;
+    }
+    if (messagesQuery.isPending) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (messagesQuery.isError) {
+      return (
+        <View style={styles.state}>
+          <Text>{t('bugReports.threadError')}</Text>
+          <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text tone="secondary">{t('bugReports.noMessages')}</Text>
+      </View>
+    );
+  };
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -233,24 +258,7 @@ export function BugReportConversation({
             ) : null}
           </>
         }
-        ListEmptyComponent={
-          offline.isBlocked && offline.reason ? (
-            <OfflineState reason={offline.reason} onRetry={handleRefresh} />
-          ) : messagesQuery.isPending ? (
-            <View style={styles.state}>
-              <ActivityIndicator />
-            </View>
-          ) : messagesQuery.isError ? (
-            <View style={styles.state}>
-              <Text>{t('bugReports.threadError')}</Text>
-              <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
-            </View>
-          ) : (
-            <View style={styles.state}>
-              <Text tone="secondary">{t('bugReports.noMessages')}</Text>
-            </View>
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
       />
       <View
         style={[
@@ -322,36 +330,52 @@ export default function BugReportScreen() {
     }, [isAuthenticated, userId, reportId, refetch]),
   );
   const loading = authLoading || accountLoading || (isAuthenticated && userId && query.isPending);
-  return (
-    <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
-      <Stack.Screen options={{ ...screenOptions, title: t('bugReports.detailTitle'), headerShown: true }} />
-      {!isAuthenticated && !authLoading ? (
+  const renderBugReportAccessState = () => {
+    if (!isAuthenticated && !authLoading) {
+      return (
         <View style={styles.state}>
           <Button title={t('bugReports.signIn')} onPress={signIn} />
         </View>
-      ) : report && userId ? (
+      );
+    }
+    if (report && userId) {
+      return (
         <BugReportConversation
           key={`${userId}:${report.id}`}
           accountId={userId}
           report={report}
           onRefreshReport={handleRetry}
         />
-      ) : offline.isBlocked && offline.reason ? (
-        <OfflineState reason={offline.reason} onRetry={handleRetry} />
-      ) : loading && /^\d+$/.test(reportId) ? (
+      );
+    }
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRetry} />;
+    }
+    if (loading && /^\d+$/.test(reportId)) {
+      return (
         <View style={styles.state}>
           <ActivityIndicator size="large" />
         </View>
-      ) : query.isError ? (
+      );
+    }
+    if (query.isError) {
+      return (
         <View style={styles.state}>
           <Text>{t('bugReports.threadError')}</Text>
           <Button title={t('bugReports.retry')} variant="text" onPress={handleRetry} />
         </View>
-      ) : (
-        <View style={styles.state}>
-          <Text>{t('bugReports.notFound')}</Text>
-        </View>
-      )}
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text>{t('bugReports.notFound')}</Text>
+      </View>
+    );
+  };
+  return (
+    <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+      <Stack.Screen options={{ ...screenOptions, title: t('bugReports.detailTitle'), headerShown: true }} />
+      {renderBugReportAccessState()}
     </View>
   );
 }

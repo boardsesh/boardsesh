@@ -234,11 +234,16 @@ export function readPosthogFeatureFlags(
     } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(definition.key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(definition.key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = isBoardLaunchFlag(definition.key)
-      ? typeof rawFlagValue === 'boolean'
-        ? rawFlagValue
-        : undefined
-      : coerceFeatureFlagValue(rawFlagValue, definition.variants);
+    const resolveFlagValue = () => {
+      if (isBoardLaunchFlag(definition.key)) {
+        if (typeof rawFlagValue === 'boolean') {
+          return rawFlagValue;
+        }
+        return undefined;
+      }
+      return coerceFeatureFlagValue(rawFlagValue, definition.variants);
+    };
+    const flagValue = resolveFlagValue();
     if (flagValue !== undefined) {
       flags[definition.key] = flagValue;
     }

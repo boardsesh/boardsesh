@@ -257,22 +257,32 @@ export function climbRowLayout({
     surface.detailLine === 'computed' && (display.sends || display.rating || display.setter);
   const showsSentMark = surface.showAscentStatus && display.sentMark;
   const hasProgressLine = !!surface.showProgress && display.progress;
+  const resolveCommunityGradePlace = () => {
+    if (surface.detailLine !== 'computed' || !display.communityGrade) {
+      return 'none' as const;
+    }
+    if (hasComputedDetailLine) {
+      return 'detailLine' as const;
+    }
+    return 'nameLine' as const;
+  };
+  const resolveSentMarkPlace = () => {
+    if (!showsSentMark) {
+      return 'none' as const;
+    }
+    if (supportsMirroring) {
+      return 'personalLine' as const;
+    }
+    if (hasProgressLine) {
+      return 'none' as const;
+    }
+    return 'besideGrade' as const;
+  };
   const structure = {
     hasThumbnail,
     hasDetailLine: hasComputedDetailLine || surface.detailLine === 'replaced',
-    communityGradePlace:
-      surface.detailLine !== 'computed' || !display.communityGrade
-        ? 'none'
-        : hasComputedDetailLine
-          ? 'detailLine'
-          : 'nameLine',
-    sentMarkPlace: !showsSentMark
-      ? 'none'
-      : supportsMirroring
-        ? 'personalLine'
-        : hasProgressLine
-          ? 'none'
-          : 'besideGrade',
+    communityGradePlace: resolveCommunityGradePlace(),
+    sentMarkPlace: resolveSentMarkPlace(),
     hasPersonalLine: hasProgressLine || (showsSentMark && supportsMirroring),
     hasProgressLine,
     hasTagsLine: surface.showPlaylistChips && display.playlistTags,

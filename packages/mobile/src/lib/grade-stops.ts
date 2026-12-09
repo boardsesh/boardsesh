@@ -93,16 +93,26 @@ export function gradeBoundLabels(
   }
   // Otherwise each end on its own: a lower end covers its stop when it starts
   // on the stop's lower edge, an upper end when it stops on the upper edge.
+  const resolveMin = () => {
+    if (lowerStop) {
+      if (minGradeId === lowerStop.minGradeId) {
+        return lowerStop.label;
+      }
+      return preciseLabel(lowerStop, minGradeId);
+    }
+    return undefined;
+  };
+  const resolveMax = () => {
+    if (upperStop) {
+      if (maxGradeId === upperStop.maxGradeId) {
+        return upperStop.label;
+      }
+      return preciseLabel(upperStop, maxGradeId);
+    }
+    return undefined;
+  };
   return {
-    min: lowerStop
-      ? minGradeId === lowerStop.minGradeId
-        ? lowerStop.label
-        : preciseLabel(lowerStop, minGradeId)
-      : undefined,
-    max: upperStop
-      ? maxGradeId === upperStop.maxGradeId
-        ? upperStop.label
-        : preciseLabel(upperStop, maxGradeId)
-      : undefined,
+    min: resolveMin(),
+    max: resolveMax(),
   };
 }

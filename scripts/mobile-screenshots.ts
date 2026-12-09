@@ -2611,26 +2611,41 @@ export function renderCppMaestroFlow(
       : []),
     ...['search', 'workout', 'status', 'queue', 'logbook', 'led', 'island']
       .filter((scene) => scene !== 'island' || ipad || !page.recipes.phone.some((recipe) => recipe.liveActivity))
-      .map((scene) => ({
-        command:
-          target !== 'spray' && ipad && scene === 'island'
-            ? 'kiosk'
-            : target !== 'spray' && ipad && scene === 'status'
-              ? 'status-ipad'
-              : scene,
-        filename: [
-          '02-search',
-          '03-logbook',
-          target === 'spray' ? '04-setting' : '04-led',
-          '05-queue',
-          '06-workout',
-          target === 'spray' ? '07-playlist' : '07-status',
-          target === 'spray' ? '08-holds' : ipad ? '08-kiosk' : '08-island',
-        ][['search', 'logbook', 'led', 'queue', 'workout', 'status', 'island'].indexOf(scene)],
-        ready: coverage.scenes[scene].readyTextByLocale?.[locale] ?? coverage.scenes[scene].readyText,
-        wallEditor: false,
-        variant: undefined,
-      })),
+      .map((scene) => {
+        const resolveCommand = () => {
+          if (target !== 'spray' && ipad && scene === 'island') {
+            return 'kiosk' as const;
+          }
+          if (target !== 'spray' && ipad && scene === 'status') {
+            return 'status-ipad' as const;
+          }
+          return scene;
+        };
+        const resolveFilename = () => {
+          if (target === 'spray') {
+            return '08-holds' as const;
+          }
+          if (ipad) {
+            return '08-kiosk' as const;
+          }
+          return '08-island' as const;
+        };
+        return {
+          command: resolveCommand(),
+          filename: [
+            '02-search',
+            '03-logbook',
+            target === 'spray' ? '04-setting' : '04-led',
+            '05-queue',
+            '06-workout',
+            target === 'spray' ? '07-playlist' : '07-status',
+            resolveFilename(),
+          ][['search', 'logbook', 'led', 'queue', 'workout', 'status', 'island'].indexOf(scene)],
+          ready: coverage.scenes[scene].readyTextByLocale?.[locale] ?? coverage.scenes[scene].readyText,
+          wallEditor: false,
+          variant: undefined,
+        };
+      }),
   ];
   const commands: string[] = [];
   const gradeFilter = coverage.scenes.search.gradeFilter;
@@ -2669,18 +2684,26 @@ export function renderCppMaestroFlow(
   for (const scene of scenes) {
     const tabletWallEditor = target === 'spray' && ipad && scene.wallEditor;
     const navigationScene = tabletWallEditor ? `${scene.command}-editor-list` : scene.command;
-    const selectedHero =
-      scene.command === 'accessory-prepare'
-        ? coverage.accessoryClimb
-        : scene.variant
-          ? coverage.heroClimbs?.[scene.variant.id]
-          : undefined;
-    const sceneCommands =
-      scene.command === 'queue'
-        ? ['queue-join', scene.command]
-        : scene.command === 'search'
-          ? [scene.command, ...(gradeSelectors ? ['search-grade'] : []), 'search-results']
-          : [navigationScene];
+    const resolveSelectedHero = () => {
+      if (scene.command === 'accessory-prepare') {
+        return coverage.accessoryClimb;
+      }
+      if (scene.variant) {
+        return coverage.heroClimbs?.[scene.variant.id];
+      }
+      return undefined;
+    };
+    const selectedHero = resolveSelectedHero();
+    const resolveSceneCommands = () => {
+      if (scene.command === 'queue') {
+        return ['queue-join', scene.command];
+      }
+      if (scene.command === 'search') {
+        return [scene.command, ...(gradeSelectors ? ['search-grade'] : []), 'search-results'];
+      }
+      return [navigationScene];
+    };
+    const sceneCommands = resolveSceneCommands();
     for (const command of sceneCommands) {
       if (!navigation[command]) {
         throw new Error(`CPP ${target} has no native navigation command for ${command}`);
@@ -4842,11 +4865,14 @@ export function screenshotFixtureReference(options: ScreenshotOptions): string {
     }
     return reference;
   }
-  return options.platform === 'ios' &&
+  if (
+    options.platform === 'ios' &&
     (options.flow === 'app-store' || options.flow === 'app-store-campaign') &&
     options.fixtures === 'replay'
-    ? IOS_CAMPAIGN_FIXTURE_REFERENCE
-    : FIXTURE_SNAPSHOT_REFERENCE;
+  ) {
+    return IOS_CAMPAIGN_FIXTURE_REFERENCE;
+  }
+  return FIXTURE_SNAPSHOT_REFERENCE;
 }
 
 /** Only derived thumbnail pixels in this simulator's app group are disposable. */

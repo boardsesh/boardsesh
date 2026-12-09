@@ -641,13 +641,18 @@ function createSession(
     try {
       keepLink = (await operation(session.signal)) === 'keepLink';
     } catch (error) {
+      const resolveStage = () => {
+        if (journal) {
+          return 'interrupted' as const;
+        }
+        if (error instanceof WledInstallerError && error.code === 'locked') {
+          return 'blocked' as const;
+        }
+        return 'failed' as const;
+      };
       update({
         ...snapshot,
-        stage: journal
-          ? 'interrupted'
-          : error instanceof WledInstallerError && error.code === 'locked'
-            ? 'blocked'
-            : 'failed',
+        stage: resolveStage(),
         error: error instanceof WledInstallerError ? error.code : 'unavailable',
       });
     } finally {

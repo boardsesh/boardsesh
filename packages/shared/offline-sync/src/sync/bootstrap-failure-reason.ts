@@ -128,7 +128,16 @@ export function classifySnapshotBootstrapFailure(cause: unknown): SnapshotBootst
     return transferFailure.reason;
   }
 
-  const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : '';
+  const resolveMessage = () => {
+    if (cause instanceof Error) {
+      return cause.message;
+    }
+    if (typeof cause === 'string') {
+      return cause;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
   if (ARTIFACT_INVALID_MARKERS.some((marker) => message.includes(marker))) {
     return 'artifact-invalid';
   }

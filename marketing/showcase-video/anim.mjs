@@ -7,8 +7,17 @@ export const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, va
 export const lerp = (from, to, amount) => from + (to - from) * amount;
 
 /** 0 before `start`, 1 after `start + duration`, linear in between. */
-export const progress = (frame, start, duration) =>
-  duration <= 0 ? (frame >= start ? 1 : 0) : clamp((frame - start) / duration);
+export const progress = (frame, start, duration) => {
+  if (duration <= 0) {
+    if (frame >= start) {
+      return 1;
+    } else {
+      return 0;
+    }
+  } else {
+    return clamp((frame - start) / duration);
+  }
+};
 
 /**
  * CSS `cubic-bezier(x1, y1, x2, y2)` as a function of linear time. Solves x(t)
@@ -353,6 +362,27 @@ export function footageAt(segments, local, frameCount) {
   }
   const [, lastTo, lastHold = 0] = segments[segments.length - 1];
   return limit(lastHold > 0 ? lastTo - 1 : lastTo + local - offset);
+}
+
+/** Default framing for a single phone or the centre and sides of a phone group. */
+export function storeSearchDefaultPhonePose(scene, index, count) {
+  const single = count === 1;
+  let cy = 820;
+  let scale = 0.92;
+  if (single) {
+    cy = scene.id === 'lock-screen' ? 925 : 910;
+    scale = 1.6;
+  } else if (index === Math.floor(count / 2)) {
+    scale = 1.12;
+  }
+  return {
+    cx: single ? 1420 : 1390 + (index - (count - 1) / 2) * 240,
+    cy,
+    scale,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+  };
 }
 
 /** Only a single real crew phone needs the full queue framing; other poses stay unchanged. */

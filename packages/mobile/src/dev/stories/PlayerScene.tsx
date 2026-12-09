@@ -81,17 +81,24 @@ export function PlayerScene({
   const toggleMirror = useCallback(() => setMirrored((current) => !current), []);
   const toggleFavorite = useCallback(() => setFavorite((current) => !current), []);
   const preview = state === 'preview' || state === 'crew' || state === 'busy';
+  const resolvePressAction = () => {
+    if (fixture.spray) {
+      if (lit) {
+        return 'releaseWall' as const;
+      }
+      return 'takeWall' as const;
+    }
+    if (state === 'disconnected') {
+      return 'connect' as const;
+    }
+    if (state === 'crew') {
+      return 'relay' as const;
+    }
+    return 'disconnect' as const;
+  };
   const wallControl = resolveWallControl({
     commitButton: preview ? 'putOnWall' : null,
-    pressAction: fixture.spray
-      ? lit
-        ? 'releaseWall'
-        : 'takeWall'
-      : state === 'disconnected'
-        ? 'connect'
-        : state === 'crew'
-          ? 'relay'
-          : 'disconnect',
+    pressAction: resolvePressAction(),
     holderIsAuthoritative: state === 'crew',
     localConnected: !fixture.spray && state !== 'disconnected' && state !== 'crew',
     pending: false,
@@ -157,6 +164,60 @@ export function PlayerScene({
     () => getBoardRenderData({ ...board, setIds: board.setIds.split(',').map(Number) }),
     [board],
   );
+  const resolveBoard = () => {
+    if (swipeBoard && boardRenderData && !fixture.spray) {
+      return (
+        <SwipeBoardCarousel
+          boardName={board.boardName}
+          boardRenderData={boardRenderData}
+          layoutId={board.layoutId}
+          sizeId={board.sizeId}
+          setIds={board.setIds}
+          currentFrames={climb.frames}
+          nextFrames={nextClimb?.frames ?? null}
+          prevFrames={previousClimb?.frames ?? null}
+          pager={pager}
+          centerPage={centerPage}
+          mirrored={mirrored}
+          canSwipeNext={nextClimb !== null}
+          canSwipePrevious={previousClimb !== null}
+          onSwipeNext={next}
+          onSwipePrevious={previous}
+          swapFrameMirror={BOARD_SWAPS ? swapFrames : undefined}
+        />
+      );
+    }
+    if (fixture.spray) {
+      return (
+        <StorySprayBoard
+          geometry={fixture.spray}
+          frames={climb.frames}
+          mirrored={mirrored}
+          onReady={onReady}
+          onError={onError}
+        />
+      );
+    }
+    return (
+      <StoryBoard
+        key={climb.uuid + String(mirrored)}
+        climb={climb}
+        board={board}
+        mirrored={mirrored}
+        onReady={onReady}
+        onError={onError}
+      />
+    );
+  };
+  const resolveCommitButton = () => {
+    if (state === 'busy') {
+      return 'confirm' as const;
+    }
+    if (preview) {
+      return 'putOnWall' as const;
+    }
+    return null;
+  };
   return (
     <View
       style={[
@@ -203,45 +264,7 @@ export function PlayerScene({
             }
           />
         }
-        board={
-          swipeBoard && boardRenderData && !fixture.spray ? (
-            <SwipeBoardCarousel
-              boardName={board.boardName}
-              boardRenderData={boardRenderData}
-              layoutId={board.layoutId}
-              sizeId={board.sizeId}
-              setIds={board.setIds}
-              currentFrames={climb.frames}
-              nextFrames={nextClimb?.frames ?? null}
-              prevFrames={previousClimb?.frames ?? null}
-              pager={pager}
-              centerPage={centerPage}
-              mirrored={mirrored}
-              canSwipeNext={nextClimb !== null}
-              canSwipePrevious={previousClimb !== null}
-              onSwipeNext={next}
-              onSwipePrevious={previous}
-              swapFrameMirror={BOARD_SWAPS ? swapFrames : undefined}
-            />
-          ) : fixture.spray ? (
-            <StorySprayBoard
-              geometry={fixture.spray}
-              frames={climb.frames}
-              mirrored={mirrored}
-              onReady={onReady}
-              onError={onError}
-            />
-          ) : (
-            <StoryBoard
-              key={climb.uuid + String(mirrored)}
-              climb={climb}
-              board={board}
-              mirrored={mirrored}
-              onReady={onReady}
-              onError={onError}
-            />
-          )
-        }
+        board={resolveBoard()}
         controls={
           <PlayDrawerActionBar
             canSwipePrevious={index > 0}
@@ -264,7 +287,7 @@ export function PlayerScene({
             onOpenQueue={noop}
             onTickPress={noop}
             onTickLongPress={noop}
-            commitButton={state === 'busy' ? 'confirm' : preview ? 'putOnWall' : null}
+            commitButton={resolveCommitButton()}
             busyWall={
               state === 'busy'
                 ? resolveBusyWallQuestion({

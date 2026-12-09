@@ -251,6 +251,94 @@ export default function GymMemberManagement({
     return undefined;
   };
 
+  const renderMemberList = () => {
+    if (loading && members.length === 0) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 4,
+          }}
+        >
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (members.length === 0) {
+      return (
+        <Box
+          sx={{
+            py: 4,
+            textAlign: 'center',
+          }}
+        >
+          <MuiTypography variant="body2" color="text.secondary">
+            {t('gymMemberManagement.empty')}
+          </MuiTypography>
+        </Box>
+      );
+    }
+    return (
+      <>
+        <List disablePadding>
+          {members.map((member) => (
+            <ListItem key={member.userId} secondaryAction={renderRowAction(member)}>
+              <ListItemAvatar>
+                <Avatar
+                  src={member.avatarUrl ?? undefined}
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    fontSize: 13,
+                  }}
+                >
+                  {member.displayName?.[0]?.toUpperCase()}
+                </Avatar>
+              </ListItemAvatar>
+              <ListItemText
+                primary={member.displayName ?? t('gymMemberManagement.unknownUser')}
+                secondary={
+                  <Chip
+                    label={roleLabel(t, member.role)}
+                    size="small"
+                    variant="outlined"
+                    sx={{
+                      fontSize: 11,
+                      height: 20,
+                      mt: 0.5,
+                    }}
+                  />
+                }
+              />
+            </ListItem>
+          ))}
+        </List>
+        {hasMore && (
+          <Box
+            sx={{
+              p: 2,
+            }}
+          >
+            <MuiButton
+              onClick={() => fetchMembers(members.length)}
+              disabled={loading}
+              variant="outlined"
+              fullWidth
+              size="small"
+            >
+              {loading
+                ? t('common:actions.loading')
+                : t('gymMemberManagement.loadMore', {
+                    count: members.length,
+                    total: totalCount,
+                  })}
+            </MuiButton>
+          </Box>
+        )}
+      </>
+    );
+  };
   return (
     <Box>
       {canGrantAccess && (
@@ -287,57 +375,7 @@ export default function GymMemberManagement({
         </MuiTypography>
       </Paper>
 
-      {loading && members.length === 0 ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : members.length === 0 ? (
-        <Box sx={{ py: 4, textAlign: 'center' }}>
-          <MuiTypography variant="body2" color="text.secondary">
-            {t('gymMemberManagement.empty')}
-          </MuiTypography>
-        </Box>
-      ) : (
-        <>
-          <List disablePadding>
-            {members.map((member) => (
-              <ListItem key={member.userId} secondaryAction={renderRowAction(member)}>
-                <ListItemAvatar>
-                  <Avatar src={member.avatarUrl ?? undefined} sx={{ width: 32, height: 32, fontSize: 13 }}>
-                    {member.displayName?.[0]?.toUpperCase()}
-                  </Avatar>
-                </ListItemAvatar>
-                <ListItemText
-                  primary={member.displayName ?? t('gymMemberManagement.unknownUser')}
-                  secondary={
-                    <Chip
-                      label={roleLabel(t, member.role)}
-                      size="small"
-                      variant="outlined"
-                      sx={{ fontSize: 11, height: 20, mt: 0.5 }}
-                    />
-                  }
-                />
-              </ListItem>
-            ))}
-          </List>
-          {hasMore && (
-            <Box sx={{ p: 2 }}>
-              <MuiButton
-                onClick={() => fetchMembers(members.length)}
-                disabled={loading}
-                variant="outlined"
-                fullWidth
-                size="small"
-              >
-                {loading
-                  ? t('common:actions.loading')
-                  : t('gymMemberManagement.loadMore', { count: members.length, total: totalCount })}
-              </MuiButton>
-            </Box>
-          )}
-        </>
-      )}
+      {renderMemberList()}
 
       {/* Grant write access dialog */}
       <Dialog open={showGrantDialog} onClose={closeGrantDialog} maxWidth="sm" fullWidth>

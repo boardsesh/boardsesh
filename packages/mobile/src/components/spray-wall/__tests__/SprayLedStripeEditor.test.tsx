@@ -56,12 +56,23 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { max?: number; count?: number }) =>
-      options?.max !== undefined
-        ? `${key}:${options.max}`
-        : options?.count !== undefined
-          ? `${key}:${options.count}`
-          : key,
+    t: (
+      key: string,
+      options?: {
+        max?: number;
+        count?: number;
+      },
+    ) => {
+      if (options?.max !== undefined) {
+        return `${key}:${options.max}`;
+      } else {
+        if (options?.count !== undefined) {
+          return `${key}:${options.count}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({

@@ -1021,17 +1021,31 @@ export function PlayCore({
   );
   const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards) : null;
   const presenceBinding = useContext(BoardPresenceClientContext);
-  const wallControlTarget = showBoardMismatch
-    ? null
-    : climbGymBoard
-      ? climbGymBoard
-      : activeBoardForNavigation &&
-          boardLooselyMatches(
-            { boardName: activeBoardForNavigation.boardType, layoutId: activeBoardForNavigation.layoutId },
-            { boardName, layoutId },
-          )
-        ? activeBoardForNavigation
-        : null;
+  const resolveWallControlTarget = () => {
+    if (showBoardMismatch) {
+      return null;
+    }
+    if (climbGymBoard) {
+      return climbGymBoard;
+    }
+    if (
+      activeBoardForNavigation &&
+      boardLooselyMatches(
+        {
+          boardName: activeBoardForNavigation.boardType,
+          layoutId: activeBoardForNavigation.layoutId,
+        },
+        {
+          boardName,
+          layoutId,
+        },
+      )
+    ) {
+      return activeBoardForNavigation;
+    }
+    return null;
+  };
+  const wallControlTarget = resolveWallControlTarget();
   const wallControlBoardId = resolveLetsGoTargetBoardId(
     wallControlTarget,
     presenceBinding?.client ? presenceBinding : null,
@@ -2652,22 +2666,22 @@ export function PlayCore({
         activeBoard.sizeId === targetBoardConfig.sizeId &&
         activeBoard.setIds === targetBoardConfig.setIds &&
         activeBoard.angle === targetBoardConfig.angle;
+      const resolveIsMirror = () => {
+        if (source) {
+          return source.queueItemUuid;
+        }
+        if (targetClimb.uuid === displayedClimbUuid) {
+          return displayedQueueItemUuid ?? undefined;
+        }
+        return undefined;
+      };
       setTickTarget({
         climb: targetClimb,
         boardConfig: targetBoardConfig,
         isMirror:
           !source && isPreview && targetClimb.uuid === displayedClimbUuid
             ? isMirrored
-            : resolveTickMirror(
-                getQueueSnapshot(),
-                targetClimb,
-                source
-                  ? source.queueItemUuid
-                  : targetClimb.uuid === displayedClimbUuid
-                    ? (displayedQueueItemUuid ?? undefined)
-                    : undefined,
-                matchesActiveBoard,
-              ),
+            : resolveTickMirror(getQueueSnapshot(), targetClimb, resolveIsMirror(), matchesActiveBoard),
       });
       setIsTickBarActive(true);
     },
@@ -2980,11 +2994,16 @@ export function PlayCore({
   // The preview-first card draws the real wall button frosted in this climb's
   // colours, so it needs the same hold geometry while it is up.
   const wallGlowWanted = wallGlowShown || previewFirstTip.visible;
-  const wallGlowFrames = wallGlowWanted
-    ? playback.isAnimatable
-      ? playback.currentFrameString
-      : (displayedClimb?.frames ?? '')
-    : '';
+  const resolveWallGlowFrames = () => {
+    if (wallGlowWanted) {
+      if (playback.isAnimatable) {
+        return playback.currentFrameString;
+      }
+      return displayedClimb?.frames ?? '';
+    }
+    return '' as const;
+  };
+  const wallGlowFrames = resolveWallGlowFrames();
   const wallGlowParsed = useParseFrames(
     wallGlowFrames,
     boardName as BoardName,
@@ -3075,49 +3094,52 @@ export function PlayCore({
     () => ({ supportsMirroring, angleAvailable, angle: activeAngle, showLightbulb: hasBluetooth }),
     [supportsMirroring, angleAvailable, activeAngle, hasBluetooth],
   );
-  const openingLayoutKey =
-    sectionsReady && boardRenderData && displayedClimb && currentHeaderModel
-      ? buildOpeningLayoutKey({
-          boardName: boardName as BoardName,
-          layoutId,
-          sizeId,
-          setIds,
-          boardWidth: boardRenderData.boardWidth,
-          boardHeight: boardRenderData.boardHeight,
-          climbUuid: displayedClimb.uuid,
-          frames: displayedClimb.frames,
-          viewportWidth: windowWidth,
-          viewportHeight: windowHeight,
-          fontScale,
-          pixelRatio: PixelRatio.get(),
-          locale: i18n.language,
-          insets,
-          preferencesFingerprint: JSON.stringify([sections, sectionOrder]),
-          firstSectionId: hasVisibleSections ? (firstSectionId ?? null) : null,
-          presentation: isPane ? 'pane' : 'sheet',
-          paneInset: paneTopInset ? insets.top : 0,
-          headerFingerprint: JSON.stringify([
-            currentHeaderModel.layoutFingerprint,
-            isAnonymous,
-            showBoardMismatch,
-            headerPillState,
-          ]),
-          controlsFingerprint: JSON.stringify([
-            isAngleAdjustable,
-            isAuthenticated,
-            isTickBarActive,
-            commitButton,
-            workoutOutcome !== null,
-            bluetooth !== null,
-            boardSupportsMirroring(boardName, layoutId),
-            actionBarLayout.secondaryRow,
-            controlsPosition,
-            tabletop,
-          ]),
-          lostBanner: lostHoldCount > 0,
-          playbackFingerprint: JSON.stringify([playback.isAnimatable]),
-        })
-      : undefined;
+  const resolveOpeningLayoutKey = () => {
+    if (sectionsReady && boardRenderData && displayedClimb && currentHeaderModel) {
+      return buildOpeningLayoutKey({
+        boardName: boardName as BoardName,
+        layoutId,
+        sizeId,
+        setIds,
+        boardWidth: boardRenderData.boardWidth,
+        boardHeight: boardRenderData.boardHeight,
+        climbUuid: displayedClimb.uuid,
+        frames: displayedClimb.frames,
+        viewportWidth: windowWidth,
+        viewportHeight: windowHeight,
+        fontScale,
+        pixelRatio: PixelRatio.get(),
+        locale: i18n.language,
+        insets,
+        preferencesFingerprint: JSON.stringify([sections, sectionOrder]),
+        firstSectionId: hasVisibleSections ? (firstSectionId ?? null) : null,
+        presentation: isPane ? 'pane' : 'sheet',
+        paneInset: paneTopInset ? insets.top : 0,
+        headerFingerprint: JSON.stringify([
+          currentHeaderModel.layoutFingerprint,
+          isAnonymous,
+          showBoardMismatch,
+          headerPillState,
+        ]),
+        controlsFingerprint: JSON.stringify([
+          isAngleAdjustable,
+          isAuthenticated,
+          isTickBarActive,
+          commitButton,
+          workoutOutcome !== null,
+          bluetooth !== null,
+          boardSupportsMirroring(boardName, layoutId),
+          actionBarLayout.secondaryRow,
+          controlsPosition,
+          tabletop,
+        ]),
+        lostBanner: lostHoldCount > 0,
+        playbackFingerprint: JSON.stringify([playback.isAnimatable]),
+      });
+    }
+    return undefined;
+  };
+  const openingLayoutKey = resolveOpeningLayoutKey();
   const {
     cachedOpeningLayout,
     boardContainerSize,
@@ -3146,23 +3168,28 @@ export function PlayCore({
   const handleTabletopControlsLayout = useCallback((event: LayoutChangeEvent) => {
     setTabletopControlsHeight(Math.round(event.nativeEvent.layout.height));
   }, []);
-  const firstScreenHeight = tabletop
-    ? (tabletopFoldTop ?? 0)
-    : fitsBoardToHeight
-      ? computeFitToHeightFirstScreenHeight({
-          viewport: firstScreenViewport,
-          bottomInset: insets.bottom,
-          belowFoldHeight: isPane ? firstScreenPaddingBottom : ACTION_BAR_SECONDARY_ROW_HEIGHT,
-        })
-      : computeDrawerFirstScreenHeight({
-          viewport: firstScreenViewport,
-          bottomInset: insets.bottom,
-          firstSectionHeaderHeight: hasVisibleSections
-            ? firstSectionHeaderHeight || cachedOpeningLayout?.firstSectionHeaderHeight || DEFAULT_SECTION_HEADER_HEIGHT
-            : null,
-          sectionTopPadding: spacing[3],
-          sectionMargin: spacing[2],
-        });
+  const resolveFirstScreenHeight = () => {
+    if (tabletop) {
+      return tabletopFoldTop ?? 0;
+    }
+    if (fitsBoardToHeight) {
+      return computeFitToHeightFirstScreenHeight({
+        viewport: firstScreenViewport,
+        bottomInset: insets.bottom,
+        belowFoldHeight: isPane ? firstScreenPaddingBottom : ACTION_BAR_SECONDARY_ROW_HEIGHT,
+      });
+    }
+    return computeDrawerFirstScreenHeight({
+      viewport: firstScreenViewport,
+      bottomInset: insets.bottom,
+      firstSectionHeaderHeight: hasVisibleSections
+        ? firstSectionHeaderHeight || cachedOpeningLayout?.firstSectionHeaderHeight || DEFAULT_SECTION_HEADER_HEIGHT
+        : null,
+      sectionTopPadding: spacing[3],
+      sectionMargin: spacing[2],
+    });
+  };
+  const firstScreenHeight = resolveFirstScreenHeight();
   // Named because the wall-state callout needs it too: it hangs off the header's
   // measured bottom edge, and that measurement is relative to the a11y-trap
   // wrapper INSIDE this padding, not to the first screen itself.
@@ -3224,6 +3251,15 @@ export function PlayCore({
     climberLogsOpen ||
     fullLogbookClimbUuid !== null ||
     bleControlVisible;
+  const resolveOnEscape = () => {
+    if (trackEndCardVisible) {
+      return closeTrackEndCard;
+    }
+    if (isPane) {
+      return undefined;
+    }
+    return handleDismiss;
+  };
   const playerKeyboardProps = usePlayerKeyboardNavigation({
     enabled: displayedClimb != null && !routeHasOpenWork && !anySheetVisible,
     label: displayedClimb?.name,
@@ -3231,7 +3267,7 @@ export function PlayCore({
     canNext: canPressNext,
     onPrevious: handlePrevButton,
     onNext: handleNextPress,
-    onEscape: trackEndCardVisible ? closeTrackEndCard : isPane ? undefined : handleDismiss,
+    onEscape: resolveOnEscape(),
   });
   usePlayDrawerActionsExposure({
     context: actionsAnalytics,

@@ -293,15 +293,34 @@ describe('CNC pg-boss generation', () => {
   it.each(['finaliseFree', 'checkoutCompleted', 'regenerate'] as const)(
     'commits %s and its run together, including caller transactions',
     async (event) => {
-      const order = await fixture(
-        event === 'finaliseFree' ? 'preview_ready' : event === 'checkoutCompleted' ? 'pending_payment' : 'ready',
-      );
-      const patch =
-        event === 'regenerate'
-          ? { generation: 2, attempts: 0 }
-          : event === 'finaliseFree'
-            ? { amountCents: 0, queuedAt: new Date() }
-            : { paidAt: new Date() };
+      const resolveOrder = () => {
+        if (event === 'finaliseFree') {
+          return 'preview_ready' as const;
+        }
+        if (event === 'checkoutCompleted') {
+          return 'pending_payment' as const;
+        }
+        return 'ready' as const;
+      };
+      const order = await fixture(resolveOrder());
+      const resolvePatch = () => {
+        if (event === 'regenerate') {
+          return {
+            generation: 2,
+            attempts: 0,
+          };
+        }
+        if (event === 'finaliseFree') {
+          return {
+            amountCents: 0,
+            queuedAt: new Date(),
+          };
+        }
+        return {
+          paidAt: new Date(),
+        };
+      };
+      const patch = resolvePatch();
       const send = vi.spyOn(requireJobQueue(), 'send').mockRejectedValueOnce(new Error('QUEUE_UNAVAILABLE'));
       await expect(
         db.transaction((transaction) => transitionOrder(order.id, event, patch, { executor: transaction })),

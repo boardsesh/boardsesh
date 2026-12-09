@@ -420,7 +420,16 @@ function SmartPlaylistBody({
         }
       : undefined;
   }, [climbsFailed, emptyKind, emptyMessage, preset, t]);
-  const emptyIcon = climbsFailed ? 'error' : emptyKind ? 'filter' : undefined;
+  const resolveEmptyIcon = () => {
+    if (climbsFailed) {
+      return 'error' as const;
+    }
+    if (emptyKind) {
+      return 'filter' as const;
+    }
+    return undefined;
+  };
+  const emptyIcon = resolveEmptyIcon();
   const emptyAction = useMemo(() => {
     if (climbsFailed) {
       return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };

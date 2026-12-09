@@ -257,13 +257,26 @@ function GradeRow({
     onHold?: () => void,
     gradeColor?: string,
   ) => {
-    const fill =
-      selected && gradeColor ? gradeColor : ranged && gradeColor ? withAlpha(gradeColor, 0.18) : systemColors.fill;
-    const ring = selected
-      ? withAlpha(chartColors.label, 0.45)
-      : ranged && gradeColor
-        ? withAlpha(gradeColor, 0.75)
-        : 'transparent';
+    const resolveFill = () => {
+      if (selected && gradeColor) {
+        return gradeColor;
+      }
+      if (ranged && gradeColor) {
+        return withAlpha(gradeColor, 0.18);
+      }
+      return systemColors.fill;
+    };
+    const fill = resolveFill();
+    const resolveRing = () => {
+      if (selected) {
+        return withAlpha(chartColors.label, 0.45);
+      }
+      if (ranged && gradeColor) {
+        return withAlpha(gradeColor, 0.75);
+      }
+      return 'transparent' as const;
+    };
+    const ring = resolveRing();
     return (
       <Surface
         key={key}
@@ -311,11 +324,22 @@ function GradeRow({
         {stops.map((stop) => {
           const selected = isGradeStopEnd(bound, stop);
           const ranged = isGradeStopInRange(bound, stop);
-          const description = selected
-            ? t('mobile.gradeRail.selectedFilterAria', { grade: stop.label })
-            : ranged
-              ? t('mobile.gradeRail.rangeFilterAria', { grade: stop.label })
-              : t('mobile.gradeRail.setFilterAria', { grade: stop.label });
+          const resolveDescription = () => {
+            if (selected) {
+              return t('mobile.gradeRail.selectedFilterAria', {
+                grade: stop.label,
+              });
+            }
+            if (ranged) {
+              return t('mobile.gradeRail.rangeFilterAria', {
+                grade: stop.label,
+              });
+            }
+            return t('mobile.gradeRail.setFilterAria', {
+              grade: stop.label,
+            });
+          };
+          const description = resolveDescription();
           return chip(
             String(stop.minGradeId),
             stop.label,

@@ -51,12 +51,16 @@ describe('sanitizeQuantumRosterForPresence', () => {
       const routeUuid = '10000000-0000-4000-8000-000000000001';
       const confirmedOwnerUuid = '20000000-0000-4000-8000-000000000001';
       const replacementOwnerUuid = '20000000-0000-4000-8000-000000000099';
-      const owners =
-        ownership === 'current owner'
-          ? [confirmedOwnerUuid]
-          : ownership === 'replacement owner'
-            ? [replacementOwnerUuid]
-            : [confirmedOwnerUuid, replacementOwnerUuid];
+      const resolveOwners = () => {
+        if (ownership === 'current owner') {
+          return [confirmedOwnerUuid];
+        }
+        if (ownership === 'replacement owner') {
+          return [replacementOwnerUuid];
+        }
+        return [confirmedOwnerUuid, replacementOwnerUuid];
+      };
+      const owners = resolveOwners();
       const layers = sanitizeQuantumRosterForPresence(
         {
           revision: 4,

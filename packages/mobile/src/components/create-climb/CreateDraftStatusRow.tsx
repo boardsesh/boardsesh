@@ -37,12 +37,16 @@ export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
 }: CreateDraftStatusRowProps) {
   const { systemColors, brandColors } = useTheme();
 
-  const color =
-    status?.tone === 'error'
-      ? brandColors.error
-      : status?.tone === 'warning'
-        ? brandColors.warning
-        : systemColors.secondaryLabel;
+  const resolveColor = () => {
+    if (status?.tone === 'error') {
+      return brandColors.error;
+    }
+    if (status?.tone === 'warning') {
+      return brandColors.warning;
+    }
+    return systemColors.secondaryLabel;
+  };
+  const color = resolveColor();
 
   // Speak only on a TRANSITION into an announce-worthy state, and never on first
   // paint (opening an already-saved draft should not narrate itself).

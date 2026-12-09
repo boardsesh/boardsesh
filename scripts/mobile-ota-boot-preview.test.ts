@@ -115,7 +115,16 @@ function fakeGithub(overrides: Record<string, unknown> = {}, artifactReceipt: un
     ...overrides,
   };
   const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
-    const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+    const resolveUrl = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const url = new URL(resolveUrl());
     if (url.hostname === 'storage.example') {
       expect(new Headers(init?.headers).has('authorization')).toBe(false);
       return new Response(new Uint8Array(zip({ 'receipt.json': JSON.stringify(artifactReceipt) })).buffer);
@@ -197,9 +206,18 @@ describe('frozen preview boot receipt discovery', () => {
     const github = fakeGithub();
     expect(await resolvePreviewReceipt(proof, github)).toEqual(receipt);
     expect(
-      github.fetchImpl.mock.calls.filter(([url]) =>
-        (url instanceof URL ? url.href : typeof url === 'string' ? url : url.url).includes('/pulls/6131'),
-      ),
+      github.fetchImpl.mock.calls.filter(([url]) => {
+        const resolveRequestUrl = () => {
+          if (url instanceof URL) {
+            return url.href;
+          }
+          if (typeof url === 'string') {
+            return url;
+          }
+          return url.url;
+        };
+        return resolveRequestUrl().includes('/pulls/6131');
+      }),
     ).toHaveLength(2);
   });
 

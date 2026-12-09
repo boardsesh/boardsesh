@@ -7,6 +7,7 @@ import {
 import {
   boardBleNative,
   type NativeBleConfigureBoardOptions,
+  type NativeBleConnectDiagnostics,
   type NativeBlePreparedConnectResult,
   type NativeBlePrepareBoardConnectionOptions,
   type NativeBleDisconnectEvent,
@@ -346,15 +347,21 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let selectedDeviceId: string;
     try {
-      const scanServiceUuids =
-        this.scanFamily === 'aurora'
-          ? [AURORA_ADVERTISED_SERVICE_UUID]
-          : supportsUnfilteredScan
-            ? []
-            : // MoonBoard spans two controller generations: newer boards
-              // advertise Nordic UART, the original RedBearLab box its own
-              // service. Filter on both when an unfiltered scan isn't available.
-              [UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID];
+      const resolveScanServiceUuids = () => {
+        if (this.scanFamily === 'aurora') {
+          return [AURORA_ADVERTISED_SERVICE_UUID];
+        }
+        if (supportsUnfilteredScan) {
+          return [];
+        }
+        return (
+          // MoonBoard spans two controller generations: newer boards
+          // advertise Nordic UART, the original RedBearLab box its own
+          // service. Filter on both when an unfiltered scan isn't available.
+          [UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID]
+        );
+      };
+      const scanServiceUuids = resolveScanServiceUuids();
       if (typeof native.startScanWithEvidence === 'function') {
         await native.startScanWithEvidence(scanServiceUuids, evidenceCollector.scanId);
       } else {
@@ -492,12 +499,14 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
       // fetch the services the board actually exposed from the module stash for
       // the service_missing report (#3480). Absent on older binaries (OTA JS can
       // outrun the native build) — then there's simply nothing to fetch.
-      const diagnostics =
-        preparationToken && typeof native.getLastConnectDiagnosticsForDevice === 'function'
-          ? await native.getLastConnectDiagnosticsForDevice(selectedDeviceId, preparationToken).catch(() => null)
-          : typeof native.getLastConnectDiagnostics === 'function'
-            ? await native.getLastConnectDiagnostics().catch(() => null)
-            : null;
+      let diagnostics: NativeBleConnectDiagnostics | null = null;
+      if (preparationToken && typeof native.getLastConnectDiagnosticsForDevice === 'function') {
+        diagnostics = await native
+          .getLastConnectDiagnosticsForDevice(selectedDeviceId, preparationToken)
+          .catch(() => null);
+      } else if (typeof native.getLastConnectDiagnostics === 'function') {
+        diagnostics = await native.getLastConnectDiagnostics().catch(() => null);
+      }
       this.lastConnectDiagnostics = diagnostics;
       if (diagnostics?.controllerEvidence) {
         this.controllerEvidence = {

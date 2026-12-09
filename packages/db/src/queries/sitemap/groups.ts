@@ -132,9 +132,17 @@ export function resolveClimbSitemapGroups(configs: readonly SitemapClimbConfigIn
       boardSlug: config.boardType === 'spray' ? config.sprayWallSlug : undefined,
     }))
     .filter((group) => isResolvableGroup(group))
-    .sort((left, right) =>
-      left.boardType === right.boardType ? left.layoutId - right.layoutId : left.boardType < right.boardType ? -1 : 1,
-    );
+    .sort((left, right) => {
+      if (left.boardType === right.boardType) {
+        return left.layoutId - right.layoutId;
+      } else {
+        if (left.boardType < right.boardType) {
+          return -1;
+        } else {
+          return 1;
+        }
+      }
+    });
 }
 
 /**

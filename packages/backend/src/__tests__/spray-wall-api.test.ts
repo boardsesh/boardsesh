@@ -7265,12 +7265,16 @@ describe('published climbs follow hold refinements (#8108)', () => {
     const { parseFramesToHoldEntries } = await import('@boardsesh/db/queries');
     for (const climb of [original, remix, draftClimb]) {
       const after = await readClimb(climb.uuid);
-      const previous =
-        climb.uuid === remix.uuid
-          ? remixFrames
-          : climb.uuid === draftClimb.uuid
-            ? framesFor(holdIds.slice(0, 2))
-            : framesFor(holdIds);
+      const resolvePrevious = () => {
+        if (climb.uuid === remix.uuid) {
+          return remixFrames;
+        }
+        if (climb.uuid === draftClimb.uuid) {
+          return framesFor(holdIds.slice(0, 2));
+        }
+        return framesFor(holdIds);
+      };
+      const previous = resolvePrevious();
       expect(after.frames).toBe(previous.replace(`p${holdIds[0]}r`, `p${successor}r`));
       expect(after.missingHoldCount).toBe(0);
       expect(after.holdFingerprint).toBe(fingerprintFromHolds(parseFramesToHoldEntries('spray', after.frames)));

@@ -74,11 +74,16 @@ export default function GymDirectoryCard({ gym, origin, locale, claim }: GymDire
   const chips = boardChips(gym.boardSummaries);
   const listingState = cardListingState(gym);
   const isRunByGym = listingState === 'RUN_BY_GYM';
-  const listingLabel = isRunByGym
-    ? t('card.claimed')
-    : listingState === 'CLIMBER_LISTED'
-      ? t('card.climberListed')
-      : t('card.unclaimed');
+  const resolveListingLabel = () => {
+    if (isRunByGym) {
+      return t('card.claimed');
+    }
+    if (listingState === 'CLIMBER_LISTED') {
+      return t('card.climberListed');
+    }
+    return t('card.unclaimed');
+  };
+  const listingLabel = resolveListingLabel();
   // A gym its staff run is never offered: a dispute is a report from its page.
   const claimHref = claim && !isRunByGym && gym.slug ? cardClaimHref(gym.slug, claim.viewerState, locale) : null;
 

@@ -656,6 +656,24 @@ export function reportingActivitySql(scope: GymReportingScope, bounds: Reporting
     ? sql`SELECT * FROM (VALUES ${scopedBoards}) selected WHERE ${bounds.includeBoardsWhen}`
     : sql`VALUES ${scopedBoards}`;
 
+  const resolveTail = () => {
+    if (bounds.sendsOnly || bounds.predecessorDaysOnly) {
+      return sql`AND false`;
+    }
+    if (bounds.firstObservedOnly) {
+      return sql`ORDER BY display.confirmed_at LIMIT 1`;
+    }
+    return sql``;
+  };
+  const resolveTail2 = () => {
+    if (bounds.firstObservedOnly) {
+      return sql`AND ${certifiedTickTime} AND tick.reporting_time_precision = 'instant' ORDER BY tick.climbed_at LIMIT 1`;
+    }
+    if (bounds.predecessorDaysOnly) {
+      return sql`AND ${certifiedTickAuthorDay}`;
+    }
+    return sql``;
+  };
   return sql`
     WITH scoped_boards(board_id, physical_board_uuid) AS (${enabledBoards}),
     precise_displays AS (
@@ -666,12 +684,7 @@ export function reportingActivitySql(scope: GymReportingScope, bounds: Reporting
         end: endUtc,
         actorFilter: boundActor(sql`display.user_id`),
         identifiedOnly: bounds.identifiedOnly,
-        tail:
-          bounds.sendsOnly || bounds.predecessorDaysOnly
-            ? sql`AND false`
-            : bounds.firstObservedOnly
-              ? sql`ORDER BY display.confirmed_at LIMIT 1`
-              : sql``,
+        tail: resolveTail(),
       })}
       ) eligible
     ),
@@ -685,13 +698,7 @@ export function reportingActivitySql(scope: GymReportingScope, bounds: Reporting
         identifiedOnly: bounds.identifiedOnly,
         tail: sql`
           ${bounds.sendsOnly ? sql`AND tick.status IN ('flash', 'send')` : sql``}
-          ${
-            bounds.firstObservedOnly
-              ? sql`AND ${certifiedTickTime} AND tick.reporting_time_precision = 'instant' ORDER BY tick.climbed_at LIMIT 1`
-              : bounds.predecessorDaysOnly
-                ? sql`AND ${certifiedTickAuthorDay}`
-                : sql``
-          }
+          ${resolveTail2()}
         `,
       })}
       ) eligible

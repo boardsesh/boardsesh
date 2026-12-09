@@ -163,11 +163,16 @@ function resolveIdentity(
         }
         const previous = explicitTicks[nextExplicitIndex - 1];
         const next = explicitTicks[nextExplicitIndex];
-        const nearest = !previous
-          ? next
-          : !next || tick.climbedAt - previous.climbedAt <= next.climbedAt - tick.climbedAt
-            ? previous
-            : next;
+        const resolveNearest = () => {
+          if (!previous) {
+            return next;
+          }
+          if (!next || tick.climbedAt - previous.climbedAt <= next.climbedAt - tick.climbedAt) {
+            return previous;
+          }
+          return next;
+        };
+        const nearest = resolveNearest();
         const sessionId =
           tick.sessionId !== null && explicitIds.has(tick.sessionId) ? tick.sessionId : nearest.sessionId!;
         const assignedTicks = ticksBySession.get(sessionId) ?? [];

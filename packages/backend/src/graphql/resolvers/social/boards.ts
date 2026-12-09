@@ -2609,12 +2609,16 @@ export async function updateBoardRecord(
         const [policy] = await tx.select().from(dbSchema.resourcePrivacy).where(policyCondition).limit(1);
         const privacyUpdates: Partial<typeof dbSchema.resourcePrivacy.$inferInsert> = {};
         if (hasVisibility) {
-          const requested =
-            (validatedInput.isUnlisted ?? lockedBoard.isUnlisted)
-              ? 'unlisted'
-              : (validatedInput.isPublic ?? lockedBoard.isPublic)
-                ? 'public'
-                : 'invite_only';
+          const resolveRequested = () => {
+            if (validatedInput.isUnlisted ?? lockedBoard.isUnlisted) {
+              return 'unlisted' as const;
+            }
+            if (validatedInput.isPublic ?? lockedBoard.isPublic) {
+              return 'public' as const;
+            }
+            return 'invite_only' as const;
+          };
+          const requested = resolveRequested();
           const changed =
             (validatedInput.isPublic !== undefined && validatedInput.isPublic !== lockedBoard.isPublic) ||
             (validatedInput.isUnlisted !== undefined && validatedInput.isUnlisted !== lockedBoard.isUnlisted);
@@ -3152,9 +3156,16 @@ export const socialBoardMutations = {
     // isPublic: false wins over isUnlisted, as it did on the old two-switch form.
     // A gym never changes the board's own location choice: a viewer the owner
     // hid it from sees a public gym's listed place instead (projectBoardLocation).
-    const audience =
-      validatedInput.audience ??
-      (validatedInput.isPublic === false ? 'only_me' : validatedInput.isUnlisted ? 'unlisted' : 'public');
+    const resolveCreateBoard = () => {
+      if (validatedInput.isPublic === false) {
+        return 'only_me' as const;
+      }
+      if (validatedInput.isUnlisted) {
+        return 'unlisted' as const;
+      }
+      return 'public' as const;
+    };
+    const audience = validatedInput.audience ?? resolveCreateBoard();
     const locationAudience =
       validatedInput.locationAudience ?? (validatedInput.hideLocation === false ? 'public' : 'only_me');
     const privacyValues = { kind: 'board' as const, resourceId: uuid, ownerId: userId, audience, locationAudience };

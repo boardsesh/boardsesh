@@ -153,10 +153,19 @@ export function derivePartnerRoundProgress(
       completedRounds += 1;
     }
   }
+  const resolveStatus = () => {
+    if (completedRounds === block.rounds) {
+      return 'completed' as const;
+    }
+    if (ticks.length > 0) {
+      return 'partial' as const;
+    }
+    return 'not_started' as const;
+  };
   return {
     positionByTick,
     progress: {
-      status: completedRounds === block.rounds ? 'completed' : ticks.length > 0 ? 'partial' : 'not_started',
+      status: resolveStatus(),
       completedRounds,
       plannedRounds: block.rounds,
       sends,
@@ -405,10 +414,13 @@ export async function buildWorkoutResults(
   const pathLayoutId = tuplePath?.layoutId ?? null;
   const pathSizeId = tuplePath?.sizeId ?? null;
   const requestedAngle = namedPath?.angle ?? tuplePath?.angle;
-  const pathAngle =
-    requestedAngle != null && Number.isInteger(requestedAngle) && requestedAngle >= -90 && requestedAngle <= 90
-      ? requestedAngle
-      : null;
+  const resolvePathAngle = () => {
+    if (requestedAngle != null && Number.isInteger(requestedAngle) && requestedAngle >= -90 && requestedAngle <= 90) {
+      return requestedAngle;
+    }
+    return null;
+  };
+  const pathAngle = resolvePathAngle();
   const [board] = session.boardId
     ? await transaction
         .select({

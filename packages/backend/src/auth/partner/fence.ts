@@ -325,11 +325,16 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
             // stops below: consent's own pass through this hook has taken the locks.
             const source = !isConsent && context.method === 'POST' ? 'body' : 'query';
             const parameters: Record<string, unknown> = context[source] ?? {};
-            const clientId = isConsent
-              ? typeof context.body?.oauth_query === 'string'
-                ? new URLSearchParams(context.body.oauth_query).get('client_id')
-                : null
-              : stringParameter(parameters.client_id);
+            const resolveHandler = () => {
+              if (isConsent) {
+                if (typeof context.body?.oauth_query === 'string') {
+                  return new URLSearchParams(context.body.oauth_query).get('client_id');
+                }
+                return null;
+              }
+              return stringParameter(parameters.client_id);
+            };
+            const clientId = resolveHandler();
             if (!clientId) {
               return;
             }

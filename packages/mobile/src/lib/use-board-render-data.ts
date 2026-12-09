@@ -11,7 +11,16 @@ function useBoardGeometryConfig(request: BoardRenderInput | null): ResolvedBoard
   const boardName = request?.boardName;
   const layoutId = request?.layoutId ?? 0;
   const sizeId = request?.sizeId ?? 0;
-  const setIdsWire = request ? (typeof request.setIds === 'string' ? request.setIds : request.setIds.join(',')) : '';
+  const resolveSetIdsWire = () => {
+    if (request) {
+      if (typeof request.setIds === 'string') {
+        return request.setIds;
+      }
+      return request.setIds.join(',');
+    }
+    return '' as const;
+  };
+  const setIdsWire = resolveSetIdsWire();
   const subscribe = useCallback((listener: () => void) => subscribeBoardGeometry(boardName, listener), [boardName]);
   const snapshot = useCallback(
     () => (boardName ? getBoardGeometryVersion({ boardName, layoutId, sizeId }) : 'disabled'),

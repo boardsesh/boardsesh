@@ -201,6 +201,28 @@ function SimilarClimbRow({
   const fontGrade = formatFontGrade(difficulty);
   const hasVGrade = Boolean(formatVGrade(difficulty, boardType));
 
+  const resolveRowInner = () => {
+    if (hasVGrade) {
+      return (
+        <>
+          <GradeTile difficulty={difficulty} boardName={boardType} size="compact" />
+          {fontGrade ? (
+            <Box component="span" aria-hidden="true" className={styles.fontGrade}>
+              {fontGrade}
+            </Box>
+          ) : null}
+        </>
+      );
+    }
+    if (difficulty) {
+      return (
+        <Box component="span" aria-hidden="true" className={styles.fontGrade}>
+          {climbGradeForSearch(difficulty)}
+        </Box>
+      );
+    }
+    return null;
+  };
   const rowInner = (
     <>
       <Box className={`${styles.thumb}${dimClass}`}>
@@ -218,22 +240,7 @@ function SimilarClimbRow({
         </Box>
         <Box className={styles.byline}>{formatByline(climb, t)}</Box>
       </Box>
-      <Box className={styles.grade}>
-        {hasVGrade ? (
-          <>
-            <GradeTile difficulty={difficulty} boardName={boardType} size="compact" />
-            {fontGrade ? (
-              <Box component="span" aria-hidden="true" className={styles.fontGrade}>
-                {fontGrade}
-              </Box>
-            ) : null}
-          </>
-        ) : difficulty ? (
-          <Box component="span" aria-hidden="true" className={styles.fontGrade}>
-            {climbGradeForSearch(difficulty)}
-          </Box>
-        ) : null}
-      </Box>
+      <Box className={styles.grade}>{resolveRowInner()}</Box>
     </>
   );
 

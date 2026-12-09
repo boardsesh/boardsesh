@@ -235,6 +235,15 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
           const label = labels[look];
           const lookLocked = locked && look !== 'photo';
           const selected = value === look;
+          const resolveStoredUri = () => {
+            if (look === 'wall-crop') {
+              return storedCrop;
+            }
+            if (look === 'hold-cutouts') {
+              return storedCutout;
+            }
+            return null;
+          };
           return (
             <PressableSurface
               key={look}
@@ -257,7 +266,7 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
                   tile={tile}
                   source={previewSource}
                   photoUri={photoUri}
-                  storedUri={look === 'wall-crop' ? storedCrop : look === 'hold-cutouts' ? storedCutout : null}
+                  storedUri={resolveStoredUri()}
                   mask={mask}
                   fieldColor={fieldColor}
                   placeholderColor={systemColors.secondaryBackground}

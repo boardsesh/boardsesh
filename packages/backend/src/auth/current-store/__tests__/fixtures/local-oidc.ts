@@ -57,7 +57,16 @@ async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
   const timer = setTimeout(() => request.destroy(new Error('Fixture body deadline exceeded')), 2000);
   try {
     for await (const chunk of request as AsyncIterable<unknown>) {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : typeof chunk === 'string' ? Buffer.from(chunk) : undefined;
+      const resolveBuffer = () => {
+        if (Buffer.isBuffer(chunk)) {
+          return chunk;
+        }
+        if (typeof chunk === 'string') {
+          return Buffer.from(chunk);
+        }
+        return undefined;
+      };
+      const buffer = resolveBuffer();
       if (!buffer) {
         throw new Error('Unsupported fixture body chunk');
       }

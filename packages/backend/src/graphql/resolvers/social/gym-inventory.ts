@@ -152,18 +152,21 @@ export async function readInventoryBoards(
     if (!board) {
       return [];
     }
-    const readySprayBinding =
-      board.boardType === 'spray' && board.wallId !== null && board.versionId !== null && !board.onlyMe
-        ? {
-            boardId: board.id,
-            boardUuid: board.uuid,
-            gymId: scope.gym.id,
-            wallId: board.wallId,
-            versionId: board.versionId,
-            layoutId: board.layoutId,
-            angle: board.angle,
-          }
-        : null;
+    const resolveReadySprayBinding = () => {
+      if (board.boardType === 'spray' && board.wallId !== null && board.versionId !== null && !board.onlyMe) {
+        return {
+          boardId: board.id,
+          boardUuid: board.uuid,
+          gymId: scope.gym.id,
+          wallId: board.wallId,
+          versionId: board.versionId,
+          layoutId: board.layoutId,
+          angle: board.angle,
+        };
+      }
+      return null;
+    };
+    const readySprayBinding = resolveReadySprayBinding();
     return [
       {
         ...board,
@@ -324,19 +327,28 @@ export function currentInventoryVariantsSql(boards: InventoryBoard[]): SQL {
 
 export function inventoryBoardSummary(board: InventoryBoard, count: number): GymGradeInventoryBoard {
   const spray = board.boardType === 'spray';
-  const status = spray
-    ? board.onlyMe
-      ? 'OWNER_ONLY'
-      : board.readySprayBinding
-        ? 'READY'
-        : 'WALL_UNAVAILABLE'
-    : !board.selected
-      ? 'CHOOSE_COLLECTION'
-      : !board.compatibleCollection
-        ? 'COLLECTION_UNAVAILABLE'
-        : count === 0
-          ? 'COLLECTION_EMPTY'
-          : 'READY';
+  const resolveStatus = () => {
+    if (spray) {
+      if (board.onlyMe) {
+        return 'OWNER_ONLY' as const;
+      }
+      if (board.readySprayBinding) {
+        return 'READY' as const;
+      }
+      return 'WALL_UNAVAILABLE' as const;
+    }
+    if (!board.selected) {
+      return 'CHOOSE_COLLECTION' as const;
+    }
+    if (!board.compatibleCollection) {
+      return 'COLLECTION_UNAVAILABLE' as const;
+    }
+    if (count === 0) {
+      return 'COLLECTION_EMPTY' as const;
+    }
+    return 'READY' as const;
+  };
+  const status = resolveStatus();
   return {
     boardUuid: board.uuid,
     physicalBoardUuid: board.physicalBoardUuid,

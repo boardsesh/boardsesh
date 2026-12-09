@@ -379,13 +379,16 @@ export function useCreateClimbScreen({
 
   const [selectedBrush, setSelectedBrush] = useState<BrushRole>('HAND');
   const [name, setName] = useState(isForking && forkName ? `${forkName} remix` : '');
-  const [description, setDescription] = useState(
-    isForking && forkDescription
-      ? usesNoMatchDescription
-        ? withNoMatch(forkDescription, false)
-        : forkDescription
-      : '',
-  );
+  const resolveInitialDescription = () => {
+    if (isForking && forkDescription) {
+      if (usesNoMatchDescription) {
+        return withNoMatch(forkDescription, false);
+      }
+      return forkDescription;
+    }
+    return '' as const;
+  };
+  const [description, setDescription] = useState(resolveInitialDescription());
   // The "no match" climb rule is a separate boolean in the editor. It rides the
   // save payload as an explicit field AND (for older servers, and for Aurora
   // round-tripping) as a leading "No match" line in the description, encoded only
@@ -1071,8 +1074,17 @@ export function useCreateClimbScreen({
   const pendingClimbUuid =
     board.boardName === 'spray' ? previewUuidRef.current?.replace(/-/g, '').toUpperCase() : undefined;
 
-  const autosaveDraft = useMemo<CreateClimbDraft>(
-    () => ({
+  const autosaveDraft = useMemo<CreateClimbDraft>(() => {
+    const resolveOrigin = () => {
+      if (isEditing) {
+        return 'edit' as const;
+      }
+      if (isForking) {
+        return 'fork' as const;
+      }
+      return 'new' as const;
+    };
+    return {
       pendingClimbUuid,
       holdsJson,
       framesJson,
@@ -1091,28 +1103,27 @@ export function useCreateClimbScreen({
       framesPaceMs,
       savedClimbJson,
       savedPayloadSignature: savedSignature ?? undefined,
-      origin: isEditing ? 'edit' : isForking ? 'fork' : 'new',
+      origin: resolveOrigin(),
       updatedAtMs: Date.now(),
-    }),
-    [
-      pendingClimbUuid,
-      holdsJson,
-      framesJson,
-      name,
-      description,
-      noMatch,
-      noKickboard,
-      campus,
-      anyFeet,
-      routeMode,
-      framesPaceMs,
-      isDraft,
-      savedClimbJson,
-      savedSignature,
-      isEditing,
-      isForking,
-    ],
-  );
+    };
+  }, [
+    pendingClimbUuid,
+    holdsJson,
+    framesJson,
+    name,
+    description,
+    noMatch,
+    noKickboard,
+    campus,
+    anyFeet,
+    routeMode,
+    framesPaceMs,
+    isDraft,
+    savedClimbJson,
+    savedSignature,
+    isEditing,
+    isForking,
+  ]);
   const autosaveDraftRef = useRef(autosaveDraft);
   autosaveDraftRef.current = autosaveDraft;
 
@@ -1821,14 +1832,16 @@ export function useCreateClimbScreen({
       // catches up when the climb syncs down and the index rebuilds.
       void queryClient.invalidateQueries({ queryKey: ['holdHeatmap'] });
       setJustSaved(true);
-      showToast(
-        nextSavedClimb?.delivery === 'queued'
-          ? t('mobile.create.autosave.waitingToSync')
-          : isDraft
-            ? t('mobile.create.save.draftToast')
-            : t('mobile.create.save.publishedToast'),
-        'success',
-      );
+      const resolveHandleSave = () => {
+        if (nextSavedClimb?.delivery === 'queued') {
+          return t('mobile.create.autosave.waitingToSync');
+        }
+        if (isDraft) {
+          return t('mobile.create.save.draftToast');
+        }
+        return t('mobile.create.save.publishedToast');
+      };
+      showToast(resolveHandleSave(), 'success');
       // A publish is commit-and-done — dismiss the drawer so the toast shows
       // over the climbs list (drafts stay open so you can keep editing).
       if (!isDraft) {
@@ -1869,14 +1882,16 @@ export function useCreateClimbScreen({
         if (sprayWallRefusalMeansStaleWall(wallRefusal)) {
           refreshSprayWall(board.layoutId);
         }
-        showToast(
-          refusal
-            ? climbEditRefusalMessage(refusal, t)
-            : wallRefusal
-              ? sprayWallLifecycleMessage(wallRefusal, tBoards)
-              : t('createClimbForm.alerts.saveFailedFallback'),
-          'error',
-        );
+        const resolveHandleSave2 = () => {
+          if (refusal) {
+            return climbEditRefusalMessage(refusal, t);
+          }
+          if (wallRefusal) {
+            return sprayWallLifecycleMessage(wallRefusal, tBoards);
+          }
+          return t('createClimbForm.alerts.saveFailedFallback');
+        };
+        showToast(resolveHandleSave2(), 'error');
       }
     } finally {
       saveInFlightRef.current = false;

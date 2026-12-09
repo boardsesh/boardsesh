@@ -24,25 +24,42 @@ export async function generateMetadata() {
 export default async function AdminPartnerAppsPage() {
   const access = await checkAdmin();
   const { t, locale } = await getServerTranslation('admin');
+  const renderPartnerAppAccess = () => {
+    if (!access.authenticated) {
+      return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+    }
+    if (!access.hasGlobalAdmin) {
+      return <Alert severity="error">{t(access.boardScopedOnly ? 'auth.boardScopedNoAccess' : 'auth.noAccess')}</Alert>;
+    }
+    return (
+      <>
+        <Typography
+          component="h1"
+          variant="h5"
+          sx={{
+            fontWeight: themeTokens.typography.fontWeight.bold,
+          }}
+        >
+          {t('partnerApps.title')}
+        </Typography>
+        <Typography
+          color="text.secondary"
+          sx={{
+            mt: 1,
+            mb: 2,
+          }}
+        >
+          {t('partnerApps.description')}
+        </Typography>
+        <PartnerAppsPanel />
+      </>
+    );
+  };
   return (
     // `developers` for the console's sign-in-again dialog, which suspend and ban reuse.
     <I18nProvider locale={locale} namespaces={['common', 'admin', 'developers']}>
       <Container maxWidth="lg" sx={{ py: 4, pt: 'calc(var(--global-header-height) + 32px)' }}>
-        {!access.authenticated ? (
-          <Alert severity="warning">{t('auth.signInRequired')}</Alert>
-        ) : !access.hasGlobalAdmin ? (
-          <Alert severity="error">{t(access.boardScopedOnly ? 'auth.boardScopedNoAccess' : 'auth.noAccess')}</Alert>
-        ) : (
-          <>
-            <Typography component="h1" variant="h5" sx={{ fontWeight: themeTokens.typography.fontWeight.bold }}>
-              {t('partnerApps.title')}
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1, mb: 2 }}>
-              {t('partnerApps.description')}
-            </Typography>
-            <PartnerAppsPanel />
-          </>
-        )}
+        {renderPartnerAppAccess()}
       </Container>
     </I18nProvider>
   );

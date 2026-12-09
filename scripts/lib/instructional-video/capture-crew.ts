@@ -21,14 +21,16 @@ export class CrewParticipant {
         this.socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } })),
       );
       this.socket.on('message', (payload) => {
-        const message = JSON.parse(
-          (Buffer.isBuffer(payload)
-            ? payload
-            : Array.isArray(payload)
-              ? Buffer.concat(payload)
-              : Buffer.from(payload)
-          ).toString('utf8'),
-        ) as {
+        const resolveMessage = () => {
+          if (Buffer.isBuffer(payload)) {
+            return payload;
+          }
+          if (Array.isArray(payload)) {
+            return Buffer.concat(payload);
+          }
+          return Buffer.from(payload);
+        };
+        const message = JSON.parse(resolveMessage().toString('utf8')) as {
           type: string;
           id?: string;
           payload?: { data?: unknown; errors?: { message: string }[] };

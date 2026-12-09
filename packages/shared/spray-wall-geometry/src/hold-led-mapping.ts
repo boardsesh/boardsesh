@@ -232,15 +232,22 @@ function verticalGrid(layout: TnutLayout) {
     spacing ??
     (layout.pattern === 'offset' && layout.columnConvention === 'all' ? 2 : 1) / Math.max(1, layout.columns - 1);
   const rowStep = spacing ?? 1 / Math.max(1, layout.rows - 1);
+  const resolveUpperGap = () => {
+    if (layout.ledPlacement === 'alternating') {
+      return 1 as const;
+    }
+    if (layout.pattern === 'offset' && layout.columns > 1) {
+      return 1.5 as const;
+    }
+    return 0.5 as const;
+  };
   return {
     toGrid,
     columnStep,
     lowerGap: rowStep * (layout.ledPlacement === 'alternating' ? 1 : 0.5),
     // Staggered rows have no same-column nut in the previous row. Its below-LED
     // belongs to the preceding matching phase, one and a half rows above us.
-    upperGap:
-      rowStep *
-      (layout.ledPlacement === 'alternating' ? 1 : layout.pattern === 'offset' && layout.columns > 1 ? 1.5 : 0.5),
+    upperGap: rowStep * resolveUpperGap(),
   };
 }
 
@@ -258,8 +265,17 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
     for (const [index, hole] of nominal.entries()) {
       const previous = nominal[index - 1];
       const next = nominal[index + 1];
+      const resolveLower = () => {
+        if (layout.ledPlacement === 'alternating') {
+          if (next) {
+            return next.point.y - hole.point.y;
+          }
+          return null;
+        }
+        return lowerGap;
+      };
       singleColumnGaps.set(hole.key, {
-        lower: layout.ledPlacement === 'alternating' ? (next ? next.point.y - hole.point.y : null) : lowerGap,
+        lower: resolveLower(),
         upper: previous
           ? hole.point.y - previous.point.y - (layout.ledPlacement === 'alternating' ? 0 : lowerGap)
           : null,
@@ -295,7 +311,16 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
       // index. Unbound markers only search the immediate expected neighborhood.
       const explicit = byHole.get(key);
       const singleColumn = singleColumnGaps.get(key);
-      const expectedGap = singleColumn ? (direction === 1 ? singleColumn.lower : singleColumn.upper) : gap;
+      const resolveExpectedGap = () => {
+        if (singleColumn) {
+          if (direction === 1) {
+            return singleColumn.lower;
+          }
+          return singleColumn.upper;
+        }
+        return gap;
+      };
+      const expectedGap = resolveExpectedGap();
       if ((expectedGap === null || expectedGap <= 1e-8) && !explicit?.length) {
         continue;
       }
@@ -400,12 +425,16 @@ function stripeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, n
     const deltaX = (stripe.end.x - stripe.start.x) * frame.width;
     const deltaY = (stripe.end.y - stripe.start.y) * frame.height;
     const length = Math.hypot(deltaX, deltaY);
-    const count =
-      layout.ledStripes?.orientation === 'horizontal'
-        ? layout.rows
-        : layout.pattern === 'offset' && layout.columnConvention !== 'all'
-          ? 2 * layout.columns - 1
-          : layout.columns;
+    const resolveCount = () => {
+      if (layout.ledStripes?.orientation === 'horizontal') {
+        return layout.rows;
+      }
+      if (layout.pattern === 'offset' && layout.columnConvention !== 'all') {
+        return 2 * layout.columns - 1;
+      }
+      return layout.columns;
+    };
+    const count = resolveCount();
     const { topLeft, topRight, bottomLeft, bottomRight } = layout.corners;
     const spans =
       layout.ledStripes?.orientation === 'horizontal'

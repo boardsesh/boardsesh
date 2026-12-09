@@ -195,8 +195,13 @@ export function useMobilePlayback({
   const wallCanPreview = Boolean(
     bluetooth?.isConnected || (bluetooth?.boardName === 'spray' && bluetooth.canDriveWall),
   );
-  const wallFrame =
-    viewOnly || !isOpen || suppressWallWrites || !isAnimatable || !wallCanPreview ? null : currentFrameString;
+  const resolveWallFrame = () => {
+    if (viewOnly || !isOpen || suppressWallWrites || !isAnimatable || !wallCanPreview) {
+      return null;
+    }
+    return currentFrameString;
+  };
+  const wallFrame = resolveWallFrame();
   useBleFrameWriter({
     frame: wallFrame,
     send: bluetooth?.sendFramesToBoard,

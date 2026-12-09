@@ -635,11 +635,19 @@ async function loadSearchFootage(source: FootageSource, target: ShowcaseTarget):
     ) {
       throw new Error(`${takeId}: editorial selection is outside the native capture`);
     }
-    const nativeFixture =
-      ['native-lock-screen', 'native-notification-center'].includes(marks.presentation ?? '') &&
-      (marks.boardKind === 'kilter' || marks.boardKind === 'tension' || marks.boardKind === 'moonboard')
-        ? loadFullScreenLiveActivityFixture(marks.boardKind, marks.sharedNativeSource?.sourceLocale ?? search.locale)
-        : undefined;
+    const resolveNativeFixture = () => {
+      if (
+        ['native-lock-screen', 'native-notification-center'].includes(marks.presentation ?? '') &&
+        (marks.boardKind === 'kilter' || marks.boardKind === 'tension' || marks.boardKind === 'moonboard')
+      ) {
+        return loadFullScreenLiveActivityFixture(
+          marks.boardKind,
+          marks.sharedNativeSource?.sourceLocale ?? search.locale,
+        );
+      }
+      return undefined;
+    };
+    const nativeFixture = resolveNativeFixture();
     if (nativeFixture) {
       const fixtureProblems = storeSearchNativeLockScreenProblems(marks, { width, height }, nativeFixture.provenance);
       if (fixtureProblems.length) {
@@ -1458,7 +1466,16 @@ async function encodeAppPreview(
 async function renderCut(cut: Cut, args: RenderArgs): Promise<void> {
   const intermediates = cutIntermediates(cut.key);
   const preview = args.fromFrame > 0 || args.measure;
-  const tag = args.measure ? '-measure' : args.fromFrame > 0 ? `-from-${args.fromFrame}` : '';
+  const resolveTag = () => {
+    if (args.measure) {
+      return '-measure' as const;
+    }
+    if (args.fromFrame > 0) {
+      return `-from-${args.fromFrame}`;
+    }
+    return '' as const;
+  };
+  const tag = resolveTag();
   const mezzanine = intermediates.mezzanine.replace(/\.mkv$/, `${tag}.mkv`);
   try {
     await renderMezzanine(cut, args.fromFrame, mezzanine);

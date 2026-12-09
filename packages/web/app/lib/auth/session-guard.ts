@@ -140,7 +140,15 @@ function bearerToken(input: RequestInfo | URL, init?: RequestInit): string | und
 }
 
 function requestTarget(input: RequestInfo | URL): string {
-  return typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (typeof input === 'string') {
+    return input;
+  } else {
+    if (input instanceof URL) {
+      return input.href;
+    } else {
+      return input.url;
+    }
+  }
 }
 
 function requestMethod(input: RequestInfo | URL, init?: RequestInit): string {

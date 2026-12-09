@@ -287,12 +287,16 @@ function SprayWallLedEditor({
       if (request.current !== controller || controller.signal.aborted) {
         return;
       }
-      const kind =
-        failure instanceof LedControllerError && failure.code === 'timeout'
-          ? 'timeout'
-          : failure instanceof LedControllerError && failure.code === 'not-wled'
-            ? 'notWled'
-            : 'unavailable';
+      const resolveKind = () => {
+        if (failure instanceof LedControllerError && failure.code === 'timeout') {
+          return 'timeout' as const;
+        }
+        if (failure instanceof LedControllerError && failure.code === 'not-wled') {
+          return 'notWled' as const;
+        }
+        return 'unavailable' as const;
+      };
+      const kind = resolveKind();
       setResult({ kind, url: normalized });
     } finally {
       if (request.current === controller) {
@@ -316,7 +320,16 @@ function SprayWallLedEditor({
     try {
       const completed = await (on ? lightAll() : clear());
       if (request.current === controller && !controller.signal.aborted) {
-        setLighting(completed ? (on ? 'lit' : 'off') : 'failed');
+        const resolveLightingResultStatus = () => {
+          if (completed) {
+            if (on) {
+              return 'lit' as const;
+            }
+            return 'off' as const;
+          }
+          return 'failed' as const;
+        };
+        setLighting(resolveLightingResultStatus());
       }
     } catch {
       if (request.current === controller && !controller.signal.aborted) {
@@ -347,25 +360,49 @@ function SprayWallLedEditor({
     [foundDisabled, chooseFound],
   );
 
-  const message =
-    pending === 'probe'
-      ? t('sprayLed.checking')
-      : result?.kind === 'connected'
-        ? t('sprayLed.connected', { name: result.name, count: result.ledCount })
-        : result?.kind === 'invalidUrl'
-          ? t('sprayLed.invalidUrl')
-          : result?.kind === 'notLocal'
-            ? t('sprayLed.notLocal')
-            : result?.kind === 'notWled'
-              ? t('sprayLed.notWled')
-              : result?.kind === 'timeout'
-                ? t('sprayLed.timeout')
-                : result?.kind === 'unavailable'
-                  ? t('sprayLed.unavailable')
-                  : null;
+  const resolveMessage = () => {
+    if (pending === 'probe') {
+      return t('sprayLed.checking');
+    }
+    if (result?.kind === 'connected') {
+      return t('sprayLed.connected', {
+        name: result.name,
+        count: result.ledCount,
+      });
+    }
+    if (result?.kind === 'invalidUrl') {
+      return t('sprayLed.invalidUrl');
+    }
+    if (result?.kind === 'notLocal') {
+      return t('sprayLed.notLocal');
+    }
+    if (result?.kind === 'notWled') {
+      return t('sprayLed.notWled');
+    }
+    if (result?.kind === 'timeout') {
+      return t('sprayLed.timeout');
+    }
+    if (result?.kind === 'unavailable') {
+      return t('sprayLed.unavailable');
+    }
+    return null;
+  };
+  const message = resolveMessage();
   const canLight = result?.kind === 'connected' && settings?.controller.url === result.url && url === result.url;
   const canKeep = result?.url && result.kind !== 'connected' && settings?.controller.url !== result.url;
 
+  const resolveLightingStatusLabel = () => {
+    if (pending === 'lights') {
+      return t('sprayLed.sending');
+    }
+    if (lighting === 'lit') {
+      return t('sprayLed.lit');
+    }
+    if (lighting === 'off') {
+      return t('sprayLed.off');
+    }
+    return t('sprayLed.lightFailed');
+  };
   return (
     <View>
       <PressableSurface
@@ -545,13 +582,7 @@ function SprayWallLedEditor({
                   ) : null}
                   {pending === 'lights' || lighting ? (
                     <Text variant="footnote" accessibilityLiveRegion="polite">
-                      {pending === 'lights'
-                        ? t('sprayLed.sending')
-                        : lighting === 'lit'
-                          ? t('sprayLed.lit')
-                          : lighting === 'off'
-                            ? t('sprayLed.off')
-                            : t('sprayLed.lightFailed')}
+                      {resolveLightingStatusLabel()}
                     </Text>
                   ) : null}
                   {/* No saved address: the owner can still install over the controller's hotspot. */}

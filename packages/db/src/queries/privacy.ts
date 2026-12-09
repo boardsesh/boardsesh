@@ -208,13 +208,17 @@ export function resourceAccessCondition(
       FROM user_boards privacy_board WHERE privacy_board.deleted_at IS NULL`
       : sql`SELECT privacy_session.id AS id, privacy_session.created_by_user_id AS owner_id,
       CASE WHEN privacy_session.is_public THEN 'public' ELSE 'unlisted' END AS audience FROM board_sessions privacy_session`;
-  const audienceIsPublic =
-    options.allowUnlistedLink === false
-      ? options.unlistedWhen
-        ? sql`(COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'
-          OR (COALESCE(privacy_override.audience, privacy_resource.audience) = 'unlisted' AND ${options.unlistedWhen}))`
-        : sql`COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'`
-      : sql`COALESCE(privacy_override.audience, privacy_resource.audience) IN ('public', 'unlisted')`;
+  const resolveAudienceIsPublic = () => {
+    if (options.allowUnlistedLink === false) {
+      if (options.unlistedWhen) {
+        return sql`(COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'
+          OR (COALESCE(privacy_override.audience, privacy_resource.audience) = 'unlisted' AND ${options.unlistedWhen}))`;
+      }
+      return sql`COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'`;
+    }
+    return sql`COALESCE(privacy_override.audience, privacy_resource.audience) IN ('public', 'unlisted')`;
+  };
+  const audienceIsPublic = resolveAudienceIsPublic();
   const resourceCondition = sql`EXISTS (SELECT 1 FROM (${source}) privacy_resource
     LEFT JOIN resource_privacy privacy_override ON privacy_override.kind = ${kind} AND privacy_override.resource_id = privacy_resource.id
     LEFT JOIN resource_grants privacy_grant ON privacy_grant.kind = ${kind} AND privacy_grant.resource_id = privacy_resource.id AND privacy_grant.user_id = ${viewerId ?? null}

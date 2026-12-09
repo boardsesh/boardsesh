@@ -50,41 +50,58 @@ export function HorizontalScrollSection({
 }: HorizontalScrollSectionProps) {
   const collapsed = disclosure?.expanded === false;
 
+  const renderShelfItems = () => {
+    if (collapsed) {
+      return null;
+    }
+    if (loading) {
+      return (
+        // testID lets the store-screenshot flows wait until every shelf on a screen
+        // has settled (visible while the first page loads, gone once it lands).
+        <View
+          testID="horizontal-scroll-section-loading"
+          style={[
+            styles.loadingRow,
+            {
+              height: minHeight,
+            },
+          ]}
+        >
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        scrollEventThrottle={16}
+        onScroll={
+          onEndReached
+            ? ({ nativeEvent }) => {
+                const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+                const distanceFromEnd = contentSize.width - (contentOffset.x + layoutMeasurement.width);
+                if (distanceFromEnd < END_REACHED_THRESHOLD) {
+                  onEndReached();
+                }
+              }
+            : undefined
+        }
+      >
+        {children}
+        {isLoadingMore ? (
+          <View style={styles.footerLoading}>
+            <ActivityIndicator size="small" />
+          </View>
+        ) : null}
+      </ScrollView>
+    );
+  };
   return (
     <View style={styles.section}>
       <SectionHeader title={title} actionLabel={actionLabel} onActionPress={onActionPress} disclosure={disclosure} />
-      {collapsed ? null : loading ? (
-        // testID lets the store-screenshot flows wait until every shelf on a screen
-        // has settled (visible while the first page loads, gone once it lands).
-        <View testID="horizontal-scroll-section-loading" style={[styles.loadingRow, { height: minHeight }]}>
-          <ActivityIndicator size="small" />
-        </View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          scrollEventThrottle={16}
-          onScroll={
-            onEndReached
-              ? ({ nativeEvent }) => {
-                  const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
-                  const distanceFromEnd = contentSize.width - (contentOffset.x + layoutMeasurement.width);
-                  if (distanceFromEnd < END_REACHED_THRESHOLD) {
-                    onEndReached();
-                  }
-                }
-              : undefined
-          }
-        >
-          {children}
-          {isLoadingMore ? (
-            <View style={styles.footerLoading}>
-              <ActivityIndicator size="small" />
-            </View>
-          ) : null}
-        </ScrollView>
-      )}
+      {renderShelfItems()}
     </View>
   );
 }

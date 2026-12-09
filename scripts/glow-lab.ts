@@ -155,15 +155,23 @@ function mergeOverrides(base: Record<string, unknown>, overrides: Record<string,
   const merged: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(overrides)) {
     const current = merged[key];
-    merged[key] =
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      current !== null &&
-      typeof current === 'object' &&
-      !Array.isArray(current)
-        ? { ...(current as Record<string, unknown>), ...(value as Record<string, unknown>) }
-        : value;
+    const resolveMergedSetting = () => {
+      if (
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        current !== null &&
+        typeof current === 'object' &&
+        !Array.isArray(current)
+      ) {
+        return {
+          ...(current as Record<string, unknown>),
+          ...(value as Record<string, unknown>),
+        };
+      }
+      return value;
+    };
+    merged[key] = resolveMergedSetting();
   }
   return merged;
 }

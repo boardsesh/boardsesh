@@ -694,6 +694,33 @@ function ClimbListInner() {
   const offlineCatalogMissing = offlineNoCatalog && offlineCatalog === 'missing';
   const offlineCatalogQueued = offlineNoCatalog && offlineCatalog === 'queued';
 
+  const resolveStatus = () => {
+    if (showInitialSkeletons) {
+      return 'loading' as const;
+    }
+    if (climbSearchError instanceof FollowedAuthorsUnavailableError) {
+      return 'authors-sync' as const;
+    }
+    if (isClimbsError && !noUsableConnection) {
+      return 'error' as const;
+    }
+    if (offlineFilterUnavailable) {
+      return 'offline-filter' as const;
+    }
+    if (offlineCatalogMissing) {
+      return 'offline-missing' as const;
+    }
+    if (offlineCatalogQueued) {
+      return 'offline-queued' as const;
+    }
+    if (isUnsetWall) {
+      return 'unset-wall' as const;
+    }
+    if (isEmpty) {
+      return 'empty' as const;
+    }
+    return null;
+  };
   return (
     <>
       <Stack.Screen options={stackOptions} />
@@ -740,25 +767,7 @@ function ClimbListInner() {
               ListFooterComponent: listFooter,
               ListEmptyComponent: (
                 <ClimbsEmptyState
-                  status={
-                    showInitialSkeletons
-                      ? 'loading'
-                      : climbSearchError instanceof FollowedAuthorsUnavailableError
-                        ? 'authors-sync'
-                        : isClimbsError && !noUsableConnection
-                          ? 'error'
-                          : offlineFilterUnavailable
-                            ? 'offline-filter'
-                            : offlineCatalogMissing
-                              ? 'offline-missing'
-                              : offlineCatalogQueued
-                                ? 'offline-queued'
-                                : isUnsetWall
-                                  ? 'unset-wall'
-                                  : isEmpty
-                                    ? 'empty'
-                                    : null
-                  }
+                  status={resolveStatus()}
                   loadingContent={
                     <ClimbListSkeletonRows
                       count={INITIAL_SKELETON_ROW_COUNT}

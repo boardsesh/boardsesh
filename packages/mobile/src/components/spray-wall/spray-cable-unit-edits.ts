@@ -92,8 +92,26 @@ export function planCableUnitEdits(wiring: TnutWiring, first: CableUnit, second:
   const head = paths[before.section];
   const tail = paths[after.section];
   // When an entire unit is exposed, choose the existing path direction.
-  const from = before.end === head.length - 1 ? head[before.end] : before.start === 0 ? head[0] : undefined;
-  const to = after.start === 0 ? tail[0] : after.end === tail.length - 1 ? tail[after.end] : undefined;
+  const resolveFrom = () => {
+    if (before.end === head.length - 1) {
+      return head[before.end];
+    }
+    if (before.start === 0) {
+      return head[0];
+    }
+    return undefined;
+  };
+  const from = resolveFrom();
+  const resolveTo = () => {
+    if (after.start === 0) {
+      return tail[0];
+    }
+    if (after.end === tail.length - 1) {
+      return tail[after.end];
+    }
+    return undefined;
+  };
+  const to = resolveTo();
   if (from === undefined || to === undefined) {
     return unchanged;
   }

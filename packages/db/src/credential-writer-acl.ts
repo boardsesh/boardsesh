@@ -213,22 +213,35 @@ export async function qualifyCredentialWriter(
   // Current trigger closure can be qualified without granting the LOGIN direct
   // partner revocation. Historical web/browser profiles retain their snapshots.
   const currentClosure = directPartnerRevocation || registration;
-  const capabilities = browserRenewal
-    ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES
-    : nativeHandoff
-      ? PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES
-      : firstPassword
-        ? PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES
-        : directPartnerRevocation
-          ? PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES
-          : requested.contract === 'private-browser-v1'
-            ? PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES
-            : PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
-  const columnCapabilities = browserRenewal
-    ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES
-    : directPartnerRevocation
-      ? PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES
-      : PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  const resolveCapabilities = () => {
+    if (browserRenewal) {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
+    }
+    if (nativeHandoff) {
+      return PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES;
+    }
+    if (firstPassword) {
+      return PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES;
+    }
+    if (directPartnerRevocation) {
+      return PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES;
+    }
+    if (requested.contract === 'private-browser-v1') {
+      return PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
+  };
+  const capabilities = resolveCapabilities();
+  const resolveColumnCapabilities = () => {
+    if (browserRenewal) {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    if (directPartnerRevocation) {
+      return PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  };
+  const columnCapabilities = resolveColumnCapabilities();
   // Historical web/browser receipts pin the pre-0313 schema. The current
   // provider profiles also follow the two lifecycle triggers into their sinks;
   // those tables belong to the closure without granting the LOGIN access.
@@ -262,8 +275,9 @@ export async function qualifyCredentialWriter(
     'oauth_connections',
     ...(currentClosure ? ['app_workouts'] : []),
   ];
-  const reviewedRelationShapes = currentClosure
-    ? [
+  const resolveReviewedRelationShapes = () => {
+    if (currentClosure) {
+      return [
         ...reviewedPrivateWebRelationShapes.filter(
           (relation) =>
             relation.name !== 'auth_security_mutation_events' && (!registration || relation.name !== 'users'),
@@ -277,12 +291,16 @@ export async function qualifyCredentialWriter(
         ...reviewedSessionSyncRelationShapes,
         ...(firstPassword ? reviewedFirstPasswordRelationShapes : []),
         ...(browserRenewal ? reviewedBrowserRenewalRelationShapes : []),
-      ].sort((left, right) => left.name.localeCompare(right.name))
-    : requested.contract === 'private-browser-v1'
-      ? [...reviewedPrivateWebRelationShapes, ...reviewedBrowserRelationShapes].sort((left, right) =>
-          left.name.localeCompare(right.name),
-        )
-      : reviewedPrivateWebRelationShapes;
+      ].sort((left, right) => left.name.localeCompare(right.name));
+    }
+    if (requested.contract === 'private-browser-v1') {
+      return [...reviewedPrivateWebRelationShapes, ...reviewedBrowserRelationShapes].sort((left, right) =>
+        left.name.localeCompare(right.name),
+      );
+    }
+    return reviewedPrivateWebRelationShapes;
+  };
+  const reviewedRelationShapes = resolveReviewedRelationShapes();
   const [identity] = await client<
     {
       role: string;

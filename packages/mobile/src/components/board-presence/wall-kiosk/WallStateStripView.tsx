@@ -44,8 +44,16 @@ function WallStateStripViewComponent({
   const { t } = useTranslation('session');
   const { brandColors, systemColors } = useTheme();
 
-  const barColor =
-    mode === 'live' ? brandColors.live : mode === 'history' ? brandColors.historyFill : systemColors.fill;
+  const resolveBarColor = () => {
+    if (mode === 'live') {
+      return brandColors.live;
+    }
+    if (mode === 'history') {
+      return brandColors.historyFill;
+    }
+    return systemColors.fill;
+  };
+  const barColor = resolveBarColor();
   // Contrast-correct text ON the fill: readableTextColor over the known-hex live /
   // history fills (near-black on the bright amber, white on the slate). The idle
   // grey is a translucent platform fill, not a hex, so use the adaptive label
@@ -60,14 +68,18 @@ function WallStateStripViewComponent({
   // glance line says what is actually true: nobody has put a climb up yet. Bar
   // colour and label colour are unchanged.
   const idleLine = ledless ? t('mobile.boardPresence.kiosk.nothingUpYet') : t('mobile.boardPresence.kiosk.wallDark');
-  const glanceLine =
-    mode === 'live'
-      ? t('mobile.boardPresence.kiosk.liveBadge')
-      : mode === 'history'
-        ? `${t('mobile.boardPresence.kiosk.historyBadge')} · ${t('mobile.boardPresence.kiosk.historyPosition', {
-            count: stepsBack,
-          })}`
-        : idleLine;
+  const resolveGlanceLine = () => {
+    if (mode === 'live') {
+      return t('mobile.boardPresence.kiosk.liveBadge');
+    }
+    if (mode === 'history') {
+      return `${t('mobile.boardPresence.kiosk.historyBadge')} · ${t('mobile.boardPresence.kiosk.historyPosition', {
+        count: stepsBack,
+      })}`;
+    }
+    return idleLine;
+  };
+  const glanceLine = resolveGlanceLine();
 
   const stateTextStyle = { fontSize: typeScale.stateFontSize, lineHeight: typeScale.stateLineHeight };
   const detailTextStyle = {

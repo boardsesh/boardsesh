@@ -135,7 +135,16 @@ export function wallControlText(model: WallControlModel, t: TFunction, tSettings
   const board = model.gymBoardName;
   const label = model.labelKey ? labelText(t, tSettings, model.labelKey, name, board) : '';
   const spokenValue = model.a11yValueKey ? valueText(t, model.a11yValueKey, name) : null;
-  const busyHint = model.pending ? tSettings('ble.scanning') : model.writing ? tSettings('ble.writing') : null;
+  const resolveBusyHint = () => {
+    if (model.pending) {
+      return tSettings('ble.scanning');
+    }
+    if (model.writing) {
+      return tSettings('ble.writing');
+    }
+    return null;
+  };
+  const busyHint = resolveBusyHint();
   const accessibilityHint = busyHint ?? (model.a11yHintKey ? hintText(t, model.a11yHintKey, name, board) : undefined);
   return {
     label,

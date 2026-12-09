@@ -40,7 +40,16 @@ const PACE_LOG_SPAN = Math.log(MAX_PACE_SECONDS / MIN_PACE_SECONDS);
 /** Seconds-per-frame at a 0..1 position along the track. */
 export function paceSecondsAtRatio(ratio: number): number {
   'worklet';
-  const clamped = ratio < 0 ? 0 : ratio > 1 ? 1 : ratio;
+  const resolveClamped = () => {
+    if (ratio < 0) {
+      return 0 as const;
+    }
+    if (ratio > 1) {
+      return 1 as const;
+    }
+    return ratio;
+  };
+  const clamped = resolveClamped();
   return MIN_PACE_SECONDS * Math.exp(clamped * PACE_LOG_SPAN);
 }
 
@@ -51,7 +60,15 @@ export function paceRatioForSeconds(seconds: number): number {
     return 0;
   }
   const ratio = Math.log(seconds / MIN_PACE_SECONDS) / PACE_LOG_SPAN;
-  return ratio < 0 ? 0 : ratio > 1 ? 1 : ratio;
+  if (ratio < 0) {
+    return 0;
+  } else {
+    if (ratio > 1) {
+      return 1;
+    } else {
+      return ratio;
+    }
+  }
 }
 
 /**

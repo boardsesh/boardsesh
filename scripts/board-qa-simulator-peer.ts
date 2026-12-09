@@ -472,8 +472,17 @@ export async function main(argv: string[]): Promise<number> {
     exitCode,
   });
   if (exitCode === 0) {
+    const resolveScopeSummary = () => {
+      if (action === 'doctor') {
+        return 'Fallback prerequisites passed' as const;
+      }
+      if (peerEnabled) {
+        return 'Selected iPhone/simulator scope passed' as const;
+      }
+      return 'Selected six iPhone-only cases passed' as const;
+    };
     console.log(
-      `[qa:boards:simulator-peer] ${action === 'doctor' ? 'Fallback prerequisites passed' : peerEnabled ? 'Selected iPhone/simulator scope passed' : 'Selected six iPhone-only cases passed'}. ${peerEnabled ? '' : 'All peer and crew coverage, '}physical Android, takeover and background coverage remain UNRUN. Evidence: ${evidence.directory}`,
+      `[qa:boards:simulator-peer] ${resolveScopeSummary()}. ${peerEnabled ? '' : 'All peer and crew coverage, '}physical Android, takeover and background coverage remain UNRUN. Evidence: ${evidence.directory}`,
     );
   }
   return exitCode;

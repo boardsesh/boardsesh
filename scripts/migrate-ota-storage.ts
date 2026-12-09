@@ -219,8 +219,17 @@ export function parseMigrationOptions(argv: readonly string[]): {
   if (flags.has('--apply') && flags.has('--verify-only')) {
     throw new Error('--apply and --verify-only are mutually exclusive.');
   }
+  const resolveMode = () => {
+    if (flags.has('--apply')) {
+      return 'copy' as const;
+    }
+    if (flags.has('--verify-only')) {
+      return 'verify' as const;
+    }
+    return 'inventory' as const;
+  };
   return {
-    mode: flags.has('--apply') ? 'copy' : flags.has('--verify-only') ? 'verify' : 'inventory',
+    mode: resolveMode(),
     reverse: flags.has('--reverse'),
     concurrency,
   };

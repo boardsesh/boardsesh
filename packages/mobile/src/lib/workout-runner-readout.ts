@@ -367,17 +367,32 @@ export function describeWorkoutRunner({
     rest.anchorMs !== null &&
     rest.lastTick !== null &&
     rest.lastTick.queueItemUuid === currentUuid;
-  const phase: WorkoutRunnerPhase = done ? 'done' : resting ? 'resting' : 'climbing';
+  const resolvePhase = (): WorkoutRunnerPhase => {
+    if (done) {
+      return 'done' as const;
+    }
+    if (resting) {
+      return 'resting' as const;
+    }
+    return 'climbing' as const;
+  };
+  const phase: WorkoutRunnerPhase = resolvePhase();
 
   const outcomeOf = (uuid: string): WorkoutClimbOutcome => {
     const { attempts, sent } = climbLog(uuid);
-    const outcome: WorkoutClimbOutcomeKind = sent
-      ? 'sent'
-      : attempts > 0
-        ? 'tried'
-        : isPassed(uuid)
-          ? 'skipped'
-          : 'upcoming';
+    const resolveOutcome = (): WorkoutClimbOutcomeKind => {
+      if (sent) {
+        return 'sent' as const;
+      }
+      if (attempts > 0) {
+        return 'tried' as const;
+      }
+      if (isPassed(uuid)) {
+        return 'skipped' as const;
+      }
+      return 'upcoming' as const;
+    };
+    const outcome: WorkoutClimbOutcomeKind = resolveOutcome();
     return { queueItemUuid: uuid, attempts, sent, outcome };
   };
 

@@ -57,12 +57,16 @@ export default function NewBenchmarksScreen() {
 
   const items = useMemo(() => (shelves ? buildNewBenchmarksListItems(shelves) : []), [shelves]);
   const titleKind = useMemo(() => buildNewBenchmarksShelf(shelves, neverSeen)?.titleKind ?? 'benchmark', [shelves]);
-  const title =
-    titleKind === 'verified'
-      ? t('mobile.home.sections.newBenchmarks.titleVerified')
-      : titleKind === 'benchmark'
-        ? t('mobile.home.sections.newBenchmarks.titleBenchmarks')
-        : t('mobile.home.sections.newBenchmarks.titleMixed');
+  const resolveTitle = () => {
+    if (titleKind === 'verified') {
+      return t('mobile.home.sections.newBenchmarks.titleVerified');
+    }
+    if (titleKind === 'benchmark') {
+      return t('mobile.home.sections.newBenchmarks.titleBenchmarks');
+    }
+    return t('mobile.home.sections.newBenchmarks.titleMixed');
+  };
+  const title = resolveTitle();
   useEffect(() => {
     navigation.setOptions({ title });
   }, [navigation, title]);
@@ -94,6 +98,31 @@ export default function NewBenchmarksScreen() {
   const empty = items.length === 0;
   const contentStyle = useMemo(() => ({ paddingBottom: scrollBottomPadding + spacing[4] }), [scrollBottomPadding]);
 
+  const resolveListEmptyComponent = () => {
+    if (!empty) {
+      return null;
+    }
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={refetch} />;
+    }
+    if (status === 'error') {
+      return (
+        <EmptyState
+          size="screen"
+          title={t('mobile.home.sections.newBenchmarks.listError')}
+          actions={<TextAction label={tCommon('actions.retry')} onPress={refetch} />}
+        />
+      );
+    }
+    if (status === 'pending') {
+      return (
+        <View style={styles.spinner}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    return <EmptyState size="screen" title={t('mobile.home.sections.newBenchmarks.listEmpty')} />;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]} testID="new-benchmarks-screen">
       <FlashList
@@ -103,23 +132,7 @@ export default function NewBenchmarksScreen() {
         getItemType={getItemType}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={contentStyle}
-        ListEmptyComponent={
-          !empty ? null : offline.isBlocked && offline.reason ? (
-            <OfflineState reason={offline.reason} onRetry={refetch} />
-          ) : status === 'error' ? (
-            <EmptyState
-              size="screen"
-              title={t('mobile.home.sections.newBenchmarks.listError')}
-              actions={<TextAction label={tCommon('actions.retry')} onPress={refetch} />}
-            />
-          ) : status === 'pending' ? (
-            <View style={styles.spinner}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : (
-            <EmptyState size="screen" title={t('mobile.home.sections.newBenchmarks.listEmpty')} />
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
       />
     </View>
   );

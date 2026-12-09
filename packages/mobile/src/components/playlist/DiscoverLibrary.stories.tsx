@@ -322,6 +322,15 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
       onPlay={noop}
     />
   );
+  const resolveItems = () => {
+    if (moon) {
+      return MOON_POPULAR;
+    }
+    if (widened) {
+      return POPULAR;
+    }
+    return POPULAR.filter((item) => item.boardType === 'kilter');
+  };
   return (
     <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
       <DiscoverLibraryView
@@ -426,7 +435,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                 title={widened ? t('library.sections.popularEverywhere') : t('library.sections.popular')}
                 actionLabel={t('library.allPlaylists.seeAll')}
                 onActionPress={noop}
-                items={moon ? MOON_POPULAR : widened ? POPULAR : POPULAR.filter((item) => item.boardType === 'kilter')}
+                items={resolveItems()}
                 renderItem={renderLarge}
                 keyExtractor={keyExtractor}
                 cardText={cardText}

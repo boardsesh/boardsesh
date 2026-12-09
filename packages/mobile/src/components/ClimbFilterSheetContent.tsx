@@ -187,6 +187,73 @@ export function ClimbFilterSheetContent({
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
   const trackColor = systemColors.fill;
+  const renderSortDetail = (control: FilterSortControl) => {
+    if (control.showReshuffle) {
+      return (
+        <>
+          <View style={filterSheetStyles.subsectionGap} />
+          <Button
+            title={t('mobile.filter.sort.reshuffle')}
+            onPress={control.onReshuffle}
+            variant="tonal"
+            size="medium"
+            icon="shuffle"
+          />
+        </>
+      );
+    } else {
+      if (control.orderOptions) {
+        return (
+          <>
+            <View style={filterSheetStyles.subsectionGap} />
+            <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
+            <View style={filterSheetStyles.controlGap} />
+            <SegmentedControl
+              options={control.orderOptions}
+              selectedKey={control.order}
+              onSelect={control.onOrderChange}
+              accessibilityLabel={t('mobile.filter.sortOrderLabel')}
+            />
+          </>
+        );
+      } else {
+        return null;
+      }
+    }
+  };
+  const renderSortOrderControls = () => {
+    if (sortControl) {
+      return null;
+    }
+    if (selectedFilters.sortBy === 'random') {
+      return (
+        <>
+          <View style={filterSheetStyles.subsectionGap} />
+          <Button
+            title={t('mobile.filter.sort.reshuffle')}
+            onPress={handleReshuffle}
+            variant="tonal"
+            size="medium"
+            icon="shuffle"
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        <View style={filterSheetStyles.subsectionGap} />
+        <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
+        <View style={filterSheetStyles.controlGap} />
+        <SegmentedControl
+          options={sortOrderOptions}
+          selectedKey={selectedFilters.sortOrder}
+          onSelect={handleSortOrderChange}
+          textVariant="footnote"
+          trackColor={trackColor}
+        />
+      </>
+    );
+  };
   return (
     <BottomSheetScrollView
       ref={subRoute.scrollRef}
@@ -570,30 +637,7 @@ export function ClimbFilterSheetContent({
                   />
                 ))}
               </FilterChipGroup>
-              {sortControl.showReshuffle ? (
-                <>
-                  <View style={filterSheetStyles.subsectionGap} />
-                  <Button
-                    title={t('mobile.filter.sort.reshuffle')}
-                    onPress={sortControl.onReshuffle}
-                    variant="tonal"
-                    size="medium"
-                    icon="shuffle"
-                  />
-                </>
-              ) : sortControl.orderOptions ? (
-                <>
-                  <View style={filterSheetStyles.subsectionGap} />
-                  <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
-                  <View style={filterSheetStyles.controlGap} />
-                  <SegmentedControl
-                    options={sortControl.orderOptions}
-                    selectedKey={sortControl.order}
-                    onSelect={sortControl.onOrderChange}
-                    accessibilityLabel={t('mobile.filter.sortOrderLabel')}
-                  />
-                </>
-              ) : null}
+              {renderSortDetail(sortControl)}
             </>
           ) : (
             <FilterChipGroup>
@@ -610,31 +654,7 @@ export function ClimbFilterSheetContent({
           )}
           {/* For random, direction is meaningless — swap the asc/desc control for
                   an explicit reshuffle button (re-tapping the Random chip also works). */}
-          {sortControl ? null : selectedFilters.sortBy === 'random' ? (
-            <>
-              <View style={filterSheetStyles.subsectionGap} />
-              <Button
-                title={t('mobile.filter.sort.reshuffle')}
-                onPress={handleReshuffle}
-                variant="tonal"
-                size="medium"
-                icon="shuffle"
-              />
-            </>
-          ) : (
-            <>
-              <View style={filterSheetStyles.subsectionGap} />
-              <FilterLabelRow label={t('mobile.filter.sortOrderLabel')} />
-              <View style={filterSheetStyles.controlGap} />
-              <SegmentedControl
-                options={sortOrderOptions}
-                selectedKey={selectedFilters.sortOrder}
-                onSelect={handleSortOrderChange}
-                textVariant="footnote"
-                trackColor={trackColor}
-              />
-            </>
-          )}
+          {renderSortOrderControls()}
         </FilterSheetSection>
       </View>
     </BottomSheetScrollView>

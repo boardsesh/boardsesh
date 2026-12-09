@@ -75,13 +75,19 @@ export async function prepareIosCampaignFixturesForWalls(
     const renderOperations = ['GetSprayWallRenderData', 'GetSprayWallDraftRenderData'];
     const versionOperations = ['GetSprayWallWithVersions'];
     const createVersionInput = variables.input as { wallUuid?: string } | undefined;
-    const authorizedWall = authorizedWalls.find(({ wallUuid, layoutId }) =>
-      entry.operationName === 'GetSprayWallByLayout'
-        ? variables.layoutId === layoutId
-        : entry.operationName === 'CreateSprayWallVersion'
-          ? createVersionInput?.wallUuid === wallUuid
-          : [...renderOperations, ...versionOperations].includes(entry.operationName) && variables.uuid === wallUuid,
-    );
+    const authorizedWall = authorizedWalls.find(({ wallUuid, layoutId }) => {
+      if (entry.operationName === 'GetSprayWallByLayout') {
+        return variables.layoutId === layoutId;
+      } else {
+        if (entry.operationName === 'CreateSprayWallVersion') {
+          return createVersionInput?.wallUuid === wallUuid;
+        } else {
+          return (
+            [...renderOperations, ...versionOperations].includes(entry.operationName) && variables.uuid === wallUuid
+          );
+        }
+      }
+    });
     let fullPhotoContainer: Record<string, unknown> | undefined;
     if (
       (entry.operationName === 'GetSprayWallByLayout' || versionOperations.includes(entry.operationName)) &&

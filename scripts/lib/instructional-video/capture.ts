@@ -260,15 +260,19 @@ export async function captureTutorial(options: TutorialCaptureOptions): Promise<
           });
       }
     }
-    response.end(
-      kind === 'signal'
-        ? signals.has(name)
-          ? 'go'
-          : 'wait'
-        : kind === 'value'
-          ? (signalValues.get(name) ?? '')
-          : 'ok',
-    );
+    const resolveServer = () => {
+      if (kind === 'signal') {
+        if (signals.has(name)) {
+          return 'go' as const;
+        }
+        return 'wait' as const;
+      }
+      if (kind === 'value') {
+        return signalValues.get(name) ?? '';
+      }
+      return 'ok' as const;
+    };
+    response.end(resolveServer());
   });
   await listenTutorialSignals(server, (error) => {
     signalFailure = error;

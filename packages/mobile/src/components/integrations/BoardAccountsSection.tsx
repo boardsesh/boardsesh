@@ -311,7 +311,16 @@ function getMoonBoardFileErrorMessage(t: TFunction<'settings'>, error: unknown):
 }
 
 function getMoonBoardImportErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  const errorCode = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const resolveErrorCode = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const errorCode = resolveErrorCode();
   if (errorCode === 'moonboard_import_interrupted') {
     return t('aurora.moonboard.csvImport.interrupted');
   }
@@ -676,21 +685,21 @@ export function BoardAccountsSection() {
     return kilterCards;
   });
 
-  return (
-    <View style={styles.section}>
-      <SectionHeader title={t('aurora.title')} />
-      <MoonBoardAccountCard />
-      {showOfflinePlacard && offlineQuery.reason ? (
-        <OfflineState reason={offlineQuery.reason} />
-      ) : isLoading ? (
-        AURORA_BOARDS.map((boardType, boardIndex) => (
-          <BoardAccountSkeletonCard
-            key={boardType}
-            isLast={boardIndex === AURORA_BOARDS.length - 1}
-            systemColors={systemColors}
-          />
-        ))
-      ) : hasLoadError ? (
+  const renderAuroraAccountStates = () => {
+    if (showOfflinePlacard && offlineQuery.reason) {
+      return <OfflineState reason={offlineQuery.reason} />;
+    }
+    if (isLoading) {
+      return AURORA_BOARDS.map((boardType, boardIndex) => (
+        <BoardAccountSkeletonCard
+          key={boardType}
+          isLast={boardIndex === AURORA_BOARDS.length - 1}
+          systemColors={systemColors}
+        />
+      ));
+    }
+    if (hasLoadError) {
+      return (
         <BoardAccountsLoadError
           systemColors={systemColors}
           brandColors={brandColors}
@@ -699,36 +708,40 @@ export function BoardAccountsSection() {
             void credentialsQuery.refetch();
           }}
         />
-      ) : (
-        cardConfigs.map((cardConfig, cardIndex) => {
-          // The legacy "Kilter (Aurora)" card never owns the linked-account state —
-          // that belongs to the new card.
-          const credential =
-            cardConfig.variant === 'kilterAurora' ? null : getCredential(credentials ?? [], cardConfig.boardType);
-          const unsynced = getUnsyncedCount(unsyncedQuery.data, cardConfig.boardType);
-          return (
-            <BoardAccountCard
-              key={cardConfig.key}
-              boardType={cardConfig.boardType}
-              variant={cardConfig.variant}
-              credential={credential}
-              unsyncedCounts={unsynced}
-              isLast={cardIndex === cardConfigs.length - 1}
-              isRemoving={
-                deleteCredentialMutation.isPending && deleteCredentialMutation.variables === cardConfig.boardType
-              }
-              isSyncing={Boolean(credential?.pendingRunId) || syncRequests.has(cardConfig.boardType)}
-              onSyncNow={() => handleSyncNow(cardConfig.boardType)}
-              systemColors={systemColors}
-              brandColors={brandColors}
-              onImport={() => handleImportPress(cardConfig.boardType)}
-              onLink={() => handleOpenLink(cardConfig.boardType)}
-              onRequestData={handleRequestData}
-              onUnlink={() => handleUnlink(cardConfig.boardType)}
-            />
-          );
-        })
-      )}
+      );
+    }
+    return cardConfigs.map((cardConfig, cardIndex) => {
+      // The legacy "Kilter (Aurora)" card never owns the linked-account state —
+      // that belongs to the new card.
+      const credential =
+        cardConfig.variant === 'kilterAurora' ? null : getCredential(credentials ?? [], cardConfig.boardType);
+      const unsynced = getUnsyncedCount(unsyncedQuery.data, cardConfig.boardType);
+      return (
+        <BoardAccountCard
+          key={cardConfig.key}
+          boardType={cardConfig.boardType}
+          variant={cardConfig.variant}
+          credential={credential}
+          unsyncedCounts={unsynced}
+          isLast={cardIndex === cardConfigs.length - 1}
+          isRemoving={deleteCredentialMutation.isPending && deleteCredentialMutation.variables === cardConfig.boardType}
+          isSyncing={Boolean(credential?.pendingRunId) || syncRequests.has(cardConfig.boardType)}
+          onSyncNow={() => handleSyncNow(cardConfig.boardType)}
+          systemColors={systemColors}
+          brandColors={brandColors}
+          onImport={() => handleImportPress(cardConfig.boardType)}
+          onLink={() => handleOpenLink(cardConfig.boardType)}
+          onRequestData={handleRequestData}
+          onUnlink={() => handleUnlink(cardConfig.boardType)}
+        />
+      );
+    });
+  };
+  return (
+    <View style={styles.section}>
+      <SectionHeader title={t('aurora.title')} />
+      <MoonBoardAccountCard />
+      {renderAuroraAccountStates()}
 
       <LinkBoardAccountModal boardType={linkBoard} source={LINK_SOURCE} onClose={() => setLinkBoard(null)} />
 
@@ -1210,12 +1223,16 @@ function BoardAccountCard({
 }: BoardAccountCardProps) {
   const { t } = useTranslation('settings');
   const boardName = boardTypeLabel(boardType);
-  const cardTitle =
-    variant === 'kilterAurora'
-      ? t('aurora.card.kilterAuroraTitle')
-      : variant === 'kilterNew'
-        ? t('aurora.card.kilterNewTitle')
-        : boardName;
+  const resolveCardTitle = () => {
+    if (variant === 'kilterAurora') {
+      return t('aurora.card.kilterAuroraTitle');
+    }
+    if (variant === 'kilterNew') {
+      return t('aurora.card.kilterNewTitle');
+    }
+    return boardName;
+  };
+  const cardTitle = resolveCardTitle();
   const totalUnsynced = unsyncedCounts.ascents + unsyncedCounts.climbs;
   const isExpired = credential?.syncStatus === 'expired';
   // Only a stored credential can sync: a bare mapping ('linked') or an expired
@@ -1231,14 +1248,19 @@ function BoardAccountCard({
     credential?.syncError ?? null,
     credential?.syncErrorReason,
   );
-  const circuitPlaylistWarningCopy =
-    circuitPlaylistWarning === 'foreign'
-      ? t('aurora.status.foreignAccountCircuits')
-      : circuitPlaylistWarning === 'ambiguous'
-        ? t('aurora.status.ambiguousAccountCircuits')
-        : circuitPlaylistWarning === 'legacy'
-          ? t('aurora.status.duplicateAccountCircuits')
-          : null;
+  const resolveCircuitPlaylistWarningCopy = () => {
+    if (circuitPlaylistWarning === 'foreign') {
+      return t('aurora.status.foreignAccountCircuits');
+    }
+    if (circuitPlaylistWarning === 'ambiguous') {
+      return t('aurora.status.ambiguousAccountCircuits');
+    }
+    if (circuitPlaylistWarning === 'legacy') {
+      return t('aurora.status.duplicateAccountCircuits');
+    }
+    return null;
+  };
+  const circuitPlaylistWarningCopy = resolveCircuitPlaylistWarningCopy();
   // A warning, not a failure: the credential is active and syncing, only the
   // playlist mirror is paused. Red text here would tell a healthy account it is
   // broken, with nothing to act on.
@@ -1250,51 +1272,48 @@ function BoardAccountCard({
   // connect — so it drops the connection subtitle + status pill.
   const showStatus = variant !== 'kilterAurora';
 
-  return (
-    <View
-      style={[
-        styles.card,
-        styles.accountCard,
-        !isLast && styles.accountCardSpacing,
-        { backgroundColor: systemColors.secondaryGroupedBackground },
-      ]}
-    >
-      <View style={styles.accountHeader}>
-        <View>
-          <Text variant="headline">{cardTitle}</Text>
-          {showStatus ? (
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {credential ? connectedLabel : t('aurora.mobile.notConnected')}
-            </Text>
-          ) : null}
-        </View>
-        {showStatus ? (
-          <StatusPill
-            tone={credential ? 'positive' : 'neutral'}
-            label={
-              !credential
-                ? t('aurora.mobile.notConnected')
-                : isSyncing && !isExpired
-                  ? t('aurora.status.syncing')
-                  : t('aurora.status.connected')
-            }
-          />
-        ) : null}
-      </View>
-
-      {credential ? (
-        <>
-          {isExpired ? (
+  const resolveLabel = () => {
+    if (!credential) {
+      return t('aurora.mobile.notConnected');
+    }
+    if (isSyncing && !isExpired) {
+      return t('aurora.status.syncing');
+    }
+    return t('aurora.status.connected');
+  };
+  const renderAccountConnectionState = () => {
+    if (credential) {
+      const renderCredentialFailureNotice = () => {
+        if (isExpired) {
+          return (
             <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
               {t('aurora.status.expired')}
             </Text>
-          ) : hasSyncFailure ? (
-            <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
-              {t('aurora.status.error')}
-            </Text>
-          ) : null}
+          );
+        } else {
+          if (hasSyncFailure) {
+            return (
+              <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
+                {t('aurora.status.error')}
+              </Text>
+            );
+          } else {
+            return null;
+          }
+        }
+      };
+      return (
+        <>
+          {renderCredentialFailureNotice()}
           {!isExpired && circuitPlaylistWarningCopy ? (
-            <View style={[styles.warningBlock, { backgroundColor: systemColors.tertiaryGroupedBackground }]}>
+            <View
+              style={[
+                styles.warningBlock,
+                {
+                  backgroundColor: systemColors.tertiaryGroupedBackground,
+                },
+              ]}
+            >
               <Icon name="warning" size={18} color={brandColors.warning} />
               <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.warningText}>
                 {circuitPlaylistWarningCopy}
@@ -1310,10 +1329,19 @@ function BoardAccountCard({
             </View>
           ) : null}
           {totalUnsynced > 0 ? (
-            <View style={[styles.warningBlock, { backgroundColor: systemColors.tertiaryGroupedBackground }]}>
+            <View
+              style={[
+                styles.warningBlock,
+                {
+                  backgroundColor: systemColors.tertiaryGroupedBackground,
+                },
+              ]}
+            >
               <Icon name="warning" size={18} color={brandColors.warning} />
               <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.warningText}>
-                {t('aurora.unsynced.title', { count: totalUnsynced })}
+                {t('aurora.unsynced.title', {
+                  count: totalUnsynced,
+                })}
               </Text>
             </View>
           ) : null}
@@ -1342,7 +1370,10 @@ function BoardAccountCard({
             />
           </View>
         </>
-      ) : variant === 'kilterNew' ? (
+      );
+    }
+    if (variant === 'kilterNew') {
+      return (
         <>
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
             {t('aurora.card.kilterNewCopy')}
@@ -1352,7 +1383,10 @@ function BoardAccountCard({
             <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
           </View>
         </>
-      ) : variant === 'kilterAurora' ? (
+      );
+    }
+    if (variant === 'kilterAurora') {
+      return (
         <>
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
             {t('aurora.card.kilterAuroraCopy')}
@@ -1368,17 +1402,44 @@ function BoardAccountCard({
             />
           </View>
         </>
-      ) : (
-        <>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-            {t('aurora.card.notConnected', { boardName })}
-          </Text>
-          <View style={styles.actionRow}>
-            <Button title={t('aurora.card.link')} icon="link" size="small" onPress={onLink} />
-            <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
-          </View>
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
+          {t('aurora.card.notConnected', {
+            boardName,
+          })}
+        </Text>
+        <View style={styles.actionRow}>
+          <Button title={t('aurora.card.link')} icon="link" size="small" onPress={onLink} />
+          <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
+        </View>
+      </>
+    );
+  };
+  return (
+    <View
+      style={[
+        styles.card,
+        styles.accountCard,
+        !isLast && styles.accountCardSpacing,
+        { backgroundColor: systemColors.secondaryGroupedBackground },
+      ]}
+    >
+      <View style={styles.accountHeader}>
+        <View>
+          <Text variant="headline">{cardTitle}</Text>
+          {showStatus ? (
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {credential ? connectedLabel : t('aurora.mobile.notConnected')}
+            </Text>
+          ) : null}
+        </View>
+        {showStatus ? <StatusPill tone={credential ? 'positive' : 'neutral'} label={resolveLabel()} /> : null}
+      </View>
+
+      {renderAccountConnectionState()}
     </View>
   );
 }

@@ -735,9 +735,17 @@ describe('the logbook routes', () => {
       const throughFirst = pageOf(await getChanges(apiHost, token, { cursor: caughtUp, limit: 1 }));
       const throughSecond = pageOf(await getChanges(apiHost, token, { cursor: throughFirst.cursor, limit: 1 }));
       const idsOf = (body: LogbookChangesResponse) =>
-        body.changes.map((change) =>
-          change.type === 'tick' ? change.tick.id : change.type === 'session' ? change.session.id : change.id,
-        );
+        body.changes.map((change) => {
+          if (change.type === 'tick') {
+            return change.tick.id;
+          } else {
+            if (change.type === 'session') {
+              return change.session.id;
+            } else {
+              return change.id;
+            }
+          }
+        });
       expect([...idsOf(throughFirst), ...idsOf(throughSecond)]).toEqual(added.slice(0, 2));
 
       // Every change up to the second tick's ages out, and a real prune runs.

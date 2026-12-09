@@ -655,11 +655,12 @@ export function createPartnerRegistration({
         const details = changedDetails(row, policy, patch);
         // A redirect change needs a recent sign-in. A change to what climbers read
         // does not (a typo fix should not cost a sign-in), but is told all the same.
-        const developer = redirectChange
-          ? await requireRecentSignIn(transaction, developerId, signIn)
-          : details.length > 0
-            ? await readDeveloperAddress(transaction, developerId)
-            : null;
+        let developer: Awaited<ReturnType<typeof readDeveloperAddress>> | null = null;
+        if (redirectChange) {
+          developer = await requireRecentSignIn(transaction, developerId, signIn);
+        } else if (details.length > 0) {
+          developer = await readDeveloperAddress(transaction, developerId);
+        }
         const now = new Date();
         // Written directly: the provider's update could also reach consent,
         // PKCE and the auth method, and none of those may ever change here.

@@ -131,14 +131,18 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
   if (summary) {
     const daysAgo = localDaysAgo(summary.endedAtMs, nowMs());
     const ended = new Date(summary.endedAtMs);
-    whenLabel =
-      daysAgo <= 0
-        ? t('mobile.home.sections.session.lastWorkoutToday')
-        : daysAgo === 1
-          ? t('mobile.home.sections.session.lastWorkoutYesterday')
-          : t('mobile.home.sections.session.lastWorkoutOn', {
-              day: getCachedDateTimeFormat(locale, daysAgo < 7 ? WEEKDAY : SHORT_DATE).format(ended),
-            });
+    const resolveStartSessionCard = () => {
+      if (daysAgo <= 0) {
+        return t('mobile.home.sections.session.lastWorkoutToday');
+      }
+      if (daysAgo === 1) {
+        return t('mobile.home.sections.session.lastWorkoutYesterday');
+      }
+      return t('mobile.home.sections.session.lastWorkoutOn', {
+        day: getCachedDateTimeFormat(locale, daysAgo < 7 ? WEEKDAY : SHORT_DATE).format(ended),
+      });
+    };
+    whenLabel = resolveStartSessionCard();
     detail =
       [
         workoutMainBlocksText(summary.headline, tSession),

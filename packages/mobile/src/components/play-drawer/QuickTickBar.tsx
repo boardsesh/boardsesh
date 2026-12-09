@@ -220,6 +220,24 @@ export const QuickTickBarView = React.memo(function QuickTickBarView({
     </>
   );
 
+  const resolveQuickTickBarView = () => {
+    if (detailsDisclosure && !detailsDisclosure.open) {
+      return (
+        <TickDetailsRow
+          angle={boardHasAngleRow ? angle : null}
+          openingAngle={openingAngle}
+          climbedAt={climbedAt}
+          now={maximumClimbedAtDate}
+          dateEdited={climbedAtEdited}
+          onPress={detailsDisclosure.onOpen}
+        />
+      );
+    }
+    if (detailsOpened) {
+      return <RevealedDetails>{angleAndDateRows}</RevealedDetails>;
+    }
+    return angleAndDateRows;
+  };
   return (
     <>
       {/* Put the common controls first so the opening sheet never scrolls past
@@ -291,20 +309,7 @@ export const QuickTickBarView = React.memo(function QuickTickBarView({
         </Text>
       )}
 
-      {detailsDisclosure && !detailsDisclosure.open ? (
-        <TickDetailsRow
-          angle={boardHasAngleRow ? angle : null}
-          openingAngle={openingAngle}
-          climbedAt={climbedAt}
-          now={maximumClimbedAtDate}
-          dateEdited={climbedAtEdited}
-          onPress={detailsDisclosure.onOpen}
-        />
-      ) : detailsOpened ? (
-        <RevealedDetails>{angleAndDateRows}</RevealedDetails>
-      ) : (
-        angleAndDateRows
-      )}
+      {resolveQuickTickBarView()}
 
       {/* `alignTop`: the note is the one control that grows well past the 56pt
           row beat, and a centred label floats ~31pt below the first line of

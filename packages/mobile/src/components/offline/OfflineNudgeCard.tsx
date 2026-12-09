@@ -47,6 +47,19 @@ function OfflineNudgeCardComponent({
 }: OfflineNudgeCardProps) {
   const { brandColors, systemColors } = useTheme();
 
+  const renderDismissActions = () => {
+    if ((dismissLabel && onDismiss) || (neverLabel && onNever)) {
+      return (
+        <View style={styles.dismissRow}>
+          {dismissLabel && onDismiss ? (
+            <Button title={dismissLabel} variant="text" size="small" onPress={onDismiss} />
+          ) : null}
+          {neverLabel && onNever ? <Button title={neverLabel} variant="text" size="small" onPress={onNever} /> : null}
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <View
       testID={testID ?? 'offline-nudge-card'}
@@ -69,14 +82,7 @@ function OfflineNudgeCardComponent({
       {secondaryLabel && onSecondary ? (
         <Button title={secondaryLabel} variant="tonal" onPress={onSecondary} style={styles.fill} />
       ) : null}
-      {(dismissLabel && onDismiss) || (neverLabel && onNever) ? (
-        <View style={styles.dismissRow}>
-          {dismissLabel && onDismiss ? (
-            <Button title={dismissLabel} variant="text" size="small" onPress={onDismiss} />
-          ) : null}
-          {neverLabel && onNever ? <Button title={neverLabel} variant="text" size="small" onPress={onNever} /> : null}
-        </View>
-      ) : null}
+      {renderDismissActions()}
     </View>
   );
 }

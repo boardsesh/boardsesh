@@ -189,6 +189,61 @@ export default async function ClimbFrontDoor({
     angleStats: currentAngleStats,
   });
 
+  const renderBetaLinks = () => {
+    if (betaLinks.status === 'unavailable') {
+      return (
+        <Typography variant="body2" component="p" sx={emptySectionSx}>
+          {t('frontDoor.beta.unavailable')}
+        </Typography>
+      );
+    }
+    if (betaLinks.items.length > 0) {
+      return (
+        <>
+          <PublicClimbBetaList links={betaLinks.items} />
+          {betaLinks.hasMore ? (
+            <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
+              {t('frontDoor.cta.openInBrowser')}
+            </MuiLink>
+          ) : null}
+        </>
+      );
+    }
+    return (
+      <Typography variant="body2" component="p" sx={emptySectionSx}>
+        {t('frontDoor.beta.empty')}
+      </Typography>
+    );
+  };
+  const renderNearbyClimbs = () => {
+    if (showNearbyClimbs && nearbyClimbs.status === 'loaded') {
+      return (
+        <ClimbPreviewRows
+          climbs={nearbyClimbs.items}
+          boardType={boardDetails.board_name as BoardName}
+          boardSlug={boardSlug}
+          viewerBoardDetails={toBoardImageDetails(boardDetails)}
+        />
+      );
+    }
+    if (showNearbyClimbs) {
+      return (
+        <Typography variant="body2" component="p" sx={emptySectionSx}>
+          {t('frontDoor.similar.nearbyUnavailable')}
+        </Typography>
+      );
+    }
+    return (
+      <SimilarClimbsList
+        boardType={boardDetails.board_name as BoardName}
+        boardSlug={boardSlug}
+        viewerBoardDetails={toBoardImageDetails(boardDetails)}
+        climbs={similarClimbs.status === 'loaded' ? similarClimbs.items : undefined}
+        pendingMessage={similarClimbs.status === 'unavailable' ? t('frontDoor.similar.unavailable') : undefined}
+        emptyMessage={t('similarClimbs.emptyOnLayout')}
+      />
+    );
+  };
   return (
     <Box component="main" className={styles.page}>
       {/* A phone that scanned the desktop QR code lands here: count it once. */}
@@ -295,24 +350,7 @@ export default async function ClimbFrontDoor({
               rendered when the backend actually answered. This section has no
               client-side query to recover it, so the degraded copy asks for the
               one thing that does. */}
-            {betaLinks.status === 'unavailable' ? (
-              <Typography variant="body2" component="p" sx={emptySectionSx}>
-                {t('frontDoor.beta.unavailable')}
-              </Typography>
-            ) : betaLinks.items.length > 0 ? (
-              <>
-                <PublicClimbBetaList links={betaLinks.items} />
-                {betaLinks.hasMore ? (
-                  <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
-                    {t('frontDoor.cta.openInBrowser')}
-                  </MuiLink>
-                ) : null}
-              </>
-            ) : (
-              <Typography variant="body2" component="p" sx={emptySectionSx}>
-                {t('frontDoor.beta.empty')}
-              </Typography>
-            )}
+            {renderBetaLinks()}
           </Box>
         </Box>
       </Box>
@@ -341,27 +379,7 @@ export default async function ClimbFrontDoor({
             {t('frontDoor.similar.allAtAngle', { board: boardDisplayName, angle })}
           </MuiLink>
         </Box>
-        {showNearbyClimbs && nearbyClimbs.status === 'loaded' ? (
-          <ClimbPreviewRows
-            climbs={nearbyClimbs.items}
-            boardType={boardDetails.board_name as BoardName}
-            boardSlug={boardSlug}
-            viewerBoardDetails={toBoardImageDetails(boardDetails)}
-          />
-        ) : showNearbyClimbs ? (
-          <Typography variant="body2" component="p" sx={emptySectionSx}>
-            {t('frontDoor.similar.nearbyUnavailable')}
-          </Typography>
-        ) : (
-          <SimilarClimbsList
-            boardType={boardDetails.board_name as BoardName}
-            boardSlug={boardSlug}
-            viewerBoardDetails={toBoardImageDetails(boardDetails)}
-            climbs={similarClimbs.status === 'loaded' ? similarClimbs.items : undefined}
-            pendingMessage={similarClimbs.status === 'unavailable' ? t('frontDoor.similar.unavailable') : undefined}
-            emptyMessage={t('similarClimbs.emptyOnLayout')}
-          />
-        )}
+        {renderNearbyClimbs()}
       </Box>
 
       {/* Last in `<main>`: its end marker is what tells the bar the content is over. */}

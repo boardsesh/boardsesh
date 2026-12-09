@@ -284,7 +284,16 @@ function rgbToHsl([red, green, blue]: Rgb): [number, number, number] {
   const delta = max - min;
   const saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
   const [r, g, b] = scaled;
-  const sector = max === r ? (g - b) / delta + (g < b ? 6 : 0) : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  const resolveSector = () => {
+    if (max === r) {
+      return (g - b) / delta + (g < b ? 6 : 0);
+    }
+    if (max === g) {
+      return (b - r) / delta + 2;
+    }
+    return (r - g) / delta + 4;
+  };
+  const sector = resolveSector();
   return [sector / 6, saturation, lightness];
 }
 
@@ -770,8 +779,16 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
   // One direction for the whole stack, set by the hero. A right-to-left name
   // inside a left-aligned card stays on the column's edge and Pango still orders
   // its letters correctly, so the rows never start at two different places.
-  const direction: TextAlign =
-    slot === 'none' ? 'centre' : isRightToLeft(hero.runs.map((run) => run.text).join('')) ? 'right' : 'left';
+  const resolveDirection = (): TextAlign => {
+    if (slot === 'none') {
+      return 'centre' as const;
+    }
+    if (isRightToLeft(hero.runs.map((run) => run.text).join(''))) {
+      return 'right' as const;
+    }
+    return 'left' as const;
+  };
+  const direction: TextAlign = resolveDirection();
   const anchor = (width: number) => {
     if (direction === 'left') {
       return bounds.left;
@@ -865,7 +882,16 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
   const heroLeft = anchor(heroRaster.width) - heroRaster.hang;
   stacked.push({ input: heroRaster.buffer, left: heroLeft, offset: cursor });
   const heroOffset = cursor;
-  cursor += heroRaster.height + (hero.wrap ? 26 : hero.tight ? 18 : 4);
+  const resolveHeroBottomSpacing = () => {
+    if (hero.wrap) {
+      return 26 as const;
+    }
+    if (hero.tight) {
+      return 18 as const;
+    }
+    return 4 as const;
+  };
+  cursor += heroRaster.height + resolveHeroBottomSpacing();
 
   for (const row of rows) {
     const raster = await renderRow(row, rowWidth, fontFamily, direction);

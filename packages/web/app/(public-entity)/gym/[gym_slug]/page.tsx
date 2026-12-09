@@ -245,11 +245,23 @@ function buildGymSearchCopy(gym: Gym, boards: UserBoard[], locale: string, t: Ki
   // Gym has no city field. Keep the address intact instead of guessing which
   // comma-separated part is a town or reverse-geocoding its coordinates.
   const location = gym.address?.trim();
-  const venue = location
-    ? t('gymPage.metaTitleLocation', { gymName: gym.name, location })
-    : /climb|boulder/i.test(gym.name)
-      ? t('gymPage.metaTitleName', { gymName: gym.name })
-      : t('gymPage.metaTitle', { gymName: gym.name });
+  const resolveVenue = () => {
+    if (location) {
+      return t('gymPage.metaTitleLocation', {
+        gymName: gym.name,
+        location,
+      });
+    }
+    if (/climb|boulder/i.test(gym.name)) {
+      return t('gymPage.metaTitleName', {
+        gymName: gym.name,
+      });
+    }
+    return t('gymPage.metaTitle', {
+      gymName: gym.name,
+    });
+  };
+  const venue = resolveVenue();
   const publicBoards = boards.filter((board) => CATALOGUE_BOARD_TYPES.includes(board.boardType));
   const boardLabel = (board: UserBoard) => {
     const label = boardTypeLabel(board.boardType);
@@ -268,14 +280,29 @@ function buildGymSearchCopy(gym: Gym, boards: UserBoard[], locale: string, t: Ki
     ),
   ];
   const list = new Intl.ListFormat(locale, { type: 'conjunction' });
+  const resolveDescription = () => {
+    if (configurations.length > 0) {
+      return t('gymPage.metaDescriptionBoards', {
+        venue,
+        boards: list.format(configurations),
+      });
+    }
+    if (location) {
+      return t('gymPage.metaDescriptionLocation', {
+        gymName: gym.name,
+        location,
+      });
+    }
+    return (
+      gym.description?.trim() ||
+      t('gymPage.metaDescription', {
+        gymName: gym.name,
+      })
+    );
+  };
   return {
     title: boardTypes.length > 0 ? t('gymPage.metaTitleBoards', { venue, boards: list.format(boardTypes) }) : venue,
-    description:
-      configurations.length > 0
-        ? t('gymPage.metaDescriptionBoards', { venue, boards: list.format(configurations) })
-        : location
-          ? t('gymPage.metaDescriptionLocation', { gymName: gym.name, location })
-          : gym.description?.trim() || t('gymPage.metaDescription', { gymName: gym.name }),
+    description: resolveDescription(),
   };
 }
 
@@ -506,12 +533,16 @@ export default async function GymPage(props: GymRouteProps) {
     gymIsPublic: gym.isPublic,
     hasPendingClaim: pendingClaim !== null,
   });
-  const runByLabel =
-    listingState === 'RUN_BY_GYM'
-      ? tBoards('runBy.pillRunByGym')
-      : listingState === 'CLIMBER_LISTED'
-        ? tBoards('runBy.pillClimberListed')
-        : tBoards('runBy.pillUnclaimed');
+  const resolveRunByLabel = () => {
+    if (listingState === 'RUN_BY_GYM') {
+      return tBoards('runBy.pillRunByGym');
+    }
+    if (listingState === 'CLIMBER_LISTED') {
+      return tBoards('runBy.pillClimberListed');
+    }
+    return tBoards('runBy.pillUnclaimed');
+  };
+  const runByLabel = resolveRunByLabel();
 
   // Report a problem (docs/product/directory-reports.md): only while the server
   // takes reports, and not for staff, who fix things from Manage gym instead.
@@ -562,6 +593,17 @@ export default async function GymPage(props: GymRouteProps) {
 
   const expectedViewerKey = sessionViewerKey(sessionViewerOf(await getAdmittedServerSession()));
 
+  const renderGymReportAction = () => {
+    if (showReportProblem) {
+      return <ReportGymButton gymUuid={gym.uuid} />;
+    }
+    if (reportsEnabled) {
+      return null;
+    }
+    return (
+      <GymReportDuplicateCta gymUuid={gym.uuid} gymName={gym.name} latitude={gym.latitude} longitude={gym.longitude} />
+    );
+  };
   return (
     <GymViewerProvider expectedViewerKey={expectedViewerKey}>
       <I18nProvider locale={locale} namespaces={['common', 'boards', 'kiosk', 'settings']}>
@@ -1030,16 +1072,7 @@ export default async function GymPage(props: GymRouteProps) {
               {/* Report a problem replaces Report a duplicate ("Listed twice" is one
                 of its reasons). The old island stays for as long as the flag can
                 be off, so signed-in climbers keep a duplicate report either way. */}
-              {showReportProblem ? (
-                <ReportGymButton gymUuid={gym.uuid} />
-              ) : reportsEnabled ? null : (
-                <GymReportDuplicateCta
-                  gymUuid={gym.uuid}
-                  gymName={gym.name}
-                  latitude={gym.latitude}
-                  longitude={gym.longitude}
-                />
-              )}
+              {renderGymReportAction()}
             </Box>
           </Box>
 

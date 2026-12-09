@@ -47,11 +47,16 @@ export function createWledBleDriver(connector: WledBleConnector): LedControllerD
               if (command) {
                 validateLightingState(command, capabilities.ledCount);
               }
-              return active.request(
-                command ? 'setState' : path === 'info' ? 'getInfo' : 'getState',
-                command,
-                signal ?? requestSignal,
-              );
+              const resolveCommands = () => {
+                if (command) {
+                  return 'setState' as const;
+                }
+                if (path === 'info') {
+                  return 'getInfo' as const;
+                }
+                return 'getState' as const;
+              };
+              return active.request(resolveCommands(), command, signal ?? requestSignal);
             },
             { autoOff: false },
           );

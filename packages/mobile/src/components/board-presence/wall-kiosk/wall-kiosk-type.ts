@@ -168,5 +168,13 @@ function clamp(min: number, value: number, max: number): number {
   if (!Number.isFinite(value)) {
     return min;
   }
-  return value < min ? min : value > max ? max : value;
+  if (value < min) {
+    return min;
+  } else {
+    if (value > max) {
+      return max;
+    } else {
+      return value;
+    }
+  }
 }

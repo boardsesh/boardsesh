@@ -138,11 +138,20 @@ export function MoonBoardImportScreen() {
 
   // Switched off, or signed out: say so instead of asking for a login the
   // server would refuse.
-  const blockedFailure: MoonBoardImportFailure | null = !enabled
-    ? { kind: 'not-open' }
-    : !isAuthenticated
-      ? { kind: 'signed-out' }
-      : null;
+  const resolveBlockedFailure = (): MoonBoardImportFailure | null => {
+    if (!enabled) {
+      return {
+        kind: 'not-open',
+      };
+    }
+    if (!isAuthenticated) {
+      return {
+        kind: 'signed-out',
+      };
+    }
+    return null;
+  };
+  const blockedFailure: MoonBoardImportFailure | null = resolveBlockedFailure();
   const loadFailure = statusQuery.isError ? moonBoardImportFailureOf(statusQuery.error) : null;
   const step = blockedFailure ? 'load-failed' : moonBoardImportStepFor(status, statusQuery.isError);
 

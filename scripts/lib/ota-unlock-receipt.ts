@@ -144,7 +144,17 @@ function canonicalJson(input: unknown): unknown {
   if (input !== null && typeof input === 'object') {
     return Object.fromEntries(
       Object.entries(input)
-        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .sort(([left], [right]) => {
+          if (left < right) {
+            return -1;
+          } else {
+            if (left > right) {
+              return 1;
+            } else {
+              return 0;
+            }
+          }
+        })
         .map(([key, content]) => [key, canonicalJson(content)]),
     );
   }

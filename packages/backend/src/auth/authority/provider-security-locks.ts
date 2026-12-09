@@ -117,7 +117,17 @@ export async function lockProviderSecurityMutationContext(
       subject: proofSnapshot.proofProviderSubject,
     });
   }
-  const orderedSubjects = [...subjects].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  const orderedSubjects = [...subjects].sort(([left], [right]) => {
+    if (left < right) {
+      return -1;
+    } else {
+      if (left > right) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  });
   const observed = new Map<string, ProviderIdentitySnapshot | null>();
   for (const [key, subject] of orderedSubjects) {
     await lockProviderSubject(transaction, subject.provider, subject.subject);

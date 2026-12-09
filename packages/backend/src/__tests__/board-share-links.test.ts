@@ -297,8 +297,17 @@ describe("the owner's access list", () => {
     // members. Every id sorts ahead of the joiner's, so the old list (no
     // order, capped at 100) stopped before reaching them.
     const crowd = Array.from({ length: 150 }, (_, index) => `share-link-crowd-${String(index).padStart(3, '0')}`);
-    const crowdStatus = (index: number): 'revoked' | 'pending' | 'approved' =>
-      index < 40 ? 'revoked' : index < 120 ? 'pending' : 'approved';
+    const crowdStatus = (index: number): 'revoked' | 'pending' | 'approved' => {
+      if (index < 40) {
+        return 'revoked';
+      } else {
+        if (index < 120) {
+          return 'pending';
+        } else {
+          return 'approved';
+        }
+      }
+    };
     await db.insert(schema.users).values(crowd.map((id) => ({ id, email: `${id}@test.com` })));
     await db.insert(schema.resourceGrants).values(
       crowd.map((userId, index) => ({

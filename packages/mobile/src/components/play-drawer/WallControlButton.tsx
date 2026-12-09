@@ -229,12 +229,16 @@ function WallControlButtonComponent({
   // The swipe, where the model offers it and the host wires it (#7113).
   const swipeOffered = model.swipeAction === 'drive' && onSwipe != null;
   // A story's frozen frame, only where the swipe is offered (as the live one).
-  const previewProgress =
-    swipePreview === undefined || !swipeOffered
-      ? null
-      : swipePreview.peek
-        ? peekProgress(size.w)
-        : (swipePreview.progress ?? 0);
+  const resolvePreviewProgress = () => {
+    if (swipePreview === undefined || !swipeOffered) {
+      return null;
+    }
+    if (swipePreview.peek) {
+      return peekProgress(size.w);
+    }
+    return swipePreview.progress ?? 0;
+  };
+  const previewProgress = resolvePreviewProgress();
   // The peek (spec B3): at the first keep-lighting window in a session, and the
   // session's one replay on a third Put on board within 5 minutes.
   const screenReaderOn = useScreenReaderEnabled();
@@ -296,16 +300,21 @@ function WallControlButtonComponent({
   const text = useWallControlText(model);
   const { t } = useTranslation('session');
   const boardTakenNotice = useBoardTakenButtonNotice(targetBoardId);
-  const takenLabel =
-    boardTakenNotice &&
-    !sample &&
-    !model.pending &&
-    !model.writing &&
-    !model.driving &&
-    model.holder !== 'self' &&
-    (model.labelKey === 'putOnBoard' || model.labelKey === 'takeWall')
-      ? t('playView.wallControl.someoneElseConnected')
-      : null;
+  const resolveTakenLabel = () => {
+    if (
+      boardTakenNotice &&
+      !sample &&
+      !model.pending &&
+      !model.writing &&
+      !model.driving &&
+      model.holder !== 'self' &&
+      (model.labelKey === 'putOnBoard' || model.labelKey === 'takeWall')
+    ) {
+      return t('playView.wallControl.someoneElseConnected');
+    }
+    return null;
+  };
+  const takenLabel = resolveTakenLabel();
   const hold = model.longPress === 'sheet';
   const busy = model.pending || model.writing;
   // Clear of Android's edge Back, the same on both sides so it stays centred.
@@ -368,27 +377,40 @@ function WallControlButtonComponent({
   // the light one. The tonal label takes the deeper violet in light, so it
   // keeps 4.6:1 on the wash (`wall-control-button-contrast`).
   const tonalForeground = brandColors.primaryStrong;
-  const restForeground = fullGlow
-    ? fullGlow.surface.label
-    : lit
-      ? litForeground
-      : onWallUnlinked
-        ? systemColors.label
-        : tonalForeground;
+  const resolveRestForeground = () => {
+    if (fullGlow) {
+      return fullGlow.surface.label;
+    }
+    if (lit) {
+      return litForeground;
+    }
+    if (onWallUnlinked) {
+      return systemColors.label;
+    }
+    return tonalForeground;
+  };
+  const restForeground = resolveRestForeground();
   // Under a shrinking frost the pill shows through, so the label must read on
   // both: with holds, the frost's own pill (its label is made for it); with
   // none, the flat amber shrinks over the pill whose label is the amber's ink
   // (white in light, dark in dark), so the label reads on either.
   const flatTrack = colorScheme === 'dark' ? wallGlowSurfaces.light : wallGlowSurfaces.dark;
-  const background = fullGlow
-    ? fullGlow.surface.base
-    : model.driving
-      ? timed
-        ? flatTrack.base
-        : brandColors.live
-      : onWallUnlinked
-        ? 'transparent'
-        : withAlpha(brandColors.primaryFill, WALL_CONTROL_TONAL_ALPHA);
+  const resolveBackground = () => {
+    if (fullGlow) {
+      return fullGlow.surface.base;
+    }
+    if (model.driving) {
+      if (timed) {
+        return flatTrack.base;
+      }
+      return brandColors.live;
+    }
+    if (onWallUnlinked) {
+      return 'transparent' as const;
+    }
+    return withAlpha(brandColors.primaryFill, WALL_CONTROL_TONAL_ALPHA);
+  };
+  const background = resolveBackground();
   const face = model.holderFace;
 
   /** The bulb, the label, the chevrons and the face slot, in one set of colours. */
@@ -475,6 +497,36 @@ function WallControlButtonComponent({
       </View>
     </>
   );
+  const resolveButton = () => {
+    if (fullGlow) {
+      return (
+        <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed={timed}>
+          <WallGlow layer={fullGlow} width={size.w} moving={frostMoving} swap={glowSwap} />
+        </WallWindowFrost>
+      );
+    }
+    if (lit && timed) {
+      return (
+        <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed>
+          <View
+            style={[
+              styles.flatFrost,
+              {
+                backgroundColor: brandColors.live,
+              },
+            ]}
+          />
+        </WallWindowFrost>
+      );
+    }
+    return null;
+  };
+  const resolveBulb = () => {
+    if ((holdsBoard || onWallUnlinked) && !(lit && !fullGlow)) {
+      return brandColors.live;
+    }
+    return restForeground;
+  };
   const button = (
     <WallControlSurface
       lightWindow={model.lightWindow}
@@ -503,20 +555,12 @@ function WallControlButtonComponent({
     >
       {/* The frost, whole in a drive, shrinking in Put on board's timed one. Always
           wrapped, so a timed drive turning open-ended never remounts the glow. */}
-      {fullGlow ? (
-        <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed={timed}>
-          <WallGlow layer={fullGlow} width={size.w} moving={frostMoving} swap={glowSwap} />
-        </WallWindowFrost>
-      ) : lit && timed ? (
-        <WallWindowFrost width={size.w} reduceMotion={reduceMotion} timed>
-          <View style={[styles.flatFrost, { backgroundColor: brandColors.live }]} />
-        </WallWindowFrost>
-      ) : null}
+      {resolveButton()}
       {row({
         foreground: restForeground,
         // Amber, except on the plain amber fill (a lit climb with no holds to
         // frost), where it would vanish: there it takes the label colour.
-        bulb: (holdsBoard || onWallUnlinked) && !(lit && !fullGlow) ? brandColors.live : restForeground,
+        bulb: resolveBulb(),
         shadow: fullGlow,
         chevrons: (alpha) => withAlpha(fullGlow ? fullGlow.surface.label : tonalForeground, alpha),
         resting: true,

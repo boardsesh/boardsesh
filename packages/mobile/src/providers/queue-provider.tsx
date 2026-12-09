@@ -787,8 +787,17 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     const currentUuid = currentClimbForSource?.uuid;
     const leftTrack =
       currentUuid != null && !rawPlaylistSuggestionSource.climbs.some(({ uuid }) => uuid === currentUuid);
+    const resolveReason = () => {
+      if (!onThisBoard) {
+        return 'board_switched' as const;
+      }
+      if (leftTrack) {
+        return 'current_climb_left_track' as const;
+      }
+      return 'nothing_drawable_on_board' as const;
+    };
     track(SHARED_EVENTS.QueueSwipeTrackDormant, {
-      reason: !onThisBoard ? 'board_switched' : leftTrack ? 'current_climb_left_track' : 'nothing_drawable_on_board',
+      reason: resolveReason(),
       boardName: activeBoardRef.current?.boardType ?? null,
       trackLength: rawPlaylistSuggestionSource.climbs.length,
       msSinceSelection: suggestionSourceSelectedAtRef.current

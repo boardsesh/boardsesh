@@ -270,12 +270,16 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
   // whatever the climber's grade preference is.
   const gradeSourceMatters = !!input.minGrade || !!input.maxGrade || sortBy === 'difficulty';
   const gradeAccuracyRaw = input.gradeAccuracy;
-  const gradeAccuracy =
-    typeof gradeAccuracyRaw === 'string'
-      ? gradeAccuracyRaw
-        ? parseFloat(gradeAccuracyRaw)
-        : undefined
-      : (gradeAccuracyRaw ?? undefined) || undefined;
+  const resolveGradeAccuracy = () => {
+    if (typeof gradeAccuracyRaw === 'string') {
+      if (gradeAccuracyRaw) {
+        return parseFloat(gradeAccuracyRaw);
+      }
+      return undefined;
+    }
+    return (gradeAccuracyRaw ?? undefined) || undefined;
+  };
+  const gradeAccuracy = resolveGradeAccuracy();
 
   return {
     page: input.page ?? 0,

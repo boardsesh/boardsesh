@@ -357,17 +357,25 @@ export function decodeCatalogRow<Row>(input: unknown, shape: Record<keyof Row, F
       throw new Error('Malformed catalog row');
     }
     const fieldContents = record[field];
-    const valid = Array.isArray(rule)
-      ? rule.includes(fieldContents as string)
-      : rule === 'nullableString'
-        ? fieldContents === null || typeof fieldContents === 'string'
-        : rule === 'nullableStrings' && fieldContents === null
-          ? true
-          : rule === 'strings' || rule === 'nullableStrings'
-            ? Array.isArray(fieldContents) && fieldContents.every((entry) => typeof entry === 'string')
-            : rule === 'number'
-              ? typeof fieldContents === 'number' && Number.isSafeInteger(fieldContents) && fieldContents >= 0
-              : typeof fieldContents === rule;
+    const resolveValid = () => {
+      if (Array.isArray(rule)) {
+        return rule.includes(fieldContents as string);
+      }
+      if (rule === 'nullableString') {
+        return fieldContents === null || typeof fieldContents === 'string';
+      }
+      if (rule === 'nullableStrings' && fieldContents === null) {
+        return true as const;
+      }
+      if (rule === 'strings' || rule === 'nullableStrings') {
+        return Array.isArray(fieldContents) && fieldContents.every((entry) => typeof entry === 'string');
+      }
+      if (rule === 'number') {
+        return typeof fieldContents === 'number' && Number.isSafeInteger(fieldContents) && fieldContents >= 0;
+      }
+      return typeof fieldContents === rule;
+    };
+    const valid = resolveValid();
     if (!valid) {
       throw new Error('Malformed catalog row');
     }

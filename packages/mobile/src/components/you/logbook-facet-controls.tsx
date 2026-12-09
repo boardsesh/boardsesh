@@ -83,63 +83,74 @@ export const DateRangeRow = memo(function DateRangeRow({
     onChange('');
   }, [onChange]);
 
+  const resolveDateRangeRow = () => {
+    if (Platform.OS === 'ios') {
+      if (selectedDate || revealed) {
+        return (
+          <DateTimePicker
+            value={clampDate(selectedDate ?? maximumDate ?? new Date(), minimumDate, maximumDate)}
+            mode="date"
+            display="compact"
+            minimumDate={minimumDate}
+            maximumDate={maximumDate}
+            // Tint the selected day + nav chevrons with the brand tint (the native
+            // compact picker otherwise uses the iOS system blue).
+            accentColor={brandColors.primary}
+            accessibilityLabel={label}
+            onChange={handleChange}
+          />
+        );
+      }
+      return (
+        <PressableSurface
+          onPress={() => {
+            hapticSelection();
+            setRevealed(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          style={({ pressed }) => [
+            styles.dateButton,
+            {
+              backgroundColor: systemColors.fill,
+            },
+            pressed && styles.dateButtonPressed,
+          ]}
+        >
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {clearLabel}
+          </Text>
+          <Icon name="calendar" size={16} color={systemColors.secondaryLabel} />
+        </PressableSurface>
+      );
+    }
+    return (
+      <PressableSurface
+        onPress={openAndroid}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={({ pressed }) => [
+          styles.dateButton,
+          {
+            backgroundColor: systemColors.fill,
+          },
+          pressed && styles.dateButtonPressed,
+        ]}
+      >
+        <Text variant="footnote" color={value ? systemColors.label : systemColors.secondaryLabel}>
+          {value || clearLabel}
+        </Text>
+        <Icon name="calendar" size={16} color={systemColors.secondaryLabel} />
+      </PressableSurface>
+    );
+  };
   return (
     <View style={styles.dateRow}>
       <Text variant="body" style={styles.dateRowLabel}>
         {label}
       </Text>
       <View style={styles.dateRowTrailing}>
-        {Platform.OS === 'ios' ? (
-          selectedDate || revealed ? (
-            <DateTimePicker
-              value={clampDate(selectedDate ?? maximumDate ?? new Date(), minimumDate, maximumDate)}
-              mode="date"
-              display="compact"
-              minimumDate={minimumDate}
-              maximumDate={maximumDate}
-              // Tint the selected day + nav chevrons with the brand tint (the native
-              // compact picker otherwise uses the iOS system blue).
-              accentColor={brandColors.primary}
-              accessibilityLabel={label}
-              onChange={handleChange}
-            />
-          ) : (
-            <PressableSurface
-              onPress={() => {
-                hapticSelection();
-                setRevealed(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              style={({ pressed }) => [
-                styles.dateButton,
-                { backgroundColor: systemColors.fill },
-                pressed && styles.dateButtonPressed,
-              ]}
-            >
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
-                {clearLabel}
-              </Text>
-              <Icon name="calendar" size={16} color={systemColors.secondaryLabel} />
-            </PressableSurface>
-          )
-        ) : (
-          <PressableSurface
-            onPress={openAndroid}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            style={({ pressed }) => [
-              styles.dateButton,
-              { backgroundColor: systemColors.fill },
-              pressed && styles.dateButtonPressed,
-            ]}
-          >
-            <Text variant="footnote" color={value ? systemColors.label : systemColors.secondaryLabel}>
-              {value || clearLabel}
-            </Text>
-            <Icon name="calendar" size={16} color={systemColors.secondaryLabel} />
-          </PressableSurface>
-        )}
+        {resolveDateRangeRow()}
         {value || revealed ? (
           <PressableSurface
             onPress={handleClear}

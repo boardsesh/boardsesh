@@ -107,12 +107,16 @@ async function startApple(context: BrowserContext, page: Page, app = harness) {
     await page.waitForURL(`${app.providerOrigin}/owned-authorization/**`);
   } catch {
     const settled = new URL(page.url());
-    const location =
-      settled.origin === app.origin
-        ? 'application'
-        : settled.origin === app.providerOrigin
-          ? 'owned-provider'
-          : 'other';
+    const resolveLocation = () => {
+      if (settled.origin === app.origin) {
+        return 'application' as const;
+      }
+      if (settled.origin === app.providerOrigin) {
+        return 'owned-provider' as const;
+      }
+      return 'other' as const;
+    };
+    const location = resolveLocation();
     const snapshot = (await app.call('snapshot')) as { logs: string[] };
     throw new Error(
       `Owned browser failed at ${checkpoint} (blocked=${blocked}, location=${location}, logs=${snapshot.logs.filter((code) => /^[A-Z_]+$/.test(code)).join(',')})`,

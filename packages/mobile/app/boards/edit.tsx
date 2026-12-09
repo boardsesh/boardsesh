@@ -317,12 +317,16 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         // beside that one rather than swallowed by it.
         if (isSprayWall && backgroundChanged) {
           const saved = await saveBackground();
-          const backgroundError =
-            saved.outcome === 'refused'
-              ? t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`)
-              : saved.outcome === 'failed'
-                ? t('sprayBackground.saveFailed')
-                : null;
+          const resolveBackgroundError = () => {
+            if (saved.outcome === 'refused') {
+              return t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`);
+            }
+            if (saved.outcome === 'failed') {
+              return t('sprayBackground.saveFailed');
+            }
+            return null;
+          };
+          const backgroundError = resolveBackgroundError();
           if (backgroundError) {
             visibilityError = visibilityError ? `${visibilityError} ${backgroundError}` : backgroundError;
           }
@@ -403,24 +407,27 @@ function EditBoardForm({ board }: { board: UserBoard }) {
             hasLocation: !!input.locationName,
           });
           setSubmitting(false);
-          Alert.alert(
-            t('mobile.edit.duplicate.title'),
-            duplicate?.boardName
-              ? duplicate.locationName
-                ? t('mobile.edit.duplicate.bodyWithLocation', {
-                    name: duplicate.boardName,
-                    location: duplicate.locationName,
-                  })
-                : t('mobile.edit.duplicate.body', { name: duplicate.boardName })
-              : t('mobile.edit.duplicate.bodyGeneric'),
-            [
-              { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
-              {
-                text: t('mobile.edit.duplicate.saveAnyway'),
-                onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
-              },
-            ],
-          );
+          const resolveHandleUpdate = () => {
+            if (duplicate?.boardName) {
+              if (duplicate.locationName) {
+                return t('mobile.edit.duplicate.bodyWithLocation', {
+                  name: duplicate.boardName,
+                  location: duplicate.locationName,
+                });
+              }
+              return t('mobile.edit.duplicate.body', {
+                name: duplicate.boardName,
+              });
+            }
+            return t('mobile.edit.duplicate.bodyGeneric');
+          };
+          Alert.alert(t('mobile.edit.duplicate.title'), resolveHandleUpdate(), [
+            { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
+            {
+              text: t('mobile.edit.duplicate.saveAnyway'),
+              onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
+            },
+          ]);
           return;
         }
         // Restoring a soft-deleted board while the owner is already at the

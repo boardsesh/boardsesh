@@ -626,8 +626,16 @@ export function buildCrewPacingEditInput({
   if (held !== null && sameCrewConfig(held, config)) {
     return null;
   }
-  const anchor: SessionRestCadenceAnchor =
-    held !== null && held.mode === config.mode ? 'KEEP' : config.mode === 'onTheMinute' ? 'NOW' : 'CLEAR';
+  const resolveAnchor = (): SessionRestCadenceAnchor => {
+    if (held !== null && held.mode === config.mode) {
+      return 'KEEP' as const;
+    }
+    if (config.mode === 'onTheMinute') {
+      return 'NOW' as const;
+    }
+    return 'CLEAR' as const;
+  };
+  const anchor: SessionRestCadenceAnchor = resolveAnchor();
   return { input: { action: 'CONFIGURE', config, anchor, ...(anchor === 'NOW' ? { elapsedMs: 0 } : {}) }, config };
 }
 

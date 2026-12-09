@@ -236,10 +236,17 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   // A signed-out reader has no queue to commit into and no wall to take, so the
   // suppression lives here with the rest of the `viewer` rules rather than only
   // in the resolver — the same shape as `showLightbulb` above.
-  const commit: ActionBarCommitButton =
-    isAnonymous || onCommit == null || (commitButton === 'confirm' && (onKeepTheirs == null || busyWall === null))
-      ? null
-      : commitButton;
+  const resolveCommit = (): ActionBarCommitButton => {
+    if (
+      isAnonymous ||
+      onCommit == null ||
+      (commitButton === 'confirm' && (onKeepTheirs == null || busyWall === null))
+    ) {
+      return null;
+    }
+    return commitButton;
+  };
+  const commit: ActionBarCommitButton = resolveCommit();
   // Which button sits where. The host resolves the same layout to learn which
   // buttons ⋯ has to stand in for, so both read one rule.
   const layout = resolveActionBarLayout({
@@ -360,19 +367,12 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     }
   };
 
-  return (
-    <View
-      testID="play-drawer-action-bar"
-      style={
-        edge === 'top'
-          ? [drawerActionBarStyles.container, { borderTopColor: theme.systemColors.separator }]
-          : [styles.containerAbove, { borderBottomColor: theme.systemColors.separator }]
-      }
-    >
-      {layout.primaryCenter === 'none' ? null : layout.primaryCenter === 'confirm' &&
-        busyWall &&
-        onKeepTheirs &&
-        onCommit ? (
+  const renderPrimaryRow = () => {
+    if (layout.primaryCenter === 'none') {
+      return null;
+    }
+    if (layout.primaryCenter === 'confirm' && busyWall && onKeepTheirs && onCommit) {
+      return (
         // The busy-wall question beside a MiniPlayer (#7017): the pair takes the
         // full-width wall button's place.
         <View
@@ -383,7 +383,10 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
         >
           <BusyWallQuestionGroup model={busyWall} onKeep={onKeepTheirs} onPut={onCommit} />
         </View>
-      ) : layout.primaryCenter === 'wallControlFull' ? (
+      );
+    }
+    if (layout.primaryCenter === 'wallControlFull') {
+      return (
         // Beside a MiniPlayer that has ⏮ ⏭, the climber's buttons and ✓ (#7000,
         // tablets and the open Duo): the wall button takes the first row, full width.
         <View
@@ -393,7 +396,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
           onLayout={onPrimaryLayout}
         >
           {/* Beside a MiniPlayer (tablets, the open Duo) the pane sits away from
-            the screen's edge, so this one keeps its width (no spansRow). */}
+               the screen's edge, so this one keeps its width (no spansRow). */}
           <WallControlButton
             model={wallControl}
             targetBoardId={wallControlBoardId}
@@ -406,7 +409,10 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
             onSwipeCancel={cancelWallButtonSwipe}
           />
         </View>
-      ) : layout.primaryCenter === 'wallControl' ? (
+      );
+    }
+    if (layout.primaryCenter === 'wallControl') {
+      return (
         // A timed block with the wall button chosen (#7000): ⏮ [wall button] ⏭.
         // Fell / Sent below log each go, and Log and the climber's buttons wait
         // in ⋯. The ⏮ ⏭ slots hold their width and height even when switched
@@ -456,180 +462,210 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
             ) : null}
           </View>
         </View>
-      ) : (
-        // Keyed, like each first row above, so swapping rows mounts fresh views.
-        // Reused across the swap, a slot kept a stale style from the
-        // `⏮ [wall button] ⏭` row it had been (the fixed 48pt ⏮ ⏭ slots, the
-        // button's flexible middle), and the five slots came back uneven: ✓ 23pt
-        // right of the wall button's centre, ☰ 53pt from ⏭ (#7017).
-        <View
-          key="tick"
-          style={[drawerActionBarStyles.rowPrimary, styles.rowTick, !hasSecondaryRow && styles.rowPrimaryAlone]}
-          testID="play-drawer-action-bar-primary-row"
-          onLayout={onPrimaryLayout}
-        >
-          {/* The climber's first button on (Mirror or the heart by default).
-            An empty slot keeps the row's five-slot spacing. */}
-          <View style={drawerActionBarStyles.primarySlot}>
-            {layout.leadingSlot ? slotButton(layout.leadingSlot) : null}
-          </View>
-          {/* The optional arrows share their positions with the inner actions;
-            Log stays in the middle whichever pair the climber chooses. */}
-          <View style={drawerActionBarStyles.primarySlot}>
-            {layout.showPreviousNext ? (
-              <ActionButton
-                size="lg"
-                iconName="skip.previous"
-                testID="play-drawer-previous"
-                onPress={onPrevClick}
-                disabled={!canSwipePrevious}
-                accessibilityLabel={t('playView.actionBar.previousAria')}
-              />
-            ) : layout.innerLeadingSlot ? (
-              slotButton(layout.innerLeadingSlot)
-            ) : null}
-          </View>
-          <View style={drawerActionBarStyles.primarySlot}>
-            {/* The one prompt in the anonymous bar. It stays the hero slot and
-              keeps its glyph — a visitor who came to log a send should not have
-              to hunt for the way in — but it opens login carrying this URL
-              instead of the tick sheet, and drops the ascent badge, which counts
-              a logbook they do not have. */}
-            <TickButton
-              ascentCount={isAnonymous ? 0 : ascentCount}
-              onPress={isAnonymous ? handleSignIn : onTickPress}
-              onLongPress={isAnonymous ? undefined : onTickLongPress}
-              accessibilityLabel={isAnonymous ? t('mobile.anonymous.tickAria') : t('playView.tickFab.logAscentAria')}
-            />
-          </View>
-          <View style={drawerActionBarStyles.primarySlot}>
-            {layout.showPreviousNext ? (
-              <ActionButton
-                size="lg"
-                iconName="skip.next"
-                testID="play-drawer-next"
-                onPress={onNextClick}
-                disabled={!canSwipeNext}
-                accessibilityLabel={t('playView.actionBar.nextAria')}
-              />
-            ) : layout.innerTrailingSlot ? (
-              slotButton(layout.innerTrailingSlot)
-            ) : null}
-          </View>
-          <View style={drawerActionBarStyles.primarySlot}>
-            {layout.trailingSlot === 'lightbulb' ? (
-              // The bulb chosen, or back while Fell / Sent takes the second row
-              // with no wall button. It draws the same model as the wall button.
-              <WallControlBulb
-                model={wallControl}
-                showFace={showHolderBadge}
-                onPress={pressBulb}
-                onLongPress={holdBulb}
-              />
-            ) : layout.trailingSlot ? (
-              slotButton(layout.trailingSlot)
-            ) : null}
-          </View>
+      );
+    }
+    const renderPreviousOrInnerLeading = () => {
+      if (layout.showPreviousNext) {
+        return (
+          <ActionButton
+            size="lg"
+            iconName="skip.previous"
+            testID="play-drawer-previous"
+            onPress={onPrevClick}
+            disabled={!canSwipePrevious}
+            accessibilityLabel={t('playView.actionBar.previousAria')}
+          />
+        );
+      } else {
+        if (layout.innerLeadingSlot) {
+          return slotButton(layout.innerLeadingSlot);
+        } else {
+          return null;
+        }
+      }
+    };
+    const renderNextOrInnerTrailing = () => {
+      if (layout.showPreviousNext) {
+        return (
+          <ActionButton
+            size="lg"
+            iconName="skip.next"
+            testID="play-drawer-next"
+            onPress={onNextClick}
+            disabled={!canSwipeNext}
+            accessibilityLabel={t('playView.actionBar.nextAria')}
+          />
+        );
+      } else {
+        if (layout.innerTrailingSlot) {
+          return slotButton(layout.innerTrailingSlot);
+        } else {
+          return null;
+        }
+      }
+    };
+    const renderTrailingControl = () => {
+      if (layout.trailingSlot === 'lightbulb') {
+        return (
+          // The bulb chosen, or back while Fell / Sent takes the second row
+          // with no wall button. It draws the same model as the wall button.
+          <WallControlBulb model={wallControl} showFace={showHolderBadge} onPress={pressBulb} onLongPress={holdBulb} />
+        );
+      } else {
+        if (layout.trailingSlot) {
+          return slotButton(layout.trailingSlot);
+        } else {
+          return null;
+        }
+      }
+    };
+    return (
+      // Keyed, like each first row above, so swapping rows mounts fresh views.
+      // Reused across the swap, a slot kept a stale style from the
+      // `⏮ [wall button] ⏭` row it had been (the fixed 48pt ⏮ ⏭ slots, the
+      // button's flexible middle), and the five slots came back uneven: ✓ 23pt
+      // right of the wall button's centre, ☰ 53pt from ⏭ (#7017).
+      <View
+        key="tick"
+        style={[drawerActionBarStyles.rowPrimary, styles.rowTick, !hasSecondaryRow && styles.rowPrimaryAlone]}
+        testID="play-drawer-action-bar-primary-row"
+        onLayout={onPrimaryLayout}
+      >
+        {/* The climber's first button on (Mirror or the heart by default).
+                 An empty slot keeps the row's five-slot spacing. */}
+        <View style={drawerActionBarStyles.primarySlot}>
+          {layout.leadingSlot ? slotButton(layout.leadingSlot) : null}
         </View>
-      )}
+        {/* The optional arrows share their positions with the inner actions;
+                 Log stays in the middle whichever pair the climber chooses. */}
+        <View style={drawerActionBarStyles.primarySlot}>{renderPreviousOrInnerLeading()}</View>
+        <View style={drawerActionBarStyles.primarySlot}>
+          {/* The one prompt in the anonymous bar. It stays the hero slot and
+                   keeps its glyph — a visitor who came to log a send should not have
+                   to hunt for the way in — but it opens login carrying this URL
+                   instead of the tick sheet, and drops the ascent badge, which counts
+                   a logbook they do not have. */}
+          <TickButton
+            ascentCount={isAnonymous ? 0 : ascentCount}
+            onPress={isAnonymous ? handleSignIn : onTickPress}
+            onLongPress={isAnonymous ? undefined : onTickLongPress}
+            accessibilityLabel={isAnonymous ? t('mobile.anonymous.tickAria') : t('playView.tickFab.logAscentAria')}
+          />
+        </View>
+        <View style={drawerActionBarStyles.primarySlot}>{renderNextOrInnerTrailing()}</View>
+        <View style={drawerActionBarStyles.primarySlot}>{renderTrailingControl()}</View>
+      </View>
+    );
+  };
+  const renderSecondaryRow = () => {
+    if (layout.secondaryRow === 'confirm' && busyWall && onKeepTheirs && onCommit) {
+      return <BusyWallQuestionGroup model={busyWall} onKeep={onKeepTheirs} onPut={onCommit} />;
+    }
+    if (layout.secondaryRow === 'workoutOutcome' && workoutOutcome) {
+      return (
+        <WorkoutOutcomeRow
+          target={workoutOutcome}
+          wallLeftAtMs={workoutOutcomeWallLeftAtMs}
+          onOpenLogSheet={onTickPress}
+        />
+      );
+    }
+    if (typeof layout.secondaryRow === 'string') {
+      return null;
+    }
+    return layout.secondaryRow.map((item, index) => {
+      switch (item) {
+        case 'wallControl':
+          return (
+            <WallControlButton
+              key={item}
+              model={wallControl}
+              targetBoardId={wallControlBoardId}
+              // Alone in the row it reaches the screen's edges; between
+              // the bulb row's buttons it doesn't.
+              spansRow={wallControlSpansRow}
+              glow={wallGlow}
+              swap={wallSwap}
+              onPress={pressWallButton}
+              onLongPress={holdWallButton}
+              onDrive={driveWallButton}
+              onSwipe={swipeWallButton}
+              onSwipeCancel={cancelWallButtonSwipe}
+            />
+          );
+        case 'angle':
+          return onOpenAngleSelector && currentAngle != null ? (
+            <AnglePill
+              key={item}
+              angle={currentAngle}
+              onPress={onOpenAngleSelector}
+              accessibilityLabel={t('mobile.angleSelector.title')}
+            />
+          ) : null;
+        case 'spacer':
+          return <View key={`${item}-${index}`} style={drawerActionBarStyles.spacer} />;
+        // Share is a pure client action and the whole point of a read-only
+        // climb page, so an anonymous reader keeps it.
+        case 'share':
+          return onShare ? (
+            <ShareButton key={item} size="sm" onPress={onShare} accessibilityLabel={tClimbs('mobile.climbRow.share')} />
+          ) : null;
+        // The bulb's row (#7000): the climber's other buttons, small, either side.
+        case 'mirror':
+          return (
+            <ActionButton
+              key={item}
+              size="sm"
+              iconName="mirror"
+              onPress={handleMirror}
+              active={isMirrored}
+              activeColor={theme.brandColors.primary}
+              accessibilityLabel={
+                isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria')
+              }
+            />
+          );
+        case 'favorite':
+          return <FavoriteButton key={item} size="sm" isFavorited={isFavorited} onPress={handleFavorite} />;
+        case 'playNext':
+          return (
+            <ActionButton
+              key={item}
+              size="sm"
+              iconName="queue.next"
+              onPress={() => onPlayNext?.()}
+              disabled={playNextDisabled || !onPlayNext}
+              accessibilityLabel={tClimbs('mobile.climbActions.playNext')}
+              accessibilityHint={playNextDisabled ? tClimbs('mobile.climbActions.playNextActiveHint') : undefined}
+            />
+          );
+        case 'queue':
+          return (
+            <QueueButton
+              key={item}
+              size="sm"
+              remainingCount={remainingQueueCount}
+              upNextBadgeCount={upNextBadgeCount}
+              onPress={onOpenQueue}
+            />
+          );
+      }
+    });
+  };
+  return (
+    <View
+      testID="play-drawer-action-bar"
+      style={
+        edge === 'top'
+          ? [drawerActionBarStyles.container, { borderTopColor: theme.systemColors.separator }]
+          : [styles.containerAbove, { borderBottomColor: theme.systemColors.separator }]
+      }
+    >
+      {renderPrimaryRow()}
 
       {hasSecondaryRow ? (
         <View style={[drawerActionBarStyles.rowSecondary, styles.rowSecondaryHeight]} onLayout={onSecondaryLayout}>
-          {layout.secondaryRow === 'confirm' && busyWall && onKeepTheirs && onCommit ? (
-            <BusyWallQuestionGroup model={busyWall} onKeep={onKeepTheirs} onPut={onCommit} />
-          ) : layout.secondaryRow === 'workoutOutcome' && workoutOutcome ? (
-            <WorkoutOutcomeRow
-              target={workoutOutcome}
-              wallLeftAtMs={workoutOutcomeWallLeftAtMs}
-              onOpenLogSheet={onTickPress}
-            />
-          ) : typeof layout.secondaryRow === 'string' ? null : (
-            layout.secondaryRow.map((item, index) => {
-              switch (item) {
-                case 'wallControl':
-                  return (
-                    <WallControlButton
-                      key={item}
-                      model={wallControl}
-                      targetBoardId={wallControlBoardId}
-                      // Alone in the row it reaches the screen's edges; between
-                      // the bulb row's buttons it doesn't.
-                      spansRow={wallControlSpansRow}
-                      glow={wallGlow}
-                      swap={wallSwap}
-                      onPress={pressWallButton}
-                      onLongPress={holdWallButton}
-                      onDrive={driveWallButton}
-                      onSwipe={swipeWallButton}
-                      onSwipeCancel={cancelWallButtonSwipe}
-                    />
-                  );
-                case 'angle':
-                  return onOpenAngleSelector && currentAngle != null ? (
-                    <AnglePill
-                      key={item}
-                      angle={currentAngle}
-                      onPress={onOpenAngleSelector}
-                      accessibilityLabel={t('mobile.angleSelector.title')}
-                    />
-                  ) : null;
-                case 'spacer':
-                  return <View key={`${item}-${index}`} style={drawerActionBarStyles.spacer} />;
-                // Share is a pure client action and the whole point of a read-only
-                // climb page, so an anonymous reader keeps it.
-                case 'share':
-                  return onShare ? (
-                    <ShareButton
-                      key={item}
-                      size="sm"
-                      onPress={onShare}
-                      accessibilityLabel={tClimbs('mobile.climbRow.share')}
-                    />
-                  ) : null;
-                // The bulb's row (#7000): the climber's other buttons, small, either side.
-                case 'mirror':
-                  return (
-                    <ActionButton
-                      key={item}
-                      size="sm"
-                      iconName="mirror"
-                      onPress={handleMirror}
-                      active={isMirrored}
-                      activeColor={theme.brandColors.primary}
-                      accessibilityLabel={
-                        isMirrored ? t('playView.actionBar.unmirrorAria') : t('playView.actionBar.mirrorAria')
-                      }
-                    />
-                  );
-                case 'favorite':
-                  return <FavoriteButton key={item} size="sm" isFavorited={isFavorited} onPress={handleFavorite} />;
-                case 'playNext':
-                  return (
-                    <ActionButton
-                      key={item}
-                      size="sm"
-                      iconName="queue.next"
-                      onPress={() => onPlayNext?.()}
-                      disabled={playNextDisabled || !onPlayNext}
-                      accessibilityLabel={tClimbs('mobile.climbActions.playNext')}
-                      accessibilityHint={
-                        playNextDisabled ? tClimbs('mobile.climbActions.playNextActiveHint') : undefined
-                      }
-                    />
-                  );
-                case 'queue':
-                  return (
-                    <QueueButton
-                      key={item}
-                      size="sm"
-                      remainingCount={remainingQueueCount}
-                      upNextBadgeCount={upNextBadgeCount}
-                      onPress={onOpenQueue}
-                    />
-                  );
-              }
-            })
-          )}
+          {renderSecondaryRow()}
         </View>
       ) : null}
     </View>

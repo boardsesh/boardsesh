@@ -72,14 +72,19 @@ export function usePlayerKeyboardNavigation({
       if (target.closest(ARROW_CONTROL_SELECTOR)) {
         return;
       }
-      const action =
-        event.key === 'ArrowLeft' && canPrevious
-          ? onPrevious
-          : event.key === 'ArrowRight' && canNext
-            ? onNext
-            : event.key === 'Escape'
-              ? onEscape
-              : undefined;
+      const resolveAction = () => {
+        if (event.key === 'ArrowLeft' && canPrevious) {
+          return onPrevious;
+        }
+        if (event.key === 'ArrowRight' && canNext) {
+          return onNext;
+        }
+        if (event.key === 'Escape') {
+          return onEscape;
+        }
+        return undefined;
+      };
+      const action = resolveAction();
       if (!action) {
         return;
       }

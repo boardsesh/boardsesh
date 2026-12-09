@@ -456,14 +456,19 @@ describe('PlayDrawerActionBar', () => {
     themeState.scheme = scheme;
     const props = { ...baseProps, buttons: DEFAULT_PLAYER_BUTTONS, previousNext: false, ascentCount: 0 };
     const rendered = render(createElement(PlayDrawerActionBar, props));
-    const expectedColor =
-      variant === 'liquidGlass'
-        ? scheme === 'dark'
-          ? '#FFFFFF'
-          : '#1C1C1E'
-        : scheme === 'dark'
-          ? '#D0D0D0'
-          : '#3C3C43';
+    const resolveExpectedColor = () => {
+      if (variant === 'liquidGlass') {
+        if (scheme === 'dark') {
+          return '#FFFFFF' as const;
+        }
+        return '#1C1C1E' as const;
+      }
+      if (scheme === 'dark') {
+        return '#D0D0D0' as const;
+      }
+      return '#3C3C43' as const;
+    };
+    const expectedColor = resolveExpectedColor();
     for (const ascentCount of [0, 1, 140]) {
       rendered.rerender(createElement(PlayDrawerActionBar, { ...props, ascentCount }));
       const tick = rendered.container.querySelector('[data-icon="tick.fill"]');
@@ -473,7 +478,16 @@ describe('PlayDrawerActionBar', () => {
       expect(tick?.getAttribute('data-icon-size')).toBe('56');
       const target = rendered.getByTestId('play-drawer-tick');
       expect(target.getAttribute('data-background')).toBeNull();
-      expect(target.textContent).toBe(ascentCount === 0 ? '' : ascentCount === 140 ? '99+' : '1');
+      const resolveExpectedAscentBadge = () => {
+        if (ascentCount === 0) {
+          return '' as const;
+        }
+        if (ascentCount === 140) {
+          return '99+' as const;
+        }
+        return '1' as const;
+      };
+      expect(target.textContent).toBe(resolveExpectedAscentBadge());
     }
   });
 

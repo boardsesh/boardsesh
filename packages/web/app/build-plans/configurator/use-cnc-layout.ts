@@ -130,15 +130,19 @@ export function useCncLayout(
     retry: false,
   });
 
+  const resolveErrorKey = () => {
+    if (debouncedConfig !== null && missingAuth && !authLoading) {
+      return 'generic' as const;
+    }
+    if (query.error) {
+      return cncErrorKey(query.error);
+    }
+    return null;
+  };
   return {
     summary: query.data?.summary ?? null,
     model: query.data?.model ?? null,
     isLoading: query.isFetching || (debouncedConfig !== null && missingAuth && authLoading),
-    errorKey:
-      debouncedConfig !== null && missingAuth && !authLoading
-        ? 'generic'
-        : query.error
-          ? cncErrorKey(query.error)
-          : null,
+    errorKey: resolveErrorKey(),
   };
 }

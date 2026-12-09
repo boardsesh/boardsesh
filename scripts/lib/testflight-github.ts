@@ -20,7 +20,15 @@ function stream(error: unknown, name: 'stdout' | 'stderr'): string {
     return '';
   }
   const contents: unknown = (error as Record<string, unknown>)[name];
-  return typeof contents === 'string' ? contents : Buffer.isBuffer(contents) ? contents.toString('utf8') : '';
+  if (typeof contents === 'string') {
+    return contents;
+  } else {
+    if (Buffer.isBuffer(contents)) {
+      return contents.toString('utf8');
+    } else {
+      return '';
+    }
+  }
 }
 
 /** --include also prefixes each page inside gh's --paginate --slurp array. */
@@ -72,12 +80,16 @@ function rateLimited(error: unknown, output: ReturnType<typeof response>): boole
 
 function retryDelay(headers: Map<string, string>, attempt: number, now: number): number {
   const retryAfter = headers.get('retry-after');
-  const afterMs =
-    retryAfter === undefined
-      ? NaN
-      : /^\d+(?:\.\d+)?$/.test(retryAfter)
-        ? Number(retryAfter) * 1000
-        : Date.parse(retryAfter) - now;
+  const resolveAfterMs = () => {
+    if (retryAfter === undefined) {
+      return NaN;
+    }
+    if (/^\d+(?:\.\d+)?$/.test(retryAfter)) {
+      return Number(retryAfter) * 1000;
+    }
+    return Date.parse(retryAfter) - now;
+  };
+  const afterMs = resolveAfterMs();
   const reset = headers.get('x-ratelimit-reset');
   const resetMs =
     headers.get('x-ratelimit-remaining') === '0' && reset && /^\d+$/.test(reset) ? Number(reset) * 1000 - now : NaN;

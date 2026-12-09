@@ -291,7 +291,16 @@ export async function runBackfill(options: Options): Promise<number> {
   }
   if (failed > 0) {
     const recoveryScope = options.userId ? `--user ${options.userId}` : `--resume-from ${firstFailedUserId}`;
-    const recoveryMode = options.apply ? ' --apply' : options.simulate ? ' --simulate' : '';
+    const resolveRecoveryMode = () => {
+      if (options.apply) {
+        return ' --apply' as const;
+      }
+      if (options.simulate) {
+        return ' --simulate' as const;
+      }
+      return '' as const;
+    };
+    const recoveryMode = resolveRecoveryMode();
     const recoveryLimit = options.limit !== null ? ` --limit ${options.limit}` : '';
     logger.warn(
       `[backfill-inferred-sessions] retry with ${recoveryScope}${recoveryMode}${recoveryLimit} --delay-ms ${options.delayMs}`,

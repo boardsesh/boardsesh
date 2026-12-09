@@ -23,24 +23,32 @@ export async function toolResult(operation: () => unknown) {
     const structuredContent = { result };
     return { content: [{ type: 'text' as const, text: JSON.stringify(structuredContent) }], structuredContent };
   } catch (error) {
-    const detail =
-      error instanceof McpError
-        ? {
-            code: error.code,
-            message: error.message,
-            ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
-          }
-        : error instanceof z.ZodError
-          ? {
-              code: 'invalid_data',
-              message: 'The request or API response did not match the supported contract.',
-              fields: error.issues.map((issue) => issue.path.join('.')),
-            }
-          : {
-              code: 'operation_failed',
-              message:
-                'The operation could not finish. Check your connection and try again. Existing workout drafts keep their original request IDs.',
-            };
+    const resolveDetail = () => {
+      if (error instanceof McpError) {
+        return {
+          code: error.code,
+          message: error.message,
+          ...(error.retryAfterSeconds
+            ? {
+                retryAfterSeconds: error.retryAfterSeconds,
+              }
+            : {}),
+        };
+      }
+      if (error instanceof z.ZodError) {
+        return {
+          code: 'invalid_data',
+          message: 'The request or API response did not match the supported contract.',
+          fields: error.issues.map((issue) => issue.path.join('.')),
+        };
+      }
+      return {
+        code: 'operation_failed',
+        message:
+          'The operation could not finish. Check your connection and try again. Existing workout drafts keep their original request IDs.',
+      };
+    };
+    const detail = resolveDetail();
     const structuredContent = { result: { error: detail } };
     return {
       isError: true,

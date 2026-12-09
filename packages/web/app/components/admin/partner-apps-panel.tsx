@@ -516,6 +516,94 @@ export default function PartnerAppsPanel() {
     }
   };
 
+  const renderPartnerAppsResult = () => {
+    if (loading) {
+      return <CircularProgress aria-label={t('partnerApps.loading')} />;
+    }
+    if (error) {
+      return (
+        <Alert severity="error" action={<Button onClick={() => void load()}>{t('partnerApps.retry')}</Button>}>
+          {t('partnerApps.loadError')}
+        </Alert>
+      );
+    }
+    return (
+      <>
+        <Typography>
+          {t('partnerApps.total', {
+            count: totalCount,
+          })}
+        </Typography>
+        {apps.length === 0 ? (
+          <Typography>{t('partnerApps.empty')}</Typography>
+        ) : (
+          <TableContainer>
+            <Table
+              sx={{
+                display: {
+                  xs: 'block',
+                  md: 'table',
+                },
+              }}
+            >
+              <TableHead
+                sx={{
+                  display: {
+                    xs: 'none',
+                    md: 'table-header-group',
+                  },
+                }}
+              >
+                <TableRow>
+                  <TableCell>{t('partnerApps.app')}</TableCell>
+                  <TableCell>{t('partnerApps.developer')}</TableCell>
+                  <TableCell>{t('partnerApps.connections')}</TableCell>
+                  <TableCell>{t('partnerApps.limits')}</TableCell>
+                  <TableCell>{t('partnerApps.actions')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody
+                sx={{
+                  display: {
+                    xs: 'block',
+                    md: 'table-row-group',
+                  },
+                }}
+              >
+                {token &&
+                  apps.map((app) => (
+                    <PartnerAppRow
+                      key={app.clientId}
+                      app={app}
+                      token={token}
+                      historyVersion={historyVersion}
+                      onModerate={(target) => {
+                        setModerationNotice(null);
+                        setModerating(target);
+                      }}
+                      onSaved={(updated) => {
+                        if (token === currentToken.current) {
+                          replaceApps([updated]);
+                          setHistoryVersion((previous) => previous + 1);
+                        }
+                      }}
+                    />
+                  ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+        <Stack direction="row" spacing={2}>
+          <Button disabled={offset === 0} onClick={() => setOffset((previous) => Math.max(0, previous - PAGE_SIZE))}>
+            {t('partnerApps.previous')}
+          </Button>
+          <Button disabled={!hasMore} onClick={() => setOffset((previous) => previous + PAGE_SIZE)}>
+            {t('partnerApps.next')}
+          </Button>
+        </Stack>
+      </>
+    );
+  };
   return (
     <Stack spacing={2}>
       <Alert severity="info">{t('partnerApps.limitsHelp')}</Alert>
@@ -542,63 +630,7 @@ export default function PartnerAppsPanel() {
         />
         <Button type="submit">{t('partnerApps.searchAction')}</Button>
       </Box>
-      {loading ? (
-        <CircularProgress aria-label={t('partnerApps.loading')} />
-      ) : error ? (
-        <Alert severity="error" action={<Button onClick={() => void load()}>{t('partnerApps.retry')}</Button>}>
-          {t('partnerApps.loadError')}
-        </Alert>
-      ) : (
-        <>
-          <Typography>{t('partnerApps.total', { count: totalCount })}</Typography>
-          {apps.length === 0 ? (
-            <Typography>{t('partnerApps.empty')}</Typography>
-          ) : (
-            <TableContainer>
-              <Table sx={{ display: { xs: 'block', md: 'table' } }}>
-                <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
-                  <TableRow>
-                    <TableCell>{t('partnerApps.app')}</TableCell>
-                    <TableCell>{t('partnerApps.developer')}</TableCell>
-                    <TableCell>{t('partnerApps.connections')}</TableCell>
-                    <TableCell>{t('partnerApps.limits')}</TableCell>
-                    <TableCell>{t('partnerApps.actions')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody sx={{ display: { xs: 'block', md: 'table-row-group' } }}>
-                  {token &&
-                    apps.map((app) => (
-                      <PartnerAppRow
-                        key={app.clientId}
-                        app={app}
-                        token={token}
-                        historyVersion={historyVersion}
-                        onModerate={(target) => {
-                          setModerationNotice(null);
-                          setModerating(target);
-                        }}
-                        onSaved={(updated) => {
-                          if (token === currentToken.current) {
-                            replaceApps([updated]);
-                            setHistoryVersion((previous) => previous + 1);
-                          }
-                        }}
-                      />
-                    ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-          <Stack direction="row" spacing={2}>
-            <Button disabled={offset === 0} onClick={() => setOffset((previous) => Math.max(0, previous - PAGE_SIZE))}>
-              {t('partnerApps.previous')}
-            </Button>
-            <Button disabled={!hasMore} onClick={() => setOffset((previous) => previous + PAGE_SIZE)}>
-              {t('partnerApps.next')}
-            </Button>
-          </Stack>
-        </>
-      )}
+      {renderPartnerAppsResult()}
       {moderating && (
         <PartnerModerationDialog
           key={`${moderating.action}:${moderating.app.clientId}`}

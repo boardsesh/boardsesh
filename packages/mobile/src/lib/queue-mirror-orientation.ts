@@ -16,12 +16,16 @@ export function resolveTickMirror(
     return climb.mirrored === true;
   }
   const current = snapshot.currentClimbQueueItem;
-  const occurrence =
-    queueItemUuid !== undefined
-      ? current?.uuid === queueItemUuid
-        ? current
-        : snapshot.queue.find((item) => item.uuid === queueItemUuid)
-      : current;
+  const resolveOccurrence = () => {
+    if (queueItemUuid !== undefined) {
+      if (current?.uuid === queueItemUuid) {
+        return current;
+      }
+      return snapshot.queue.find((item) => item.uuid === queueItemUuid);
+    }
+    return current;
+  };
+  const occurrence = resolveOccurrence();
   return occurrence?.climb.uuid === climb.uuid ? occurrence.climb.mirrored === true : climb.mirrored === true;
 }
 

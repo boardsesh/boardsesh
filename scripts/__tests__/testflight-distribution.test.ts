@@ -229,12 +229,26 @@ describe('distribution result capture after earlier job failures', () => {
           return '';
         }
         const older = runId === '1';
-        const statusForRun = older ? (options.rerunTerminal ? 'terminal-failure' : 'deferred-beta-review') : status;
-        const checkedAt = older
-          ? options.rerunTerminal
-            ? '2026-11-01T14:00:00Z'
-            : '2026-11-01T12:00:00Z'
-          : identity.checkedAt;
+        const resolveStatusForRun = () => {
+          if (older) {
+            if (options.rerunTerminal) {
+              return 'terminal-failure' as const;
+            }
+            return 'deferred-beta-review' as const;
+          }
+          return status;
+        };
+        const statusForRun = resolveStatusForRun();
+        const resolveCheckedAt = () => {
+          if (older) {
+            if (options.rerunTerminal) {
+              return '2026-11-01T14:00:00Z' as const;
+            }
+            return '2026-11-01T12:00:00Z' as const;
+          }
+          return identity.checkedAt;
+        };
+        const checkedAt = resolveCheckedAt();
         const oldReceipt = {
           ...receipt,
           buildNumber: '7',
@@ -304,13 +318,28 @@ describe('distribution result capture after earlier job failures', () => {
       if (endpoint.includes('/workflows/')) {
         const page = Number(endpoint.match(/&page=(\d+)/)?.[1]);
         pages.push(page);
-        const ids = options.neverDistributed
-          ? []
-          : options.paginate
-            ? page === 1
-              ? [...Array.from({ length: 98 }, (_, index) => index + 100), 3, 2]
-              : [1]
-            : [3, 2, 1];
+        const resolveIds = () => {
+          if (options.neverDistributed) {
+            return [];
+          }
+          if (options.paginate) {
+            if (page === 1) {
+              return [
+                ...Array.from(
+                  {
+                    length: 98,
+                  },
+                  (_, index) => index + 100,
+                ),
+                3,
+                2,
+              ];
+            }
+            return [1];
+          }
+          return [3, 2, 1];
+        };
+        const ids = resolveIds();
         return JSON.stringify({
           workflow_runs: ids.map((id) => ({
             id,

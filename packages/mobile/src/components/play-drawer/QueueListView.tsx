@@ -438,6 +438,21 @@ function QueueListComponent({
           );
 
         case 'section-header':
+          const resolveTitle = () => {
+            if (row.section === 'history') {
+              return t('queueList.sectionHistory');
+            }
+            if (row.section === 'now') {
+              return t('queueList.sectionNow');
+            }
+            if (row.section === 'upNext') {
+              return t('queueList.sectionUpNext');
+            }
+            if (row.section === 'thenFrom') {
+              return thenFromTitle;
+            }
+            return t('queueList.sectionPopular');
+          };
           return (
             <View>
               {row.divider ? (
@@ -447,19 +462,7 @@ function QueueListComponent({
                 />
               ) : null}
               {/* Literal keys, so the i18n orphan check can see each one. */}
-              <SectionHeader
-                title={
-                  row.section === 'history'
-                    ? t('queueList.sectionHistory')
-                    : row.section === 'now'
-                      ? t('queueList.sectionNow')
-                      : row.section === 'upNext'
-                        ? t('queueList.sectionUpNext')
-                        : row.section === 'thenFrom'
-                          ? thenFromTitle
-                          : t('queueList.sectionPopular')
-                }
-              />
+              <SectionHeader title={resolveTitle()} />
             </View>
           );
 

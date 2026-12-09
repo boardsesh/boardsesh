@@ -206,6 +206,31 @@ export function SprayWallReportsScreen() {
       </View>
     );
   }
+  const resolveListEmptyComponent = () => {
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={refresh} />;
+    }
+    if (isPending) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.state}>
+          <Text>{t('sprayModeration.loadError')}</Text>
+          <Button title={tCommon('actions.retry')} onPress={refresh} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text variant="headline">{t('sprayModeration.empty')}</Text>
+      </View>
+    );
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList
@@ -217,24 +242,7 @@ export function SprayWallReportsScreen() {
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={refresh} tintColor={brandColors.primary} />
         }
-        ListEmptyComponent={
-          offline.isBlocked && offline.reason ? (
-            <OfflineState reason={offline.reason} onRetry={refresh} />
-          ) : isPending ? (
-            <View style={styles.state}>
-              <ActivityIndicator size="large" />
-            </View>
-          ) : isError ? (
-            <View style={styles.state}>
-              <Text>{t('sprayModeration.loadError')}</Text>
-              <Button title={tCommon('actions.retry')} onPress={refresh} />
-            </View>
-          ) : (
-            <View style={styles.state}>
-              <Text variant="headline">{t('sprayModeration.empty')}</Text>
-            </View>
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
       />
     </View>
   );

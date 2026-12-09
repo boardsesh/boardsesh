@@ -418,6 +418,52 @@ export default function CommunityPlaylistsScreen() {
     );
   }
 
+  const resolveListFooterComponent = () => {
+    if (showRefreshError) {
+      return (
+        <PressableSurface
+          style={styles.footer}
+          onPress={refetch}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('library.community.errors.loadTitle')} ${t('library.errors.tryAgain')}`}
+        >
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
+            {t('library.community.errors.loadTitle')}
+          </Text>
+          <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
+            {t('library.errors.tryAgain')}
+          </Text>
+        </PressableSurface>
+      );
+    }
+    if (hasLoadMoreError) {
+      return (
+        <PressableSurface
+          style={styles.footer}
+          onPress={retryLoadMore}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('library.community.loadMoreError')} ${t('library.errors.tryAgain')}`}
+        >
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
+            {t('library.community.loadMoreError')}
+          </Text>
+          <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
+            {t('library.errors.tryAgain')}
+          </Text>
+        </PressableSurface>
+      );
+    }
+    if (isLoadingMore || (isLoading && playlists.length > 0 && !pullRefresh.refreshing)) {
+      return (
+        // The second case is the footer's own refresh retry, which has no
+        // pull spinner to show it is working.
+        <View style={styles.footer}>
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       {browse?.title ? <Stack.Screen options={{ title: browse.title }} /> : null}
@@ -525,43 +571,7 @@ export default function CommunityPlaylistsScreen() {
             />
           }
           ListEmptyComponent={listEmpty}
-          ListFooterComponent={
-            showRefreshError ? (
-              <PressableSurface
-                style={styles.footer}
-                onPress={refetch}
-                accessibilityRole="button"
-                accessibilityLabel={`${t('library.community.errors.loadTitle')} ${t('library.errors.tryAgain')}`}
-              >
-                <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
-                  {t('library.community.errors.loadTitle')}
-                </Text>
-                <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
-                  {t('library.errors.tryAgain')}
-                </Text>
-              </PressableSurface>
-            ) : hasLoadMoreError ? (
-              <PressableSurface
-                style={styles.footer}
-                onPress={retryLoadMore}
-                accessibilityRole="button"
-                accessibilityLabel={`${t('library.community.loadMoreError')} ${t('library.errors.tryAgain')}`}
-              >
-                <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.footerError}>
-                  {t('library.community.loadMoreError')}
-                </Text>
-                <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.footerRetry}>
-                  {t('library.errors.tryAgain')}
-                </Text>
-              </PressableSurface>
-            ) : isLoadingMore || (isLoading && playlists.length > 0 && !pullRefresh.refreshing) ? (
-              // The second case is the footer's own refresh retry, which has no
-              // pull spinner to show it is working.
-              <View style={styles.footer}>
-                <ActivityIndicator size="small" />
-              </View>
-            ) : null
-          }
+          ListFooterComponent={resolveListFooterComponent()}
         />
       </ReadableColumn>
     </View>

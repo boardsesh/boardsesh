@@ -119,7 +119,16 @@ export const BoardLookPreviewCard = React.memo(function BoardLookPreviewCard({
   // when the choice changes.
   const dimmed = style.dimUnselected && !selected;
   const emphasis = useSharedValue(dimmed ? 0 : 1);
-  emphasis.value = reduceMotion ? (dimmed ? 0 : 1) : withSpring(dimmed ? 0 : 1, springs.snappy);
+  const resolveBoardLookPreviewCard = () => {
+    if (reduceMotion) {
+      if (dimmed) {
+        return 0 as const;
+      }
+      return 1 as const;
+    }
+    return withSpring(dimmed ? 0 : 1, springs.snappy);
+  };
+  emphasis.value = resolveBoardLookPreviewCard();
   const emphasisStyle = useAnimatedStyle(() => ({
     opacity: opacityTokens.peek + (1 - opacityTokens.peek) * emphasis.value,
     // Transform only — never a layout width change, or the rail's snap interval

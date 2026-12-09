@@ -337,27 +337,38 @@ export const createMockRedis = (): MockRedis => {
           stored?.historyCountVersion !== undefined &&
           stored.historyCountVersion !== '' &&
           Number(stored.historyCountVersion) === (Number(stored?.version) || 0);
-        const currentChangedAt =
-          stored?.currentUuid === undefined ||
-          stored.currentChangedAt === undefined ||
-          !storedFieldsFresh ||
-          stored.currentUuid !== currentUuid
-            ? now
-            : stored.currentChangedAt;
+        const resolveEval2 = () => {
+          if (
+            stored?.currentUuid === undefined ||
+            stored.currentChangedAt === undefined ||
+            !storedFieldsFresh ||
+            stored.currentUuid !== currentUuid
+          ) {
+            return now;
+          }
+          return stored.currentChangedAt;
+        };
+        const currentChangedAt = resolveEval2();
         const actorFresh =
           stored?.currentChangedByVersion !== undefined &&
           stored.currentChangedByVersion !== '' &&
           Number(stored.currentChangedByVersion) === (Number(stored?.version) || 0);
-        const currentChangedBy =
-          currentUuid === ''
-            ? ''
-            : storedFieldsFresh && stored?.currentUuid === currentUuid
-              ? actorFresh
-                ? (stored.currentChangedBy ?? '')
-                : ''
-              : storedFieldsFresh || (stored?.version === undefined && versionFloor === 0)
-                ? incomingActor
-                : '';
+        const resolveEval = () => {
+          if (currentUuid === '') {
+            return '' as const;
+          }
+          if (storedFieldsFresh && stored?.currentUuid === currentUuid) {
+            if (actorFresh) {
+              return stored.currentChangedBy ?? '';
+            }
+            return '' as const;
+          }
+          if (storedFieldsFresh || (stored?.version === undefined && versionFloor === 0)) {
+            return incomingActor;
+          }
+          return '' as const;
+        };
+        const currentChangedBy = resolveEval();
         if (!hashes.has(sessionKey)) {
           hashes.set(sessionKey, {});
         }

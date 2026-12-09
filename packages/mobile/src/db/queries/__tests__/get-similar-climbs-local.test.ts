@@ -35,7 +35,16 @@ let seq = 0;
 
 /** Kilter frames: first hold STARTING (r12), the rest HAND (r13). Woods: r4 / r2. Spray: r1 / r2. */
 function framesFor(boardType: string, holds: number[]): string {
-  const [start, hand] = boardType === 'woods' ? [4, 2] : boardType === 'spray' ? [1, 2] : [12, 13];
+  const resolveFixtureHoldRoles = () => {
+    if (boardType === 'woods') {
+      return [4, 2];
+    }
+    if (boardType === 'spray') {
+      return [1, 2];
+    }
+    return [12, 13];
+  };
+  const [start, hand] = resolveFixtureHoldRoles();
   return holds.map((holdId, index) => `p${holdId}r${index === 0 ? start : hand}`).join('');
 }
 

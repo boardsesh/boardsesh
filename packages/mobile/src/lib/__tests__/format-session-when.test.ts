@@ -13,7 +13,19 @@ const PARTS = ['morning', 'afternoon', 'evening', 'night'];
 function expected(ts: string): string {
   const day = Number(formatTickAbsoluteTime(ts, 'd'));
   const h = Number(formatTickAbsoluteTime(ts, 'H'));
-  const part = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 21 ? 'evening' : 'night';
+  const resolvePart = () => {
+    if (h >= 5 && h < 12) {
+      return 'morning' as const;
+    }
+    if (h >= 12 && h < 17) {
+      return 'afternoon' as const;
+    }
+    if (h >= 17 && h < 21) {
+      return 'evening' as const;
+    }
+    return 'night' as const;
+  };
+  const part = resolvePart();
   return `${WEEKDAYS[day]} ${part}`;
 }
 

@@ -158,7 +158,16 @@ export function clampRefineBrushPt(screenPt: number, range: RefineBrushRange): n
 /** The size at a 0-1 position along the range's log track. */
 export function refineBrushPtAtRatio(ratio: number, minPt: number, maxPt: number): number {
   'worklet';
-  const clamped = ratio < 0 ? 0 : ratio > 1 ? 1 : ratio;
+  const resolveClamped = () => {
+    if (ratio < 0) {
+      return 0 as const;
+    }
+    if (ratio > 1) {
+      return 1 as const;
+    }
+    return ratio;
+  };
+  const clamped = resolveClamped();
   return minPt * (maxPt / minPt) ** clamped;
 }
 

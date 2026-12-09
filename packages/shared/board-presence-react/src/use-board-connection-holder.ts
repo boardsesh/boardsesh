@@ -196,12 +196,16 @@ export function useBoardConnectionHolder({
             if (!isCurrentCycle(cycle)) {
               return;
             }
-            const eventSeq =
-              event.__typename === 'BoardClimbSet'
-                ? event.climb.seq
-                : event.__typename === 'BoardLayersChanged'
-                  ? event.snapshot.seq
-                  : event.seq;
+            const resolveEventSeq = () => {
+              if (event.__typename === 'BoardClimbSet') {
+                return event.climb.seq;
+              }
+              if (event.__typename === 'BoardLayersChanged') {
+                return event.snapshot.seq;
+              }
+              return event.seq;
+            };
+            const eventSeq = resolveEventSeq();
             const gap = highestObservedSeq !== null && eventSeq > highestObservedSeq + 1;
             highestObservedSeq = Math.max(highestObservedSeq ?? eventSeq, eventSeq);
             if (event.__typename === 'BoardConnectionChanged') {

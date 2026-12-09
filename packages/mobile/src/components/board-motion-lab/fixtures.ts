@@ -157,8 +157,19 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 function encodeFrames(holds: readonly PlacedHold[], codes: RoleCodes, swapHandAndFoot: boolean): string {
   return holds
     .map(({ id, band }) => {
-      let role: keyof RoleCodes =
-        band === 'start' ? 'STARTING' : band === 'finish' ? 'FINISH' : band === 'foot' ? 'FOOT' : 'HAND';
+      const resolveRole = (): keyof RoleCodes => {
+        if (band === 'start') {
+          return 'STARTING' as const;
+        }
+        if (band === 'finish') {
+          return 'FINISH' as const;
+        }
+        if (band === 'foot') {
+          return 'FOOT' as const;
+        }
+        return 'HAND' as const;
+      };
+      let role: keyof RoleCodes = resolveRole();
       if (swapHandAndFoot && role === 'HAND') {
         role = 'FOOT';
       } else if (swapHandAndFoot && role === 'FOOT') {

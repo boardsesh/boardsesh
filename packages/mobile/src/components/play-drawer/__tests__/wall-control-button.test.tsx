@@ -304,20 +304,27 @@ type ModelOptions = {
 function modelFor(state: WallControlState, options: ModelOptions = {}): WallControlModel {
   const { holder = null, crewName = 'Sam', commitLabel = 'putOnWall' } = options;
   const self = holder === 'self';
+  const resolvePressAction = () => {
+    if (state === 'take_wall') {
+      return 'takeWall' as const;
+    }
+    if (state === 'release_wall') {
+      return 'releaseWall' as const;
+    }
+    if (state === 'connect') {
+      return 'connect' as const;
+    }
+    if (holder === 'crew') {
+      return 'relay' as const;
+    }
+    if (self) {
+      return 'disconnect' as const;
+    }
+    return 'noop' as const;
+  };
   return resolveWallControl({
     commitButton: state === 'put_on_wall' ? 'putOnWall' : null,
-    pressAction:
-      state === 'take_wall'
-        ? 'takeWall'
-        : state === 'release_wall'
-          ? 'releaseWall'
-          : state === 'connect'
-            ? 'connect'
-            : holder === 'crew'
-              ? 'relay'
-              : self
-                ? 'disconnect'
-                : 'noop',
+    pressAction: resolvePressAction(),
     holderIsAuthoritative: holder === 'crew',
     localConnected: self && state !== 'release_wall',
     pending: options.pending ?? false,
@@ -837,9 +844,18 @@ describe('WallControlButton', () => {
     it.each(['connect', 'put_on_wall', 'dark', 'crew'] as const)(
       'keeps the physical %s action plain without driving',
       (state) => {
+        const resolveHolder = () => {
+          if (state === 'connect') {
+            return null;
+          }
+          if (state === 'crew') {
+            return 'crew' as const;
+          }
+          return 'self' as const;
+        };
         const view = renderButton(
           modelFor(state, {
-            holder: state === 'connect' ? null : state === 'crew' ? 'crew' : 'self',
+            holder: resolveHolder(),
             navigationCommits: false,
           }),
           { glow: GLOW },

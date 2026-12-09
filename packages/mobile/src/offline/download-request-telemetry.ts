@@ -71,17 +71,19 @@ function tracker() {
     createId: randomUUID,
     now: Date.now,
     report: ({ kind, context }) => {
-      track(
-        kind === 'requested'
-          ? SHARED_EVENTS.OfflineBoardDownloadRequested
-          : kind === 'started'
-            ? SHARED_EVENTS.OfflineBoardDownloadRequestStarted
-            : SHARED_EVENTS.OfflineBoardDownloadRequestResolved,
-        {
-          ...contextProperties(context),
-          ...(kind === 'resolved' ? { outcome: context.state, resolvedAt: new Date().toISOString() } : {}),
-        },
-      );
+      const resolveReport = () => {
+        if (kind === 'requested') {
+          return SHARED_EVENTS.OfflineBoardDownloadRequested;
+        }
+        if (kind === 'started') {
+          return SHARED_EVENTS.OfflineBoardDownloadRequestStarted;
+        }
+        return SHARED_EVENTS.OfflineBoardDownloadRequestResolved;
+      };
+      track(resolveReport(), {
+        ...contextProperties(context),
+        ...(kind === 'resolved' ? { outcome: context.state, resolvedAt: new Date().toISOString() } : {}),
+      });
       if (kind === 'resolved' || (kind === 'requested' && lastSampledRequestBatch !== context.batchId)) {
         lastSampledRequestBatch = context.batchId;
         sampleDownloadStorage(context, kind);

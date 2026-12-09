@@ -215,7 +215,16 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 function requestOrigin(req: IncomingMessage): string {
   const forwardedProto = req.headers['x-forwarded-proto'];
   const proto = Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto;
-  const scheme = proto && /^https?$/.test(proto) ? proto : process.env.NODE_ENV === 'production' ? 'https' : 'http';
+  const resolveScheme = () => {
+    if (proto && /^https?$/.test(proto)) {
+      return proto;
+    }
+    if (process.env.NODE_ENV === 'production') {
+      return 'https' as const;
+    }
+    return 'http' as const;
+  };
+  const scheme = resolveScheme();
   return `${scheme}://${req.headers.host || 'localhost'}`;
 }
 

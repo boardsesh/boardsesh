@@ -15,7 +15,7 @@ import {
   isGymRunByStaffError,
 } from '@boardsesh/gym-claim';
 import { ModalSheet } from '../ModalSheet';
-import { SheetTopBar } from '../SheetTopBar';
+import { SheetTopBar, type SheetTopBarTrailing } from '../SheetTopBar';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { Button } from '../Button';
@@ -171,65 +171,86 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
   );
 
   const inDomainForm = !confirmation && mode === 'domain' && canUseDomain && Boolean(domain);
+  const resolveClaimHeaderAction = (): SheetTopBarTrailing => {
+    if (confirmation) {
+      return {
+        kind: 'forward',
+        label: t('mobile.gymClaim.done'),
+        onPress: dismiss,
+        prominent: true,
+      };
+    }
+    if (inDomainForm) {
+      return {
+        kind: 'send',
+        label: t('mobile.gymClaim.domain.submitShort'),
+        accessibilityLabel: t('mobile.gymClaim.domain.submit'),
+        onPress: submitDomainClaim,
+        disabled: !canSubmitDomain || requestClaim.isPending,
+        loading: requestClaim.isPending,
+        prominent: true,
+      };
+    }
+    return {
+      kind: 'send',
+      label: t('mobile.gymClaim.admin.submitShort'),
+      accessibilityLabel: t('mobile.gymClaim.admin.submit'),
+      onPress: () =>
+        void submit({
+          message: message.trim() || undefined,
+        }),
+      disabled: requestClaim.isPending,
+      loading: requestClaim.isPending,
+      prominent: true,
+    };
+  };
   const header = (
     <SheetTopBar
       title={t('mobile.gymClaim.title', { gym: gym.name })}
       leading={confirmation ? undefined : { kind: 'cancel', onPress: dismiss }}
-      trailing={
-        confirmation
-          ? { kind: 'forward', label: t('mobile.gymClaim.done'), onPress: dismiss, prominent: true }
-          : inDomainForm
-            ? {
-                kind: 'send',
-                label: t('mobile.gymClaim.domain.submitShort'),
-                accessibilityLabel: t('mobile.gymClaim.domain.submit'),
-                onPress: submitDomainClaim,
-                disabled: !canSubmitDomain || requestClaim.isPending,
-                loading: requestClaim.isPending,
-                prominent: true,
-              }
-            : {
-                kind: 'send',
-                label: t('mobile.gymClaim.admin.submitShort'),
-                accessibilityLabel: t('mobile.gymClaim.admin.submit'),
-                onPress: () => void submit({ message: message.trim() || undefined }),
-                disabled: requestClaim.isPending,
-                loading: requestClaim.isPending,
-                prominent: true,
-              }
-      }
+      trailing={resolveClaimHeaderAction()}
       error={confirmation ? null : errorMessage}
       reserveErrorSlot
     />
   );
 
-  return (
-    <ModalSheet
-      ref={sheetRef}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
-      scrollable
-      contentContainerStyle={styles.content}
-      onFullyDismissed={handleFullyDismissed}
-      header={header}
-    >
-      {confirmation ? (
+  const renderGymClaimStage = () => {
+    if (confirmation) {
+      const resolveClaimConfirmationMessage = () => {
+        if (confirmation.status === 'email_sent') {
+          return t('mobile.gymClaim.domain.sent', {
+            email: confirmation.email ?? trimmedEmail,
+          });
+        } else {
+          if (confirmation.status === 'approved') {
+            return t('mobile.gymClaim.approved.sent', {
+              gym: gym.name,
+            });
+          } else {
+            return t('mobile.gymClaim.admin.sent');
+          }
+        }
+      };
+      return (
         <View style={styles.confirmation}>
           <Icon name="checkmark.circle.fill" size={44} color={brandColors.success} />
           <Text variant="headline" style={styles.confirmationTitle}>
-            {confirmation.status === 'email_sent'
-              ? t('mobile.gymClaim.domain.sent', { email: confirmation.email ?? trimmedEmail })
-              : confirmation.status === 'approved'
-                ? t('mobile.gymClaim.approved.sent', { gym: gym.name })
-                : t('mobile.gymClaim.admin.sent')}
+            {resolveClaimConfirmationMessage()}
           </Text>
           {confirmation.status === 'approved' ? (
             <Button title={t('mobile.gymClaim.approved.manageCta')} onPress={checkBoards} variant="filled" />
           ) : null}
         </View>
-      ) : mode === 'domain' && canUseDomain && domain ? (
+      );
+    }
+    if (mode === 'domain' && canUseDomain && domain) {
+      return (
         <>
           <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
-            {t('mobile.gymClaim.domain.description', { gym: gym.name, domain })}
+            {t('mobile.gymClaim.domain.description', {
+              gym: gym.name,
+              domain,
+            })}
           </Text>
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.fieldLabel}>
             {t('mobile.gymClaim.domain.emailLabel')}
@@ -237,9 +258,15 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
           <BottomSheetTextInput
             style={[
               styles.input,
-              { backgroundColor: systemColors.fill, borderColor: systemColors.separator, color: systemColors.label },
+              {
+                backgroundColor: systemColors.fill,
+                borderColor: systemColors.separator,
+                color: systemColors.label,
+              },
             ]}
-            placeholder={t('mobile.gymClaim.domain.emailPlaceholder', { domain })}
+            placeholder={t('mobile.gymClaim.domain.emailPlaceholder', {
+              domain,
+            })}
             placeholderTextColor={systemColors.tertiaryLabel}
             value={claimEmail}
             onChangeText={(value) => {
@@ -262,45 +289,64 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
           />
           {protections}
         </>
-      ) : (
-        <>
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
-            {t('mobile.gymClaim.admin.description', { gym: gym.name })}
-          </Text>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.fieldLabel}>
-            {t('mobile.gymClaim.admin.messageLabel')}
-          </Text>
-          <BottomSheetTextInput
-            style={[
-              styles.input,
-              styles.multiline,
-              { backgroundColor: systemColors.fill, borderColor: systemColors.separator, color: systemColors.label },
-            ]}
-            placeholder={t('mobile.gymClaim.admin.messagePlaceholder')}
-            placeholderTextColor={systemColors.tertiaryLabel}
-            value={message}
-            onChangeText={(value) => {
-              setMessage(value);
-              if (errorMessage) {
-                setErrorMessage(null);
-              }
-            }}
-            multiline
-            maxLength={GYM_CLAIM_MESSAGE_MAX_LENGTH}
-            textAlignVertical="top"
+      );
+    }
+    return (
+      <>
+        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
+          {t('mobile.gymClaim.admin.description', {
+            gym: gym.name,
+          })}
+        </Text>
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.fieldLabel}>
+          {t('mobile.gymClaim.admin.messageLabel')}
+        </Text>
+        <BottomSheetTextInput
+          style={[
+            styles.input,
+            styles.multiline,
+            {
+              backgroundColor: systemColors.fill,
+              borderColor: systemColors.separator,
+              color: systemColors.label,
+            },
+          ]}
+          placeholder={t('mobile.gymClaim.admin.messagePlaceholder')}
+          placeholderTextColor={systemColors.tertiaryLabel}
+          value={message}
+          onChangeText={(value) => {
+            setMessage(value);
+            if (errorMessage) {
+              setErrorMessage(null);
+            }
+          }}
+          multiline
+          maxLength={GYM_CLAIM_MESSAGE_MAX_LENGTH}
+          textAlignVertical="top"
+        />
+        {canUseDomain ? (
+          <Button
+            title={t('mobile.gymClaim.switchToDomain')}
+            onPress={() => switchMode('domain')}
+            variant="text"
+            size="medium"
+            tintColor={brandColors.primary}
           />
-          {canUseDomain ? (
-            <Button
-              title={t('mobile.gymClaim.switchToDomain')}
-              onPress={() => switchMode('domain')}
-              variant="text"
-              size="medium"
-              tintColor={brandColors.primary}
-            />
-          ) : null}
-          {protections}
-        </>
-      )}
+        ) : null}
+        {protections}
+      </>
+    );
+  };
+  return (
+    <ModalSheet
+      ref={sheetRef}
+      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      scrollable
+      contentContainerStyle={styles.content}
+      onFullyDismissed={handleFullyDismissed}
+      header={header}
+    >
+      {renderGymClaimStage()}
     </ModalSheet>
   );
 }

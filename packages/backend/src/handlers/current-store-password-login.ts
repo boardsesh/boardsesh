@@ -132,13 +132,16 @@ export async function handleCurrentStorePasswordLogin(
       }
       const settling = guess;
       guess = undefined;
-      await settling?.settle(
-        reply.outcome === 'invalid_credentials'
-          ? 'rejected'
-          : reply.outcome === 'authenticated'
-            ? 'accepted'
-            : 'no_verdict',
-      );
+      const resolveExecute = () => {
+        if (reply.outcome === 'invalid_credentials') {
+          return 'rejected' as const;
+        }
+        if (reply.outcome === 'authenticated') {
+          return 'accepted' as const;
+        }
+        return 'no_verdict' as const;
+      };
+      await settling?.settle(resolveExecute());
       return reply;
     } catch (error) {
       await attempt?.giveBack();
