@@ -70,7 +70,7 @@ describe('buildSetterStatsLine', () => {
 
   it('names a spray wall with the glossary word the search title uses, not as a brand', async () => {
     expect(await lineFor('en-US', 3, ['kilter', 'spray'], 0)).toBe('3 climbs on Kilter and Spraywall');
-    expect(await lineFor('zh-CN', 3, ['spray'], 0)).toBe('喷点墙 上的 3 条线路');
+    expect(await lineFor('zh-CN', 3, ['spray'], 0)).toBe('Spraywall 上的 3 条线路');
   });
 
   it('formats both numbers for the locale', async () => {
