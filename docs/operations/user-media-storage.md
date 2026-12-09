@@ -39,6 +39,11 @@ R2 custom domains *are* the Cloudflare CDN — proxied by design, free egress, a
 
 Every bucket is configured through its own env prefix, resolved by `packages/backend/src/storage/bucket-config.ts`. Bare `AWS_*` variables are ignored: they can no longer reconnect an unconfigured handle to the retired Railway bucket.
 
+The S3 client also disables the SDK's ambient endpoint lookup. Without a scoped
+endpoint, explicitly configured AWS S3 buckets use their regional AWS endpoint;
+bare `AWS_ENDPOINT_URL` / `AWS_ENDPOINT_URL_S3` settings and shared SDK endpoint
+configuration cannot redirect a named bucket to the retired provider.
+
 ```
 <PREFIX>_S3_BUCKET_NAME          required with matching scoped credentials
 <PREFIX>_AWS_ENDPOINT_URL        (or _AWS_ENDPOINT_URL_S3)
