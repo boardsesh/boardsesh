@@ -51,6 +51,7 @@ describe('partner-oauth-e2e.yml', () => {
       'packages/web/playwright.partner-oauth-open.config.ts',
       'packages/web/playwright.partner-oauth-canonical.config.ts',
       'packages/web/e2e/browser-session/better-auth-environment.ts',
+      'packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql',
       'packages/backend/src/auth/authority/__tests__/fixtures/browser-session-e2e-database.ts',
       'scripts/partner-oauth-e2e.ts',
       'scripts/partner-oauth-e2e-prepare-database.ts',
