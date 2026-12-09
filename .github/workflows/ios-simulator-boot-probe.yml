@@ -1,0 +1,57 @@
+name: iOS Simulator Boot Probe
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ios-simulator-boot-probe.yml'
+      - 'scripts/ios-simulator-boot-probe.ts'
+      - 'scripts/lib/ios-boot-probe*.ts'
+      - 'scripts/__tests__/ios-simulator-boot-probe*.test.ts'
+      - 'docs/qa/ios-simulator-boot-probe.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-boot-probe-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  boot-probe:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - name: Checkout diagnostic source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: true
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Test diagnostic lifecycle and privacy
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/ios-simulator-boot-probe.test.ts
+          scripts/__tests__/ios-simulator-boot-probe-workflow.test.ts
+          --reporter=agent
+
+      # This only observes fresh-simulator boot. It never builds, installs or
+      # launches an app, and cannot replace the Release native qualification.
+      - name: Observe one fresh simulator boot
+        run: vp exec tsx scripts/ios-simulator-boot-probe.ts --evidence-dir .boardsesh/ios-boot-probe
+
+      - name: Retain sanitized boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-boot-probe-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .boardsesh/ios-boot-probe
+          if-no-files-found: warn
+          retention-days: 14
