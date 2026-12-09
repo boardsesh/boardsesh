@@ -1476,10 +1476,11 @@ export const SHARED_EVENTS = {
   // code paths write the active board and, until these existed, none of them
   // emitted anything — so "my board changed on its own" and "switching did
   // nothing" were equally unfalsifiable. `source` is what drove the write, so a
-  // spike from one surface is attributable. Props:
-  // { source, toBoardUuid?, sameGym, sameConfig, hadBleLink, inSession }.
+  // spike from one surface is attributable. `fromBoardUuid` is the board being
+  // left (absent with none bound), so a swap says where it came from too. Props:
+  // { source, fromBoardUuid?, toBoardUuid?, sameGym, sameConfig, hadBleLink, inSession }.
   BoardSwapCompleted: 'Board Swap Completed',
-  // Props: { source, toBoardUuid?, reason }.
+  // Props: { source, fromBoardUuid?, toBoardUuid?, reason }.
   BoardSwapFailed: 'Board Swap Failed',
   // Fired each time "load older" resolves a page of durable history (past the
   // live feed's in-memory HISTORY_CAP window). Props:

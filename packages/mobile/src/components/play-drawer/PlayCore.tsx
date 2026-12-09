@@ -814,14 +814,23 @@ export function PlayCore({
       isClimbOnReachableBoard(climb, reachableBoardKeys);
   }, [reachableBoardKeys]);
 
+  // The climb on screen is not the active board's, whoever noticed: the opener
+  // (`boardMismatch`, a logbook, session or profile row pinned to its own board)
+  // or the climb itself. Every rule about "another board's climb" reads this, so
+  // a climb opened on its own board and one swiped onto behave the same.
+  const climbOnOtherBoard = boardMismatch || climbBoardMismatch;
+  // Reachability reads the board the climb is DRAWN on, which is the opener's
+  // board for an override and the climb's own for a discovered mismatch. Asking
+  // only about the discovered case left a logbook tick on the gym's other board
+  // behind the lock card instead of Put on {board} (#8510).
   const climbBoardReachable =
-    climbBoardMismatch &&
+    climbOnOtherBoard &&
     reachableBoardKeys != null &&
     reachableBoardKeys.has(configKey({ boardName: renderBoardConfig.boardName, layoutId: renderBoardConfig.layoutId }));
   // Only the genuinely-elsewhere case blocks. Everything gated on this — the
   // a11y trap, the preview relay, the auto-activate — keeps its old meaning,
   // because a reachable climb is one the controls underneath can still act on.
-  const showBoardMismatch = (boardMismatch || climbBoardMismatch) && !climbBoardReachable;
+  const showBoardMismatch = climbOnOtherBoard && !climbBoardReachable;
   const switchBoardLabel = climbBoardMismatch ? formatRenderBoardLabel(renderBoardConfig) : mismatchBoardLabel;
   // The host resolves an explicit override on its own; when the mismatch came
   // from the climb there is no override to read, so hand it the board we
@@ -1160,7 +1169,7 @@ export function PlayCore({
     // playback event starts the engine with no local tap, so the guard belongs
     // here rather than on the button (#5099). Frames only — the crew still
     // hears the playback, it is this wall that cannot show it.
-    suppressWallWrites: climbBoardMismatch,
+    suppressWallWrites: climbOnOtherBoard,
   });
 
   // Auto-close the tick bar when the climb changes.
@@ -1244,7 +1253,7 @@ export function PlayCore({
   // so no browse chrome claims otherwise. A climb from another board stays a
   // preview: the wall this phone drives can't light it. The latch itself is
   // kept, so it is back once driving ends if a crew is still here.
-  const previewOnOtherBoard = isPreview && (boardMismatch || climbBoardMismatch);
+  const previewOnOtherBoard = isPreview && climbOnOtherBoard;
   const browseLatchActive =
     isPreview &&
     swipeStaysViewOnly({
@@ -1434,7 +1443,7 @@ export function PlayCore({
     // Known only on this phone, the one holding the link.
     currentDark: displayedClimbDark,
     // A reachable other board's climb: the connected wall refuses its holds.
-    otherBoard: climbBoardMismatch,
+    otherBoard: climbOnOtherBoard,
   });
   // Whether the climb on screen is lit, for the wall button's "Lit on the
   // wall" (#6939, #7000): the board draws the same glowing holds whether or not
@@ -1450,7 +1459,7 @@ export function PlayCore({
     isAnonymous,
     boardHasLights: bluetooth !== null && playerBoardHasLights,
     boardMismatch: showBoardMismatch,
-    otherBoard: climbBoardMismatch,
+    otherBoard: climbOnOtherBoard,
     displayedClimbUuid: displayedClimbUuid ?? null,
     committedHeadUuid: currentClimbQueueItem?.climb.uuid ?? null,
     wallClimbUuid,
@@ -1561,7 +1570,7 @@ export function PlayCore({
         displayedLit,
         // The switch-board overlay, another board's climb, or a board with no
         // lights: the connected wall can't light what's on screen.
-        offWall: showBoardMismatch || climbBoardMismatch || !playerBoardHasLights,
+        offWall: climbOnOtherBoard || !playerBoardHasLights,
         // ...unless another board at this gym draws it: then Put on {board} (#7076).
         gymBoardName: climbGymBoardName,
         crewGymBoard: climbOnCrewGymBoard,
@@ -1604,8 +1613,7 @@ export function PlayCore({
       wallLinked,
       lightbulbPending,
       displayedLit,
-      showBoardMismatch,
-      climbBoardMismatch,
+      climbOnOtherBoard,
       climbGymBoardName,
       climbOnCrewGymBoard,
       playerBoardHasLights,

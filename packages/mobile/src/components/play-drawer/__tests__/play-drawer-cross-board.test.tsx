@@ -1049,6 +1049,91 @@ describe('PlayDrawer uses the crew gym board only while a member holds it (#7181
   });
 });
 
+// #8510: the opener can pin the climb's board (a logbook tick, a session or
+// profile row). A climb on a board at this gym must read the same as one the
+// player found on its own: Put on {board}, no lock card. Only a board elsewhere
+// gets the card.
+describe('PlayDrawer opened on a board at this gym', () => {
+  const GYM_HOMEWALL = {
+    uuid: '22222222-2222-4222-8222-222222222222',
+    slug: 'gym-homewall',
+    boardId: 9,
+    boardType: 'kilter',
+    layoutId: 8,
+    sizeId: 17,
+    setIds: '26,27',
+    name: 'Gym Homewall',
+  } as UserBoard;
+  // The board the logbook row pinned: the tick's own Homewall, at its angle. The
+  // tick fits it (no holds to place), so only the opener says it is another
+  // board: nothing here is discovered from the climb.
+  const HOMEWALL_OVERRIDE = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 30 };
+  const HOMEWALL_TICK = { ...climbOn('kilter', 8, 30, 'HOMEWALLTICK0000000000000000CCCC'), frames: '' } as Climb;
+
+  function openFromLogbook(reachableBoardKeys: ReadonlySet<string>, onSwitchBoard = vi.fn()) {
+    crewGymBoard.boards = [GYM_HOMEWALL];
+    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+    return render(
+      createElement(PlayDrawer, {
+        presentation: 'pane',
+        boardConfig: HOMEWALL_OVERRIDE,
+        boardMismatch: true,
+        mismatchBoardLabel: 'Kilter',
+        reachableBoardKeys,
+        onSwitchBoard,
+        openTarget: {
+          climb: HOMEWALL_TICK,
+          options: { previewQueueItem: queueItem(HOMEWALL_TICK, 'preview-homewall') },
+          nonce: 1,
+        },
+        onOpenQueue: vi.fn(),
+      }),
+    );
+  }
+
+  it('offers Put on {board} and no lock card for a tick on a board at this gym', () => {
+    const rendered = openFromLogbook(new Set(['kilter:8']));
+
+    expect(lastBoardProps()).toMatchObject({ boardName: 'kilter', layoutId: 8, sizeId: 25 });
+
+    expect(recorded.switchOverlay).toHaveLength(0);
+    expect(rendered.queryByTestId('switch-board-overlay')).toBeNull();
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'Kilter' });
+
+    const handler = recorded.actionBar.at(-1)?.onWallControl;
+    if (typeof handler !== 'function') throw new Error('Wall control has no handler');
+    act(() => {
+      handler();
+    });
+    expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_TICK);
+  });
+
+  // The same rules as a climb the player found on another board: the connected
+  // wall can't draw its holds, so nothing reaches it and the pill claims nothing.
+  it('keeps the climb off the connected wall, as a discovered one is', () => {
+    openFromLogbook(new Set(['kilter:8']));
+
+    expect(recorded.playback.at(-1)).toMatchObject({ suppressWallWrites: true });
+    expect(recorded.lightbulb.at(-1)?.canRelay).toBe(true);
+  });
+
+  it('keeps the lock card for a tick on a board in another building', () => {
+    const onSwitchBoard = vi.fn();
+    openFromLogbook(new Set<string>(), onSwitchBoard);
+
+    expect(recorded.switchOverlay).not.toHaveLength(0);
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBeNull();
+    const switchBoard = recorded.switchOverlay.at(-1)?.onSwitchBoard;
+    if (typeof switchBoard !== 'function') throw new Error('Switch board has no handler');
+    act(() => {
+      switchBoard();
+    });
+    // The opener's board: the host reads its own override.
+    expect(onSwitchBoard).toHaveBeenCalledWith(undefined);
+  });
+});
+
 describe('PlayDrawer draws the climb on its own board (#5099)', () => {
   it('renders a carried-over Homewall climb on the Homewall, not on the selected 12x12', () => {
     queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');

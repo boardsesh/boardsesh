@@ -48,6 +48,18 @@ const TENSION = {
   gymUuid: 'gym-1',
 } as unknown as UserBoard;
 
+// One of the climber's own boards, in no gym.
+const HOME_HOMEWALL = {
+  uuid: 'home-homewall',
+  name: 'Garage wall',
+  boardType: 'kilter',
+  layoutId: 8,
+  sizeId: 17,
+  setIds: '26,27',
+  angle: 30,
+  gymUuid: null,
+} as unknown as UserBoard;
+
 function switcher(options: Partial<SwitchBoardOptions> = {}) {
   const { result } = renderHook(() => useSwitchBoard({ source: 'presence_sheet_sibling', ...options }));
   return result;
@@ -217,6 +229,80 @@ describe('useSwitchBoard', () => {
       'Board Swap Completed',
       expect.objectContaining({ source: 'move_to_wall_callout' }),
     );
+  });
+
+  // #8510: the player's Switch board to one of the climber's own boards takes
+  // this same switch, and reports itself apart from the gym callout.
+  it("reports the player's switch to an owned board as switch_board_button", async () => {
+    const result = switcher();
+
+    await result.current(HOME_HOMEWALL, KILTER, 'switch_board_button');
+
+    expect(trackMock).toHaveBeenCalledWith(
+      'Board Swap Completed',
+      expect.objectContaining({ source: 'switch_board_button', sameGym: false }),
+    );
+  });
+
+  // Both events say where the climber came from, not only where they went.
+  it('names the board being left on a completed swap', async () => {
+    const result = switcher();
+
+    await result.current(TENSION, KILTER, 'move_to_wall_callout');
+
+    expect(trackMock).toHaveBeenCalledWith(
+      'Board Swap Completed',
+      expect.objectContaining({ fromBoardUuid: 'kilter-1', toBoardUuid: 'tension-1' }),
+    );
+  });
+
+  it('names the board being left on a failed swap', async () => {
+    setActiveBoardMock.mockRejectedValue(new Error('storage full'));
+    const result = switcher();
+
+    await result.current(HOME_HOMEWALL, KILTER, 'switch_board_button');
+
+    expect(trackMock).toHaveBeenCalledWith('Board Swap Failed', {
+      source: 'switch_board_button',
+      fromBoardUuid: 'kilter-1',
+      toBoardUuid: 'home-homewall',
+      reason: 'write_failed',
+    });
+  });
+
+  it('names no board being left when none was bound', async () => {
+    const result = switcher();
+
+    await result.current(TENSION, null);
+
+    const completed = trackMock.mock.calls.find(([event]) => event === 'Board Swap Completed');
+    expect(completed?.[1]).toMatchObject({ fromBoardUuid: undefined, toBoardUuid: 'tension-1' });
+  });
+
+  // A board in another building never becomes the crew's: renaming the
+  // session's board path would point every later joiner at the climber's
+  // garage. The switch itself still lands, and is still reported.
+  it('tells the crew nothing about a move to a board in another building', async () => {
+    const onSwitched = vi.fn();
+    const broadcastBoardPath = vi.fn();
+    const result = switcher({ onSwitched, broadcastBoardPath, inSession: true });
+
+    const outcome = await result.current(HOME_HOMEWALL, KILTER, 'switch_board_button');
+
+    expect(outcome).toBe('switched');
+    expect(setActiveBoardMock).toHaveBeenCalledWith({ ...HOME_HOMEWALL, angle: 30 });
+    expect(onSwitched).toHaveBeenCalledWith(HOME_HOMEWALL);
+    expect(broadcastBoardPath).not.toHaveBeenCalled();
+    expect(trackMock).toHaveBeenCalledWith('Board Swap Completed', expect.objectContaining({ inSession: true }));
+  });
+
+  it('tells the crew nothing when no board was bound before the switch', async () => {
+    const broadcastBoardPath = vi.fn();
+    const result = switcher({ broadcastBoardPath, inSession: true });
+
+    await result.current(TENSION, null);
+
+    expect(broadcastBoardPath).not.toHaveBeenCalled();
   });
 
   it('falls back to the hook default when no surface is named', async () => {

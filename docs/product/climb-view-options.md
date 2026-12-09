@@ -705,14 +705,15 @@ the board or between the header and the lost-holds banner. The block moves whole
 cover every control. Above the board the bar comes first and the slider follows, so the slider stays next to the
 board, and the bar's hairline moves to its bottom edge (`edge="bottom"`), the side that faces the board.
 
-The switch-board card (another board's climb) is taller than the controls, more so with the small row off. A card
-that spilled out of the region would sit under the next sibling (the board above the fold, the first section below
-it), and that view would take the taps meant for Switch board. So while the card is up the region's `minHeight` is
-the card's measured height plus 8 pt above and below (a typical 184 pt card until the first measurement), in both
-positions. Above the board the region also has `zIndex: 1` over the lost-holds banner and the board. The region
-is measured while it sits above, and the wall-state callout hangs below it instead of below the header, so the
-notice never covers Log. The opening-layout cache keys on the resolved small row and the position, since both move
-the board. The tablet-shell and phone-split panes render the same `PlayCore`, so all of this applies there too.
+The switch-board card (a climb on a board that isn't at this gym; one at this gym gets Put on {board}) is taller than
+the controls, more so with the small row off. A card that spilled out of the region would sit under the next sibling
+(the board above the fold, the first section below it), and that view would take the taps meant for Switch board. So
+while the card is up the region's `minHeight` is the card's measured height plus 8 pt above and below (a typical 184
+pt card until the first measurement), in both positions. Above the board the region also has `zIndex: 1` over the
+lost-holds banner and the board. The region is measured while it sits above, and the wall-state callout hangs below
+it instead of below the header, so the notice never covers Log. The opening-layout cache keys on the resolved small
+row and the position, since both move the board. The tablet-shell and phone-split panes render the same `PlayCore`,
+so all of this applies there too.
 
 ### The top bar (the then-signposts)
 

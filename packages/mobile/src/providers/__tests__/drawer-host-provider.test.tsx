@@ -108,7 +108,7 @@ const activeBoard = vi.hoisted(() => {
 // populate it with a board that loosely-matches an opened climb's override.
 const gymRoster = vi.hoisted(() => ({ boards: undefined as unknown[] | undefined }));
 const switchBoardMock = vi.hoisted(() =>
-  vi.fn(async (_target: { uuid: string }, _current: unknown) => 'switched' as const),
+  vi.fn(async (_target: { uuid: string }, _current: unknown, _source?: string) => 'switched' as const),
 );
 const myBoards = vi.hoisted(() => ({
   boards: [] as UserBoard[],
@@ -1750,9 +1750,11 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
 
     await waitFor(() => expect(switchBoardMock).toHaveBeenCalledTimes(1));
     expect(switchBoardMock.mock.calls[0]?.[0]).toMatchObject({ uuid: 'tension-at-gym' });
+    // The dashboards that count this button read the callout's name.
+    expect(switchBoardMock.mock.calls[0]?.[2]).toBe('move_to_wall_callout');
   });
 
-  it('leaves a board that is not at this gym on the legacy path', async () => {
+  it('sends a board that is neither at this gym nor owned to the picker', async () => {
     gymRoster.boards = [];
     const routes: Array<RouteValue> = [];
     renderHost(
@@ -1766,6 +1768,7 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();
+    expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/boards' }));
   });
 });
 
@@ -1821,16 +1824,17 @@ describe('DrawerHostProvider play drawer board overrides', () => {
   });
 });
 
-describe('DrawerHostProvider switch board keeps the climb angle', () => {
+// #8510: one of the climber's own boards elsewhere takes the same switch as a
+// board at this gym (the board's remembered angle, failure toast, analytics),
+// where it used to write the active board directly and keep the climb's angle.
+describe("DrawerHostProvider switch board to the climber's own board", () => {
   beforeEach(() => {
-    activeBoard.setActiveBoard.mockClear();
     routerPush.mockClear();
     routerDismiss.mockClear();
   });
 
   // Owned board loosely-matches the opened climb (same board name + layout) but
-  // boardLooselyMatches IGNORES angle — the owned board sits at a different angle
-  // than the climb's override.
+  // sits at a different angle than the climb's override.
   const ownedAdjustable: UserBoard = {
     ...activeBoard.defaultStored,
     uuid: 'board-tension',
@@ -1863,7 +1867,7 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
     return onSwitchBoard;
   }
 
-  it('switches to the owned board carrying the climb override angle, not the board stored angle', async () => {
+  it('switches to the owned board as it is, through the session-aware switch', async () => {
     myBoards.boards = [ownedAdjustable];
     const override: BoardConfig = {
       boardName: 'tension',
@@ -1878,13 +1882,19 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       onSwitchBoard();
     });
 
-    expect(activeBoard.setActiveBoard).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: 'board-tension', angle: 55 }),
+    // The board as the climber keeps it, never carrying the climb's 55°:
+    // `useSwitchBoard` adopts the board's remembered angle.
+    expect(switchBoardMock).toHaveBeenCalledTimes(1);
+    expect(switchBoardMock).toHaveBeenCalledWith(
+      ownedAdjustable,
+      expect.objectContaining({ uuid: activeBoard.defaultStored.uuid }),
+      'switch_board_button',
     );
-    expect(activeBoard.setActiveBoard).not.toHaveBeenCalledWith(expect.objectContaining({ angle: 25 }));
+    expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+    expect(routerPush).not.toHaveBeenCalled();
   });
 
-  it('passes a fixed-angle owned board through with its own angle unchanged', async () => {
+  it('passes a fixed-angle owned board through unchanged', async () => {
     const ownedFixed: UserBoard = {
       ...ownedAdjustable,
       uuid: 'board-tension-fixed',
@@ -1907,9 +1917,7 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       onSwitchBoard();
     });
 
-    expect(activeBoard.setActiveBoard).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: 'board-tension-fixed', angle: 25 }),
-    );
+    expect(switchBoardMock.mock.calls[0]?.[0]).toBe(ownedFixed);
   });
 
   // #5099: the drawer can discover the mismatch from the climb it is SHOWING —
@@ -1946,14 +1954,12 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       routes.at(-1)?.onSwitchBoard(climbBoard);
     });
 
-    expect(activeBoard.setActiveBoard).toHaveBeenCalledWith(
-      expect.objectContaining({ uuid: 'board-tension', angle: 55 }),
-    );
+    expect(switchBoardMock.mock.calls[0]?.[0]).toMatchObject({ uuid: 'board-tension' });
   });
 
   // `boardLooselyMatches` only compares name + layout, so the board it "finds"
   // can be the one the climber is already standing at (a same-layout, bigger-size
-  // climb). Setting it active changes nothing, the prompt that sent them here
+  // climb). Switching there changes nothing, the prompt that sent them here
   // never clears, and the scrim's only button is dead.
   it('routes to the picker rather than re-selecting the board already active', async () => {
     myBoards.boards = [{ ...activeBoard.defaultStored }];
@@ -1975,7 +1981,7 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       });
     });
 
-    expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+    expect(switchBoardMock).not.toHaveBeenCalled();
     expect(routerDismiss).toHaveBeenCalledTimes(1);
     expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/boards' }));
   });
@@ -2032,8 +2038,8 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       });
     });
 
-    expect(activeBoard.setActiveBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'board-kilter-homewall' }));
-    expect(activeBoard.setActiveBoard).not.toHaveBeenCalledWith(expect.objectContaining({ uuid: 'board-tension' }));
+    expect(switchBoardMock).toHaveBeenCalledTimes(1);
+    expect(switchBoardMock.mock.calls[0]?.[0]).toMatchObject({ uuid: 'board-kilter-homewall' });
   });
 
   it('does nothing when neither an override nor a climb board is offered', async () => {
@@ -2049,7 +2055,7 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
       routes.at(-1)?.onSwitchBoard();
     });
 
-    expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+    expect(switchBoardMock).not.toHaveBeenCalled();
     expect(routerPush).not.toHaveBeenCalled();
   });
 
@@ -2074,7 +2080,7 @@ describe('DrawerHostProvider switch board keeps the climb angle', () => {
     // picker.
     expect(routerDismiss).toHaveBeenCalledTimes(1);
     expect(routerPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/boards' }));
-    expect(activeBoard.setActiveBoard).not.toHaveBeenCalled();
+    expect(switchBoardMock).not.toHaveBeenCalled();
   });
 });
 

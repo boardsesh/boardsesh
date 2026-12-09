@@ -35,7 +35,7 @@ import { UndoWallChangeSnackbar } from '../components/board-presence/UndoWallCha
 import { SavedFriendBoardUndoSnackbar } from '../components/board-discovery/SavedFriendBoardUndoSnackbar';
 import { BoardSheet, type BoardSheetClimbAction, type BoardSheetHandle } from '../components/board-presence/BoardSheet';
 import type { QueueItemRowBoard } from '../components/QueueItemRow';
-import { useActiveBoard, useSetActiveBoard } from '../lib/graphql/use-active-board';
+import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSetBoardAngle } from '../lib/boards/use-set-board-angle';
 import { useSwitchBoard } from '../lib/boards/use-switch-board';
 import { useGymBoards } from '../lib/graphql/hooks/use-gym-boards';
@@ -57,7 +57,8 @@ import { usePrivacyCredentialScope, usePrivacyScopedState } from '../hooks/use-p
 import { useDeferredSheetData } from '../hooks/use-deferred-sheet-data';
 import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 import { boardLooselyMatches } from '../lib/boards/board-matches';
-import { findGymBoardForClimb, findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
+import { findGymBoardToConnectForClimb } from '../lib/boards/gym-board-for-climb';
+import { resolveSwitchBoardTarget } from '../lib/boards/switch-board-target';
 import {
   ClimbBoardConnectContext,
   type ClimbBoardConnectValue,
@@ -518,7 +519,6 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   } = useDeferredSheetData<{ climb: Climb; boardConfig: BoardConfig }>();
   const { playNext, setSessionBoardPath, setCurrentClimb, getQueueSnapshot } = useQueueActions();
   const { sessionId } = useQueueSessionControls();
-  const setActiveBoard = useSetActiveBoard();
   const setBoardAngle = useSetBoardAngle();
   const {
     visible: snackbarVisible,
@@ -1057,13 +1057,14 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     [setSessionBoardPath],
   );
 
-  // Hop to another board at the same gym, from the sheet's own list.
+  // Hop to another board. The sheet's own list of the gym's walls, the player's
+  // Switch board and a connect that follows the climb all run this one switch.
   //
-  // The sheet deliberately stays open: it is "now on the wall", and after the
-  // hop it is showing the other board's feed, which is the answer the climber
-  // tapped for. Dismissing would make them re-open it to confirm anything
-  // happened, and it would put this through the sheet-presentation coordinator
-  // for no reason.
+  // A hop from the sheet deliberately leaves it open: it is "now on the wall",
+  // and after the hop it is showing the other board's feed, which is the answer
+  // the climber tapped for. Dismissing would make them re-open it to confirm
+  // anything happened, and it would put this through the sheet-presentation
+  // coordinator for no reason.
   const switchBoard = useSwitchBoard({
     source: 'presence_sheet_sibling',
     // A deliberate hop outranks a pinned foreign climb. Left live, every drawer
@@ -1114,10 +1115,12 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     router.push('/boards');
   }, [requestCloseBoardSheet]);
 
-  // Switch-board control inside the play drawer's mismatch overlay. One-tap when
-  // the user already owns the climb's board (set it active and clear the override
-  // so the drawer shows the now-active board and the overlay clears); otherwise
-  // route to the board picker, mirroring the playlist mismatch banner.
+  // Switch-board control inside the play drawer's mismatch overlay. A board at
+  // this gym, or one of the climber's own boards elsewhere, is one tap through
+  // the same switch the board sheet's hops use (#8510): it lands on the board's
+  // remembered angle, clears the override so the drawer shows the now-active
+  // board, and reports itself, or says so when it fails. Anything else routes
+  // to the board picker, mirroring the playlist mismatch banner.
   const handleSwitchBoardFromDrawer = useCallback(
     (climbBoardConfig?: BoardConfig) => {
       // The board the drawer resolved for the climb it is SHOWING wins; the
@@ -1126,52 +1129,30 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       // board — and it is the shown climb that the overlay names, so switching
       // to the opener's board would send the climber somewhere the prompt never
       // mentioned (#5099).
-      const override = climbBoardConfig ?? boardConfigOverrideRef.current;
-      if (!override || !boardVisibilityRef.current(override)) return;
-
-      // A board at this gym goes through the real switch first. The legacy path
-      // below only writes the active board, so a move made during a party
-      // session left every peer bound to the board the climber walked away from
-      // — and board presence with them. `switchBoard` broadcasts the session
-      // board path, clears the override and adopts the board's own angle.
-      const gymSibling = findGymBoardForClimb(override, activeBoardRef.current?.uuid, gymBoardsRef.current);
-      if (gymSibling) {
-        void switchBoard(gymSibling, activeBoardRef.current ?? null, 'move_to_wall_callout');
+      const target = resolveSwitchBoardTarget({
+        climbBoard: climbBoardConfig ?? boardConfigOverrideRef.current,
+        activeBoard: activeBoardRef.current,
+        gymBoards: gymBoardsRef.current,
+        ownedBoards: myBoardsRef.current?.boards,
+        isBoardVisible: boardVisibilityRef.current,
+      });
+      if (!target) return;
+      if (target.via === 'picker') {
+        // Dismiss the player route, then route to the board picker.
+        router.dismiss();
+        router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/home' } });
         return;
       }
-
-      const owned = myBoardsRef.current?.boards.find((board) =>
-        boardLooselyMatches({ boardName: board.boardType, layoutId: board.layoutId }, override),
+      // Only a board at this gym moves the crew with it: `useSwitchBoard` tells
+      // the session about a move between two boards in one room and never about
+      // a board in another building.
+      void switchBoard(
+        target.board,
+        activeBoardRef.current ?? null,
+        target.via === 'gym' ? 'move_to_wall_callout' : 'switch_board_button',
       );
-      if (owned) {
-        // boardLooselyMatches ignores angle, so `owned`'s stored angle can differ
-        // from the climb's override angle. Switch to the board CARRYING the override
-        // angle so the climb keeps rendering at the same angle and the now-enabled
-        // queue/tick/favorite/LED controls act on it — unless the board's angle is
-        // fixed, in which case its own angle stands.
-        const switchedBoard = owned.isAngleAdjustable === false ? owned : { ...owned, angle: override.angle };
-        const switchedConfig: BoardConfig = {
-          boardName: switchedBoard.boardType,
-          layoutId: switchedBoard.layoutId,
-          sizeId: switchedBoard.sizeId,
-          setIds: switchedBoard.setIds,
-          angle: switchedBoard.angle,
-        };
-        // `boardLooselyMatches` only compares name + layout, so the "owned" board
-        // it found can BE the board the climber is already on. Setting it active
-        // changes nothing and the prompt that sent them here never clears, so
-        // hand them the picker instead of a button that does nothing (#5099).
-        if (!boardConfigsMatch(switchedConfig, storedActiveBoardConfigRef.current)) {
-          void setActiveBoard(switchedBoard);
-          setBoardConfigOverride(null);
-          return;
-        }
-      }
-      // Dismiss the player route, then route to the board picker.
-      router.dismiss();
-      router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/home' } });
     },
-    [setActiveBoard, switchBoard],
+    [switchBoard],
   );
 
   // Connect follows the climb (#7001). A connect on a MoonBoard climb while the
