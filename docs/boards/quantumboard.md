@@ -263,8 +263,11 @@ test pins them to the Bluetooth protocol's player and diode caps. The wire forma
 write modes and roster transactions are specified in the
 [Quantum BLE package](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
 
-Lighting uses an explicit free color and a device-local player identity. Changing
-color moves the same player. A solo climber has one local player. A shared session
+Lighting starts with an explicit choice of a free color, checked against a fresh
+controller roster, and a device-local player identity. The driving button shows
+the chosen color as a circle. While driving, queue and current-climb changes
+replace only that player's layer. Changing color moves the same player after
+any already-issued write and its scoped cleanup have settled. A solo climber has one local player. A shared session
 has one player controlled by the phone that started it; other phones can queue
 climbs and log ticks. Turns and reconnects do not create more players. Session
 control does not transfer to a joining phone, including another phone signed in
@@ -277,8 +280,23 @@ Native credentials stay in SecureStore across reconnects. On iOS they use
 phone the session's controller credential. Browser credentials remain memory-only;
 losing that identity does not authorize taking over the old layer. Legacy identities
 without proof that they belong to this phone cannot authorize cleanup.
-No ordinary Quantum action clears the whole wall. Queue, presence,
-reconnect and rendering updates do not arm an implicit layer writer.
+No ordinary Quantum action clears the whole wall. A short tap while driving
+stops following the queue, keeping the confirmed climb lit and the phone
+connected. The next short tap disconnects; a long press opens color and layer
+controls. Stopping during a submitted mutation waits for it to settle, then
+cleans up only this phone's confirmed target route and color on that exact
+physical connection. Pending preflight work cannot issue a late activation.
+
+Driving intent exists only in memory and belongs to the exact connection,
+player and color. A disconnect, model/session/account change, foreign ownership
+change, or background transition ends it. Reconnect, app resume, presence and
+rendering updates never arm a writer. A new explicit color choice is required.
+Ordinary keep-lighting settings do not bypass that choice. An unchanged climb
+replayed by a full queue sync does not relight the layer. Geometry generation is
+checked inside the physical write lane before release and activation; a changed
+or unavailable map cannot send stale diode addresses. These software guards do
+not establish physical LED mapping or multi-phone acceptance: those checks still
+require supported Quantum hardware.
 
 The controller roster is read before mutation and confirmed afterward. A new
 player activates without a preceding removal. Replacement confirms release of

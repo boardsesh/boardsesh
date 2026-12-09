@@ -68,6 +68,7 @@ export interface QuantumRosterTransport {
     frame: Uint8Array,
     isEligible?: QuantumWriteEligibility,
     beforeWrite?: QuantumWritePreflight,
+    onSubmitted?: () => void,
   ): Promise<void>;
   /** A buffered refusal for the last mutation can arrive before the roster request. */
   getMutationFailure?(command: QuantumCommand): QuantumControllerFailure | undefined;
@@ -148,6 +149,8 @@ export type QuantumActivateTransaction = QuantumActivation & {
   /** Recheck the climb's availability before release and final activation. */
   assertTargetAvailable?: QuantumWritePreflight;
   expectedPlayers?: readonly QuantumActivePlayer[];
+  /** Called inside the physical write lane immediately before either mutation. */
+  onMutationSubmitted?: () => void;
 };
 
 export type QuantumRemoveTransaction = {
@@ -236,10 +239,16 @@ export class QuantumRosterTransactionMachine {
           preflightAt,
           isEligible: request.isEligible,
           beforeWrite: request.assertTargetAvailable,
+          onSubmitted: request.onMutationSubmitted,
         });
       }
       this.transition('mutating', 'activate');
-      await this.writeAtomic(activationFrame, request.isEligible, request.assertTargetAvailable);
+      await this.writeAtomic(
+        activationFrame,
+        request.isEligible,
+        request.assertTargetAvailable,
+        request.onMutationSubmitted,
+      );
       await this.time.sleep(this.activationSettleDelayMs);
       const command = request.swipe ? QuantumCommand.BOARD_SWIPE : QuantumCommand.ACTIVATE_WALL;
       const after = await this.requestFreshRoster('activate', request.isEligible, command);
@@ -308,6 +317,7 @@ export class QuantumRosterTransactionMachine {
     preflightAt,
     isEligible,
     beforeWrite,
+    onSubmitted,
   }: {
     operation: 'activate' | 'remove';
     removalFrame: Uint8Array;
@@ -316,9 +326,10 @@ export class QuantumRosterTransactionMachine {
     preflightAt: number;
     isEligible?: QuantumWriteEligibility;
     beforeWrite?: QuantumWritePreflight;
+    onSubmitted?: () => void;
   }): Promise<QuantumRosterSnapshot> {
     this.transition('mutating', operation);
-    await this.writeAtomic(removalFrame, isEligible, beforeWrite);
+    await this.writeAtomic(removalFrame, isEligible, beforeWrite, onSubmitted);
     if (operation === 'activate') await this.time.sleep(this.releaseBeforeActivationDelayMs);
     const after = await this.requestFreshRoster(operation, isEligible, QuantumCommand.TURN_OFF_BY_USER);
     if (
@@ -472,10 +483,11 @@ export class QuantumRosterTransactionMachine {
     frame: Uint8Array,
     isEligible?: QuantumWriteEligibility,
     beforeWrite?: QuantumWritePreflight,
+    onSubmitted?: () => void,
   ): Promise<void> {
     this.assertFrameFits(frame);
     assertQuantumWriteEligible(isEligible);
-    await this.transport.writeFrame(frame.slice(), isEligible, beforeWrite);
+    await this.transport.writeFrame(frame.slice(), isEligible, beforeWrite, onSubmitted);
   }
 
   private transition(phase: QuantumRosterPhase, operation: QuantumRosterOperation): void {

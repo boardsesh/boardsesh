@@ -6,9 +6,9 @@ import { runMigrations } from '@boardsesh/offline-sync';
 import { createTestDatabase } from '@boardsesh/offline-sync/testing';
 import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
 import type { QuantumActivateTransaction } from '@boardsesh/ble-protocol/quantum';
-import type { UserBoard } from '@boardsesh/shared-schema';
+import type { ClimbQueueItem, UserBoard } from '@boardsesh/shared-schema';
 import { useQuantumBluetoothSelection } from '../use-quantum-bluetooth-selection';
-import { QueueRestoredContext, QueueSessionIdContext } from '../queue/queue-contexts';
+import { QueueDataContext, QueueRestoredContext, QueueSessionIdContext } from '../queue/queue-contexts';
 import type { DevicePickerFn } from '../../lib/ble/types';
 import { invalidateCredentialSnapshots } from '../../lib/privacy/privacy-cache';
 
@@ -169,25 +169,30 @@ vi.mock('../../lib/ble/quantum-transport', () => ({
       return this.latestSnapshot;
     }
 
-    subscribe(): () => void {
+    subscribe(listener: (snapshot: TestRosterSnapshot) => void): () => void {
+      const publish = controller.publishSnapshot;
+      controller.publishSnapshot = (snapshot) => {
+        publish?.(snapshot);
+        listener(snapshot);
+      };
       return () => {};
     }
 
     async refresh(isEligible?: () => boolean): Promise<TestRosterSnapshot> {
       const snapshot = (await controller.refresh(isEligible)) as TestRosterSnapshot;
-      this.latestSnapshot = snapshot;
+      controller.publishSnapshot?.(snapshot);
       return snapshot;
     }
 
     async activate(input: unknown): Promise<TestRosterSnapshot> {
       const snapshot = (await controller.activate(input)) as TestRosterSnapshot;
-      this.latestSnapshot = snapshot;
+      controller.publishSnapshot?.(snapshot);
       return snapshot;
     }
 
     async remove(input: unknown): Promise<TestRosterSnapshot> {
       const snapshot = (await controller.remove(input)) as TestRosterSnapshot;
-      this.latestSnapshot = snapshot;
+      controller.publishSnapshot?.(snapshot);
       return snapshot;
     }
 
@@ -1818,5 +1823,365 @@ describe('QuantumBluetoothProvider', () => {
         geometryKnown: true,
       },
     ]);
+  });
+  describe('explicit color driving', () => {
+    const THIRD_ROUTE_UUID = '10000000-0000-4000-8000-000000000003';
+    function queueItem(routeUuid: string): ClimbQueueItem {
+      return {
+        uuid: routeUuid,
+        climb: {
+          uuid: routeUuid,
+          boardType: 'quantum',
+          layoutId: 9101,
+          angle: 40,
+          frames: 'p1000001r12',
+          controllerRouteUuid: routeUuid,
+          compatibleSizeIds: [9201],
+        },
+      } as ClimbQueueItem;
+    }
+    function drivingHarness() {
+      let physicalPlayers: TestRosterSnapshot['players'] = [];
+      let revision = 1;
+      const snapshot = () => ({ players: physicalPlayers, revision: revision++, observedAtMs: Date.now() });
+      controller.refresh.mockReset().mockImplementation(async () => snapshot());
+      controller.activate.mockReset().mockImplementation(async (input: QuantumActivateTransaction) => {
+        if (input.isEligible?.() === false) throw new Error('cancelled');
+        input.onMutationSubmitted?.();
+        physicalPlayers = [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }];
+        return snapshot();
+      });
+      controller.remove.mockReset().mockImplementation(async () => {
+        physicalPlayers = [];
+        return snapshot();
+      });
+      const wrap = (routeUuid: string) =>
+        createElement(QueueDataContext.Provider, {
+          value: { queue: [], currentClimbQueueItem: queueItem(routeUuid) },
+          children: provider('xl'),
+        });
+      const view = render(wrap(ROUTE_UUID));
+      return {
+        view,
+        snapshot,
+        setPlayers: (players: TestRosterSnapshot['players']) => {
+          physicalPlayers = players;
+        },
+        changeClimb: (routeUuid: string) => view.rerender(wrap(routeUuid)),
+      };
+    }
+    async function connectForDriving() {
+      await waitFor(() => expect(latestState?.driverStatus).toBe('available'));
+      await act(async () => {
+        await latestActions!.connect();
+      });
+    }
+
+    it('follows current queue climbs using only the explicitly chosen color', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      expect(controller.activate).not.toHaveBeenCalled();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      expect(latestState?.drivingPhase).toBe('live');
+      harness.changeClimb(ACTIVE_ROUTE_UUID);
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      expect(controller.activate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          routeId: ACTIVE_ROUTE_UUID,
+          color: 0x00ff00,
+          expectedOwnedRouteId: ROUTE_UUID,
+        }),
+      );
+    });
+
+    it('never cleans a pre-existing layer after a rejected preflight with no submitted mutation', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      harness.setPlayers([
+        { userId: CONTROLLER_USER_UUID, routeId: ROUTE_UUID, color: 0x00ff00, remainingSeconds: 90 },
+      ]);
+      localRecovery.isQuantumClimbRetired.mockResolvedValue(true);
+      await act(async () => {
+        await expect(latestActions!.startDriving({ ...ACTIVATION, climbUuid: ROUTE_UUID })).rejects.toThrow(
+          'no longer',
+        );
+      });
+      expect(controller.activate).not.toHaveBeenCalled();
+      expect(controller.remove).not.toHaveBeenCalled();
+      expect(latestState?.drivingSlot).toBeNull();
+    });
+
+    it('stops during asynchronous availability checks before any controller mutation', async () => {
+      drivingHarness();
+      await connectForDriving();
+      let finishPreflight!: (retired: boolean) => void;
+      localRecovery.isQuantumClimbRetired.mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishPreflight = resolve;
+          }),
+      );
+      let start!: Promise<void>;
+      act(() => {
+        start = latestActions!.startDriving({ ...ACTIVATION, climbUuid: ROUTE_UUID });
+      });
+      await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
+      let stop!: Promise<void>;
+      act(() => {
+        stop = latestActions!.stopDriving();
+      });
+      await act(async () => {
+        finishPreflight(false);
+        await start.catch(() => {});
+        await stop;
+      });
+      expect(controller.activate).not.toHaveBeenCalled();
+      expect(controller.remove).not.toHaveBeenCalled();
+    });
+
+    it('waits for an issued activation then removes only the confirmed owned target', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      let finishWrite!: () => void;
+      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+        input.onMutationSubmitted?.();
+        harness.setPlayers([
+          { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
+        ]);
+        await new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        return harness.snapshot();
+      });
+      let start!: Promise<void>;
+      act(() => {
+        start = latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+      let stop!: Promise<void>;
+      act(() => {
+        stop = latestActions!.stopDriving();
+      });
+      expect(controller.remove).not.toHaveBeenCalled();
+      await act(async () => {
+        finishWrite();
+        await start;
+        await stop;
+      });
+      expect(controller.remove).toHaveBeenCalledOnce();
+      expect(controller.remove).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: CONTROLLER_USER_UUID, routeId: ROUTE_UUID }),
+      );
+      expect(latestState?.drivingSlot).toBeNull();
+    });
+
+    it('preserves a foreign takeover when stopping an already-issued activation', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      let finishWrite!: () => void;
+      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+        input.onMutationSubmitted?.();
+        await new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        return harness.snapshot();
+      });
+      let start!: Promise<void>;
+      act(() => {
+        start = latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+      harness.setPlayers([
+        { userId: '20000000-0000-4000-8000-000000000099', routeId: ROUTE_UUID, color: 0x00ff00, remainingSeconds: 90 },
+      ]);
+      let stop!: Promise<void>;
+      act(() => {
+        stop = latestActions!.stopDriving();
+      });
+      await act(async () => {
+        finishWrite();
+        await start;
+        await stop;
+      });
+      expect(controller.remove).not.toHaveBeenCalled();
+    });
+
+    it.each(['activation', 'release'] as const)(
+      'continues A to B to C when C overtakes B after %s submission',
+      async (stage) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        await act(async () => {
+          await latestActions!.startDriving(ACTIVATION);
+        });
+        let finishWrite!: () => void;
+        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+          input.onMutationSubmitted?.();
+          harness.setPlayers(
+            stage === 'activation'
+              ? [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }]
+              : [],
+          );
+          await new Promise<void>((resolve) => {
+            finishWrite = resolve;
+          });
+          if (stage === 'release') throw new Error('cancelled after release');
+          return harness.snapshot();
+        });
+        harness.changeClimb(ACTIVE_ROUTE_UUID);
+        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+        harness.changeClimb(THIRD_ROUTE_UUID);
+        await act(async () => {
+          finishWrite();
+        });
+        await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(3));
+        expect(controller.activate).toHaveBeenLastCalledWith(
+          expect.objectContaining({ routeId: THIRD_ROUTE_UUID, expectedPlayers: [] }),
+        );
+        await waitFor(() => expect(latestState?.drivingPhase).toBe('live'));
+        expect(latestState?.drivingSlot).toBe(0);
+      },
+    );
+
+    it('ignores an unchanged cloned current climb from a full queue sync', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      controller.activate.mockClear();
+      harness.changeClimb(ROUTE_UUID);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(controller.activate).not.toHaveBeenCalled();
+      expect(latestState?.drivingPhase).toBe('live');
+    });
+
+    it('keeps the confirmed climb lit when stopping a live drive', async () => {
+      drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await act(async () => {
+        await latestActions!.stopDriving();
+      });
+      expect(controller.remove).not.toHaveBeenCalled();
+      expect(latestState?.status).toBe('connected');
+      expect(latestState?.selectedSlot).toBe(0);
+      expect(latestState?.drivingSlot).toBeNull();
+    });
+
+    it('rejects changed geometry inside the transaction before mutation submission', async () => {
+      drivingHarness();
+      await connectForDriving();
+      let finishPreflight!: () => void;
+      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+        await new Promise<void>((resolve) => {
+          finishPreflight = resolve;
+        });
+        if (input.isEligible?.() === false) throw new Error('cancelled geometry');
+        input.onMutationSubmitted?.();
+        throw new Error('stale geometry was allowed');
+      });
+      let start!: Promise<void>;
+      act(() => {
+        start = latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
+      expect(latestState?.drivingPhase).toBe('arming');
+      localRecovery.getQuantumGeometryGeneration.mockReturnValue(2);
+      await act(async () => {
+        finishPreflight();
+        await expect(start).rejects.toThrow('cancelled geometry');
+      });
+      expect(controller.remove).not.toHaveBeenCalled();
+      expect(latestState?.drivingSlot).toBeNull();
+    });
+
+    it('uses the latest queue target after a color change waits for the old write', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      let finishWrite!: () => void;
+      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+        input.onMutationSubmitted?.();
+        harness.setPlayers([
+          { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
+        ]);
+        await new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        return harness.snapshot();
+      });
+      let first!: Promise<void>;
+      act(() => {
+        first = latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+      let second!: Promise<void>;
+      act(() => {
+        second = latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+      });
+      harness.changeClimb(ACTIVE_ROUTE_UUID);
+      await act(async () => {
+        finishWrite();
+        await first;
+        await second;
+      });
+      expect(controller.activate).toHaveBeenCalledTimes(2);
+      expect(controller.activate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ routeId: ACTIVE_ROUTE_UUID, color: 0x00ffff }),
+      );
+      expect(latestState?.selectedSlot).toBe(1);
+      expect(latestState?.drivingPhase).toBe('live');
+    });
+
+    it('ignores a retained stop from the previous physical connection', async () => {
+      drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      const previousActions = latestActions!;
+      const previousStop = () => previousActions.stopDriving();
+      await act(async () => {
+        await latestActions!.disconnect();
+      });
+      await act(async () => {
+        await latestActions!.connect();
+      });
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await act(async () => {
+        await previousStop();
+      });
+      expect(latestState?.drivingSlot).toBe(0);
+      expect(latestState?.drivingPhase).toBe('live');
+    });
+
+    it('requires a new color choice after disconnecting and reconnecting', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await act(async () => {
+        await latestActions!.disconnect();
+      });
+      await act(async () => {
+        await latestActions!.connect();
+      });
+      controller.activate.mockClear();
+      harness.changeClimb(ACTIVE_ROUTE_UUID);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(controller.activate).not.toHaveBeenCalled();
+      expect(latestState?.drivingSlot).toBeNull();
+    });
   });
 });

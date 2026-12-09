@@ -42,6 +42,8 @@ export type WallControlRunners = {
    * nothing went up: the busy-wall question took the press instead.
    */
   light: () => boolean;
+  /** Layered controllers cancel their exact color/connection intent here. */
+  stopDriving?: () => void;
   /** The bulb's own path: relay to a crewmate, take or release a wall with no lights. */
   toggle: () => void;
   /** Let go of the board, as the board sheet's Disconnect does. */
@@ -322,7 +324,8 @@ export function useWallControl({
         guardedTapAtRef.current = Date.now();
         if (wasLinkedRef.current && getSetting('disconnectWhenDrivingEnds')) announceDropRef.current = true;
         hapticLight();
-        stopDrivingForLink();
+        if (run.stopDriving) run.stopDriving();
+        else stopDrivingForLink();
         announceQueued(latest.current.stoppedDrivingLabel);
         return;
       case 'connect':

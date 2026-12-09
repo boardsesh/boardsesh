@@ -1019,8 +1019,6 @@
         "magenta": "Magenta",
         "yellow": "Gelbe"
       },
-      "light": "Diesen Boulder beleuchten",
-      "replace": "Durch diesen Boulder ersetzen",
       "foreign": "Von einer anderen Person belegt",
       "boardFull": "Alle vier Plätze am Board sind belegt",
       "noClimb": "Wähle einen Boulder zum Beleuchten",

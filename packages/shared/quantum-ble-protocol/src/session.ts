@@ -211,7 +211,7 @@ export function createQuantumRosterTransport({
   };
   return {
     maximumWriteBytes,
-    writeFrame(frame, isEligible, beforeWrite) {
+    writeFrame(frame, isEligible, beforeWrite, onSubmitted) {
       if (frame[0] !== 1 || !QUANTUM_TRANSACTION_COMMANDS.has(frame[1])) {
         return Promise.reject(new BleError('unsupported', 'Layer transactions never send this Quantum command'));
       }
@@ -243,6 +243,7 @@ export function createQuantumRosterTransport({
           assertNotCancelled();
           assertQuantumWriteEligible(isEligible);
         }
+        onSubmitted?.();
         // Once submitted, a mutation may reach the wall even if the write fails.
         if (!isRosterRequest) transaction?.mutationSubmitted();
         // Mark immediately before the request: a delayed notification from an

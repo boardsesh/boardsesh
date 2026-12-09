@@ -119,7 +119,9 @@ describe('WebQuantumBluetoothTransport', () => {
     expect(connection.serial).toBe('AABBCCDDEEFF');
 
     const frame = Uint8Array.from({ length: 227 }, (_, index) => index & 0xff);
-    await transport.writeFrame(frame);
+    const submitted = vi.fn();
+    await transport.writeFrame(frame, undefined, undefined, submitted);
+    expect(submitted).toHaveBeenCalledOnce();
     expect(controller.writeValueWithResponse).toHaveBeenCalledOnce();
     expect(controller.writeValueWithResponse).toHaveBeenCalledWith(frame);
     expect(
@@ -266,6 +268,7 @@ describe('WebQuantumBluetoothTransport', () => {
     const preflightStarted = new Promise<void>((resolve) => {
       markPreflightStarted = resolve;
     });
+    const submitted = vi.fn();
     const queued = first.writeFrame(
       Uint8Array.of(1, 0x41),
       () => true,
@@ -275,6 +278,7 @@ describe('WebQuantumBluetoothTransport', () => {
           finishPreflight = resolve;
         });
       },
+      submitted,
     );
     const rejected = expect(queued).rejects.toThrow('not connected');
     await preflightStarted;
@@ -282,6 +286,7 @@ describe('WebQuantumBluetoothTransport', () => {
     await second.requestAndConnect('l');
     finishPreflight();
     await rejected;
+    expect(submitted).not.toHaveBeenCalled();
     expect(shared.writeValueWithResponse).not.toHaveBeenCalled();
     await second.writeFrame(Uint8Array.of(1, 0x47));
     expect(shared.writeValueWithResponse).toHaveBeenCalledOnce();

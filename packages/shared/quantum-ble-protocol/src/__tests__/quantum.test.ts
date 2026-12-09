@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   QUANTUM_BOARD_MODELS,
   QUANTUM_DEFAULT_ROUTE_DURATION_SECONDS,
@@ -85,9 +85,11 @@ class ScriptedQuantumTransport implements QuantumRosterTransport {
     frame: Uint8Array,
     isEligible?: QuantumWriteEligibility,
     beforeWrite?: QuantumWritePreflight,
+    onSubmitted?: () => void,
   ): Promise<void> {
     if (beforeWrite) await beforeWrite();
     assertQuantumWriteEligible(isEligible);
+    onSubmitted?.();
     this.writes.push(frame.slice());
   }
 
@@ -446,6 +448,35 @@ describe('Quantum roster transaction machine', () => {
       });
     },
   );
+
+  it('reports mutation submission only after the physical write preflight permits it', async () => {
+    const target = player(ROUTE_ONE, USER_ONE, 0x00ff00);
+    const transport = new ScriptedQuantumTransport(244, [rosterFrame([])]);
+    const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
+    const onMutationSubmitted = vi.fn();
+    await expect(
+      machine.activate({
+        ...target,
+        diodeIds: [1],
+        onMutationSubmitted,
+        assertTargetAvailable: async () => {
+          throw new Error('withdrawn');
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'transport-failed' });
+    expect(onMutationSubmitted).not.toHaveBeenCalled();
+    expect(transport.writes.map((frame) => frame[1])).toEqual([QuantumCommand.REQUEST_USER_ROUTE_LIST]);
+  });
+
+  it('reports both the owned release and replacement activation submissions', async () => {
+    const owned = player(ROUTE_ONE, USER_ONE, 0x00ff00);
+    const target = player(ROUTE_TWO, USER_ONE, 0x00ff00);
+    const transport = new ScriptedQuantumTransport(244, [rosterFrame([owned]), rosterFrame([]), rosterFrame([target])]);
+    const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
+    const onMutationSubmitted = vi.fn();
+    await machine.activate({ ...target, diodeIds: [1], expectedOwnedRouteId: ROUTE_ONE, onMutationSubmitted });
+    expect(onMutationSubmitted).toHaveBeenCalledTimes(2);
+  });
 
   it('confirms the expected owned route is released before changing its color', async () => {
     const owned = player(ROUTE_ONE, USER_ONE, 0x00ff00);

@@ -1019,8 +1019,6 @@
         "magenta": "Magenta",
         "yellow": "Yellow"
       },
-      "light": "Light this climb",
-      "replace": "Replace with this climb",
       "foreign": "In use by another climber",
       "boardFull": "All four wall slots are in use",
       "noClimb": "Choose a climb to light",

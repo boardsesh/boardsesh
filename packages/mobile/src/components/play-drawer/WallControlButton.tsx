@@ -410,6 +410,14 @@ function WallControlButtonComponent({
           <Icon name={glyph} size={ICON_SIZE} color={rowColors.bulb} maxFontSizeMultiplier={1} />
         )}
       </View>
+      {model.layerColor ? (
+        <View
+          testID="wall-control-layer-color"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.layerColor, { backgroundColor: model.layerColor }]}
+        />
+      ) : null}
       <WallLabelViewer
         testID={
           rowColors.resting && !sample
@@ -617,6 +625,14 @@ function WallControlSurface({ lightWindow, ...pressable }: WallControlSurfacePro
 }
 
 const styles = StyleSheet.create({
+  layerColor: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    marginEnd: spacing[1],
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.3)',
+  },
   // Fills the row, whose own padding matches the Logbook card's edges below it
   // (both sit spacing[4] in from the content's sides), so the two line up.
   button: {
