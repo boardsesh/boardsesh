@@ -100,6 +100,31 @@ afterEach(() => {
 });
 
 describe('store update hook lifecycle', () => {
+  it('shows and clears remotely enabled critical advice without changing the installed build', async () => {
+    mocks.request.mockResolvedValue({ mobileStoreRelease: null });
+    const hook = mount();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(1));
+    expect(hook.result.current.stage).toBeNull();
+    mocks.request.mockResolvedValue({
+      mobileStoreRelease: {
+        ...serverRelease(),
+        latestVersion: '2.6.1',
+        critical: true,
+        firstNewerMinorAvailableAt: new Date(NOW).toISOString(),
+      },
+    });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['mobileStoreRelease'] });
+    });
+    await waitFor(() => expect(hook.result.current.stage).toBe('critical'));
+    expect(controls.nativeVersion).toBe('2.6.0');
+    mocks.request.mockResolvedValue({ mobileStoreRelease: null });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['mobileStoreRelease'] });
+    });
+    await waitFor(() => expect(hook.result.current.stage).toBeNull());
+  });
+
   it.each(['focused', 'launchReady'] as const)('waits until %s becomes true', async (gate) => {
     controls[gate] = false;
     const hook = mount();

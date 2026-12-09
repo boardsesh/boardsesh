@@ -1,4 +1,5 @@
 import {
+  compareNumericVersions,
   parseStoreReleaseSnapshot,
   resolveMobileStoreRelease,
   type MobileStorePlatform,
@@ -6,7 +7,7 @@ import {
   type StoreReleaseSnapshot,
 } from '@boardsesh/shared-schema/mobile-store-release';
 import { githubRequest, resolveGithubRepo, resolveGithubToken } from '../lib/github-client';
-import { criticalNativeVersions } from './critical-native-releases';
+import { readNativeReleaseAdvicePolicy } from './native-release-policies';
 import { logger } from '../utils/logger';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -21,6 +22,7 @@ type DeploymentStatus = { state: string };
 type SnapshotCache = { at: number; snapshot: StoreReleaseSnapshot | null };
 const snapshotCache = new Map<MobileStorePlatform, SnapshotCache>();
 const inFlight = new Map<MobileStorePlatform, Promise<StoreReleaseSnapshot | null>>();
+let nativeReleasePolicyReadFailed = false;
 
 async function fetchSnapshot(platform: MobileStorePlatform, signal: AbortSignal): Promise<StoreReleaseSnapshot | null> {
   const token = await resolveGithubToken();
@@ -98,13 +100,33 @@ export async function readMobileStoreRelease(
 ): Promise<MobileStoreRelease | null> {
   if ((platform !== 'ios' && platform !== 'android') || nativeVersion.length > 50) return null;
   const snapshot = await readSnapshot(platform);
-  if (!snapshot) return null;
+  if (!snapshot || !snapshot.latestVersion) return null;
+  // Admin settings are never cached with store availability: clearing a warning
+  // takes effect without waiting for the next six-hour store collection.
+  let policy: Awaited<ReturnType<typeof readNativeReleaseAdvicePolicy>>;
+  try {
+    policy = await readNativeReleaseAdvicePolicy(platform, nativeVersion, snapshot.latestVersion);
+    nativeReleasePolicyReadFailed = false;
+  } catch {
+    if (!nativeReleasePolicyReadFailed)
+      logger.warn('[mobile-store-release] Native release policy unavailable; store advice suppressed');
+    nativeReleasePolicyReadFailed = true;
+    return null;
+  }
+  if (policy.targetBad || (policy.installedBad && policy.firstFixedVersion === null)) return null;
+  const firstFixedVersion = policy.firstFixedVersion;
+  if (
+    firstFixedVersion &&
+    compareNumericVersions(snapshot.latestVersion, firstFixedVersion) !== 1 &&
+    snapshot.latestVersion !== firstFixedVersion
+  )
+    return null;
   return resolveMobileStoreRelease(
     snapshot,
     nativeVersion,
     STORE_URLS[platform],
     Date.now(),
-    criticalNativeVersions[platform],
+    policy.installedBad && firstFixedVersion ? [firstFixedVersion] : [],
   );
 }
 
@@ -112,4 +134,5 @@ export async function readMobileStoreRelease(
 export function resetMobileStoreReleaseCache(): void {
   snapshotCache.clear();
   inFlight.clear();
+  nativeReleasePolicyReadFailed = false;
 }

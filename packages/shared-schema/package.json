@@ -65,6 +65,11 @@
       "types": "./src/mobile-store-release.ts",
       "import": "./src/mobile-store-release.ts",
       "default": "./src/mobile-store-release.ts"
+    },
+    "./native-release-policy": {
+      "types": "./src/native-release-policy.ts",
+      "import": "./src/native-release-policy.ts",
+      "default": "./src/native-release-policy.ts"
     }
   },
   "scripts": {

@@ -105,8 +105,8 @@ export function useStoreUpdateNudge(enabled: boolean) {
       }
     },
     enabled: queryEnabled,
-    staleTime: 60 * 60 * 1000,
-    refetchInterval: queryEnabled ? 60 * 60 * 1000 : false,
+    staleTime: 60_000,
+    refetchInterval: queryEnabled ? 60_000 : false,
     retry: false,
   });
   const release = qaStage ? makeStoreUpdateQaRelease(qaStage, currentTimeMs) : (query.data ?? null);

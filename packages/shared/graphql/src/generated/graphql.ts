@@ -5876,6 +5876,8 @@ export type Mutation = {
    * Optional position parameter for inserting at specific index.
    */
   addQueueItem: ClimbQueueItem;
+  /** Set or clear a native-release warning without deleting its record. Global admins only. */
+  adminSetNativeReleasePolicy: NativeReleasePolicy;
   /** Edit active board metadata as a global admin; privacy and credentials remain owner-only. */
   adminUpdateBoard: AdminBoard;
   approveFollowRequest: Scalars['Boolean']['output'];
@@ -6869,6 +6871,11 @@ export type MutationAddGymMemberArgs = {
 export type MutationAddQueueItemArgs = {
   item: ClimbQueueItemInput;
   position?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAdminSetNativeReleasePolicyArgs = {
+  input: SetNativeReleasePolicyInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8008,6 +8015,19 @@ export type MyGymsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Global-admin settings for native releases with a known issue. */
+export type NativeReleasePolicy = {
+  __typename?: 'NativeReleasePolicy';
+  bad: Scalars['Boolean']['output'];
+  createdAt: Scalars['String']['output'];
+  firstFixedVersion?: Maybe<Scalars['String']['output']>;
+  nativeVersion: Scalars['String']['output'];
+  platform: MobileStorePlatform;
+  reason?: Maybe<Scalars['String']['output']>;
+  setBy?: Maybe<Scalars['ID']['output']>;
+  updatedAt: Scalars['String']['output'];
 };
 
 /** A new benchmark on a shelf, ranked for the climber who asked. */
@@ -9276,6 +9296,8 @@ export type Query = {
   adminCncOrders: CncOrderConnection;
   /** The admin queue. Global admins only. status defaults to escalated. */
   adminDirectoryReports: DirectoryReportConnection;
+  /** All native-release policies, including cleared rows. Global admins only. */
+  adminNativeReleasePolicies: Array<NativeReleasePolicy>;
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
@@ -13198,6 +13220,14 @@ export type SetGymReportingTimeZoneInput = {
   gymUuid: Scalars['ID']['input'];
   /** A valid IANA zone, or null to clear the setting. */
   timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SetNativeReleasePolicyInput = {
+  bad: Scalars['Boolean']['input'];
+  firstFixedVersion?: InputMaybe<Scalars['String']['input']>;
+  nativeVersion: Scalars['String']['input'];
+  platform: MobileStorePlatform;
+  reason?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Result of `setSessionRestCadence`. */
@@ -17582,6 +17612,42 @@ export type MobileStoreReleaseQuery = {
     checkedAt: string;
     storeUrl: string;
   } | null;
+};
+
+export type AdminNativeReleasePoliciesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type AdminNativeReleasePoliciesQuery = {
+  __typename?: 'Query';
+  adminNativeReleasePolicies: Array<{
+    __typename?: 'NativeReleasePolicy';
+    platform: MobileStorePlatform;
+    nativeVersion: string;
+    bad: boolean;
+    firstFixedVersion?: string | null;
+    reason?: string | null;
+    setBy?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+};
+
+export type AdminSetNativeReleasePolicyMutationVariables = Exact<{
+  input: SetNativeReleasePolicyInput;
+}>;
+
+export type AdminSetNativeReleasePolicyMutation = {
+  __typename?: 'Mutation';
+  adminSetNativeReleasePolicy: {
+    __typename?: 'NativeReleasePolicy';
+    platform: MobileStorePlatform;
+    nativeVersion: string;
+    bad: boolean;
+    firstFixedVersion?: string | null;
+    reason?: string | null;
+    setBy?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
 };
 
 export type GetNewBenchmarksForMeQueryVariables = Exact<{
@@ -25318,6 +25384,87 @@ export const MobileStoreReleaseDocument = {
     },
   ],
 } as unknown as DocumentNode<MobileStoreReleaseQuery, MobileStoreReleaseQueryVariables>;
+export const AdminNativeReleasePoliciesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'AdminNativeReleasePolicies' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adminNativeReleasePolicies' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'platform' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nativeVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bad' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstFixedVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AdminNativeReleasePoliciesQuery, AdminNativeReleasePoliciesQueryVariables>;
+export const AdminSetNativeReleasePolicyDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AdminSetNativeReleasePolicy' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'SetNativeReleasePolicyInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'adminSetNativeReleasePolicy' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'platform' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nativeVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bad' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'firstFixedVersion' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setBy' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AdminSetNativeReleasePolicyMutation, AdminSetNativeReleasePolicyMutationVariables>;
 export const GetNewBenchmarksForMeDocument = {
   kind: 'Document',
   definitions: [

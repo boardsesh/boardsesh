@@ -1,3 +1,4 @@
+import { nativeReleasePolicyQueries, nativeReleasePolicyMutations } from './native-release-policies';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
@@ -216,10 +217,12 @@ export const resolvers = {
     ...cncPackQueries,
     ...cncComputationQueries,
     ...mobileStoreReleaseQueries,
+    ...nativeReleasePolicyQueries,
     ...criticalOtaNotificationQueries,
   },
 
   Mutation: {
+    ...nativeReleasePolicyMutations,
     ...offlineWriteDeliveryMutations,
     ...privacyMutations,
     ...boardShareLinkMutations,

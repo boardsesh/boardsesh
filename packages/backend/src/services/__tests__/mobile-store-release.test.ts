@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { readMobileStoreRelease, resetMobileStoreReleaseCache } from '../mobile-store-release';
 import { githubRequest, resolveGithubToken } from '../../lib/github-client';
+import { readNativeReleaseAdvicePolicy } from '../native-release-policies';
+import { logger } from '../../utils/logger';
+
+vi.mock('../native-release-policies', () => ({ readNativeReleaseAdvicePolicy: vi.fn() }));
 
 vi.mock('../../lib/github-client', () => ({
   githubRequest: vi.fn(),
@@ -30,6 +34,9 @@ beforeEach(() => {
   vi.mocked(githubRequest).mockReset();
   vi.mocked(resolveGithubToken).mockReset().mockResolvedValue('test-token');
   resetMobileStoreReleaseCache();
+  vi.mocked(readNativeReleaseAdvicePolicy)
+    .mockReset()
+    .mockResolvedValue({ installedBad: false, firstFixedVersion: null, targetBad: false });
 });
 
 afterEach(() => {
@@ -162,6 +169,99 @@ describe('public mobile store release reader', () => {
     const result = readMobileStoreRelease('ios', '2.5.0');
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await result).toBeNull();
+  });
+
+  it('prompts only the exact installed bad version after the fixed patch is public', async () => {
+    mockSuccessfulSnapshot({ ...snapshot, latestVersion: '2.6.2' });
+    vi.mocked(readNativeReleaseAdvicePolicy).mockImplementation(async (platform, nativeVersion) => ({
+      installedBad: platform === 'ios' && nativeVersion === '2.6.0',
+      firstFixedVersion: platform === 'ios' && nativeVersion === '2.6.0' ? '2.6.1' : null,
+      targetBad: false,
+    }));
+    const affected = await readMobileStoreRelease('ios', '2.6.0');
+    expect(affected).toMatchObject({
+      latestVersion: '2.6.2',
+      critical: true,
+      firstNewerMinorAvailableAt: snapshot.checkedAt,
+    });
+    expect(affected).not.toHaveProperty('reason');
+    expect(affected).not.toHaveProperty('setBy');
+    expect(await readMobileStoreRelease('ios', '2.6.1')).toBeNull();
+    mockSuccessfulSnapshot({ ...snapshot, latestVersion: '2.6.2' });
+    expect(await readMobileStoreRelease('android', '2.6.0')).toBeNull();
+  });
+
+  it.each([null, '2.6.2', '2.8.0'])(
+    'suppresses a bad install until its explicit fix %s is public',
+    async (firstFixedVersion) => {
+      mockSuccessfulSnapshot({ ...snapshot, latestVersion: '2.6.1' });
+      vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+        installedBad: true,
+        firstFixedVersion,
+        targetBad: false,
+      });
+      expect(await readMobileStoreRelease('ios', '2.6.0')).toBeNull();
+    },
+  );
+
+  it('never recommends a store target that is marked bad', async () => {
+    mockSuccessfulSnapshot();
+    vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+      installedBad: false,
+      firstFixedVersion: null,
+      targetBad: true,
+    });
+    expect(await readMobileStoreRelease('ios', '2.5.0')).toBeNull();
+  });
+
+  it('rechecks policy while reusing cached availability, including after a warning is cleared', async () => {
+    mockSuccessfulSnapshot({ ...snapshot, latestVersion: '2.6.1' });
+    expect(await readMobileStoreRelease('ios', '2.6.0')).toBeNull();
+    vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+      installedBad: true,
+      firstFixedVersion: '2.6.1',
+      targetBad: false,
+    });
+    expect((await readMobileStoreRelease('ios', '2.6.0'))?.critical).toBe(true);
+    vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+      installedBad: false,
+      firstFixedVersion: null,
+      targetBad: false,
+    });
+    expect(await readMobileStoreRelease('ios', '2.6.0')).toBeNull();
+    expect(githubRequest).toHaveBeenCalledTimes(2);
+    expect(readNativeReleaseAdvicePolicy).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps withdrawal and freshness checks even when a bad install has a configured fix', async () => {
+    vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+      installedBad: true,
+      firstFixedVersion: '2.6.1',
+      targetBad: false,
+    });
+    mockSuccessfulSnapshot({ ...snapshot, latestVersion: null });
+    expect(await readMobileStoreRelease('ios', '2.6.0')).toBeNull();
+    resetMobileStoreReleaseCache();
+    mockSuccessfulSnapshot({ ...snapshot, latestVersion: '2.6.1', checkedAt: new Date(NOW - 86400001).toISOString() });
+    expect(await readMobileStoreRelease('ios', '2.6.0')).toBeNull();
+  });
+
+  it('fails closed on policy errors and logs once until the database recovers', async () => {
+    mockSuccessfulSnapshot();
+    vi.mocked(readNativeReleaseAdvicePolicy).mockRejectedValue(new Error('database unavailable'));
+    expect(await readMobileStoreRelease('ios', '2.5.0')).toBeNull();
+    expect(await readMobileStoreRelease('ios', '2.5.0')).toBeNull();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn).mock.calls[0][0]).not.toContain('database unavailable');
+    vi.mocked(readNativeReleaseAdvicePolicy).mockResolvedValue({
+      installedBad: false,
+      firstFixedVersion: null,
+      targetBad: false,
+    });
+    expect(await readMobileStoreRelease('ios', '2.5.0')).not.toBeNull();
+    vi.mocked(readNativeReleaseAdvicePolicy).mockRejectedValue(new Error('database unavailable'));
+    expect(await readMobileStoreRelease('ios', '2.5.0')).toBeNull();
+    expect(logger.warn).toHaveBeenCalledTimes(2);
   });
 
   it('suppresses malformed versions and patch-only updates', async () => {

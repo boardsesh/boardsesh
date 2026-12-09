@@ -1,3 +1,4 @@
+import { nativeReleasePoliciesTypeDefs } from './native-release-policies';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
 import { scalarTypeDefs } from './scalars';
@@ -58,6 +59,7 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 
 export const typeDefs = [
+  nativeReleasePoliciesTypeDefs,
   offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,

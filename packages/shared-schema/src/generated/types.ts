@@ -5879,6 +5879,8 @@ export type Mutation = {
    * Optional position parameter for inserting at specific index.
    */
   addQueueItem: ClimbQueueItem;
+  /** Set or clear a native-release warning without deleting its record. Global admins only. */
+  adminSetNativeReleasePolicy: NativeReleasePolicy;
   /** Edit active board metadata as a global admin; privacy and credentials remain owner-only. */
   adminUpdateBoard: AdminBoard;
   approveFollowRequest: Scalars['Boolean']['output'];
@@ -6872,6 +6874,11 @@ export type MutationAddGymMemberArgs = {
 export type MutationAddQueueItemArgs = {
   item: ClimbQueueItemInput;
   position?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAdminSetNativeReleasePolicyArgs = {
+  input: SetNativeReleasePolicyInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8011,6 +8018,19 @@ export type MyGymsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Global-admin settings for native releases with a known issue. */
+export type NativeReleasePolicy = {
+  __typename?: 'NativeReleasePolicy';
+  bad: Scalars['Boolean']['output'];
+  createdAt: Scalars['String']['output'];
+  firstFixedVersion?: Maybe<Scalars['String']['output']>;
+  nativeVersion: Scalars['String']['output'];
+  platform: MobileStorePlatform;
+  reason?: Maybe<Scalars['String']['output']>;
+  setBy?: Maybe<Scalars['ID']['output']>;
+  updatedAt: Scalars['String']['output'];
 };
 
 /** A new benchmark on a shelf, ranked for the climber who asked. */
@@ -9279,6 +9299,8 @@ export type Query = {
   adminCncOrders: CncOrderConnection;
   /** The admin queue. Global admins only. status defaults to escalated. */
   adminDirectoryReports: DirectoryReportConnection;
+  /** All native-release policies, including cleared rows. Global admins only. */
+  adminNativeReleasePolicies: Array<NativeReleasePolicy>;
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
@@ -13203,6 +13225,14 @@ export type SetGymReportingTimeZoneInput = {
   timeZone?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type SetNativeReleasePolicyInput = {
+  bad: Scalars['Boolean']['input'];
+  firstFixedVersion?: InputMaybe<Scalars['String']['input']>;
+  nativeVersion: Scalars['String']['input'];
+  platform: MobileStorePlatform;
+  reason?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Result of `setSessionRestCadence`. */
 export type SetSessionRestCadencePayload = {
   __typename?: 'SetSessionRestCadencePayload';
@@ -16263,6 +16293,7 @@ export type ResolversTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: ResolverTypeWrapper<MyGymClaim>;
   MyGymsInput: MyGymsInput;
+  NativeReleasePolicy: ResolverTypeWrapper<NativeReleasePolicy>;
   NewBenchmarkClimb: ResolverTypeWrapper<NewBenchmarkClimb>;
   NewBenchmarkShelf: ResolverTypeWrapper<NewBenchmarkShelf>;
   NewBenchmarkShelfBoard: ResolverTypeWrapper<NewBenchmarkShelfBoard>;
@@ -16466,6 +16497,7 @@ export type ResolversTypes = ResolversObject<{
   SetGymGradeCollectionInput: SetGymGradeCollectionInput;
   SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
   SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
+  SetNativeReleasePolicyInput: SetNativeReleasePolicyInput;
   SetSessionRestCadencePayload: ResolverTypeWrapper<SetSessionRestCadencePayload>;
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
@@ -16959,6 +16991,7 @@ export type ResolversParentTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: MyGymClaim;
   MyGymsInput: MyGymsInput;
+  NativeReleasePolicy: NativeReleasePolicy;
   NewBenchmarkClimb: NewBenchmarkClimb;
   NewBenchmarkShelf: NewBenchmarkShelf;
   NewBenchmarkShelfBoard: NewBenchmarkShelfBoard;
@@ -17138,6 +17171,7 @@ export type ResolversParentTypes = ResolversObject<{
   SetGymGradeCollectionInput: SetGymGradeCollectionInput;
   SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
   SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
+  SetNativeReleasePolicyInput: SetNativeReleasePolicyInput;
   SetSessionRestCadencePayload: SetSessionRestCadencePayload;
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
@@ -20495,6 +20529,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationAddQueueItemArgs, 'item'>
   >;
+  adminSetNativeReleasePolicy?: Resolver<
+    ResolversTypes['NativeReleasePolicy'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAdminSetNativeReleasePolicyArgs, 'input'>
+  >;
   adminUpdateBoard?: Resolver<
     ResolversTypes['AdminBoard'],
     ParentType,
@@ -21721,6 +21761,21 @@ export type MyGymClaimResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type NativeReleasePolicyResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NativeReleasePolicy'] = ResolversParentTypes['NativeReleasePolicy'],
+> = ResolversObject<{
+  bad?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstFixedVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  nativeVersion?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  platform?: Resolver<ResolversTypes['MobileStorePlatform'], ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  setBy?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type NewBenchmarkClimbResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['NewBenchmarkClimb'] = ResolversParentTypes['NewBenchmarkClimb'],
@@ -22480,6 +22535,7 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryAdminDirectoryReportsArgs>
   >;
+  adminNativeReleasePolicies?: Resolver<Array<ResolversTypes['NativeReleasePolicy']>, ParentType, ContextType>;
   adminPartnerAppHistory?: Resolver<
     Array<ResolversTypes['AdminPartnerAppHistoryEntry']>,
     ParentType,
@@ -25772,6 +25828,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
   MyGymClaim?: MyGymClaimResolvers<ContextType>;
+  NativeReleasePolicy?: NativeReleasePolicyResolvers<ContextType>;
   NewBenchmarkClimb?: NewBenchmarkClimbResolvers<ContextType>;
   NewBenchmarkShelf?: NewBenchmarkShelfResolvers<ContextType>;
   NewBenchmarkShelfBoard?: NewBenchmarkShelfBoardResolvers<ContextType>;

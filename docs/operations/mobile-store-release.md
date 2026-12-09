@@ -1239,7 +1239,8 @@ Publishing overview and the open-testing track before promising availability.
 ## Public store releases and update reminders
 
 The app can show a dismissible update reminder in Climbs when its native
-major/minor version falls behind a public store release. Patch releases stay quiet.
+major/minor version falls behind a public store release. Ordinary patch releases stay quiet;
+critical fixes and known-bad installed versions can prompt immediately.
 After 14 days reminders recur weekly; after 30 days every three days; after 60 days
 daily. Dismissal or successfully opening the store starts the cooldown. Updating
 the native app resets acknowledgment. The app stays usable throughout.
@@ -1316,7 +1317,7 @@ runs. Do not run the monitor independently alongside that workflow.
 ### Previewing reminders locally
 
 For a development simulator only, set `EXPO_PUBLIC_STORE_UPDATE_QA_STAGE` to
-`weekly`, `frequent`, or `daily` when starting Metro. This supplies a synthetic
+`weekly`, `frequent`, `daily`, or `critical` when starting Metro. This supplies a synthetic
 2.7.0 public release for an installed 2.6.0 build; `current` supplies no update.
 It bypasses development/screenshot build exclusions but keeps onboarding,
 foreground, focus, and active-session gates. Dismissals use separate QA
@@ -1325,17 +1326,38 @@ preferences. Production JavaScript ignores this flag.
 The PR's iOS screenshot uses the `daily` fixture in a real iPhone simulator.
 
 
-### Critical native fixes
+### Mark a native release as bad in the website admin
 
-Add each platform's first fixed native version to
-`packages/backend/src/services/critical-native-releases.ts` in the fix PR.
-The backend only marks an update critical when that version is newer than the
-installed binary and no newer than the verified public store target. This includes
-patch releases and skips the normal 14-day delay. An unpublished version, withdrawn
-release or stale store snapshot never triggers the notice. Later reminds daily for
-that target; a new critical target gets its own reminder. Existing permanent opt-outs
-remain respected. This notice never blocks climbing or submits a store release.
+Open **Admin → Native releases** as a global admin. Choose iOS or Android and
+enter the exact installed native version. Add an internal reason if useful, then
+choose **Mark bad**. Board-scoped admins and community leaders cannot change
+native-release policy. Internal notes are visible only to global admins.
 
-To activate collection, merge this workflow onto main, provision the dedicated Play
-monitor identity above, then dry-run and verify successful platform snapshots.
-No store metadata is inferred from a successful build or App Review approval alone.
+The **First fixed version** is optional while a fix is being prepared. A flagged
+install receives no store advice until an admin sets that version and fresh store
+metadata proves the latest publicly downloadable target is at least that version.
+The first fixed version must be newer than the bad version. **Edit** adds or changes
+that version later. If the current store target is also marked bad, store advice for
+that platform is suppressed; the snapshot cannot prove an older target is still
+downloadable. Ordinary unaffected installs retain the normal reminder policy.
+
+For example, mark iOS 2.8.2 bad and set its first fixed version to 2.8.3. Only iOS
+installs on exactly 2.8.2 receive immediate critical store advice once a verified
+2.8.3-or-newer target is public and not itself flagged bad. These are illustrative
+versions; this feature does not flag any release by default.
+
+The policy is stored in the backend database, including who last changed it and
+when. No mobile OTA, new binary or environment change is needed to mark or clear a
+release after this feature has reached an install's JS. **Clear bad status** saves
+a cleared record rather than deleting it. The UI preserves its reason and fixed
+version. Stored policy is authoritative for the next advice request; failures to
+read it suppress optional advice instead of recommending an unverified target.
+
+While Climbs is eligible and foregrounded, the app refreshes advice every 60 seconds.
+Public availability still comes from the six-hour store collector and the backend's
+ten-minute snapshot cache; a bad-release flag never fabricates availability. Existing
+onboarding/session guards, daily critical dismissals and permanent opt-outs remain
+in force. Apply the additive native-release-policy migration before deploying the
+new backend and admin UI; deploy the backend schema before publishing clients that
+select the new admin fields. The existing public `mobileStoreRelease` shape stays
+compatible.
