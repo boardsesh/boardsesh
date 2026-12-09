@@ -15,17 +15,20 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, max, ne, not, sql, type SQL } from 'drizzle-orm';
 import { getBoardCapabilities, toBoardName } from '@boardsesh/board-config';
 import { gradeBandToDifficultyIds } from '@boardsesh/board-constants/grade-conversion';
+import { boardKey, gradeBandForBoard } from '@boardsesh/board-level';
 import { playlistBoardScopeConditions, unavailableCatalogClimbCondition, withSerialPlan } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { fitKey, rankNewBenchmarks, type DifficultyBand, type NewBenchmarkCandidate } from '@boardsesh/new-benchmarks';
 import type { Climb, ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import { readThroughRedis } from '../../../../utils/redis-read-through';
+import { warmBoardLevelRecommendationsFlag } from '../../../../services/board-level-recommendations-flag';
 import { NewBenchmarksForMeInputSchema } from '../../../../validation/schemas';
 import { validateInput } from '../../shared/helpers';
 import { myBoardsMembershipCondition } from '../../social/my-boards-membership';
 import { hydrateClimbsByRefs } from '../helpers/hydrate-climbs';
 import { atLevelGradeBand, resolveUserMaxVGrade } from '../helpers/recommendation-refs';
+import { resolveBoardLevel } from '../helpers/board-level';
 
 /** How far back a mark counts as new on Home. The generated playlists have no cutoff. */
 export const NEW_BENCHMARKS_WINDOW_DAYS = 30;
@@ -406,19 +409,44 @@ export const newBenchmarksForMe = async (
   }
   if ([...candidatesByBoardType.values()].every((candidates) => candidates.length === 0)) return [];
 
-  const [visible, sent, maxV] = await Promise.all([
+  const useBoardLevels = await warmBoardLevelRecommendationsFlag();
+  const [visible, sent, rankingByBoard] = await Promise.all([
     readVisibleClimbs(candidatesByBoardType),
     readSentClimbAngles(userId, candidatesByBoardType),
     // The send-grade read joins ticks to stats; same guard as "At your level" (#4235).
-    withSerialPlan(db, (transaction) => resolveUserMaxVGrade(userId, transaction)),
+    withSerialPlan(db, async (transaction) => {
+      const rankings = new Map<string, { gradeBand: DifficultyBand | null; maxGradeBand: DifficultyBand | null }>();
+      if (!useBoardLevels) {
+        const maxV = await resolveUserMaxVGrade(userId, transaction);
+        const ranking = {
+          gradeBand: maxV === null ? null : atLevelGradeBand(maxV),
+          maxGradeBand: maxV === null ? null : gradeBandToDifficultyIds(maxV, MAX_GRADE_BELOW, MAX_GRADE_ABOVE),
+        };
+        for (const group of boardsByFit.values()) rankings.set(boardKey(group[0]), ranking);
+        return rankings;
+      }
+      // Different sizes and angles on one layout share one level read.
+      for (const group of boardsByFit.values()) {
+        const board = group[0];
+        const key = boardKey(board);
+        if (rankings.has(key)) continue;
+        const level = await resolveBoardLevel(userId, board, transaction, new Date(now));
+        rankings.set(key, {
+          gradeBand: level,
+          maxGradeBand:
+            level?.bestDifficultyId == null
+              ? null
+              : gradeBandForBoard(board.boardType, level.bestDifficultyId, MAX_GRADE_BELOW, MAX_GRADE_ABOVE),
+        });
+      }
+      return rankings;
+    }),
   ]);
-  const gradeBand: DifficultyBand | null = maxV === null ? null : atLevelGradeBand(maxV);
-  const maxGradeBand: DifficultyBand | null =
-    maxV === null ? null : gradeBandToDifficultyIds(maxV, MAX_GRADE_BELOW, MAX_GRADE_ABOVE);
 
   const shelves: NewBenchmarkShelfResult[] = [];
   for (const [key, group] of boardsByFit) {
     const lead = group[0];
+    const { gradeBand, maxGradeBand } = rankingByBoard.get(boardKey(lead))!;
     // Still listed, published and unhidden right now, and not sent at that angle.
     const eligible = (candidatesByFit.get(key) ?? []).filter(
       (candidate) =>

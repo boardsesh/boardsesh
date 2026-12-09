@@ -5,9 +5,9 @@ import { getSizeRank } from '@boardsesh/board-constants/size-comparison';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { rowsOf, withSerialPlan, type BoardTarget, type SerialPlanDb } from '@boardsesh/db/queries';
 import { db } from '../../../../db/client';
+import { myBoardsMembershipCondition } from '../../social/my-boards-membership';
 
-/** Recommendations target Kilter & Tension boards (MoonBoard is single-size;
- * other boards are negligible). MoonBoard *sends* still inform the grade band. */
+/** The catalog recommendation variants currently target Kilter and Tension. */
 const RECOMMENDABLE_BOARDS = new Set(['kilter', 'tension']);
 
 function parseSetIds(csv: string | null | undefined): number[] | null {
@@ -102,13 +102,13 @@ async function resolveInferredTarget(userId: string, executor: SerialPlanDb): Pr
   return { boardType, layoutId, sizeId, angle, setIds: setIds.length > 0 ? setIds : null };
 }
 
-/** A specific board the user owns (uuid), validated against ownership. Null if
- * it isn't theirs, is deleted, or isn't a recommendable board type. */
-async function resolveOwnedBoardByUuid(
+/** A selected owned/followed board that is still readable and not deleted. */
+async function resolveSelectedBoardByUuid(
   userId: string,
   boardUuid: string,
   executor: SerialPlanDb,
 ): Promise<BoardTarget | null> {
+  const membershipCondition = await myBoardsMembershipCondition(userId, executor);
   const [board] = await executor
     .select({
       boardType: dbSchema.userBoards.boardType,
@@ -118,13 +118,7 @@ async function resolveOwnedBoardByUuid(
       angle: dbSchema.userBoards.angle,
     })
     .from(dbSchema.userBoards)
-    .where(
-      and(
-        eq(dbSchema.userBoards.uuid, boardUuid),
-        eq(dbSchema.userBoards.ownerId, userId),
-        isNull(dbSchema.userBoards.deletedAt),
-      ),
-    )
+    .where(and(eq(dbSchema.userBoards.uuid, boardUuid), membershipCondition, isNull(dbSchema.userBoards.deletedAt)))
     .limit(1);
 
   if (!board || !RECOMMENDABLE_BOARDS.has(board.boardType)) return null;
@@ -138,7 +132,7 @@ async function resolveOwnedBoardByUuid(
 }
 
 export type BoardTargetOverride = {
-  /** The specific owned board the user selected (wins over biggest/inferred). */
+  /** The selected readable owned/followed board (wins over biggest/inferred). */
   boardUuid?: string | null;
   /** Override the resolved board's size (e.g. browsing a specific size). */
   sizeId?: number | null;
@@ -147,9 +141,9 @@ export type BoardTargetOverride = {
 };
 
 /**
- * Resolve which board to recommend for, in priority order: the selected owned
- * board (boardUuid) → biggest registered board → inferred from activity. An
- * unowned/unknown boardUuid falls through rather than failing. Size/angle
+ * Resolve the selected owned/followed board, or, without an explicit selection,
+ * the biggest registered board then the board inferred from activity. A missing
+ * or unreadable selected board returns null instead of another board. Size/angle
  * overrides apply on top. Returns null when nothing can be determined — the
  * per-user recommendation cards are then hidden and discovery falls back to the
  * public cohort playlists.
@@ -166,10 +160,9 @@ export async function resolveRecommendationBoardTarget(
   executor?: SerialPlanDb,
 ): Promise<BoardTarget | null> {
   const resolve = async (tx: SerialPlanDb): Promise<BoardTarget | null> => {
-    const base =
-      (override?.boardUuid ? await resolveOwnedBoardByUuid(userId, override.boardUuid, tx) : null) ??
-      (await resolveRegisteredTarget(userId, tx)) ??
-      (await resolveInferredTarget(userId, tx));
+    const base = override?.boardUuid
+      ? await resolveSelectedBoardByUuid(userId, override.boardUuid, tx)
+      : ((await resolveRegisteredTarget(userId, tx)) ?? (await resolveInferredTarget(userId, tx)));
     if (!base) return null;
 
     return {

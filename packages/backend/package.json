@@ -37,6 +37,7 @@
     "@boardsesh/board-config": "workspace:*",
     "@boardsesh/board-constants": "workspace:*",
     "@boardsesh/board-layers": "workspace:*",
+    "@boardsesh/board-level": "workspace:*",
     "@boardsesh/board-look": "workspace:*",
     "@boardsesh/board-presence": "workspace:*",
     "@boardsesh/board-render": "workspace:*",

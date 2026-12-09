@@ -1,5 +1,11 @@
 # Feature flags
 
+`board-level-recommendations` gates per-board trusted levels in At your level
+and new-benchmark ranking. It uses the backend's system server flag service,
+with the fixed ID `system:board-level-recommendations` and a plain 100% release
+condition after phone QA. `FEATURE_FLAG_OVERRIDES` decides first. An unresolved
+flag retains the existing grade calculation. See [Per-board climbing level](../data/board-level.md).
+
 Two kinds, and they fail in different ways.
 
 **Client flags** (`FEATURE_FLAG_KEYS` in `packages/web/app/flags.ts`) resolve in the browser via `FeatureFlagsProvider`. They hide a control. If PostHog is slow or unreachable the control stays hidden and nothing else happens.

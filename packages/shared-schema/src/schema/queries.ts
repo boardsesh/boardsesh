@@ -414,10 +414,12 @@ export const queriesTypeDefs = /* GraphQL */ `
 
     """
     Get climb counts for the current user's smart playlists.
+    Optional board fields scope recommendation cards to the selected board;
+    logbook counts keep their existing all-board scope.
     Used to render the smart-playlist cards on the library page.
     Requires authentication.
     """
-    mySmartPlaylistCounts: [SmartPlaylistCount!]!
+    mySmartPlaylistCounts(boardUuid: String, sizeId: Int, angle: Int): [SmartPlaylistCount!]!
 
     # ============================================
     # ESP32 Controller Queries (require auth)

@@ -16,6 +16,8 @@ import {
 import type { BoardName } from '@boardsesh/shared-schema';
 import { db } from '../../../../db/client';
 import { readThroughRedis } from '../../../../utils/redis-read-through';
+import { boardLevelRecommendationsEnabled } from '../../../../services/board-level-recommendations-flag';
+import { resolveBoardLevel } from './board-level';
 import type { ClimbRef } from './hydrate-climbs';
 
 /** How far back published_at counts as "fresh". A year keeps the pool healthy
@@ -37,11 +39,16 @@ export function atLevelGradeBand(maxV: number): { minDifficultyId: number; maxDi
   return gradeBandToDifficultyIds(maxV, GRADES_BELOW, GRADES_ABOVE);
 }
 
-/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
+/** The target board's trusted range when enabled; legacy band during rollout. */
 export async function resolveGradeBand(
   userId: string,
   executor: SerialPlanDb,
+  target: Pick<BoardTarget, 'boardType' | 'layoutId'>,
 ): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
+  if (boardLevelRecommendationsEnabled()) {
+    const level = await resolveBoardLevel(userId, target, executor);
+    return level ? { minDifficultyId: level.minDifficultyId, maxDifficultyId: level.maxDifficultyId } : null;
+  }
   const maxV = await resolveUserMaxVGrade(userId, executor);
   if (maxV === null) return null;
   return atLevelGradeBand(maxV);
@@ -64,7 +71,7 @@ async function buildParams(
   let gradeBand: { minDifficultyId: number; maxDifficultyId: number } | null = null;
   if (type === 'RECOMMENDED_AT_LEVEL') {
     if (!excludeUserId) return null; // no user => no level to target
-    gradeBand = await resolveGradeBand(excludeUserId, executor);
+    gradeBand = await resolveGradeBand(excludeUserId, executor, target);
     if (!gradeBand) return null;
   }
 

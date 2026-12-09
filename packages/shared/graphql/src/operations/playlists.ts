@@ -1010,6 +1010,12 @@ export type GetMySmartPlaylistCountsQueryResponse = {
   mySmartPlaylistCounts: SmartPlaylistCount[];
 };
 
+export type GetMySmartPlaylistCountsQueryVariables = {
+  boardUuid?: string | null;
+  sizeId?: number | null;
+  angle?: number | null;
+};
+
 export const GET_SMART_PLAYLIST = gql`
   query GetSmartPlaylist($input: GetSmartPlaylistInput!) {
     smartPlaylist(input: $input) {
@@ -1052,8 +1058,8 @@ export const GET_SMART_PLAYLIST = gql`
 `;
 
 export const GET_MY_SMART_PLAYLIST_COUNTS = gql`
-  query GetMySmartPlaylistCounts {
-    mySmartPlaylistCounts {
+  query GetMySmartPlaylistCounts($boardUuid: String, $sizeId: Int, $angle: Int) {
+    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {
       type
       count
     }

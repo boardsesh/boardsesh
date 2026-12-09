@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import {
@@ -52,6 +52,8 @@ vi.mock('../redis/client', () => ({
 
 import {
   countRecommendationCardClimbs,
+  countRecommendationClimbRefs,
+  selectRecommendationClimbRefs,
   recommendationCountCacheKey,
   RECOMMENDATION_COUNT_CACHE_TTL_SECONDS,
 } from '../graphql/resolvers/playlists/helpers/recommendation-refs';
@@ -81,6 +83,7 @@ function paramsFor(type: RecommendationType, overrides: Partial<RecommendationQu
 }
 
 beforeEach(() => {
+  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'board-level-recommendations=false');
   state.executed.length = 0;
   state.rowsFor = (renderedSql) => (isOverlap(renderedSql) ? [{ count: 13 }] : [{ count: 284 }]);
   redisStore.clear();
@@ -94,6 +97,8 @@ beforeEach(() => {
   });
   resetSingleFlightForTests();
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('countRecommendationCardClimbs', () => {
   it('on a miss counts the catalog without the viewer, caches it, and subtracts their sends', async () => {
@@ -149,6 +154,39 @@ describe('countRecommendationCardClimbs', () => {
     await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx);
 
     expect(setMock.mock.calls[0][0]).toMatch(/^rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:\d+-\d+$/);
+  });
+
+  it('uses the trusted board level for the card, page and count when enabled', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'board-level-recommendations');
+    state.rowsFor = (renderedSql) => {
+      if (renderedSql.includes('board_level_grade')) return [];
+      if (renderedSql.includes('best_difficulty')) return [{ best_difficulty: 20 }];
+      if (renderedSql.includes('SELECT bc.uuid')) return [{ climb_uuid: 'in-range', board_type: 'kilter' }];
+      return isOverlap(renderedSql) ? [{ count: 1 }] : [{ count: 50 }];
+    };
+
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(49);
+    expect(await countRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(50);
+    expect(await selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', 0, 20, tx)).toEqual([
+      { climbUuid: 'in-range', boardType: 'kilter' },
+    ]);
+    expect(state.executed.some(isGradeBand)).toBe(false);
+    expect(setMock.mock.calls[0][0]).toMatch(/^rec-count:v1:RECOMMENDED_AT_LEVEL:kilter:1:10:1,20:40:\d+-\d+$/);
+    expect(state.executed.filter((statement) => statement.includes('board_level_grade'))).toHaveLength(3);
+  });
+
+  it('hides At your level without trusted evidence on the selected board', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'board-level-recommendations');
+    state.rowsFor = (renderedSql) => {
+      if (renderedSql.includes('board_level_grade')) return [];
+      if (renderedSql.includes('best_difficulty')) return [{ best_difficulty: null }];
+      throw new Error('A board without evidence must not query recommendations');
+    };
+
+    expect(await countRecommendationCardClimbs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(0);
+    expect(await countRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', tx)).toBe(0);
+    expect(await selectRecommendationClimbRefs('RECOMMENDED_AT_LEVEL', TARGET, 'user-1', 0, 20, tx)).toEqual([]);
+    expect(getMock).not.toHaveBeenCalled();
   });
 
   it('shares no catalog half for a spray wall, whose visibility depends on the viewer', async () => {
