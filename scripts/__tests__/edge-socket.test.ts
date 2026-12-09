@@ -13,7 +13,11 @@ const fixturePath = fileURLToPath(new URL('./fixtures/edge-socket.ts', import.me
 const edgePath = fileURLToPath(new URL('../../packages/web/partner-oauth-e2e/edge.ts', import.meta.url));
 const tsxLoader = createRequire(import.meta.url).resolve('tsx');
 
-async function runFixture(scenario: string, resetMode: string, observationMode?: 'capture' | 'throw') {
+async function runFixture(
+  scenario: string,
+  resetMode: string,
+  observationMode?: 'capture' | 'throw' | 'inspect-default',
+) {
   const scratchDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-edge-socket-'));
   try {
     return await new Promise<{
@@ -86,27 +90,83 @@ describe('edge ownership of rejected connection errors', () => {
       const childResult = await runFixture('connect-host', 'peer-reset', observationMode);
       expect(childResult, childResult.stderr).toMatchObject({ exitCode: 0, signal: null });
       expect(childResult.stderr).not.toContain('secret');
-      const result = JSON.parse(childResult.stdout.trim()) as { observations: unknown[]; healthyStatus: number };
+      const result = JSON.parse(childResult.stdout.trim()) as {
+        observations: unknown[];
+        failedTlsObservations: Array<{ event: string }>;
+        listenerAudits: unknown[];
+        healthyStatus: number;
+      };
       expect(result.healthyStatus).toBe(200);
       expect(result.observations).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ event: 'connect-refused', status: 403, host: 'other' }),
           expect.objectContaining({ event: 'tunnel-connected', host: 'www' }),
           expect.objectContaining({ event: 'tls-tcp-connected', listener: 'browser' }),
+          expect.objectContaining({ event: 'tls-secure', listener: 'browser' }),
           expect.objectContaining({ event: 'http-received', path: '/api/auth/oauth2/authorize', method: 'GET' }),
           expect.objectContaining({ event: 'http-received', path: 'other' }),
           expect.objectContaining({ event: 'upstream-response', path: '/api/auth/oauth2/authorize', status: 200 }),
           expect.objectContaining({ event: 'tls-tcp-closed' }),
         ]),
       );
+      expect(result.failedTlsObservations).toEqual(
+        expect.arrayContaining([expect.objectContaining({ event: 'tls-client-error', listener: 'app' })]),
+      );
+      expect(
+        result.failedTlsObservations.some(({ event }) => event === 'tls-secure' || event === 'http-received'),
+      ).toBe(false);
+      expect(result.listenerAudits).toEqual([
+        {
+          builtInTlsErrorFirst: true,
+          builtInTlsErrorPresent: true,
+          tlsErrorsBefore: 1,
+          tlsErrorsAfter: 2,
+          secureBefore: 1,
+          secureAfter: 2,
+          httpErrorsUnchanged: true,
+          serverErrorsUnchanged: true,
+        },
+        {
+          builtInTlsErrorFirst: true,
+          builtInTlsErrorPresent: true,
+          tlsErrorsBefore: 1,
+          tlsErrorsAfter: 2,
+          secureBefore: 1,
+          secureAfter: 2,
+          httpErrorsUnchanged: true,
+          serverErrorsUnchanged: true,
+        },
+      ]);
       expect(JSON.stringify(result.observations)).not.toContain('secret');
     },
     15_000,
   );
 
+  it('leaves default HTTPS listeners unchanged when diagnostics are disabled', async () => {
+    const childResult = await runFixture('connect-host', 'peer-reset', 'inspect-default');
+    expect(childResult, childResult.stderr).toMatchObject({ exitCode: 0, signal: null });
+    const result = JSON.parse(childResult.stdout.trim()) as { listenerAudits: unknown[]; observations?: unknown[] };
+    expect(result.observations).toBeUndefined();
+    expect(result.listenerAudits).toEqual(
+      Array.from({ length: 2 }, () => ({
+        builtInTlsErrorFirst: true,
+        builtInTlsErrorPresent: true,
+        tlsErrorsBefore: 1,
+        tlsErrorsAfter: 1,
+        secureBefore: 1,
+        secureAfter: 1,
+        httpErrorsUnchanged: true,
+        serverErrorsUnchanged: true,
+      })),
+    );
+  });
+
   it('reduces arbitrary error fields to a fixed code without inspecting their text', () => {
     expect(describeTransportError({ code: 'ECONNRESET', message: 'fixture-message-secret' })).toBe('ECONNRESET');
     expect(describeTransportError({ code: 'fixture-code-secret' })).toBe('other');
+    expect(describeTransportError({ code: 'ERR_TLS_HANDSHAKE_TIMEOUT', message: 'fixture-message-secret' })).toBe(
+      'ERR_TLS_HANDSHAKE_TIMEOUT',
+    );
     expect(describeTransportError(new Error('fixture-message-secret'))).toBe('other');
     expect(
       describeTransportError({

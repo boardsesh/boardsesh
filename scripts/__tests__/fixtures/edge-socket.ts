@@ -1,7 +1,9 @@
 /// <reference types="node" />
 
 import { createServer } from 'node:http';
+import https from 'node:https';
 import { once } from 'node:events';
+import { syncBuiltinESMExports } from 'node:module';
 import { connect, type AddressInfo, type Socket } from 'node:net';
 import { connect as connectTls, type TLSSocket } from 'node:tls';
 import { pathToFileURL } from 'node:url';
@@ -77,6 +79,19 @@ async function approvedRequest(edge: Edge, certificate: Buffer, target = '/healt
   }
 }
 
+async function rejectedTlsRequest(edge: Edge): Promise<void> {
+  const client = connectTls({ host: '127.0.0.1', port: edge.appPort, servername: APPROVED_HOST });
+  let refused = false;
+  client.once('error', () => {
+    refused = true;
+  });
+  client.once('secureConnect', () => client.destroy());
+  await new Promise<void>((resolve) => client.once('close', () => resolve()));
+  if (!refused || !client.destroyed) {
+    throw new Error('The untrusted TLS client was not refused and closed');
+  }
+}
+
 async function main(): Promise<void> {
   const [edgePath, scenarioText, resetMode, certificateDirectory, observationMode] = process.argv.slice(2);
   if (
@@ -91,6 +106,31 @@ async function main(): Promise<void> {
   if (resetMode !== (scenario === 'upgrade-host' ? 'peer-close' : 'peer-reset')) {
     throw new Error('Unknown fixture reset mode');
   }
+  const observe = observationMode === 'capture' || observationMode === 'throw';
+  const servers: Array<{
+    server: ReturnType<typeof https.createServer>;
+    firstTlsError: unknown;
+    tlsErrors: number;
+    secure: number;
+    httpErrors: number;
+    serverErrors: number;
+  }> = [];
+  // Capture real HTTPS servers before the fixture appends its observers. The
+  // child owns this temporary wrapper; original listeners still execute normally.
+  const originalCreateServer = https.createServer;
+  https.createServer = ((...arguments_: Parameters<typeof originalCreateServer>) => {
+    const server = originalCreateServer(...arguments_);
+    servers.push({
+      server,
+      firstTlsError: server.listeners('tlsClientError')[0],
+      tlsErrors: server.listenerCount('tlsClientError'),
+      secure: server.listenerCount('secureConnection'),
+      httpErrors: server.listenerCount('clientError'),
+      serverErrors: server.listenerCount('error'),
+    });
+    return server;
+  }) as typeof originalCreateServer;
+  syncBuiltinESMExports();
   const { startEdge } = (await import(pathToFileURL(edgePath).href)) as EdgeModule;
   const certificate = createCertificate(certificateDirectory);
   const upstream = createServer((_request, response) => response.end('healthy'));
@@ -98,20 +138,41 @@ async function main(): Promise<void> {
   await once(upstream, 'listening');
   const upstreamPort = (upstream.address() as AddressInfo).port;
   const observations: EdgeTransportObservation[] = [];
-  const edge = await startEdge({
-    ...certificate,
-    upstreams: { [APPROVED_HOST]: upstreamPort },
-    ...(observationMode
-      ? {
-          onTransport: (observation: EdgeTransportObservation) => {
-            observations.push(observation);
-            if (observationMode === 'throw') {
-              throw new Error('fixture-observer-secret');
-            }
-          },
-        }
-      : {}),
-  });
+  let resolveTlsFailure = () => {};
+  let edge: Edge;
+  try {
+    edge = await startEdge({
+      ...certificate,
+      upstreams: { [APPROVED_HOST]: upstreamPort },
+      ...(observe
+        ? {
+            onTransport: (observation: EdgeTransportObservation) => {
+              observations.push(observation);
+              if (observation.event === 'tls-client-error') {
+                resolveTlsFailure();
+              }
+              if (observationMode === 'throw') {
+                throw new Error('fixture-observer-secret');
+              }
+            },
+          }
+        : {}),
+    });
+  } finally {
+    https.createServer = originalCreateServer;
+    syncBuiltinESMExports();
+  }
+  const listenerAudits = servers.map(({ server, firstTlsError, tlsErrors, secure, httpErrors, serverErrors }) => ({
+    builtInTlsErrorPresent: typeof firstTlsError === 'function',
+    builtInTlsErrorFirst: server.listeners('tlsClientError')[0] === firstTlsError,
+    tlsErrorsBefore: tlsErrors,
+    tlsErrorsAfter: server.listenerCount('tlsClientError'),
+    secureBefore: secure,
+    secureAfter: server.listenerCount('secureConnection'),
+    httpErrorsUnchanged: server.listenerCount('clientError') === httpErrors,
+    serverErrorsUnchanged: server.listenerCount('error') === serverErrors,
+  }));
+  let failedTlsObservations: EdgeTransportObservation[] = [];
   let client: Socket | undefined;
   let protocolRefused = false;
   const clientState: { failure?: NodeJS.ErrnoException } = {};
@@ -156,9 +217,18 @@ async function main(): Promise<void> {
       throw clientState.failure;
     }
     await approvedRequest(edge, certificate.cert);
-    if (observationMode) {
+    if (observe) {
       await approvedRequest(edge, certificate.cert, '/api/auth/oauth2/authorize?code=fixture-query-secret');
       await approvedRequest(edge, certificate.cert, '/fixture-path-secret?access_token=fixture-query-secret');
+      const beforeFailure = observations.length;
+      const tlsFailureObserved = new Promise<void>((resolve) => {
+        resolveTlsFailure = resolve;
+      });
+      await rejectedTlsRequest(edge);
+      await tlsFailureObserved;
+      resolveTlsFailure = () => {};
+      failedTlsObservations = observations.slice(beforeFailure);
+      await approvedRequest(edge, certificate.cert);
     }
   } finally {
     client?.destroy();
@@ -174,7 +244,8 @@ async function main(): Promise<void> {
       protocolRefused,
       healthyStatus: 200,
       closed: true,
-      ...(observationMode ? { observations } : {}),
+      ...(observationMode ? { listenerAudits } : {}),
+      ...(observe ? { observations, failedTlsObservations } : {}),
     })}\n`,
   );
 }
