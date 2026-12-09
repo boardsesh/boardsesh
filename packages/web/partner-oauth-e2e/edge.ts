@@ -124,7 +124,18 @@ const TRANSPORT_PATHS = [
   '/v1/me',
 ] as const;
 const TRANSPORT_METHODS = ['CONNECT', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
-const TRANSPORT_ERROR_CODES = ['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'ERR_STREAM_DESTROYED'] as const;
+const TRANSPORT_ERROR_CODES = [
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ERR_STREAM_DESTROYED',
+  // Node's handshake timeout and OpenSSL's fixed protocol/certificate alert codes.
+  'ERR_TLS_HANDSHAKE_TIMEOUT',
+  'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+  'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
+  'ERR_SSL_WRONG_VERSION_NUMBER',
+] as const;
 
 export interface EdgeTransportObservation {
   event:
@@ -135,6 +146,8 @@ export interface EdgeTransportObservation {
     | 'tunnel-error'
     | 'tls-tcp-connected'
     | 'tls-tcp-closed'
+    | 'tls-secure'
+    | 'tls-client-error'
     | 'http-received'
     | 'http-refused'
     | 'upstream-response'
@@ -263,9 +276,17 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
   const server = createHttpsServer({ key: options.key, cert: options.cert }, (incoming, outgoing) =>
     forward(options, clientAddress, incoming, outgoing),
   );
+  const listener = clientAddress === BROWSER_CLIENT_ADDRESS ? 'browser' : 'app';
+  if (options.onTransport) {
+    server.on('secureConnection', () => observeTransport(options, { event: 'tls-secure', listener }));
+    // Append after HTTPS's built-in tlsClientError handler. Its clientError
+    // refusal/destroy action remains in charge; this observer never handles it.
+    server.on('tlsClientError', (error) => {
+      observeTransport(options, { event: 'tls-client-error', listener, errorCode: describeTransportError(error) });
+    });
+  }
   server.on('connection', (socket: Socket) => {
     sockets.add(socket);
-    const listener = clientAddress === BROWSER_CLIENT_ADDRESS ? 'browser' : 'app';
     observeTransport(options, { event: 'tls-tcp-connected', listener });
     socket.on('close', (hadError) => {
       observeTransport(options, { event: 'tls-tcp-closed', listener, hadError });
