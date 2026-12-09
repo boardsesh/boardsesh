@@ -133,6 +133,7 @@ import {
 } from '../../play-drawer/drive-mode-store';
 import { useMiniPlayerNavigation } from '../use-mini-player-navigation';
 import { resetLastPickForTests, setLastPick } from '../../../lib/last-pick-store';
+import * as driveModeStore from '../../play-drawer/drive-mode-store';
 
 /** Always drive the wall's drive, as `DriveModeWatcher` starts it once this phone's link is up. */
 function driveAlways() {
@@ -259,6 +260,51 @@ describe('useMiniPlayerNavigation', () => {
     expect(queue.nextClimb).not.toHaveBeenCalled();
     expect(navigationEvents()).toHaveLength(0);
   });
+
+  it.each([
+    { inCrew: false, change: 'stop' },
+    { inCrew: true, change: 'stop' },
+    { inCrew: false, change: 'disconnect' },
+    { inCrew: true, change: 'disconnect' },
+    { inCrew: false, change: 'arming' },
+    { inCrew: true, change: 'arming' },
+  ] as const)(
+    'rejects a delayed legacy pick after $change before React commits (crew=$inCrew)',
+    async ({ inCrew, change }) => {
+      driveAlways();
+      queue.inSharedSession = inCrew;
+      targets.nextItem = quantumItem('checked-after-legacy-change');
+      queue.items = [queue.current!, targets.nextItem];
+      // Hold React's store notification: the imperative drive has changed, but
+      // the rendered navigationContext still belongs to the old live drive.
+      const subscription = vi.spyOn(driveModeStore, 'subscribeDriveMode').mockImplementation(() => () => {});
+      const { result, unmount } = renderHook(() => useMiniPlayerNavigation());
+      try {
+        await waitFor(() => expect(result.current.canNext).toBe(true));
+        let completeRead: (retired: boolean) => void = () => {};
+        quantum.isRetired.mockReturnValueOnce(
+          new Promise((resolve) => {
+            completeRead = resolve;
+          }),
+        );
+        act(result.current.onNext);
+        if (change === 'stop') {
+          stopDrivingForLink();
+        } else if (change === 'disconnect') {
+          driveModeStore.exitDriveMode('link_dropped');
+        } else {
+          enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: 7, boardType: 'kilter' });
+        }
+        await act(async () => completeRead(false));
+        expect(queue.nextClimb).not.toHaveBeenCalled();
+        expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+        expect(navigationEvents()).toHaveLength(0);
+      } finally {
+        unmount();
+        subscription.mockRestore();
+      }
+    },
+  );
 
   function navigationEvents() {
     return analytics.track.mock.calls.filter(([eventName]) => eventName === 'Queue Navigation');

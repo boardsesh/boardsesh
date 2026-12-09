@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { createElement, useEffect } from 'react';
+import { createElement, Fragment, memo, useContext, useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runMigrations } from '@boardsesh/offline-sync';
 import { createTestDatabase } from '@boardsesh/offline-sync/testing';
 import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
 import { QuantumRosterTransactionError, type QuantumActivateTransaction } from '@boardsesh/ble-protocol/quantum';
 import type { ClimbQueueItem, UserBoard } from '@boardsesh/shared-schema';
+import type { UsePlaylistClimbActivationOptions } from '@boardsesh/playlists-react';
+import type { Climb as QueueClimb } from '@boardsesh/queue';
+import type { UsePlaylistActivationOptions } from '../../lib/playlists/use-playlist-activation';
 import { useQuantumBluetoothSelection } from '../use-quantum-bluetooth-selection';
 import { QueueDataContext, QueueRestoredContext, QueueSessionIdContext } from '../queue/queue-contexts';
 import type { DevicePickerFn } from '../../lib/ble/types';
@@ -103,6 +107,63 @@ const localRecovery = vi.hoisted(() => ({
   getQueueSnapshot: vi.fn(),
 }));
 
+const consumerQueue = vi.hoisted(() => ({
+  next: vi.fn(),
+  previous: vi.fn(),
+  setCurrent: vi.fn(),
+  setSource: vi.fn(),
+  refreshSource: vi.fn(),
+  setQueue: vi.fn(),
+  append: vi.fn(),
+  openPreview: vi.fn(),
+  choose: vi.fn<() => Promise<'replace' | 'append' | 'cancel'>>(),
+  fetchPage: vi.fn<UsePlaylistActivationOptions['fetchPage']>(),
+  playlistTapLoadsQueue: false,
+  initialQueueCount: 3,
+  itemCounter: 0,
+}));
+vi.mock('../queue/use-reachable-board-keys', () => ({ useReachableBoardKeys: () => new Set<string>() }));
+vi.mock('../drawer-host-provider', () => ({
+  useDrawerHost: () => ({ openPlayDrawer: consumerQueue.openPreview, boardConfig: null }),
+}));
+vi.mock('../../lib/graphql/use-active-board', () => ({
+  useActiveBoard: () => ({
+    data: { uuid: 'quantum-board', boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1', angle: 40 },
+    isBoardSelectionCurrent: () => true,
+  }),
+}));
+vi.mock('../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../lib/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../settings/hooks', () => ({
+  useSetting: () => [false, vi.fn()],
+  getSetting: (key: string) => key === 'playlistTapLoadsQueue' && consumerQueue.playlistTapLoadsQueue,
+}));
+vi.mock('../../lib/playlists/track-pager', () => ({
+  canLoadMoreOfTrack: () => false,
+  registerPendingTrackLoader: () => 'pending-loader',
+  registerTrackPageLoader: () => 'track-loader',
+}));
+vi.mock('../../components/play-drawer/use-track-paging', () => ({ useTrackPaging: vi.fn() }));
+vi.mock('../../components/queue-control/use-bar-climb', () => ({ useBarClimb: () => ({ pick: null }) }));
+vi.mock('../toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('../queue-snackbar-provider', () => ({ useQueueSnackbar: () => ({ showQueueAddedSnackbar: vi.fn() }) }));
+vi.mock('../dialog-provider', () => ({ useChoose: () => consumerQueue.choose }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('expo-crypto', () => ({ randomUUID: () => `consumer-item-${++consumerQueue.itemCounter}` }));
+vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@boardsesh/playlists-react')>();
+  return {
+    ...actual,
+    // The pure shared hook is independently tested. Keep its React-copy seam,
+    // but execute the real mobile wrapper's queue API rather than stubbing a commit.
+    usePlaylistClimbActivation: (options: UsePlaylistClimbActivationOptions) => async (climb: QueueClimb) => {
+      if (options.queueApi) {
+        await options.queueApi.setCurrentClimb(climb, { playlistSuggestionSource: null });
+      }
+    },
+  };
+});
+
 vi.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
@@ -150,7 +211,8 @@ vi.mock('../../db/queries/withdrawn-climb', () => ({
 vi.mock('../../db/queries/quantum-route-presence-local', () => ({
   getQuantumRoutePresenceClimbsLocal: localRecovery.getRoutePresenceClimbs,
 }));
-vi.mock('../../lib/quantum-geometry-store', () => ({
+vi.mock('../../lib/quantum-geometry-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/quantum-geometry-store')>()),
   getQuantumGeometry: localRecovery.getQuantumGeometry,
   getQuantumGeometryGeneration: localRecovery.getQuantumGeometryGeneration,
 }));
@@ -212,8 +274,30 @@ vi.mock('../board-presence-provider', () => ({
   }),
 }));
 vi.mock('../queue-provider', () => ({
-  useQueueActions: () => ({ getQueueSnapshot: localRecovery.getQueueSnapshot }),
+  useQueueActions: () => ({
+    getQueueSnapshot: localRecovery.getQueueSnapshot,
+    nextClimb: consumerQueue.next,
+    previousClimb: consumerQueue.previous,
+    setCurrentClimb: consumerQueue.setCurrent,
+    setPlaylistSuggestionSource: consumerQueue.setSource,
+    refreshPlaylistSuggestionSource: consumerQueue.refreshSource,
+    setQueue: consumerQueue.setQueue,
+    appendQueueItems: consumerQueue.append,
+  }),
+  useQueueData: () => useContext(QueueDataContext),
+  usePlaylistSuggestionSource: () => null,
+  useIsSharedSession: () => false,
 }));
+
+import { useMiniPlayerNavigation } from '../../components/queue-control/use-mini-player-navigation';
+import { usePlaylistActivation } from '../../lib/playlists/use-playlist-activation';
+import { toQueueClimb } from '../../lib/climb-types';
+import { getDriveMode, resetDriveModeForTests } from '../../components/play-drawer/drive-mode-store';
+import {
+  captureDrivingWallPickWindow,
+  drivingWallAtPick,
+  isDrivingWall,
+} from '../../components/play-drawer/use-climb-change-lights';
 
 import {
   QuantumBluetoothProvider,
@@ -225,6 +309,30 @@ import {
 
 let latestState: QuantumBluetoothState | null = null;
 let latestActions: QuantumBluetoothActions | null = null;
+let latestMiniPlayer: ReturnType<typeof useMiniPlayerNavigation> | null = null;
+let latestPlaylist: ReturnType<typeof usePlaylistActivation> | null = null;
+
+const MiniPlayerProbe = memo(function MiniPlayerProbe() {
+  const navigation = useMiniPlayerNavigation();
+  useEffect(() => {
+    latestMiniPlayer = navigation;
+  }, [navigation]);
+  return null;
+});
+
+const PlaylistProbe = memo(function PlaylistProbe({ item }: { item: ClimbQueueItem }) {
+  const activation = usePlaylistActivation({
+    sourceId: 'playlist:quantum-consumer',
+    allClimbs: [toQueueClimb(item.climb)],
+    fetchPage: consumerQueue.fetchPage,
+    honorPlaylistLoadSetting: true,
+    refreshErrorMessage: 'playlist refresh failed',
+  });
+  useEffect(() => {
+    latestPlaylist = activation;
+  }, [activation]);
+  return null;
+});
 
 function Probe() {
   const state = useQuantumBluetoothState();
@@ -275,7 +383,14 @@ describe('QuantumBluetoothProvider', () => {
   beforeEach(() => {
     latestState = null;
     latestActions = null;
+    latestMiniPlayer = null;
+    latestPlaylist = null;
+    resetDriveModeForTests();
     vi.clearAllMocks();
+    consumerQueue.playlistTapLoadsQueue = false;
+    consumerQueue.initialQueueCount = 3;
+    consumerQueue.choose.mockReset().mockResolvedValue('cancel');
+    consumerQueue.fetchPage.mockReset().mockResolvedValue({ climbs: [], totalCount: 0, hasMore: false });
     permissions.request.mockReset().mockResolvedValue(true);
     playerStorage.solo.mockReset().mockResolvedValue({
       controllerUserUuid: CONTROLLER_USER_UUID,
@@ -1840,7 +1955,7 @@ describe('QuantumBluetoothProvider', () => {
         },
       } as ClimbQueueItem;
     }
-    function drivingHarness() {
+    function drivingHarness(withConsumers = false, isSelectionIntentCurrent: () => boolean = () => true) {
       let physicalPlayers: TestRosterSnapshot['players'] = [];
       let revision = 1;
       const snapshot = () => ({ players: physicalPlayers, revision: revision++, observedAtMs: Date.now() });
@@ -1861,7 +1976,49 @@ describe('QuantumBluetoothProvider', () => {
           value: { queue: [], currentClimbQueueItem: queueItem(routeUuid) },
           children: provider('xl'),
         });
-      const view = render(wrap(ROUTE_UUID));
+      const items = [queueItem(ROUTE_UUID), queueItem(ACTIVE_ROUTE_UUID), queueItem(THIRD_ROUTE_UUID)];
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      function ConsumerQueue() {
+        const [current, setCurrent] = useState(items[0]);
+        const [queue, setQueue] = useState(items.slice(0, consumerQueue.initialQueueCount));
+        localRecovery.getQueueSnapshot.mockImplementation(() => ({
+          queue,
+          currentClimbQueueItem: current,
+          playlistSuggestionSource: null,
+          historyCount: 0,
+          sessionId: null,
+        }));
+        consumerQueue.next.mockImplementation(() => setCurrent(items[items.indexOf(current) + 1] ?? current));
+        consumerQueue.previous.mockImplementation(() => setCurrent(items[items.indexOf(current) - 1] ?? current));
+        consumerQueue.setCurrent.mockImplementation(async (target: ClimbQueueItem | ClimbQueueItem['climb']) => {
+          const item = 'climb' in target ? target : { uuid: target.uuid, climb: target };
+          setCurrent(item);
+          return item;
+        });
+        consumerQueue.setQueue.mockImplementation((nextQueue: ClimbQueueItem[], nextCurrent: ClimbQueueItem) => {
+          setQueue(nextQueue);
+          setCurrent(nextCurrent);
+        });
+        return createElement(QueryClientProvider, {
+          client: queryClient,
+          children: createElement(QueueDataContext.Provider, {
+            value: { queue, currentClimbQueueItem: current, historyCount: 0 },
+            children: createElement(QuantumBluetoothProvider, {
+              selectedModelId: 'xl',
+              selectedBoardUuid: 'quantum-board',
+              isSelectionIntentCurrent,
+              children: createElement(
+                Fragment,
+                null,
+                createElement(Probe),
+                createElement(MiniPlayerProbe),
+                createElement(PlaylistProbe, { item: items[1] }),
+              ),
+            }),
+          }),
+        });
+      }
+      const view = render(withConsumers ? createElement(ConsumerQueue) : wrap(ROUTE_UUID));
       return {
         view,
         snapshot,
@@ -1877,6 +2034,250 @@ describe('QuantumBluetoothProvider', () => {
         await latestActions!.connect();
       });
     }
+
+    it('commits a real MiniPlayer Next to the queue and lights one Quantum replacement', async () => {
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(latestMiniPlayer?.canNext).toBe(true));
+      act(() => latestMiniPlayer!.onNext());
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ACTIVE_ROUTE_UUID);
+      expect(controller.activate).toHaveBeenLastCalledWith(expect.objectContaining({ routeId: ACTIVE_ROUTE_UUID }));
+      expect(consumerQueue.openPreview).not.toHaveBeenCalled();
+      expect(getDriveMode()).toBeNull();
+      await waitFor(() => expect(latestMiniPlayer?.canPrevious).toBe(true));
+      act(() => latestMiniPlayer!.onPrevious());
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(3));
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+    });
+
+    it('commits a real playlist pick to the queue and lights one Quantum replacement', async () => {
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await act(async () => {
+        await latestPlaylist!.activate(toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb));
+      });
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ACTIVE_ROUTE_UUID);
+      expect(controller.activate).toHaveBeenLastCalledWith(expect.objectContaining({ routeId: ACTIVE_ROUTE_UUID }));
+      expect(getDriveMode()).toBeNull();
+    });
+
+    it('keeps real MiniPlayer and playlist picks as previews after stopping Quantum', async () => {
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+        await latestActions!.stopDriving();
+      });
+      expect(isDrivingWall()).toBe(false);
+      await waitFor(() => expect(latestMiniPlayer?.canNext).toBe(true));
+      act(() => latestMiniPlayer!.onNext());
+      await act(async () => {
+        await latestPlaylist!.activate(toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb));
+      });
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+      expect(consumerQueue.openPreview).toHaveBeenCalledTimes(2);
+      expect(controller.activate).toHaveBeenCalledOnce();
+    });
+
+    it.each(['append', 'replace'] as const)(
+      'rejects a delayed real playlist %s answer after stop and same-provider rearm',
+      async (decision) => {
+        consumerQueue.playlistTapLoadsQueue = true;
+        drivingHarness(true);
+        await connectForDriving();
+        await act(async () => latestActions!.startDriving(ACTIVATION));
+        let answer!: (decision: 'append' | 'replace') => void;
+        consumerQueue.choose.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve;
+            }),
+        );
+        let pick!: Promise<void>;
+        act(() => {
+          pick = latestPlaylist!.activate(toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb));
+        });
+        await waitFor(() => expect(answer).toBeTypeOf('function'));
+        await act(async () => {
+          await latestActions!.stopDriving();
+          await latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+        });
+        await act(async () => {
+          answer(decision);
+          await pick;
+        });
+        expect(consumerQueue.setCurrent).not.toHaveBeenCalled();
+        expect(consumerQueue.setQueue).not.toHaveBeenCalled();
+        expect(consumerQueue.fetchPage).not.toHaveBeenCalled();
+        expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+        expect(controller.activate).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('rejects a delayed real playlist replacement commit after stop and same-provider rearm', async () => {
+      consumerQueue.playlistTapLoadsQueue = true;
+      consumerQueue.choose.mockResolvedValue('replace');
+      const tapped = toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb);
+      let finishPage!: (page: Awaited<ReturnType<UsePlaylistActivationOptions['fetchPage']>>) => void;
+      consumerQueue.fetchPage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishPage = resolve;
+          }),
+      );
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => latestActions!.startDriving(ACTIVATION));
+      let pick!: Promise<void>;
+      act(() => {
+        pick = latestPlaylist!.activate(tapped);
+      });
+      await waitFor(() => expect(finishPage).toBeTypeOf('function'));
+      await act(async () => {
+        await latestActions!.stopDriving();
+        await latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+      });
+      await act(async () => {
+        finishPage({ climbs: [tapped], totalCount: 1, hasMore: false });
+        await pick;
+      });
+      expect(consumerQueue.setQueue).not.toHaveBeenCalled();
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+      expect(controller.activate).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['append', 'replace'] as const)('commits a current real playlist %s answer once', async (decision) => {
+      consumerQueue.playlistTapLoadsQueue = true;
+      consumerQueue.choose.mockResolvedValue(decision);
+      const tapped = toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb);
+      consumerQueue.fetchPage.mockResolvedValue({ climbs: [tapped], totalCount: 1, hasMore: false });
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => latestActions!.startDriving(ACTIVATION));
+      await act(async () => {
+        await latestPlaylist!.activate(tapped);
+      });
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ACTIVE_ROUTE_UUID);
+      expect(consumerQueue.choose).toHaveBeenCalledOnce();
+      expect(getDriveMode()).toBeNull();
+    });
+
+    it('finishes expanding an already committed playlist seed after Quantum stops', async () => {
+      consumerQueue.playlistTapLoadsQueue = true;
+      consumerQueue.initialQueueCount = 1;
+      const tapped = toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb);
+      let finishPage!: (page: Awaited<ReturnType<UsePlaylistActivationOptions['fetchPage']>>) => void;
+      consumerQueue.fetchPage.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishPage = resolve;
+          }),
+      );
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => latestActions!.startDriving(ACTIVATION));
+      let pick!: Promise<void>;
+      act(() => {
+        pick = latestPlaylist!.activate(tapped);
+      });
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      await act(async () => latestActions!.stopDriving());
+      await act(async () => {
+        finishPage({ climbs: [tapped], totalCount: 1, hasMore: false });
+        await pick;
+      });
+      expect(consumerQueue.setQueue).toHaveBeenCalledTimes(2);
+      expect(localRecovery.getQueueSnapshot().queue).toHaveLength(1);
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ACTIVE_ROUTE_UUID);
+      expect(controller.activate).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a delayed real MiniPlayer pick after stop and same-provider rearm', async () => {
+      drivingHarness(true);
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(latestMiniPlayer?.canNext).toBe(true));
+      const oldWindow = captureDrivingWallPickWindow();
+      let finishAvailability!: (retired: boolean) => void;
+      localRecovery.isClimbWithdrawn.mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishAvailability = resolve;
+          }),
+      );
+      act(() => latestMiniPlayer!.onNext());
+      await waitFor(() => expect(finishAvailability).toBeTypeOf('function'));
+      await act(async () => {
+        await latestActions!.stopDriving();
+        await latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+      });
+      expect(isDrivingWall()).toBe(true);
+      expect(drivingWallAtPick(true, oldWindow)).toBe(false);
+      await act(async () => {
+        finishAvailability(false);
+      });
+      expect(consumerQueue.next).not.toHaveBeenCalled();
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+      expect(controller.activate).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps real consumer picks as previews while the explicit Quantum intent is arming', async () => {
+      const harness = drivingHarness(true);
+      await connectForDriving();
+      const activate = controller.activate.getMockImplementation()!;
+      let finishActivation!: () => void;
+      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+        await new Promise<void>((resolve) => {
+          finishActivation = resolve;
+        });
+        return activate(input);
+      });
+      let start!: Promise<void>;
+      act(() => {
+        start = latestActions!.startDriving(ACTIVATION);
+      });
+      await waitFor(() => expect(finishActivation).toBeTypeOf('function'));
+      expect(latestState?.drivingPhase).toBe('arming');
+      expect(isDrivingWall()).toBe(false);
+      await waitFor(() => expect(latestMiniPlayer?.canNext).toBe(true));
+      act(() => latestMiniPlayer!.onNext());
+      await act(async () => {
+        await latestPlaylist!.activate(toQueueClimb(queueItem(ACTIVE_ROUTE_UUID).climb));
+      });
+      expect(localRecovery.getQueueSnapshot().currentClimbQueueItem.climb.controllerRouteUuid).toBe(ROUTE_UUID);
+      expect(consumerQueue.openPreview).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        finishActivation();
+        await start;
+      });
+      expect(isDrivingWall()).toBe(true);
+      expect(harness.snapshot().players).toHaveLength(1);
+    });
+
+    it('rejects the pick window immediately when the current board-selection intent is stale', async () => {
+      let current = true;
+      drivingHarness(true, () => current);
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      const window = captureDrivingWallPickWindow();
+      expect(isDrivingWall()).toBe(true);
+      current = false;
+      expect(isDrivingWall()).toBe(false);
+      expect(drivingWallAtPick(true, window)).toBe(false);
+    });
 
     it('follows current queue climbs using only the explicitly chosen color', async () => {
       const harness = drivingHarness();

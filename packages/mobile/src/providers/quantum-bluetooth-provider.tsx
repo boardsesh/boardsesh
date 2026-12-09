@@ -33,6 +33,11 @@ import {
 import { getStoredCreatedSessionId } from '../lib/session-store';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../lib/privacy/privacy-cache';
 import {
+  notifyBoardDrivingIntent,
+  registerBoardDrivingIntent,
+  type BoardDrivingPickWindow,
+} from '../lib/ble/board-driving-intent-store';
+import {
   isQuantumRoutePresenceOwnerCurrent,
   sanitizeQuantumRosterForPresence,
   type ResolvedQuantumRoutePresence,
@@ -344,9 +349,13 @@ export function QuantumBluetoothProvider({
   const [drivingSlot, setDrivingSlot] = useState<number | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [drivingPhase, setDrivingPhase] = useState<'off' | 'arming' | 'live'>('off');
-  const driveIntentRef = useRef<{ slot: number; owner: number; userUuid: string; routeUuid: string | null } | null>(
-    null,
-  );
+  const driveIntentRef = useRef<{
+    slot: number;
+    owner: number;
+    userUuid: string;
+    routeUuid: string | null;
+    pickWindow: BoardDrivingPickWindow;
+  } | null>(null);
   const driveRequestRef = useRef(0);
   const driveWritingRef = useRef(false);
   const driveTailRef = useRef<Promise<void>>(Promise.resolve());
@@ -368,6 +377,7 @@ export function QuantumBluetoothProvider({
   const clearDrivingIntent = useCallback(() => {
     driveRequestRef.current += 1;
     driveIntentRef.current = null;
+    notifyBoardDrivingIntent();
     setDrivingSlot(null);
     setDrivingPhase('off');
   }, []);
@@ -855,6 +865,23 @@ export function QuantumBluetoothProvider({
     return resolution.player;
   }, [canUseConnection, selectionIdentity]);
 
+  useLayoutEffect(() => {
+    if (!selectedModelId) {
+      return;
+    }
+    // A selected Quantum board owns pick routing even while stopped. This
+    // never enters the legacy drive store or its auto-resume/LED writer lane.
+    return registerBoardDrivingIntent(selectionIdentity, () => {
+      const intent = driveIntentRef.current;
+      if (!intent) {
+        return false;
+      }
+      const current =
+        intent.owner === activeConnectionOwnerRef.current && canUseConnection() && AppState.currentState === 'active';
+      return current ? intent.pickWindow : false;
+    });
+  }, [canUseConnection, selectedModelId, selectionIdentity]);
+
   const refresh = useCallback<QuantumBluetoothActions['refresh']>(async () => {
     const controller = controllerRef.current;
     if (!controller || !canUseConnection()) return null;
@@ -1172,6 +1199,8 @@ export function QuantumBluetoothProvider({
             }
           } else {
             intent.routeUuid = input.controllerRouteUuid;
+            intent.pickWindow = { ...intent.pickWindow, phase: 'live' };
+            notifyBoardDrivingIntent();
             setDrivingPhase('live');
           }
         } catch (error) {
@@ -1224,8 +1253,15 @@ export function QuantumBluetoothProvider({
         if (!target.ok) return;
         initialTarget = { ...target.target, slot: input.slot };
       }
-      const intent = { slot: input.slot, owner, userUuid: player.controllerUserUuid, routeUuid: null };
+      const intent: NonNullable<typeof driveIntentRef.current> = {
+        slot: input.slot,
+        owner,
+        userUuid: player.controllerUserUuid,
+        routeUuid: null,
+        pickWindow: { phase: 'arming', lease: {} },
+      };
       driveIntentRef.current = intent;
+      notifyBoardDrivingIntent();
       lastDrivenQueueKeyRef.current = initialQueueKey;
       setSelectedSlot(input.slot);
       setDrivingSlot(input.slot);

@@ -72,7 +72,11 @@ import { toSchemaClimb } from '../climb-types';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 import type { LoadedListTrackLoader } from './loaded-list-pages';
 import { getSetting } from '../../settings/hooks';
-import { isDrivingWall } from '../../components/play-drawer/use-climb-change-lights';
+import {
+  captureDrivingWallPickWindow,
+  drivingWallAtPick,
+  isDrivingWall,
+} from '../../components/play-drawer/use-climb-change-lights';
 import { getPlaylistRenderBoardTarget } from './playlist-climb-render-board';
 import { registerPendingTrackLoader, registerTrackPageLoader, type TrackPageLoader } from './track-pager';
 import { sourceIdForReports } from './playlist-view';
@@ -1017,6 +1021,8 @@ export function usePlaylistActivation({
       options: {
         allowClearingManualFuture?: boolean;
         previewQueueItem?: ClimbQueueItem | null;
+        /** An unseeded tap must still belong to its manual drive at the first current-climb commit. */
+        isFirstCommitCurrent?: () => boolean;
         /**
          * Told how it ended, once: true when the loaded playlist's track is in
          * place, false for every other ending (failed, cancelled, skipped).
@@ -1147,6 +1153,9 @@ export function usePlaylistActivation({
         // on and the climbs after it, filling from before it near the list's end.
         const { queue: playlistQueue, currentItem } = buildPlaylistQueue(boardClimbs, landingClimb, landingItem);
         const queue = clampQueueWindow(playlistQueue, playlistQueue.indexOf(currentItem));
+        if (options.isFirstCommitCurrent?.() === false) {
+          return;
+        }
         setQueue(queue, currentItem);
         // Cut short by the window: say what fit. A count of the whole list only
         // when it is known.
@@ -1432,6 +1441,10 @@ export function usePlaylistActivation({
   const activatePlaylistClimb = useCallback(
     (requestedClimb: Climb, tappedBoardArt?: ReadyBoardArtSnapshot) => {
       if (credentialGeneration !== getCredentialGeneration()) return Promise.resolve();
+      const pickWindow = captureDrivingWallPickWindow();
+      // Legacy taps retain their existing policy. A deferred Quantum tap can
+      // commit only inside the exact manual color intent that accepted it.
+      const isFirstCommitCurrent = () => pickWindow === null || drivingWallAtPick(true, pickWindow);
       // Row adapters may clone a climb. Prefer the loaded projection over
       // details retained by a menu or native gesture callback. Not when it is
       // the same climb at another angle or the other way round (mirrored): a
@@ -1619,6 +1632,9 @@ export function usePlaylistActivation({
       // Done here, not through `activate`, which commits with a track and loads
       // a fuller one the player would never use.
       const playFromQueue = (): Promise<void> => {
+        if (!isFirstCommitCurrent()) {
+          return Promise.resolve();
+        }
         if (getQueueSnapshot().currentClimbQueueItem?.climb.uuid !== climb.uuid) {
           pendingQueueItemRef.current = climbToQueueItem(schemaClimb);
         }
@@ -1741,6 +1757,9 @@ export function usePlaylistActivation({
                 openListPreview();
                 return;
               }
+              if (!isFirstCommitCurrent()) {
+                return;
+              }
               // The list goes in behind what is queued (#4731), and the tapped
               // climb plays next, from the queue. It goes in once, after the
               // current climb, so the batch leaves it out, and nothing already
@@ -1751,7 +1770,7 @@ export function usePlaylistActivation({
                   queuePlaylistClimbs({ entryPoint: 'replacePrompt', excludeClimbUuid: climb.uuid }),
                 ]).then(() => undefined);
               }
-              return replaceQueueWithPlaylist(climb, { allowClearingManualFuture: true });
+              return replaceQueueWithPlaylist(climb, { allowClearingManualFuture: true, isFirstCommitCurrent });
             });
           }
           const item = climbToQueueItem(schemaClimb);
