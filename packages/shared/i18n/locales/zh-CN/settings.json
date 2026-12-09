@@ -1,15 +1,15 @@
 {
   "export": {
     "title": "导出攀爬数据",
-    "description": "将攀爬历史、线路集和线路保存为 JSON。请选择一种训练板类型。",
+    "description": "将攀爬历史、线路清单和线路保存为 JSON。请选择一种训练板类型。",
     "weekly": "每个 UTC 自然周为每种训练板准备一份快照。本周的下载会复用此快照。",
     "expiry": "文件创建 14 天后过期。每次下载使用新的链接，有效期 5 分钟。",
     "boardType": "训练板类型",
-    "sprayWalls": "喷点墙",
+    "sprayWalls": "Spraywall",
     "format": "文件格式",
     "boardseshFormat": "Boardsesh JSON",
     "auroraFormat": "Aurora JSON",
-    "boardseshDescription": "此训练板类型的完整 Boardsesh 攀爬归档，包括攀爬记录、线路集和你创建的线路。",
+    "boardseshDescription": "此训练板类型的完整 Boardsesh 攀爬归档，包括攀爬记录、线路清单和你创建的线路。",
     "auroraDescription": "Aurora 格式的攀爬数据，供兼容工具或支持团队使用。下载此文件不会将历史导入官方训练板应用。",
     "signIn": "登录后即可导出攀爬数据。",
     "notRequested": "本周尚未准备导出文件。",
@@ -168,7 +168,7 @@
       "nameLabel": "控制器名称（选填）",
       "namePlaceholder": "例如：客厅训练板",
       "boardLabel": "训练板类型",
-      "boardSpray": "喷点墙",
+      "boardSpray": "Spraywall",
       "layoutLabel": "布局",
       "sizeLabel": "尺寸",
       "setsLabel": "岩点套装",
@@ -220,10 +220,10 @@
       "error": "错误",
       "expired": "已过期",
       "syncing": "正在同步",
-      "duplicateAccountCircuits": "训练线路组未在同步：另一个 Boardsesh 账户关联了同一个训练板登录，因此你们双方的线路集同步都已暂停。完攀和评分仍会同步。",
+      "duplicateAccountCircuits": "训练线路组未在同步：另一个 Boardsesh 账户关联了同一个训练板登录，因此你们双方的线路清单同步都已暂停。完攀和评分仍会同步。",
       "syncingHint": "正在同步，请稍后查看",
-      "foreignAccountCircuits": "此账户未同步训练线路组，因为对应线路集属于另一个 Boardsesh 账户。完攀和评分仍会同步。请联系 Boardsesh 支持解决线路集归属问题。",
-      "ambiguousAccountCircuits": "训练线路组未同步，因为对应线路集有多个 Boardsesh 所有者。完攀和评分仍会同步。请联系 Boardsesh 支持解决线路集归属问题。"
+      "foreignAccountCircuits": "此账户未同步训练线路组，因为对应线路清单属于另一个 Boardsesh 账户。完攀和评分仍会同步。请联系 Boardsesh 支持解决线路清单归属问题。",
+      "ambiguousAccountCircuits": "训练线路组未同步，因为对应线路清单有多个 Boardsesh 所有者。完攀和评分仍会同步。请联系 Boardsesh 支持解决线路清单归属问题。"
     },
     "unsynced": {
       "title_one": "{{count}} 项内容等待同步",
@@ -325,7 +325,7 @@
       },
       "email": {
         "subject": "个人数据访问请求 – MoonBoard 账户数据",
-        "body": "姓名：[全名]\nMoonBoard 用户名：[用户名]\n账户邮箱：[邮箱地址]\n\n我的 MoonBoard 攀爬记录属于个人数据，因为它记录了我的攀爬活动和运动成绩，并关联到可识别我身份的账户。请将此请求视为英国 GDPR 下的个人数据访问请求，并在适用时视为数据可携带请求。以下 ICO 指引说明了个人数据、个人数据访问请求、数据可携带以及回复时限，供参考：\nhttps://ico.org.uk/for-the-public/time-limits-for-responding-to-data-protection-rights-requests/\n\n请提供关联到我 MoonBoard 账户的所有个人数据，包括可提供的以下内容：\n\n账户及个人资料详情；\n用户名和账户标识；\n我创建或记录过的线路；\n完攀、攀登、基准线路、难度、重复完攀、尝试、日期，以及攀爬活动和历史记录；\n收藏、保存的线路、自定义线路及与账户关联的用户生成内容；\n与账户关联的训练板和配置偏好，以及应用和服务使用数据；\n与 MoonBoard 个人资料关联的其他元数据或标识。\n\nICO 指引要求机构不无故拖延，并在一个月内回复个人数据访问请求。如需身份验证、进一步说明或安全交付方式，请及时告知。\n\n技术可行时，我希望以 CSV 或 JSON 格式获取导出文件。否则，请以其他结构化、常用且机器可读的格式提供。\n\n请确认收到此请求，并告知预计回复日期。\n\n此致\n[姓名]"
+        "body": "姓名：[全名]\nMoonBoard 用户名：[用户名]\n账户邮箱：[邮箱地址]\n\n我的 MoonBoard 攀爬记录属于个人数据，因为它记录了我的攀爬活动和运动成绩，并关联到可识别我身份的账户。请将此请求视为英国 GDPR 下的个人数据访问请求，并在适用时视为数据可携带请求。以下 ICO 指引说明了个人数据、个人数据访问请求、数据可携带以及回复时限，供参考：\nhttps://ico.org.uk/for-the-public/time-limits-for-responding-to-data-protection-rights-requests/\n\n请提供关联到我 MoonBoard 账户的所有个人数据，包括可提供的以下内容：\n\n账户及个人资料详情；\n用户名和账户标识；\n我创建或记录过的线路；\n完攀、攀登、Benchmark、难度、复攀、尝试、日期，以及攀爬活动和历史记录；\n收藏、保存的线路、自定义线路及与账户关联的用户生成内容；\n与账户关联的训练板和配置偏好，以及应用和服务使用数据；\n与 MoonBoard 个人资料关联的其他元数据或标识。\n\nICO 指引要求机构不无故拖延，并在一个月内回复个人数据访问请求。如需身份验证、进一步说明或安全交付方式，请及时告知。\n\n技术可行时，我希望以 CSV 或 JSON 格式获取导出文件。否则，请以其他结构化、常用且机器可读的格式提供。\n\n请确认收到此请求，并告知预计回复日期。\n\n此致\n[姓名]"
       },
       "csvImport": {
         "parseError": "无法读取此 MoonBoard CSV。每行都需要 Grade、Tries、Date，以及 ProblemId 或 Name。",
@@ -353,9 +353,9 @@
         "previewIntroWithUser": "将 {{username}} 的 MoonBoard 数据导入 Boardsesh：",
         "rows": "{{count}} 行 CSV 数据",
         "sends": "{{count}} 次完攀",
-        "flashes": "一次完攀 {{count}} 次",
+        "flashes": "Flash {{count}} 次",
         "attempts": "{{count}} 次尝试",
-        "projects": "{{count}} 个攻克目标",
+        "projects": "{{count}} 条磕线线路",
         "fails": "{{count}} 次未成功尝试",
         "angleNote": "导入记录保存于 {{angle}}°。",
         "previewNote": "Project 和 fail 行会导入为尝试记录。Session Flash 行会导入为完攀记录，尝试次数记为 1。"
@@ -370,7 +370,7 @@
       },
       "logbookImport": {
         "title": "把你的 MoonBoard 攀爬记录、收藏和清单搬过来",
-        "intro": "你的完攀、难度和备注会进入 Boardsesh 攀爬记录。收藏仍是收藏，清单会变成线路集。",
+        "intro": "你的完攀、难度和备注会进入 Boardsesh 攀爬记录。收藏仍是收藏，清单会变成线路清单。",
         "points": {
           "login": "用你的 MoonBoard 账号登录，我们才能复制你的攀爬记录、收藏和清单。账号信息加密保存，不作他用，全部复制完成后我们会删除你的密码。",
           "once": "我们只复制一次。可能需要一段时间，完成后所有内容都会出现在 Boardsesh 中。",
@@ -405,12 +405,12 @@
           "queued": "正在排队",
           "copying": "正在复制",
           "retrying": "遇到问题，正在重试",
-          "body": "可能需要一段时间。完成后你的攀爬记录、收藏和线路集会补全，你可以先关闭此页面。"
+          "body": "可能需要一段时间。完成后你的攀爬记录、收藏和线路清单会补全，你可以先关闭此页面。"
         },
         "done": {
           "title": "你的 MoonBoard 线路已到",
-          "body": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路集。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
-          "loginDeleted": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路集。我们已删除你的 MoonBoard 密码。",
+          "body": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路清单。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
+          "loginDeleted": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路清单。我们已删除你的 MoonBoard 密码。",
           "close": "完成"
         },
         "unlink": "取消关联 MoonBoard",
@@ -580,7 +580,7 @@
         "untilStopped": "直到我停止",
         "inSessionLabel": "也在攀爬活动中启用",
         "inSessionAccessibilityLabel": "点亮训练板和始终控制训练板也适用于攀爬活动",
-        "inSessionDescription": "手机控制伙伴共享训练板时生效。关闭后，活动中选择的线路只作预览。",
+        "inSessionDescription": "手机控制岩友共享训练板时生效。关闭后，活动中选择的线路只作预览。",
         "inSessionOffReason": "请将停止控制前的时长从立即改为其他选项，才能使用此设置。",
         "alwaysDriveReason": "已开启始终控制训练板，因此此设置不适用。",
         "footer": "点亮训练板会点亮线路，并开始控制训练板：之后选择的每条线路也会亮起，每次都会重新计时。时间结束后，下次选择的线路只作预览。",
@@ -589,14 +589,14 @@
       },
       "drivingEnds": {
         "label": "停止控制后断开蓝牙",
-        "description": "停止控制时，手机会释放训练板，方便下一位攀爬者连接。包括手动停止、关闭所有灯光、计时结束，或限时控制期间有伙伴放上其他线路时。点亮训练板会重新连接。"
+        "description": "停止控制时，手机会释放训练板，方便下一位攀爬者连接。包括手动停止、关闭所有灯光、计时结束，或限时控制期间有岩友放上其他线路时。点亮训练板会重新连接。"
       },
       "drivingHelp": "了解训练板控制方式",
       "alwaysDriveLabel": "始终控制训练板",
       "alwaysDriveDescription": "此手机控制训练板时，新选择的每条线路都会亮起。攀爬活动中需要开启“也在攀爬活动中启用”。",
       "alwaysDriveFooter": "点按“你正在控制岩壁”即可停止。之后选择的线路只作预览，直到断开连接或点按点亮训练板。",
-      "playlistTapLoadsQueueLabel": "点按线路集时加载到我的队列",
-      "playlistTapLoadsQueueDescription": "在线路集、为你推荐列表或定线员页面中点按线路，会加载该列表。控制训练板时，列表会替换你的队列，并点亮点按的线路。其他情况下，从点按线路开始的列表会进入接下来，线路只作预览；墙面保留原线路，直到你点按点亮训练板。攀爬活动中，列表不会加入共享队列。"
+      "playlistTapLoadsQueueLabel": "点按线路清单时加载到我的队列",
+      "playlistTapLoadsQueueDescription": "在线路清单、为你推荐列表或定线员页面中点按线路，会加载该列表。控制训练板时，列表会替换你的队列，并点亮点按的线路。其他情况下，从点按线路开始的列表会进入接下来，线路只作预览；墙面保留原线路，直到你点按点亮训练板。攀爬活动中，列表不会加入共享队列。"
     },
     "holdForControls": "长按打开训练板控制",
     "boardControls": "训练板控制",
@@ -707,7 +707,7 @@
         "logbookRead": "查看你在所有训练板上的每条攀爬记录",
         "logbookOnlyMe": "包括你设为“仅自己”的记录",
         "logbookUnlisted": "包括你记录过的其他定线员的未公开线路和草稿",
-        "logbookSpraywall": "别人私密或仅链接可见的喷点墙上的线路，不会提供名称",
+        "logbookSpraywall": "别人私密或仅链接可见的 Spraywall 上的线路，不会提供名称",
         "profileRead": "查看你的显示名称和头像",
         "offlineAccess": "在你断开连接前持续保有这些权限",
         "other": "其他权限：{{scope}}",
@@ -778,7 +778,7 @@
     "removeFollowerTitle": "移除 {{name}}？",
     "removeFollowerMessage": "对方将无法再看到你仅与已批准关注者分享的活动。",
     "noRequests": "目前没有等待批准的关注者。新请求会显示在这里。",
-    "noFollowers": "还没有关注者。伙伴关注你后，会显示在这里。",
+    "noFollowers": "还没有关注者。岩友关注你后，会显示在这里。",
     "cancel": "取消",
     "publishPublicTitle": "公开此内容？",
     "publishPublicMessage": "即使账户私密，任何人也能看到此帖和你的名称。攀爬活动或训练板的可见范围仍然适用。",

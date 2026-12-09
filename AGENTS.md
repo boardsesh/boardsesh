@@ -273,6 +273,8 @@ Adding a new locale: update `SUPPORTED_LOCALES` and friends in `packages/shared/
 
 **Italian terminology:** Italian translations follow a fixed glossary. Product UI uses informal **tu**. A climb is a **blocco**. A climbing send is never **inviare** — the status/button is **Chiuso** (masculine, verb _chiudere_), counts use **ripetizione/ripetizioni**, attempts are **tentativi**, and lighting a climb on the wall is **illuminare il blocco in parete**. The device is **il pannello** (masculine). Full terminology and exceptions: **`docs/i18n/i18n-italian-glossary.md`** — follow it for every Italian string you add.
 
+**Chinese terminology:** Follow **`docs/i18n/i18n-chinese-glossary.md`** for every Simplified Chinese string. Native-speaker feedback prefers **Flash**, **Beta**, **磕线**, **岩友**, and **造型**. Use **复攀**, **公认难度**, **线路清单**, **Benchmark**, and **Spraywall** consistently. Preserve the documented distinctions for attempts, sessions, campus, multi-stage routes, and original setter angles. The glossary records which choices have two responses, one suggestion, or remain provisional; the historical questionnaire is not the current vocabulary.
+
 ### Copy & microcopy
 
 - Describe what the user gets, not what the feature does.
