@@ -84,6 +84,11 @@ vi.mock('../../../providers/board-presence-provider', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
 }));
+// The other walls at the active board's gym, as `configKey`s.
+const gymWallsState = vi.hoisted(() => ({ keys: new Set<string>() as ReadonlySet<string> }));
+vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
+  useReachableBoardKeys: () => gymWallsState.keys,
+}));
 vi.mock('../../../lib/session-timer/tick-events', () => ({
   noteSessionTimerTick: vi.fn(() => {
     callLog.push('sessionTimer');
@@ -166,6 +171,7 @@ import { QueueActionsContext } from '../../../providers/queue/queue-contexts';
 import { restAdvanceAllowed, type RestTimerStagePacing } from '../../../lib/rest-timer-pacing';
 import { getAutoAdvanceDeadlineMs } from '../../../lib/rest-timer-auto-advance';
 import { noteSessionTimerTick } from '../../../lib/session-timer/tick-events';
+import { clearSprayWallRegistry, registerSprayWall } from '../../../lib/spray/spray-wall-registry';
 
 const SAVER_INPUT: UseTickSaverInput = {
   climbUuid: CLIMB_UUID,
@@ -233,6 +239,8 @@ beforeEach(() => {
   presenceState.enabled = false;
   presenceState.boardId = null;
   activeBoardState.current = null;
+  gymWallsState.keys = new Set();
+  clearSprayWallRegistry();
   connectivityState.isOffline = false;
   localPendingState.count = 0;
   localPendingState.boardNames = [];
@@ -374,6 +382,69 @@ describe('useTickSaver board', () => {
     result.current.save(fields());
 
     expect(sentInput()).toMatchObject({ boardId: 777 });
+  });
+
+  it('names an unlisted spray wall elsewhere, so the server lets the link holder tick it', () => {
+    activeBoardState.current = { uuid: 'wall-1', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
+    registerSprayWall(4300, {
+      wallUuid: 'unlisted-wall',
+      angle: 25,
+      version: 1,
+      versionId: 1,
+      photoWidth: 1200,
+      photoHeight: 1600,
+      photoUrl: 'https://private.example/photo',
+      photoThumbUrl: null,
+      photoExpiresAt: '2026-09-15T12:15:00.000Z',
+      holds: [{ id: 100, cx: 100, cy: 200, r: 18 }],
+    });
+    const { result } = renderSaver({
+      climb: { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] },
+      boardName: 'spray',
+      layoutId: 4300,
+      sizeId: 4300,
+      setIds: '1',
+    });
+
+    result.current.save(fields({ angle: 25 }));
+
+    // The wall, but no size or sets: the server still files the tick under no
+    // board, exactly as before, and only reads the uuid as the capability.
+    expect(sentInput()).toMatchObject({ layoutId: 4300, boardUuid: 'unlisted-wall' });
+    expect(sentInput()).not.toHaveProperty('sizeId');
+    expect(sentInput()).not.toHaveProperty('boardId');
+  });
+});
+
+// #8510: a tick belongs to the session only when it was climbed where the
+// session is held: on the active board, or on another wall at its gym.
+describe('useTickSaver session', () => {
+  beforeEach(() => {
+    activeBoardState.current = { uuid: 'wall-1', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
+    gymWallsState.keys = new Set(['kilter:8']);
+  });
+
+  it.each([
+    { board: 'the active board', climb: { boardType: 'kilter', layoutId: 1 }, sessionId: 'session-1' },
+    { board: 'another wall at this gym', climb: { boardType: 'kilter', layoutId: 8 }, sessionId: 'session-1' },
+    { board: 'a board in another building', climb: { boardType: 'tension', layoutId: 9 }, sessionId: undefined },
+    { board: 'a spray wall elsewhere', climb: { boardType: 'spray', layoutId: 4300 }, sessionId: undefined },
+  ])('a tick on $board carries session $sessionId', ({ climb, sessionId }) => {
+    const { result } = renderSaver({ climb });
+
+    result.current.save(fields());
+
+    expect(sentInput().sessionId).toBe(sessionId);
+  });
+
+  it('keeps a tick from another building out of the session’s workout log too', () => {
+    queueSnapshot.current = { uuid: 'queue-7', climb: { uuid: CLIMB_UUID, angle: ANGLE } };
+    const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } }, { withQueue: true });
+
+    result.current.save(fields());
+
+    expect(sentInput()).not.toHaveProperty('sessionId');
+    expect(noteWorkoutRunTick).not.toHaveBeenCalled();
   });
 });
 

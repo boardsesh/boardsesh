@@ -22,6 +22,7 @@ import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { ensureSprayWallLoaded } from '../spray/spray-wall-registry';
+import { authoringAngle } from '../../components/create-climb/spray-climb-rules';
 import {
   getPlaylistRenderBoardTarget,
   resolvePlaylistClimbRenderBoard,
@@ -91,8 +92,19 @@ function toResolverInput(climb: ClimbRenderBoardClimb, fallbackAngle: number): C
     missingHoldCount: climb.missingHoldCount,
     // The angle the climb was graded at — that's the angle its own board should
     // be drawn at when it falls back off the active one.
-    angle: typeof climb.angle === 'number' ? climb.angle : fallbackAngle,
+    angle: typeof climb.angle === 'number' ? climb.angle : ownBoardFallbackAngle(climb, fallbackAngle),
   };
+}
+
+/**
+ * The angle for a climb that does not say its own. A spray wall does not tilt,
+ * so every climb on it is set at the wall's one angle, and the tick sheet hides
+ * the angle row there: the active board's angle would log a send at an angle
+ * the climber cannot correct. Every other board takes the caller's angle.
+ */
+function ownBoardFallbackAngle(climb: ClimbRenderBoardClimb, fallbackAngle: number): number {
+  if (!climb.boardType || climb.layoutId == null) return fallbackAngle;
+  return authoringAngle(climb.boardType, climb.layoutId, fallbackAngle);
 }
 
 /**

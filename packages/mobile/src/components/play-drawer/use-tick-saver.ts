@@ -25,6 +25,8 @@ import { toBoardName, type TickClimbIdentity } from '@boardsesh/board-config';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useReachableBoardKeys } from '../../providers/queue/use-reachable-board-keys';
+import { sprayWallUuidFor } from '../create-climb/spray-climb-rules';
 import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
 import { getEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
@@ -146,11 +148,15 @@ export function useTickSaver({
   const getQueueSnapshot = useContext(QueueActionsContext)?.getQueueSnapshot;
 
   const { data: activeBoard } = useActiveBoard();
+  // The other walls at the active board's gym: a tick on one of them still
+  // belongs to the session, a tick from another building does not.
+  const reachableConfigKeys = useReachableBoardKeys(activeBoard);
   const liveContext = resolveTickBoardContext(
     climb,
     { boardName, layoutId, sizeId, setIds },
     activeBoard ? { ...activeBoard, boardName: activeBoard.boardType } : null,
     boardPresenceEnabled ? boardPresenceBoardId : null,
+    { reachableConfigKeys, wallUuidFor: sprayWallUuidFor },
   );
   // The selected wall is a snapshot of opening the form, not a live presence
   // binding that can move the ascent to another wall while someone types. With
@@ -162,6 +168,9 @@ export function useTickSaver({
   }
   contextRef.current.active = active;
   const tickContext = contextRef.current.context;
+  // A climb from a board in another building was not climbed in this session, so
+  // its tick leaves the session (and the session's workout log) alone.
+  const tickSessionId = tickContext.joinsSession ? sessionId : null;
   const saveTick = useSaveTick(toBoardName(tickContext.boardName));
 
   // Read through a ref so save's identity doesn't change on every connectivity
@@ -217,7 +226,7 @@ export function useTickSaver({
           comment: fields.comment,
           climbedAt: climbedAtIso,
           reportingTime: fields.reportingTime,
-          ...(sessionId ? { sessionId } : {}),
+          ...(tickSessionId ? { sessionId: tickSessionId } : {}),
           ...(tickContext.layoutId != null ? { layoutId: tickContext.layoutId } : {}),
           ...('sizeId' in tickContext ? { sizeId: tickContext.sizeId, setIds: tickContext.setIds } : {}),
           ...('boardId' in tickContext ? { boardId: tickContext.boardId } : {}),
@@ -280,9 +289,9 @@ export function useTickSaver({
             // session's run. The tick names the item's climb (attribution
             // checked climb and angle), so it also fills in a climb the run
             // record lost, and the server copy can still be built (#6903).
-            if (queueItemUuid !== null && sessionId && isWorkoutGo) {
+            if (queueItemUuid !== null && tickSessionId && isWorkoutGo) {
               noteWorkoutRunTick(
-                sessionId,
+                tickSessionId,
                 {
                   queueItemUuid,
                   status,
@@ -320,7 +329,7 @@ export function useTickSaver({
       climbUuid,
       boardName,
       layoutId,
-      sessionId,
+      tickSessionId,
       tickContext,
       surface,
       getQueueSnapshot,
