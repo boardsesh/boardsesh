@@ -3,12 +3,12 @@ import * as dbSchema from '@boardsesh/db/schema';
 import {
   climbDraftVisibilityCondition,
   sprayClimbVisibilityCondition,
-  unavailableQuantumClimbCondition,
+  unavailableCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 
 /**
  * Which of a playlist's climbs the viewer may read, as conditions on the
- * `board_climbs` row joined to `playlist_climbs` (unaliased: the Quantum rule
+ * `board_climbs` row joined to `playlist_climbs` (unaliased: the withdrawn-climb rule
  * names `board_climbs.` itself). A playlist anyone can open must not lend its
  * own visibility to a climb it holds, so every read of a playlist's climbs
  * applies all three: `playlistClimbs` (both board modes and its views) and the
@@ -19,8 +19,8 @@ import {
 export function playlistClimbVisibilityConditions(viewerUserId: string | null | undefined): SQL[] {
   const climbs = dbSchema.boardClimbs;
   return [
-    // A Quantum climb on an unreleased model, or a retired catalogue route.
-    not(unavailableQuantumClimbCondition()),
+    // A catalogue climb its supplier withdrew, or one on an unreleased Quantum model.
+    not(unavailableCatalogClimbCondition()),
     // The draft rule: a draft's visibility is its owner's alone. A published
     // climb shows whoever set it, unlisted included.
     climbDraftVisibilityCondition(
