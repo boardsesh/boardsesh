@@ -6,7 +6,7 @@ import {
   MOBILE_STORE_RELEASE,
   type MobileStoreReleaseQueryResponse,
   type MobileStoreReleaseQueryVariables,
-} from '@boardsesh/graphql';
+} from '@boardsesh/graphql/operations/mobile-store-release';
 import { parseNumericVersion, type MobileStoreRelease } from '@boardsesh/shared-schema/mobile-store-release';
 import { getHttpClient } from '../graphql/client';
 import { getPreference, setPreference } from '../preference-store';
