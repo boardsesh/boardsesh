@@ -71,6 +71,10 @@ arguments matching the recommendation page's setup. With an explicit board,
 both use the readable owned-or-followed board. An unknown, deleted or
 inaccessible selected board yields no recommendation target. Existing clients
 that omit the arguments retain the biggest-registered/inferred selection.
+The shared `GET_MY_SMART_PLAYLIST_COUNTS` operation keeps its recorded document
+unchanged. New clients opt into `GET_MY_SMART_PLAYLIST_COUNTS_FOR_BOARD` when
+they can supply the selected board; existing mobile screenshot recordings
+remain valid.
 
 ## Remaining work
 

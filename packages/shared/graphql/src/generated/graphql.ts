@@ -18476,13 +18476,20 @@ export type GetSmartPlaylistQuery = {
   };
 };
 
-export type GetMySmartPlaylistCountsQueryVariables = Exact<{
+export type GetMySmartPlaylistCountsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMySmartPlaylistCountsQuery = {
+  __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+};
+
+export type GetMySmartPlaylistCountsForBoardQueryVariables = Exact<{
   boardUuid?: InputMaybe<Scalars['String']['input']>;
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   angle?: InputMaybe<Scalars['Int']['input']>;
 }>;
 
-export type GetMySmartPlaylistCountsQuery = {
+export type GetMySmartPlaylistCountsForBoardQuery = {
   __typename?: 'Query';
   mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
 };
@@ -27690,6 +27697,32 @@ export const GetMySmartPlaylistCountsDocument = {
       kind: 'OperationDefinition',
       operation: 'query',
       name: { kind: 'Name', value: 'GetMySmartPlaylistCounts' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+export const GetMySmartPlaylistCountsForBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMySmartPlaylistCountsForBoard' },
       variableDefinitions: [
         {
           kind: 'VariableDefinition',
@@ -27742,7 +27775,7 @@ export const GetMySmartPlaylistCountsDocument = {
       },
     },
   ],
-} as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+} as unknown as DocumentNode<GetMySmartPlaylistCountsForBoardQuery, GetMySmartPlaylistCountsForBoardQueryVariables>;
 export const SavePlaylistDocument = {
   kind: 'Document',
   definitions: [
