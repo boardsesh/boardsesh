@@ -1101,12 +1101,54 @@ describe('PlayDrawer opened on a board at this gym', () => {
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
     expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'Kilter' });
 
+    tapWallControl();
+    expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_TICK);
+  });
+
+  function tapWallControl() {
     const handler = recorded.actionBar.at(-1)?.onWallControl;
     if (typeof handler !== 'function') throw new Error('Wall control has no handler');
     act(() => {
       handler();
     });
+  }
+
+  // Put on {board} promises the climb on screen. Moving without putting it up
+  // first lets the new board's link light the queue head instead.
+  it('puts the tick up before moving to the board that draws it', () => {
+    openFromLogbook(new Set(['kilter:8']));
+
+    tapWallControl();
+
+    expect(setCurrentClimb).toHaveBeenCalledWith(
+      expect.objectContaining({ climb: expect.objectContaining({ uuid: HOMEWALL_TICK.uuid }) }),
+      expect.anything(),
+    );
     expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_TICK);
+    const [putUpOrder] = setCurrentClimb.mock.invocationCallOrder;
+    const [moveOrder] = lightbulbState.moveToClimbBoard.mock.invocationCallOrder;
+    expect(putUpOrder).toBeLessThan(moveOrder);
+  });
+
+  // A crewmate holds that gym board: the tick goes up through them, as a climb
+  // the player found there does (#7181). Never a button that does nothing.
+  it('relays the tick through a crewmate holding that gym board', () => {
+    crew.shared = true;
+    crewGymBoard.held = true;
+    crewGymBoard.sessionBoardPath = '/b/gym-homewall/30';
+    crewGymBoard.memberUserIds = new Set(['crew-holder']);
+    openFromLogbook(new Set(['kilter:8']));
+
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('put_on_wall');
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ holder: 'crew', tapAction: 'relay' });
+    expect(recorded.actionBar.at(-1)?.wallControlBoardId).toBe(GYM_HOMEWALL.boardId);
+    tapWallControl();
+    expect(setCurrentClimb).toHaveBeenCalledWith(
+      expect.objectContaining({ climb: expect.objectContaining({ uuid: HOMEWALL_TICK.uuid }) }),
+      expect.anything(),
+    );
+    expect(lightbulbState.onPress).not.toHaveBeenCalled();
+    expect(lightbulbState.moveToClimbBoard).not.toHaveBeenCalled();
   });
 
   // The same rules as a climb the player found on another board: the connected

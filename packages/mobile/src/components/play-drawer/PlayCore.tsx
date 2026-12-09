@@ -1359,7 +1359,11 @@ export function PlayCore({
     // activation button — the old banner's contract.
     previewPinned: isPreview,
     isAnonymous,
-    boardMismatch,
+    // An opener's board at this gym keeps the preview's commit, as a climb the
+    // player found there does: Put on {board} puts the climb up before the
+    // move, and a crew on that board gets it relayed. Left raw, the move lit
+    // the queue head instead, and a crew-held board left a dead button.
+    boardMismatch: boardMismatch && !climbBoardReachable,
     displayedClimbUuid: displayedClimbUuid ?? null,
     committedHeadUuid: currentClimbQueueItem?.climb.uuid ?? null,
     wallClimbUuid,

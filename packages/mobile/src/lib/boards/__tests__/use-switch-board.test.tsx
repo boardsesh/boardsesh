@@ -296,6 +296,31 @@ describe('useSwitchBoard', () => {
     expect(trackMock).toHaveBeenCalledWith('Board Swap Completed', expect.objectContaining({ inSession: true }));
   });
 
+  // Two boards in no gym are not one room: a gym uuid both lack proves nothing.
+  it('tells the crew nothing about a move between two boards in no gym', async () => {
+    const broadcastBoardPath = vi.fn();
+    const result = switcher({ broadcastBoardPath, inSession: true });
+    const shedBoard = { ...HOME_HOMEWALL, uuid: 'shed-board', name: 'Shed wall' } as unknown as UserBoard;
+
+    const outcome = await result.current(HOME_HOMEWALL, shedBoard, 'switch_board_button');
+
+    expect(outcome).toBe('switched');
+    expect(broadcastBoardPath).not.toHaveBeenCalled();
+  });
+
+  // The owned branch can win for a board at this gym while the gym roster is
+  // still loading. Where the switch came from doesn't matter: a board in the
+  // crew's room is the crew's.
+  it('tells the crew about an owned board at the same gym', async () => {
+    const broadcastBoardPath = vi.fn();
+    const result = switcher({ broadcastBoardPath, inSession: true });
+    const ownedAtGym = { ...TENSION, uuid: 'owned-tension', isOwned: true } as unknown as UserBoard;
+
+    await result.current(ownedAtGym, KILTER, 'switch_board_button');
+
+    expect(broadcastBoardPath).toHaveBeenCalledWith({ ...ownedAtGym, angle: 25 });
+  });
+
   it('tells the crew nothing when no board was bound before the switch', async () => {
     const broadcastBoardPath = vi.fn();
     const result = switcher({ broadcastBoardPath, inSession: true });
