@@ -55,7 +55,9 @@ export class QueueClimbReads {
       ? { boardType: board.boardType, layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds, generation }
       : null;
     const scopeKey = JSON.stringify(scope);
-    if (scopeKey === this.scopeKey) return;
+    if (scopeKey === this.scopeKey) {
+      return;
+    }
     this.retire();
     this.scope = scope;
     this.scopeKey = scopeKey;
@@ -74,7 +76,9 @@ export class QueueClimbReads {
   reconnect(): void {
     this.reconnectEpoch += 1;
     for (const [key, entry] of this.entries) {
-      if (entry.status === 'settled' && entry.recoverOnReconnect) this.entries.delete(key);
+      if (entry.status === 'settled' && entry.recoverOnReconnect) {
+        this.entries.delete(key);
+      }
     }
     this.schedule();
   }
@@ -82,7 +86,9 @@ export class QueueClimbReads {
   retire(): void {
     this.lifetime += 1;
     this.scheduled = false;
-    for (const entry of this.entries.values()) this.clearTimers(entry);
+    for (const entry of this.entries.values()) {
+      this.clearTimers(entry);
+    }
     this.entries.clear();
     this.owners.clear();
     this.scope = null;
@@ -107,12 +113,16 @@ export class QueueClimbReads {
   }
 
   private schedule(): void {
-    if (this.scheduled) return;
+    if (this.scheduled) {
+      return;
+    }
     this.scheduled = true;
     const lifetime = this.lifetime;
     // Both hooks publish their committed demand before any request starts.
     queueMicrotask(() => {
-      if (lifetime !== this.lifetime) return;
+      if (lifetime !== this.lifetime) {
+        return;
+      }
       this.scheduled = false;
       this.reconcile();
     });
@@ -120,13 +130,18 @@ export class QueueClimbReads {
 
   private reconcile(): void {
     const scope = this.scope;
-    if (!scope || scope.generation !== getCredentialGeneration()) return;
+    if (!scope || scope.generation !== getCredentialGeneration()) {
+      return;
+    }
     const demands = new Map<string, QueueClimbReadDemand[]>();
     for (const demand of [...this.owners.values()].flat()) {
       const key = this.key(demand);
       const existing = demands.get(key);
-      if (existing) existing.push(demand);
-      else demands.set(key, [demand]);
+      if (existing) {
+        existing.push(demand);
+      } else {
+        demands.set(key, [demand]);
+      }
     }
     for (const [key, entry] of this.entries) {
       if (!demands.has(key)) {
@@ -146,8 +161,9 @@ export class QueueClimbReads {
           targets.every((target) =>
             entry.addressed.some((previous) => (entry.succeeded ? previous === target : sameDemand(previous, target))),
           ))
-      )
+      ) {
         continue;
+      }
       const nextEntry: ReadEntry = {
         status: 'pending',
         attempt: 0,
@@ -167,7 +183,9 @@ export class QueueClimbReads {
     const reconnectEpoch = this.reconnectEpoch;
     let finished = false;
     const finish = (response?: GetClimbQueryResponse, error?: unknown, timedOut = false) => {
-      if (finished || !this.current(key, entry, scope) || entry.attempt !== attempt) return;
+      if (finished || !this.current(key, entry, scope) || entry.attempt !== attempt) {
+        return;
+      }
       finished = true;
       clearTimeout(entry.deadline);
       const targets = this.demandsFor(key);
@@ -182,10 +200,15 @@ export class QueueClimbReads {
         if (transient && attempt === 1) {
           entry.status = 'retry';
           entry.retry = setTimeout(() => {
-            if (!this.current(key, entry, scope)) return;
+            if (!this.current(key, entry, scope)) {
+              return;
+            }
             const latest = this.demandsFor(key)[0];
-            if (latest) this.start(key, entry, scope, latest);
-            else this.entries.delete(key);
+            if (latest) {
+              this.start(key, entry, scope, latest);
+            } else {
+              this.entries.delete(key);
+            }
           }, RETRY_DELAY_MS);
           return;
         }
@@ -204,7 +227,9 @@ export class QueueClimbReads {
           entry.succeeded = true;
           // Reconcile the answer with current committed demand, independently of
           // other reads. No response can restore a captured, removed queue item.
-          for (const target of targets) target.apply(climb);
+          for (const target of targets) {
+            target.apply(climb);
+          }
         }
       }
       entry.status = 'settled';
@@ -239,7 +264,9 @@ export function useQueueClimbReads({
   credentialGeneration?: number;
 }): QueueClimbReads {
   const readsRef = useRef<QueueClimbReads | null>(null);
-  if (!readsRef.current) readsRef.current = new QueueClimbReads();
+  if (!readsRef.current) {
+    readsRef.current = new QueueClimbReads();
+  }
   const reads = readsRef.current;
   useLayoutEffect(() => {
     reads.setScope(activeBoard, getCredentialGeneration());
@@ -253,7 +280,9 @@ export function useQueueClimbReads({
   ]);
   useLayoutEffect(() => {
     const unsubscribe = onlineManager.subscribe((online) => {
-      if (online) reads.reconnect();
+      if (online) {
+        reads.reconnect();
+      }
     });
     return () => {
       unsubscribe();

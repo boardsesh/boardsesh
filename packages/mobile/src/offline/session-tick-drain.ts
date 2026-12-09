@@ -37,17 +37,25 @@ export async function waitForSessionTicksToSync(
   { timeoutMs = SESSION_TICK_SYNC_TIMEOUT_MS, pollMs = SESSION_TICK_SYNC_POLL_MS } = {},
 ): Promise<SessionTickSyncResult> {
   const db = getDatabaseHandle();
-  if (!db) return 'none';
-  if (!isOnline()) return 'offline';
+  if (!db) {
+    return 'none';
+  }
+  if (!isOnline()) {
+    return 'offline';
+  }
 
   let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let capTimer: ReturnType<typeof setTimeout> | undefined;
   const poll = async (): Promise<SessionTickSyncResult> => {
-    if (!(await hasQueuedTicksForSession(sessionId))) return 'none';
+    if (!(await hasQueuedTicksForSession(sessionId))) {
+      return 'none';
+    }
     // A first read that only came back after the cap must not start a drain
     // for a caller that has already moved on.
-    if (settled) return 'timedOut';
+    if (settled) {
+      return 'timedOut';
+    }
     const graphqlFetch: GraphQLFetch = offlineWriteFetch;
     // Fire and forget: the poll below is what decides when we are done.
     drainMutationQueue(db, queryClient, graphqlFetch).catch(() => undefined);
@@ -55,8 +63,12 @@ export async function waitForSessionTicksToSync(
       await new Promise<void>((resolve) => {
         timer = setTimeout(resolve, pollMs);
       });
-      if (settled) break;
-      if (!(await hasQueuedTicksForSession(sessionId))) return 'synced';
+      if (settled) {
+        break;
+      }
+      if (!(await hasQueuedTicksForSession(sessionId))) {
+        return 'synced';
+      }
     }
     return 'timedOut';
   };
@@ -97,7 +109,9 @@ export function refreshSessionWhenQueuedTicksLand(
   let recheck = false;
 
   const check = async (): Promise<void> => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     if (checking) {
       recheck = true;
       return;
@@ -107,7 +121,9 @@ export function refreshSessionWhenQueuedTicksLand(
       do {
         recheck = false;
         if (!(await hasQueuedTicksForSession(sessionId))) {
-          if (done) return;
+          if (done) {
+            return;
+          }
           stop();
           void queryClient.invalidateQueries({ queryKey: sessionSummaryQueryKey(sessionId) });
           void queryClient.invalidateQueries({ queryKey: ['sessionDetail', sessionId] });
@@ -121,12 +137,16 @@ export function refreshSessionWhenQueuedTicksLand(
   };
 
   const unsubscribe = subscribeMutationDelivery((event) => {
-    if (event.tableName === 'boardsesh_ticks') void check();
+    if (event.tableName === 'boardsesh_ticks') {
+      void check();
+    }
   });
   const lifetimeTimer = setTimeout(() => stop(), lifetimeMs);
 
   function stop(): void {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     unsubscribe();
     clearTimeout(lifetimeTimer);

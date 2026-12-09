@@ -44,7 +44,9 @@ export const INTEGRATION_EXPORT_POLL_MS = 5_000;
 export const INTEGRATION_EXPORT_POLL_LIMIT_MS = 2 * 60_000;
 
 function requireCurrentAccount(generation: number): void {
-  if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    throw new Error('Integration account changed');
+  }
 }
 
 /** A login generation owns every private query and in-flight mutation result. */
@@ -69,7 +71,9 @@ async function purgeIntegrationCachedData(queryClient: QueryClient, generation: 
     queryClient.cancelQueries({ queryKey: exportKey }),
     queryClient.cancelQueries({ queryKey: previewKey }),
   ]);
-  if (!isAuthCredentialGenerationCurrent(generation)) return;
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return;
+  }
   queryClient.setQueriesData<GetSessionIntegrationExportResponse>(
     { queryKey: exportKey },
     (response) =>
@@ -97,7 +101,9 @@ export function useIntegrationStatuses() {
       const response = await getHttpClient().request<GetIntegrationsResponse>(GET_INTEGRATIONS);
       requireCurrentAccount(generation);
       for (const status of response.integrations) {
-        if (status.status === 'revoked') await purgeIntegrationCachedData(queryClient, generation, status.provider);
+        if (status.status === 'revoked') {
+          await purgeIntegrationCachedData(queryClient, generation, status.provider);
+        }
       }
       return response;
     },
@@ -119,9 +125,13 @@ export function useDisconnectIntegration() {
       return response;
     },
     onSuccess: async (_response, variables) => {
-      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return;
+      }
       await purgeIntegrationCachedData(queryClient, generation, variables.provider);
-      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return;
+      }
       queryClient.setQueryData<GetIntegrationsResponse>(
         [...INTEGRATION_STATUSES_KEY, generation],
         (response) =>
@@ -184,10 +194,14 @@ export function useSetIntegrationAutoSync() {
       }
     },
     onSettled: () => {
-      if (isAuthCredentialGenerationCurrent(generation)) void queryClient.invalidateQueries({ queryKey });
+      if (isAuthCredentialGenerationCurrent(generation)) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
     onSuccess: (_response, variables) => {
-      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return;
+      }
       track(SHARED_EVENTS.IntegrationAutoSyncToggled, {
         integration: variables.provider.toLowerCase(),
         enabled: variables.enabled,
@@ -224,7 +238,9 @@ export function useSessionIntegrationExport(sessionId: string, enabled = true) {
         pollWindow.current = null;
         return false;
       }
-      if (pollWindow.current?.scope !== scope) pollWindow.current = { scope, startedAt: Date.now() };
+      if (pollWindow.current?.scope !== scope) {
+        pollWindow.current = { scope, startedAt: Date.now() };
+      }
       return Date.now() - pollWindow.current.startedAt < INTEGRATION_EXPORT_POLL_LIMIT_MS
         ? INTEGRATION_EXPORT_POLL_MS
         : false;
@@ -248,7 +264,9 @@ export function useSyncSessionToIntegration() {
       return response;
     },
     onSuccess: (response, variables) => {
-      if (!isAuthCredentialGenerationCurrent(generation)) return;
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return;
+      }
       queryClient.setQueryData<GetSessionIntegrationExportResponse>(
         integrationExportQueryKey(generation, variables.provider, variables.sessionId),
         { sessionIntegrationExport: response.syncSessionToIntegration },

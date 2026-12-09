@@ -40,7 +40,9 @@ export function resolvePlayerWallLink({
   holderIsAuthoritative,
   canRelay,
 }: PlayerWallLinkInput): PlayerWallLink {
-  if (!sprayLedWall) return { pressAction, phoneLinked: radioConnected, sprayLedHold: false };
+  if (!sprayLedWall) {
+    return { pressAction, phoneLinked: radioConnected, sprayLedHold: false };
+  }
   const sprayLedHold = wallHeldLocally && !radioConnected;
   return {
     pressAction: ledPressAction(pressAction, holderIsAuthoritative, canRelay),
@@ -54,8 +56,14 @@ function ledPressAction(
   holderIsAuthoritative: boolean,
   canRelay: boolean,
 ): PlayDrawerLightbulbPressAction {
-  if (pressAction === 'releaseWall') return 'disconnect';
-  if (pressAction !== 'takeWall') return pressAction;
-  if (holderIsAuthoritative) return canRelay ? 'relay' : 'noop';
+  if (pressAction === 'releaseWall') {
+    return 'disconnect';
+  }
+  if (pressAction !== 'takeWall') {
+    return pressAction;
+  }
+  if (holderIsAuthoritative) {
+    return canRelay ? 'relay' : 'noop';
+  }
   return 'connect';
 }

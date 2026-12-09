@@ -96,7 +96,9 @@ function PlayNextSwipeActionInner({ translation }: { translation: SharedValue<nu
   useAnimatedReaction(
     () => Math.abs(translation.value) >= COMMIT_THRESHOLD,
     (armed, wasArmed) => {
-      if (armed && !wasArmed) runOnJS(hapticLight)();
+      if (armed && !wasArmed) {
+        runOnJS(hapticLight)();
+      }
     },
   );
   const plusStyle = useAnimatedStyle(() => ({
@@ -181,7 +183,9 @@ function PlaylistSwipeActionInner({ translation }: { translation: SharedValue<nu
   useAnimatedReaction(
     () => Math.abs(translation.value) >= COMMIT_THRESHOLD,
     (armed, wasArmed) => {
-      if (armed && !wasArmed) runOnJS(hapticLight)();
+      if (armed && !wasArmed) {
+        runOnJS(hapticLight)();
+      }
     },
   );
   const iconStyle = useAnimatedStyle(() => ({
@@ -429,9 +433,13 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
   unsupportedRef.current = unsupported;
 
   const handleRowPress = useCallback(() => {
-    if (unsupportedRef.current) return;
+    if (unsupportedRef.current) {
+      return;
+    }
     const press = onPressRef.current;
-    if (!press) return;
+    if (!press) {
+      return;
+    }
     hapticLight();
     const currentClimb = climbRef.current;
     const readyBoardArt = readyBoardArtRef.current?.read();
@@ -442,15 +450,20 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
         climbUuid: currentClimb.uuid,
         mirrored: currentClimb.mirrored ?? false,
       })
-    )
+    ) {
       press(currentClimb, readyBoardArt);
-    else press(currentClimb);
+    } else {
+      press(currentClimb);
+    }
   }, []);
 
   const handleRowAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'activate') handleRowPress();
-      else menu.onAccessibilityAction(event);
+      if (event.nativeEvent.actionName === 'activate') {
+        handleRowPress();
+      } else {
+        menu.onAccessibilityAction(event);
+      }
     },
     [handleRowPress, menu.onAccessibilityAction],
   );
@@ -470,17 +483,23 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
   // closed cycle that fires on every swipe.
   const handlePlayNext = useCallback(() => {
     const playNext = onPlayNextRef.current;
-    if (!playNext) return;
+    if (!playNext) {
+      return;
+    }
     hapticSuccess();
     playNext(climbRef.current);
   }, []);
 
   const handleOpenPlaylist = useCallback(() => {
-    if (!onOpenPlaylistRef.current) return;
+    if (!onOpenPlaylistRef.current) {
+      return;
+    }
     const snapshot = climbRef.current;
     hapticMedium();
     const open = (anchor?: WindowAnchorPoint) => {
-      if (climbRef.current.uuid === snapshot.uuid) onOpenPlaylistRef.current?.(snapshot, anchor);
+      if (climbRef.current.uuid === snapshot.uuid) {
+        onOpenPlaylistRef.current?.(snapshot, anchor);
+      }
     };
     const source = contentViewRef.current;
     if (!source) {
@@ -488,17 +507,22 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
       return;
     }
     source.measureInWindow((x, y, width, height) => {
-      if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0)
+      if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0) {
         open({ x: x + width / 2, y: y + height / 2 });
-      else open();
+      } else {
+        open();
+      }
     });
   }, []);
 
   const closeSwipe = useCallback(() => swipeableRef.current?.close(), []);
   const commitSwipe = useCallback(
     (direction: 'left' | 'right') => {
-      if (direction === 'right') handlePlayNext();
-      else handleOpenPlaylist();
+      if (direction === 'right') {
+        handlePlayNext();
+      } else {
+        handleOpenPlaylist();
+      }
     },
     [handlePlayNext, handleOpenPlaylist],
   );
@@ -541,7 +565,9 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
   const openLiftedMenu = useCallback(() => rowMenuRef.current?.open(), []);
   const menuReady = openMenuRequest !== undefined && menu.rows.length > 0;
   useEffect(() => {
-    if (!menuReady) return;
+    if (!menuReady) {
+      return;
+    }
     const frame = requestAnimationFrame(openLiftedMenu);
     return () => cancelAnimationFrame(frame);
   }, [menuReady, openMenuRequest, openLiftedMenu]);

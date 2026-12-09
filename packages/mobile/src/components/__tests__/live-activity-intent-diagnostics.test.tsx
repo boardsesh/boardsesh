@@ -23,7 +23,9 @@ const appState = vi.hoisted(() => {
     },
     emit: (state: string) => {
       currentState = state;
-      for (const handler of handlers) handler(state);
+      for (const handler of handlers) {
+        handler(state);
+      }
     },
     addEventListener: vi.fn((_event: string, handler: (state: string) => void) => {
       handlers.add(handler);

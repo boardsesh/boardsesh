@@ -27,10 +27,14 @@ function PrivacyConsentScreen() {
   // This also covers browser history and programmatic navigation. A decision
   // releases the guard synchronously before React has rendered the new choice.
   usePreventRemove(!consent.settled, ({ repeat }) => {
-    if (getConsentSnapshot().settled) repeat();
+    if (getConsentSnapshot().settled) {
+      repeat();
+    }
   });
   const choose = (analytics: 'granted' | 'denied') => {
-    if (busy || !getConsentSnapshot().loaded) return;
+    if (busy || !getConsentSnapshot().loaded) {
+      return;
+    }
     setBusy(true);
     // Choice is synchronous; network synchronization never holds the route open.
     void decideAnalyticsConsent(
@@ -39,10 +43,14 @@ function PrivacyConsentScreen() {
     )
       .then(async () => {
         await applyPosthogConsent();
-        if (analytics === 'granted') track('Consent Decided', { analytics: 'granted' });
+        if (analytics === 'granted') {
+          track('Consent Decided', { analytics: 'granted' });
+        }
       })
       .catch(reportHandledError);
-    if (!router.canDismiss()) router.replace('/');
+    if (!router.canDismiss()) {
+      router.replace('/');
+    }
   };
   return (
     <ScrollView style={[styles.scroll, { backgroundColor: colors.background }]} contentContainerStyle={styles.backing}>

@@ -34,7 +34,9 @@ vi.mock('expo-router', () => ({
   useIsFocused: () => mocks.focused,
   useFocusEffect: (callback: () => void) =>
     useEffect(() => {
-      if (mocks.focused) return callback();
+      if (mocks.focused) {
+        return callback();
+      }
     }, [callback, mocks.focused]),
 }));
 vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));

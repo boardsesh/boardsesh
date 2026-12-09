@@ -159,7 +159,9 @@ export function isObject(candidate: unknown): candidate is JsonObject {
   return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate);
 }
 function requireObject(candidate: unknown): JsonObject {
-  if (!isObject(candidate)) throw new WledInstallerError('unavailable');
+  if (!isObject(candidate)) {
+    throw new WledInstallerError('unavailable');
+  }
   return candidate;
 }
 export function readIdentity(candidate: unknown): ControllerIdentity {
@@ -196,7 +198,9 @@ export function readIdentity(candidate: unknown): ControllerIdentity {
 }
 export function readManifest(candidate: unknown): FirmwareRelease[] {
   const manifest = requireObject(candidate);
-  if (manifest.manifestVersion !== 1 || !Array.isArray(manifest.releases)) throw new WledInstallerError('incompatible');
+  if (manifest.manifestVersion !== 1 || !Array.isArray(manifest.releases)) {
+    throw new WledInstallerError('incompatible');
+  }
   return manifest.releases.map((entry: unknown) => {
     const release = requireObject(entry);
     if (
@@ -239,8 +243,9 @@ export function readManifest(candidate: unknown): FirmwareRelease[] {
       throw new WledInstallerError('incompatible');
     }
     const assetUrl = new URL(release.url);
-    if (assetUrl.protocol !== 'https:' || assetUrl.username || assetUrl.password)
+    if (assetUrl.protocol !== 'https:' || assetUrl.username || assetUrl.password) {
       throw new WledInstallerError('incompatible');
+    }
     return { ...release, channel: release.channel ?? 'stable' } as FirmwareRelease;
   });
 }
@@ -309,12 +314,15 @@ function preferredRelease(releases: FirmwareRelease[]): FirmwareRelease | undefi
   );
 }
 function canonical(candidate: unknown): string {
-  if (Array.isArray(candidate)) return `[${candidate.map(canonical).join(',')}]`;
-  if (isObject(candidate))
+  if (Array.isArray(candidate)) {
+    return `[${candidate.map(canonical).join(',')}]`;
+  }
+  if (isObject(candidate)) {
     return `{${Object.keys(candidate)
       .sort()
       .map((key) => `${JSON.stringify(key)}:${canonical(candidate[key])}`)
       .join(',')}}`;
+  }
   return JSON.stringify(candidate) ?? 'null';
 }
 /** `base` with `changes` merged in, objects recursively. Arrays and values in `changes` replace. */
@@ -332,34 +340,51 @@ export function mergeSettings(base: JsonObject, changes: JsonObject): JsonObject
  */
 function collectDifferences(before: unknown, after: unknown, path: string, found: string[]) {
   if (Array.isArray(before)) {
-    if (!Array.isArray(after) || before.length !== after.length) found.push(path);
-    else before.forEach((item, index) => collectDifferences(item, after[index], `${path}[${index}]`, found));
+    if (!Array.isArray(after) || before.length !== after.length) {
+      found.push(path);
+    } else {
+      before.forEach((item, index) => collectDifferences(item, after[index], `${path}[${index}]`, found));
+    }
   } else if (isObject(before)) {
-    if (!isObject(after)) found.push(path);
-    else
-      for (const key of Object.keys(before))
+    if (!isObject(after)) {
+      found.push(path);
+    } else {
+      for (const key of Object.keys(before)) {
         collectDifferences(before[key], after[key], path ? `${path}.${key}` : key, found);
-  } else if (canonical(before) !== canonical(after)) found.push(path);
+      }
+    }
+  } else if (canonical(before) !== canonical(after)) {
+    found.push(path);
+  }
 }
 function settingAt(document: JsonObject, segments: string[]): { found: boolean; value?: unknown } {
   let current: unknown = document;
   for (const segment of segments) {
-    if (!isObject(current) || !Object.hasOwn(current, segment)) return { found: false };
+    if (!isObject(current) || !Object.hasOwn(current, segment)) {
+      return { found: false };
+    }
     current = current[segment];
   }
   return { found: true, value: current };
 }
 function withoutSetting(document: JsonObject, segments: string[]): JsonObject {
   const [head, ...rest] = segments;
-  if (!Object.hasOwn(document, head)) return document;
+  if (!Object.hasOwn(document, head)) {
+    return document;
+  }
   const copy = { ...document };
-  if (rest.length === 0) delete copy[head];
-  else if (isObject(copy[head])) copy[head] = withoutSetting(copy[head], rest);
+  if (rest.length === 0) {
+    delete copy[head];
+  } else if (isObject(copy[head])) {
+    copy[head] = withoutSetting(copy[head], rest);
+  }
   return copy;
 }
 /** A button slot WLED keeps for nothing: no type and no pin. WLED 16 stops saving those. */
 function isUnusedButton(button: unknown) {
-  if (!isObject(button) || button.type !== 0) return false;
+  if (!isObject(button) || button.type !== 0) {
+    return false;
+  }
   const pins = Array.isArray(button.pin) ? button.pin : [button.pin];
   return pins.every((pin) => pin === -1);
 }
@@ -405,18 +430,25 @@ export function settingsDifferences(
     actual = withoutSetting(actual, ['hw', 'btn', 'max']);
   }
   for (const change of settingsChanges) {
-    if (PROTECTED_SETTINGS.some((protectedPath) => overlaps(change.path, protectedPath))) continue;
+    if (PROTECTED_SETTINGS.some((protectedPath) => overlaps(change.path, protectedPath))) {
+      continue;
+    }
     const segments = change.path.split('.');
     const was = settingAt(expected, segments);
-    if (!was.found) continue;
+    if (!was.found) {
+      continue;
+    }
     const now = settingAt(actual, segments);
-    if (change.kind === 'removed' && now.found && canonical(now.value) !== canonical(was.value))
+    if (change.kind === 'removed' && now.found && canonical(now.value) !== canonical(was.value)) {
       found.push(change.path);
+    }
     expected = withoutSetting(expected, segments);
     actual = withoutSetting(actual, segments);
   }
   collectDifferences(expected, actual, '', found);
-  if (canonical(before.presets) !== canonical(presets)) found.push('presets');
+  if (canonical(before.presets) !== canonical(presets)) {
+    found.push('presets');
+  }
   return found;
 }
 export function settingsPreserved(
@@ -444,9 +476,13 @@ const FEATURE_IN_USE: Record<string, (config: JsonObject) => boolean> = {
 export function droppedFeaturesInUse(config: JsonObject, profile: SourceProfile | undefined): string[] {
   const features = new Set<string>();
   for (const change of profile?.settingsChanges ?? []) {
-    if (!change.feature) continue;
+    if (!change.feature) {
+      continue;
+    }
     const inUse = FEATURE_IN_USE[change.feature];
-    if (!inUse || inUse(config)) features.add(change.feature);
+    if (!inUse || inUse(config)) {
+      features.add(change.feature);
+    }
   }
   return [...features];
 }
@@ -461,7 +497,9 @@ export function controllerName(raw: string): string {
   let name = '';
   // eslint-disable-next-line no-control-regex -- control characters are what this removes
   for (const character of raw.replace(/[#@\u0000-\u001f\u007f]/g, '').trim()) {
-    if (encoder.encode(name + character).length > CONTROLLER_NAME_BYTES) break;
+    if (encoder.encode(name + character).length > CONTROLLER_NAME_BYTES) {
+      break;
+    }
     name += character;
   }
   return name.trim();
@@ -473,7 +511,9 @@ export function controllerName(raw: string): string {
  */
 export function blocksHotspotUpdate(config: JsonObject, version: string): boolean {
   const sameSubnet = isObject(config.ota) ? config.ota['same-subnet'] : undefined;
-  if (typeof sameSubnet === 'boolean') return sameSubnet;
+  if (typeof sameSubnet === 'boolean') {
+    return sameSubnet;
+  }
   return Number.parseInt(version, 10) >= 16;
 }
 
@@ -498,15 +538,23 @@ export type LedOutputChange = {
  * its outputs are not something the app should rewrite.
  */
 export function ledOutputChange(config: JsonObject, required: number): LedOutputChange | null {
-  if (!Number.isSafeInteger(required) || required <= 0 || required > WLED_MAX_LEDS) return null;
+  if (!Number.isSafeInteger(required) || required <= 0 || required > WLED_MAX_LEDS) {
+    return null;
+  }
   const led = isObject(config.hw) && isObject(config.hw.led) ? config.hw.led : null;
   const outputs = led && Array.isArray(led.ins) ? led.ins.filter(isObject) : [];
-  if (!led || outputs.length === 0) return null;
+  if (!led || outputs.length === 0) {
+    return null;
+  }
   const first = outputs.find((output) => (output.start ?? 0) === 0);
   const pins = Array.isArray(first?.pin) ? first.pin : [];
-  if (!first || !isDigitalLedType(first.type) || typeof pins[0] !== 'number') return null;
+  if (!first || !isDigitalLedType(first.type) || typeof pins[0] !== 'number') {
+    return null;
+  }
   const current = first.len;
-  if (typeof current !== 'number' || !Number.isSafeInteger(current) || current < 0 || current >= required) return null;
+  if (typeof current !== 'number' || !Number.isSafeInteger(current) || current < 0 || current >= required) {
+    return null;
+  }
   return {
     changes: { hw: { led: { total: required, ins: [{ ...first, start: 0, len: required }] } } },
     current,
@@ -525,9 +573,12 @@ const RESTORE_ATTEMPTS = 3;
 
 type PreparedImage = { uri: string; bytes: number; sha256: string };
 function checkImage(release: FirmwareRelease, image: PreparedImage) {
-  if (image.bytes !== release.imageBytes || image.bytes > WLED_APP_SLOT_BYTES)
+  if (image.bytes !== release.imageBytes || image.bytes > WLED_APP_SLOT_BYTES) {
     throw new WledInstallerError('imageSize');
-  if (image.sha256.toLowerCase() !== release.sha256) throw new WledInstallerError('checksum');
+  }
+  if (image.sha256.toLowerCase() !== release.sha256) {
+    throw new WledInstallerError('checksum');
+  }
 }
 
 /** One owner-initiated session on the controller's local address. A journal is durable before the first upload byte. */
@@ -571,14 +622,18 @@ function createSession(
     publish(next);
   };
   const ensureCurrent = (signal: AbortSignal) => {
-    if (signal.aborted) throw new WledInstallerError('cancelled');
+    if (signal.aborted) {
+      throw new WledInstallerError('cancelled');
+    }
   };
   const releaseLink = async () => {
     await link?.release().catch(() => undefined);
   };
   /** An operation resolving 'keepLink' leaves the hotspot joined for the owner's next step. */
   async function exclusive(operation: (signal: AbortSignal) => Promise<'keepLink' | void>) {
-    if (running) return;
+    if (running) {
+      return;
+    }
     running = true;
     const session = new AbortController();
     controller = session;
@@ -598,7 +653,9 @@ function createSession(
     } finally {
       running = false;
       controller = null;
-      if (!keepLink || session.signal.aborted) await releaseLink();
+      if (!keepLink || session.signal.aborted) {
+        await releaseLink();
+      }
       await io.awake(false).catch(() => undefined);
     }
   }
@@ -613,7 +670,9 @@ function createSession(
     ensureCurrent(signal);
     for (const release of manifest) {
       // Beta firmware is never downloaded before the owner's beta consent.
-      if (offlineImages.has(release.sha256) || (release.channel === 'beta' && !betaConfirmed)) continue;
+      if (offlineImages.has(release.sha256) || (release.channel === 'beta' && !betaConfirmed)) {
+        continue;
+      }
       const image = await io.download(release, signal);
       ensureCurrent(signal);
       checkImage(release, image);
@@ -635,7 +694,9 @@ function createSession(
    * who turned it on in WLED by hand passes on the read-back alone.
    */
   async function restoreSameSubnet(pending: InstallJournal, signal: AbortSignal) {
-    if (!pending.restoreSameSubnet) return;
+    if (!pending.restoreSameSubnet) {
+      return;
+    }
     for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt++) {
       ensureCurrent(signal);
       try {
@@ -646,12 +707,17 @@ function createSession(
       try {
         const config = requireObject(await io.readJson(`${url}/cfg.json`, signal));
         ensureCurrent(signal);
-        if (isObject(config.ota) && config.ota['same-subnet'] === true) return;
+        if (isObject(config.ota) && config.ota['same-subnet'] === true) {
+          return;
+        }
       } catch (error) {
-        if (error instanceof WledInstallerError && (error.code === 'cancelled' || isHotspotError(error.code)))
+        if (error instanceof WledInstallerError && (error.code === 'cancelled' || isHotspotError(error.code))) {
           throw error;
+        }
       }
-      if (attempt < RESTORE_ATTEMPTS - 1) await io.wait(2000, signal);
+      if (attempt < RESTORE_ATTEMPTS - 1) {
+        await io.wait(2000, signal);
+      }
     }
     throw new WledInstallerError('protection');
   }
@@ -694,7 +760,9 @@ function createSession(
    * Only the owner can waive them; a manifest never can.
    */
   async function verify(signal: AbortSignal, allowSourceRecovery = false, keepSettings = false) {
-    if (!journal) throw new WledInstallerError('verification');
+    if (!journal) {
+      throw new WledInstallerError('verification');
+    }
     const pending = journal;
     // An owner's check is not a restart, and no earlier error carries into it.
     update({
@@ -708,14 +776,20 @@ function createSession(
       ensureCurrent(signal);
       try {
         // WLED's hotspot goes down while it restarts. Rejoin before reading.
-        if (link) await link.ensure(signal);
+        if (link) {
+          await link.ensure(signal);
+        }
         const identity = readIdentity(await io.readJson(`${url}/json/info`, signal));
-        if (identity.controllerId !== pending.before.controllerId) throw new WledInstallerError('verification');
+        if (identity.controllerId !== pending.before.controllerId) {
+          throw new WledInstallerError('verification');
+        }
         if (isInstalled(identity, pending)) {
           update({ ...snapshot, stage: 'verifying' });
           const { config, presets } = await readSettings(signal);
           const differences = differencesFor(pending, config, presets);
-          if (identity.ledCount !== expectedLedCount(pending)) differences.push('leds.count');
+          if (identity.ledCount !== expectedLedCount(pending)) {
+            differences.push('leds.count');
+          }
           if (differences.length && !keepSettings) {
             update({ ...snapshot, differences });
             throw new WledInstallerError('preservation');
@@ -735,16 +809,21 @@ function createSession(
         if (
           error instanceof WledInstallerError &&
           (['preservation', 'protection', 'verification'].includes(error.code) || isHotspotError(error.code))
-        )
+        ) {
           throw error;
+        }
       }
       await io.wait(2000, signal);
     }
     if (allowSourceRecovery) {
       if (!originalFirmware) {
-        if (link) await link.ensure(signal);
+        if (link) {
+          await link.ensure(signal);
+        }
         const identity = readIdentity(await io.readJson(`${url}/json/info`, signal));
-        if (isOriginalFirmware(identity, pending)) originalFirmware = identity;
+        if (isOriginalFirmware(identity, pending)) {
+          originalFirmware = identity;
+        }
       }
       if (originalFirmware) {
         const { config, presets } = await readSettings(signal);
@@ -780,7 +859,9 @@ function createSession(
   const cancel = () => {
     controller?.abort();
     // Idle at a ready backup, nothing else would release the hotspot.
-    if (!running) void releaseLink();
+    if (!running) {
+      void releaseLink();
+    }
   };
   return {
     getSnapshot: () => snapshot,
@@ -794,7 +875,9 @@ function createSession(
           // A repeated check starts from the phone's own internet, not the hotspot.
           await releaseLink();
           // A pending install is checked over the hotspot alone: no internet needed.
-          if (!(await io.readJournal(url))) await prepareOffline(signal, betaConfirmed);
+          if (!(await io.readJournal(url))) {
+            await prepareOffline(signal, betaConfirmed);
+          }
           ensureCurrent(signal);
           update({ stage: 'connecting' });
           await link.join(signal);
@@ -805,7 +888,9 @@ function createSession(
         ensureCurrent(signal);
         journal = await io.readJournal(url);
         if (journal) {
-          if (journal.before.controllerId !== identity.controllerId) throw new WledInstallerError('verification');
+          if (journal.before.controllerId !== identity.controllerId) {
+            throw new WledInstallerError('verification');
+          }
           update({ stage: 'interrupted', identity, backup: journal.backup, release: journal.release });
           return;
         }
@@ -826,7 +911,9 @@ function createSession(
         return release ? 'keepLink' : undefined;
       }),
     exportBackup: async () => {
-      if (snapshot.backup) await io.exportBackup(snapshot.backup.uri);
+      if (snapshot.backup) {
+        await io.exportBackup(snapshot.backup.uri);
+      }
     },
     /**
      * `name`: what the controller should advertise to climbers; trimmed as the add-on trims it.
@@ -854,8 +941,9 @@ function createSession(
           !releases.includes(release) ||
           (droppedFeaturesInUse(backup.config, sourceProfileFor(release, identity)).length > 0 &&
             !droppedFeaturesConfirmed)
-        )
+        ) {
           throw new WledInstallerError('incompatible');
+        }
         await io.awake(true);
         if (link) {
           // The owner may have left the app since the backup; rejoin if so.
@@ -863,13 +951,16 @@ function createSession(
           await link.ensure(signal);
         }
         const currentIdentity = readIdentity(await io.readJson(`${url}/json/info`, signal));
-        if (currentIdentity.controllerId !== identity.controllerId || currentIdentity.version !== identity.version)
+        if (currentIdentity.controllerId !== identity.controllerId || currentIdentity.version !== identity.version) {
           throw new WledInstallerError('verification');
+        }
         await io.checkUpdateAccess(url, signal);
         let image: PreparedImage;
         if (link) {
           const prepared = offlineImages.get(release.sha256);
-          if (!prepared) throw new WledInstallerError('unavailable');
+          if (!prepared) {
+            throw new WledInstallerError('unavailable');
+          }
           image = prepared;
         } else {
           update({ ...snapshot, stage: 'downloading' });
@@ -879,11 +970,17 @@ function createSession(
         checkImage(release, image);
         const changes: JsonObject = {};
         const advertised = name === undefined ? '' : controllerName(name);
-        if (advertised) changes.id = { name: advertised };
+        if (advertised) {
+          changes.id = { name: advertised };
+        }
         const disablesSameSubnet = link !== null && blocksHotspotUpdate(backup.config, identity.version);
-        if (disablesSameSubnet) changes.ota = { 'same-subnet': false };
+        if (disablesSameSubnet) {
+          changes.ota = { 'same-subnet': false };
+        }
         const ledOutput = ledCount === undefined ? null : ledOutputChange(backup.config, ledCount);
-        if (ledOutput) Object.assign(changes, ledOutput.changes);
+        if (ledOutput) {
+          Object.assign(changes, ledOutput.changes);
+        }
         // Durable before any controller write, so a lost connection still restores the setting.
         journal = { url, before: identity, backup, release, changes, restoreSameSubnet: disablesSameSubnet };
         await io.writeJournal(journal);
@@ -891,12 +988,16 @@ function createSession(
         // Nothing has been uploaded yet: a refusal here leaves no install to confirm.
         const abandon = async (error: unknown): Promise<never> => {
           // A failed restore keeps the journal (and throws 'protection'), so a later check retries it.
-          if (journal) await restoreSameSubnet(journal, signal);
+          if (journal) {
+            await restoreSameSubnet(journal, signal);
+          }
           journal = null;
           await io.clearJournal(url).catch(() => undefined);
           throw error;
         };
-        if (Object.keys(changes).length) await io.writeConfig(url, changes, signal).catch(abandon);
+        if (Object.keys(changes).length) {
+          await io.writeConfig(url, changes, signal).catch(abandon);
+        }
         ensureCurrent(signal);
         update({ ...snapshot, stage: 'uploading', progress: 0 });
         try {
@@ -904,7 +1005,9 @@ function createSession(
         } catch (error) {
           ensureCurrent(signal);
           // WLED refuses before writing any of the image (PIN, OTA lock or "same network" check).
-          if (error instanceof WledInstallerError && error.code === 'locked') await abandon(error);
+          if (error instanceof WledInstallerError && error.code === 'locked') {
+            await abandon(error);
+          }
           // A disconnect is ambiguous. Only read-back can establish success.
         }
         ensureCurrent(signal);
@@ -925,7 +1028,9 @@ function createSession(
      */
     keepSettings: async (confirmed: boolean) => {
       // Not an error: the failed check and its list stay on screen.
-      if (!confirmed || !journal || snapshot.error !== 'preservation') return;
+      if (!confirmed || !journal || snapshot.error !== 'preservation') {
+        return;
+      }
       await exclusive(async (signal) => {
         await io.awake(true);
         if (link) {

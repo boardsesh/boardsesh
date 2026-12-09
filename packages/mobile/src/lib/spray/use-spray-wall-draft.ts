@@ -184,8 +184,12 @@ export function useSprayWallDraft(
   // A cached payload may predate another device's edits to this same draft.
   const entryKey = `${wallUuid}:${versionNumber}:${versionId}`;
   const verifiedEntryRef = useRef({ key: entryKey, read: false });
-  if (verifiedEntryRef.current.key !== entryKey) verifiedEntryRef.current = { key: entryKey, read: false };
-  if (query.isFetchedAfterMount && query.isSuccess) verifiedEntryRef.current.read = true;
+  if (verifiedEntryRef.current.key !== entryKey) {
+    verifiedEntryRef.current = { key: entryKey, read: false };
+  }
+  if (query.isFetchedAfterMount && query.isSuccess) {
+    verifiedEntryRef.current.read = true;
+  }
   const freshEntryRead = !requireFreshEntry || verifiedEntryRef.current.read;
   const renderData = freshEntryRead ? (query.data ?? null) : null;
   const accessGeneration = useSyncExternalStore(
@@ -195,20 +199,34 @@ export function useSprayWallDraft(
 
   const wall = useMemo(() => {
     void accessGeneration;
-    if (!renderData || versionId == null) return null;
+    if (!renderData || versionId == null) {
+      return null;
+    }
     const version = renderData.wall.versions?.find((candidate) => candidate.number === versionNumber);
-    if (!version || version.id !== versionId || version.status !== 'DRAFT') return null;
-    if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) return null;
-    if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) return null;
+    if (!version || version.id !== versionId || version.status !== 'DRAFT') {
+      return null;
+    }
+    if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) {
+      return null;
+    }
+    if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) {
+      return null;
+    }
     return mapSprayWallRenderData(layoutId, renderData, Number(versionId), query.dataUpdatedAt);
   }, [layoutId, renderData, versionNumber, versionId, query.dataUpdatedAt, accessGeneration]);
 
   useEffect(() => {
     // No published generation exists to protect during initial setup. The look
     // carousel still uses the ordinary renderer, so it can register this draft.
-    if (!wall || !renderData || renderData.wall.currentVersion != null) return;
-    if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) return;
-    if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) return;
+    if (!wall || !renderData || renderData.wall.currentVersion != null) {
+      return;
+    }
+    if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) {
+      return;
+    }
+    if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) {
+      return;
+    }
     registerSprayWall(layoutId, {
       ...wall,
       draft: true,
@@ -229,13 +247,21 @@ export function useSprayWallDraft(
   const { refetch: refetchDraft, fetchStatus } = query;
   useEffect(() => {
     void accessGeneration;
-    if (!renderData || fetchStatus !== 'idle') return;
+    if (!renderData || fetchStatus !== 'idle') {
+      return;
+    }
     const stale =
       draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId) ||
       draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration();
-    if (!stale) return;
-    if (draftSessionGenerations.get(renderData) !== sprayWallSessionGeneration()) return;
-    if (healedDraftPayloads.has(renderData)) return;
+    if (!stale) {
+      return;
+    }
+    if (draftSessionGenerations.get(renderData) !== sprayWallSessionGeneration()) {
+      return;
+    }
+    if (healedDraftPayloads.has(renderData)) {
+      return;
+    }
     healedDraftPayloads.add(renderData);
     void refetchDraft();
   }, [layoutId, renderData, fetchStatus, accessGeneration, refetchDraft]);
@@ -249,16 +275,28 @@ export function useSprayWallDraft(
   const draftAnswered = query.isSuccess && fetchStatus === 'idle';
   useEffect(() => {
     void accessGeneration;
-    if (!draftAnswered || wallUuid == null || versionId == null) return;
+    if (!draftAnswered || wallUuid == null || versionId == null) {
+      return;
+    }
     const held = getSprayWall(layoutId);
-    if (!held?.draft || held.wallUuid !== wallUuid || held.versionId !== Number(versionId)) return;
+    if (!held?.draft || held.wallUuid !== wallUuid || held.versionId !== Number(versionId)) {
+      return;
+    }
     if (renderData) {
       // Only an answer read under the current viewer and removal speaks for it.
-      if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) return;
-      if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) return;
-      if (renderData.wall.currentVersion?.id === versionId) return;
+      if (draftRemovalGenerations.get(renderData) !== sprayWallRemovalGeneration(layoutId)) {
+        return;
+      }
+      if (draftViewerGenerations.get(renderData) !== sprayWallViewerGeneration()) {
+        return;
+      }
+      if (renderData.wall.currentVersion?.id === versionId) {
+        return;
+      }
       const version = renderData.wall.versions?.find((candidate) => candidate.number === versionNumber);
-      if (version && version.id === versionId && version.status === 'DRAFT') return;
+      if (version && version.id === versionId && version.status === 'DRAFT') {
+        return;
+      }
     }
     unregisterSprayWall(layoutId);
   }, [draftAnswered, layoutId, renderData, wallUuid, versionNumber, versionId, accessGeneration]);
@@ -276,10 +314,14 @@ export function useSprayWallDraft(
       // drop the cached payload with it: this device has been writing to the
       // wall, so a payload from before the session is not to be trusted.
       const { queryClient: client, wallUuid: uuid, published } = teardownRef.current;
-      if (!uuid || !published) return;
+      if (!uuid || !published) {
+        return;
+      }
       // Withdrawn since this editor opened (sign-out, deletion, lost access): its
       // caches are already erased, and a refresh would ask for a wall that is gone.
-      if (mountedUnder !== sprayWallRemovalGeneration(layoutId)) return;
+      if (mountedUnder !== sprayWallRemovalGeneration(layoutId)) {
+        return;
+      }
       void invalidateSprayWallRenderData(client, uuid, layoutId);
     };
   }, [layoutId]);
@@ -363,20 +405,36 @@ export function useKeepSprayDraftRegistered(
   );
 
   useEffect(() => {
-    if (wallUuid == null || versionNumber == null) return;
-    if (registeredVersionId === Number(versionId)) return;
+    if (wallUuid == null || versionNumber == null) {
+      return;
+    }
+    if (registeredVersionId === Number(versionId)) {
+      return;
+    }
     const cached = queryClient.getQueryData<SprayWallRenderDataResponse>(
       sprayWallDraftQueryKey(wallUuid, versionNumber, versionId),
     );
     const payload = cached?.sprayWallRenderData;
-    if (!payload) return;
-    if (payload.wall.currentVersion != null || versionId == null) return;
+    if (!payload) {
+      return;
+    }
+    if (payload.wall.currentVersion != null || versionId == null) {
+      return;
+    }
     const version = payload.wall.versions?.find((candidate) => candidate.number === versionNumber);
-    if (!version || version.id !== versionId || version.status !== 'DRAFT') return;
-    if (draftRemovalGenerations.get(payload) !== sprayWallRemovalGeneration(layoutId)) return;
-    if (draftViewerGenerations.get(payload) !== sprayWallViewerGeneration()) return;
+    if (!version || version.id !== versionId || version.status !== 'DRAFT') {
+      return;
+    }
+    if (draftRemovalGenerations.get(payload) !== sprayWallRemovalGeneration(layoutId)) {
+      return;
+    }
+    if (draftViewerGenerations.get(payload) !== sprayWallViewerGeneration()) {
+      return;
+    }
     const wall = mapSprayWallRenderData(layoutId, payload, Number(versionId), Date.now());
-    if (!wall) return;
+    if (!wall) {
+      return;
+    }
     registerSprayWall(layoutId, {
       ...wall,
       draft: true,

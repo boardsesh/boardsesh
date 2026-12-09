@@ -12,7 +12,9 @@ let currentSessionId: string | null = null;
 let tokenRefreshSubscription: Subscription | null = null;
 
 function jitterRetryDelay(delayMs: number): number {
-  if (delayMs === 0) return 0;
+  if (delayMs === 0) {
+    return 0;
+  }
   const factor = 1 - RETRY_JITTER_RATIO + Math.random() * RETRY_JITTER_RATIO * 2;
   return Math.round(delayMs * factor);
 }
@@ -28,7 +30,9 @@ async function registerWithRetry(register: TokenRegistrationFn, sessionId: strin
       await register(sessionId, token);
       return true;
     } catch {
-      if (attempt === RETRY_DELAYS.length - 1) return false;
+      if (attempt === RETRY_DELAYS.length - 1) {
+        return false;
+      }
     }
   }
   return false;
@@ -38,14 +42,18 @@ export async function startTokenManagement(sessionId: string, register: TokenReg
   currentSessionId = sessionId;
 
   const token = await getDevicePushToken();
-  if (!token) return;
+  if (!token) {
+    return;
+  }
 
   currentToken = token;
   await registerWithRetry(register, sessionId, token);
 
   tokenRefreshSubscription?.remove();
   tokenRefreshSubscription = addPushTokenListener(async (newToken) => {
-    if (!currentSessionId) return;
+    if (!currentSessionId) {
+      return;
+    }
     currentToken = newToken;
     await registerWithRetry(register, currentSessionId, newToken);
   });

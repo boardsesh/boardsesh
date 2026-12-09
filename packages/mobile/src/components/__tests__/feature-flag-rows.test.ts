@@ -26,7 +26,9 @@ function rowFor(
   const row = buildFeatureFlagRows(FEATURE_FLAG_DEFINITIONS, overrides, baseFlags).find(
     (candidate) => candidate.key === key,
   );
-  if (!row) throw new Error(`no row for ${key}`);
+  if (!row) {
+    throw new Error(`no row for ${key}`);
+  }
   return row;
 }
 
@@ -57,7 +59,9 @@ describe('buildFeatureFlagRows', () => {
     // A flag missing here is never read from PostHog, so its board would stay hidden for everyone.
     const keys: readonly string[] = FEATURE_FLAG_DEFINITIONS.map((definition) => definition.key);
     expect(getBoardLaunchFlags().length).toBeGreaterThan(0);
-    for (const launchFlag of getBoardLaunchFlags()) expect(keys).toContain(launchFlag);
+    for (const launchFlag of getBoardLaunchFlags()) {
+      expect(keys).toContain(launchFlag);
+    }
   });
 
   it('keeps ordinary flags on `=== true` semantics', () => {
@@ -117,8 +121,11 @@ describe('buildFeatureFlagRows: multivariate flags', () => {
     for (const definition of FEATURE_FLAG_DEFINITIONS) {
       const row = rowFor(definition.key);
       const variants: readonly string[] = 'variants' in definition ? definition.variants : [];
-      if (variants.length > 0) expect(row.options).toHaveLength(variants.length + 1);
-      else expect(row.options.map((option) => option.key)).toEqual(['default', 'on', 'off']);
+      if (variants.length > 0) {
+        expect(row.options).toHaveLength(variants.length + 1);
+      } else {
+        expect(row.options.map((option) => option.key)).toEqual(['default', 'on', 'off']);
+      }
     }
   });
 
@@ -144,7 +151,9 @@ describe('buildFeatureFlagRows: multivariate flags', () => {
 
   it('writes a sample rate the observe config reads back', () => {
     const half = rowFor('observe-sample-rate').options.find((option) => option.label === '0.5');
-    if (!half) throw new Error('no 0.5 choice');
+    if (!half) {
+      throw new Error('no 0.5 choice');
+    }
     const resolved = resolveFeatureFlagOverrideAction(half.key);
     expect(resolved).toEqual({ action: 'set', value: '0.5' });
     expect(resolved.action === 'set' ? parseObserveSampleRate(resolved.value) : null).toBe(0.5);

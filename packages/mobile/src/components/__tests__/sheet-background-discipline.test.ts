@@ -20,8 +20,12 @@ const IOS_ONLY_BACKGROUND = /backgroundStyle=\{\s*iosBackgroundStyle\s*\}/;
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(path);
-    if (!entry.name.endsWith('.tsx') || entry.name.endsWith('.ios.tsx')) return [];
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : sourceFiles(path);
+    }
+    if (!entry.name.endsWith('.tsx') || entry.name.endsWith('.ios.tsx')) {
+      return [];
+    }
     return [path];
   });
 }

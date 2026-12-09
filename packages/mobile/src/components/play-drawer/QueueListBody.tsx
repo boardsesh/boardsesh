@@ -231,8 +231,9 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
       !pendingUndo ||
       pendingUndo.scope !== undoScope ||
       pendingUndo.credentialGeneration !== getCredentialGeneration()
-    )
+    ) {
       return;
+    }
     // Merge at wire-send time, after the removal lane finishes. A peer may
     // change the queue between this tap and then.
     restoreQueueItems(pendingUndo.before, pendingUndo.removedUuids, pendingUndo.scope);
@@ -249,7 +250,9 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
   const handleRemove = useCallback(
     (uuid: string) => {
       const before = getQueueSnapshot();
-      if (!before.queue.some((item) => item.uuid === uuid)) return;
+      if (!before.queue.some((item) => item.uuid === uuid)) {
+        return;
+      }
       const removedUuids = new Set([uuid]);
       removeQueueItems([uuid]);
       offerUndo('removed', before, removedUuids);

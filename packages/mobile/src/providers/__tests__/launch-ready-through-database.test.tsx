@@ -53,7 +53,9 @@ const flagsCtrl = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   setResolved(resolved: boolean) {
     flagsCtrl.resolved = resolved;
-    for (const listener of flagsCtrl.listeners) listener();
+    for (const listener of flagsCtrl.listeners) {
+      listener();
+    }
   },
   subscribe(this: void, listener: () => void) {
     flagsCtrl.listeners.add(listener);
@@ -78,9 +80,15 @@ vi.mock('expo-sqlite', async () => {
   const SQLiteContext = createContext<unknown>(null);
 
   function deepEqual(left: unknown, right: unknown): boolean {
-    if (left === right) return true;
-    if (left == null || right == null) return false;
-    if (typeof left !== 'object' || typeof right !== 'object') return false;
+    if (left === right) {
+      return true;
+    }
+    if (left == null || right == null) {
+      return false;
+    }
+    if (typeof left !== 'object' || typeof right !== 'object') {
+      return false;
+    }
     const leftRecord = left as Record<string, unknown>;
     const rightRecord = right as Record<string, unknown>;
     return (
@@ -117,7 +125,9 @@ vi.mock('expo-sqlite', async () => {
         setLoading(true);
       };
     }, [databaseName, onInit]);
-    if (loading || databaseRef.current === null) return null;
+    if (loading || databaseRef.current === null) {
+      return null;
+    }
     return createElement(SQLiteContext.Provider, { value: databaseRef.current }, children);
   }
 
@@ -353,7 +363,9 @@ describe('expo-sqlite children updates', () => {
 
       expect(sqliteCtrl.opened).toBe(1);
       expect(seenByProbe.at(-1)).toBe(comparator === 'current');
-      if (comparator === 'legacy') expect(seenByProbe).not.toContain(true);
+      if (comparator === 'legacy') {
+        expect(seenByProbe).not.toContain(true);
+      }
     },
   );
 });

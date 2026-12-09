@@ -87,22 +87,36 @@ export function nextPageLookaheadRows(loadedCount: number, pageSize: number, cli
 
 /** True when exactly one next-page fetch should start now. */
 export function shouldFetchNextPage(input: NextPageInput): boolean {
-  if (!input.hasNextPage || input.isPlaceholderData || input.isLoading) return false;
-  if (input.isFetchingNextPage || input.isRefetching || input.fetchInFlight) return false;
+  if (!input.hasNextPage || input.isPlaceholderData || input.isLoading) {
+    return false;
+  }
+  if (input.isFetchingNextPage || input.isRefetching || input.fetchInFlight) {
+    return false;
+  }
 
   if (input.lastFetchFailed) {
     // Never retry a failure on our own; a scroll may, after the cooldown.
-    if (input.trigger === 'settle') return false;
-    if (input.msSinceLastFailure !== null && input.msSinceLastFailure < NEXT_PAGE_RETRY_COOLDOWN_MS) return false;
+    if (input.trigger === 'settle') {
+      return false;
+    }
+    if (input.msSinceLastFailure !== null && input.msSinceLastFailure < NEXT_PAGE_RETRY_COOLDOWN_MS) {
+      return false;
+    }
   }
   // The last ask added no climbs (every row was a duplicate, or it has not
   // landed). Asking again without the climber moving is a drain.
   const lastAskMadeProgress = input.loadedCountAtLastFetch === null || input.loadedCount > input.loadedCountAtLastFetch;
-  if (input.trigger === 'settle' && !lastAskMadeProgress) return false;
+  if (input.trigger === 'settle' && !lastAskMadeProgress) {
+    return false;
+  }
 
-  if (input.endReachedPending) return true;
+  if (input.endReachedPending) {
+    return true;
+  }
   // Still at the top of the first page: opening the tab is one search.
-  if (input.loadedCount <= input.pageSize && input.firstVisibleIndex === 0) return false;
+  if (input.loadedCount <= input.pageSize && input.firstVisibleIndex === 0) {
+    return false;
+  }
   const rowsBelow = input.loadedCount - 1 - input.lastVisibleIndex;
   return rowsBelow <= nextPageLookaheadRows(input.loadedCount, input.pageSize, input.climbsPerRow);
 }

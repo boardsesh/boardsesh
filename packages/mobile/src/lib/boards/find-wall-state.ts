@@ -28,11 +28,21 @@ export function lookupState({
   /** Rows the last answer carried, or null when there is no answer yet. */
   count: number | null;
 }): LookupState {
-  if (!enabled) return 'idle';
-  if (count !== null && count > 0) return 'listed';
-  if (offline) return 'offline';
-  if (isError) return 'failed';
-  if (isLoading || count === null) return 'loading';
+  if (!enabled) {
+    return 'idle';
+  }
+  if (count !== null && count > 0) {
+    return 'listed';
+  }
+  if (offline) {
+    return 'offline';
+  }
+  if (isError) {
+    return 'failed';
+  }
+  if (isLoading || count === null) {
+    return 'loading';
+  }
   return 'empty';
 }
 
@@ -60,9 +70,15 @@ export function notListedRowState({
   /** The gym has coordinates, or the viewer can edit it. */
   gymLinkable: boolean;
 }): NotListedRowState {
-  if (walls === 'loading' || walls === 'offline' || walls === 'idle') return 'hidden';
-  if (!signedIn) return 'sign_in';
-  if (!gymLinkable) return 'report';
+  if (walls === 'loading' || walls === 'offline' || walls === 'idle') {
+    return 'hidden';
+  }
+  if (!signedIn) {
+    return 'sign_in';
+  }
+  if (!gymLinkable) {
+    return 'report';
+  }
   switch (walls) {
     case 'listed':
       return 'confirm';
@@ -84,10 +100,14 @@ export function isPickableBoardType(boardType: string | null | undefined): board
  * null when it has none, and the climber picks.
  */
 export function likelyBoardType(boards: readonly { boardType: string }[] | undefined): BoardName | null {
-  if (!boards || boards.length === 0) return null;
+  if (!boards || boards.length === 0) {
+    return null;
+  }
   const counts = new Map<BoardName, number>();
   for (const board of boards) {
-    if (isPickableBoardType(board.boardType)) counts.set(board.boardType, (counts.get(board.boardType) ?? 0) + 1);
+    if (isPickableBoardType(board.boardType)) {
+      counts.set(board.boardType, (counts.get(board.boardType) ?? 0) + 1);
+    }
   }
   let best: BoardName | null = null;
   let bestCount = 0;

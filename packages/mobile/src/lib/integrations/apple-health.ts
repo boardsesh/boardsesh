@@ -40,7 +40,9 @@ const AUTO_SAVE_KEY = 'appleHealthAutoSave';
 export type AppleHealthAuthorizationStatus = 'notDetermined' | 'denied' | 'authorized' | 'unavailable';
 
 export async function isAppleHealthAvailable(): Promise<boolean> {
-  if (!healthWorkoutsNative) return false;
+  if (!healthWorkoutsNative) {
+    return false;
+  }
   const { available } = await healthWorkoutsNative.isAvailable();
   return available;
 }
@@ -51,7 +53,9 @@ export async function isAppleHealthAvailable(): Promise<boolean> {
  * requestAppleHealthAuthorization pops the consent sheet for undecided users.
  */
 export async function getAppleHealthAuthorizationStatus(): Promise<AppleHealthAuthorizationStatus> {
-  if (!healthWorkoutsNative) return 'unavailable';
+  if (!healthWorkoutsNative) {
+    return 'unavailable';
+  }
   try {
     const { status } = await healthWorkoutsNative.getAuthorizationStatus();
     return status;
@@ -61,7 +65,9 @@ export async function getAppleHealthAuthorizationStatus(): Promise<AppleHealthAu
 }
 
 export async function requestAppleHealthAuthorization(): Promise<boolean> {
-  if (!healthWorkoutsNative) return false;
+  if (!healthWorkoutsNative) {
+    return false;
+  }
   const { granted } = await healthWorkoutsNative.requestAuthorization();
   return granted;
 }
@@ -74,7 +80,9 @@ let integrationConnectedTracked = false;
  *  regardless of which call site (settings card, auto-save, manual save)
  *  observes it first. */
 export function trackAppleHealthIntegrationConnected(): void {
-  if (integrationConnectedTracked) return;
+  if (integrationConnectedTracked) {
+    return;
+  }
   integrationConnectedTracked = true;
   track(SHARED_EVENTS.IntegrationConnected, { integration: 'apple_health' });
 }
@@ -98,15 +106,21 @@ const AUTO_SAVE_SERVER_SNAPSHOT: AutoSaveSnapshot = { enabled: true, loaded: fal
 
 function notifyAutoSave(): void {
   autoSaveSnapshot = { enabled: autoSaveEnabled, loaded: autoSaveLoaded };
-  for (const listener of autoSaveListeners) listener();
+  for (const listener of autoSaveListeners) {
+    listener();
+  }
 }
 
 async function loadAutoSaveEnabled(): Promise<boolean> {
-  if (autoSaveLoaded) return autoSaveEnabled;
+  if (autoSaveLoaded) {
+    return autoSaveEnabled;
+  }
   const stored = await getPreference<boolean>(AUTO_SAVE_KEY);
   // A setter may have raced in while we awaited storage; honour the user's live
   // choice over the (now stale) persisted value.
-  if (autoSaveLoaded) return autoSaveEnabled;
+  if (autoSaveLoaded) {
+    return autoSaveEnabled;
+  }
   // Default ON: anything other than an explicit `false` keeps it enabled.
   autoSaveEnabled = stored !== false;
   autoSaveLoaded = true;
@@ -189,7 +203,9 @@ const saveStateBySession = new Map<string, HealthKitSaveState>();
 const saveStateListeners = new Set<() => void>();
 
 function notifySaveState(): void {
-  for (const listener of saveStateListeners) listener();
+  for (const listener of saveStateListeners) {
+    listener();
+  }
 }
 
 function setSaveState(sessionId: string, state: HealthKitSaveState): void {
@@ -198,7 +214,9 @@ function setSaveState(sessionId: string, state: HealthKitSaveState): void {
 }
 
 function clearSaveState(sessionId: string): void {
-  if (saveStateBySession.delete(sessionId)) notifySaveState();
+  if (saveStateBySession.delete(sessionId)) {
+    notifySaveState();
+  }
 }
 
 function subscribeSaveState(onStoreChange: () => void): () => void {
@@ -247,7 +265,9 @@ async function loadSessionHealthExport(
   sessionId: string,
   ctx: SessionExportContext,
 ): Promise<SessionHealthExport | null> {
-  if (ctx.healthExport !== undefined) return ctx.healthExport;
+  if (ctx.healthExport !== undefined) {
+    return ctx.healthExport;
+  }
   const response = await getHttpClient().request<
     GetSessionHealthExportQueryResponse,
     GetSessionHealthExportQueryVariables
@@ -258,7 +278,9 @@ async function loadSessionHealthExport(
 /** Map a viewer-specific export payload to the native saveWorkout options, or null
  *  when the session lacks the start/end timestamps the workout requires. */
 function buildSaveOptions(healthExport: SessionHealthExport) {
-  if (!healthExport.startedAt || !healthExport.endedAt) return null;
+  if (!healthExport.startedAt || !healthExport.endedAt) {
+    return null;
+  }
   return {
     sessionId: healthExport.sessionId,
     startDate: healthExport.startedAt,
@@ -300,7 +322,9 @@ export async function autoSaveToAppleHealth(
   // Claim synchronously — prevents a concurrent auto + manual save from both
   // reaching the native bridge.
   const existing = saveStateBySession.get(sessionId);
-  if (existing === 'saving' || existing === 'saved' || existing === 'savedWithoutEnergy') return null;
+  if (existing === 'saving' || existing === 'saved' || existing === 'savedWithoutEnergy') {
+    return null;
+  }
   setSaveState(sessionId, 'saving');
 
   try {
@@ -387,8 +411,12 @@ export async function manualSaveToAppleHealth(
   const { sessionId } = summary;
 
   const existing = saveStateBySession.get(sessionId);
-  if (existing === 'saved' || existing === 'savedWithoutEnergy') return existing;
-  if (existing === 'saving') return 'inFlight';
+  if (existing === 'saved' || existing === 'savedWithoutEnergy') {
+    return existing;
+  }
+  if (existing === 'saving') {
+    return 'inFlight';
+  }
   // 'failed' (retryable) or no entry proceed by claiming.
   setSaveState(sessionId, 'saving');
 

@@ -46,7 +46,9 @@ function boardDataQueryKeys(): readonly (readonly unknown[])[] {
   const seen = new Set<string>();
   return keys.filter((key) => {
     const id = JSON.stringify(key);
-    if (seen.has(id)) return false;
+    if (seen.has(id)) {
+      return false;
+    }
     seen.add(id);
     return true;
   });
@@ -111,7 +113,9 @@ export async function removeOfflineBoard(params: {
   );
 
   const downloadRequest = getDownloadRequest(offlineBoardKey(scope));
-  if (downloadRequest) transitionDownload(downloadRequest, 'deferred', { reason: 'removal-pending' });
+  if (downloadRequest) {
+    transitionDownload(downloadRequest, 'deferred', { reason: 'removal-pending' });
+  }
   setOfflineBoardEnabled(scope, false, { preserveDownloadRequest: true });
   forgetSprayWallCapability(scope);
   // The offline picker's snapshots for this scope go with the data. Left behind,
@@ -119,7 +123,9 @@ export async function removeOfflineBoard(params: {
   forgetOfflineBoardScope(scope);
   const releasePurge = beginScopePurge(purgeNamespaceKey(scope));
   const releaseDownloadRemoval = downloadRequest ? holdDownloadRemoval(downloadRequest.requestId) : () => {};
-  if (scope.boardType === 'spray') clearSprayWallPrivateCaches(scope.layoutId);
+  if (scope.boardType === 'spray') {
+    clearSprayWallPrivateCaches(scope.layoutId);
+  }
 
   const retainedScopes = getSetting('syncEnabledBoards')
     .map(parseOfflineBoardKey)
@@ -148,8 +154,12 @@ export async function removeOfflineBoard(params: {
       generation === getCredentialGeneration() &&
       (await hasPendingClimbWritesForScope(db, scope))
     ) {
-      if (wasEnabled) setOfflineBoardEnabled(scope, true, { preserveDownloadRequest: true });
-      if (downloadRequest) transitionDownload(downloadRequest, 'deferred', { reason: 'removal-rejected' });
+      if (wasEnabled) {
+        setOfflineBoardEnabled(scope, true, { preserveDownloadRequest: true });
+      }
+      if (downloadRequest) {
+        transitionDownload(downloadRequest, 'deferred', { reason: 'removal-rejected' });
+      }
       rememberOfflineBoards(rememberedBoards);
       await rememberSprayWallDownloadCapability(rememberedBoards);
       const currentLedger = getSetting('offlineOpenedSprayWallsV1');
@@ -239,7 +249,9 @@ export async function compactOfflineDatabase(
   db: OfflineDatabase,
   options: { deferWhileSyncing: boolean },
 ): Promise<CompactionOutcome> {
-  if (options.deferWhileSyncing && isSyncInFlight()) return 'deferred';
+  if (options.deferWhileSyncing && isSyncInFlight()) {
+    return 'deferred';
+  }
   beginGlobalPurge();
   try {
     // False = the rebuild landed but a reader blocked the WAL truncation, so the file

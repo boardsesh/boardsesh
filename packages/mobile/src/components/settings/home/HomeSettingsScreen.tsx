@@ -25,7 +25,9 @@ export function HomeSettingsScreen() {
   const startupScreen = normaliseStartupScreen(storedStartupScreen);
   const onStartupScreenChange = useCallback(
     (screen: StartupScreen) => {
-      if (screen === startupScreen) return;
+      if (screen === startupScreen) {
+        return;
+      }
       hapticSelection();
       trackSettingChanged('homeScreen', 'startupScreen', screen);
       setStartupScreen(screen);

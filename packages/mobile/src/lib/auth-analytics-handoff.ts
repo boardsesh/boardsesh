@@ -17,7 +17,9 @@ const handoffs = new Set<AuthAnalyticsHandoff>();
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function subscribeAuthAnalyticsHandoff(listener: () => void): () => void {
@@ -46,7 +48,9 @@ export function createAuthAnalyticsHandoff({
   let timer: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe = () => {};
   const dispose = () => {
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
     valid = false;
     clearTimeout(timer);
     unsubscribe();
@@ -54,7 +58,9 @@ export function createAuthAnalyticsHandoff({
     notify();
   };
   const isCurrent = () => {
-    if (!valid) return false;
+    if (!valid) {
+      return false;
+    }
     const current = getConsentSnapshot();
     if (
       Date.now() >= deadline ||
@@ -92,8 +98,12 @@ export function createAuthAnalyticsHandoff({
     },
     accountId: () => (isCurrent() ? owner : null),
     retainsIdentity(distinctId, anonymousId) {
-      if (!isCurrent()) return false;
-      if (distinctId === owner) return true;
+      if (!isCurrent()) {
+        return false;
+      }
+      if (distinctId === owner) {
+        return true;
+      }
       return distinctId === anonymousId && identity !== null && distinctId === identity.anonymousId;
     },
     dispose,
@@ -120,5 +130,7 @@ export function getAttributionAuthHandoff(): AuthAnalyticsHandoff | null {
 }
 
 export function cancelAuthAnalyticsHandoffs(): void {
-  for (const handoff of handoffs) handoff.dispose();
+  for (const handoff of handoffs) {
+    handoff.dispose();
+  }
 }

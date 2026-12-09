@@ -65,8 +65,12 @@ const ACTION_SF_SYMBOL = {
 // `disabled` row (another switch in flight) keeps the chevron a pressable preview
 // row would show — the whole row is just dimmed — matching the original.
 function TargetTrailing({ row }: { row: SwitcherTargetRow }) {
-  if (row.state === 'switching') return <ProgressView />;
-  if (row.state === 'active') return <Image systemName="checkmark" modifiers={[ROW_ICON, SECONDARY_LABEL]} />;
+  if (row.state === 'switching') {
+    return <ProgressView />;
+  }
+  if (row.state === 'active') {
+    return <Image systemName="checkmark" modifiers={[ROW_ICON, SECONDARY_LABEL]} />;
+  }
   if ((row.state === 'pressable' || row.state === 'disabled') && row.showChevronWhenPressable) {
     return <Image systemName="chevron.forward" modifiers={[CHEVRON, TERTIARY_LABEL]} />;
   }

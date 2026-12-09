@@ -62,7 +62,9 @@ function listSourceFiles(directory: string): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+      if (entry.name === '__tests__' || entry.name === 'node_modules') {
+        continue;
+      }
       files.push(...listSourceFiles(fullPath));
     } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
       files.push(fullPath);
@@ -95,13 +97,18 @@ function sheetOpeningTags(source: string): string[] {
     for (let index = start + match[0].length; index < source.length; index += 1) {
       const char = source[index];
       if (quote) {
-        if (char === quote) quote = null;
+        if (char === quote) {
+          quote = null;
+        }
         continue;
       }
-      if (depth === 0 && (char === '"' || char === "'")) quote = char;
-      else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (char === '>' && depth === 0) {
+      if (depth === 0 && (char === '"' || char === "'")) {
+        quote = char;
+      } else if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+      } else if (char === '>' && depth === 0) {
         end = index + 1;
         break;
       }

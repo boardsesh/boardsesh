@@ -37,18 +37,26 @@ beforeAll(async () => {
     site.hits.push(path);
     request.resume();
     if (path === '/api/auth/session') {
-      if (site.sessionStatus !== 200) return send(site.sessionStatus, {});
-      if (site.sessionBody !== null) return send(200, site.sessionBody);
+      if (site.sessionStatus !== 200) {
+        return send(site.sessionStatus, {});
+      }
+      if (site.sessionBody !== null) {
+        return send(200, site.sessionBody);
+      }
       return send(
         200,
         site.cookie ? { user: { id: site.cookie.userId }, authSessionId: site.cookie.authSessionId } : {},
       );
     }
     if (path === '/api/internal/ws-auth') {
-      if (!site.cookie) return send(200, { authenticated: false, token: null });
+      if (!site.cookie) {
+        return send(200, { authenticated: false, token: null });
+      }
       return send(200, { authenticated: true, token: `jwe:${site.cookie.userId}`, ...site.cookie });
     }
-    if (path === '/api/auth/csrf') return send(200, { csrfToken: 'csrf-token' });
+    if (path === '/api/auth/csrf') {
+      return send(200, { csrfToken: 'csrf-token' });
+    }
     if (path === '/api/auth/signout') {
       site.cookie = null;
       return send(200, { url: `${APP_ORIGIN}/` });
@@ -74,13 +82,19 @@ class MockBroadcastChannel {
   }
 
   addEventListener(type: string, listener: MessageListener): void {
-    if (type === 'message') this.listeners.add(listener);
+    if (type === 'message') {
+      this.listeners.add(listener);
+    }
   }
 
   postMessage(message: unknown): void {
     for (const channel of MockBroadcastChannel.channels) {
-      if (channel === this || channel.name !== this.name) continue;
-      for (const listener of channel.listeners) listener({ data: message } as MessageEvent<unknown>);
+      if (channel === this || channel.name !== this.name) {
+        continue;
+      }
+      for (const listener of channel.listeners) {
+        listener({ data: message } as MessageEvent<unknown>);
+      }
     }
   }
 }

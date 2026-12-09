@@ -63,9 +63,13 @@ function createMenuQueueStore(initial: MenuQueueState): MenuQueueStore {
   return {
     getState: () => state,
     setState: (next) => {
-      if (next === state) return;
+      if (next === state) {
+        return;
+      }
       state = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: (listener) => {
       listeners.add(listener);
@@ -120,9 +124,13 @@ export function ClimbMenusProvider({
   // menus without waiting for a queue edit. Indexed once, not scanned per row.
   const { queue, currentClimbQueueItem, nowSlotMode = false } = useQueueData();
   const replayableSlots = useMemo(() => {
-    if (!nowSlotMode) return EMPTY_SLOTS;
+    if (!nowSlotMode) {
+      return EMPTY_SLOTS;
+    }
     const currentIndex = queue.findIndex((item) => item.uuid === currentClimbQueueItem?.uuid);
-    if (currentIndex <= 0) return EMPTY_SLOTS;
+    if (currentIndex <= 0) {
+      return EMPTY_SLOTS;
+    }
     return new Set(queue.slice(0, currentIndex).map((item) => item.uuid));
   }, [queue, currentClimbQueueItem, nowSlotMode]);
   const queueState = useMemo<MenuQueueState>(
@@ -140,7 +148,9 @@ export function ClimbMenusProvider({
         attempt === nonce.current &&
         credentialGeneration === getCredentialGeneration() &&
         isClimbBoardAvailable(target.climb, target.boardConfig, boardVisibilityRef.current);
-      if (!canExecute()) return;
+      if (!canExecute()) {
+        return;
+      }
       const select = () => setSelection({ target, id, nonce: attempt, credentialGeneration });
       if (
         !boardHidesWithdrawnClimbs(target.climb.boardType) &&
@@ -151,7 +161,9 @@ export function ClimbMenusProvider({
       }
       void isClimbWithdrawn(target.climb.uuid)
         .then((withdrawn) => {
-          if (!withdrawn && canExecute()) select();
+          if (!withdrawn && canExecute()) {
+            select();
+          }
         })
         .catch(() => {
           // Keep a potentially withdrawn cached route out of the action host.
@@ -206,17 +218,26 @@ function ClimbActionExecutor({
   );
   useEffect(() => {
     const resolve = selection.target.resolveClimb;
-    if (!resolve) return;
+    if (!resolve) {
+      return;
+    }
     let active = true;
     void resolve()
       .then((climb) => {
-        if (!active || selection.credentialGeneration !== getCredentialGeneration()) return;
-        if (climb) setTarget({ ...selection.target, climb });
-        else onComplete();
+        if (!active || selection.credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
+        if (climb) {
+          setTarget({ ...selection.target, climb });
+        } else {
+          onComplete();
+        }
       })
       .catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'climb-menu', op: 'resolve' } });
-        if (active) onComplete();
+        if (active) {
+          onComplete();
+        }
       });
     return () => {
       active = false;
@@ -249,9 +270,13 @@ function ClimbActionRunner({
   // presents from the root as it always did.
   const presenters = target.dismissPlayerAndWait ? getClimbActionPresenters() : null;
   const selectPlaylist = useCallback(() => {
-    if (presenters) openPresentedClimbAction(presenters, 'playlist', target);
-    else if (target.openPlaylistInRoute) target.openPlaylistInRoute(target.climb, target.boardConfig);
-    else openAddToPlaylist(target.climb, target.boardConfig);
+    if (presenters) {
+      openPresentedClimbAction(presenters, 'playlist', target);
+    } else if (target.openPlaylistInRoute) {
+      target.openPlaylistInRoute(target.climb, target.boardConfig);
+    } else {
+      openAddToPlaylist(target.climb, target.boardConfig);
+    }
     onComplete();
   }, [openAddToPlaylist, target, onComplete, presenters]);
   const items = useClimbActions({
@@ -268,15 +293,20 @@ function ClimbActionRunner({
   });
   const executed = useRef(false);
   useEffect(() => {
-    if (executed.current) return;
+    if (executed.current) {
+      return;
+    }
     executed.current = true;
     if (selection.credentialGeneration !== getCredentialGeneration()) {
       onComplete();
       return;
     }
     const action = items.find((item) => item.id === selection.id);
-    if (action) action.run();
-    else onComplete();
+    if (action) {
+      action.run();
+    } else {
+      onComplete();
+    }
   }, [items, selection.id, selection.credentialGeneration, onComplete]);
   return null;
 }
@@ -302,7 +332,9 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
   const isAuthenticated = runtime?.isAuthenticated ?? false;
   const execute = runtime?.execute;
   const rows = useMemo(() => {
-    if (!target || !execute) return [];
+    if (!target || !execute) {
+      return [];
+    }
     const items = buildClimbMenuItems(
       { ...target, currentUserId, isAuthenticated },
       {
@@ -338,7 +370,9 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
   const onSelectIndex = useCallback(
     (index: number) => {
       const row = rows[index];
-      if (row && !row.disabled) row.run();
+      if (row && !row.disabled) {
+        row.run();
+      }
     },
     [rows],
   );
@@ -350,7 +384,9 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
   latestRows.current = rows;
   const onAccessibilityAction = useCallback((event: AccessibilityActionEvent) => {
     const row = latestRows.current.find((item) => item.id === event.nativeEvent.actionName);
-    if (row && !row.disabled) row.run();
+    if (row && !row.disabled) {
+      row.run();
+    }
   }, []);
   const menuKey = `${getCredentialGeneration()}|${currentUserId}|${climbUuid}|${board?.boardName}|${board?.layoutId}|${board?.sizeId}|${board?.setIds}|${board?.angle}|${queueItemUuid}|${rows.map((row) => `${row.id}:${row.disabled}`).join(',')}`;
   return { rows, onSelectIndex, menuKey, accessibilityActions, onAccessibilityAction };

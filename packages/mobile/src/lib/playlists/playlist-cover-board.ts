@@ -53,12 +53,18 @@ export function resolvePlaylistCoverRender(
   climb: PlaylistCoverClimb | null | undefined,
   activeBoard: PlaylistRenderBoard | null | undefined,
 ): PlaylistCoverRender | null {
-  if (!climb || !climb.frames) return null;
+  if (!climb || !climb.frames) {
+    return null;
+  }
   const boardName = toBoardName(boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   const compatibleSizeIds = climb.compatibleSizeIds ?? null;
   // An empty list says no more than a missing one (Postgres sends `{}` as `[]`).
-  if (boardName === 'woods' && !compatibleSizeIds?.length) return null;
+  if (boardName === 'woods' && !compatibleSizeIds?.length) {
+    return null;
+  }
 
   // The climber's board, as the ladder's one "board of theirs". Left out when the
   // climb is on its layout and size but a hold is missing: the ladder would pick
@@ -102,7 +108,9 @@ export function resolvePlaylistCoverRender(
     compatibleSizeIds,
     ownerBoards,
   });
-  if (!own) return null;
+  if (!own) {
+    return null;
+  }
   return {
     climbUuid: climb.uuid,
     frames: climb.frames,
@@ -130,7 +138,9 @@ const NO_COVER_RENDER: PlaylistCoverRenderProps = {};
 
 /** Spread into a card: `<PlaylistCard {...playlistCoverRenderProps(cover)} />`. */
 export function playlistCoverRenderProps(render: PlaylistCoverRender | null | undefined): PlaylistCoverRenderProps {
-  if (!render) return NO_COVER_RENDER;
+  if (!render) {
+    return NO_COVER_RENDER;
+  }
   return {
     coverClimbUuid: render.climbUuid,
     coverFrames: render.frames,
@@ -150,8 +160,12 @@ export function playlistCoverRenderFromProps({
   coverSizeId,
   coverSetIds,
 }: PlaylistCoverRenderProps): PlaylistCoverRender | null {
-  if (!coverClimbUuid || !coverFrames || !coverBoardName || coverLayoutId == null || coverSizeId == null) return null;
-  if (!coverSetIds) return null;
+  if (!coverClimbUuid || !coverFrames || !coverBoardName || coverLayoutId == null || coverSizeId == null) {
+    return null;
+  }
+  if (!coverSetIds) {
+    return null;
+  }
   return {
     climbUuid: coverClimbUuid,
     frames: coverFrames,

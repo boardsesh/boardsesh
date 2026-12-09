@@ -82,7 +82,9 @@ type TextMockProps = {
   variant?: string;
 };
 function readColor(props: TextMockProps): string {
-  if (props.color != null) return props.color;
+  if (props.color != null) {
+    return props.color;
+  }
   const styles = Array.isArray(props.style) ? props.style : [props.style];
   for (let i = styles.length - 1; i >= 0; i -= 1) {
     const entry = styles[i];

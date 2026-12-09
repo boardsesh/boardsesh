@@ -219,8 +219,12 @@ describe('retired screenshot flags do not alter real Bluetooth', () => {
     ['a fake-BLE value other than 1', '1', 'true'],
     ['both retired flags', '1', '1'],
   ])('returns the real adapters with %s', (_label, screenshotMode, fakeBle) => {
-    if (screenshotMode !== undefined) vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', screenshotMode);
-    if (fakeBle !== undefined) vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_FAKE_BLE', fakeBle);
+    if (screenshotMode !== undefined) {
+      vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', screenshotMode);
+    }
+    if (fakeBle !== undefined) {
+      vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_FAKE_BLE', fakeBle);
+    }
     platformMock.OS = 'ios';
     harness.module.boardBleNative = { _placeholder: true };
     const iosAdapter = createBluetoothAdapter(noopPicker, 'aurora');

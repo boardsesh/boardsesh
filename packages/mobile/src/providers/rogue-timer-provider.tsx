@@ -149,7 +149,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
     let unsubscribeDisconnect: (() => void) | undefined;
 
     if (shouldConnect) {
-      if (connectedTargetRef.current === timerName) return;
+      if (connectedTargetRef.current === timerName) {
+        return;
+      }
       // A pairing scan holds the slot, and a reconnect scan now would replace
       // it. Wait: the pairing scan's release re-runs this effect.
       if (openPairingScansRef.current > 0) {
@@ -168,7 +170,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
         connectedTargetRef.current = null;
         setStatus('connecting');
         void pendingConnect.then(() => {
-          if (!cancelled) setReconnectTick((tick) => tick + 1);
+          if (!cancelled) {
+            setReconnectTick((tick) => tick + 1);
+          }
         });
         return () => {
           cancelled = true;
@@ -183,7 +187,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
       );
       connectAttemptRef.current = attemptSettled;
       void attemptSettled.then(() => {
-        if (connectAttemptRef.current === attemptSettled) connectAttemptRef.current = null;
+        if (connectAttemptRef.current === attemptSettled) {
+          connectAttemptRef.current = null;
+        }
       });
       connectAttempt
         .then((connection) => {
@@ -219,7 +225,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
           });
         })
         .catch(() => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           // Failed to find/connect the timer — clear the target so a later
           // board-reconnect (or a retry when the timer powers on) tries again.
           connectedTargetRef.current = null;
@@ -260,7 +268,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
 
   const releasePairingScanSlot = useCallback(() => {
     openPairingScansRef.current = Math.max(0, openPairingScansRef.current - 1);
-    if (openPairingScansRef.current > 0 || !connectDeferredRef.current) return;
+    if (openPairingScansRef.current > 0 || !connectDeferredRef.current) {
+      return;
+    }
     connectDeferredRef.current = false;
     setReconnectTick((tick) => tick + 1);
   }, []);
@@ -272,12 +282,16 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
       let released = false;
       let stopScan: (() => void) | null = null;
       const releaseSlot = () => {
-        if (released) return;
+        if (released) {
+          return;
+        }
         released = true;
         releasePairingScanSlot();
       };
       const begin = () => {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         // A reconnect stops every scan when it settles, so start only after it.
         // None starts while this scan holds the slot.
         const pendingConnect = connectAttemptRef.current;
@@ -289,7 +303,9 @@ export function RogueTimerProvider({ children }: { children: ReactNode }) {
       };
       begin();
       return () => {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         stopped = true;
         stopScan?.();
         releaseSlot();
@@ -345,7 +361,9 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
         for (const key of rogueKeysForCommand(command)) {
           if (lastPressAtMs !== null) {
             const sinceLastPressMs = Math.max(0, nowMs() - lastPressAtMs);
-            if (sinceLastPressMs < KEY_SEQUENCE_GAP_MS) await wait(KEY_SEQUENCE_GAP_MS - sinceLastPressMs);
+            if (sinceLastPressMs < KEY_SEQUENCE_GAP_MS) {
+              await wait(KEY_SEQUENCE_GAP_MS - sinceLastPressMs);
+            }
           }
           try {
             // Throws once the link has gone, and the queue swallows it: the
@@ -361,7 +379,9 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
     queueRef.current = queue;
     return () => {
       queue.dispose();
-      if (queueRef.current === queue) queueRef.current = null;
+      if (queueRef.current === queue) {
+        queueRef.current = null;
+      }
     };
   }, [controller]);
 
@@ -387,11 +407,15 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
     for (const command of deriveSessionTimerCommands(snapshotRef.current, next, now, savedTickAt)) {
       queueRef.current?.push(command);
     }
-    if (next.status === 'off' || next.lastTickAt === savedTickAt) savedTickAtRef.current = null;
+    if (next.status === 'off' || next.lastTickAt === savedTickAt) {
+      savedTickAtRef.current = null;
+    }
     snapshotRef.current = next;
 
     const wakeMs = getSessionTimerWakeMs(next);
-    if (wakeMs === null) return undefined;
+    if (wakeMs === null) {
+      return undefined;
+    }
     const timeout = setTimeout(
       () => setWindowWakes((wakes) => wakes + 1),
       Math.max(0, wakeMs - now) + WINDOW_WAKE_SLACK_MS,
@@ -411,7 +435,9 @@ function RogueSessionTimerSink({ controller }: { controller: RogueTimerControlle
         const restTimerArmed = isArmedForThisPhone(getRestTimerState(), sessionIdRef.current);
         savedTickAtRef.current = restTimerArmed ? climbedAt : null;
         const command = deriveSessionTimerTickCommand({ restTimerArmed, climbedAtMs, nowMs: tickNowMs });
-        if (command) queueRef.current?.push(command);
+        if (command) {
+          queueRef.current?.push(command);
+        }
       }),
     [],
   );

@@ -52,8 +52,12 @@ describe('spray-wall access after the rollout flag is retired', () => {
   it.each(['unresolved or unavailable flags', 'stale PostHog disable', 'stale tester override'])(
     'opens both flows immediately with %s',
     (flagCondition) => {
-      if (flagCondition === 'stale PostHog disable') accessState.posthogFlags = { 'spray-walls': false };
-      if (flagCondition === 'stale tester override') accessState.overrides = { 'spray-walls': false };
+      if (flagCondition === 'stale PostHog disable') {
+        accessState.posthogFlags = { 'spray-walls': false };
+      }
+      if (flagCondition === 'stale tester override') {
+        accessState.overrides = { 'spray-walls': false };
+      }
       accessState.params = { returnTo: '/(tabs)/discover', wallUuid: 'wall-uuid' };
 
       render(

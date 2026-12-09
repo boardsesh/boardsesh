@@ -44,7 +44,9 @@ vi.mock('expo-file-system', () => {
     }
     delete(): void {
       for (const path of files.keys()) {
-        if (path.startsWith(`${this.uri}/`)) files.delete(path);
+        if (path.startsWith(`${this.uri}/`)) {
+          files.delete(path);
+        }
       }
     }
     list(): { name: string; delete: () => void }[] {
@@ -73,13 +75,17 @@ vi.mock('expo-file-system', () => {
     }
     moveSync(destination: { uri: string }): void {
       const contents = files.get(this.uri);
-      if (!contents) throw new Error(`no such file: ${this.uri}`);
+      if (!contents) {
+        throw new Error(`no such file: ${this.uri}`);
+      }
       files.delete(this.uri);
       files.set(destination.uri, contents);
     }
     async copy(destination: { uri: string }): Promise<void> {
       const contents = files.get(this.uri);
-      if (!contents) throw new Error(`no such file: ${this.uri}`);
+      if (!contents) {
+        throw new Error(`no such file: ${this.uri}`);
+      }
       files.set(destination.uri, { ...contents });
     }
     static downloadFileAsync(
@@ -92,8 +98,11 @@ vi.mock('expo-file-system', () => {
           files.set(destination.uri, { contents: url });
           resolve(new File(destination.uri));
         };
-        if (transfers.suspended) transfers.pending.push(finish);
-        else finish();
+        if (transfers.suspended) {
+          transfers.pending.push(finish);
+        } else {
+          finish();
+        }
       });
     }
   }

@@ -61,7 +61,9 @@ export function orderNewBenchmarkLists<List extends ShelfList>(
   lists: readonly List[],
   board: { boardType: string; layoutId: number; angle: number } | null | undefined,
 ): { lists: List[]; ownBoardList: List | null } {
-  if (!board) return { lists: [...lists], ownBoardList: null };
+  if (!board) {
+    return { lists: [...lists], ownBoardList: null };
+  }
   const ownBoardList =
     lists.find(
       (list) =>
@@ -69,7 +71,9 @@ export function orderNewBenchmarkLists<List extends ShelfList>(
         (list.primaryLayoutId ?? list.layoutId) === board.layoutId &&
         generatedPlaylistDisplay(list.name).angle === board.angle,
     ) ?? null;
-  if (!ownBoardList) return { lists: [...lists], ownBoardList: null };
+  if (!ownBoardList) {
+    return { lists: [...lists], ownBoardList: null };
+  }
   return { lists: [ownBoardList, ...lists.filter((list) => list !== ownBoardList)], ownBoardList };
 }
 

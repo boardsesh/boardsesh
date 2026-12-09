@@ -61,7 +61,9 @@ export function resolveBoardReturnTo(value: string | undefined): BoardReturnTo {
   const setterTab = value === undefined ? undefined : setterPlaylistTabOf(value);
   if (value !== undefined && setterTab) {
     const setterReturn = resolveSetterPlaylistReturnTo(value, setterTab);
-    if (setterReturn) return setterReturn;
+    if (setterReturn) {
+      return setterReturn;
+    }
   }
   return value === '/(tabs)/discover' || value === '/(tabs)/record' || value === '/(tabs)/home' || value === '/play'
     ? value

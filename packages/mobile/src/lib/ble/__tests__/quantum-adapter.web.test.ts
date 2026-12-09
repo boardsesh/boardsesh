@@ -55,7 +55,9 @@ function setupDevice(name = 'QB_AABBCCDDEEFF', id = 'web-quantum') {
   const service = {
     getCharacteristic: vi.fn(async (uuid: string) => {
       const resolved = characteristics.get(uuid);
-      if (!resolved) throw new Error('missing characteristic');
+      if (!resolved) {
+        throw new Error('missing characteristic');
+      }
       return resolved;
     }),
   };
@@ -69,7 +71,9 @@ function setupDevice(name = 'QB_AABBCCDDEEFF', id = 'web-quantum') {
       gatt.connected = false;
     }),
     getPrimaryService: vi.fn(async (uuid: string) => {
-      if (uuid !== QUANTUM_SERVICE_UUID) throw new Error('missing service');
+      if (uuid !== QUANTUM_SERVICE_UUID) {
+        throw new Error('missing service');
+      }
       return service;
     }),
   };
@@ -196,8 +200,11 @@ describe('WebQuantumBluetoothTransport', () => {
       await first.disconnect();
       await second.requestAndConnect('l');
       const disconnects = shared.device.gatt.disconnect.mock.calls.length;
-      if (outcome === 'success') finishMetadata(metadataView());
-      else failMetadata(new Error('old setup rejected'));
+      if (outcome === 'success') {
+        finishMetadata(metadataView());
+      } else {
+        failMetadata(new Error('old setup rejected'));
+      }
       await firstRejected;
       expect(shared.device.gatt.disconnect).toHaveBeenCalledTimes(disconnects);
       expect(shared.device.gatt.connected).toBe(true);

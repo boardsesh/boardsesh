@@ -217,8 +217,12 @@ export function NewGymStep({
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
-      if (cameraTimerRef.current) clearTimeout(cameraTimerRef.current);
-      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      if (cameraTimerRef.current) {
+        clearTimeout(cameraTimerRef.current);
+      }
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current);
+      }
     },
     [],
   );
@@ -228,10 +232,14 @@ export function NewGymStep({
   const [refused, setRefused] = useState<readonly SimilarGym[] | null>(null);
 
   const placePin = useCallback((next: GymPin, zoom: number) => {
-    if (cameraTimerRef.current) clearTimeout(cameraTimerRef.current);
+    if (cameraTimerRef.current) {
+      clearTimeout(cameraTimerRef.current);
+    }
     cameraTimerRef.current = null;
     lastReportRef.current = null;
-    if (next.source !== 'device') climberChoseRef.current = true;
+    if (next.source !== 'device') {
+      climberChoseRef.current = true;
+    }
     pinRef.current = next;
     setPin(next);
     setRefused(null);
@@ -257,17 +265,23 @@ export function NewGymStep({
   // follows a pin that is the device fix already: it never moves a map the
   // climber panned, zoomed out or searched.
   useEffect(() => {
-    if (!deviceCoords) return;
+    if (!deviceCoords) {
+      return;
+    }
     const asked = locateRequestedRef.current;
     locateRequestedRef.current = false;
     const current = pinRef.current;
     const unclaimed = current === null && !climberChoseRef.current;
     const followsFix = current?.source === 'device';
-    if (!asked && !unclaimed && !followsFix) return;
+    if (!asked && !unclaimed && !followsFix) {
+      return;
+    }
     placePin({ ...deviceCoords, source: 'device' }, PIN_ZOOM);
   }, [deviceCoords, placePin]);
   useEffect(() => {
-    if (location.status === 'denied' || location.status === 'unavailable') locateRequestedRef.current = false;
+    if (location.status === 'denied' || location.status === 'unavailable') {
+      locateRequestedRef.current = false;
+    }
   }, [location.status]);
 
   const permissionRef = useRef(location.permission);
@@ -279,7 +293,9 @@ export function NewGymStep({
       return;
     }
     if (permissionRef.current === 'blocked') {
-      if (canOpenAppSettings()) void openAppSettings();
+      if (canOpenAppSettings()) {
+        void openAppSettings();
+      }
       return;
     }
     locateRequestedRef.current = true;
@@ -291,7 +307,9 @@ export function NewGymStep({
   const applyPan = useCallback((report: CameraReport) => {
     climberChoseRef.current = true;
     const meansAPlace = report.zoom !== undefined ? report.zoom >= PIN_MIN_ZOOM : mapCenteredRef.current;
-    if (meansAPlace) mapCenteredRef.current = true;
+    if (meansAPlace) {
+      mapCenteredRef.current = true;
+    }
     const next: GymPin | null = meansAPlace ? { ...report.coords, source: 'map' } : null;
     pinRef.current = next;
     setPin(next);
@@ -307,7 +325,9 @@ export function NewGymStep({
   settleCameraRef.current = () => {
     cameraTimerRef.current = null;
     const report = lastReportRef.current;
-    if (!report) return;
+    if (!report) {
+      return;
+    }
     const programmaticMove = programmaticMoveRef.current;
     if (programmaticMove) {
       if (nearTarget(report.coords, programmaticMove.target)) {
@@ -327,13 +347,17 @@ export function NewGymStep({
   };
   const onRegionChange = useCallback((coords: Coords, zoom?: number) => {
     lastReportRef.current = { coords, zoom };
-    if (cameraTimerRef.current) clearTimeout(cameraTimerRef.current);
+    if (cameraTimerRef.current) {
+      clearTimeout(cameraTimerRef.current);
+    }
     cameraTimerRef.current = setTimeout(() => settleCameraRef.current(), PIN_SETTLE_MS);
   }, []);
   // Save reads the pin now: a pan that ended a moment ago counts. A report
   // held during one of our moves stays held (the last good pin stands).
   const flushCamera = useCallback(() => {
-    if (!cameraTimerRef.current || programmaticMoveRef.current) return;
+    if (!cameraTimerRef.current || programmaticMoveRef.current) {
+      return;
+    }
     clearTimeout(cameraTimerRef.current);
     settleCameraRef.current();
   }, []);
@@ -391,7 +415,9 @@ export function NewGymStep({
     setPlaceNotFound(false);
   }, []);
   const seedAddress = useCallback((text: string) => {
-    if (!addressEditedRef.current) setAddress(text.slice(0, GYM_ADDRESS_MAX_LENGTH));
+    if (!addressEditedRef.current) {
+      setAddress(text.slice(0, GYM_ADDRESS_MAX_LENGTH));
+    }
   }, []);
   const onSelectPlace = useCallback(
     (place: PlaceSuggestion) => {
@@ -410,10 +436,14 @@ export function NewGymStep({
   searchTextRef.current = searchText;
   const onSubmitSearch = useCallback(() => {
     const text = searchTextRef.current.trim();
-    if (!text) return;
+    if (!text) {
+      return;
+    }
     void geocode(text).then((coords) => {
       // The text changed while it was looked up: that answer is for old text.
-      if (searchTextRef.current.trim() !== text) return;
+      if (searchTextRef.current.trim() !== text) {
+        return;
+      }
       if (!coords) {
         setPlaceNotFound(true);
         return;
@@ -433,7 +463,9 @@ export function NewGymStep({
   // The towns it suggests are the first rows, right under the map.
   const onSearchFocusChange = useCallback((focused: boolean) => {
     setRowsField((current) => (focused ? 'search' : current === 'search' ? null : current));
-    if (focused) listRef.current?.scrollToTop();
+    if (focused) {
+      listRef.current?.scrollToTop();
+    }
   }, []);
 
   // --- the name and the address ---
@@ -453,10 +485,14 @@ export function NewGymStep({
   }, []);
   const onAddressFocusChange = useCallback((focused: boolean) => {
     setRowsField((current) => (focused ? 'address' : current === 'address' ? null : current));
-    if (!focused) return;
+    if (!focused) {
+      return;
+    }
     // Clear of the keyboard once it is up. The map stays where it is (compact):
     // only the rows under it scroll.
-    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    if (scrollTimerRef.current) {
+      clearTimeout(scrollTimerRef.current);
+    }
     scrollTimerRef.current = setTimeout(() => {
       scrollTimerRef.current = null;
       listRef.current?.scrollToItemKey(ADDRESS_ROW_KEY);
@@ -487,7 +523,9 @@ export function NewGymStep({
   // Every listed gym the climber was shown, for `Gym Created`'s `similarShown`.
   const shownSimilarRef = useRef(new Set<string>());
   useEffect(() => {
-    for (const gym of similar) shownSimilarRef.current.add(gym.uuid);
+    for (const gym of similar) {
+      shownSimilarRef.current.add(gym.uuid);
+    }
   }, [similar]);
 
   // --- Save ---
@@ -500,11 +538,15 @@ export function NewGymStep({
         onSignInNeeded();
         return;
       }
-      if (submittingRef.current) return;
+      if (submittingRef.current) {
+        return;
+      }
       flushCamera();
       const savedName = savableGymName(nameRef.current);
       const savedPin = pinRef.current;
-      if (!savedName || !isSavablePin(savedPin)) return;
+      if (!savedName || !isSavablePin(savedPin)) {
+        return;
+      }
       // Only the answers given for this name and this spot.
       const acknowledgedGymUuids = acknowledgedFor(acknowledgementToSend, nameRef.current, savedPin);
       submittingRef.current = true;
@@ -564,11 +606,15 @@ export function NewGymStep({
     acknowledgementRef.current = next;
     setAcknowledgement(next);
     setRefused(null);
-    if (wasRefused) void save(next);
+    if (wasRefused) {
+      void save(next);
+    }
   }, [save]);
   // A refusal brings its gyms into view.
   useEffect(() => {
-    if (refused) listRef.current?.scrollToItemKey(SIMILAR_HEADER_KEY);
+    if (refused) {
+      listRef.current?.scrollToItemKey(SIMILAR_HEADER_KEY);
+    }
   }, [refused]);
 
   // --- the rows ---

@@ -58,7 +58,9 @@ export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
       announce('');
       return;
     }
-    if (previousText === null || previousText === statusText) return;
+    if (previousText === null || previousText === statusText) {
+      return;
+    }
     announce(statusText);
   }, [statusText, shouldAnnounce, announce]);
 

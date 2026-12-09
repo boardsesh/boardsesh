@@ -24,11 +24,16 @@ export function setOfflineBoardEnabled(
   const key = offlineBoardKey(scope);
   const current = getSetting('syncEnabledBoards');
   const alreadyEnabled = current.includes(key);
-  if (enabled === alreadyEnabled) return;
-  if (enabled && !options?.preserveDownloadRequest) requestDownload(key, options?.trigger ?? 'unknown');
-  else if (!enabled && !options?.preserveDownloadRequest) {
+  if (enabled === alreadyEnabled) {
+    return;
+  }
+  if (enabled && !options?.preserveDownloadRequest) {
+    requestDownload(key, options?.trigger ?? 'unknown');
+  } else if (!enabled && !options?.preserveDownloadRequest) {
     const request = getDownloadRequest(key);
-    if (request) transitionDownload(request, 'abandoned', { reason: options?.abandonmentReason ?? 'disabled' });
+    if (request) {
+      transitionDownload(request, 'abandoned', { reason: options?.abandonmentReason ?? 'disabled' });
+    }
   }
   const next = enabled ? [...current, key] : current.filter((entry) => entry !== key);
   setSetting('syncEnabledBoards', next);

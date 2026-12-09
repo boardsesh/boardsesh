@@ -62,7 +62,9 @@ function renderStage(
     }),
   );
   const captured = boardImageProps.calls.at(-1);
-  if (!captured) throw new Error('BoardImageNative did not render');
+  if (!captured) {
+    throw new Error('BoardImageNative did not render');
+  }
   return captured;
 }
 

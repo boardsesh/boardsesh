@@ -60,14 +60,18 @@ export const ProposalReasonsList = memo(function ProposalReasonsList({
   const comments = useMemo(() => {
     const loaded = data?.comments ?? [];
     return loaded.filter((comment) => {
-      if (comment.isDeleted || !comment.body) return false;
+      if (comment.isDeleted || !comment.body) {
+        return false;
+      }
       // The one copy to drop: the proposer's comment repeating the reason the
       // card already quotes above this list.
       return !(comment.userId === proposerId && comment.body === reason);
     });
   }, [data, proposerId, reason]);
 
-  if (!expanded) return null;
+  if (!expanded) {
+    return null;
+  }
 
   if (isPending) {
     return (

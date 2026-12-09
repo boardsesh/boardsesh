@@ -20,21 +20,32 @@ export async function loadSprayWallTnutLayout(
   options?: { forEditing?: boolean },
 ): Promise<TnutLayout | null> {
   await pendingWrites.get(wallUuid)?.catch(() => undefined);
-  if (options?.forEditing) await prepareSprayWallLedEdit(wallUuid);
-  else await prepareSprayWallLedRead(wallUuid, 'layout');
+  if (options?.forEditing) {
+    await prepareSprayWallLedEdit(wallUuid);
+  } else {
+    await prepareSprayWallLedRead(wallUuid, 'layout');
+  }
   const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
-  if (stored === null) return null;
+  if (stored === null) {
+    return null;
+  }
   const layout = readTnutLayout(stored);
-  if (!layout) throw new Error('Invalid saved T-nut layout');
+  if (!layout) {
+    throw new Error('Invalid saved T-nut layout');
+  }
   return layout;
 }
 
 export async function saveSprayWallTnutLayout(wallUuid: string, layout: TnutLayout): Promise<void> {
   const validated = readTnutLayout(layout);
-  if (!validated) throw new Error('Invalid T-nut layout');
+  if (!validated) {
+    throw new Error('Invalid T-nut layout');
+  }
   const cacheGeneration = sprayWallLedCacheGeneration(wallUuid);
   const assertCurrent = () => {
-    if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED save withdrawn');
+    if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) {
+      throw new Error('LED save withdrawn');
+    }
   };
   const preceding = pendingWrites.get(wallUuid);
   const write = Promise.resolve(preceding)
@@ -60,6 +71,8 @@ export async function saveSprayWallTnutLayout(wallUuid: string, layout: TnutLayo
     notifySprayLedConfiguration(wallUuid);
     queueSprayWallLedUpload(wallUuid, 'layout');
   } finally {
-    if (pendingWrites.get(wallUuid) === write) pendingWrites.delete(wallUuid);
+    if (pendingWrites.get(wallUuid) === write) {
+      pendingWrites.delete(wallUuid);
+    }
   }
 }

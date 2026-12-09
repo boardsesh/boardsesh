@@ -77,7 +77,9 @@ describe('useSteppedBackInWizard', () => {
     unmount();
     result.current(report);
     nav.state = { index: 1, routes: [picker, where] };
-    for (const listener of nav.listeners) listener({ target: gym.key, data: { action: { type: 'GO_BACK' } } });
+    for (const listener of nav.listeners) {
+      listener({ target: gym.key, data: { action: { type: 'GO_BACK' } } });
+    }
     vi.runAllTimers();
     expect(report).not.toHaveBeenCalled();
     expect(nav.listeners).toEqual([]);

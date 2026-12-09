@@ -27,8 +27,12 @@ import {
 export async function isBoardDownloadedLocally(db: OfflineDatabase, scope: OfflineBoardScope): Promise<boolean> {
   const { getSetting } = await import('../../settings/hooks');
   const scopeKey = offlineBoardKey(scope);
-  if (!getSetting('syncEnabledBoards').includes(scopeKey)) return false;
-  if (!(await isScopeDownloadComplete(db, scopeKey))) return false;
+  if (!getSetting('syncEnabledBoards').includes(scopeKey)) {
+    return false;
+  }
+  if (!(await isScopeDownloadComplete(db, scopeKey))) {
+    return false;
+  }
 
   const sizeScoped = isSizeScopedBoard(scope.boardType);
   const sizeClause = sizeScoped
@@ -60,8 +64,12 @@ export async function isBoardDownloadedLocally(db: OfflineDatabase, scope: Offli
 export async function isBoardTypeDownloadedLocally(db: OfflineDatabase, boardType: string): Promise<boolean> {
   const { getSetting } = await import('../../settings/hooks');
   for (const scopeKey of getSetting('syncEnabledBoards')) {
-    if (parseOfflineBoardKey(scopeKey)?.boardType !== boardType) continue;
-    if (await isScopeDownloadComplete(db, scopeKey)) return true;
+    if (parseOfflineBoardKey(scopeKey)?.boardType !== boardType) {
+      continue;
+    }
+    if (await isScopeDownloadComplete(db, scopeKey)) {
+      return true;
+    }
   }
   return false;
 }
@@ -121,7 +129,9 @@ export async function isClimbLayoutDownloadedLocally(
   const scopeKeysForType = getSetting('syncEnabledBoards').filter(
     (scopeKey) => parseOfflineBoardKey(scopeKey)?.boardType === boardType,
   );
-  if (scopeKeysForType.length === 0) return false;
+  if (scopeKeysForType.length === 0) {
+    return false;
+  }
 
   const climb = await db.getFirstAsync<{
     layout_id: number | null;
@@ -131,19 +141,29 @@ export async function isClimbLayoutDownloadedLocally(
     climbUuid,
     boardType,
   ]);
-  if (climb?.layout_id == null) return false;
+  if (climb?.layout_id == null) {
+    return false;
+  }
   // A delisted row may be a merged-away alias whose rows moved to the canonical
   // uuid. Serve it locally only when it has rows of its own to serve.
-  if (climb.is_listed === 0 && !(await hasOwnRows(db, readTable, boardType, climbUuid))) return false;
+  if (climb.is_listed === 0 && !(await hasOwnRows(db, readTable, boardType, climbUuid))) {
+    return false;
+  }
 
   const sizeScoped = isSizeScopedBoard(boardType);
   const climbSizeIds = sizeScoped ? parseSizeIds(climb.compatible_size_ids) : null;
 
   for (const scopeKey of scopeKeysForType) {
     const scope = parseOfflineBoardKey(scopeKey);
-    if (scope?.layoutId !== climb.layout_id) continue;
-    if (climbSizeIds && !climbSizeIds.has(scope.sizeId)) continue;
-    if (await isScopeDownloadComplete(db, scopeKey)) return true;
+    if (scope?.layoutId !== climb.layout_id) {
+      continue;
+    }
+    if (climbSizeIds && !climbSizeIds.has(scope.sizeId)) {
+      continue;
+    }
+    if (await isScopeDownloadComplete(db, scopeKey)) {
+      return true;
+    }
   }
   return false;
 }
@@ -167,7 +187,9 @@ async function hasOwnRows(
 
 /** `compatible_size_ids` is stored as a JSON array; anything else reads as no sizes. */
 function parseSizeIds(raw: string | null): ReadonlySet<number> {
-  if (!raw) return new Set();
+  if (!raw) {
+    return new Set();
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
     return new Set(Array.isArray(parsed) ? parsed.filter((id): id is number => typeof id === 'number') : []);

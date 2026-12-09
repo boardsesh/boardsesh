@@ -16,7 +16,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     useAnimatedStyle: (factory: () => unknown) => factory(),
@@ -66,7 +68,9 @@ function builderOfKind(kind: string): RecordedBuilder {
   const found = recordedBuilders.filter((builder) => builder.kind === kind);
   // Insist on exactly one so a future test that re-renders (recomposing the gesture)
   // can't quietly assert against the discarded first build and read as green.
-  if (found.length !== 1) throw new Error(`expected 1 Gesture.${kind}(), composed ${found.length}`);
+  if (found.length !== 1) {
+    throw new Error(`expected 1 Gesture.${kind}(), composed ${found.length}`);
+  }
   return found[0] as RecordedBuilder;
 }
 

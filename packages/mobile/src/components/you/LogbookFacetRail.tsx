@@ -47,7 +47,9 @@ function LogbookFacetRailComponent({ openRail, filters, grades, onUpdateFilters 
     [onUpdateFilters],
   );
 
-  if (openRail === null) return null;
+  if (openRail === null) {
+    return null;
+  }
 
   // The capsule row pads its first capsule 16pt in from the column's edge, and
   // the rails' default insets do the same, so both strips start on one line

@@ -30,8 +30,13 @@ export function useCreateTickSnapPoints(locale: string | undefined, compact: boo
   const [measurements, setMeasurements] = useState<Measurements>({ key, generation: geometryGeneration });
   const record = useCallback(
     (field: 'header' | 'body' | 'footer', height: number) => {
-      if (layoutContextRef.current.geometryGeneration !== geometryGeneration || !Number.isFinite(height) || height <= 0)
+      if (
+        layoutContextRef.current.geometryGeneration !== geometryGeneration ||
+        !Number.isFinite(height) ||
+        height <= 0
+      ) {
         return;
+      }
       const rounded = Math.ceil(height);
       setMeasurements((previous) => {
         const current = previous.generation === geometryGeneration ? previous : { key, generation: geometryGeneration };
@@ -45,7 +50,9 @@ export function useCreateTickSnapPoints(locale: string | undefined, compact: boo
     (height: number) => {
       // Expanded-only date/time must not become part of the compact height, even
       // when an async native measure arrives after a collapse/expand round trip.
-      if (compact && layoutContextRef.current.compactGeneration === compactGeneration) record('body', height);
+      if (compact && layoutContextRef.current.compactGeneration === compactGeneration) {
+        record('body', height);
+      }
     },
     [compact, compactGeneration, record],
   );
@@ -70,10 +77,13 @@ export function useCreateTickSnapPoints(locale: string | undefined, compact: boo
       measurements.footer == null ||
       typeof medium.height !== 'number' ||
       typeof large.height !== 'number'
-    )
+    ) {
       return CREATE_TICK_SNAP_POINTS;
+    }
     const required = Math.ceil(measurements.header + measurements.body + measurements.footer + bottomInset);
-    if (required <= medium.height) return CREATE_TICK_SNAP_POINTS;
+    if (required <= medium.height) {
+      return CREATE_TICK_SNAP_POINTS;
+    }
     return [
       Math.min(required + SHEET_TOP_CHROME_PT, large.height + SHEET_TOP_CHROME_PT - 1),
       CREATE_TICK_SNAP_POINTS[1],

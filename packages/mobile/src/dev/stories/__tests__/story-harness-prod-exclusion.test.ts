@@ -18,10 +18,15 @@ const INTEGRATION_DOOR = join(INTEGRATION_DIR, 'load');
 function sourceFiles(directory: string): string[] {
   const files: string[] = [];
   for (const name of readdirSync(directory)) {
-    if (name === 'node_modules' || name === '__tests__' || name.startsWith('.')) continue;
+    if (name === 'node_modules' || name === '__tests__' || name.startsWith('.')) {
+      continue;
+    }
     const path = join(directory, name);
-    if (statSync(path).isDirectory()) files.push(...sourceFiles(path));
-    else if (/\.tsx?$/.test(name)) files.push(path);
+    if (statSync(path).isDirectory()) {
+      files.push(...sourceFiles(path));
+    } else if (/\.tsx?$/.test(name)) {
+      files.push(path);
+    }
   }
   return files;
 }
@@ -172,8 +177,9 @@ describe('story harness stays out of production code paths', () => {
         file.startsWith(INTEGRATION_DIR + sep) ||
         file.startsWith(FIXTURE_DIR + sep) ||
         /\.stories\.tsx?$/.test(file)
-      )
+      ) {
         continue;
+      }
       for (const specifier of harnessImportOffences(file, readFileSync(file, 'utf8'))) {
         offenders.push(`${relative(MOBILE_DIR, file)} imports ${specifier}`);
       }
@@ -184,11 +190,15 @@ describe('story harness stays out of production code paths', () => {
   it('production components never read screenshot configuration', () => {
     const offenders: string[] = [];
     for (const file of [...sourceFiles(join(MOBILE_DIR, 'app')), ...sourceFiles(join(MOBILE_DIR, 'src'))]) {
-      if (file.includes(`${sep}dev${sep}`) || /\.stories\.tsx?$/.test(file)) continue;
+      if (file.includes(`${sep}dev${sep}`) || /\.stories\.tsx?$/.test(file)) {
+        continue;
+      }
       const source = readFileSync(file, 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '');
-      if (/EXPO_PUBLIC_SCREENSHOT_/.test(source)) offenders.push(relative(MOBILE_DIR, file));
+      if (/EXPO_PUBLIC_SCREENSHOT_/.test(source)) {
+        offenders.push(relative(MOBILE_DIR, file));
+      }
     }
     expect(offenders).toEqual([]);
   });

@@ -6,5 +6,7 @@ export function subscribeAnalyticsIdentity(listener: () => void): () => void {
 }
 
 export function notifyAnalyticsIdentityChanged(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }

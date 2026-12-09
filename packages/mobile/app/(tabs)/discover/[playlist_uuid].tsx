@@ -275,7 +275,9 @@ export default function PlaylistDetail() {
   const unfilteredCount = firstPage?.unfilteredCount ?? null;
   // The sheet subtitle can trail the list by a frame, so this needs no render-time update.
   useEffect(() => {
-    if (totalCount !== undefined) setSheetMatchCount(totalCount);
+    if (totalCount !== undefined) {
+      setSheetMatchCount(totalCount);
+    }
   }, [totalCount]);
 
   // Suggestion-refresh fetcher: pages the same playlist scoped to the active
@@ -333,7 +335,9 @@ export default function PlaylistDetail() {
   const shouldOpenViewOnly = !!boardBanner;
   const resolveViewOnlyBoard = useCallback(
     (climb: Climb) => {
-      if (!shouldOpenViewOnly) return null;
+      if (!shouldOpenViewOnly) {
+        return null;
+      }
       const resolvedRenderBoard = resolvePlaylistClimbRenderBoard(climb, renderBoard);
       return resolvedRenderBoard?.incompatible ? resolvedRenderBoard.renderBoard : null;
     },
@@ -408,7 +412,9 @@ export default function PlaylistDetail() {
   const visibleAllClimbs = useMemo(
     () =>
       allClimbs.filter((climb) => {
-        if (!climbGenerations.current.has(climb)) climbGenerations.current.set(climb, credentialGeneration);
+        if (!climbGenerations.current.has(climb)) {
+          climbGenerations.current.set(climb, credentialGeneration);
+        }
         return climbGenerations.current.get(climb) === credentialGeneration;
       }),
     [allClimbs, credentialGeneration],
@@ -434,7 +440,9 @@ export default function PlaylistDetail() {
 
   const setEditList = useCallback(
     (list: Climb[]) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       editClimbsRef.current = list;
       setEditClimbs(list);
     },
@@ -463,7 +471,9 @@ export default function PlaylistDetail() {
     [playlistUuid, activeBoardUuid, plainBoardInput],
   );
   const enterEditMode = useCallback(() => {
-    if (credentialGeneration !== getCredentialGeneration()) return;
+    if (credentialGeneration !== getCredentialGeneration()) {
+      return;
+    }
     editTargetRowsRef.current = Math.min(allClimbsRef.current.length, MAX_EDIT_ROWS);
     if (viewActiveRef.current) {
       void queryClient.invalidateQueries({ queryKey: plainOrderQueryKey, exact: true, refetchType: 'none' });
@@ -494,7 +504,9 @@ export default function PlaylistDetail() {
   const loadedRowCount = visibleAllClimbs.length;
   const { hasNextPage, isFetchNextPageError, fetchNextPage } = query;
   useEffect(() => {
-    if (!pendingEdit) return;
+    if (!pendingEdit) {
+      return;
+    }
     if (credentialGeneration !== getCredentialGeneration()) {
       cancelPendingEdit();
       return;
@@ -505,7 +517,9 @@ export default function PlaylistDetail() {
       showToast(t('detail.errors.loadDescription'), 'error');
       return;
     }
-    if (!plainOrderReady) return;
+    if (!plainOrderReady) {
+      return;
+    }
     if (hasNextPage && !isFetchNextPageError && loadedRowCount < editTargetRowsRef.current) {
       void fetchNextPage();
       return;
@@ -541,14 +555,22 @@ export default function PlaylistDetail() {
 
   const handleReorderClimb = useCallback(
     async (climbUuid: string, newIndex: number) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
-      if (viewActiveRef.current) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
+      if (viewActiveRef.current) {
+        return;
+      }
       const current = editClimbsRef.current;
       const oldIndex = current.findIndex((climb) => climb.uuid === climbUuid);
-      if (oldIndex === -1) return;
+      if (oldIndex === -1) {
+        return;
+      }
       // Clamp — the screen-reader actions can ask for an index past either edge.
       const target = Math.max(0, Math.min(newIndex, current.length - 1));
-      if (oldIndex === target) return;
+      if (oldIndex === target) {
+        return;
+      }
       const next = [...current];
       const [moved] = next.splice(oldIndex, 1);
       next.splice(target, 0, moved);
@@ -556,7 +578,9 @@ export default function PlaylistDetail() {
       try {
         await reorderPlaylistClimb({ playlistId: playlistUuid, climbUuid, newIndex: target });
       } catch (err) {
-        if (credentialGeneration !== getCredentialGeneration()) return;
+        if (credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
         console.error('Failed to reorder playlist climb:', err);
         reportHandledError(err, { tags: { source: 'playlist', op: 'reorder-climb' } });
         // Only wholesale-restore the pre-move snapshot if no other edit landed in
@@ -575,7 +599,9 @@ export default function PlaylistDetail() {
 
   const handleRemoveClimb = useCallback(
     (climbUuid: string) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       const target = editClimbsRef.current.find((climb) => climb.uuid === climbUuid);
       Alert.alert(
         t('editClimbs.removeConfirm.title'),
@@ -586,10 +612,14 @@ export default function PlaylistDetail() {
             text: t('editClimbs.removeConfirm.confirm'),
             style: 'destructive',
             onPress: async () => {
-              if (credentialGeneration !== getCredentialGeneration()) return;
+              if (credentialGeneration !== getCredentialGeneration()) {
+                return;
+              }
               const current = editClimbsRef.current;
               const next = current.filter((climb) => climb.uuid !== climbUuid);
-              if (next.length === current.length) return;
+              if (next.length === current.length) {
+                return;
+              }
               setEditList(next);
               // Optimistically decrement the hero climb count.
               queryClient.setQueryData<Playlist | null>(['playlist', playlistUuid], (prev) =>
@@ -598,7 +628,9 @@ export default function PlaylistDetail() {
               try {
                 await removeClimbFromPlaylist({ playlistId: playlistUuid, climbUuid });
               } catch (err) {
-                if (credentialGeneration !== getCredentialGeneration()) return;
+                if (credentialGeneration !== getCredentialGeneration()) {
+                  return;
+                }
                 console.error('Failed to remove playlist climb:', err);
                 reportHandledError(err, { tags: { source: 'playlist', op: 'remove-climb' } });
                 // Restore only if no concurrent edit landed since; otherwise
@@ -629,10 +661,16 @@ export default function PlaylistDetail() {
   // response does not select saveCount / isSavedByMe, so those keep their last
   // value then rather than dropping to zero.
   useEffect(() => {
-    if (!playlist) return;
+    if (!playlist) {
+      return;
+    }
     setIsPinned(playlist.isPinnedByMe);
-    if (playlist.isSavedByMe !== undefined) setIsSaved(playlist.isSavedByMe);
-    if (playlist.saveCount !== undefined) setSaveCount(playlist.saveCount);
+    if (playlist.isSavedByMe !== undefined) {
+      setIsSaved(playlist.isSavedByMe);
+    }
+    if (playlist.saveCount !== undefined) {
+      setSaveCount(playlist.saveCount);
+    }
   }, [playlist]);
 
   // Record the open for the "recently opened" pinned fallback. Smart playlists
@@ -642,7 +680,9 @@ export default function PlaylistDetail() {
   // refresh the library's recents fallback on every tap.
   const recordedUuidRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!playlist || recordedUuidRef.current === playlist.uuid) return;
+    if (!playlist || recordedUuidRef.current === playlist.uuid) {
+      return;
+    }
     recordedUuidRef.current = playlist.uuid;
     void recordPlaylistOpen({
       uuid: playlist.uuid,
@@ -652,7 +692,9 @@ export default function PlaylistDetail() {
   }, [playlist]);
 
   const handleTogglePin = useCallback(async () => {
-    if (!playlist) return;
+    if (!playlist) {
+      return;
+    }
     const next = !isPinned;
     setIsPinned(next);
     // Update the cache before the await so the reseed effect mirrors the
@@ -661,8 +703,11 @@ export default function PlaylistDetail() {
       prev ? { ...prev, isPinnedByMe: next, isSavedByMe: next } : prev,
     );
     try {
-      if (next) await pinPlaylist(playlist.uuid);
-      else await unpinPlaylist(playlist.uuid);
+      if (next) {
+        await pinPlaylist(playlist.uuid);
+      } else {
+        await unpinPlaylist(playlist.uuid);
+      }
     } catch (err) {
       console.error('Failed to toggle pin:', err);
       reportHandledError(err, { tags: { source: 'playlist', op: 'toggle-pin' } });
@@ -682,7 +727,9 @@ export default function PlaylistDetail() {
   // counts in saveCount, so the count only moves here, never on the owner's pin.
   const savingRef = useRef(false);
   const handleToggleSave = useCallback(async () => {
-    if (!playlist || savingRef.current) return;
+    if (!playlist || savingRef.current) {
+      return;
+    }
     savingRef.current = true;
     const next = !isSaved;
     const delta = next ? 1 : -1;
@@ -723,7 +770,9 @@ export default function PlaylistDetail() {
 
   const handleEditSubmit = useCallback(
     async (values: PlaylistFormValues) => {
-      if (!playlist) return;
+      if (!playlist) {
+        return;
+      }
       setSavingEdit(true);
       setEditError(null);
       try {
@@ -740,8 +789,9 @@ export default function PlaylistDetail() {
         // Only the legacy switch (privacy controls off) sends isPublic. With the
         // controls on, the sheet's audience control saves and reports the change
         // itself, and `playlist` may not have refetched yet, so do not count it twice.
-        if (values.isPublic === true && updated.isPublic && !playlist.isPublic)
+        if (values.isPublic === true && updated.isPublic && !playlist.isPublic) {
           trackPlaylistMadePublic('edit', updated.boardType);
+        }
         queryClient.setQueryData(['playlist', playlistUuid], updated);
         // Also patch the Add-to-Playlist picker's react-query list (the shelves
         // refetch on focus, but this cache wouldn't until its staleTime lapses).
@@ -764,7 +814,9 @@ export default function PlaylistDetail() {
   );
 
   const handleDelete = useCallback(() => {
-    if (!playlist) return;
+    if (!playlist) {
+      return;
+    }
     Alert.alert(t('detail.deleteConfirm.title'), t('detail.deleteConfirm.message', { name: playlist.name }), [
       { text: t('detail.deleteConfirm.cancel'), style: 'cancel' },
       {
@@ -813,13 +865,19 @@ export default function PlaylistDetail() {
     !climbsFailed && unfilteredCount != null && settledSelection ? playlistEmptyKind(settledSelection) : null;
   const retryClimbs = query.refetch;
   const emptyAction = useMemo(() => {
-    if (climbsFailed) return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };
-    if (emptyKind) return { label: t('detail.view.clearFilters'), onPress: clearFilters };
+    if (climbsFailed) {
+      return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };
+    }
+    if (emptyKind) {
+      return { label: t('detail.view.clearFilters'), onPress: clearFilters };
+    }
     return canAddClimbs ? { label: t('detail.menu.addClimbs'), icon: 'add' as const, onPress: goToClimbs } : undefined;
   }, [climbsFailed, retryClimbs, emptyKind, clearFilters, canAddClimbs, goToClimbs, t]);
   const queriedName = settledSelection?.name ?? '';
   const emptyMessage = useMemo(() => {
-    if (climbsFailed) return t('detail.errors.loadTitle');
+    if (climbsFailed) {
+      return t('detail.errors.loadTitle');
+    }
     switch (emptyKind) {
       case 'noName':
         return t('detail.view.empty.noName', { name: queriedName });
@@ -834,7 +892,9 @@ export default function PlaylistDetail() {
     }
   }, [climbsFailed, emptyKind, queriedName, t]);
   const emptyState = useMemo<PlaylistDetailEmptyState | undefined>(() => {
-    if (climbsFailed) return { icon: 'error', title: emptyMessage, supporting: t('detail.errors.loadDescription') };
+    if (climbsFailed) {
+      return { icon: 'error', title: emptyMessage, supporting: t('detail.errors.loadDescription') };
+    }
     return emptyKind ? { icon: 'filter', title: emptyMessage } : undefined;
   }, [climbsFailed, emptyKind, emptyMessage, t]);
   const emptyIcon = climbsFailed ? 'error' : emptyKind ? 'filter' : undefined;
@@ -906,7 +966,9 @@ export default function PlaylistDetail() {
   // everything with Done.
   const renderActions = useCallback(
     (collapsed: boolean) => {
-      if (!playlist) return null;
+      if (!playlist) {
+        return null;
+      }
       if (editMode) {
         return <PlaylistEditDoneButton onPress={exitEditMode} collapsed={collapsed} />;
       }
@@ -955,7 +1017,9 @@ export default function PlaylistDetail() {
       }
       // Signed out, a private playlist has nothing to offer (null: no item, not
       // an empty one); a public one still shows Save, which asks them to sign in.
-      if (!isAuthenticated && !playlist.isPublic) return shareButton;
+      if (!isAuthenticated && !playlist.isPublic) {
+        return shareButton;
+      }
       return (
         <>
           {shareButton}

@@ -6,12 +6,16 @@ const deviceStorage = vi.hoisted(() => new Map<string, string>());
 const persistence = vi.hoisted(() => ({ failReads: false, failWrites: false }));
 vi.mock('../preference-store', () => ({
   getPreference: async (key: string) => {
-    if (persistence.failReads) throw new Error('storage unavailable');
+    if (persistence.failReads) {
+      throw new Error('storage unavailable');
+    }
     const raw = deviceStorage.get(key);
     return raw === undefined ? null : JSON.parse(raw);
   },
   setPreference: async (key: string, value: unknown) => {
-    if (persistence.failWrites) throw new Error('storage write unavailable');
+    if (persistence.failWrites) {
+      throw new Error('storage write unavailable');
+    }
     deviceStorage.set(key, JSON.stringify(value));
   },
 }));

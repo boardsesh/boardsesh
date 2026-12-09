@@ -9,8 +9,12 @@ const ARCHIVE_DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', mont
  * Null rather than a placeholder: every caller has a sentence without the date.
  */
 export function formatSprayArchiveDate(archivedAt: string | null | undefined, locale: string): string | null {
-  if (!archivedAt) return null;
+  if (!archivedAt) {
+    return null;
+  }
   const date = new Date(archivedAt);
-  if (Number.isNaN(date.getTime())) return null;
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
   return getCachedDateTimeFormat(locale, ARCHIVE_DATE_OPTIONS).format(date);
 }

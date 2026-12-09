@@ -232,13 +232,17 @@ vi.mock('../WallWindowClock', async () => {
   // The 10 s step's own snapshot, as the real hook's: it changes only on a step.
   const readStepped = () => {
     const seconds = windowClock.secondsLeft;
-    if (seconds === null) return null;
+    if (seconds === null) {
+      return null;
+    }
     return seconds < 10 ? 0 : Math.floor(seconds / 10) * 10;
   };
   return {
     useWindowSecondsLeft: (step: 1 | 10) => {
       const seconds = useSyncExternalStore(subscribe, step === 1 ? read : readStepped);
-      if (seconds === null) return null;
+      if (seconds === null) {
+        return null;
+      }
       return { secondsLeft: seconds, totalMs: 45_000 };
     },
     WallWindowDigits: ({ color }: { color: string }) =>
@@ -255,7 +259,9 @@ vi.mock('../WallWindowClock', async () => {
 /** The window's clock moves on: every view that reads it hears it. */
 function tickWindow(secondsLeft: number) {
   windowClock.secondsLeft = secondsLeft;
-  for (const listener of windowClock.listeners) listener();
+  for (const listener of windowClock.listeners) {
+    listener();
+  }
 }
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
 // The cross-fade after a switch runs on its own (wall-switch-fade test); here
@@ -1095,7 +1101,9 @@ describe('WallControlButton', () => {
         expect(startDrive).not.toHaveBeenCalled();
         expect(swipeCtrl.options.at(-1)?.onSwipe?.()).toBe('started');
         expect(startDrive).toHaveBeenCalledOnce();
-        if (phase === 'drag') expect(view.queryByText('playView.wallControl.releaseToDrive')).not.toBeNull();
+        if (phase === 'drag') {
+          expect(view.queryByText('playView.wallControl.releaseToDrive')).not.toBeNull();
+        }
       },
     );
 
@@ -1196,7 +1204,9 @@ describe('WallControlButton: Put on board’s timed drive', () => {
     windowClock.secondsLeft = 39;
     const view = renderButton(windowModel(), { onSwipe: () => 'started' });
     const before = pressableCtrl.renders;
-    for (let seconds = 38; seconds >= 30; seconds -= 1) act(() => tickWindow(seconds));
+    for (let seconds = 38; seconds >= 30; seconds -= 1) {
+      act(() => tickWindow(seconds));
+    }
     expect(pressableCtrl.renders).toBe(before);
     act(() => tickWindow(29));
     expect(pressableCtrl.renders).toBe(before + 1);

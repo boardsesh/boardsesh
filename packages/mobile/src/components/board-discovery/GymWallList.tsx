@@ -94,7 +94,9 @@ type GymWallListProps = {
 };
 
 function lookupErrorReason(error: unknown, offline: boolean): 'offline' | 'rate_limited' | 'exception' {
-  if (offline) return 'offline';
+  if (offline) {
+    return 'offline';
+  }
   return isGraphqlRateLimitedError(error) ? 'rate_limited' : 'exception';
 }
 
@@ -146,7 +148,9 @@ export function GymWallList({ gymUuid, initialBoardType, returnTo, source, entry
 
   // The gym's walls of the other types, under "Other boards here".
   const otherBoards = useMemo(() => {
-    if (!gymBoards || boardType === null) return [];
+    if (!gymBoards || boardType === null) {
+      return [];
+    }
     const listed = new Set(candidates.map((candidate) => candidate.board.uuid));
     return gymBoards.filter(
       (board) => board.boardType !== boardType && isPickableBoardType(board.boardType) && !listed.has(board.uuid),
@@ -163,9 +167,13 @@ export function GymWallList({ gymUuid, initialBoardType, returnTo, source, entry
   }, []);
   const shownKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (boardType === null || (walls !== 'listed' && walls !== 'empty' && walls !== 'failed')) return;
+    if (boardType === null || (walls !== 'listed' && walls !== 'empty' && walls !== 'failed')) {
+      return;
+    }
     const shownKey = `${boardType}:${walls === 'failed' ? 'failed' : 'ok'}`;
-    if (shownKeyRef.current === shownKey) return;
+    if (shownKeyRef.current === shownKey) {
+      return;
+    }
     shownKeyRef.current = shownKey;
     const counts = countWallCandidates(candidates);
     track(SHARED_EVENTS.BoardWallCandidatesShown, {
@@ -227,7 +235,9 @@ export function GymWallList({ gymUuid, initialBoardType, returnTo, source, entry
     for (const candidate of candidates) {
       byKey.set(candidate.board.uuid, { board: candidate.board, match: wallCandidateMatch(candidate) });
     }
-    for (const board of otherBoards) byKey.set(board.uuid, { board, match: 'other_type' });
+    for (const board of otherBoards) {
+      byKey.set(board.uuid, { board, match: 'other_type' });
+    }
     return byKey;
   }, [candidates, otherBoards]);
 
@@ -238,7 +248,9 @@ export function GymWallList({ gymUuid, initialBoardType, returnTo, source, entry
   const onUseWall = useCallback(
     (item: DiscoveryBoardItem, position: number) => {
       const row = rowLookup.get(item.key);
-      if (!row || takingRef.current) return;
+      if (!row || takingRef.current) {
+        return;
+      }
       // Following a wall needs an account, like adding one.
       if (!isAuthenticated) {
         // In place of the picker, never a card on top of it (open-sign-in.ts).
@@ -317,7 +329,9 @@ export function GymWallList({ gymUuid, initialBoardType, returnTo, source, entry
   );
   const retry = useCallback(() => {
     void candidatesQuery.refetch();
-    if (gymQuery.isError) void gymQuery.refetch();
+    if (gymQuery.isError) {
+      void gymQuery.refetch();
+    }
   }, [candidatesQuery, gymQuery]);
 
   const shelfTitle = useCallback(
@@ -588,7 +602,9 @@ function NotListedRow({
 }) {
   const { t } = useTranslation('boards');
   // The empty state already carries "Set up the first one".
-  if (state === 'hidden' || state === 'direct' || (state === 'report' && !canReport)) return null;
+  if (state === 'hidden' || state === 'direct' || (state === 'report' && !canReport)) {
+    return null;
+  }
   const title =
     state === 'sign_in'
       ? t('mobile.findWall.signInToAdd')

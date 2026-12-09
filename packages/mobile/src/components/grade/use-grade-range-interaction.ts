@@ -29,17 +29,23 @@ export function useGradeRangeInteraction<Stop extends GradeStop>({
   const reportedBoundRef = useRef<GradeBound | null>(null);
   const seenBoundRef = useRef(bound);
   useEffect(() => {
-    if (isSameGradeBound(seenBoundRef.current, bound)) return;
+    if (isSameGradeBound(seenBoundRef.current, bound)) {
+      return;
+    }
     seenBoundRef.current = bound;
     const reported = reportedBoundRef.current;
     reportedBoundRef.current = null;
-    if (!reported || !isSameGradeBound(reported, bound)) lastSinglePickAtRef.current = undefined;
+    if (!reported || !isSameGradeBound(reported, bound)) {
+      lastSinglePickAtRef.current = undefined;
+    }
   }, [bound]);
   // Report a change the climber made. A hold on a stop that already ends the
   // range changes nothing, so it reports nothing.
   const commit = useCallback(
     (next: GradeBound, change: RangeRailChange) => {
-      if (isSameGradeBound(next, bound)) return;
+      if (isSameGradeBound(next, bound)) {
+        return;
+      }
       reportedBoundRef.current = next;
       onChange(next, change);
     },

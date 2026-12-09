@@ -89,14 +89,20 @@ export function sheetKeyboardInset({
   // iPad fraction detents use the floating form's maximum, while the fixed
   // column estimate uses the window. Keep its footer reachable at rest too.
   const resting = { keyboardOverlap: isPad ? hostOverflow : 0, bottomInset: windowInsetBottom };
-  if (!keyboard || keyboard.height <= 0) return resting;
+  if (!keyboard || keyboard.height <= 0) {
+    return resting;
+  }
   if (platform === 'android') {
     return { keyboardOverlap: keyboard.height + windowInsetBottom, bottomInset: 0 };
   }
-  if (platform !== 'ios') return resting;
+  if (platform !== 'ios') {
+    return resting;
+  }
   // Undocked / split / floating: narrower than the window. 1pt of slack for
   // rounding between the two reports.
-  if (keyboard.width + 1 < windowWidth) return resting;
+  if (keyboard.width + 1 < windowWidth) {
+    return resting;
+  }
   return hostOverflow > 0 ? { keyboardOverlap: hostOverflow, bottomInset: 0 } : resting;
 }
 
@@ -108,10 +114,14 @@ type KeyboardReading = { shown: boolean; frame: SheetKeyboardFrame | null };
 const KEYBOARD_DOWN: KeyboardReading = { shown: false, frame: null };
 
 function readKeyboard(end: KeyboardMetrics | undefined, windowHeight: number): KeyboardReading {
-  if (!end || end.height <= 0) return KEYBOARD_DOWN;
+  if (!end || end.height <= 0) {
+    return KEYBOARD_DOWN;
+  }
   if (Platform.OS === 'ios') {
     // iOS reports a hide as a frame moved below the window.
-    if (end.screenY >= windowHeight) return KEYBOARD_DOWN;
+    if (end.screenY >= windowHeight) {
+      return KEYBOARD_DOWN;
+    }
     // With Settings › Accessibility › Motion › Prefer Cross-Fade Transitions on,
     // iOS reports `screenY` 0, which would read as a keyboard covering the
     // whole window and pad the column by its full height. RN's
@@ -120,7 +130,9 @@ function readKeyboard(end: KeyboardMetrics | undefined, windowHeight: number): K
     // docked keyboard never starts at the top of the window, so no real frame
     // is lost. The keyboard IS up, though: it still counts as a show, so the
     // sheets rise to their keyboard detent.
-    if (end.screenY <= 0) return { shown: true, frame: null };
+    if (end.screenY <= 0) {
+      return { shown: true, frame: null };
+    }
   }
   return { shown: true, frame: { screenY: end.screenY, height: end.height, width: end.width } };
 }
@@ -161,15 +173,21 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
 
   // iOS only: Android keeps its formula, which needs no position.
   const measureColumn = useCallback(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios') {
+      return;
+    }
     columnRef.current?.measureInWindow((_x, y, _width, height) => {
-      if (Number.isFinite(y) && height > 0) setColumnBottomInHost(y + height);
+      if (Number.isFinite(y) && height > 0) {
+        setColumnBottomInHost(y + height);
+      }
     });
   }, []);
 
   const onHostLayout = useCallback((event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
-    if (Number.isFinite(height) && height > 0) setHostHeight(height);
+    if (Number.isFinite(height) && height > 0) {
+      setHostHeight(height);
+    }
   }, []);
 
   // A detent change (the keyboard raise included) animates the sheet AFTER the
@@ -178,8 +196,12 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
   const keyboardUpRef = useRef(false);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const measureAfterDetentChange = useCallback(() => {
-    if (!keyboardUpRef.current) return;
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    if (!keyboardUpRef.current) {
+      return;
+    }
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+    }
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null;
       measureColumn();
@@ -187,7 +209,9 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
   }, [measureColumn]);
   useEffect(
     () => () => {
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+      }
     },
     [],
   );
@@ -218,7 +242,9 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
       }
       setKeyboard(next.frame);
       measureColumn();
-      if (next.shown && !shown) onKeyboardShowRef.current?.();
+      if (next.shown && !shown) {
+        onKeyboardShowRef.current?.();
+      }
       shown = next.shown;
       keyboardUpRef.current = next.shown;
     };
@@ -245,7 +271,9 @@ export function useSheetKeyboardInset({ enabled, onKeyboardShow }: SheetKeyboard
             Keyboard.addListener('keyboardDidHide', (event) => apply(event, true, false)),
           ];
     return () => {
-      for (const subscription of subscriptions) subscription.remove();
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
     };
   }, [enabled, measureColumn]);
 

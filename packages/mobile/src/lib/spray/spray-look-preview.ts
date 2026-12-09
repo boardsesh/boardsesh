@@ -42,13 +42,23 @@ export function lookPreviewSourceFromRenderData(
     | undefined,
   identity: { layoutId: number; versionId: number | string | null | undefined },
 ): SprayLookPreviewSource | null {
-  if (!renderData) return null;
+  if (!renderData) {
+    return null;
+  }
   const versionId = Number(identity.versionId);
-  if (!Number.isSafeInteger(versionId) || versionId <= 0 || !Number.isSafeInteger(identity.layoutId)) return null;
+  if (!Number.isSafeInteger(versionId) || versionId <= 0 || !Number.isSafeInteger(identity.layoutId)) {
+    return null;
+  }
   const { boardWidth, boardHeight, homography, photo, holds } = renderData;
-  if (!positive(boardWidth) || !positive(boardHeight)) return null;
-  if (!photo?.url || !positive(photo.width) || !positive(photo.height)) return null;
-  if (!Array.isArray(homography) || homography.length !== 9 || !homography.every(Number.isFinite)) return null;
+  if (!positive(boardWidth) || !positive(boardHeight)) {
+    return null;
+  }
+  if (!photo?.url || !positive(photo.width) || !positive(photo.height)) {
+    return null;
+  }
+  if (!Array.isArray(homography) || homography.length !== 9 || !homography.every(Number.isFinite)) {
+    return null;
+  }
   return {
     layoutId: identity.layoutId,
     versionId,
@@ -67,7 +77,9 @@ export function lookPreviewSourceFromRenderData(
  * points, so the transform and the mask land on the same pixels.
  */
 export function lookPreviewTileSize(frame: ReferenceSize, slotWidth: number, maxHeight: number): ReferenceSize | null {
-  if (!positive(frame.width) || !positive(frame.height) || !positive(slotWidth) || !positive(maxHeight)) return null;
+  if (!positive(frame.width) || !positive(frame.height) || !positive(slotWidth) || !positive(maxHeight)) {
+    return null;
+  }
   const aspect = frame.width / frame.height;
   let width = slotWidth;
   let height = width / aspect;
@@ -89,19 +101,27 @@ export function lookPreviewTileSize(frame: ReferenceSize, slotWidth: number, max
 export type LookPreviewMask = { path: string; grow: number; feather: number };
 
 export function lookPreviewMask(holds: readonly SprayLookPreviewHold[], scale: number): LookPreviewMask | null {
-  if (!positive(scale)) return null;
+  if (!positive(scale)) {
+    return null;
+  }
   const rings = holdMaskRings(holds, scale);
-  if (rings.length === 0) return null;
+  if (rings.length === 0) {
+    return null;
+  }
   let path = '';
   for (const { points } of rings) {
-    if (points.length < 6) continue;
+    if (points.length < 6) {
+      continue;
+    }
     path += `M${points[0].toFixed(1)} ${points[1].toFixed(1)}`;
     for (let index = 2; index + 1 < points.length; index += 2) {
       path += `L${points[index].toFixed(1)} ${points[index + 1].toFixed(1)}`;
     }
     path += 'Z';
   }
-  if (!path) return null;
+  if (!path) {
+    return null;
+  }
   const grows = rings.map((ring) => ring.grow).sort((left, right) => left - right);
   const grow = grows[Math.floor(grows.length / 2)];
   return {
@@ -130,7 +150,9 @@ export function isLocalFileUri(uri: string | null | undefined): uri is string {
  * `file://` back; anything else (the browser's presigned URL) is kept.
  */
 export function cachedPhotoUri(pathOrUrl: string | null | undefined): string | null {
-  if (!pathOrUrl) return null;
+  if (!pathOrUrl) {
+    return null;
+  }
   return pathOrUrl.startsWith('/') ? `file://${pathOrUrl}` : pathOrUrl;
 }
 

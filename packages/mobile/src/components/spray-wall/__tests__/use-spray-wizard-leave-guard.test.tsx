@@ -34,8 +34,11 @@ const restoreNativeConfig = await vi.hoisted(async () => {
   nativeConfig.exports = { expoConfig: { extra: { router: { adaptiveColors: false } } } };
   require.cache[configPath] = nativeConfig;
   return () => {
-    if (previous) require.cache[configPath] = previous;
-    else delete require.cache[configPath];
+    if (previous) {
+      require.cache[configPath] = previous;
+    } else {
+      delete require.cache[configPath];
+    }
   };
 });
 afterAll(restoreNativeConfig);
@@ -169,7 +172,9 @@ function QueuedNavigation({ children, blockParent }: { children: ReactNode; bloc
       parent: forRoute('boards'),
       child: forRoute('wizard'),
       emit: (routeKey: string, type: string, action: NavigationAction) => {
-        for (const listener of listeners.get(`${routeKey}:${type}`) ?? []) listener({ data: { action } });
+        for (const listener of listeners.get(`${routeKey}:${type}`) ?? []) {
+          listener({ data: { action } });
+        }
       },
     };
   }, [queue]);

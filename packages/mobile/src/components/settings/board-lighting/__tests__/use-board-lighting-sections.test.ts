@@ -41,7 +41,9 @@ function rowsOf(): MoreRow[] {
 
 function selectRow(rows: MoreRow[], key: string) {
   const row = rows.find((candidate) => candidate.key === key);
-  if (row?.kind !== 'select') throw new Error(`no select row ${key}`);
+  if (row?.kind !== 'select') {
+    throw new Error(`no select row ${key}`);
+  }
   return row;
 }
 
@@ -78,7 +80,9 @@ describe('useBoardLightingSections: Stop driving after', () => {
 describe('useBoardLightingSections: the driving help row', () => {
   it('opens the www help on driving the wall', () => {
     const row = rowsOf().find((candidate) => candidate.key === 'drivingHelp');
-    if (row?.kind !== 'nav') throw new Error('no help row');
+    if (row?.kind !== 'nav') {
+      throw new Error('no help row');
+    }
     row.onPress();
     expect(openExternalUrl).toHaveBeenCalledOnce();
     expect(openExternalUrl.mock.calls[0][0]).toMatch(/\/help\/board-and-bluetooth#driving$/);
@@ -97,7 +101,9 @@ describe('useBoardLightingSections: upper LEDs', () => {
     inView.connectedBoardName = 'spray';
     inView.spraywallAdjacentLightingEligible = true;
     const row = rowsOf().find((candidate) => candidate.key === 'spraywallLightAdjacentHolds');
-    if (row?.kind !== 'toggle') throw new Error('no Spraywall upper lighting row');
+    if (row?.kind !== 'toggle') {
+      throw new Error('no Spraywall upper lighting row');
+    }
     expect(row.value).toBe(false);
     expect(row.subtitle).toBe('lightControl.spraywallLightAdjacentHoldsHelp');
     act(() => row.onValueChange(true));
@@ -110,7 +116,9 @@ describe('useBoardLightingSections: upper LEDs', () => {
   it('keeps the existing MoonBoard setting and relight handler', () => {
     inView.connectedBoardName = 'moonboard';
     const row = rowsOf().find((candidate) => candidate.key === 'moonboardLightAdjacentHolds');
-    if (row?.kind !== 'toggle') throw new Error('no MoonBoard upper lighting row');
+    if (row?.kind !== 'toggle') {
+      throw new Error('no MoonBoard upper lighting row');
+    }
     act(() => row.onValueChange(false));
     expect(inView.setMoonboardLightAdjacentHolds).toHaveBeenCalledExactlyOnceWith(false);
     expect(inView.reassertWall).toHaveBeenCalledOnce();

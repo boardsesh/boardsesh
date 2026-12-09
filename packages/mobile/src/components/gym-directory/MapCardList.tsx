@@ -118,8 +118,12 @@ export function rowScrollTarget({
   const visibleTop = Math.max(scrollOffset, headerHeight) + stickyHeight;
   const visibleBottom = scrollOffset + windowHeight - footerHeight;
   const rowBottom = rowTop + rowHeight;
-  if (rowTop < visibleTop) return Math.max(0, rowTop - stickyHeight);
-  if (rowBottom > visibleBottom) return rowBottom - (windowHeight - footerHeight);
+  if (rowTop < visibleTop) {
+    return Math.max(0, rowTop - stickyHeight);
+  }
+  if (rowBottom > visibleBottom) {
+    return rowBottom - (windowHeight - footerHeight);
+  }
   return null;
 }
 
@@ -234,7 +238,9 @@ export function MapCardList<Item>({
       scrollToItemKey: (key: string) => {
         const list = listRef.current;
         const itemIndex = dataRef.current.findIndex((item) => keyExtractorRef.current(item) === key);
-        if (!list || itemIndex < 0) return;
+        if (!list || itemIndex < 0) {
+          return;
+        }
         const index = itemIndex + (hasStickyRef.current ? 1 : 0);
         const layout = list.getLayout(index);
         if (!layout) {
@@ -251,7 +257,9 @@ export function MapCardList<Item>({
           stickyHeight: hasStickyRef.current ? (list.getLayout(0)?.height ?? 0) : 0,
           footerHeight: coveredBottomRef.current,
         });
-        if (target !== null) list.scrollToOffset({ offset: target, animated: true });
+        if (target !== null) {
+          list.scrollToOffset({ offset: target, animated: true });
+        }
       },
       scrollToTop: () => {
         listRef.current?.scrollToOffset({ offset: 0, animated: true });

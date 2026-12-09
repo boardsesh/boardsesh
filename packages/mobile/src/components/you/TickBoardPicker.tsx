@@ -85,7 +85,11 @@ export function TickBoardPicker({
   });
   const choices = useMemo<Choice[]>(() => {
     const boards = new Map<string, TickBoardOption>();
-    for (const page of query.data?.pages ?? []) for (const board of page.boards) boards.set(board.uuid, board);
+    for (const page of query.data?.pages ?? []) {
+      for (const board of page.boards) {
+        boards.set(board.uuid, board);
+      }
+    }
     return [null, ...boards.values()];
   }, [query.data]);
   const selectedUuid =
@@ -95,11 +99,16 @@ export function TickBoardPicker({
         : undefined
       : (selection?.uuid ?? 'none');
   const loadMore = useCallback(() => {
-    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) void query.fetchNextPage();
+    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) {
+      void query.fetchNextPage();
+    }
   }, [query.hasNextPage, query.isFetching, query.isFetchNextPageError, query.fetchNextPage]);
   const retry = useCallback(() => {
-    if (query.isFetchNextPageError) void query.fetchNextPage();
-    else void query.refetch();
+    if (query.isFetchNextPageError) {
+      void query.fetchNextPage();
+    } else {
+      void query.refetch();
+    }
   }, [query.isFetchNextPageError, query.fetchNextPage, query.refetch]);
   return (
     <TickBoardPickerView

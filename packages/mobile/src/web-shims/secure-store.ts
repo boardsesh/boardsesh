@@ -41,7 +41,9 @@ function isDev(): boolean {
 
 function guardNonSecretKey(key: string): void {
   const normalizedKey = key.toLowerCase();
-  if (!SECRET_KEY_MARKERS.some((marker) => normalizedKey.includes(marker))) return;
+  if (!SECRET_KEY_MARKERS.some((marker) => normalizedKey.includes(marker))) {
+    return;
+  }
   const message =
     `SecureStore web shim received a key that looks like secret material ("${key}"). ` +
     'The browser shim persists plaintext to IndexedDB — route secrets through a memory-only ' +
@@ -51,7 +53,9 @@ function guardNonSecretKey(key: string): void {
   // brick the app. Kept dependency-free (no Sentry import) so the web bundle
   // and this shim's tests stay lightweight.
   console.error(message);
-  if (isDev()) throw new Error(message);
+  if (isDev()) {
+    throw new Error(message);
+  }
 }
 
 function storageKey(key: string): string {

@@ -42,13 +42,21 @@ function holdWeights(state: WallSwapState, reduceMotion: boolean): Map<number, n
   const leaving = CLIMBS.get(state.from) ?? new Set<number>();
   const shown = new Map<number, number>();
   if (state.dir === 0) {
-    for (const hold of leaving) shown.set(hold, 1);
+    for (const hold of leaving) {
+      shown.set(hold, 1);
+    }
     return shown;
   }
   const arriving = CLIMBS.get(state.from + state.dir) ?? new Set<number>();
   const shared = wallSwapSharedWeight(state, reduceMotion, WALL_SWAP);
-  for (const hold of leaving) shown.set(hold, arriving.has(hold) ? shared : state.outgoing);
-  for (const hold of arriving) if (!leaving.has(hold)) shown.set(hold, state.incoming);
+  for (const hold of leaving) {
+    shown.set(hold, arriving.has(hold) ? shared : state.outgoing);
+  }
+  for (const hold of arriving) {
+    if (!leaving.has(hold)) {
+      shown.set(hold, state.incoming);
+    }
+  }
   return shown;
 }
 
@@ -77,8 +85,12 @@ function harness(reduceMotion = false) {
     input = { ...input, ...changes };
     const step = stepWallSwap(state, input, WALL_SWAP);
     state = step.state;
-    if (step.startSwap) input = { ...input, swapMs: 0 };
-    if (step.startSettleMs !== null) input = { ...input, settleMs: 0 };
+    if (step.startSwap) {
+      input = { ...input, swapMs: 0 };
+    }
+    if (step.startSettleMs !== null) {
+      input = { ...input, settleMs: 0 };
+    }
     frames.push({
       outgoing: state.outgoing,
       incoming: state.incoming,
@@ -145,7 +157,9 @@ describe('wall swap drag', () => {
     expect(swap.state()).toMatchObject({ from: 0, dir: 1, incoming: 0 });
     expect(swap.state().outgoing).toBeCloseTo(0.7, 10);
     expect(wallSwapPagePosition(swap.state(), WALL_SWAP)).toBe(WALL_SWAP.pairLean);
-    for (const offset of [-20, -4, 0, 10, 30, 60, SWIPE_THRESHOLD]) swap.drag(offset);
+    for (const offset of [-20, -4, 0, 10, 30, 60, SWIPE_THRESHOLD]) {
+      swap.drag(offset);
+    }
     expect(swap.state()).toMatchObject({ dir: -1, incoming: 0 });
     expect(swap.state().outgoing).toBeCloseTo(0.4, 10);
     expect(wallSwapPagePosition(swap.state(), WALL_SWAP)).toBe(-WALL_SWAP.pairLean);
@@ -157,13 +171,17 @@ describe('wall swap drag', () => {
     swap.drag(SWIPE_THRESHOLD);
     expect(swap.state()).toMatchObject({ dir: -1, settling: true, incoming: 0 });
     expect(swap.state().outgoing).toBeCloseTo(0.7, 10);
-    for (let frame = 0; frame < 8; frame++) swap.tick();
+    for (let frame = 0; frame < 8; frame++) {
+      swap.tick();
+    }
     expect(swap.state().outgoing).toBeCloseTo(0.4, 10);
   });
 
   it('cancelled, it follows the pager back to whole and stops naming a pair', () => {
     const swap = harness();
-    for (const offset of [-30, -60, -90, -60, -20, -4, 0]) swap.drag(offset);
+    for (const offset of [-30, -60, -90, -60, -20, -4, 0]) {
+      swap.drag(offset);
+    }
     expect(swap.frames.map((frame) => frame.outgoing)).toEqual(
       [-30, -60, -90, -60, -20, -4, 0].map((offset) => dragOutgoingWeight(offset, SWIPE_THRESHOLD, false, WALL_SWAP)),
     );
@@ -190,9 +208,13 @@ describe('wall swap commit', () => {
     swap.commit(1);
     expect(swap.state()).toMatchObject({ swapping: true, from: 0, dir: 1, incoming: 0 });
     expect(swap.state().outgoing).toBeCloseTo(0.4, 10);
-    for (let frame = 0; frame < 6; frame++) swap.tick();
+    for (let frame = 0; frame < 6; frame++) {
+      swap.tick();
+    }
     swap.land();
-    for (let frame = 0; frame < 7; frame++) swap.tick();
+    for (let frame = 0; frame < 7; frame++) {
+      swap.tick();
+    }
     expect(swap.state()).toMatchObject({ from: 1, dir: 0, outgoing: 1, incoming: 0, swapping: false });
     // The pair never changed until the arriving climb stood alone.
     expect(new Set(swap.frames.slice(1, -1).map((frame) => frame.position))).toEqual(new Set([WALL_SWAP.pairLean]));
@@ -205,7 +227,9 @@ describe('wall swap commit', () => {
       expect(timing.durationMs).toBe(200);
       for (let elapsed = 0; elapsed <= 200; elapsed += 0.5) {
         const { outgoing, incoming } = swapWeightsAt(elapsed, startOutgoing, 0, timing, WALL_SWAP);
-        if (incoming > 0) expect(outgoing).toBeLessThanOrEqual(WALL_SWAP.dimFloor);
+        if (incoming > 0) {
+          expect(outgoing).toBeLessThanOrEqual(WALL_SWAP.dimFloor);
+        }
         // The board is never empty of outgoing and incoming holds at once.
         expect(Math.max(outgoing, incoming)).toBeGreaterThan(0);
       }
@@ -226,7 +250,9 @@ describe('wall swap interruptions', () => {
     const swap = harness();
     swap.drag(-90);
     swap.commit(1);
-    for (let elapsed = 0; elapsed < ms; elapsed += 8) swap.tick(8);
+    for (let elapsed = 0; elapsed < ms; elapsed += 8) {
+      swap.tick(8);
+    }
     swap.land(carry);
     return swap;
   }
@@ -265,7 +291,9 @@ describe('wall swap interruptions', () => {
     swap.commit(1);
     expect(swap.state()).toMatchObject({ from: 1, dir: 1, swapping: true, leadMs: 0, incoming: 0 });
     expect(swap.state().outgoing).toBe(WALL_SWAP.dimFloor);
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1, incoming: 0 });
@@ -275,7 +303,9 @@ describe('wall swap interruptions', () => {
     const swap = harness();
     swap.drag(-90);
     swap.commit(1);
-    for (let frame = 0; frame < 3; frame++) swap.tick();
+    for (let frame = 0; frame < 3; frame++) {
+      swap.tick();
+    }
     swap.land(0);
     swap.commit(1);
     expect(swap.state()).toMatchObject({ from: 1, dir: 1, swapping: true, outgoing: WALL_SWAP.dimFloor, incoming: 0 });
@@ -283,9 +313,13 @@ describe('wall swap interruptions', () => {
 
   it('a caught board held still lets the swap finish, then eases the arrived climb into its dim', () => {
     const swap = caughtSwap(40, 140);
-    for (let frame = 0; frame < 20; frame++) swap.tick(8);
+    for (let frame = 0; frame < 20; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 1, dir: -1, swapping: false, settling: true, outgoing: 1 });
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().outgoing).toBeCloseTo(dragOutgoingWeight(140, SWIPE_THRESHOLD, false, WALL_SWAP), 10);
     expect(largestStep(swap.frames)).toBeLessThan(JUMP);
   });
@@ -295,11 +329,15 @@ describe('wall swap interruptions', () => {
     swap.drag(-90);
     swap.commit(1);
     // The swap's 200 ms run out while the board is still landing.
-    for (let frame = 0; frame < 27; frame++) swap.tick(8);
+    for (let frame = 0; frame < 27; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ swapping: false, from: 1, dir: 0, outgoing: 1 });
     swap.land(120);
     expect(swap.state()).toMatchObject({ from: 1, dir: -1, settling: true, outgoing: 1, incoming: 0 });
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().outgoing).toBeCloseTo(dragOutgoingWeight(120, SWIPE_THRESHOLD, false, WALL_SWAP), 10);
     expect(largestStep(swap.frames)).toBeLessThan(JUMP);
   });
@@ -324,10 +362,14 @@ describe('wall swap interruptions', () => {
     // Flicked toward page 2 while page 0 is still lit and page 1 dimmed.
     swap.commit(1);
     expect(swap.state()).toMatchObject({ swapping: true, swapFrom: 1, swapDir: 1, leadMs: 120, from: 1, dir: -1 });
-    for (let frame = 0; frame < 15; frame++) swap.tick(8);
+    for (let frame = 0; frame < 15; frame++) {
+      swap.tick(8);
+    }
     // The old pair reached its leaving climb, whole, before the pair changed.
     expect(swap.state()).toMatchObject({ from: 1, dir: 1, incoming: 0 });
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1, incoming: 0 });
@@ -338,9 +380,13 @@ describe('wall swap interruptions', () => {
     const swap = caughtSwap(8, 0);
     swap.drag(-30);
     expect(swap.state().swapping).toBe(true);
-    for (let frame = 0; frame < 24; frame++) swap.tick(8);
+    for (let frame = 0; frame < 24; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 1, dir: 1, swapping: false, settling: true, outgoing: 1 });
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().outgoing).toBeCloseTo(dragOutgoingWeight(-30, SWIPE_THRESHOLD, false, WALL_SWAP), 10);
     expect(largestStep(swap.frames.slice(-20))).toBeLessThan(JUMP);
   });
@@ -352,10 +398,14 @@ describe('wall swap interruptions', () => {
     swap.drag(-40);
     // The old climb is still lit, so the pair stays and the leaving side heads for whole.
     expect(swap.state().dir).toBe(-1);
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     swap.drag(-41);
     expect(swap.state().dir).toBe(1);
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().outgoing).toBeCloseTo(dragOutgoingWeight(-41, SWIPE_THRESHOLD, false, WALL_SWAP), 10);
     expect(largestStep(swap.frames.slice(1))).toBeLessThan(JUMP);
   });
@@ -377,9 +427,13 @@ describe('wall swap interruptions', () => {
       swap.tick();
       swap.land(direction * 30);
       swap.drag(0);
-      for (let frame = 0; frame < 14; frame++) swap.tick();
+      for (let frame = 0; frame < 14; frame++) {
+        swap.tick();
+      }
       const { from } = swap.state();
-      for (const frame of swap.frames) expect(Math.abs(frame.position - Math.round(frame.position))).toBeLessThan(0.5);
+      for (const frame of swap.frames) {
+        expect(Math.abs(frame.position - Math.round(frame.position))).toBeLessThan(0.5);
+      }
       expect(Math.abs(wallSwapPagePosition(swap.state(), WALL_SWAP) - from)).toBeLessThanOrEqual(WALL_SWAP.pairLean);
     }
   });
@@ -398,7 +452,9 @@ describe('wall swap reversed by a commit mid-swap', () => {
    */
   function expectNoEarlyBrightening(frames: Frame[], fromIndex: number) {
     for (let index = fromIndex + 1; index < frames.length; index++) {
-      if (frames[index].position !== frames[index - 1].position) continue;
+      if (frames[index].position !== frames[index - 1].position) {
+        continue;
+      }
       if (frames[index].outgoing > WALL_SWAP.dimFloor) {
         expect(frames[index].incoming).toBeLessThanOrEqual(frames[index - 1].incoming);
       }
@@ -420,9 +476,13 @@ describe('wall swap reversed by a commit mid-swap', () => {
     expect(after.holds).toEqual(before.holds);
     expect(after.shared).toBe(before.shared);
     expect(swap.state()).toMatchObject({ swapping: true, swapFrom: 1, swapDir: -1, leadMs: 0 });
-    for (let frame = 0; frame < 10; frame++) swap.tick(8);
+    for (let frame = 0; frame < 10; frame++) {
+      swap.tick(8);
+    }
     swap.land();
-    for (let frame = 0; frame < 20; frame++) swap.tick(8);
+    for (let frame = 0; frame < 20; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 0, dir: 0, outgoing: 1, incoming: 0, swapping: false });
     expect(largestStep(swap.frames)).toBeLessThan(JUMP);
   });
@@ -435,7 +495,9 @@ describe('wall swap reversed by a commit mid-swap', () => {
     const swap = harness();
     swap.drag(-SWIPE_THRESHOLD - 10);
     swap.commit(1);
-    for (let elapsed = 0; elapsed < ms; elapsed += 8) swap.tick(8);
+    for (let elapsed = 0; elapsed < ms; elapsed += 8) {
+      swap.tick(8);
+    }
     swap.land(CAUGHT_CARRY);
     const shown = swap.state();
     if (ms === 96) {
@@ -453,12 +515,18 @@ describe('wall swap reversed by a commit mid-swap', () => {
     expect([after.outgoing, after.incoming]).toEqual([shown.incoming, shown.outgoing]);
     expect(after.holds).toEqual(before.holds);
     expect(after.shared).toBe(before.shared);
-    for (let frame = 0; frame < 10; frame++) swap.tick(8);
+    for (let frame = 0; frame < 10; frame++) {
+      swap.tick(8);
+    }
     swap.land();
-    for (let frame = 0; frame < 20; frame++) swap.tick(8);
+    for (let frame = 0; frame < 20; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 0, dir: 0, outgoing: 1, incoming: 0, swapping: false });
     expectNoEarlyBrightening(swap.frames, commitIndex);
-    for (const frame of swap.frames) expect(frame.shared).toBeGreaterThanOrEqual(WALL_SWAP.dimFloor);
+    for (const frame of swap.frames) {
+      expect(frame.shared).toBeGreaterThanOrEqual(WALL_SWAP.dimFloor);
+    }
     expect(largestStep(swap.frames)).toBeLessThan(JUMP);
   });
 
@@ -476,9 +544,13 @@ describe('wall swap reversed by a commit mid-swap', () => {
     expect(after.holds).toEqual(before.holds);
     expect(after.shared).toBe(before.shared);
     expect(swap.state()).toMatchObject({ swapping: true, swapFrom: 2, swapDir: -1, from: 1, dir: -1 });
-    for (let frame = 0; frame < 8; frame++) swap.tick(8);
+    for (let frame = 0; frame < 8; frame++) {
+      swap.tick(8);
+    }
     swap.land();
-    for (let frame = 0; frame < 10; frame++) swap.tick(8);
+    for (let frame = 0; frame < 10; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 1, dir: 0, outgoing: 1, incoming: 0, swapping: false });
     // Holds 7 and 8 are page 2's own: page 2 was never on screen.
     for (const frame of swap.frames) {
@@ -500,9 +572,13 @@ describe('wall swap reversed by a commit mid-swap', () => {
     const { before, after } = lastTwo(swap.frames);
     expect(after.holds).toEqual(before.holds);
     expect(swap.state()).toMatchObject({ swapping: true, swapFrom: 1, swapDir: 1, from: 1, dir: -1 });
-    for (let frame = 0; frame < 15; frame++) swap.tick(8);
+    for (let frame = 0; frame < 15; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 1, dir: 1, incoming: 0 });
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1, incoming: 0 });
@@ -523,7 +599,9 @@ describe('wall swap reversed by a commit mid-swap', () => {
     expect(after.holds).toEqual(before.holds);
     expect(swap.state()).toMatchObject({ swapping: true, from: 1, dir: -1, durationMs: 240 });
     swap.land();
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 0, dir: 0, outgoing: 1, incoming: 0, swapping: false });
     expect(swap.frames.every((frame) => frame.shared === 1)).toBe(true);
   });
@@ -541,7 +619,9 @@ describe('wall swap reversed by a commit mid-swap', () => {
     expect(swap.state()).toMatchObject({ swapping: true, swapFrom: 1, swapDir: -1, from: 1, dir: -1 });
     expect([after.outgoing, after.incoming]).toEqual([shown.incoming, shown.outgoing]);
     expect(after.holds).toEqual(before.holds);
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 0, dir: 0, outgoing: 1, incoming: 0, swapping: false });
   });
 
@@ -550,7 +630,9 @@ describe('wall swap reversed by a commit mid-swap', () => {
     const swap = harness();
     swap.drag(-90);
     swap.commit(1);
-    for (let elapsed = 0; elapsed < 40; elapsed += 8) swap.tick(8);
+    for (let elapsed = 0; elapsed < 40; elapsed += 8) {
+      swap.tick(8);
+    }
     swap.land(140);
     swap.drag(150);
     swap.tick(8);
@@ -565,7 +647,9 @@ describe('wall swap onward commit mid-swap', () => {
     const swap = harness(reduceMotion);
     swap.drag(-SWIPE_THRESHOLD - 10);
     swap.commit(1);
-    for (let elapsed = 0; elapsed < ms; elapsed += frameMs) swap.tick(frameMs);
+    for (let elapsed = 0; elapsed < ms; elapsed += frameMs) {
+      swap.tick(frameMs);
+    }
     swap.land(CAUGHT_CARRY);
     const before = swap.frames.at(-1)!;
     swap.commit(1);
@@ -577,7 +661,9 @@ describe('wall swap onward commit mid-swap', () => {
     const steps: Record<number, number> = {};
     for (const hold of new Set([...before.holds.keys(), ...after.holds.keys()])) {
       const step = (after.holds.get(hold) ?? 0) - (before.holds.get(hold) ?? 0);
-      if (Math.abs(step) > 1e-12) steps[hold] = step;
+      if (Math.abs(step) > 1e-12) {
+        steps[hold] = step;
+      }
     }
     return steps;
   }
@@ -585,7 +671,9 @@ describe('wall swap onward commit mid-swap', () => {
   /** The native view draws a pair only within one page of its centre; the centre can be either. */
   function expectDrawableAround(frames: Frame[], centres: number[]) {
     for (const frame of frames) {
-      for (const centre of centres) expect(Math.abs(frame.position - centre)).toBeLessThanOrEqual(1);
+      for (const centre of centres) {
+        expect(Math.abs(frame.position - centre)).toBeLessThanOrEqual(1);
+      }
     }
   }
 
@@ -616,7 +704,9 @@ describe('wall swap onward commit mid-swap', () => {
       6: WALL_SWAP.dimFloor,
     });
     expect(after.shared).toBe(before.shared);
-    for (let frame = 0; frame < 24; frame++) swap.tick(8);
+    for (let frame = 0; frame < 24; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().swapping).toBe(true);
     // The second fling reaches the next climb at rest 200 ms after it commits.
     swap.tick(8);
@@ -625,7 +715,9 @@ describe('wall swap onward commit mid-swap', () => {
     swap.tick(8);
     const afterCommit = swap.frames.slice(commitIndex);
     expect(largestStep(afterCommit)).toBeLessThan(JUMP);
-    for (const frame of afterCommit) expect(skippedHold(frame)).toBeLessThanOrEqual(WALL_SWAP.dimFloor);
+    for (const frame of afterCommit) {
+      expect(skippedHold(frame)).toBeLessThanOrEqual(WALL_SWAP.dimFloor);
+    }
     expectDrawableAround(swap.frames.slice(0, commitIndex), [0, 1]);
     expectDrawableAround(afterCommit, [1, 2]);
   });
@@ -637,7 +729,9 @@ describe('wall swap onward commit mid-swap', () => {
     expect(before.incoming).toBeLessThan(WALL_SWAP.dimFloor);
     expect(swap.state().outgoing).toBe(WALL_SWAP.dimFloor);
     expect(skippedHold(after) - skippedHold(before)).toBeCloseTo(WALL_SWAP.dimFloor - before.incoming, 10);
-    for (let frame = 0; frame < 26; frame++) swap.tick(8);
+    for (let frame = 0; frame < 26; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1 });
@@ -652,7 +746,9 @@ describe('wall swap onward commit mid-swap', () => {
     expect(swap.state().outgoing).toBe(before.incoming);
     // Same pixels: the pair changes, and nothing on the wall does.
     expect(holdSteps(before, after)).toEqual({});
-    for (let frame = 0; frame < 26; frame++) swap.tick(8);
+    for (let frame = 0; frame < 26; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1 });
@@ -661,7 +757,9 @@ describe('wall swap onward commit mid-swap', () => {
     for (let index = 1; index < swapFrames.length; index++) {
       // Never brightened, and nothing arrives until it is down to 40%.
       expect(swapFrames[index].outgoing).toBeLessThanOrEqual(swapFrames[index - 1].outgoing);
-      if (swapFrames[index].outgoing > WALL_SWAP.dimFloor) expect(swapFrames[index].incoming).toBe(0);
+      if (swapFrames[index].outgoing > WALL_SWAP.dimFloor) {
+        expect(swapFrames[index].incoming).toBe(0);
+      }
     }
     expect(largestStep(swap.frames)).toBeLessThan(JUMP);
     expectDrawableAround(swap.frames.slice(commitIndex), [1, 2]);
@@ -673,13 +771,17 @@ describe('wall swap onward commit mid-swap', () => {
     swap.commit(1);
     const commits = [0];
     for (let fling = 0; fling < 2; fling++) {
-      for (let frame = 0; frame < 3; frame++) swap.tick(16);
+      for (let frame = 0; frame < 3; frame++) {
+        swap.tick(16);
+      }
       swap.land(CAUGHT_CARRY);
       swap.commit(1);
       commits.push(swap.frames.length - 1);
       expect(swap.state()).toMatchObject({ from: fling + 1, dir: 1, incoming: 0, outgoing: WALL_SWAP.dimFloor });
     }
-    for (let frame = 0; frame < 26; frame++) swap.tick(8);
+    for (let frame = 0; frame < 26; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 3, dir: 0, outgoing: 1, incoming: 0 });
@@ -705,7 +807,9 @@ describe('wall swap onward commit mid-swap', () => {
     expect(swap.state()).toMatchObject({ from: 2, dir: -1, swapping: true, swapFrom: 2, swapDir: -1, leadMs: 0 });
     expect([after.outgoing, after.incoming]).toEqual([shown.incoming, shown.outgoing]);
     expect(after.holds).toEqual(before.holds);
-    for (let frame = 0; frame < 26; frame++) swap.tick(8);
+    for (let frame = 0; frame < 26; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     expect(swap.state()).toMatchObject({ from: 1, dir: 0, outgoing: 1, incoming: 0 });
@@ -715,7 +819,9 @@ describe('wall swap onward commit mid-swap', () => {
 
   it('a board caught after an onward fling and pulled back fades from the screen, with no jump', () => {
     const { swap, commitIndex } = onward(30, 10);
-    for (let frame = 0; frame < 4; frame++) swap.tick(8);
+    for (let frame = 0; frame < 4; frame++) {
+      swap.tick(8);
+    }
     swap.land(140);
     for (const offset of [140, 142, 120, 100, 103]) {
       swap.drag(offset);
@@ -757,7 +863,9 @@ describe('wall swap onward commit mid-swap', () => {
       5: WALL_SWAP.dimFloor - before.incoming,
       6: 1 - before.incoming,
     });
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 2, dir: 0, outgoing: 1, swapping: false });
     expect(swap.frames.every((frame) => frame.shared === 1)).toBe(true);
   });
@@ -838,7 +946,9 @@ describe('wall swap shared holds', () => {
       1,
     );
     const swap = harness();
-    for (const offset of [-8, -20, -40, -60, -SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 2, -40, 0]) swap.drag(offset);
+    for (const offset of [-8, -20, -40, -60, -SWIPE_THRESHOLD, -SWIPE_THRESHOLD * 2, -40, 0]) {
+      swap.drag(offset);
+    }
     expect(swap.frames.map((frame) => frame.shared)).toEqual(swap.frames.map((frame) => frame.outgoing));
     expect(swap.frames[5].shared).toBeCloseTo(WALL_SWAP.dimFloor, 10);
     expect(swap.frames.map(holdThree)).toEqual(swap.frames.map((frame) => frame.shared));
@@ -850,7 +960,9 @@ describe('wall swap shared holds', () => {
     const swap = harness();
     swap.drag(-SWIPE_THRESHOLD - 10);
     swap.commit(1);
-    for (let frame = 0; frame < 30; frame++) swap.tick(8);
+    for (let frame = 0; frame < 30; frame++) {
+      swap.tick(8);
+    }
     swap.land();
     swap.tick(8);
     let reachedFloor = false;
@@ -858,12 +970,16 @@ describe('wall swap shared holds', () => {
     for (const frame of swap.frames.slice(1)) {
       expect(frame.shared).toBeGreaterThanOrEqual(WALL_SWAP.dimFloor);
       // Once at the floor, only up: never a second dip.
-      if (reachedFloor) expect(frame.shared).toBeGreaterThanOrEqual(previous);
+      if (reachedFloor) {
+        expect(frame.shared).toBeGreaterThanOrEqual(previous);
+      }
       if (frame.incoming <= WALL_SWAP.dimFloor && frame.outgoing <= WALL_SWAP.dimFloor) {
         expect(frame.shared).toBe(WALL_SWAP.dimFloor);
         reachedFloor = true;
       }
-      if (frame.incoming > WALL_SWAP.dimFloor) expect(frame.shared).toBe(frame.incoming);
+      if (frame.incoming > WALL_SWAP.dimFloor) {
+        expect(frame.shared).toBe(frame.incoming);
+      }
       previous = frame.shared;
     }
     expect(reachedFloor).toBe(true);
@@ -876,7 +992,9 @@ describe('wall swap shared holds', () => {
     const swap = harness();
     swap.drag(-90);
     swap.commit(1);
-    for (let elapsed = 0; elapsed < 96; elapsed += 8) swap.tick(8);
+    for (let elapsed = 0; elapsed < 96; elapsed += 8) {
+      swap.tick(8);
+    }
     swap.land(140);
     for (const offset of [120, 100]) {
       swap.drag(offset);
@@ -903,7 +1021,9 @@ describe('wall swap shared holds', () => {
     // Toward page -1 hold 3 is outgoing-only; toward page 1 it is shared.
     swap.drag(40);
     swap.drag(-40);
-    for (let frame = 0; frame < 16; frame++) swap.tick(8);
+    for (let frame = 0; frame < 16; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state()).toMatchObject({ from: 0, dir: 1, settling: false });
     expect(swap.frames.map(holdThree)).toEqual(
       swap.frames.map(() => dragOutgoingWeight(-40, SWIPE_THRESHOLD, false, WALL_SWAP)),
@@ -915,10 +1035,14 @@ describe('wall swap shared holds', () => {
     const swap = harness(true);
     swap.drag(-SWIPE_THRESHOLD * 2);
     swap.commit(1);
-    for (let frame = 0; frame < 8; frame++) swap.tick(8);
+    for (let frame = 0; frame < 8; frame++) {
+      swap.tick(8);
+    }
     expect(swap.state().outgoing).toBeLessThan(1);
     expect(swap.state().incoming).toBeGreaterThan(0);
-    for (let frame = 0; frame < 8; frame++) swap.tick(8);
+    for (let frame = 0; frame < 8; frame++) {
+      swap.tick(8);
+    }
     expect(swap.frames.every((frame) => frame.shared === 1 && holdThree(frame) === 1)).toBe(true);
     expect(wallSwapSharedWeight({ outgoing: 0.1, incoming: 0.2 }, true, WALL_SWAP)).toBe(1);
   });

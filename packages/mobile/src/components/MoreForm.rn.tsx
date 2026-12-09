@@ -89,9 +89,13 @@ function SelectRow({ row }: { row: MoreSelectRow }) {
           actions={row.options.map((option) => ({ label: option.label, selected: option.key === row.selectedKey }))}
           onSelectIndex={(index) => {
             const currentRow = currentRowRef.current;
-            if (!mountedRef.current || currentRow.disabled || currentOptionsKeyRef.current !== optionsKey) return;
+            if (!mountedRef.current || currentRow.disabled || currentOptionsKeyRef.current !== optionsKey) {
+              return;
+            }
             const option = currentRow.options[index];
-            if (option) currentRow.onSelect(option.key);
+            if (option) {
+              currentRow.onSelect(option.key);
+            }
           }}
         />
       )}

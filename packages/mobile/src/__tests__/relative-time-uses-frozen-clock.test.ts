@@ -44,7 +44,9 @@ function collectSourceFiles(directory: string): string[] {
 function importsFormatTickRelativeTimeDirectly(source: string): boolean {
   for (const match of source.matchAll(DIRECT_IMPORT_PATTERN)) {
     const importedNames = match[1];
-    if (new RegExp(`\\bformatTickRelativeTime\\b`).test(importedNames)) return true;
+    if (new RegExp(`\\bformatTickRelativeTime\\b`).test(importedNames)) {
+      return true;
+    }
   }
   return false;
 }

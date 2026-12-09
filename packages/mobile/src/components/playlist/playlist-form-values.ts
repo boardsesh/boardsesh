@@ -36,11 +36,17 @@ export type PlaylistFormResult = { ok: true; values: PlaylistFormValues } | { ok
  */
 export function buildPlaylistFormValues(mode: 'create' | 'edit', fields: PlaylistFormFields): PlaylistFormResult {
   const trimmedName = fields.name.trim();
-  if (!trimmedName) return { ok: false, error: 'name-required' };
-  if (trimmedName.length > NAME_MAX) return { ok: false, error: 'name-too-long' };
+  if (!trimmedName) {
+    return { ok: false, error: 'name-required' };
+  }
+  if (trimmedName.length > NAME_MAX) {
+    return { ok: false, error: 'name-too-long' };
+  }
 
   const trimmedDescription = fields.description.trim();
-  if (trimmedDescription.length > DESCRIPTION_MAX) return { ok: false, error: 'description-too-long' };
+  if (trimmedDescription.length > DESCRIPTION_MAX) {
+    return { ok: false, error: 'description-too-long' };
+  }
   const normalizedColor = normalizePlaylistColor(fields.color);
 
   const values: PlaylistFormValues =

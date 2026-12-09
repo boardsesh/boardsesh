@@ -91,10 +91,14 @@ const SWAP_LOOK_PROBE_RESULTS: readonly ClimbOverlaySwapLookProbeResult[] = [
 
 /** The historical constant's value, or null for binaries without a startup probe. */
 export function parseSwapLookProbe(value: unknown): ClimbOverlaySwapLookProbe | null {
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
   const { result, ms, failure } = value as { result?: unknown; ms?: unknown; failure?: unknown };
   const knownResult = SWAP_LOOK_PROBE_RESULTS.find((candidate) => candidate === result);
-  if (knownResult === undefined || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return null;
+  if (knownResult === undefined || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
+    return null;
+  }
   return typeof failure === 'string' && failure.length > 0
     ? { result: knownResult, ms, failure }
     : { result: knownResult, ms };

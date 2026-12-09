@@ -7,19 +7,27 @@ export function IntegrationNavigationObserver() {
   const segments = useSegments();
   const path = normalizeScreenPath(segments);
   useEffect(() => {
-    if (path !== '/home') return;
+    if (path !== '/home') {
+      return;
+    }
     console.log('$screen /home');
     const readyUrl = process.env.EXPO_PUBLIC_SCREENSHOT_READY_URL;
-    if (!readyUrl) return;
+    if (!readyUrl) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
         try {
-          if ((await fetch(readyUrl)).ok) return;
+          if ((await fetch(readyUrl)).ok) {
+            return;
+          }
         } catch {
           /* A bounded retry handles a transient local connection failure. */
         }
-        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 2000));
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
       }
     })();
     return () => {

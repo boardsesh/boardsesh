@@ -238,7 +238,9 @@ describe('useShareClimb', () => {
         await result.current();
       });
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       return firstCall[0];
     }
 
@@ -290,9 +292,13 @@ describe('useShareClimb', () => {
       });
       expect(shareMock).toHaveBeenCalledTimes(1);
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       const payload = firstCall[0];
-      if (!('url' in payload)) throw new Error('Expected iOS payload shape { message, url }');
+      if (!('url' in payload)) {
+        throw new Error('Expected iOS payload shape { message, url }');
+      }
       expect(payload.url).toBe(expectedReadableShareUrl);
       expect(payload.url).not.toContain('/1/7/1,20/');
       expect(payload.message).toBe('Test Climb');
@@ -313,9 +319,13 @@ describe('useShareClimb', () => {
       });
       expect(shareMock).toHaveBeenCalledTimes(1);
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       const payload = firstCall[0];
-      if (!('message' in payload)) throw new Error('Expected Android payload shape { message }');
+      if (!('message' in payload)) {
+        throw new Error('Expected Android payload shape { message }');
+      }
       expect(payload.message).toContain('Test Climb');
       expect(payload.message).toContain(expectedReadableShareUrl);
       expect(payload.message).not.toContain('/1/7/1,20/');

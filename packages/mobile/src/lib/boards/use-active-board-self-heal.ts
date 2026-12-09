@@ -138,14 +138,19 @@ export function useActiveBoardSelfHeal(): void {
         } catch {
           // Offline/auth races are transient. Leave the uuid unvalidated so a
           // later mount, selection effect, or foreground transition retries.
-          if (__DEV__) console.warn('[ActiveBoardSelfHeal] validation failed; will retry');
+          if (__DEV__) {
+            console.warn('[ActiveBoardSelfHeal] validation failed; will retry');
+          }
         } finally {
-          if (definitive && requestCredentialGeneration === getCredentialGeneration())
+          if (definitive && requestCredentialGeneration === getCredentialGeneration()) {
             markInitiallyValidatedActiveBoardUuid(storedUuid, hookValidationCacheEpoch);
+          }
           validationInFlightRef.current = false;
           const pendingReason = pendingReasonRef.current;
           pendingReasonRef.current = null;
-          if (mountedRef.current && pendingReason) validateRef.current(pendingReason);
+          if (mountedRef.current && pendingReason) {
+            validateRef.current(pendingReason);
+          }
         }
       })();
     },
@@ -160,7 +165,9 @@ export function useActiveBoardSelfHeal(): void {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') validate('foreground');
+      if (nextState === 'active') {
+        validate('foreground');
+      }
     });
     return () => subscription.remove();
   }, [validate]);

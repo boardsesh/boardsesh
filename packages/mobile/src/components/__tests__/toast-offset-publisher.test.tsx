@@ -158,7 +158,9 @@ describe('ToastOffsetPublisher', () => {
       bottom: 34 + 8,
     },
   ])('$name', ({ segments, chrome, bottom }) => {
-    if (segments) ctrl.segments = segments;
+    if (segments) {
+      ctrl.segments = segments;
+    }
     ctrl.chrome = chrome;
     expect(publishedOffset()).toBe(bottom);
   });

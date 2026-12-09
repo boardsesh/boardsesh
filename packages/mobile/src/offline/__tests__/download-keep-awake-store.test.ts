@@ -73,13 +73,17 @@ const IDLE_FRAME: SyncProgress = { phase: 'idle', currentTable: null, documentsP
 
 function setAppState(state: string): void {
   appState.currentState = state;
-  for (const listener of appState.listeners) listener(state);
+  for (const listener of appState.listeners) {
+    listener(state);
+  }
 }
 
 /** Enable the boards and mark them the way a tap does. */
 function startDownloads(...scopeKeys: string[]): void {
   setSetting('syncEnabledBoards', [...getSetting('syncEnabledBoards'), ...scopeKeys]);
-  for (const scopeKey of scopeKeys) markUserStartedDownload(scopeKey);
+  for (const scopeKey of scopeKeys) {
+    markUserStartedDownload(scopeKey);
+  }
 }
 
 /** Mount a consumer the way the root component does, counting how often it is told to re-read. */

@@ -83,11 +83,13 @@ function device(controllerId = capabilities.controllerId, partialResponse = fals
         const fragment = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
         writes.push(fragment);
         const request = assembler.push(fragment) as { id: string; op: string } | null;
-        if (request)
+        if (request) {
           for (const response of [
             encodeFrame({ id: request.id, result: { name: 'Gym', ver: '16.0.1', leds: { count: 1000 } } }),
-          ])
+          ]) {
             indicate?.(null, { value: b64(partialResponse ? response.slice(0, 2) : response) });
+          }
+        }
       },
     ),
   };
@@ -114,7 +116,9 @@ beforeEach(() => {
 afterEach(() => {
   mocks.erased?.();
   const owner = currentBleScanOwner();
-  if (owner) releaseBleScan(owner);
+  if (owner) {
+    releaseBleScan(owner);
+  }
   vi.useRealTimers();
 });
 describe('native WLED BLE ownership', () => {

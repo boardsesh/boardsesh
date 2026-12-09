@@ -48,14 +48,18 @@ export function SessionTitleSheet({ visible, sessionId, currentName, onClose }: 
 
   const handleChange = useCallback(
     (text: string) => {
-      if (updateSession.isError) updateSession.reset();
+      if (updateSession.isError) {
+        updateSession.reset();
+      }
       setName(text);
     },
     [updateSession],
   );
 
   const handleSave = useCallback(() => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      return;
+    }
     const trimmed = name.trim();
     updateSession.mutate(
       { input: { sessionId, name: trimmed.length > 0 ? trimmed : null } },

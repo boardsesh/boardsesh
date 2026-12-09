@@ -25,5 +25,7 @@ export function subscribeSuperPropertiesCleared(listener: SuperPropertiesCleared
 }
 
 export function notifySuperPropertiesCleared(client: PostHog): void {
-  for (const listener of listeners) listener(client);
+  for (const listener of listeners) {
+    listener(client);
+  }
 }

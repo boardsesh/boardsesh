@@ -119,7 +119,9 @@ export function useQueueDrag({
   const commit = useCallback(
     (uuid: string, oldQueueIndex: number, toRowIndex: number) => {
       const move = resolveReorderCommit(uuid, oldQueueIndex, toRowIndex, windowRef.current);
-      if (move) reorderQueueRef.current(move.uuid, move.oldIndex, move.newIndex);
+      if (move) {
+        reorderQueueRef.current(move.uuid, move.oldIndex, move.newIndex);
+      }
     },
     [], // reads refs at call time — stable regardless of reorderQueue identity
   );

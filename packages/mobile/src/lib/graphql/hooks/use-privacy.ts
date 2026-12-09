@@ -45,7 +45,9 @@ export function usePrivacySettings() {
 }
 
 function requireConnected(): void {
-  if (getConnectivitySnapshot().effectiveOffline) throw new Error('Privacy changes require a connection.');
+  if (getConnectivitySnapshot().effectiveOffline) {
+    throw new Error('Privacy changes require a connection.');
+  }
 }
 
 /**
@@ -88,8 +90,9 @@ function usePrivacySettingsWrite<Input>(write: (input: Input) => Promise<Privacy
       // older than the save), keep this save's acknowledged settings on screen.
       const settingsKey = ['privacySettings', request.scope.viewerId];
       const settingsState = queryClient.getQueryState(settingsKey);
-      if (!settingsState || settingsState.status === 'error' || settingsState.dataUpdatedAt < savedAt)
+      if (!settingsState || settingsState.status === 'error' || settingsState.dataUpdatedAt < savedAt) {
         queryClient.setQueryData(settingsKey, settings);
+      }
     },
   });
   const callbacksFor = (

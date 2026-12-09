@@ -74,7 +74,9 @@ function requestedFlags() {
     const { input } = variables as { input: ClimbSearchInput };
     const flags: Record<string, true> = {};
     for (const flag of ['hideAttempted', 'hideCompleted', 'showOnlyAttempted', 'onlyBenchmarks'] as const) {
-      if (input[flag]) flags[flag] = true;
+      if (input[flag]) {
+        flags[flag] = true;
+      }
     }
     return flags;
   });

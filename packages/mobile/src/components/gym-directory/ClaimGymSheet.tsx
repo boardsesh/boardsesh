@@ -102,9 +102,14 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
     checkBoardsAfterDismiss.current = false;
     resetState();
     onClosed?.();
-    if (!checkBoards) return;
-    if (onCheckBoards) onCheckBoards();
-    else if (!onThisGymsPage) router.push(gymPageHref(gym.uuid, stack));
+    if (!checkBoards) {
+      return;
+    }
+    if (onCheckBoards) {
+      onCheckBoards();
+    } else if (!onThisGymsPage) {
+      router.push(gymPageHref(gym.uuid, stack));
+    }
   }, [resetState, onClosed, onCheckBoards, onThisGymsPage, router, gym.uuid, stack]);
 
   const dismiss = useCallback(() => sheetRef.current?.dismiss(), [sheetRef]);
@@ -239,7 +244,9 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
             value={claimEmail}
             onChangeText={(value) => {
               setClaimEmail(value);
-              if (errorMessage) setErrorMessage(null);
+              if (errorMessage) {
+                setErrorMessage(null);
+              }
             }}
             keyboardType="email-address"
             autoCapitalize="none"
@@ -274,7 +281,9 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
             value={message}
             onChangeText={(value) => {
               setMessage(value);
-              if (errorMessage) setErrorMessage(null);
+              if (errorMessage) {
+                setErrorMessage(null);
+              }
             }}
             multiline
             maxLength={GYM_CLAIM_MESSAGE_MAX_LENGTH}

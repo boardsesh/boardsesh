@@ -34,8 +34,12 @@ const Thumbnail = memo(function Thumbnail({
   const renderStyle = useStoryBoardRenderStyle();
   const report = useCallback(
     (state: 'loading' | 'ready' | 'failed') => {
-      if (state === 'ready') onReady(climb.uuid);
-      if (state === 'failed') onError(new Error('Wall history art failed'));
+      if (state === 'ready') {
+        onReady(climb.uuid);
+      }
+      if (state === 'failed') {
+        onError(new Error('Wall history art failed'));
+      }
     },
     [climb.uuid, onReady, onError],
   );
@@ -79,7 +83,9 @@ export function WallStatusScene({ onReady, onError }: StoryRenderControls) {
   const { onDisplayed, onViewableItemsChanged } = useVisibleArtReadiness(keyExtractor, reportRowsReady);
   const reportHero = useCallback(() => setHeroReady(true), []);
   useEffect(() => {
-    if (presented && heroReady && rowsReady) onReady();
+    if (presented && heroReady && rowsReady) {
+      onReady();
+    }
   }, [presented, heroReady, rowsReady, onReady]);
   const renderRow = useCallback(
     ({ item }: { item: BoardPresenceClimb }) => (

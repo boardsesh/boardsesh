@@ -2,7 +2,9 @@
 const owners = new Map<string, Promise<void>>();
 
 export async function acquireSprayHoldEditorLease(key: string, signal: AbortSignal): Promise<() => void> {
-  if (signal.aborted) throw new Error('Hold editor lease aborted');
+  if (signal.aborted) {
+    throw new Error('Hold editor lease aborted');
+  }
   const previous = owners.get(key) ?? Promise.resolve();
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -12,7 +14,9 @@ export async function acquireSprayHoldEditorLease(key: string, signal: AbortSign
   owners.set(key, queued);
   const cleanUp = () => {
     release();
-    if (owners.get(key) === queued) owners.delete(key);
+    if (owners.get(key) === queued) {
+      owners.delete(key);
+    }
   };
   try {
     await new Promise<void>((resolve, reject) => {
@@ -20,8 +24,11 @@ export async function acquireSprayHoldEditorLease(key: string, signal: AbortSign
       signal.addEventListener('abort', aborted, { once: true });
       void previous.then(() => {
         signal.removeEventListener('abort', aborted);
-        if (signal.aborted) aborted();
-        else resolve();
+        if (signal.aborted) {
+          aborted();
+        } else {
+          resolve();
+        }
       });
     });
     return cleanUp;

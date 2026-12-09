@@ -52,7 +52,9 @@ export const CommunitySection = memo(function CommunitySection({
   const hasAscensionists = liveStats.ascensionistCount > 0;
 
   const starIcons = useMemo(() => {
-    if (!hasQuality) return null;
+    if (!hasQuality) {
+      return null;
+    }
     const fullStars = Math.floor(qualityNum);
     return Array.from({ length: 5 }, (_, starIndex) => (
       <Icon

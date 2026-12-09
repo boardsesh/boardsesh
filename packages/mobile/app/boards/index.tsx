@@ -293,7 +293,9 @@ export default function BoardSelection() {
     setDetailRelistGym(null);
   }, []);
   useEffect(() => {
-    if (!isAuthenticated) closeBoardDetails();
+    if (!isAuthenticated) {
+      closeBoardDetails();
+    }
   }, [isAuthenticated, closeBoardDetails]);
 
   // Report a problem (docs/product/directory-reports.md): the report sheet and
@@ -324,8 +326,12 @@ export default function BoardSelection() {
   // Open the linked board's sheet once.
   const linkedBoardOpened = useRef<string | null>(null);
   useEffect(() => {
-    if (!linkedBoard || linkedBoardFetching || !flagsResolved) return;
-    if (linkedBoardOpened.current === linkedBoard.uuid) return;
+    if (!linkedBoard || linkedBoardFetching || !flagsResolved) {
+      return;
+    }
+    if (linkedBoardOpened.current === linkedBoard.uuid) {
+      return;
+    }
     const wantsReview = linkedReviewParam === '1';
     if (wantsReview && directoryReportsEnabled) {
       linkedBoardOpened.current = linkedBoard.uuid;
@@ -416,7 +422,9 @@ export default function BoardSelection() {
   // Prompts that would stack on a first board pick (the MoonBoard import
   // invite) stand down for the rest of this launch.
   useEffect(() => {
-    if (showFirstBoardChoice) noteFirstBoardPickerShown();
+    if (showFirstBoardChoice) {
+      noteFirstBoardPickerShown();
+    }
   }, [showFirstBoardChoice]);
 
   // Keep the offline snapshots in step with the live list: renames, a backfill for
@@ -496,7 +504,9 @@ export default function BoardSelection() {
   // its box with it.
   const wasFocused = useRef(isFocused);
   useEffect(() => {
-    if (isFocused && !wasFocused.current) dropHeldBox();
+    if (isFocused && !wasFocused.current) {
+      dropHeldBox();
+    }
     wasFocused.current = isFocused;
   }, [isFocused, dropHeldBox]);
 
@@ -553,7 +563,9 @@ export default function BoardSelection() {
   // See the boards index error path: a hard 401 clears tokens but doesn't flip
   // isAuthenticated, so re-validate on error to escape a stuck retry loop.
   useEffect(() => {
-    if (isError) void refreshAuthState();
+    if (isError) {
+      void refreshAuthState();
+    }
   }, [isError, refreshAuthState]);
 
   // Only the user's OWN boards carry a download state.
@@ -673,7 +685,9 @@ export default function BoardSelection() {
   // every candidate stays in it.
   const leavesOutBoardsShownAbove = !showFirstBoardChoice && nearbyBoardType === null;
   const nearbyItems = useMemo(() => {
-    if (!leavesOutBoardsShownAbove) return nearbyResultItems;
+    if (!leavesOutBoardsShownAbove) {
+      return nearbyResultItems;
+    }
     const myBoardUuids = new Set(myBoards.map((board) => board.uuid));
     return nearbyResultItems.filter((item) => !topBoardUuids.has(item.key) && !myBoardUuids.has(item.key));
   }, [leavesOutBoardsShownAbove, nearbyResultItems, myBoards, topBoardUuids]);
@@ -755,13 +769,17 @@ export default function BoardSelection() {
   // (`nearbyPickNamesHeldBox`).
   const pickBoard = useCallback(
     (board: UserBoard, pick: PickerPick) => {
-      if (boardActionsInFlight.current.has(board.uuid)) return;
+      if (boardActionsInFlight.current.has(board.uuid)) {
+        return;
+      }
       const namesHeldBox =
         pick.pickSource === 'nearby' &&
         nearbyBoardType !== null &&
         nearbyPickNamesHeldBox.current === nearbyBoardType &&
         toBoardName(board.boardType) === nearbyBoardType;
-      if (!namesHeldBox) dropHeldBox();
+      if (!namesHeldBox) {
+        dropHeldBox();
+      }
       stopScan();
       const importRoute = unfinishedSprayWallRoute(board, unfinishedWallUuids);
       if (importRoute) {
@@ -780,7 +798,9 @@ export default function BoardSelection() {
   const activateItem = useCallback(
     (item: DiscoveryBoardItem, pick: PickerPick) => {
       // A no-op, not a toast: the card's own tap haptic has already answered.
-      if (boardActionsInFlight.current.has(item.key)) return;
+      if (boardActionsInFlight.current.has(item.key)) {
+        return;
+      }
       const board =
         myBoards.find((b) => b.uuid === item.key) ??
         (nearby?.boards ?? []).find((b) => b.uuid === item.key) ??
@@ -835,15 +855,23 @@ export default function BoardSelection() {
   );
   const detailBoardsByUuid = useMemo(() => {
     const boards = new Map<string, UserBoard>();
-    for (const board of myBoards) boards.set(board.uuid, board);
-    for (const board of nearby?.boards ?? []) boards.set(board.uuid, board);
-    if (activeBoard) boards.set(activeBoard.uuid, activeBoard);
+    for (const board of myBoards) {
+      boards.set(board.uuid, board);
+    }
+    for (const board of nearby?.boards ?? []) {
+      boards.set(board.uuid, board);
+    }
+    if (activeBoard) {
+      boards.set(activeBoard.uuid, activeBoard);
+    }
     return boards;
   }, [myBoards, nearby?.boards, activeBoard]);
   const openBoardDetails = useCallback(
     (item: DiscoveryBoardItem, pick: PickerPick) => {
       const board = detailBoardsByUuid.get(item.key);
-      if (!board) return;
+      if (!board) {
+        return;
+      }
       detailPick.current = pick;
       setDetailBoard(board);
     },
@@ -871,32 +899,50 @@ export default function BoardSelection() {
   const runReportAction = useCallback(
     (item: DiscoveryBoardItem, action: 'report' | 'review_reports') => {
       const board = detailBoardsByUuid.get(item.key) ?? (linkedBoard?.uuid === item.key ? linkedBoard : undefined);
-      if (!board) return;
-      if (action === 'report') openReportForBoard({ kind: 'board', board });
-      else setReviewBoard(board);
+      if (!board) {
+        return;
+      }
+      if (action === 'report') {
+        openReportForBoard({ kind: 'board', board });
+      } else {
+        setReviewBoard(board);
+      }
     },
     [detailBoardsByUuid, linkedBoard, openReportForBoard],
   );
   // Near you's card menu: the rows NEARBY_MENU_CAPABILITIES offers.
   const onNearbyMenuAction = useCallback(
     (item: DiscoveryBoardItem, action: BoardCardMenuAction, via: BoardCardMenuVia) => {
-      if (!showCardMenus) return;
+      if (!showCardMenus) {
+        return;
+      }
       if (action === 'report' || action === 'review_reports') {
-        if (!canReportBoards) return;
+        if (!canReportBoards) {
+          return;
+        }
         trackBoardCardAction({ action, via, section: 'nearby' });
         runReportAction(item, action);
         return;
       }
-      if (action !== 'climb_here' && action !== 'details') return;
-      if (action === 'climb_here' && boardActionsInFlight.current.has(item.key)) return;
+      if (action !== 'climb_here' && action !== 'details') {
+        return;
+      }
+      if (action === 'climb_here' && boardActionsInFlight.current.has(item.key)) {
+        return;
+      }
       trackBoardCardAction({ action, via, section: 'nearby' });
-      if (action === 'climb_here') onSelectNearbyBoard(item);
-      else onNearbyBoardDetails(item);
+      if (action === 'climb_here') {
+        onSelectNearbyBoard(item);
+      } else {
+        onNearbyBoardDetails(item);
+      }
     },
     [showCardMenus, canReportBoards, runReportAction, onSelectNearbyBoard, onNearbyBoardDetails],
   );
   const onActiveBoardDetails = useCallback(() => {
-    if (!activeBoard) return;
+    if (!activeBoard) {
+      return;
+    }
     // The active spray wall's details row sits in no section.
     detailPick.current = { pickSource: 'your_boards' };
     setDetailBoard(activeBoard);
@@ -958,9 +1004,13 @@ export default function BoardSelection() {
     (item: DiscoveryBoardItem) => {
       const board = myBoards.find((candidate) => candidate.uuid === item.key);
       // An unfinished wall has no catalogue to download.
-      if (!board || unfinishedSprayWallRoute(board, unfinishedWallUuids)) return;
+      if (!board || unfinishedSprayWallRoute(board, unfinishedWallUuids)) {
+        return;
+      }
       void confirmAndDownload(board).then((confirmed) => {
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         // This surface deliberately has no impression event — a card scrolling
         // past in a carousel is not a suggestion the way a prompt is — so the
         // accept is what joins the menu row to the download funnel. Without it
@@ -984,7 +1034,9 @@ export default function BoardSelection() {
   // One `find` per pick — the shape `onSelectMyBoard` already uses — never per row.
   const runMyBoardAction = useCallback(
     async (item: DiscoveryBoardItem, action: BoardCardManageAction, knownBoard?: UserBoard) => {
-      if (boardActionsInFlight.current.has(item.key)) return;
+      if (boardActionsInFlight.current.has(item.key)) {
+        return;
+      }
       boardActionsInFlight.current.add(item.key);
       try {
         // The board the caller already holds (the review sheet's); else Your
@@ -1003,7 +1055,9 @@ export default function BoardSelection() {
         // allows it — but bail explicitly rather than let a coercion collapse
         // "unknown" into "followed" and unfollow the user's own wall. A mismatch
         // is a stale row, so it runs nothing.
-        if (!itemAllows(item, action)) return;
+        if (!itemAllows(item, action)) {
+          return;
+        }
         if (action === 'edit') {
           router.push({ pathname: '/boards/edit', params: { boardUuid: board.uuid } });
           return;
@@ -1030,7 +1084,9 @@ export default function BoardSelection() {
             confirmLabel: t('gymBoards.removeConfirm'),
             cancelLabel: t('mobile.manage.cancel'),
           });
-          if (!confirmed) return;
+          if (!confirmed) {
+            return;
+          }
           try {
             // The creator unlinks their own board. Anyone else is staff, whose
             // removal also keeps the creator from linking it straight back.
@@ -1095,7 +1151,9 @@ export default function BoardSelection() {
             cancelLabel: t('mobile.manage.cancel'),
             destructive: true,
           });
-          if (!confirmed) return;
+          if (!confirmed) {
+            return;
+          }
           try {
             await deleteBoardAsync(board.uuid);
             // The offline picker's snapshot goes with it. The download itself stays
@@ -1122,7 +1180,9 @@ export default function BoardSelection() {
             confirmLabel: t('mobile.manage.unfollowConfirm'),
             cancelLabel: t('mobile.manage.cancel'),
           });
-          if (!confirmed) return;
+          if (!confirmed) {
+            return;
+          }
         }
         try {
           await unfollowBoardAsync(board.uuid);
@@ -1181,7 +1241,9 @@ export default function BoardSelection() {
         return;
       }
       const item = userBoardToItem(board, activeBoard?.uuid, undefined, currentUserId);
-      if (!item) return;
+      if (!item) {
+        return;
+      }
       void runMyBoardAction(item, action === 'remove' ? 'remove_from_gym' : 'delete', board);
     },
     [router, activeBoard?.uuid, currentUserId, runMyBoardAction],
@@ -1228,22 +1290,30 @@ export default function BoardSelection() {
       via: BoardCardMenuVia,
       { section, select, openDetails }: BoardMenuSection,
     ) => {
-      if (!showCardMenus) return;
+      if (!showCardMenus) {
+        return;
+      }
       switch (action) {
         case 'climb_here':
           // The board is being edited, unfollowed or deleted: see boardActionsInFlight.
-          if (boardActionsInFlight.current.has(item.key)) return;
+          if (boardActionsInFlight.current.has(item.key)) {
+            return;
+          }
           trackBoardCardAction({ action, via, section });
           select(item);
           return;
         case 'pin':
         case 'unpin':
-          if (!canPinBoards) return;
+          if (!canPinBoards) {
+            return;
+          }
           trackBoardCardAction({ action, via, section });
           setBoardPinned(item, action === 'pin');
           return;
         case 'download':
-          if (!offlineDownloadsEnabled) return;
+          if (!offlineDownloadsEnabled) {
+            return;
+          }
           trackBoardCardAction({ action, via, section });
           onDownloadMyBoard(item);
           return;
@@ -1253,7 +1323,9 @@ export default function BoardSelection() {
           return;
         case 'report':
         case 'review_reports':
-          if (!canReportBoards) return;
+          if (!canReportBoards) {
+            return;
+          }
           trackBoardCardAction({ action, via, section });
           runReportAction(item, action);
           return;
@@ -1264,7 +1336,9 @@ export default function BoardSelection() {
         case 'remove_from_gym':
         case 'unfollow':
         case 'delete':
-          if (!canEditBoards || !itemAllows(item, action) || boardActionsInFlight.current.has(item.key)) return;
+          if (!canEditBoards || !itemAllows(item, action) || boardActionsInFlight.current.has(item.key)) {
+            return;
+          }
           trackBoardCardAction({ action, via, section });
           void runMyBoardAction(item, action);
           return;
@@ -1374,7 +1448,9 @@ export default function BoardSelection() {
   const onSelectFriendBoard = useCallback(
     (item: DiscoveryBoardItem, position: number) => {
       const friendBoard = friendShelfByUuid.get(item.key);
-      if (friendBoard) onFriendBoardPress(friendBoard, position);
+      if (friendBoard) {
+        onFriendBoardPress(friendBoard, position);
+      }
     },
     [friendShelfByUuid, onFriendBoardPress],
   );
@@ -1407,7 +1483,9 @@ export default function BoardSelection() {
   // first-board mode: there the question comes with its reason, on the "At a
   // gym" tap, instead of as the first thing a newcomer sees.
   useEffect(() => {
-    if (!firstBoardMode) void requestLocationIfAllowed();
+    if (!firstBoardMode) {
+      void requestLocationIfAllowed();
+    }
   }, [firstBoardMode, requestLocationIfAllowed]);
   // Never a dead tap (#5654). With location allowed it takes a fresh fix: a
   // climber who has moved since "Nothing within 20 km" gets a search from where
@@ -1420,7 +1498,9 @@ export default function BoardSelection() {
       return;
     }
     void refreshLocation().then((moved) => {
-      if (!moved) void refetchNearby();
+      if (!moved) {
+        void refetchNearby();
+      }
     });
   }, [locationGranted, refetchNearby, refreshLocation, requestLocation]);
 
@@ -1516,7 +1596,9 @@ export default function BoardSelection() {
   const onPickTopBoard = useCallback(
     (item: DiscoveryBoardItem, drawnPosition?: number) => {
       const topPick = topPicks.get(item.key);
-      if (!topPick) return;
+      if (!topPick) {
+        return;
+      }
       // A friend's board the climber can't open: Ask to climb, not a pick.
       // The scan keeps going, and nothing is bound.
       const requestCard = requestCardOf(topPick.board);
@@ -1524,7 +1606,9 @@ export default function BoardSelection() {
         onFriendBoardPress(friendBoardFromRequestCard(requestCard), topPick.position);
         return;
       }
-      if (topPick.pickSource === 'bluetooth') chooseFirstBoardPath('scan');
+      if (topPick.pickSource === 'bluetooth') {
+        chooseFirstBoardPath('scan');
+      }
       const uuid = boardUuidOrNull(topPick.board.uuid);
       const board = (uuid ? myBoards.find((saved) => saved.uuid === uuid) : undefined) ?? topPick.board;
       const { pickSource, section, position } = topPick;
@@ -1537,7 +1621,9 @@ export default function BoardSelection() {
   const onAtGymDetails = useCallback(
     (item: DiscoveryBoardItem, drawnPosition?: number) => {
       const topPick = topPicks.get(item.key);
-      if (!topPick) return;
+      if (!topPick) {
+        return;
+      }
       const { pickSource, section, position } = topPick;
       openBoardDetails(item, { pickSource, section, position: drawnPosition ?? position });
     },
@@ -1561,7 +1647,9 @@ export default function BoardSelection() {
       const holdsBox = startUnnamedRowAction(row);
       nearbyPickNamesHeldBox.current = holdsBox ? row.boardType : null;
       setNearbyFilter({ boardType: row.boardType, inFirstBoardChoice: showFirstBoardChoice });
-      if (showFirstBoardChoice) setGymChosen(true);
+      if (showFirstBoardChoice) {
+        setGymChosen(true);
+      }
       searchNearby();
     },
     [startUnnamedRowAction, searchNearby, showFirstBoardChoice],

@@ -29,7 +29,9 @@ export const LostHoldsBanner = React.memo(function LostHoldsBanner({ count, onRe
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
 
-  if (!(count > 0)) return null;
+  if (!(count > 0)) {
+    return null;
+  }
 
   return (
     <View

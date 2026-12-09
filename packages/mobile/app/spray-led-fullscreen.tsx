@@ -61,7 +61,9 @@ function SprayLedFullscreen() {
   // Info.plist keeps UIViewControllerBasedStatusBarAppearance false, so only this
   // app-level call moves the iOS status bar. Android hides it through the stack.
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined;
+    if (Platform.OS !== 'ios') {
+      return undefined;
+    }
     StatusBar.setHidden(true, 'none');
     return () => StatusBar.setHidden(false, 'none');
   }, []);
@@ -71,9 +73,12 @@ function SprayLedFullscreen() {
     closeSprayPhotoSession(photoId);
     leave();
   });
-  if (closing.current) return null;
-  if ((!snapshot && !photoSnapshot) || !isAuthenticated || viewerId !== (photoSnapshot ?? snapshot)?.viewerId)
+  if (closing.current) {
+    return null;
+  }
+  if ((!snapshot && !photoSnapshot) || !isAuthenticated || viewerId !== (photoSnapshot ?? snapshot)?.viewerId) {
     return <Redirect href="/boards" />;
+  }
   const closeButton = (
     <PressableSurface
       accessibilityRole="button"
@@ -176,7 +181,9 @@ function SprayLedFullscreen() {
       </View>
     );
   }
-  if (!snapshot) return null;
+  if (!snapshot) {
+    return null;
+  }
   const { source, photoUri, quad, grid } = snapshot;
   const corners = {
     topLeft: { x: quad[0][0] / source.frame.width, y: quad[0][1] / source.frame.height },

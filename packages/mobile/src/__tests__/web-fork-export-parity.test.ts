@@ -133,15 +133,21 @@ function isNativeOnlyFork(fileName: string): boolean {
 }
 
 function listSourceFiles(absoluteDir: string, collected: string[] = []): string[] {
-  if (!existsSync(absoluteDir)) return collected;
+  if (!existsSync(absoluteDir)) {
+    return collected;
+  }
   for (const entry of readdirSync(absoluteDir, { withFileTypes: true })) {
     const absolutePath = join(absoluteDir, entry.name);
     if (entry.isDirectory()) {
-      if (SKIPPED_DIR_NAMES.has(entry.name)) continue;
+      if (SKIPPED_DIR_NAMES.has(entry.name)) {
+        continue;
+      }
       listSourceFiles(absolutePath, collected);
       continue;
     }
-    if (isSourceFile(entry.name)) collected.push(absolutePath);
+    if (isSourceFile(entry.name)) {
+      collected.push(absolutePath);
+    }
   }
   return collected;
 }
@@ -172,15 +178,21 @@ function extractExportNames(sourceText: string): Set<string> {
   const names = new Set<string>();
 
   for (const pattern of VALUE_EXPORT_PATTERNS) {
-    for (const match of sourceText.matchAll(pattern)) names.add(match[1]);
+    for (const match of sourceText.matchAll(pattern)) {
+      names.add(match[1]);
+    }
   }
   // `export { a, b as c }` and `export { a } from '...'`. `export type { … }`
   // is a separate, type-only statement and is skipped by the `(type\s+)?`
   // capture below when present.
   for (const match of sourceText.matchAll(/^export\s+(type\s+)?\{([^}]*)\}(?:\s*from\s*['"][^'"]+['"])?/gm)) {
     const [, isTypeOnlyStatement, braceContent] = match;
-    if (isTypeOnlyStatement) continue;
-    for (const name of parseSpecifierExportedNames(braceContent)) names.add(name);
+    if (isTypeOnlyStatement) {
+      continue;
+    }
+    for (const name of parseSpecifierExportedNames(braceContent)) {
+      names.add(name);
+    }
   }
 
   return names;
@@ -194,8 +206,12 @@ function parseSpecifierExportedNames(braceContent: string): string[] {
   const names: string[] = [];
   for (const rawSpecifier of braceContent.split(',')) {
     const specifier = rawSpecifier.trim().replace(/\s+/g, ' ');
-    if (specifier.length === 0) continue;
-    if (specifier.startsWith('type ')) continue;
+    if (specifier.length === 0) {
+      continue;
+    }
+    if (specifier.startsWith('type ')) {
+      continue;
+    }
     const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(specifier);
     names.push(asMatch ? asMatch[2] : specifier);
   }
@@ -211,8 +227,12 @@ function parseSpecifierSourceNames(braceContent: string): string[] {
   const names: string[] = [];
   for (const rawSpecifier of braceContent.split(',')) {
     const specifier = rawSpecifier.trim().replace(/\s+/g, ' ');
-    if (specifier.length === 0) continue;
-    if (specifier.startsWith('type ')) continue;
+    if (specifier.length === 0) {
+      continue;
+    }
+    if (specifier.startsWith('type ')) {
+      continue;
+    }
     const asMatch = /^(.+?)\s+as\s+(.+)$/.exec(specifier);
     names.push(asMatch ? asMatch[1] : specifier);
   }
@@ -228,7 +248,9 @@ type NamedEdge = { names: string[]; specifier: string; line: number };
 function lineOf(sourceText: string, index: number): number {
   let line = 1;
   for (let position = 0; position < index; position += 1) {
-    if (sourceText.charCodeAt(position) === 10 /* \n */) line += 1;
+    if (sourceText.charCodeAt(position) === 10 /* \n */) {
+      line += 1;
+    }
   }
   return line;
 }
@@ -246,18 +268,26 @@ function extractNamedEdges(sourceText: string): NamedEdge[] {
   const importPattern = /^import\s+(type\s+)?(?:[A-Za-z_$][\w$]*\s*,\s*)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/gm;
   for (const match of sourceText.matchAll(importPattern)) {
     const [, isTypeOnlyStatement, braceContent, specifier] = match;
-    if (isTypeOnlyStatement) continue;
+    if (isTypeOnlyStatement) {
+      continue;
+    }
     const names = parseSpecifierSourceNames(braceContent);
-    if (names.length === 0) continue;
+    if (names.length === 0) {
+      continue;
+    }
     edges.push({ names, specifier, line: lineOf(sourceText, match.index ?? 0) });
   }
 
   const reExportPattern = /^export\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/gm;
   for (const match of sourceText.matchAll(reExportPattern)) {
     const [, isTypeOnlyStatement, braceContent, specifier] = match;
-    if (isTypeOnlyStatement) continue;
+    if (isTypeOnlyStatement) {
+      continue;
+    }
     const names = parseSpecifierSourceNames(braceContent);
-    if (names.length === 0) continue;
+    if (names.length === 0) {
+      continue;
+    }
     edges.push({ names, specifier, line: lineOf(sourceText, match.index ?? 0) });
   }
 
@@ -278,9 +308,12 @@ type ForkPair = { contractPath: string; webPath: string; contractExports: Set<st
 
 /** `foo.web.tsx` -> `{ base: 'foo', preferredExt: '.tsx' }`; null if not a `.web` file. */
 function webForkBase(absolutePath: string): { base: string; preferredExt: '.ts' | '.tsx' } | null {
-  if (absolutePath.endsWith('.web.tsx'))
+  if (absolutePath.endsWith('.web.tsx')) {
     return { base: absolutePath.slice(0, -'.web.tsx'.length), preferredExt: '.tsx' };
-  if (absolutePath.endsWith('.web.ts')) return { base: absolutePath.slice(0, -'.web.ts'.length), preferredExt: '.ts' };
+  }
+  if (absolutePath.endsWith('.web.ts')) {
+    return { base: absolutePath.slice(0, -'.web.ts'.length), preferredExt: '.ts' };
+  }
   return null;
 }
 
@@ -300,14 +333,18 @@ function discoverForkPairs(allSourceFiles: string[]): ForkPair[] {
   const pairs: ForkPair[] = [];
   for (const filePath of allSourceFiles) {
     const forkBase = webForkBase(filePath);
-    if (!forkBase) continue;
+    if (!forkBase) {
+      continue;
+    }
 
     const candidateExtensions: Array<'.ts' | '.tsx' | '.d.ts'> =
       forkBase.preferredExt === '.tsx' ? ['.tsx', '.ts', '.d.ts'] : ['.ts', '.tsx', '.d.ts'];
     const contractPath = candidateExtensions
       .map((ext) => forkBase.base + ext)
       .find((candidate) => existsSync(candidate));
-    if (!contractPath) continue;
+    if (!contractPath) {
+      continue;
+    }
 
     pairs.push({
       contractPath,
@@ -324,19 +361,25 @@ function discoverForkPairs(allSourceFiles: string[]): ForkPair[] {
 // ---------------------------------------------------------------------------
 
 function resolveToFile(candidateBase: string): string | null {
-  if (existsSync(candidateBase) && statSync(candidateBase).isFile()) return candidateBase;
+  if (existsSync(candidateBase) && statSync(candidateBase).isFile()) {
+    return candidateBase;
+  }
 
   // `.d.ts` last: it only wins when there is no implementation file at all,
   // which is exactly the ios/android/web three-way case.
   for (const extension of ['.ts', '.tsx', '.d.ts']) {
     const withExtension = `${candidateBase}${extension}`;
-    if (existsSync(withExtension)) return withExtension;
+    if (existsSync(withExtension)) {
+      return withExtension;
+    }
   }
 
   if (existsSync(candidateBase) && statSync(candidateBase).isDirectory()) {
     for (const extension of ['.ts', '.tsx']) {
       const indexFile = join(candidateBase, `index${extension}`);
-      if (existsSync(indexFile)) return indexFile;
+      if (existsSync(indexFile)) {
+        return indexFile;
+      }
     }
   }
 
@@ -389,18 +432,26 @@ function findViolations(
     .flatMap((root) => listSourceFiles(root))
     .filter((filePath) => {
       const fileName = basename(filePath);
-      if (isTestFile(fileName)) return false;
+      if (isTestFile(fileName)) {
+        return false;
+      }
       // `.ios`/`.android` forks never enter the web bundle. `.web` forks do,
       // and they can import a *sibling* fork through its unsuffixed path —
       // Metro then hands them that sibling's `.web` file, so they fall into
       // the same gap as any neutral module and stay in scope here.
-      if (isNativeOnlyFork(fileName)) return false;
+      if (isNativeOnlyFork(fileName)) {
+        return false;
+      }
       // A declaration file emits nothing at runtime, so it can't be the module
       // that falls into a gap — it's only ever a pair's contract side.
-      if (fileName.endsWith('.d.ts')) return false;
+      if (fileName.endsWith('.d.ts')) {
+        return false;
+      }
       // The native side of a fork pair is never bundled for web (its `.web`
       // sibling is used instead), so its own imports don't reach Metro-web.
-      if (contractPathToPair.has(filePath)) return false;
+      if (contractPathToPair.has(filePath)) {
+        return false;
+      }
       return true;
     });
 
@@ -409,13 +460,19 @@ function findViolations(
     const sourceText = readFileSync(importerPath, 'utf8');
     for (const edge of extractNamedEdges(sourceText)) {
       const targetPath = resolveSpecifier(edge.specifier, importerPath, mobileRoot);
-      if (targetPath === null) continue;
+      if (targetPath === null) {
+        continue;
+      }
 
       const pair = contractPathToPair.get(targetPath);
-      if (!pair) continue;
+      if (!pair) {
+        continue;
+      }
       // A `.web` fork importing its own contract path resolves back to itself
       // under Metro-web. That's a self-cycle, not a parity gap.
-      if (pair.webPath === importerPath) continue;
+      if (pair.webPath === importerPath) {
+        continue;
+      }
 
       for (const name of edge.names) {
         if (pair.contractExports.has(name) && !pair.webExports.has(name)) {

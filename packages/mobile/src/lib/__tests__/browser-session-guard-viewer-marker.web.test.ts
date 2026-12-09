@@ -47,14 +47,18 @@ beforeAll(async () => {
     const path = request.url ?? '';
     if (path === '/api/auth/session') {
       site.sessionReads += 1;
-      if (site.sessionStatus !== 200) return send(site.sessionStatus, {});
+      if (site.sessionStatus !== 200) {
+        return send(site.sessionStatus, {});
+      }
       return send(
         200,
         site.cookie ? { user: { id: site.cookie.userId }, authSessionId: site.cookie.authSessionId } : {},
       );
     }
     if (path === '/api/internal/ws-auth') {
-      if (!site.cookie) return send(200, { authenticated: false, token: null });
+      if (!site.cookie) {
+        return send(200, { authenticated: false, token: null });
+      }
       return send(200, {
         authenticated: true,
         token: `jwe:${site.cookie.userId}:${site.cookie.authSessionId}`,
@@ -64,8 +68,11 @@ beforeAll(async () => {
     if (path === '/graphql') {
       request.resume();
       const answer = () => send(200, { data: { viewer: request.headers.authorization ?? null } });
-      if (site.hold) site.held.push(answer);
-      else answer();
+      if (site.hold) {
+        site.held.push(answer);
+      } else {
+        answer();
+      }
       return;
     }
     send(404, {});
@@ -75,7 +82,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const answer of site.held.splice(0)) answer();
+  for (const answer of site.held.splice(0)) {
+    answer();
+  }
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -118,7 +127,9 @@ async function graphqlOutcome(): Promise<'delivered' | 'superseded'> {
     await response.json();
     return 'delivered';
   } catch (error) {
-    if (modules.guard.isSessionSupersededError(error)) return 'superseded';
+    if (modules.guard.isSessionSupersededError(error)) {
+      return 'superseded';
+    }
     throw error;
   }
 }

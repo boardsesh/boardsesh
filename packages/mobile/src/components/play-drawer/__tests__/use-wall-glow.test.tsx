@@ -22,7 +22,9 @@ describe('useWallGlowLayer readable zone', () => {
     const { result } = renderHook(() => useWallGlowLayer(glow, 210, 38, 'dark'));
     const layer = result.current;
     expect(layer?.readableZone).toBe('center');
-    if (!layer) throw new Error('Expected a wall glow layer');
+    if (!layer) {
+      throw new Error('Expected a wall glow layer');
+    }
     expect(layer.fade).toBe(
       wallGlowLabelFade(
         layer.blobs,
@@ -46,7 +48,9 @@ describe('useWallGlowLayer readable zone', () => {
     const full = result.current;
     expect(full).not.toBe(centered);
     expect(full?.readableZone).toBe('full');
-    if (!full) throw new Error('Expected a full-width header glow');
+    if (!full) {
+      throw new Error('Expected a full-width header glow');
+    }
     expect(full.fade).toBe(
       wallGlowLabelFade(
         full.blobs,

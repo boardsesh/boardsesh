@@ -111,12 +111,16 @@ export function ClimbsStory({
   const markArtReady = useCallback(
     (uuid: string) => {
       readyClimbs.current.add(uuid);
-      if (climbs.every((climb) => readyClimbs.current.has(climb.uuid))) setArtReady(true);
+      if (climbs.every((climb) => readyClimbs.current.has(climb.uuid))) {
+        setArtReady(true);
+      }
     },
     [climbs],
   );
   useEffect(() => {
-    if (!laidOut || (showRows && !artReady) || (scene === 'actions' && !menuPresented)) return;
+    if (!laidOut || (showRows && !artReady) || (scene === 'actions' && !menuPresented)) {
+      return;
+    }
     const frame = requestAnimationFrame(onReady);
     return () => cancelAnimationFrame(frame);
   }, [laidOut, showRows, artReady, onReady, scene, menuPresented]);

@@ -88,7 +88,9 @@ vi.mock('react-native', () => ({
 
 vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => {
-    if (!cfg.bottomChromeAvailable) throw new Error('No application bottom-chrome provider in isolated stories');
+    if (!cfg.bottomChromeAvailable) {
+      throw new Error('No application bottom-chrome provider in isolated stories');
+    }
     return { jsQueueReserve: cfg.jsQueueReserve };
   },
 }));
@@ -227,8 +229,11 @@ vi.mock('expo-router', () => {
       Screen: ({ name, options }: { name: string; options?: MaterialScreenOptions }) => {
         const screen = { name, options };
         const existingIndex = cfg.materialScreens.findIndex((entry) => entry.name === name);
-        if (existingIndex === -1) cfg.materialScreens.push(screen);
-        else cfg.materialScreens[existingIndex] = screen;
+        if (existingIndex === -1) {
+          cfg.materialScreens.push(screen);
+        } else {
+          cfg.materialScreens[existingIndex] = screen;
+        }
         return null;
       },
     },
@@ -248,7 +253,9 @@ vi.mock('../../../src/lib/material-design-icon-font', () => ({
 }));
 vi.mock('@react-native-vector-icons/material-design-icons', () => ({
   MaterialDesignIcons: ({ name, color, size }: { name: string; color: string; size: number }) => {
-    if (!cfg.fontsLoaded) throw new Error('The icon font is not registered yet');
+    if (!cfg.fontsLoaded) {
+      throw new Error('The icon font is not registered yet');
+    }
     return createElement('span', { 'data-glyph': name, 'data-color': color, 'data-size': size });
   },
 }));
@@ -321,7 +328,9 @@ vi.mock('expo-router/native-tabs', () => {
         (child) => isValidElement<{ name: string; hidden?: boolean }>(child) && child.type === Trigger,
       );
       const names = triggers.map((child) => (isValidElement<{ name: string }>(child) ? child.props.name : ''));
-      if (new Set(names).size !== names.length) throw new Error(`Screen names must be unique: ${names.join(',')}`);
+      if (new Set(names).size !== names.length) {
+        throw new Error(`Screen names must be unique: ${names.join(',')}`);
+      }
       return createElement(
         'nav',
         {

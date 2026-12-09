@@ -19,10 +19,16 @@ export function profileTotalsStatus(query: {
   status: 'pending' | 'error' | 'success';
   fetchStatus: 'fetching' | 'paused' | 'idle';
 }): ProfileTotalsStatus {
-  if (query.data !== undefined && query.data !== null) return 'ready';
+  if (query.data !== undefined && query.data !== null) {
+    return 'ready';
+  }
   // offlineFirst pauses a request it can't send; it stays `pending` for good.
-  if (query.fetchStatus === 'paused') return 'offline';
-  if (query.status === 'error') return 'error';
+  if (query.fetchStatus === 'paused') {
+    return 'offline';
+  }
+  if (query.status === 'error') {
+    return 'error';
+  }
   return 'loading';
 }
 

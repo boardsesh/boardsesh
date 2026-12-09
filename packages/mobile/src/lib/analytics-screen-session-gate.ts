@@ -52,13 +52,17 @@ export function createScreenSessionGate(readSessionId: () => string | null | und
       // its persisted storage, so the first navigation of a cold launch can land
       // here. Emit and record nothing: at worst one duplicate per launch, and the
       // screen is still gated once a real id arrives.
-      if (!sessionId) return true;
+      if (!sessionId) {
+        return true;
+      }
 
       if (sessionId !== currentSessionId) {
         currentSessionId = sessionId;
         seen.clear();
       }
-      if (seen.has(screenName)) return false;
+      if (seen.has(screenName)) {
+        return false;
+      }
       seen.add(screenName);
       return true;
     },

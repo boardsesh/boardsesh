@@ -48,7 +48,9 @@ export function useParseFrames(
   const holdColorOverrides = holdColorOverride ?? storedHoldColorOverrides;
 
   return useMemo(() => {
-    if (!frames) return [];
+    if (!frames) {
+      return [];
+    }
 
     // Build a lookup from hold ID to its placement data
     const holdLookup = new Map<number, HoldPlacement>();
@@ -78,7 +80,9 @@ export function useParseFrames(
       for (const [holdIdStr, holdInfo] of Object.entries(litUpHoldsMap)) {
         const holdId = Number(holdIdStr);
         const placement = holdLookup.get(holdId);
-        if (!placement) continue;
+        if (!placement) {
+          continue;
+        }
 
         // When mirrored, use the mirrored hold's position coordinates
         // instead of flipping the entire image (which would render text/logos backwards).

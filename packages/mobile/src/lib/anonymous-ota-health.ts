@@ -22,11 +22,15 @@ async function reportAnonymousHealth(
   properties: ReturnType<typeof anonymousOtaStatusProperties> | ReturnType<typeof anonymousOtaLaunchProperties>,
 ): Promise<void> {
   const apiKey = process.env.EXPO_PUBLIC_POSTHOG_KEY;
-  if (isDevBuild() || !apiKey) return;
+  if (isDevBuild() || !apiKey) {
+    return;
+  }
   const installId = await getPersistentAnonymousInstallId();
   // Missing secure randomness or persistence: a launch-only fallback would
   // inflate install adoption, so skip this health report.
-  if (!installId) return;
+  if (!installId) {
+    return;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {

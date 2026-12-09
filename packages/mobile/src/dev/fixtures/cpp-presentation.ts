@@ -24,6 +24,8 @@ export function createCppStoryPresentation(target: CppStoryTarget, scene: string
         return grade !== undefined && Number(grade) >= 4 && Number(grade) <= 7;
       })
     : fixture.climbs;
-  if (!climbs.length) throw new Error(`No ${target} story climbs for ${scene}`);
+  if (!climbs.length) {
+    throw new Error(`No ${target} story climbs for ${scene}`);
+  }
   return { ...fixture, climbs, label, gradeRange, attemptsOnly: target === 'moonboard' && scene === 'logbook' };
 }

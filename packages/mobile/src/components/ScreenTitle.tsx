@@ -19,7 +19,9 @@ type ScreenTitleProps = {
  */
 export function ScreenTitle({ children, style, numberOfLines }: ScreenTitleProps) {
   const { features } = useTheme();
-  if (!features.inBodyLargeTitle) return null;
+  if (!features.inBodyLargeTitle) {
+    return null;
+  }
   return (
     <Text variant="largeTitle" style={style} numberOfLines={numberOfLines}>
       {children}

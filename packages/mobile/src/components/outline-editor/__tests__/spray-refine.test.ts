@@ -115,7 +115,9 @@ describe('refineBrushRadiusAtZoom', () => {
 
   it('gets finer as the zoom goes up, until the floor', () => {
     const sizes = [1, 2, 4, 8].map((zoom) => radius(3, zoom));
-    for (let index = 1; index < sizes.length; index += 1) expect(sizes[index]).toBeLessThanOrEqual(sizes[index - 1]);
+    for (let index = 1; index < sizes.length; index += 1) {
+      expect(sizes[index]).toBeLessThanOrEqual(sizes[index - 1]);
+    }
     expect(sizes[3]).toBe(floorBoardPx);
   });
 
@@ -287,11 +289,15 @@ describe('the finest brush', () => {
       holdRadius: REFINE_FRAME_RADIUS,
     });
     expect(edited.ok).toBe(true);
-    if (!edited.ok) return;
+    if (!edited.ok) {
+      return;
+    }
     const after = fromBrushFrame(edited.outlineBoardPx, frame);
     const committed = holdFromRefinedOutline(after, { x: hold.cx, y: hold.cy });
     expect(committed.ok).toBe(true);
-    if (!committed.ok || !committed.hold.outline) return;
+    if (!committed.ok || !committed.hold.outline) {
+      return;
+    }
     // The notch's bottom is gone from the stored hold...
     const notchX = (hold.cx + hold.r - floorBoardPx * 0.6 - committed.hold.cx) / committed.hold.r;
     const notchY = (hold.cy - committed.hold.cy) / committed.hold.r;
@@ -318,7 +324,9 @@ describe('holdFromRefinedOutline', () => {
   it('recomputes the centre and the equivalent-area radius, and stores a valid ring', () => {
     const result = holdFromRefinedOutline(square(210, 95, 20), { x: 200, y: 100 });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.hold.cx).toBeCloseTo(210);
     expect(result.hold.cy).toBeCloseTo(95);
     expect(result.hold.r).toBeCloseTo(Math.sqrt(1600 / Math.PI));
@@ -329,7 +337,9 @@ describe('holdFromRefinedOutline', () => {
     const sliver = [0, 0, 400, 0, 400, 8, 0, 8];
     const result = holdFromRefinedOutline(sliver, { x: 200, y: 4 });
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) return;
+    if (!result.ok || !result.hold.outline) {
+      return;
+    }
     expect(Math.max(...result.hold.outline.map(Math.abs))).toBeLessThanOrEqual(MAX_RING_COORDINATE);
   });
 
@@ -338,7 +348,9 @@ describe('holdFromRefinedOutline', () => {
     const thickC = [0, 0, 100, 0, 100, 20, 20, 20, 20, 80, 100, 80, 100, 100, 0, 100];
     const result = holdFromRefinedOutline(thickC, { x: 10, y: 50 });
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) return;
+    if (!result.ok || !result.hold.outline) {
+      return;
+    }
     expect(result.hold.cx).toBe(10);
     expect(result.hold.cy).toBe(50);
     expect(pointInRing(result.hold.outline, 0, 0)).toBe(true);
@@ -349,7 +361,9 @@ describe('holdFromRefinedOutline', () => {
     const thickC = [0, 0, 100, 0, 100, 20, 20, 20, 20, 80, 100, 80, 100, 100, 0, 100];
     const result = holdFromRefinedOutline(thickC, { x: 60, y: 50 });
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) return;
+    if (!result.ok || !result.hold.outline) {
+      return;
+    }
     expect(pointInRing(result.hold.outline, 0, 0)).toBe(true);
   });
 
@@ -394,7 +408,9 @@ describe('strokeKeepingLargestPiece', () => {
       mode: 'erase',
     });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.droppedPieces).toBe(1);
     expect(result.anchorX).toBeGreaterThan(0);
     // Everything kept is right of the band.

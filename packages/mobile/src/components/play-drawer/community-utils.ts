@@ -17,10 +17,14 @@ export type AngleGradeBar = {
 // Round a raw step up to a friendly 1/2/5 × 10ⁿ value so axis ticks read
 // 0/5/10/15 instead of 0/3/6/9.
 export function niceStep(rawStep: number): number {
-  if (rawStep <= 1) return 1;
+  if (rawStep <= 1) {
+    return 1;
+  }
   const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
   for (const multiple of [1, 2, 5]) {
-    if (rawStep <= multiple * magnitude) return multiple * magnitude;
+    if (rawStep <= multiple * magnitude) {
+      return multiple * magnitude;
+    }
   }
   return 10 * magnitude;
 }
@@ -31,7 +35,9 @@ export function buildAscentScale(maxSends: number): { maxValue: number; noOfSect
   const peak = Math.max(maxSends, 1);
   const step = niceStep(Math.ceil(peak / 4));
   let noOfSections = Math.ceil(peak / step);
-  if (step * noOfSections <= peak) noOfSections += 1;
+  if (step * noOfSections <= peak) {
+    noOfSections += 1;
+  }
   return { maxValue: step * noOfSections, noOfSections, step };
 }
 
@@ -71,7 +77,9 @@ export function buildAscentChartScale(sends: number[]): AscentChartScale {
     const top = Math.log10(peak) + 1;
     let noOfSections = Math.ceil(top);
     // Keep the top tick strictly above the tallest bar for top-label headroom.
-    if (noOfSections <= top) noOfSections += 1;
+    if (noOfSections <= top) {
+      noOfSections += 1;
+    }
     const yAxisLabelTexts = Array.from({ length: noOfSections + 1 }, (_, index) =>
       index === 0 ? '0' : formatCount(10 ** (index - 1)),
     );
@@ -96,12 +104,16 @@ export function buildAngleGradeBars(
   gradeFormat: GradeDisplayFormat,
   boardName?: string | null,
 ): AngleGradeBar[] {
-  if (!history) return [];
+  if (!history) {
+    return [];
+  }
 
   const latestByAngle = new Map<number, { entry: ClimbStatsHistoryEntry; difficulty: number }>();
   for (const entry of history) {
     const difficulty = entry.displayDifficulty ?? entry.difficultyAverage;
-    if (difficulty == null) continue;
+    if (difficulty == null) {
+      continue;
+    }
     const existing = latestByAngle.get(entry.angle);
     if (!existing || new Date(entry.createdAt).getTime() > new Date(existing.entry.createdAt).getTime()) {
       latestByAngle.set(entry.angle, { entry, difficulty });
@@ -145,7 +157,9 @@ export function buildAngleStatsMap(
   boardName?: string | null,
 ): Map<number, AngleStats> {
   const result = new Map<number, AngleStats>();
-  if (!history) return result;
+  if (!history) {
+    return result;
+  }
 
   const latestByAngle = new Map<number, ClimbStatsHistoryEntry>();
   for (const entry of history) {

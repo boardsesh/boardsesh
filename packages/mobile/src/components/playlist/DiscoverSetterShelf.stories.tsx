@@ -53,10 +53,14 @@ function SetterPhotos({ onReady, onError }: StoryRenderControls) {
       }),
     ).then(
       (loaded) => {
-        if (!cancelled) setAvatars(loaded);
+        if (!cancelled) {
+          setAvatars(loaded);
+        }
       },
       (error: unknown) => {
-        if (!cancelled) onError(error);
+        if (!cancelled) {
+          onError(error);
+        }
       },
     );
     return () => {
@@ -70,7 +74,9 @@ function SetterPhotos({ onReady, onError }: StoryRenderControls) {
   const allDecoded = avatars !== null && avatars.every(({ avatarUrl }) => decoded.has(avatarUrl));
 
   useEffect(() => {
-    if (!allDecoded || reported.current) return;
+    if (!allDecoded || reported.current) {
+      return;
+    }
     let finalFrame = 0;
     const frame = requestAnimationFrame(() => {
       finalFrame = requestAnimationFrame(() => {

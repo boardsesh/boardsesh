@@ -22,8 +22,12 @@ export function useDetentDragHaptic(programmaticSnapRef: RefObject<boolean>): (i
     (index: number) => {
       const previousIndex = restingIndexRef.current;
       restingIndexRef.current = index < 0 ? -1 : index;
-      if (index < 0 || previousIndex < 0) return;
-      if (index === previousIndex || programmaticSnapRef.current) return;
+      if (index < 0 || previousIndex < 0) {
+        return;
+      }
+      if (index === previousIndex || programmaticSnapRef.current) {
+        return;
+      }
       hapticSelection();
     },
     [programmaticSnapRef],

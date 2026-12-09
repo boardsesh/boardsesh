@@ -110,7 +110,9 @@ export const TickCountRail = React.memo(function TickCountRail({
   const counts = useMemo(() => {
     const last = Math.max(TICK_COUNT_RAIL_MIN_CHIPS, value);
     const range: number[] = [];
-    for (let count = min; count <= last; count += 1) range.push(count);
+    for (let count = min; count <= last; count += 1) {
+      range.push(count);
+    }
     return range;
   }, [min, value]);
 
@@ -129,7 +131,9 @@ export const TickCountRail = React.memo(function TickCountRail({
     // cannot distinguish one from a chip tap — and a different climb carrying
     // the same try count changes no value at all.
     const climbChanged = resetKeyRef.current !== resetKey;
-    if (climbChanged) resetKeyRef.current = resetKey;
+    if (climbChanged) {
+      resetKeyRef.current = resetKey;
+    }
     if (climbChanged || railSelectedRef.current !== value) {
       railSelectedRef.current = value;
       resetLatches();
@@ -139,7 +143,9 @@ export const TickCountRail = React.memo(function TickCountRail({
 
   const handleSelect = useCallback(
     (next: number) => {
-      if (disabled) return;
+      if (disabled) {
+        return;
+      }
       markInteracted();
       railSelectedRef.current = next;
       hapticSelection();

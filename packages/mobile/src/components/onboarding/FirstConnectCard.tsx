@@ -78,7 +78,9 @@ function FirstConnectCardComponent({ boardName, boardHasLights, style }: FirstCo
   const treatmentLive = useFirstConnectSelector(({ enrolment, device }) =>
     isConnectStepTreatmentLive({ enrolment, enabled, device }),
   );
-  if (!boardHasLights || !treatmentLive) return null;
+  if (!boardHasLights || !treatmentLive) {
+    return null;
+  }
   return <FirstConnectCardBody boardName={boardName} boardHasLights={boardHasLights} style={style} />;
 }
 
@@ -144,7 +146,9 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
   // Counts this launch against the card's two. A launch it already appeared on
   // keeps it, so recording never hides the card it was recorded for.
   useEffect(() => {
-    if (visible) void recordFirstConnectCardLaunch(FIRST_CONNECT_LAUNCH_ID);
+    if (visible) {
+      void recordFirstConnectCardLaunch(FIRST_CONNECT_LAUNCH_ID);
+    }
   }, [visible]);
 
   const runConnect = useCallback(
@@ -171,7 +175,9 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
       } catch (error: unknown) {
         reportError(error);
       }
-      if (mountedRef.current) setAttempt(connected ? 'idle' : 'failed');
+      if (mountedRef.current) {
+        setAttempt(connected ? 'idle' : 'failed');
+      }
     },
     [bluetooth, pressAction, onPress, connect, boardName, t],
   );
@@ -190,7 +196,9 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
     dismissFirstConnectCardForLaunch();
   }, []);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   const busy = pending || attempt === 'connecting';
   const surface = selectByVariant(variant, {

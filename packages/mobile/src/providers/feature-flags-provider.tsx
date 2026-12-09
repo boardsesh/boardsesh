@@ -368,10 +368,14 @@ export const POLICY_CONTROLLED_FLAG_KEYS: ReadonlySet<string> = new Set(
 export function applyOverridePolicy(overrides: FeatureFlagOverrides): FeatureFlagOverrides {
   // A dev client is the one place a tester is supposed to be able to force these
   // on: the binary never reaches a store, so there is no policy to violate.
-  if (isDevBuild()) return overrides;
+  if (isDevBuild()) {
+    return overrides;
+  }
   let allowed: FeatureFlagOverrides | null = null;
   for (const key of Object.keys(overrides)) {
-    if (!POLICY_CONTROLLED_FLAG_KEYS.has(key)) continue;
+    if (!POLICY_CONTROLLED_FLAG_KEYS.has(key)) {
+      continue;
+    }
     allowed ??= { ...overrides };
     delete allowed[key];
   }
@@ -452,7 +456,9 @@ export function FeatureFlagsProvider({
     const refreshFlags = () => {
       const nextSnapshot = readPosthogFeatureFlagSnapshot(FEATURE_FLAG_DEFINITIONS, [AURA_GPU_FLAG]);
       const nextFlags = nextSnapshot.flags;
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setPosthogFlags((previousFlags) => (featureFlagsEqual(previousFlags, nextFlags) ? previousFlags : nextFlags));
       const nextPolicy = parseAuraGpuRollout(nextSnapshot.payloads[AURA_GPU_FLAG]);
       setPosthogGpuRollout((previousPolicy) =>
@@ -469,11 +475,15 @@ export function FeatureFlagsProvider({
     const unsubscribe = subscribePosthogFeatureFlags(() => {
       refreshFlags();
       // PostHog has answered. Whatever it said, the bag is now the real one.
-      if (mounted) setResolved(true);
+      if (mounted) {
+        setResolved(true);
+      }
     });
     // And the backstop, for every fleet where it never answers at all.
     const timer = setTimeout(() => {
-      if (mounted) setResolved(true);
+      if (mounted) {
+        setResolved(true);
+      }
     }, FEATURE_FLAG_RESOLUTION_TIMEOUT_MS);
     return () => {
       mounted = false;
@@ -501,12 +511,16 @@ export function FeatureFlagsProvider({
     const mergedFlags = { ...posthogFlags, ...flags, ...honouredOverrides };
     // A tester may turn GPU rendering off locally, but cannot bypass a fleet
     // emergency disable with an old forced-on preference.
-    if (posthogFlags[AURA_GPU_FLAG] === false) mergedFlags[AURA_GPU_FLAG] = false;
+    if (posthogFlags[AURA_GPU_FLAG] === false) {
+      mergedFlags[AURA_GPU_FLAG] = false;
+    }
     return mergedFlags;
   }, [posthogFlags, flags, overrides]);
 
   const gpuRollout = useMemo(() => {
-    if (!payloads || !Object.prototype.hasOwnProperty.call(payloads, AURA_GPU_FLAG)) return posthogGpuRollout;
+    if (!payloads || !Object.prototype.hasOwnProperty.call(payloads, AURA_GPU_FLAG)) {
+      return posthogGpuRollout;
+    }
     const explicitPolicy = parseAuraGpuRollout(payloads[AURA_GPU_FLAG]);
     return {
       ...explicitPolicy,
@@ -915,7 +929,9 @@ export function useStaleCurrentHoldEnabled(): boolean {
 export type EarlyUpdatesFlagState = 'on' | 'off' | 'unknown';
 
 export function earlyUpdatesFlagState(flagValue: boolean | string | undefined): EarlyUpdatesFlagState {
-  if (flagValue === true) return 'on';
+  if (flagValue === true) {
+    return 'on';
+  }
   return flagValue === false ? 'off' : 'unknown';
 }
 
@@ -926,6 +942,8 @@ export function useEarlyUpdatesFlagState(): EarlyUpdatesFlagState {
 function featureFlagsEqual(leftFlags: FeatureFlags, rightFlags: FeatureFlags): boolean {
   const leftKeys = Object.keys(leftFlags);
   const rightKeys = Object.keys(rightFlags);
-  if (leftKeys.length !== rightKeys.length) return false;
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
   return leftKeys.every((key) => leftFlags[key] === rightFlags[key]);
 }

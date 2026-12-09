@@ -14,7 +14,9 @@ export const ReportReleaseContextDetails = memo(function ReportReleaseContextDet
 }) {
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
-  if (!releaseContext) return null;
+  if (!releaseContext) {
+    return null;
+  }
   const unknown = t('mobile.reportRelease.unknown');
   const booleanLabel = (state: boolean | null): string =>
     state === null ? unknown : state ? t('mobile.reportRelease.yes') : t('mobile.reportRelease.no');

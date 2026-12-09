@@ -65,13 +65,21 @@ export function restSkipAllowed(
 ): boolean {
   // The wall moved since the card rendered (a beat, a swipe, a crewmate): the
   // rest the climber meant to skip is gone, and skipping now would skip a climb.
-  if (wallQueueItemUuid === null || wallQueueItemUuid !== queueItemUuid) return false;
-  if (pacing.mode !== 'afterTick') return false;
+  if (wallQueueItemUuid === null || wallQueueItemUuid !== queueItemUuid) {
+    return false;
+  }
+  if (pacing.mode !== 'afterTick') {
+    return false;
+  }
   const { armed, crew, lastTick, stagePacing, advancedFromQueueItemUuid } = state;
   // A crew clock this app cannot run moves nothing (the scheduler's rule).
-  if (!armed || (crew !== null && crew.config === null)) return false;
+  if (!armed || (crew !== null && crew.config === null)) {
+    return false;
+  }
   // Already moved off this climb on its last tick: a second tap is not a second move.
-  if (advancedFromQueueItemUuid === queueItemUuid) return false;
+  if (advancedFromQueueItemUuid === queueItemUuid) {
+    return false;
+  }
   return restAdvanceAllowed({
     advanceOn: pacing.advanceOn,
     currentQueueItemUuid: wallQueueItemUuid,
@@ -83,9 +91,13 @@ export function restSkipAllowed(
 
 /** True when the rest was cut short and the wall moved on. */
 export function skipRestOnWall({ nowMs, moveWall, ...query }: SkipRestInput): boolean {
-  if (!restSkipAllowed(query, getRestTimerState())) return false;
+  if (!restSkipAllowed(query, getRestTimerState())) {
+    return false;
+  }
   // Resumed before the claim, so the crew hears RESUME ahead of the fire's own action.
-  if (!getRestTimerState().isRunning) resumeRestTimer(nowMs);
+  if (!getRestTimerState().isRunning) {
+    resumeRestTimer(nowMs);
+  }
   const { cycleId } = getRestTimerState();
   if (!noteRestTimerAutoAdvanceFired(cycleId, query.pacing.mode, nowMs, nowMs, anchorAfterFire(query.pacing))) {
     return false;

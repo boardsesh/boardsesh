@@ -519,7 +519,9 @@ function HoldColorPickerSheet({
   );
 
   const handleSave = useCallback(() => {
-    if (!role) return;
+    if (!role) {
+      return;
+    }
     onSave(role, mode === 'default' ? null : userColor, showShapePicker && shapeChosen ? shape : undefined);
   }, [mode, onSave, role, shape, shapeChosen, showShapePicker, userColor]);
 

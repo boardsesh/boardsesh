@@ -38,7 +38,9 @@ export function RestTimerCrewNoteView({
           : status === 'shared'
             ? t('mobile.restTimer.crew.sheetNote')
             : null;
-  if (note === null) return null;
+  if (note === null) {
+    return null;
+  }
 
   return (
     <Text

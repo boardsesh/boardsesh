@@ -32,7 +32,9 @@ export function SetterNotesSection({
   const { t } = useTranslation('climbs');
   const notes = getDisplayDescription(description);
 
-  if (!notes) return null;
+  if (!notes) {
+    return null;
+  }
   // Collapsed, the header shows the first line the setter wrote: often the beta itself.
   const firstLine =
     notes

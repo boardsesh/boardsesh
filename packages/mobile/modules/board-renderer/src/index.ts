@@ -62,7 +62,9 @@ export const BOARDSESH_RENDERER_UNAVAILABLE_MESSAGE =
 // can log them.
 function looksLikeMissingNativeMethod(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-  if (!message) return false;
+  if (!message) {
+    return false;
+  }
   return (
     /is not a function/i.test(message) ||
     /method not found/i.test(message) ||
@@ -102,7 +104,9 @@ function configRequestsBoardseshMode(parsedConfig: Record<string, unknown> | nul
 }
 
 function configRequiresModernRenderer(parsedConfig: Record<string, unknown> | null): boolean {
-  if (!parsedConfig) return false;
+  if (!parsedConfig) {
+    return false;
+  }
   // stroke_width_multiplier is deliberately NOT a gate here (unlike
   // shape_size_multiplier below). renderHoldsOverlay and
   // renderHoldsOverlayWithMarkers call the identical native renderOverlay()
@@ -118,12 +122,18 @@ function configRequiresModernRenderer(parsedConfig: Record<string, unknown> | nu
   // even with zero user overrides), leaving the overlay permanently blank on
   // any native binary that predates renderHoldsOverlayWithMarkers, instead of
   // falling back to the classic path and just rendering without the boost.
-  if (isNonDefaultMultiplier(parsedConfig.shape_size_multiplier)) return true;
+  if (isNonDefaultMultiplier(parsedConfig.shape_size_multiplier)) {
+    return true;
+  }
 
   const holdStateMap = parsedConfig.hold_state_map;
-  if (!isRecord(holdStateMap)) return false;
+  if (!isRecord(holdStateMap)) {
+    return false;
+  }
   return Object.values(holdStateMap).some((stateInfo) => {
-    if (!isRecord(stateInfo)) return false;
+    if (!isRecord(stateInfo)) {
+      return false;
+    }
     return typeof stateInfo.shape === 'string' && stateInfo.shape !== 'circle';
   });
 }
@@ -288,7 +298,9 @@ function discardProbeOutput(uri: string): void {
 let boardseshSupportProbe: Promise<boolean> | null = null;
 
 async function runBoardseshSupportProbe(): Promise<boolean> {
-  if (!boardRendererNative) return false;
+  if (!boardRendererNative) {
+    return false;
+  }
   const probeOutputs: string[] = [];
   try {
     const keys = probeCacheKeys();
@@ -300,9 +312,13 @@ async function runBoardseshSupportProbe(): Promise<boolean> {
     probeOutputs.push(await renderThroughNative(BOARDSESH_PROBE_CONFIG_JSON, keys.boardsesh, false));
 
     const [classicFingerprint, boardseshFingerprint] = await Promise.all(probeOutputs.map(readProbeFingerprint));
-    if (!classicFingerprint || !boardseshFingerprint) return false;
+    if (!classicFingerprint || !boardseshFingerprint) {
+      return false;
+    }
     const supported = classicFingerprint !== boardseshFingerprint;
-    if (!supported) console.warn('[BoardRenderer] Aura probe matched classic output');
+    if (!supported) {
+      console.warn('[BoardRenderer] Aura probe matched classic output');
+    }
     return supported;
   } catch (error) {
     console.warn('[BoardRenderer] Aura capability probe render failed:', error);
@@ -311,7 +327,9 @@ async function runBoardseshSupportProbe(): Promise<boolean> {
     // session is concerned.
     return false;
   } finally {
-    for (const uri of probeOutputs) discardProbeOutput(uri);
+    for (const uri of probeOutputs) {
+      discardProbeOutput(uri);
+    }
   }
 }
 

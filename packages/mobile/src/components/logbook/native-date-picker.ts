@@ -30,7 +30,9 @@ export function openAndroidDatePicker({
     maximumDate,
     minimumDate,
     onChange: (event, picked) => {
-      if (event.type !== 'set' || !picked) return;
+      if (event.type !== 'set' || !picked) {
+        return;
+      }
       onPicked(picked);
     },
   });

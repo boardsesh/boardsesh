@@ -46,7 +46,9 @@ export function localWriteRetryOptions(
           jsRestartCount: getJsRestartCount(),
         });
       } catch (reportError) {
-        if (__DEV__) console.warn('[LocalWriteTelemetry] attempt-failed report failed:', reportError);
+        if (__DEV__) {
+          console.warn('[LocalWriteTelemetry] attempt-failed report failed:', reportError);
+        }
       }
     },
   };

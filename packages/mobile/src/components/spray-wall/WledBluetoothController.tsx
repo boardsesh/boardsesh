@@ -47,19 +47,27 @@ export function WledBluetoothController({
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (disabled) request.current?.abort();
+    if (disabled) {
+      request.current?.abort();
+    }
   }, [disabled]);
   const select = useCallback(
     (controller: WledBleCapabilities) => {
-      if (disabled || request.current) return;
+      if (disabled || request.current) {
+        return;
+      }
       const operation = new AbortController();
       request.current = operation;
       void save({ ...settings, controller: { type: 'wled-ble', url: `wled-ble:${controller.controllerId}` } })
         .then((saved) => {
-          if (!operation.signal.aborted) setStatus(saved ? 'saved' : 'failed');
+          if (!operation.signal.aborted) {
+            setStatus(saved ? 'saved' : 'failed');
+          }
         })
         .finally(() => {
-          if (request.current === operation) request.current = null;
+          if (request.current === operation) {
+            request.current = null;
+          }
         });
     },
     [disabled, save, settings],
@@ -71,31 +79,45 @@ export function WledBluetoothController({
     [disabled, status, select],
   );
   async function scan() {
-    if (disabled || request.current) return;
+    if (disabled || request.current) {
+      return;
+    }
     const operation = new AbortController();
     request.current = operation;
     setStatus('scanning');
     setControllers([]);
     try {
       const found = await (await import('../../lib/spray/wled-ble-native')).discoverWledBluetooth(operation.signal);
-      if (operation.signal.aborted) return;
+      if (operation.signal.aborted) {
+        return;
+      }
       setControllers(found);
       setStatus(found.length ? 'idle' : 'empty');
     } catch {
-      if (!operation.signal.aborted) setStatus('failed');
+      if (!operation.signal.aborted) {
+        setStatus('failed');
+      }
     } finally {
-      if (request.current === operation) request.current = null;
+      if (request.current === operation) {
+        request.current = null;
+      }
     }
   }
   async function lighting(on: boolean) {
-    if (disabled || request.current) return;
+    if (disabled || request.current) {
+      return;
+    }
     const operation = new AbortController();
     request.current = operation;
     try {
       const completed = await (on ? lightAll() : clear());
-      if (!operation.signal.aborted) setStatus(completed ? (on ? 'lit' : 'off') : 'failed');
+      if (!operation.signal.aborted) {
+        setStatus(completed ? (on ? 'lit' : 'off') : 'failed');
+      }
     } finally {
-      if (request.current === operation) request.current = null;
+      if (request.current === operation) {
+        request.current = null;
+      }
     }
   }
   return (

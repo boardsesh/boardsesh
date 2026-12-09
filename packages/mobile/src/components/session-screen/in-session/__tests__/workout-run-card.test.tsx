@@ -76,7 +76,9 @@ const armRestTimerForWorkout = vi.hoisted(() => vi.fn());
 vi.mock('../../../../lib/rest-timer-effective', () => ({ armRestTimerForWorkout }));
 function setQueue(uuids: string[]): void {
   queueState.queue = queued(uuids);
-  for (const listener of queueListeners) listener();
+  for (const listener of queueListeners) {
+    listener();
+  }
 }
 
 const storage = vi.hoisted(() => ({

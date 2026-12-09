@@ -44,12 +44,20 @@ export const AUTH_GATED_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof ClimbFilters>;
 
 function isValidEntry(entry: unknown): entry is RecentFilter {
-  if (entry == null || typeof entry !== 'object') return false;
+  if (entry == null || typeof entry !== 'object') {
+    return false;
+  }
   const candidate = entry as { filters?: { sortBy?: unknown; status?: unknown }; id?: unknown; label?: unknown };
-  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') return false;
+  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') {
+    return false;
+  }
   const filters = candidate.filters;
-  if (filters == null) return false;
-  if (typeof filters.sortBy !== 'string' || !(SORT_OPTIONS as readonly string[]).includes(filters.sortBy)) return false;
+  if (filters == null) {
+    return false;
+  }
+  if (typeof filters.sortBy !== 'string' || !(SORT_OPTIONS as readonly string[]).includes(filters.sortBy)) {
+    return false;
+  }
   // If status is present but unknown, drop. Missing status is normalized
   // later (older app versions wrote entries before the field existed); see
   // normalizeEntry.
@@ -103,9 +111,13 @@ function stripAuthGatedFields(filters: ClimbFilters): ClimbFilters {
 export async function getRecentFilters(options?: { isAuthenticated?: boolean }): Promise<RecentFilter[]> {
   try {
     const value = await readSecureValue(RECENT_FILTERS_KEY);
-    if (!value) return [];
+    if (!value) {
+      return [];
+    }
     const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
     const valid = parsed.filter(isValidEntry).map(normalizeEntry).filter(stillFilters).slice(0, MAX_ITEMS);
     if (options?.isAuthenticated === false) {
       return valid.map((entry) => ({ ...entry, filters: stripAuthGatedFields(entry.filters) }));

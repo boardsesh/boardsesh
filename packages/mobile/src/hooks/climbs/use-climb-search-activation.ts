@@ -139,7 +139,9 @@ export function useClimbSearchActivation({
 
   const handleClimbPress = useCallback(
     (climb: Climb, readyBoardArt?: import('../../lib/board-render/ready-board-art').ReadyBoardArtSnapshot) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       // First, before the navigation work below: the play drawer needs ~110ms to
       // mount and measure, and this render fits inside that.
       requestPlayBoardPrewarm({ boardName: boardName as BoardName, layoutId, sizeId, setIds }, climb.frames);
@@ -158,7 +160,9 @@ export function useClimbSearchActivation({
   // still reaches what they swiped (#6772).
   const handlePlayNext = useCallback(
     (climb: Climb) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       void playNext({ item: { uuid: randomUUID(), climb } });
     },
     [playNext],
@@ -170,7 +174,9 @@ export function useClimbSearchActivation({
   const handleOpenClimbActions = useCallback(
     (climb: Climb) => {
       const target = getClimbActions(climb);
-      if (!target) return target;
+      if (!target) {
+        return target;
+      }
       return { ...target, resolveClimb: async () => (isPlaceholderDataRef.current ? null : climb) };
     },
     [getClimbActions],
@@ -178,7 +184,9 @@ export function useClimbSearchActivation({
 
   const handleOpenAddToPlaylist = useCallback(
     (climb: Climb, anchorPoint?: WindowAnchorPoint) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       openAddToPlaylist(climb, undefined, anchorPoint);
     },
     [openAddToPlaylist],

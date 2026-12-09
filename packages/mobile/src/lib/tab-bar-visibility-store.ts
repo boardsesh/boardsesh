@@ -26,10 +26,14 @@ let lastFlipInstant = false;
 const listeners = new Set<() => void>();
 
 function publishHidden(next: boolean, instant = false): void {
-  if (next === hidden) return;
+  if (next === hidden) {
+    return;
+  }
   hidden = next;
   lastFlipInstant = instant;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** The controller publishes the gate and the Reduce Motion setting here. */
@@ -38,7 +42,9 @@ export function configureTabBarVisibility(next: { enabled: boolean; reduceMotion
   reduceMotion = next.reduceMotion;
   // Instant: the gate closes on a push, where the bar snaps back in flow, and
   // the chrome must not trail it.
-  if (!gateOpen) publishHidden(false, true);
+  if (!gateOpen) {
+    publishHidden(false, true);
+  }
 }
 
 /** Tab focus or route change: show the bar and forget every list's offset. */

@@ -69,7 +69,9 @@ export function fitSprayPhoto({
   /** Keep the bottom bar's room and the safe area free under the photo. Defaults to true. */
   reserveBottom?: boolean;
 }): SprayPhotoFrame {
-  if (!(areaWidth > 0) || !(photoWidth > 0) || !(photoHeight > 0)) return NO_FRAME;
+  if (!(areaWidth > 0) || !(photoWidth > 0) || !(photoHeight > 0)) {
+    return NO_FRAME;
+  }
   const aspect = photoWidth / photoHeight;
   const bottomReserve = reserveBottom ? bottomInset + SPRAY_BAR_RESERVE : 0;
   const slotHeight = Math.max(MIN_SLOT_HEIGHT, areaHeight - bottomReserve);

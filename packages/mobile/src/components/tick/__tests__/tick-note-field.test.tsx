@@ -270,10 +270,14 @@ describe('TickNoteField', () => {
  *  sum rather than one edge, so the arithmetic below holds even if the two
  *  edges ever differ — and so this helper never asserts on the caller's behalf. */
 function totalVerticalPaddingOf(style: Record<string, unknown>): number {
-  if (style.paddingVertical != null) return 2 * Number(style.paddingVertical);
+  if (style.paddingVertical != null) {
+    return 2 * Number(style.paddingVertical);
+  }
   if (style.paddingTop != null || style.paddingBottom != null) {
     return Number(style.paddingTop ?? 0) + Number(style.paddingBottom ?? 0);
   }
-  if (style.padding != null) return 2 * Number(style.padding);
+  if (style.padding != null) {
+    return 2 * Number(style.padding);
+  }
   return 0;
 }

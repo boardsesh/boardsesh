@@ -66,9 +66,15 @@ export function useHomeBoard(): HomeBoardResult {
   );
 
   const board = useMemo<UserBoard | null>(() => {
-    if (activeBoard) return activeBoard;
-    if (!boards || boards.length === 0) return null;
-    if (boards.length === 1) return boards[0];
+    if (activeBoard) {
+      return activeBoard;
+    }
+    if (!boards || boards.length === 0) {
+      return null;
+    }
+    if (boards.length === 1) {
+      return boards[0];
+    }
 
     if (tickCountsByBoard) {
       let topType: string | null = null;

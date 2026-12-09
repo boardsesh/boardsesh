@@ -25,7 +25,9 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     useCallback(() => {
       let cancelled = false;
       void hasBoardRevealTipPending().then((pending) => {
-        if (cancelled || !pending) return;
+        if (cancelled || !pending) {
+          return;
+        }
         setRevealTipVisible(true);
         void clearBoardRevealTipPending();
       });
@@ -56,7 +58,9 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     useCallback(() => {
       let cancelled = false;
       void hasSeenTip(ONBOARDING_TIP_QUICKACTIONS_KEY).then((seen) => {
-        if (!cancelled && !seen) setQuickActionsTipArmed(true);
+        if (!cancelled && !seen) {
+          setQuickActionsTipArmed(true);
+        }
       });
       return () => {
         cancelled = true;
@@ -74,7 +78,9 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     climbCount: climbCount,
   });
   useEffect(() => {
-    if (showQuickActionsTip) void markTipSeen(ONBOARDING_TIP_QUICKACTIONS_KEY);
+    if (showQuickActionsTip) {
+      void markTipSeen(ONBOARDING_TIP_QUICKACTIONS_KEY);
+    }
   }, [showQuickActionsTip]);
   // The player's preview-first card waits while any of this list's cards is on
   // screen: on a tablet the player pane sits beside this list. A phone's player

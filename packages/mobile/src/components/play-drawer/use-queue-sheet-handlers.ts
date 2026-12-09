@@ -154,7 +154,9 @@ export function useQueueSheetHandlers({
   // sheet, which stays open beneath) pre-filled with the active session.
   const handleTickHistory = useCallback(
     (item: ClimbQueueItem, presentLogAscent = openLogAscent) => {
-      if (!storedBoardConfig) return;
+      if (!storedBoardConfig) {
+        return;
+      }
       presentLogAscent({
         climb: item.climb,
         climbUuid: item.climb.uuid,

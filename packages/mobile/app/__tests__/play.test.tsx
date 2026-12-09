@@ -214,7 +214,9 @@ function flushFrame() {
 function renderPlayer() {
   const rendered = render(createElement(PlayScreen));
   const animation = player.swipeDismiss;
-  if (!animation) throw new Error('player did not receive the route animation');
+  if (!animation) {
+    throw new Error('player did not receive the route animation');
+  }
   return { ...rendered, animation };
 }
 
@@ -233,7 +235,9 @@ beforeEach(() => {
     const callback = () => listener({ defaultPrevented: event === 'removePrevented' });
     navigation.removalListeners.set(event, callback);
     return () => {
-      if (navigation.removalListeners.get(event) === callback) navigation.removalListeners.delete(event);
+      if (navigation.removalListeners.get(event) === callback) {
+        navigation.removalListeners.delete(event);
+      }
     };
   });
   frames.clear();

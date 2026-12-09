@@ -202,20 +202,25 @@ export function ValueSlider({
   // SharedValue with `.get()` (Reanimated's JS-thread accessor), not `.value`.
   useEffect(() => {
     committedPosition.value = value;
-    if (usable <= 0 || dragging.get()) return;
+    if (usable <= 0 || dragging.get()) {
+      return;
+    }
     position.value = trackPosition(toRatio(value), usable);
   }, [value, usable, toRatio, position, dragging, committedPosition]);
 
   const reportLive = useCallback(
     (px: number) => {
-      if (!disabledRef.current && gestureEpoch === gestureEpochRef.current.epoch)
+      if (!disabledRef.current && gestureEpoch === gestureEpochRef.current.epoch) {
         onLiveChange(round(toValue(positionToRatio(px, usable))));
+      }
     },
     [onLiveChange, round, toValue, usable, gestureEpoch],
   );
   const commit = useCallback(
     (px: number) => {
-      if (disabledRef.current || gestureEpoch !== gestureEpochRef.current.epoch) return;
+      if (disabledRef.current || gestureEpoch !== gestureEpochRef.current.epoch) {
+        return;
+      }
       const raw = toValue(positionToRatio(px, usable));
       const rounded = round(raw);
       const snapped = magnet ? magnet(rounded, raw) : rounded;
@@ -228,9 +233,14 @@ export function ValueSlider({
   // slider can't express, otherwise the committed value is re-reported.
   const restore = useCallback(
     (committed: number) => {
-      if (disabledRef.current || gestureEpoch !== gestureEpochRef.current.epoch) return;
-      if (onCancel) onCancel();
-      else onLiveChange(committed);
+      if (disabledRef.current || gestureEpoch !== gestureEpochRef.current.epoch) {
+        return;
+      }
+      if (onCancel) {
+        onCancel();
+      } else {
+        onLiveChange(committed);
+      }
     },
     [onCancel, onLiveChange, gestureEpoch],
   );
@@ -246,7 +256,9 @@ export function ValueSlider({
         .onBegin(() => {
           dragging.value = true;
           startPosition.value = position.value;
-          if (!reduceMotion) thumbScale.value = withSpring(1.25, springs.snappy);
+          if (!reduceMotion) {
+            thumbScale.value = withSpring(1.25, springs.snappy);
+          }
           const atThumb = round(toValue(positionToRatio(position.value, usable)));
           lastNotch.value = notch(atThumb);
           lastNotchPosition.value = position.value;
@@ -279,7 +291,9 @@ export function ValueSlider({
         })
         .onFinalize((_event, success) => {
           dragging.value = false;
-          if (!reduceMotion) thumbScale.value = withSpring(1, springs.snappy);
+          if (!reduceMotion) {
+            thumbScale.value = withSpring(1, springs.snappy);
+          }
           // A cancelled drag never reaches `onEnd`, so nothing commits — but the
           // caller has been showing live values the whole way down and the prop
           // it mirrors never moved, so the effect that syncs them won't re-fire.
@@ -318,7 +332,9 @@ export function ValueSlider({
       Gesture.Tap()
         .enabled(!disabled)
         .onEnd((event) => {
-          if (usable <= 0) return;
+          if (usable <= 0) {
+            return;
+          }
           const next = Math.max(0, Math.min(usable, event.x - THUMB_SIZE / 2));
           position.value = next;
           runOnJS(reportLive)(next);
@@ -344,8 +360,9 @@ export function ValueSlider({
         disabledRef.current ||
         gestureEpoch !== gestureEpochRef.current.epoch ||
         (nativeEvent.actionName !== 'increment' && nativeEvent.actionName !== 'decrement')
-      )
+      ) {
         return;
+      }
       const next = adjust(value, nativeEvent.actionName === 'increment' ? 1 : -1);
       onLiveChange(next);
       onCommit(next);

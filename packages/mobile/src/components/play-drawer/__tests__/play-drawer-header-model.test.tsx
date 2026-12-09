@@ -193,7 +193,9 @@ describe('the swipe header across a commit', () => {
   it('keeps the neighbour’s header mounted when it becomes the current one', () => {
     const { result } = renderHook(() => useLivePlayDrawerHeaderModel(args));
     const model = result.current;
-    if (!model) throw new Error('no model');
+    if (!model) {
+      throw new Error('no model');
+    }
     const { getByText, rerender } = render(createElement(LivePlayDrawerHeader, { ...args, peek: true }));
     const drawnName = getByText('Original');
 

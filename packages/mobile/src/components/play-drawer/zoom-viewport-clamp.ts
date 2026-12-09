@@ -92,7 +92,9 @@ export function clampAxisTranslation(
   bandEnd: number,
 ): number {
   'worklet';
-  if (scale <= 1) return 0;
+  if (scale <= 1) {
+    return 0;
+  }
   const overflow = renderExtent * (scale - 1);
   // Where the leading edge sits when the trailing edge is on the band's end.
   const lastEdge = bandEnd - renderExtent - overflow;
@@ -105,7 +107,9 @@ export function clampAxisTranslation(
   const highest = Math.min(bandHighest, overflow / 2);
   // A photo that starts outside its band can leave the two ranges disjoint;
   // the band wins, so every edge stays reachable.
-  if (lowest > highest) return Math.max(bandLowest, Math.min(bandHighest, translation));
+  if (lowest > highest) {
+    return Math.max(bandLowest, Math.min(bandHighest, translation));
+  }
   return Math.max(lowest, Math.min(highest, translation));
 }
 

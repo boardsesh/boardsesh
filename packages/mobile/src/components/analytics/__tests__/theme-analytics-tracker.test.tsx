@@ -61,7 +61,9 @@ describe('ThemeAnalyticsTracker', () => {
     const { unmount } = render(createElement(ThemeAnalyticsTracker));
     expect(reregisterThemeProperties).not.toHaveBeenCalled();
 
-    for (const listener of initializedListeners) listener();
+    for (const listener of initializedListeners) {
+      listener();
+    }
     expect(reregisterThemeProperties).toHaveBeenCalledTimes(1);
 
     unmount();

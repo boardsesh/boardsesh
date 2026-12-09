@@ -133,21 +133,27 @@ function reduceConnectivity(state: BannerState, event: Extract<BannerEvent, { ty
     // copy and no icon. Hold whatever is on screen rather than reading it as
     // the back-online branch below, which would fake a recovery mid-outage.
     const reason = event.reason;
-    if (reason === null) return state;
+    if (reason === null) {
+      return state;
+    }
     // `since` comes from the connectivity store so two surfaces agree on when the
     // outage began; `now` is the fallback for a store that has not stamped it.
     const since = event.since ?? event.now;
     // Same reason, same start: the store re-published (a probe result, a
     // subscriber joining) without anything changing. Not a new episode — a
     // re-expand here would fight a climber who just collapsed the card.
-    if (state.kind === 'active' && state.reason === reason && state.since === since) return state;
+    if (state.kind === 'active' && state.reason === reason && state.since === since) {
+      return state;
+    }
     return startEpisode(state, reason, since, event.now);
   }
 
   // Back online. Only an ACTIVE outage recovers — a `recovering` / `synced` /
   // `needs_retry` banner is already past this point, and re-entering recovery
   // from them would restart the drain animation on every online re-publish.
-  if (state.kind !== 'active') return state;
+  if (state.kind !== 'active') {
+    return state;
+  }
   if (state.pendingCount === 0) {
     // Nothing was queued, so there is nothing to watch drain. Say so and go.
     return { kind: 'synced', recoveredAt: event.now, settledAt: event.now, outcome: 'nothing_pending' };
@@ -169,7 +175,9 @@ function reduceConnectivity(state: BannerState, event: Extract<BannerEvent, { ty
 
 function reduceOutbox(state: BannerState, event: Extract<BannerEvent, { type: 'outbox' }>): BannerState {
   if (state.kind === 'active') {
-    if (state.pendingCount === event.pendingCount && state.deadLetterCount === event.deadLetterCount) return state;
+    if (state.pendingCount === event.pendingCount && state.deadLetterCount === event.deadLetterCount) {
+      return state;
+    }
     return { ...state, pendingCount: event.pendingCount, deadLetterCount: event.deadLetterCount };
   }
 
@@ -177,19 +185,27 @@ function reduceOutbox(state: BannerState, event: Extract<BannerEvent, { type: 'o
     // The sync-issues screen is where these get retried or discarded, and either
     // way the outbox is what says so. Without this the banner would sit on a
     // problem the climber already fixed until they dismissed it by hand.
-    if (event.deadLetterCount === 0) return HIDDEN;
+    if (event.deadLetterCount === 0) {
+      return HIDDEN;
+    }
     // `deadLettered` counts what THIS drain gave up on, so it may only shrink —
     // a dead letter arriving from somewhere else must not inflate the number the
     // banner attributes to the reconnection.
     const deadLettered = Math.min(state.deadLettered, event.deadLetterCount);
-    if (deadLettered === state.deadLettered && event.pendingCount === state.pendingCount) return state;
+    if (deadLettered === state.deadLettered && event.pendingCount === state.pendingCount) {
+      return state;
+    }
     return { kind: 'needs_retry', deadLettered, pendingCount: event.pendingCount };
   }
 
-  if (state.kind !== 'recovering') return state;
+  if (state.kind !== 'recovering') {
+    return state;
+  }
 
   if (event.pendingCount > 0) {
-    if (state.pendingCount === event.pendingCount && state.deadLetterCount === event.deadLetterCount) return state;
+    if (state.pendingCount === event.pendingCount && state.deadLetterCount === event.deadLetterCount) {
+      return state;
+    }
     return { ...state, pendingCount: event.pendingCount, deadLetterCount: event.deadLetterCount };
   }
 
@@ -211,7 +227,9 @@ function reduceTick(state: BannerState, now: number, timing: BannerTiming): Bann
         now - state.expandedAt >= timing.DEVICE_OFFLINE_COLLAPSE_MS;
       const shouldClearStillDown =
         state.retry === 'stillDown' && state.retryAt !== null && now - state.retryAt >= timing.STILL_DOWN_MS;
-      if (!shouldCollapse && !shouldClearStillDown) return state;
+      if (!shouldCollapse && !shouldClearStillDown) {
+        return state;
+      }
       return {
         ...state,
         expanded: shouldCollapse ? false : state.expanded,
@@ -249,12 +267,16 @@ export function reduceBanner(
       // Dismiss can never hide a live outage. Sends are piling up on the phone
       // and the pill is the climber's only route back to the explanation — and,
       // in offline mode, their only route back online.
-      if (state.kind === 'active') return state.expanded ? { ...state, expanded: false } : state;
+      if (state.kind === 'active') {
+        return state.expanded ? { ...state, expanded: false } : state;
+      }
       // Everything else is transient or already resolved, so "Hide" means hide.
       return state.kind === 'hidden' ? state : HIDDEN;
 
     case 'expand':
-      if (state.kind !== 'active' || state.expanded) return state;
+      if (state.kind !== 'active' || state.expanded) {
+        return state;
+      }
       // Restart the auto-collapse window: the climber just asked to read this,
       // so they get the full window rather than whatever is left of the
       // episode's original one.
@@ -263,16 +285,22 @@ export function reduceBanner(
     case 'retry_started':
       // A second tap on a probe already in flight is impatience, not a new
       // attempt — don't let it inflate the tap count either.
-      if (state.kind !== 'active' || state.retry === 'inFlight') return state;
+      if (state.kind !== 'active' || state.retry === 'inFlight') {
+        return state;
+      }
       return { ...state, retry: 'inFlight', retryAt: null, retryTaps: state.retryTaps + 1 };
 
     case 'retry_result':
-      if (state.kind !== 'active') return state;
+      if (state.kind !== 'active') {
+        return state;
+      }
       // A reachable probe changes nothing here on purpose: the connectivity
       // store is the single source of "we are back", and it emits its own event.
       // Recovering from the probe result too would race it and could open the
       // recovery card off a reading the store then contradicts.
-      if (event.backend === 'reachable') return state;
+      if (event.backend === 'reachable') {
+        return state;
+      }
       // `unknown` (a probe that could not decide) is grouped with `unreachable`:
       // it is not evidence of recovery, and leaving the spinner running forever
       // would be the only other option.
@@ -308,7 +336,9 @@ export function nextTickDelayMs(state: BannerState, now: number, timing: BannerT
     default:
       break;
   }
-  if (deadlines.length === 0) return null;
+  if (deadlines.length === 0) {
+    return null;
+  }
   // Floored at 0 rather than allowed negative: an overdue deadline (the app was
   // backgrounded through it) must fire on the next turn, not immediately in a
   // loop, and a negative setTimeout delay is a silent zero anyway.

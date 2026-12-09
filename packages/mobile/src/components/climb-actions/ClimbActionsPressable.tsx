@@ -50,8 +50,11 @@ export function ClimbActionsPressable({
   const pressedStyle = useAnimatedStyle(() => ({ opacity: 1 - (1 - PRESSED_OPACITY) * pressed.value }));
   const onAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'activate') press();
-      else menu.onAccessibilityAction(event);
+      if (event.nativeEvent.actionName === 'activate') {
+        press();
+      } else {
+        menu.onAccessibilityAction(event);
+      }
     },
     [press, menu.onAccessibilityAction],
   );

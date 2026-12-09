@@ -65,7 +65,9 @@ export function useLogAscentAction(
   // the visible list rows the screen already fetched, so the ticked-state is
   // accurate on every tab.
   useEffect(() => {
-    if (boardActions && climb.uuid) void boardActions.getLogbook([climb.uuid]);
+    if (boardActions && climb.uuid) {
+      void boardActions.getLogbook([climb.uuid]);
+    }
   }, [boardActions, climb.uuid]);
 
   // Success burst: pop once when a fresh send/flash lands for the climb the user
@@ -94,7 +96,9 @@ export function useLogAscentAction(
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
   const logAscent = useCallback(() => {
-    if (!boardConfig) return;
+    if (!boardConfig) {
+      return;
+    }
     pendingRef.current = true;
     hapticSelection();
     track(SHARED_EVENTS.QuickTickOpened, {

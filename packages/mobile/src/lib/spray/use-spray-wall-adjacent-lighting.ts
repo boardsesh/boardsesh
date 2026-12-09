@@ -26,14 +26,18 @@ export function useSprayWallAdjacentLightingEligible(
   const [answer, setAnswer] = useState<AdjacentLightingAnswer | null>(null);
 
   useEffect(() => {
-    if (wallUuid === null) return undefined;
+    if (wallUuid === null) {
+      return undefined;
+    }
     let latestRead = 0;
     const read = () => {
       const thisRead = ++latestRead;
       setAnswer(null);
       Promise.all([loadSprayWallLedSettings(wallUuid), loadSprayWallTnutLayout(wallUuid)]).then(
         ([settings, layout]) => {
-          if (thisRead !== latestRead) return;
+          if (thisRead !== latestRead) {
+            return;
+          }
           setAnswer({
             wallUuid,
             eligible:
@@ -43,13 +47,17 @@ export function useSprayWallAdjacentLightingEligible(
           });
         },
         () => {
-          if (thisRead === latestRead) setAnswer({ wallUuid, eligible: false });
+          if (thisRead === latestRead) {
+            setAnswer({ wallUuid, eligible: false });
+          }
         },
       );
     };
     read();
     const unsubscribe = subscribeSprayLedConfiguration((changedWallUuid) => {
-      if (changedWallUuid === wallUuid) read();
+      if (changedWallUuid === wallUuid) {
+        read();
+      }
     });
     return () => {
       latestRead = -1;

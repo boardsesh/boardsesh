@@ -99,7 +99,9 @@ vi.mock('../../lib/analytics', () => ({
   identify: (distinctId: string, properties?: unknown) => {
     identityCalls.push(['identify', distinctId, properties]);
     const previousDistinctId = sdk.distinctId ?? sdk.anonymousId;
-    if (distinctId === previousDistinctId) return;
+    if (distinctId === previousDistinctId) {
+      return;
+    }
     sdk.anonymousId = previousDistinctId;
     sdk.distinctId = distinctId;
     wireCalls.push(['$identify', distinctId]);
@@ -119,14 +121,18 @@ vi.mock('../../lib/analytics', () => ({
   // Like the real one: runs the callback before returning once the SDK is
   // loaded, and waits for the load otherwise (`finishSdkLoad` below).
   onAnalyticsReady: (callback: () => void) => {
-    if (!sdk.enabled) return () => {};
+    if (!sdk.enabled) {
+      return () => {};
+    }
     if (sdk.loaded) {
       callback();
       return () => {};
     }
     let cancelled = false;
     sdk.pendingReady.push(() => {
-      if (!cancelled) callback();
+      if (!cancelled) {
+        callback();
+      }
     });
     return () => {
       cancelled = true;
@@ -341,7 +347,9 @@ describe('PartyProfileProvider', () => {
     await act(async () => {
       sdk.loaded = true;
       const waiting = sdk.pendingReady.splice(0);
-      for (const run of waiting) run();
+      for (const run of waiting) {
+        run();
+      }
     });
   }
 

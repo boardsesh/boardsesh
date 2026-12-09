@@ -22,7 +22,9 @@ const DOT_SIZE = 6;
 export function RailIndexDots({ count, activeIndex }: { count: number; activeIndex: number }) {
   const { brandColors, systemColors } = useTheme();
 
-  if (count < 2) return null;
+  if (count < 2) {
+    return null;
+  }
 
   return (
     <View

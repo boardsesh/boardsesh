@@ -104,7 +104,9 @@ describe('holdFromStroke', () => {
   it('turns a drawn loop into a hold whose centre and radius match the loop', () => {
     const result = holdFromStroke(circleStroke(300, 400, 24));
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.hold.cx).toBeCloseTo(300, 0);
     expect(result.hold.cy).toBeCloseTo(400, 0);
     expect(result.hold.r).toBeCloseTo(24, 0);
@@ -114,7 +116,9 @@ describe('holdFromStroke', () => {
   it('produces an outline whose coordinates are in radius units of its own radius', () => {
     const result = holdFromStroke(circleStroke(300, 400, 24));
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) return;
+    if (!result.ok || !result.hold.outline) {
+      return;
+    }
     for (const coordinate of result.hold.outline) {
       expect(Math.abs(coordinate)).toBeLessThanOrEqual(MAX_RING_COORDINATE);
     }
@@ -144,7 +148,9 @@ describe('holdFromPolygon', () => {
   it('turns four corners into a hold centred in the square with a storable ring', () => {
     const result = holdFromPolygon(square);
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) throw new Error('expected a traced hold');
+    if (!result.ok || !result.hold.outline) {
+      throw new Error('expected a traced hold');
+    }
     expect(result.hold.cx).toBeCloseTo(120);
     expect(result.hold.cy).toBeCloseTo(120);
     expect(result.hold.outline).toHaveLength(8);
@@ -196,7 +202,9 @@ describe('holdFromPolygon', () => {
   it('accepts exactly the cap', () => {
     const result = holdFromPolygon(circleStroke(500, 500, 200, POLYGON_MAX_VERTICES));
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) throw new Error('expected a traced hold');
+    if (!result.ok || !result.hold.outline) {
+      throw new Error('expected a traced hold');
+    }
     expect(result.hold.outline).toHaveLength(MAX_RING_NUMBERS);
   });
 
@@ -219,14 +227,18 @@ describe('holdFromPolygon', () => {
   it('drops a closing corner that repeats the first', () => {
     const result = holdFromPolygon([...square, [100.2, 100.1]]);
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) throw new Error('expected a traced hold');
+    if (!result.ok || !result.hold.outline) {
+      throw new Error('expected a traced hold');
+    }
     expect(result.hold.outline).toHaveLength(8);
   });
 
   it('drops a corner tapped twice in a row', () => {
     const result = holdFromPolygon([square[0], square[1], [140.1, 100.2], square[2], square[3]]);
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) throw new Error('expected a traced hold');
+    if (!result.ok || !result.hold.outline) {
+      throw new Error('expected a traced hold');
+    }
     expect(result.hold.outline).toHaveLength(8);
   });
 
@@ -240,7 +252,9 @@ describe('holdFromPolygon', () => {
       [0, 100],
     ]);
     expect(result.ok).toBe(true);
-    if (!result.ok || !result.hold.outline) throw new Error('expected a traced hold');
+    if (!result.ok || !result.hold.outline) {
+      throw new Error('expected a traced hold');
+    }
     expect(result.hold.outline).toHaveLength(10);
   });
 });
@@ -333,7 +347,9 @@ describe('mergeHoldGeometry', () => {
   it('produces one hold covering both', () => {
     const merged = mergeHoldGeometry(left, right);
     expect(merged).not.toBeNull();
-    if (!merged) return;
+    if (!merged) {
+      return;
+    }
     expect(merged.cx).toBeCloseTo(120, 0);
     expect(merged.cy).toBeCloseTo(100, 0);
     // The SILHOUETTE is what covers both — the hull is taken over every boundary
@@ -347,7 +363,9 @@ describe('mergeHoldGeometry', () => {
   it('keeps the union inside the storable coordinate bound', () => {
     const merged = mergeHoldGeometry(left, { cx: 900, cy: 100, r: 20, outline: null });
     expect(merged).not.toBeNull();
-    if (!merged?.outline) return;
+    if (!merged?.outline) {
+      return;
+    }
     for (const coordinate of merged.outline) {
       expect(Math.abs(coordinate)).toBeLessThanOrEqual(MAX_RING_COORDINATE);
     }
@@ -356,7 +374,9 @@ describe('mergeHoldGeometry', () => {
   it('merges a traced silhouette with a plain circle', () => {
     const traced = holdFromStroke(circleStroke(100, 100, 20));
     expect(traced.ok).toBe(true);
-    if (!traced.ok) return;
+    if (!traced.ok) {
+      return;
+    }
     const merged = mergeHoldGeometry(traced.hold, right);
     expect(merged?.outline).not.toBeNull();
   });
@@ -366,7 +386,9 @@ describe('holdBoundaryPoints', () => {
   it('samples a circle for a hold with no outline', () => {
     const points = holdBoundaryPoints({ cx: 0, cy: 0, r: 10, outline: null }, 8);
     expect(points).toHaveLength(8);
-    for (const [x, y] of points) expect(Math.hypot(x, y)).toBeCloseTo(10, 6);
+    for (const [x, y] of points) {
+      expect(Math.hypot(x, y)).toBeCloseTo(10, 6);
+    }
   });
 
   it('walks the stored ring back into board px for a traced hold', () => {

@@ -85,10 +85,14 @@ export function LogAscentSheetView({
   );
 
   const handleDetentChange = useCallback((index: number) => {
-    if (index >= 0) setExpanded(index > 0);
+    if (index >= 0) {
+      setExpanded(index > 0);
+    }
   }, []);
   const handleNoteFocus = useCallback(() => {
-    if (Platform.OS !== 'android' && !expanded) sheetRef.current?.snapToIndex(CREATE_TICK_SNAP_POINTS.length - 1);
+    if (Platform.OS !== 'android' && !expanded) {
+      sheetRef.current?.snapToIndex(CREATE_TICK_SNAP_POINTS.length - 1);
+    }
   }, [expanded]);
 
   useEffect(() => {

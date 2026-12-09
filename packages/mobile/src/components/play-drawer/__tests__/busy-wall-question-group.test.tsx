@@ -60,7 +60,9 @@ vi.mock('react-native', () => ({
         'data-testid': testID,
         'data-style': JSON.stringify(flatten(style)),
         ref: () => {
-          if (testID === 'busy-wall-question') layouts.row = onLayout;
+          if (testID === 'busy-wall-question') {
+            layouts.row = onLayout;
+          }
         },
       },
       children,
@@ -84,7 +86,9 @@ vi.mock('../../Text', () => ({
         'data-color': color,
         'data-measure': onLayout ? 'true' : undefined,
         ref: () => {
-          if (onLayout) layouts.labels.set(String(children), onLayout);
+          if (onLayout) {
+            layouts.labels.set(String(children), onLayout);
+          }
         },
       },
       children,

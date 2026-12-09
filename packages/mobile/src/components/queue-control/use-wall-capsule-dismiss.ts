@@ -33,14 +33,20 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
   const clearPanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const commitDismiss = useCallback((origin: string) => {
-    if (!mounted.current || origin !== latest.current.occurrenceKey || committed.current === origin) return;
+    if (!mounted.current || origin !== latest.current.occurrenceKey || committed.current === origin) {
+      return;
+    }
     const dismiss = latest.current.onDismiss;
-    if (!dismiss) return;
+    if (!dismiss) {
+      return;
+    }
     committed.current = origin;
     dismiss(origin);
   }, []);
   const beginTouch = useCallback(() => {
-    if (clearPanTimer.current !== null) clearTimeout(clearPanTimer.current);
+    if (clearPanTimer.current !== null) {
+      clearTimeout(clearPanTimer.current);
+    }
     clearPanTimer.current = null;
     panned.current = false;
   }, []);
@@ -49,7 +55,9 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
   }, []);
   const finishTouch = useCallback(() => {
     // Native Pressable/LargeContentViewer may deliver their release after the pan.
-    if (clearPanTimer.current !== null) clearTimeout(clearPanTimer.current);
+    if (clearPanTimer.current !== null) {
+      clearTimeout(clearPanTimer.current);
+    }
     clearPanTimer.current = setTimeout(() => {
       clearPanTimer.current = null;
       panned.current = false;
@@ -70,7 +78,9 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
     return () => {
       mounted.current = false;
       cancelAnimation(translateX);
-      if (clearPanTimer.current !== null) clearTimeout(clearPanTimer.current);
+      if (clearPanTimer.current !== null) {
+        clearTimeout(clearPanTimer.current);
+      }
     };
   }, [translateX]);
 
@@ -87,16 +97,22 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
     maxPointers: 1,
     onBegin: () => {
       'worklet';
-      if (occurrenceKey !== currentOccurrence.value || dismissing.value) return;
+      if (occurrenceKey !== currentOccurrence.value || dismissing.value) {
+        return;
+      }
       startedOccurrence.value = occurrenceKey;
       activated.value = false;
       runOnJS(beginTouch)();
     },
     onActivate: () => {
       'worklet';
-      if (occurrenceKey !== currentOccurrence.value) return;
+      if (occurrenceKey !== currentOccurrence.value) {
+        return;
+      }
       runOnJS(markPanned)();
-      if (startedOccurrence.value !== currentOccurrence.value || dismissing.value) return;
+      if (startedOccurrence.value !== currentOccurrence.value || dismissing.value) {
+        return;
+      }
       activated.value = true;
       cancelAnimation(translateX);
     },
@@ -107,8 +123,9 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
         !activated.value ||
         startedOccurrence.value !== currentOccurrence.value ||
         dismissing.value
-      )
+      ) {
         return;
+      }
       translateX.value = Math.max(-width.value, Math.min(0, event.translationX));
     },
     onDeactivate: (event) => {
@@ -118,8 +135,9 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
         !activated.value ||
         startedOccurrence.value !== currentOccurrence.value ||
         dismissing.value
-      )
+      ) {
         return;
+      }
       const progress = width.value > 0 ? Math.max(0, -event.translationX / width.value) : 0;
       const commits = progress >= 0.55 || (progress >= 0.25 && event.velocityX <= -800);
       if (event.canceled || !commits) {
@@ -134,12 +152,16 @@ export function useWallCapsuleDismiss({ occurrenceKey, onDismiss, reduceMotion }
       }
       translateX.value = withTiming(-width.value, { duration: timing.fast }, (finished) => {
         'worklet';
-        if (finished && currentOccurrence.value === origin) runOnJS(commitDismiss)(origin);
+        if (finished && currentOccurrence.value === origin) {
+          runOnJS(commitDismiss)(origin);
+        }
       });
     },
     onFinalize: () => {
       'worklet';
-      if (occurrenceKey !== currentOccurrence.value) return;
+      if (occurrenceKey !== currentOccurrence.value) {
+        return;
+      }
       activated.value = false;
       runOnJS(finishTouch)();
     },

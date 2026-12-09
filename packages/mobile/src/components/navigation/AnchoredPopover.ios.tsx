@@ -12,7 +12,9 @@ export function AnchoredPopover({ visible, onClose, trigger, content, width = 36
         attachmentAnchor="bottom"
         arrowEdge="top"
         onIsPresentedChange={(presented) => {
-          if (!presented) onClose();
+          if (!presented) {
+            onClose();
+          }
         }}
       >
         <Popover.Trigger>

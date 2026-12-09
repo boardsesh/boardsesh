@@ -56,7 +56,9 @@ export function useSprayWallReports(enabled: boolean, sessionScope: number) {
     staleTime: 0,
     // Refresh before the shortest private photo signature expires.
     refetchInterval: (query) => {
-      if (!enabled) return false;
+      if (!enabled) {
+        return false;
+      }
       const expires =
         query.state.data
           ?.flatMap((report) => (report.photo ? [Date.parse(report.photo.expiresAt)] : []))

@@ -64,7 +64,9 @@ export function usePersistedClimbSearch(options: Options) {
     void getLastSearch(board, { isAuthenticated: authenticated })
       .catch(() => null)
       .then((saved) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         replace(
           saved
             ? filtersForBoard(statusForAuth(saved.filters, authenticated), board.boardName)
@@ -82,7 +84,9 @@ export function usePersistedClimbSearch(options: Options) {
   }, [scopeKey]);
   const ready = scopeKey !== null && restoredScope === scopeKey;
   useEffect(() => {
-    if (!boardConfig || !ready) return;
+    if (!boardConfig || !ready) {
+      return;
+    }
     const timeout = setTimeout(() => {
       void saveLastSearch(boardConfig, filters, name, boardFilters);
     }, 600);

@@ -11,7 +11,9 @@ export async function consumeAndReportInterruptedLiveActivityIntents(): Promise<
   // them stored until a reporter exists. A production build whose Sentry DSN
   // is missing or mis-injected must not silently destroy the evidence #4077
   // needs; the store is ring- and TTL-bounded, so deferring costs nothing.
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   const diagnostics = await consumeInterruptedLiveActivityIntentRuns();
   for (const diagnostic of diagnostics) {
     captureLiveActivityIntentDiagnostic(diagnostic);
@@ -33,7 +35,9 @@ export function LiveActivityIntentDiagnostics() {
     let consumptionInFlight = false;
 
     const consumeIfForegrounded = async () => {
-      if (disposed || consumptionInFlight || AppState.currentState !== 'active') return;
+      if (disposed || consumptionInFlight || AppState.currentState !== 'active') {
+        return;
+      }
       consumptionInFlight = true;
       try {
         await consumeAndReportInterruptedLiveActivityIntents();

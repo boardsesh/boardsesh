@@ -21,10 +21,14 @@ export function isGpuConfigWarm(gpuWarmKey: string): boolean {
 }
 
 export function markGpuConfigWarm(gpuWarmKey: string): void {
-  if (warmConfigs.has(gpuWarmKey)) return;
+  if (warmConfigs.has(gpuWarmKey)) {
+    return;
+  }
   // Insertion order is the eviction order; an evicted drawing only costs one
   // early PNG the next time it opens cold.
-  if (warmConfigs.size >= MAX_WARM_CONFIGS) warmConfigs.delete(warmConfigs.values().next().value!);
+  if (warmConfigs.size >= MAX_WARM_CONFIGS) {
+    warmConfigs.delete(warmConfigs.values().next().value!);
+  }
   warmConfigs.add(gpuWarmKey);
 }
 

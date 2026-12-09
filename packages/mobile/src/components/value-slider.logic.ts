@@ -23,7 +23,9 @@ export function clamp01(ratio: number): number {
 /** Hold a value inside its slider's range. */
 export function clampToRange(value: number, min: number, max: number): number {
   'worklet';
-  if (!Number.isFinite(value)) return min;
+  if (!Number.isFinite(value)) {
+    return min;
+  }
   return Math.min(max, Math.max(min, value));
 }
 
@@ -79,7 +81,9 @@ export function trackPosition(ratio: number, usable: number): number {
  */
 export function applyMagnet(rawValue: number, magnet: number | null, tolerance: number): number {
   'worklet';
-  if (magnet === null) return rawValue;
+  if (magnet === null) {
+    return rawValue;
+  }
   return Math.abs(rawValue - magnet) <= tolerance ? magnet : rawValue;
 }
 

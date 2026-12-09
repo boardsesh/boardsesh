@@ -11,7 +11,9 @@ export function useManagedMyGyms(viewerId: string | undefined) {
     enabled: !!viewerId,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      if (!viewerId) throw new Error('A signed-in viewer is required');
+      if (!viewerId) {
+        throw new Error('A signed-in viewer is required');
+      }
       const result = await requestForGymViewer(viewerId, () =>
         getHttpClient().request<GetMyGymsQueryResponse, GetMyGymsQueryVariables>({
           document: GET_MY_GYMS,

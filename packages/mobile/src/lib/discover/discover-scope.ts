@@ -55,8 +55,12 @@ const SPRAY_WIDTHS: readonly DiscoverScopeWidth[] = ['layout', 'all'];
 const BOARD_WIDTHS: readonly DiscoverScopeWidth[] = DISCOVER_SCOPE_WIDTHS;
 
 export function availableDiscoverWidths(board: DiscoverScopeBoard | null | undefined): readonly DiscoverScopeWidth[] {
-  if (!board) return NO_BOARD_WIDTHS;
-  if (board.boardType === 'spray') return SPRAY_WIDTHS;
+  if (!board) {
+    return NO_BOARD_WIDTHS;
+  }
+  if (board.boardType === 'spray') {
+    return SPRAY_WIDTHS;
+  }
   return BOARD_WIDTHS;
 }
 
@@ -65,30 +69,42 @@ export function resolveDiscoverScope(
   board: DiscoverScopeBoard | null | undefined,
   width: DiscoverScopeWidth,
 ): DiscoverScope {
-  if (!board) return { width: 'all' };
+  if (!board) {
+    return { width: 'all' };
+  }
   const available = availableDiscoverWidths(board);
   const effective = available.includes(width) ? width : 'all';
-  if (effective === 'all') return { width: 'all' };
-  if (effective === 'brand') return { width: 'brand', boardType: board.boardType };
+  if (effective === 'all') {
+    return { width: 'all' };
+  }
+  if (effective === 'brand') {
+    return { width: 'brand', boardType: board.boardType };
+  }
   return { width: 'layout', boardType: board.boardType, layoutId: board.layoutId };
 }
 
 function isStoredDiscoverScope(value: unknown): value is StoredDiscoverScope {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const entry = value as Record<string, unknown>;
   return typeof entry.boardKey === 'string' && typeof entry.width === 'string';
 }
 
 function readEntries(): StoredDiscoverScope[] {
   const stored: unknown = getSetting('discoverScopesV1');
-  if (typeof stored !== 'object' || stored === null) return [];
+  if (typeof stored !== 'object' || stored === null) {
+    return [];
+  }
   const entries = (stored as { entries?: unknown }).entries;
   return Array.isArray(entries) ? entries.filter(isStoredDiscoverScope) : [];
 }
 
 /** The width remembered for a board, or the layout default. Without a board, every board. */
 export function readDiscoverScopeWidth(boardKey: string | null): DiscoverScopeWidth {
-  if (boardKey === null) return 'all';
+  if (boardKey === null) {
+    return 'all';
+  }
   const entry = readEntries().find((candidate) => candidate.boardKey === boardKey);
   return entry && isDiscoverScopeWidth(entry.width) && entry.width !== 'layout' ? entry.width : 'layout';
 }
@@ -108,7 +124,9 @@ export function writeDiscoverScopeWidth(boardKey: string, width: DiscoverScopeWi
 
 function subscribeDiscoverScopes(listener: () => void): () => void {
   return subscribeSettings((change) => {
-    if (change.kind === 'reset' || change.key === 'discoverScopesV1') listener();
+    if (change.kind === 'reset' || change.key === 'discoverScopesV1') {
+      listener();
+    }
   });
 }
 
@@ -133,7 +151,9 @@ export function useDiscoverScope(board: DiscoverScopeBoard | null | undefined): 
   const currentWidth = scope.width;
   const setWidth = useCallback(
     (width: DiscoverScopeWidth) => {
-      if (boardKey === null || width === currentWidth) return;
+      if (boardKey === null || width === currentWidth) {
+        return;
+      }
       writeDiscoverScopeWidth(boardKey, width);
       track(SHARED_EVENTS.DiscoverScopeChanged, { from: currentWidth, to: width, boardType });
     },
@@ -149,7 +169,9 @@ export function useDiscoverScope(board: DiscoverScopeBoard | null | undefined): 
  * wall name.
  */
 export function discoverLayoutLabel(boardType: string, layoutId: number, ownBoardName?: string | null): string {
-  if (boardType === 'spray') return ownBoardName?.trim() || formatBoardDisplayName(boardType);
+  if (boardType === 'spray') {
+    return ownBoardName?.trim() || formatBoardDisplayName(boardType);
+  }
   return getLayoutDisplayName(boardType, layoutId);
 }
 
@@ -177,9 +199,15 @@ export function offScopeBoardLabel(
 ): string | null {
   const layoutId = playlist.primaryLayoutId ?? playlist.layoutId ?? null;
   const sameBoardType = board?.boardType === playlist.boardType;
-  if (sameBoardType && layoutId === board?.layoutId) return null;
-  if (playlist.boardType === 'spray') return formatBoardDisplayName('spray');
-  if (layoutId === null) return sameBoardType ? null : discoverBrandLabel(playlist.boardType);
+  if (sameBoardType && layoutId === board?.layoutId) {
+    return null;
+  }
+  if (playlist.boardType === 'spray') {
+    return formatBoardDisplayName('spray');
+  }
+  if (layoutId === null) {
+    return sameBoardType ? null : discoverBrandLabel(playlist.boardType);
+  }
   return getLayoutDisplayName(playlist.boardType, layoutId);
 }
 
@@ -194,7 +222,9 @@ export function widenedBoardLabel(
   board: DiscoverScopeBoard | null | undefined,
 ): string | null {
   const offScope = offScopeBoardLabel(playlist, board);
-  if (offScope !== null || !board || board.boardType !== playlist.boardType) return offScope;
+  if (offScope !== null || !board || board.boardType !== playlist.boardType) {
+    return offScope;
+  }
   const layoutId = playlist.primaryLayoutId ?? playlist.layoutId ?? null;
   return layoutId === null
     ? discoverBrandLabel(board.boardType)

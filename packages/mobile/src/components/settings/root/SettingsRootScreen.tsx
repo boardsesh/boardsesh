@@ -52,7 +52,9 @@ export function SettingsRootScreen() {
   // Only once the settings have loaded: before that the match is the default
   // look, which would flash the wrong name.
   const boardLookLabel = useMemo(() => {
-    if (!boardRenderSettingsLoaded) return undefined;
+    if (!boardRenderSettingsLoaded) {
+      return undefined;
+    }
     const option = renderedBoardLookOption(boardRenderSettings, boardseshRendererAvailable);
     return option ? t(option.labelI18nKey) : undefined;
   }, [boardRenderSettingsLoaded, boardRenderSettings, boardseshRendererAvailable, t]);

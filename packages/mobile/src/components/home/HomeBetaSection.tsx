@@ -70,7 +70,9 @@ export const HomeBetaSection = memo(function HomeBetaSection({ boardType, layout
     (video: RecentBetaVideo) => {
       const climbUuid = video.betaLink.climb_uuid;
       const angle = video.betaLink.angle;
-      if (!climbUuid || !video.boardType || angle == null) return;
+      if (!climbUuid || !video.boardType || angle == null) {
+        return;
+      }
       hapticLight();
       openClimbInPlayDrawer(
         { kind: 'ref', climbUuid, boardType: video.boardType, layoutId: video.layoutId, angle },

@@ -126,9 +126,13 @@ export function buildOtaStatusProperties(fields: OtaUpdateFields): OtaStatusProp
 
 /** Read xprem's running branch marker without depending on native manifest types. */
 export function readOtaBranch(manifest: unknown): string | null {
-  if (typeof manifest !== 'object' || manifest === null) return null;
+  if (typeof manifest !== 'object' || manifest === null) {
+    return null;
+  }
   const extra = (manifest as Record<string, unknown>).extra;
-  if (typeof extra !== 'object' || extra === null) return null;
+  if (typeof extra !== 'object' || extra === null) {
+    return null;
+  }
   const branch = (extra as Record<string, unknown>).branch;
   return typeof branch === 'string' && branch.length > 0 ? branch : null;
 }

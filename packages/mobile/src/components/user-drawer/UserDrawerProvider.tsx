@@ -48,7 +48,9 @@ const UserDrawerContext = createContext<UserDrawerContextValue | null>(null);
 
 export function useUserDrawer(): UserDrawerContextValue {
   const context = useContext(UserDrawerContext);
-  if (!context) throw new Error('useUserDrawer must be used within UserDrawerProvider');
+  if (!context) {
+    throw new Error('useUserDrawer must be used within UserDrawerProvider');
+  }
   return context;
 }
 
@@ -77,17 +79,22 @@ export function UserDrawerProvider({ children }: { children: ReactNode }) {
   const returnToRef = useRef<BoardReturnTo>('/(tabs)/climbs');
 
   const openUserDrawer = useCallback(() => {
-    if (!navigationRef.isReady()) return;
+    if (!navigationRef.isReady()) {
+      return;
+    }
     const appStack = resolveAppStackState(navigationRef.getRootState());
-    if (!appStack) return;
+    if (!appStack) {
+      return;
+    }
     // A stale avatar event must not push another modal or reset Account's
     // nested Settings stack. Preloaded routes beyond index are not open yet.
     if (
       appStack.routes
         .slice(0, appStack.index + 1)
         .some((route) => route.name === 'account' || route.name === 'user-drawer')
-    )
+    ) {
       return;
+    }
     returnToRef.current = currentBoardReturnTo(segmentsRef.current);
     // Repeated taps can queue before navigation state changes. NAVIGATE reuses
     // the route in that case; PUSH creates duplicate modals or inner pages.

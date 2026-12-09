@@ -42,7 +42,9 @@ export function useQuickFilterGroup<K extends FilterChipKind>(store: PinnedChips
   // The hosted rows' switch buzzes by itself; the native form's switch does not.
   const onHostedPinChange = useCallback(
     (kind: K, pin: boolean) => {
-      if (pinned.includes(kind) === pin) return;
+      if (pinned.includes(kind) === pin) {
+        return;
+      }
       trackSettingChanged(QUICK_FILTERS_ANALYTICS_PAGE, `${surface}.${kind}`, pin);
       void store.toggle(kind);
     },
@@ -50,7 +52,9 @@ export function useQuickFilterGroup<K extends FilterChipKind>(store: PinnedChips
   );
   const onPinChange = useCallback(
     (kind: K, pin: boolean) => {
-      if (pinned.includes(kind) === pin) return;
+      if (pinned.includes(kind) === pin) {
+        return;
+      }
       hapticSelection();
       onHostedPinChange(kind, pin);
     },
@@ -60,7 +64,9 @@ export function useQuickFilterGroup<K extends FilterChipKind>(store: PinnedChips
   // move that did not happen.
   const onMove = useCallback(
     (kind: K, direction: SectionMoveDirection): boolean => {
-      if (!loaded || !canMovePinnedChip(pinned, kind, direction)) return false;
+      if (!loaded || !canMovePinnedChip(pinned, kind, direction)) {
+        return false;
+      }
       trackSettingChanged(QUICK_FILTERS_ANALYTICS_PAGE, `${surface}.${direction === -1 ? 'moveUp' : 'moveDown'}`, kind);
       void store.move(kind, direction);
       return true;

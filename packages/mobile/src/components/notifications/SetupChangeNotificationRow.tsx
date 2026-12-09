@@ -71,13 +71,17 @@ export function SetupChangeNotificationRow({ notification, onPress, onUndo }: Se
   const handlePress = useCallback(() => onPress(notification), [onPress, notification]);
   const undo = useCallback(async () => {
     const { uuid } = notification;
-    if (undoing.current.has(uuid)) return;
+    if (undoing.current.has(uuid)) {
+      return;
+    }
     undoing.current.add(uuid);
     setInFlightUuid(uuid);
     setEnding(null);
     try {
       const outcome = await onUndo(notification);
-      if (outcome === 'already_undone' || outcome === 'not_allowed') setEnding({ uuid, kind: outcome });
+      if (outcome === 'already_undone' || outcome === 'not_allowed') {
+        setEnding({ uuid, kind: outcome });
+      }
     } catch {
       // No connection, or a server error: the line says to try again.
       setEnding({ uuid, kind: 'failed' });

@@ -32,7 +32,11 @@ const runtime = vi.hoisted(() => {
   const clocks: Clock[] = [];
   let tracking: Set<Shared> | null = null;
   function markDirty(shared: Shared) {
-    for (const reaction of reactions) if (reaction.reads.has(shared)) reaction.dirty = true;
+    for (const reaction of reactions) {
+      if (reaction.reads.has(shared)) {
+        reaction.dirty = true;
+      }
+    }
   }
   function makeShared<Value>(initial: Value): { value: Value } {
     let contents: unknown = initial;
@@ -43,13 +47,17 @@ const runtime = vi.hoisted(() => {
       },
       set value(next: unknown) {
         const index = clocks.findIndex((clock) => clock.shared === shared);
-        if (index >= 0) clocks.splice(index, 1);
+        if (index >= 0) {
+          clocks.splice(index, 1);
+        }
         if (next && typeof next === 'object' && 'timingTo' in next) {
           const timing = next as { timingTo: number; duration: number };
           clocks.push({ shared, from: contents as number, to: timing.timingTo, duration: timing.duration, elapsed: 0 });
           return;
         }
-        if (next === contents) return;
+        if (next === contents) {
+          return;
+        }
         contents = next;
         markDirty(shared);
       },
@@ -59,7 +67,9 @@ const runtime = vi.hoisted(() => {
   function frame() {
     for (let pass = 0; pass < 50; pass++) {
       const dirty = reactions.filter((reaction) => reaction.dirty);
-      if (dirty.length === 0) return;
+      if (dirty.length === 0) {
+        return;
+      }
       for (const reaction of dirty) {
         reaction.dirty = false;
         reaction.run();
@@ -73,7 +83,9 @@ const runtime = vi.hoisted(() => {
       clock.elapsed += ms;
       const done = clock.elapsed >= clock.duration;
       clock.shared.value = done ? clock.to : clock.from + ((clock.to - clock.from) * clock.elapsed) / clock.duration;
-      if (!done) clocks.push(clock);
+      if (!done) {
+        clocks.push(clock);
+      }
     }
     frame();
   }
@@ -98,7 +110,9 @@ const runtime = vi.hoisted(() => {
   }
   function unregister(reaction: Reaction) {
     const index = reactions.indexOf(reaction);
-    if (index >= 0) reactions.splice(index, 1);
+    if (index >= 0) {
+      reactions.splice(index, 1);
+    }
   }
   return {
     makeShared,
@@ -172,12 +186,18 @@ vi.mock('react-native-reanimated', async () => {
       const registered = useRef<{ dependencies?: readonly unknown[]; reaction: ReturnType<typeof runtime.register> }>(
         null,
       );
-      if (registered.current && sameDependencies(registered.current.dependencies, dependencies)) return;
-      if (registered.current) runtime.unregister(registered.current.reaction);
+      if (registered.current && sameDependencies(registered.current.dependencies, dependencies)) {
+        return;
+      }
+      if (registered.current) {
+        runtime.unregister(registered.current.reaction);
+      }
       registered.current = { dependencies, reaction: runtime.register(prepare, react) };
     },
     dispatchCommand: (_target: unknown, name: string, args: readonly number[]) => {
-      if (name === 'swapFrame') controls.commands.push([...args]);
+      if (name === 'swapFrame') {
+        controls.commands.push([...args]);
+      }
     },
   };
 });
@@ -285,12 +305,16 @@ function swipe(pager: SwipePager) {
   pager.uiSteps.value += 1;
   pager.flingDirection.value = 1;
   runtime.frame();
-  for (let elapsed = 0; elapsed < 96; elapsed += 16) runtime.advance(16);
+  for (let elapsed = 0; elapsed < 96; elapsed += 16) {
+    runtime.advance(16);
+  }
   pager.anchorPage.value += 1;
   pager.flingDirection.value = 0;
   pager.translateX.value = 0;
   runtime.frame();
-  for (let elapsed = 96; elapsed < 600; elapsed += 16) runtime.advance(16);
+  for (let elapsed = 96; elapsed < 600; elapsed += 16) {
+    runtime.advance(16);
+  }
 }
 
 /** The look the native view holds now (read through a call, so nothing narrows it). */
@@ -321,7 +345,9 @@ function weightsShown(commands: readonly number[][]): number[][] {
   for (const command of commands) {
     const weights = command.slice(0, 4);
     const last = shown.at(-1);
-    if (!last || weights.some((value, index) => value !== last[index])) shown.push(weights);
+    if (!last || weights.some((value, index) => value !== last[index])) {
+      shown.push(weights);
+    }
   }
   return shown;
 }
@@ -345,12 +371,16 @@ describe('the player board’s swap look', () => {
     const { commands, swapLook } = sent();
     expect(controls.native?.revealMode).toBe('swap');
     const look = swapLookTransition(PLAYER_SWAP_LOOK).look;
-    if (!look) throw new Error('no look');
+    if (!look) {
+      throw new Error('no look');
+    }
     expect(swapLook).toEqual(encodeSwapLook(look));
     expect(commands.length).toBeGreaterThan(20);
     for (const command of commands) {
       expect(command).toHaveLength(7);
-      for (const number of command) expect(Number.isFinite(number)).toBe(true);
+      for (const number of command) {
+        expect(Number.isFinite(number)).toBe(true);
+      }
     }
     // The ghost: the next climb lights while the finger is still down.
     expect(commands.some(([, outgoing, incoming]) => outgoing < 1 && incoming > 0)).toBe(true);
@@ -373,10 +403,15 @@ describe('the player board’s swap look', () => {
     arrange();
     const player = sent();
     const shipped = sent(SHIPPED);
-    if (controls.swapLookVersion >= 2) expect(player.swapLook).toBeNull();
-    else expect(player.swapLook).toBeUndefined();
+    if (controls.swapLookVersion >= 2) {
+      expect(player.swapLook).toBeNull();
+    } else {
+      expect(player.swapLook).toBeUndefined();
+    }
     expect(player.commands).toEqual(shipped.commands);
-    for (const command of player.commands) expect(command).toHaveLength(5);
+    for (const command of player.commands) {
+      expect(command).toHaveLength(5);
+    }
   });
 
   it('on iOS holds the look until Differentiate Without Color reads off', () => {
@@ -399,9 +434,13 @@ describe('the player board’s swap look', () => {
     const { pager } = mountCarousel();
     drag(pager);
     expect(controls.commands.length).toBeGreaterThan(3);
-    for (const [, outgoing, incoming] of controls.commands) expect([outgoing, incoming]).toEqual([1, 0]);
+    for (const [, outgoing, incoming] of controls.commands) {
+      expect([outgoing, incoming]).toEqual([1, 0]);
+    }
     swipe(pager);
-    for (const [, , , shared] of controls.commands) expect(shared).toBe(1);
+    for (const [, , , shared] of controls.commands) {
+      expect(shared).toBe(1);
+    }
     expect(controls.commands.at(-1)?.slice(0, 4)).toEqual([1, 1, 0, 1]);
   });
 
@@ -421,7 +460,9 @@ describe('the player board’s swap look', () => {
     expect(controls.commands.length).toBeGreaterThan(20);
     for (const command of controls.commands) {
       expect(command).toHaveLength(7);
-      for (const number of command) expect(Number.isFinite(number)).toBe(true);
+      for (const number of command) {
+        expect(Number.isFinite(number)).toBe(true);
+      }
     }
     // The pair and weights, then (after the sequence) both climbs' arrival codes: at rest, leaving.
     const last = controls.commands.at(-1) ?? [];
@@ -449,7 +490,9 @@ describe('the player board’s swap look', () => {
     controls.commands = [];
     swipe(shipped.pager);
     expect(weightsShown(afterKill)).toEqual(weightsShown(controls.commands));
-    for (const command of afterKill) expect(command).toHaveLength(5);
+    for (const command of afterKill) {
+      expect(command).toHaveLength(5);
+    }
   });
 });
 

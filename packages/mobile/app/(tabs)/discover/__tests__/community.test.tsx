@@ -268,7 +268,9 @@ import CommunityPlaylistsScreen from '../community';
 
 function lastInput(): CommunityPlaylistsInput {
   const options = hookCalls.options.at(-1);
-  if (!options) throw new Error('useCommunityPlaylists was not called');
+  if (!options) {
+    throw new Error('useCommunityPlaylists was not called');
+  }
   return options.input;
 }
 

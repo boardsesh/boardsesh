@@ -73,7 +73,9 @@ describe('visibleSprayHint', () => {
       type: 'LOADED',
       seen: { tap: true, maybe: true, longPress: false, addHold: true, pencil: false },
     });
-    for (let edit = 0; edit < 5; edit += 1) state = sprayHintsReducer(state, { type: 'EVENT', event: 'add' });
+    for (let edit = 0; edit < 5; edit += 1) {
+      state = sprayHintsReducer(state, { type: 'EVENT', event: 'add' });
+    }
     expect(visibleSprayHint(state, true)).toBeNull();
   });
 

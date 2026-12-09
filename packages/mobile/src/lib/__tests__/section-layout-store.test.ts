@@ -36,7 +36,9 @@ function createStorage(initial: unknown = null) {
     failWrites: false,
     read: vi.fn(() => storage.value),
     write: vi.fn((record: SectionLayoutRecord | null) => {
-      if (storage.failWrites) throw new Error('settings file could not be written');
+      if (storage.failWrites) {
+        throw new Error('settings file could not be written');
+      }
       storage.value = JSON.parse(JSON.stringify(record));
       // The settings store signals every write, the store's own included.
       announceSettingWrite();
@@ -46,11 +48,15 @@ function createStorage(initial: unknown = null) {
 }
 
 function announceSettingWrite(): void {
-  for (const listener of settings.listeners) listener({ kind: 'setting', key: 'climbRowDisplayV1' });
+  for (const listener of settings.listeners) {
+    listener({ kind: 'setting', key: 'climbRowDisplayV1' });
+  }
 }
 
 function resetEverySetting(): void {
-  for (const listener of settings.listeners) listener({ kind: 'reset' });
+  for (const listener of settings.listeners) {
+    listener({ kind: 'reset' });
+  }
 }
 
 beforeEach(() => {

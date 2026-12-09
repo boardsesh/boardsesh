@@ -131,7 +131,9 @@ describe('useSyncIssues — retry', () => {
     const broken = new Error('row locked');
     mocks.deadLetters.mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
     mocks.retryDeadLetter.mockImplementation(async (_db: unknown, id: string) => {
-      if (id === 'a') throw broken;
+      if (id === 'a') {
+        throw broken;
+      }
     });
     const { result } = await renderWithIssues();
     await act(() => result.current?.retry() ?? Promise.resolve());
@@ -146,7 +148,9 @@ describe('useSyncIssues — retry', () => {
     mocks.deadLetters.mockReturnValueOnce(pending.promise);
     const { result } = await renderWithIssues();
     const retry = result.current?.retry;
-    if (!retry) throw new Error('no retry');
+    if (!retry) {
+      throw new Error('no retry');
+    }
     let first: Promise<void> = Promise.resolve();
     await act(async () => {
       first = retry();

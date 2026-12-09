@@ -8,7 +8,9 @@ import { subscribeAuthAnalyticsHandoff } from '../../lib/auth-analytics-handoff'
 
 export function AppleAdsAttributionTracker(): null {
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios') {
+      return;
+    }
     const controller = createNativeAppleAdsAttributionController();
     const reconcile = () => {
       void controller.reconcile();
@@ -18,7 +20,9 @@ export function AppleAdsAttributionTracker(): null {
     const unsubscribeAuth = subscribeVerifiedAuthResult(reconcile);
     const unsubscribeHandoff = subscribeAuthAnalyticsHandoff(reconcile);
     const foreground = AppState.addEventListener('change', (state) => {
-      if (state === 'active') reconcile();
+      if (state === 'active') {
+        reconcile();
+      }
     });
     reconcile();
     return () => {

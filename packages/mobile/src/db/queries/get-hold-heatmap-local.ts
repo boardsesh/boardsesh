@@ -77,7 +77,9 @@ export async function getHoldHeatmapLocalWithCount(
   input: ClimbSearchInput,
   { withStats = true }: HoldHeatmapLocalOptions = {},
 ): Promise<HoldHeatmapLocalResult> {
-  if (!isOfflineSearchSupported(input)) return { holdStats: [], climbCount: 0 };
+  if (!isOfflineSearchSupported(input)) {
+    return { holdStats: [], climbCount: 0 };
+  }
 
   const scope = { boardType: input.boardName, layoutId: input.layoutId, sizeId: input.sizeId };
   const scopeKey = offlineBoardKey(scope);
@@ -86,9 +88,13 @@ export async function getHoldHeatmapLocalWithCount(
   const build = await ensureHoldIndex(db, scope, { parseHoldRows });
   // A partial index would undercount every hold. Throw so React Query retries
   // rather than caching a heatmap built from half the board.
-  if (build.status === 'aborted') throw new Error('Hold heatmap: holds index build was interrupted');
+  if (build.status === 'aborted') {
+    throw new Error('Hold heatmap: holds index build was interrupted');
+  }
 
-  if (build.status === 'not-downloaded') throw new Error('Hold heatmap: scope is no longer downloaded');
+  if (build.status === 'not-downloaded') {
+    throw new Error('Hold heatmap: scope is no longer downloaded');
+  }
 
   const assertReadCurrent = async () => {
     if (
@@ -145,7 +151,9 @@ export async function getHoldHeatmapLocalWithCount(
       (function* decodeRows() {
         for (const row of rows) {
           const holds = decodeSqliteBlobHex(row.holds_hex);
-          if (!holds) throw new Error('Hold heatmap: invalid encoded hold set');
+          if (!holds) {
+            throw new Error('Hold heatmap: invalid encoded hold set');
+          }
           climbCount++;
           yield {
             holds,
@@ -162,7 +170,9 @@ export async function getHoldHeatmapLocalWithCount(
   for (let offset = 0; offset < candidateIds.length; offset += HOLD_HEATMAP_PAGE_CLIMBS) {
     await foldPage(candidateIds.slice(offset, offset + HOLD_HEATMAP_PAGE_CLIMBS));
     await assertReadCurrent();
-    if (offset + HOLD_HEATMAP_PAGE_CLIMBS >= candidateIds.length) break;
+    if (offset + HOLD_HEATMAP_PAGE_CLIMBS >= candidateIds.length) {
+      break;
+    }
     // Only numeric candidate IDs and aggregates survive this yield.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     // Other async database work can run during the yield, including teardown.

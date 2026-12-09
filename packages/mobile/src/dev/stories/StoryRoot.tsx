@@ -60,10 +60,14 @@ export default function StoryRoot() {
     let cancelled = false;
     void loadRequiredFonts().then(
       () => {
-        if (!cancelled) setFontsReady(true);
+        if (!cancelled) {
+          setFontsReady(true);
+        }
       },
       (error: unknown) => {
-        if (!cancelled) setFailure(error instanceof Error ? error : new Error(String(error)));
+        if (!cancelled) {
+          setFailure(error instanceof Error ? error : new Error(String(error)));
+        }
       },
     );
     return () => {
@@ -72,7 +76,9 @@ export default function StoryRoot() {
   }, []);
 
   useEffect(() => {
-    if (!fontsReady) return;
+    if (!fontsReady) {
+      return;
+    }
     void SplashScreen.hideAsync();
     // eslint-disable-next-line no-console
     console.log('[stories] root ready');
@@ -82,8 +88,12 @@ export default function StoryRoot() {
     setRelativeTimeLocale(isSupportedLocale(locale) ? locale : 'en-US');
   }, [locale]);
 
-  if (failure) throw failure;
-  if (!fontsReady) return null;
+  if (failure) {
+    throw failure;
+  }
+  if (!fontsReady) {
+    return null;
+  }
 
   const applicationRoutes = (sitemap?.children ?? [])
     .map(({ contextKey }) => storyRouteName(contextKey))

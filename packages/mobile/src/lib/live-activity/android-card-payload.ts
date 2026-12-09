@@ -92,7 +92,9 @@ export function readableGradeColor(
   const pixels = gradeZonePixels(expanded, collapsed);
   for (let amount = 0; amount < 1; amount += GRADE_LIFT_STEP) {
     const candidate = towardsWhite(gradeColor, amount);
-    if (pixels.every((pixel) => contrast(candidate, pixel) >= MIN_LABEL_CONTRAST)) return candidate;
+    if (pixels.every((pixel) => contrast(candidate, pixel) >= MIN_LABEL_CONTRAST)) {
+      return candidate;
+    }
   }
   return '#FFFFFF';
 }

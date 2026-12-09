@@ -289,7 +289,9 @@ describe('native Android filter sheet', () => {
   });
   it.each(['throw', 'reject'])('finishes dismissal when hide handlers %s', async (failure) => {
     native.hide.mockImplementation(() => {
-      if (failure === 'throw') throw new Error('unavailable');
+      if (failure === 'throw') {
+        throw new Error('unavailable');
+      }
       return Promise.reject(new Error('unavailable'));
     });
     const { ref, onChange, view } = setup();

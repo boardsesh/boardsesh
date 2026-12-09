@@ -28,7 +28,9 @@ class MockSharedValue {
     }
     if (typeof next === 'number') {
       this.current = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
       return;
     }
     const timer = setTimeout(() => {
@@ -44,7 +46,9 @@ vi.mock('react-native-reanimated', () => ({
   runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
   useSharedValue: (initial: number) => {
     const ref = useRef<MockSharedValue | null>(null);
-    if (!ref.current) ref.current = new MockSharedValue(initial);
+    if (!ref.current) {
+      ref.current = new MockSharedValue(initial);
+    }
     return ref.current;
   },
   useAnimatedReaction: (
@@ -58,7 +62,9 @@ vi.mock('react-native-reanimated', () => ({
       react(previous, null);
       const listener = () => {
         const next = prepare();
-        if (next === previous) return;
+        if (next === previous) {
+          return;
+        }
         const before = previous;
         previous = next;
         react(next, before);

@@ -47,7 +47,9 @@ export function notificationClimbRender(notification: GroupedNotification): Noti
   // sizes number holds independently draws a DIFFERENT climb rather than
   // failing. The resolver sets frames and layout together, so this can only
   // fire on a malformed payload; better a plain avatar than the wrong holds.
-  if (!climbFrames || !boardType || climbLayoutId == null) return null;
+  if (!climbFrames || !boardType || climbLayoutId == null) {
+    return null;
+  }
 
   const cacheKey = `${boardType}|${climbLayoutId}|${climbCompatibleSizeIds?.join(',') ?? ''}`;
   let boardConfig = boardConfigCache.get(cacheKey);
@@ -55,7 +57,9 @@ export function notificationClimbRender(notification: GroupedNotification): Noti
     boardConfig = getBoardConfigForClimb(boardType, climbLayoutId, climbCompatibleSizeIds);
     if (boardConfigCache.size >= BOARD_CONFIG_CACHE_LIMIT) {
       const oldestKey = boardConfigCache.keys().next().value;
-      if (oldestKey !== undefined) boardConfigCache.delete(oldestKey);
+      if (oldestKey !== undefined) {
+        boardConfigCache.delete(oldestKey);
+      }
     }
     boardConfigCache.set(cacheKey, boardConfig);
   }

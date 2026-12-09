@@ -86,7 +86,9 @@ export function useAndroidScanLocationHint(active: boolean): AndroidScanLocation
     const readId = activeReadRef.current + 1;
     activeReadRef.current = readId;
     void getAndroidLocationPermissionState().then((granted) => {
-      if (activeReadRef.current !== readId) return;
+      if (activeReadRef.current !== readId) {
+        return;
+      }
       setLocationGranted(granted);
     });
   }, [active, buildHidesResults]);
@@ -95,9 +97,13 @@ export function useAndroidScanLocationHint(active: boolean): AndroidScanLocation
     const readId = servicesReadRef.current + 1;
     servicesReadRef.current = readId;
     void getAndroidLocationServicesState().then((enabled) => {
-      if (servicesReadRef.current !== readId) return;
+      if (servicesReadRef.current !== readId) {
+        return;
+      }
       setServicesEnabled(enabled);
-      if (enabled) setServicesWereEnabled(true);
+      if (enabled) {
+        setServicesWereEnabled(true);
+      }
     });
   }, []);
 
@@ -117,10 +123,14 @@ export function useAndroidScanLocationHint(active: boolean): AndroidScanLocation
   // in promptEnableAndroidLocationServices) and coming back — re-check on
   // foreground so the hint clears itself without another tap.
   useEffect(() => {
-    if (!active || !requiresServices) return;
+    if (!active || !requiresServices) {
+      return;
+    }
 
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') readServicesState();
+      if (nextState === 'active') {
+        readServicesState();
+      }
     });
     return () => subscription.remove();
   }, [active, requiresServices, readServicesState]);
@@ -149,7 +159,9 @@ export function useAndroidScanLocationHint(active: boolean): AndroidScanLocation
     try {
       const enabled = await promptEnableAndroidLocationServices();
       setServicesEnabled(enabled);
-      if (enabled) setServicesWereEnabled(true);
+      if (enabled) {
+        setServicesWereEnabled(true);
+      }
       return enabled;
     } finally {
       setIsPromptingServices(false);

@@ -190,7 +190,9 @@ export function ClimbListBoardActions({
                 router.push(WALL_DISPLAY_HREF);
                 break;
               case 'aboutBoard':
-                if (aboutBoardUuid) router.push(aboutBoardHref(aboutBoardUuid));
+                if (aboutBoardUuid) {
+                  router.push(aboutBoardHref(aboutBoardUuid));
+                }
                 break;
               case 'switchBoard':
                 router.push('/boards');

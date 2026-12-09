@@ -149,7 +149,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  for (const id of openSessions) closeTnutCalibrationSession(id);
+  for (const id of openSessions) {
+    closeTnutCalibrationSession(id);
+  }
   openSessions.clear();
 });
 

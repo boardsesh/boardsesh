@@ -13,7 +13,11 @@ export const SWIPE_DIRECTION_LOCK = 10;
 export type SwipeDirection = 'left' | 'right';
 export function fullSwipeDirection(translationX: number): SwipeDirection | null {
   'worklet';
-  if (translationX >= SWIPE_FULL_THRESHOLD) return 'right';
-  if (translationX <= -SWIPE_FULL_THRESHOLD) return 'left';
+  if (translationX >= SWIPE_FULL_THRESHOLD) {
+    return 'right';
+  }
+  if (translationX <= -SWIPE_FULL_THRESHOLD) {
+    return 'left';
+  }
   return null;
 }

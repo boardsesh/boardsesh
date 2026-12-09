@@ -19,11 +19,15 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const uri of objectUrls.splice(0)) URL.revokeObjectURL(uri);
+  for (const uri of objectUrls.splice(0)) {
+    URL.revokeObjectURL(uri);
+  }
 });
 
 function imageUri(kind: string): string {
-  if (kind === 'data') return `data:image/jpeg;base64,${Buffer.from(JPEG_BYTES).toString('base64')}`;
+  if (kind === 'data') {
+    return `data:image/jpeg;base64,${Buffer.from(JPEG_BYTES).toString('base64')}`;
+  }
   const uri = URL.createObjectURL(new Blob([JPEG_BYTES], { type: 'image/jpeg' }));
   objectUrls.push(uri);
   return uri;
@@ -52,14 +56,19 @@ describe('browser uploads', () => {
       const fieldName = flow === 'avatar' ? 'avatar' : 'screenshot';
       const image = decoded.getAll(fieldName)[0] as unknown as File;
       expect(new Uint8Array(await image.arrayBuffer())).toEqual(JPEG_BYTES);
-      if (flow === 'avatar') expect(decoded.getAll('userId')[0]).toBe('climber-id');
+      if (flow === 'avatar') {
+        expect(decoded.getAll('userId')[0]).toBe('climber-id');
+      }
       return Response.json(
         flow === 'avatar' ? { avatarUrl: '/static/avatars/climber-id.jpg' } : { key: 'feedback-screenshots/shot.jpg' },
       );
     });
     const uri = imageUri('blob');
-    if (flow === 'avatar') await expect(uploadAvatar({ uri }, 'climber-id')).resolves.toContain('/static/avatars/');
-    else await expect(uploadFeedbackScreenshots([uri])).resolves.toEqual(['feedback-screenshots/shot.jpg']);
+    if (flow === 'avatar') {
+      await expect(uploadAvatar({ uri }, 'climber-id')).resolves.toContain('/static/avatars/');
+    } else {
+      await expect(uploadFeedbackScreenshots([uri])).resolves.toEqual(['feedback-screenshots/shot.jpg']);
+    }
     expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
   });
 

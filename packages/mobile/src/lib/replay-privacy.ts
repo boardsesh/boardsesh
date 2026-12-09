@@ -10,13 +10,19 @@ export function isNativeReplayPrivacyReady(): boolean {
 /** Missing capability or failed purge keeps replay off while functional flags remain available. */
 export async function applyNativeReplayPrivacy(granted: boolean, projectToken: string): Promise<void> {
   const requestRevision = ++revision;
-  if (!granted) ready = false;
+  if (!granted) {
+    ready = false;
+  }
   const request = (async () => {
     try {
       await setOptOut(!granted, projectToken);
-      if (requestRevision === revision) ready = granted;
+      if (requestRevision === revision) {
+        ready = granted;
+      }
     } catch {
-      if (requestRevision === revision) ready = false;
+      if (requestRevision === revision) {
+        ready = false;
+      }
     }
   })();
   latest = request;

@@ -104,7 +104,9 @@ export function useSprayWallBackgroundEditor({
 
   /** Store the picked background. Resolves an outcome, never rejects. */
   const save = useCallback(async (): Promise<SprayBackgroundSaveOutcome> => {
-    if (!changed || lookStatus !== 'success') return { outcome: 'unchanged' };
+    if (!changed || lookStatus !== 'success') {
+      return { outcome: 'unchanged' };
+    }
     if (!canPickBackground(gate, value)) {
       return { outcome: 'refused', reason: gate.kind === 'locked' && gate.reason === 'no-pins' ? 'no-pins' : null };
     }
@@ -113,7 +115,9 @@ export function useSprayWallBackgroundEditor({
     const look =
       sanitizeBoardRenderDefault(storedSettings) ??
       boardLookOptionWallDefault(DEFAULT_SPRAY_WALL_LOOK_OPTION_ID, SPRAY_WALL_LOOK_OPTIONS);
-    if (!look) return { outcome: 'failed' };
+    if (!look) {
+      return { outcome: 'failed' };
+    }
     // `background` is sent for a generated look, and as `photo` only when
     // leaving one: an omitted key keeps whatever is stored, and a backend older
     // than generated looks refuses the key outright, so a wall that never had a

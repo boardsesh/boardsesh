@@ -268,7 +268,9 @@ vi.mock('../../../src/lib/boards/pending-board-recognition', () => ({
 /** Renders whatever the screen last put in the header's trailing slot. */
 function renderHeaderPlus() {
   const options = navigationMock.setOptions.mock.calls.at(-1)?.[0] as { headerRight?: () => ReactElement } | undefined;
-  if (options?.headerRight) render(options.headerRight());
+  if (options?.headerRight) {
+    render(options.headerRight());
+  }
 }
 
 vi.mock('react-i18next', () => ({
@@ -533,7 +535,9 @@ vi.mock('../../../src/components/board-discovery/BoardCarousel', async () => {
   return {
     BoardCarousel: (props: CarouselProps) => {
       carouselProps.last = props;
-      if (props.items[0]) carouselProps.byFirstKey.set(props.items[0].key, props);
+      if (props.items[0]) {
+        carouselProps.byFirstKey.set(props.items[0].key, props);
+      }
       return createElement(
         'div',
         { 'data-testid': 'carousel' },
@@ -1016,8 +1020,12 @@ describe('deleting a board', () => {
     trackMock.mockClear();
 
     // The card itself, in both carousels it appears in, and its Climb here row.
-    for (const card of screen.getAllByRole('button', { name: 'Marco garage' })) fireEvent.click(card);
-    for (const row of screen.getAllByRole('button', { name: 'climb_here Marco garage' })) fireEvent.click(row);
+    for (const card of screen.getAllByRole('button', { name: 'Marco garage' })) {
+      fireEvent.click(card);
+    }
+    for (const row of screen.getAllByRole('button', { name: 'climb_here Marco garage' })) {
+      fireEvent.click(row);
+    }
     await Promise.resolve();
     expect(setActiveBoardMock).not.toHaveBeenCalled();
     expect(routerMock.dismissTo).not.toHaveBeenCalled();
@@ -1493,7 +1501,9 @@ describe('where a pick came from', () => {
     expect([...(slot?.atGymMenuKeys ?? [])]).toEqual(['hp-moon', 'mine']);
     expect(slot?.atGymMenuCapabilities).toMatchObject({ canPin: true, canOpenDetails: true, canManage: true });
     const followedRow = slot?.view.content.rows?.find((row) => row.key === 'hp-moon');
-    if (!followedRow || !slot?.onAtGymMenuAction) throw new Error('no At {gym} row to act on');
+    if (!followedRow || !slot?.onAtGymMenuAction) {
+      throw new Error('no At {gym} row to act on');
+    }
     // The roster's other boards are someone else's: no ownership to read out.
     expect(slot.view.content.rows?.find((row) => row.key === 'hp-kilter')?.isViewerOwner).toBeUndefined();
     expect(followedRow.isViewerOwner).toBe(false);
@@ -1754,7 +1764,9 @@ describe('picking an importing spray wall', () => {
   it("asks the board list for the viewer's unfinished spray walls", () => {
     render(createElement(BoardSelection));
     expect(state.myBoardsInputs.length).toBeGreaterThan(0);
-    for (const input of state.myBoardsInputs) expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    for (const input of state.myBoardsInputs) {
+      expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    }
   });
 
   it('never activates or downloads a wall the list called unfinished once its live progress is gone', async () => {
@@ -1878,7 +1890,9 @@ describe('what delete and remove say, and which mutation they run', () => {
     render(createElement(BoardSelection));
     const slot = inRangeProps.last;
     const samsRow = slot?.view.content.rows?.find((row) => row.key === 'sams');
-    if (!samsRow || !slot?.onAtGymMenuAction) throw new Error('no At {gym} row to act on');
+    if (!samsRow || !slot?.onAtGymMenuAction) {
+      throw new Error('no At {gym} row to act on');
+    }
     expect(samsRow).toMatchObject({ canRemoveFromGym: true, gymName: 'Crux' });
 
     act(() => slot.onAtGymMenuAction?.(samsRow, 'remove_from_gym', 'menu_button'));

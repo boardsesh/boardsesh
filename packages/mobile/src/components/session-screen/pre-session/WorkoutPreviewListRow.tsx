@@ -43,8 +43,12 @@ export function WorkoutPreviewListRow({
       />
     );
   }
-  if (row.kind === 'section') return <WorkoutPreviewSectionHeading section={row.section} count={row.count} />;
-  if (!board) return null;
+  if (row.kind === 'section') {
+    return <WorkoutPreviewSectionHeading section={row.section} count={row.count} />;
+  }
+  if (!board) {
+    return null;
+  }
   const { item, knownStatus = null } = row.preview;
   const isRefreshing = refreshingUuids.has(item.uuid);
   // A climb from a nearby grade says which grade it fills in for.

@@ -57,7 +57,9 @@ export type StackStateLike = {
 const EXPO_ROUTER_ROOT_SLOT = '__root';
 
 function isStackStateLike(state: unknown): state is StackStateLike {
-  if (typeof state !== 'object' || state === null) return false;
+  if (typeof state !== 'object' || state === null) {
+    return false;
+  }
   const candidate = state as { key?: unknown; index?: unknown; routes?: unknown };
   return typeof candidate.key === 'string' && typeof candidate.index === 'number' && Array.isArray(candidate.routes);
 }
@@ -72,9 +74,13 @@ function isStackStateLike(state: unknown): state is StackStateLike {
  * and is returned as it is.
  */
 export function resolveAppStackState(rootState: unknown): StackStateLike | null {
-  if (!isStackStateLike(rootState)) return null;
+  if (!isStackStateLike(rootState)) {
+    return null;
+  }
   const slot = rootState.routes.find((route) => route.name === EXPO_ROUTER_ROOT_SLOT);
-  if (!slot) return rootState;
+  if (!slot) {
+    return rootState;
+  }
   return isStackStateLike(slot.state) ? slot.state : null;
 }
 
@@ -97,7 +103,9 @@ export function resolveSplitRouteClose({
   routeOverTabs: boolean;
   routeBusy: boolean;
 }): 'close' | 'wait' | 'none' {
-  if (!phoneSplit || !routeOnTop || !routeOverTabs) return 'none';
+  if (!phoneSplit || !routeOnTop || !routeOverTabs) {
+    return 'none';
+  }
   return routeBusy ? 'wait' : 'close';
 }
 
@@ -112,7 +120,9 @@ export function buildCarriedPaneTarget(
   nonce: number,
 ): PlayDrawerOpenTarget | null {
   const preview = snapshot?.preview;
-  if (!preview?.item.climb) return null;
+  if (!preview?.item.climb) {
+    return null;
+  }
   return {
     // The queue's climb is the wide shape; the preview item already passed for a
     // schema climb when the route opened it (same cast as PreSessionView).

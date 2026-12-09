@@ -143,13 +143,19 @@ export const WorkoutOutcomeRow = memo(function WorkoutOutcomeRow({
  * held for that climb).
  */
 function savedNoticeLabel(t: TFunction<'session'>, notice: SavedNotice, onScreenQueueItemUuid: string | null): string {
-  if (notice.queueItemUuid !== onScreenQueueItemUuid) return notice.message;
+  if (notice.queueItemUuid !== onScreenQueueItemUuid) {
+    return notice.message;
+  }
   return shortSavedLabel(t, notice.status);
 }
 
 function shortSavedLabel(t: TFunction<'session'>, status: TickStatus): string {
-  if (status === 'attempt') return t('playView.workoutOutcome.attemptLoggedLabel');
-  if (status === 'flash') return t('playView.workoutOutcome.flashLoggedLabel');
+  if (status === 'attempt') {
+    return t('playView.workoutOutcome.attemptLoggedLabel');
+  }
+  if (status === 'flash') {
+    return t('playView.workoutOutcome.flashLoggedLabel');
+  }
   return t('playView.workoutOutcome.sendLoggedLabel');
 }
 

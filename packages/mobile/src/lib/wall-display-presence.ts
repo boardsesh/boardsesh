@@ -15,7 +15,9 @@ let mountedDisplays = 0;
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Called by the Wall display layout on mount; returns the unmount release. */
@@ -24,7 +26,9 @@ export function markWallDisplayMounted(): () => void {
   notify();
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     mountedDisplays -= 1;
     notify();

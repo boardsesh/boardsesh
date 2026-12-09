@@ -60,7 +60,9 @@ export type ConnectivityBannerModel = {
 type ReportedEpisode = { reason: BannerReason; since: number };
 
 function isSameEpisode(reported: ReportedEpisode | null, state: BannerState): boolean {
-  if (reported === null || state.kind !== 'active') return false;
+  if (reported === null || state.kind !== 'active') {
+    return false;
+  }
   return reported.reason === state.reason && reported.since === state.since;
 }
 
@@ -134,10 +136,14 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
       return;
     }
 
-    if (previous.kind !== 'recovering') return;
+    if (previous.kind !== 'recovering') {
+      return;
+    }
     const drainMs = now - previous.recoveredAt;
     const outcome = resolveRecoveryOutcome(next, drainMs);
-    if (outcome === null) return;
+    if (outcome === null) {
+      return;
+    }
     trackRecovered({
       reasonBefore: previous.reasonBefore,
       episodeMs: previous.recoveredAt - previous.since,
@@ -170,7 +176,9 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
     (event: BannerEvent) => {
       const previous = stateRef.current;
       const next = reduceBanner(previous, event);
-      if (next === previous) return;
+      if (next === previous) {
+        return;
+      }
       stateRef.current = next;
       reportTransition(previous, next, Date.now());
       dispatch(event);
@@ -186,7 +194,9 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
   // test graph — so the resume re-read is triggered from here.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') notifyOutboxChanged();
+      if (nextState === 'active') {
+        notifyOutboxChanged();
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -198,7 +208,9 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
   useEffect(() => {
     // `null` is "we could not read the outbox", which is not the same as "empty"
     // — reporting it as zero would let the banner claim everything is through.
-    if (outbox === null) return;
+    if (outbox === null) {
+      return;
+    }
     send({
       type: 'outbox',
       pendingCount: outbox.pendingCount,
@@ -211,7 +223,9 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
   // schedules nothing, so a hidden banner costs no timer at all.
   useEffect(() => {
     const delay = nextTickDelayMs(state, Date.now());
-    if (delay === null) return;
+    if (delay === null) {
+      return;
+    }
     const handle = setTimeout(() => send({ type: 'tick', now: Date.now() }), delay + TICK_SAFETY_MS);
     return () => clearTimeout(handle);
   }, [send, state]);
@@ -236,7 +250,9 @@ export function useConnectivityBanner(): ConnectivityBannerModel {
     const current = stateRef.current;
     // Mirror the reducer's own guard so an ignored tap fires no probe and no
     // event; otherwise a double-tap would report two attempts for one request.
-    if (current.kind !== 'active' || current.retry === 'inFlight') return;
+    if (current.kind !== 'active' || current.retry === 'inFlight') {
+      return;
+    }
     const tapIndex = current.retryTaps + 1;
     const episodeSince = current.since;
     send({ type: 'retry_started' });

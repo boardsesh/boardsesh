@@ -45,7 +45,9 @@ export const LogbookStatLine = memo(function LogbookStatLine({ totals, section, 
     ? t('mobile.logbook.angleLine', { result: formatAngleResult(t, section), recap })
     : t('mobile.logbook.statLineAllAngles', { recap });
   const grade = formatGradeByDifficultyId(totals.personalGrade, boardName);
-  if (grade) line = t('mobile.logbook.statLineWithGrade', { line, grade });
+  if (grade) {
+    line = t('mobile.logbook.statLineWithGrade', { line, grade });
+  }
 
   return (
     <Text variant="subheadline" color={systemColors.secondaryLabel}>

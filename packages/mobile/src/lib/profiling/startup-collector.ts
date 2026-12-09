@@ -35,7 +35,9 @@ export function createStartupCollector(enabled: boolean, now: () => number) {
   const marks = new Map<StartupMarkName, StartupMark>();
   return {
     mark(name: StartupMarkName, outcome?: StartupOutcome): boolean {
-      if (!enabled || marks.has(name)) return false;
+      if (!enabled || marks.has(name)) {
+        return false;
+      }
       marks.set(name, { name, timestampMs: now(), ...(outcome ? { outcome } : {}) });
       return true;
     },
@@ -59,9 +61,17 @@ export function homeEmptyStartupOutcome({
   scopeReady: boolean;
   error: boolean;
 }): StartupOutcome | null {
-  if (!authenticated) return 'empty';
-  if (blockedReason) return blockedReason === 'error' ? 'error' : 'offline';
-  if (loading || !scopeReady) return null;
-  if (error) return 'error';
+  if (!authenticated) {
+    return 'empty';
+  }
+  if (blockedReason) {
+    return blockedReason === 'error' ? 'error' : 'offline';
+  }
+  if (loading || !scopeReady) {
+    return null;
+  }
+  if (error) {
+    return 'error';
+  }
   return 'empty';
 }

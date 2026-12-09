@@ -18,8 +18,12 @@ import { subscribeToSprayWalls } from '../spray/spray-wall-registry';
  * URL, so drawing the cover would download the photo.
  */
 export function coverBoardReady(boardName: BoardName, layoutId: number, sizeId: number, setIds: string): boolean {
-  if (boardName !== 'spray') return true;
-  if (Platform.OS === 'web') return false;
+  if (boardName !== 'spray') {
+    return true;
+  }
+  if (Platform.OS === 'web') {
+    return false;
+  }
   const lookup = tryGetBackgroundPathsSync({ boardName, layoutId, sizeId, setIds: parseSetIds(setIds) });
   return lookup !== null && lookup.missingCount === 0 && lookup.paths.length > 0;
 }

@@ -263,7 +263,9 @@ function FrameStrip({
   // Past ~9 frames the strip is wider than the row, so keep the frame you are
   // sitting on centred rather than letting playback walk it off the edge.
   useEffect(() => {
-    if (viewportWidth <= 0) return;
+    if (viewportWidth <= 0) {
+      return;
+    }
     const chipCentre = frameIndex * CHIP_STEP + CHIP_SIZE / 2;
     scrollRef.current?.scrollTo({ x: Math.max(0, chipCentre - viewportWidth / 2), y: 0, animated: true });
   }, [frameIndex, viewportWidth]);
@@ -552,7 +554,9 @@ export function PlaybackControls({
   const playPulse = useSharedValue(1);
   const wasPlayingRef = useRef(isPlaying);
   useEffect(() => {
-    if (wasPlayingRef.current === isPlaying) return;
+    if (wasPlayingRef.current === isPlaying) {
+      return;
+    }
     const wasPlaying = wasPlayingRef.current;
     wasPlayingRef.current = isPlaying;
     if (!isPlaying && wasPlaying && atLastFrame) {
@@ -587,8 +591,11 @@ export function PlaybackControls({
 
   const handleMain = useCallback(() => {
     hapticSelection();
-    if (isPlaying) onPause();
-    else onPlay();
+    if (isPlaying) {
+      onPause();
+    } else {
+      onPlay();
+    }
   }, [isPlaying, onPlay, onPause]);
   const handlePrev = useCallback(() => {
     hapticSelection();

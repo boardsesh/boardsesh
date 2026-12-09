@@ -20,15 +20,25 @@ export async function shareSessionCard(imageDataUrl: string, title: string, gene
   if (!imageDataUrl.startsWith(PNG_PREFIX) || imageDataUrl.length > MAX_CARD_DATA_URL_LENGTH) {
     throw new Error('Invalid session card');
   }
-  if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
-  if (!(await isAvailableAsync())) throw new Error('Image sharing unavailable');
-  if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    throw new Error('Integration account changed');
+  }
+  if (!(await isAvailableAsync())) {
+    throw new Error('Image sharing unavailable');
+  }
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    throw new Error('Integration account changed');
+  }
   const directory = cardDirectory();
   if (!initialized) {
-    if (directory.exists) directory.delete();
+    if (directory.exists) {
+      directory.delete();
+    }
     directory.create({ intermediates: true });
     subscribeAuthCredentialGenerationChanges(() => {
-      for (const cleanup of cleanups) cleanup();
+      for (const cleanup of cleanups) {
+        cleanup();
+      }
     });
     initialized = true;
   }
@@ -36,10 +46,14 @@ export async function shareSessionCard(imageDataUrl: string, title: string, gene
   let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
   let foregroundSubscription: ReturnType<typeof AppState.addEventListener> | undefined;
   const cleanup = () => {
-    if (cleanupTimer) clearTimeout(cleanupTimer);
+    if (cleanupTimer) {
+      clearTimeout(cleanupTimer);
+    }
     foregroundSubscription?.remove();
     try {
-      if (file.exists) file.delete();
+      if (file.exists) {
+        file.delete();
+      }
     } catch (error) {
       reportHandledError(error, { tags: { source: 'integration', op: 'session-card-cleanup' } });
     } finally {
@@ -50,7 +64,9 @@ export async function shareSessionCard(imageDataUrl: string, title: string, gene
   let shared = false;
   try {
     await file.write(imageDataUrl.slice(PNG_PREFIX.length), { encoding: 'base64' });
-    if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Integration account changed');
+    if (!isAuthCredentialGenerationCurrent(generation)) {
+      throw new Error('Integration account changed');
+    }
     await shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: title });
     shared = true;
     // The chooser closing does not tell us that the athlete saved the card.
@@ -59,8 +75,12 @@ export async function shareSessionCard(imageDataUrl: string, title: string, gene
       // Android may resolve the chooser before the receiver opens its URI.
       // Retain while away, then give the receiver a foreground grace period.
       const schedule = () => {
-        if (cleanupTimer) clearTimeout(cleanupTimer);
-        if (AppState.currentState === 'active') cleanupTimer = setTimeout(cleanup, ANDROID_SHARE_GRACE_MS);
+        if (cleanupTimer) {
+          clearTimeout(cleanupTimer);
+        }
+        if (AppState.currentState === 'active') {
+          cleanupTimer = setTimeout(cleanup, ANDROID_SHARE_GRACE_MS);
+        }
       };
       foregroundSubscription = AppState.addEventListener('change', schedule);
       schedule();

@@ -89,7 +89,9 @@ vi.mock('../../../src/components/Button', () => ({
     variant?: string;
     size?: string;
   }) => {
-    if (buttons.joinPress === null && onPress) buttons.joinPress = onPress;
+    if (buttons.joinPress === null && onPress) {
+      buttons.joinPress = onPress;
+    }
     return createElement('button', { 'data-variant': variant ?? 'filled', 'data-size': size ?? 'medium' }, title);
   },
 }));

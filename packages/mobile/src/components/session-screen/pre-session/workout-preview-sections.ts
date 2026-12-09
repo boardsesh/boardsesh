@@ -31,7 +31,9 @@ export type PreviewListRow =
 
 /** The reps each climb of a planned 4x4 stage takes, as its pacing runs them. Undefined for every other stage. */
 function plannedRepsPerSet(stage: WorkoutStage): number | undefined {
-  if (isWarmUpStage(stage)) return undefined;
+  if (isWarmUpStage(stage)) {
+    return undefined;
+  }
   const pacing = pacingForOptions(stage.options);
   return pacing?.mode === 'afterTick' ? pacing.sets?.repsPerSet : undefined;
 }
@@ -65,9 +67,13 @@ export function buildPreviewListRows(
   const repsPerSetByStageId = new Map<string, number>();
   for (const stage of stages) {
     const repsPerSet = plannedRepsPerSet(stage);
-    if (repsPerSet !== undefined) repsPerSetByStageId.set(stage.id, repsPerSet);
+    if (repsPerSet !== undefined) {
+      repsPerSetByStageId.set(stage.id, repsPerSet);
+    }
   }
-  if (workoutBlockCount < 2 && repsPerSetByStageId.size === 0) return buildSectionRows(items, 'section');
+  if (workoutBlockCount < 2 && repsPerSetByStageId.size === 0) {
+    return buildSectionRows(items, 'section');
+  }
 
   const kindByStageId = new Map(stages.map((stage) => [stage.id, stage.kind]));
   const rows: PreviewListRow[] = [];
@@ -76,7 +82,9 @@ export function buildPreviewListRows(
   while (groupStart < items.length) {
     const stageId = items[groupStart].slot.stageId;
     let groupEnd = groupStart + 1;
-    while (groupEnd < items.length && items[groupEnd].slot.stageId === stageId) groupEnd++;
+    while (groupEnd < items.length && items[groupEnd].slot.stageId === stageId) {
+      groupEnd++;
+    }
     const stageItems = items.slice(groupStart, groupEnd);
     const stageKind = stageId === undefined ? undefined : kindByStageId.get(stageId);
     const repsPerSet = stageId === undefined ? undefined : repsPerSetByStageId.get(stageId);
@@ -87,8 +95,12 @@ export function buildPreviewListRows(
         stageKind,
         count: stageItems.length,
       };
-      if (stageItems[0].slot.section === 'coolDown') stageRow.isCoolDown = true;
-      if (repsPerSet !== undefined) stageRow.repsPerSet = repsPerSet;
+      if (stageItems[0].slot.section === 'coolDown') {
+        stageRow.isCoolDown = true;
+      }
+      if (repsPerSet !== undefined) {
+        stageRow.repsPerSet = repsPerSet;
+      }
       rows.push(stageRow);
     }
     rows.push(...buildSectionRows(stageItems, `section-${stageId ?? groupStart}`));
@@ -114,7 +126,9 @@ function buildSectionRows(items: readonly PreviewItem[], keyPrefix: string): Pre
         count: groupItems.length,
       });
     }
-    for (const preview of groupItems) rows.push({ kind: 'climb', key: preview.item.uuid, preview });
+    for (const preview of groupItems) {
+      rows.push({ kind: 'climb', key: preview.item.uuid, preview });
+    }
   });
   return rows;
 }

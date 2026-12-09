@@ -79,7 +79,9 @@ function clearPersistedRequests(): void {
 }
 
 function isDownloadRequest(candidate: unknown, scopeKey: string): candidate is DownloadRequest {
-  if (candidate === null || typeof candidate !== 'object') return false;
+  if (candidate === null || typeof candidate !== 'object') {
+    return false;
+  }
   const request = candidate as Record<string, unknown>;
   return (
     request.scopeKey === scopeKey &&
@@ -101,9 +103,13 @@ function readOwnedRequests(userId: string): Map<string, DownloadRequest> {
   const ownedRequests = new Map<string, DownloadRequest>();
   try {
     const serialized = getStorage()?.getString(REQUESTS_KEY);
-    if (!serialized) return ownedRequests;
+    if (!serialized) {
+      return ownedRequests;
+    }
     const parsed: unknown = JSON.parse(serialized);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return ownedRequests;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return ownedRequests;
+    }
     const envelope = parsed as Record<string, unknown>;
     // A clear that failed at sign-out can leave a valid file behind. Its owner
     // stamp, rather than the success of that cleanup, is the privacy boundary.
@@ -115,7 +121,9 @@ function readOwnedRequests(userId: string): Map<string, DownloadRequest> {
       return ownedRequests;
     }
     for (const [scopeKey, candidate] of Object.entries(envelope.requests)) {
-      if (isDownloadRequest(candidate, scopeKey)) ownedRequests.set(scopeKey, candidate);
+      if (isDownloadRequest(candidate, scopeKey)) {
+        ownedRequests.set(scopeKey, candidate);
+      }
     }
   } catch {
     // Operational work survives unavailable/corrupt bookkeeping storage.
@@ -126,11 +134,16 @@ function readOwnedRequests(userId: string): Map<string, DownloadRequest> {
 function persistRequests(): void {
   // Pre-auth requests may be observed in this process, but must never overwrite
   // a previous account's file or silently acquire the next signed-in owner.
-  if (ownerId === null) return;
+  if (ownerId === null) {
+    return;
+  }
   try {
     const target = getStorage();
-    if (requests.size) target?.set(REQUESTS_KEY, JSON.stringify({ ownerId, requests: Object.fromEntries(requests) }));
-    else target?.remove(REQUESTS_KEY);
+    if (requests.size) {
+      target?.set(REQUESTS_KEY, JSON.stringify({ ownerId, requests: Object.fromEntries(requests) }));
+    } else {
+      target?.remove(REQUESTS_KEY);
+    }
   } catch {
     // Keep the in-memory identity stable even when a disk write fails.
   }
@@ -144,7 +157,9 @@ export function setDownloadLifecycleOwner(userId: string | null): void {
     requests = new Map();
     return;
   }
-  if (ownerId === nextOwnerId) return;
+  if (ownerId === nextOwnerId) {
+    return;
+  }
   ownerId = nextOwnerId;
   // Unknown pre-auth requests have no provable owner. Enabled scopes can be
   // recovered by the adapter after binding; their old timestamps are not reused.
@@ -190,7 +205,9 @@ export function requestDownload(
   origin: DownloadRequest['origin'] = 'requested',
 ): DownloadRequest {
   const current = requests.get(scopeKey);
-  if (current) return { ...current };
+  if (current) {
+    return { ...current };
+  }
   const request: DownloadRequest = {
     scopeKey,
     requestId: newRequestId(),
@@ -221,7 +238,9 @@ export function transitionDownload(
   details: DownloadLifecycleTransitionDetails = {},
 ): void {
   const current = requests.get(context.scopeKey);
-  if (!current || current.requestId !== context.requestId) return;
+  if (!current || current.requestId !== context.requestId) {
+    return;
+  }
   const attemptId = details.attemptId ?? context.attemptId ?? current.attemptId;
   if (
     current.state === state &&
@@ -242,8 +261,11 @@ export function transitionDownload(
     ...details,
     ...(attemptId === undefined ? {} : { attemptId }),
   };
-  if (TERMINAL_STATES.has(state)) requests.delete(context.scopeKey);
-  else requests.set(context.scopeKey, next);
+  if (TERMINAL_STATES.has(state)) {
+    requests.delete(context.scopeKey);
+  } else {
+    requests.set(context.scopeKey, next);
+  }
   persistRequests();
   emit(next);
 }

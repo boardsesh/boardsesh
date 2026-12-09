@@ -177,8 +177,11 @@ describe('writeAuthorFollowLocal', () => {
       const pending = await db.getAllAsync<Row>('SELECT table_name, operation FROM pending_mutations');
       expect(pending).toEqual([{ table_name: table, operation: 'create' }]);
       const snapshot = await readAuthorSnapshot(db, 'viewer');
-      if (kind === 'setter') expect(snapshot?.authors.setterUsernames).toEqual(['target']);
-      else expect(snapshot?.authors.users[0].userId).toBe('target');
+      if (kind === 'setter') {
+        expect(snapshot?.authors.setterUsernames).toEqual(['target']);
+      } else {
+        expect(snapshot?.authors.users[0].userId).toBe('target');
+      }
     },
   );
   it('queues a corrective unfollow and updates the local snapshot', async () => {

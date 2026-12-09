@@ -26,7 +26,9 @@ export function EarlyUpdatesLaunchSync() {
   const adoptedRef = useRef(false);
 
   useEffect(() => {
-    if (!consentSettled || !environment.surfingBuild || !environment.surfingReady) return;
+    if (!consentSettled || !environment.surfingBuild || !environment.surfingReady) {
+      return;
+    }
     // Before the first sync, and only once: the running bundle proves which pin
     // was in force at LAUNCH, and stops proving it the moment anything switches.
     if (!adoptedRef.current) {

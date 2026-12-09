@@ -143,7 +143,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
   // The session ended (here or by the crew) while the sheet was open: there is
   // nothing left to add to.
   useEffect(() => {
-    if (visible && sessionId === null) onClose();
+    if (visible && sessionId === null) {
+      onClose();
+    }
   }, [visible, sessionId, onClose]);
 
   const selection = useMemo<GeneratorSelection>(
@@ -179,7 +181,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
 
   const handleTypeChange = useCallback((type: WorkoutBlockType) => {
     // Never offered here; a warm-up has nothing to ramp to after the live queue.
-    if (type === 'warmUp') return;
+    if (type === 'warmUp') {
+      return;
+    }
     setError(null);
     setOptions((current) =>
       current && current.type !== type
@@ -188,7 +192,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
     );
   }, []);
   const handleBlockChange = useCallback((next: WorkoutBlockSpec) => {
-    if (next.kind !== 'workout') return;
+    if (next.kind !== 'workout') {
+      return;
+    }
     setError(null);
     setOptions(next.options);
   }, []);
@@ -202,9 +208,13 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
     visible && !isSubmitting && sessionId !== null && activeBoard != null && options !== null && isPreviewReady;
 
   const handleAdd = useCallback(async () => {
-    if (submittedRef.current || !canAdd || !options || !activeBoard || sessionId === null) return;
+    if (submittedRef.current || !canAdd || !options || !activeBoard || sessionId === null) {
+      return;
+    }
     const { items: stagedItems, run: blockRun } = toStagedQueueItems();
-    if (stagedItems.length === 0 || !blockRun) return;
+    if (stagedItems.length === 0 || !blockRun) {
+      return;
+    }
     submittedRef.current = true;
     setIsSubmitting(true);
     // A cold start may still be reading this session's run from storage. Reading
@@ -215,7 +225,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
       submittedRef.current = false;
       setIsSubmitting(false);
       // The preview was built for the session that just left.
-      if (visibleRef.current) onClose();
+      if (visibleRef.current) {
+        onClose();
+      }
       return;
     }
     // The stored run could not be read, so the store may not hold it. Writing
@@ -318,7 +330,9 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
 
   // Board context for the preview rows (thumbnails + grade colours).
   const previewBoard = useMemo<QueueItemRowBoard | null>(() => {
-    if (!activeBoard || !boardName) return null;
+    if (!activeBoard || !boardName) {
+      return null;
+    }
     return {
       boardName,
       layoutId: activeBoard.layoutId,

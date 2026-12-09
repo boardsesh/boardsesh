@@ -70,7 +70,9 @@ export function KeychainNamespaceMigration(): null {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (nextAppState !== 'active') return;
+      if (nextAppState !== 'active') {
+        return;
+      }
       runPreferenceKeyMigration();
       retryDeferredReconciles();
     });

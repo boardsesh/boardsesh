@@ -212,9 +212,13 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
     setPillLabel((previous) =>
       previous.percent === percent && previous.magnet === magnet ? previous : { percent, magnet },
     );
-    if (tick === TICK_BOUND) hapticMedium();
-    else if (tick === TICK_MAGNET) hapticLight();
-    else if (tick === TICK_STEP) hapticSelection();
+    if (tick === TICK_BOUND) {
+      hapticMedium();
+    } else if (tick === TICK_MAGNET) {
+      hapticLight();
+    } else if (tick === TICK_STEP) {
+      hapticSelection();
+    }
   };
 
   const gesture = useMemo(() => {
@@ -223,7 +227,9 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
       'worklet';
       const selected = selectedHoldSV.value;
       const target = targetIdSV.value;
-      if (target === 0 || selected.length < 4 || selected[0] !== target || dragHoldIdSV.value !== 0) return null;
+      if (target === 0 || selected.length < 4 || selected[0] !== target || dragHoldIdSV.value !== 0) {
+        return null;
+      }
       const scale = scaleSV.value;
       const centre = boardToScreen(
         selected[1] + dragOffsetXSV.value,
@@ -299,13 +305,17 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
       })
       .onTouchesMove((event) => {
         'worklet';
-        if (!activeSV.value || abandonedSV.value) return;
+        if (!activeSV.value || abandonedSV.value) {
+          return;
+        }
         if (isPinchingSV.value) {
           abandon();
           return;
         }
         const touch = event.allTouches[0];
-        if (!touch) return;
+        if (!touch) {
+          return;
+        }
         const startRadius = startRadiusSV.value;
         const projected = projectOnto(
           touch.absoluteX - startXSV.value,
@@ -333,10 +343,16 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
         // stale number.
         const now = Date.now();
         let tick = TICK_NONE;
-        if (reachedBound) tick = TICK_BOUND;
-        else if (magnet !== MAGNET_NONE && magnet !== lastMagnetSV.value) tick = TICK_MAGNET;
-        else if (now - lastTickMsSV.value >= STEP_TICK_MIN_MS) tick = TICK_STEP;
-        if (tick !== TICK_NONE) lastTickMsSV.value = now;
+        if (reachedBound) {
+          tick = TICK_BOUND;
+        } else if (magnet !== MAGNET_NONE && magnet !== lastMagnetSV.value) {
+          tick = TICK_MAGNET;
+        } else if (now - lastTickMsSV.value >= STEP_TICK_MIN_MS) {
+          tick = TICK_STEP;
+        }
+        if (tick !== TICK_NONE) {
+          lastTickMsSV.value = now;
+        }
         lastRadiusSV.value = result.r;
         lastMagnetSV.value = magnet;
         lastAtBoundSV.value = result.atBound;
@@ -409,7 +425,9 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
     const selected = selectedHoldSV.value;
     const target = targetIdSV.value;
     const hidden = { opacity: 0, transform: [{ translateX: OFFSCREEN }, { translateY: OFFSCREEN }] };
-    if (target === 0 || selected.length < 4 || selected[0] !== target || dragHoldIdSV.value !== 0) return hidden;
+    if (target === 0 || selected.length < 4 || selected[0] !== target || dragHoldIdSV.value !== 0) {
+      return hidden;
+    }
     const scale = scaleSV.value;
     const centre = boardToScreen(
       selected[1] + dragOffsetXSV.value,
@@ -457,7 +475,9 @@ export const SprayResizeHandle = React.memo(function SprayResizeHandle({
   const pillStyle = useAnimatedStyle(() => {
     const hidden = { opacity: 0, transform: [{ translateX: OFFSCREEN }, { translateY: OFFSCREEN }] };
     const selected = selectedHoldSV.value;
-    if (!pillShownSV.value || !activeSV.value || selected.length < 4) return hidden;
+    if (!pillShownSV.value || !activeSV.value || selected.length < 4) {
+      return hidden;
+    }
     const scale = scaleSV.value;
     const centre = boardToScreen(
       selected[1],

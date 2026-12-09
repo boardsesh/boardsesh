@@ -332,8 +332,11 @@ describe('PreSessionView Shuffle during Start', () => {
     const shuffleButton = screen.getByLabelText('mobile.session.preWorkoutPreviewShuffleAccessibilityLabel');
     expect(shuffleButton).toHaveProperty('disabled', true);
     await act(async () => {
-      if (failure === 'null') creation.resolve(null);
-      else creation.reject(new Error('Session unavailable'));
+      if (failure === 'null') {
+        creation.resolve(null);
+      } else {
+        creation.reject(new Error('Session unavailable'));
+      }
     });
 
     expect(shuffleButton).toHaveProperty('disabled', false);
@@ -644,8 +647,11 @@ describe('SessionScreen Start handoff', () => {
   });
 
   it.each(['null', 'reject'] as const)('allows retry after a %s creation failure', async (failure) => {
-    if (failure === 'null') queue.startSession.mockResolvedValueOnce(null);
-    else queue.startSession.mockRejectedValueOnce(new Error('Session unavailable'));
+    if (failure === 'null') {
+      queue.startSession.mockResolvedValueOnce(null);
+    } else {
+      queue.startSession.mockRejectedValueOnce(new Error('Session unavailable'));
+    }
     const screen = render(createElement(SessionScreen));
 
     await act(async () => startButton.onPress?.());

@@ -44,7 +44,9 @@ describe('withSettingTracking', () => {
     const toggle = vi.fn();
     const model = withSettingTracking(buildModel({ toggle, select: vi.fn() }), 'board');
     const row = model.sections[0]?.rows[0];
-    if (row?.kind !== 'toggle') throw new Error('expected a toggle row');
+    if (row?.kind !== 'toggle') {
+      throw new Error('expected a toggle row');
+    }
 
     row.onValueChange(true);
 
@@ -60,7 +62,9 @@ describe('withSettingTracking', () => {
     const select = vi.fn();
     const model = withSettingTracking(buildModel({ toggle: vi.fn(), select }), 'general');
     const row = model.sections[0]?.rows[1];
-    if (row?.kind !== 'select') throw new Error('expected a select row');
+    if (row?.kind !== 'select') {
+      throw new Error('expected a select row');
+    }
 
     row.onSelect('system');
     expect(trackMock).not.toHaveBeenCalled();

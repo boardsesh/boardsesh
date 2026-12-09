@@ -124,7 +124,9 @@ function createPendingBoardBindingResolution(
     choiceInFlight: false,
     credentialGeneration: captureAuthCredentialGeneration(),
     settle: (binding) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       resolvePromise(binding);
     },
@@ -231,17 +233,25 @@ async function uuidForResolvedBoard(
   resolvedBoardId: number,
   isStillCurrent: () => boolean,
 ): Promise<string | null> {
-  if (args.boardId == null || args.boardId === resolvedBoardId) return args.boardUuid;
+  if (args.boardId == null || args.boardId === resolvedBoardId) {
+    return args.boardUuid;
+  }
   try {
     const canonicalUuid = boardUuidOrNull((await fetchBoardByUuid(args.boardUuid))?.uuid);
     // Null: the survivor is not this viewer's to link, as across owners.
-    if (!canonicalUuid) return null;
+    if (!canonicalUuid) {
+      return null;
+    }
     // Unmerged: the stored numeric id was the stale half, and this uuid
     // resolved to its own row.
-    if (canonicalUuid === args.boardUuid) return canonicalUuid;
+    if (canonicalUuid === args.boardUuid) {
+      return canonicalUuid;
+    }
     // The second resolve stamps presence membership on the server, so it must
     // not go out for a binding that a switch or a sign-out has retired.
-    if (!isStillCurrent()) return null;
+    if (!isStillCurrent()) {
+      return null;
+    }
     const canonical = await resolveBoardForUuid({ boardUuid: canonicalUuid });
     return canonical.boardId === resolvedBoardId ? canonicalUuid : null;
   } catch (error) {
@@ -269,7 +279,9 @@ async function heldUuidForBoundBoard(
   boundBoardId: number,
   isStillCurrent: () => boolean,
 ): Promise<string | null> {
-  if (!isStillCurrent()) return null;
+  if (!isStillCurrent()) {
+    return null;
+  }
   let heldBoard: ResolvedBoard;
   try {
     heldBoard = await resolveBoardForUuid({ boardUuid: held.boardUuid });
@@ -277,7 +289,9 @@ async function heldUuidForBoundBoard(
     // The binding stays numeric when the held uuid cannot be verified.
     return null;
   }
-  if (heldBoard.boardId !== boundBoardId || !isStillCurrent()) return null;
+  if (heldBoard.boardId !== boundBoardId || !isStillCurrent()) {
+    return null;
+  }
   return uuidForResolvedBoard(resolveBoardForUuid, held, boundBoardId, isStillCurrent);
 }
 
@@ -379,7 +393,9 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
       if (pendingBoardBindingResolutionRef.current !== pendingResolution) {
         return false;
       }
-      if (!isAuthCredentialGenerationCurrent(pendingResolution.credentialGeneration)) binding = null;
+      if (!isAuthCredentialGenerationCurrent(pendingResolution.credentialGeneration)) {
+        binding = null;
+      }
       pendingBoardBindingResolutionRef.current = null;
       setBindingGeneration(pendingResolution.credentialGeneration);
       setPendingDisambiguation(null);
@@ -490,7 +506,9 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
       void activeClient
         .resolveBoardCandidatesForSerial(args)
         .then(async (result) => {
-          if (pendingBoardBindingResolutionRef.current !== newResolution) return;
+          if (pendingBoardBindingResolutionRef.current !== newResolution) {
+            return;
+          }
           if (!isAuthCredentialGenerationCurrent(newResolution.credentialGeneration)) {
             settleActiveResolution(newResolution, null);
             return;
@@ -572,7 +590,9 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
           const isStillCurrent = () =>
             pendingBoardBindingResolutionRef.current === newResolution &&
             isAuthCredentialGenerationCurrent(newResolution.credentialGeneration);
-          if (pendingBoardBindingResolutionRef.current !== newResolution) return;
+          if (pendingBoardBindingResolutionRef.current !== newResolution) {
+            return;
+          }
           if (!isAuthCredentialGenerationCurrent(newResolution.credentialGeneration)) {
             settleActiveResolution(newResolution, null);
             return;
@@ -600,10 +620,14 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
       return false;
     }
     const boundBinding = boundBoardBindingRef.current;
-    if (boundBinding && !isAuthCredentialGenerationCurrent(boundBinding.credentialGeneration)) return false;
+    if (boundBinding && !isAuthCredentialGenerationCurrent(boundBinding.credentialGeneration)) {
+      return false;
+    }
     const boundBoardId = boundBinding?.boardId ?? boardIdRef.current;
     const restampGeneration = captureAuthCredentialGeneration();
-    if (boundBoardId === null) return false;
+    if (boundBoardId === null) {
+      return false;
+    }
     try {
       const resolved = await activeClient.resolveBoardForUuid(args);
       return (
@@ -702,7 +726,9 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
   const reportLayersForBoard = useCallback(
     async (targetBoardId: number, layers: readonly ReportBoardLayer[]): Promise<BoardLayersSnapshot | null> => {
       const activeClient = clientRef.current;
-      if (!enabledRef.current || activeClient?.reportLayers == null) return null;
+      if (!enabledRef.current || activeClient?.reportLayers == null) {
+        return null;
+      }
       try {
         return await activeClient.reportLayers(targetBoardId, layers);
       } catch (error) {
@@ -787,17 +813,22 @@ export function MobileBoardPresenceProvider({ children }: { children: ReactNode 
     if (
       previousCredentialGenerationRef.current === credentialGeneration ||
       !isAuthCredentialGenerationCurrent(credentialGeneration)
-    )
+    ) {
       return;
+    }
     previousCredentialGenerationRef.current = credentialGeneration;
 
     // Revalidate the last explicit wall intent after ordinary credential rotation.
     // The callbacks stay stable for BLE lifetimes; reset/switch can still retire this attempt.
     const intent = bindingIntentRef.current;
     resetPresence();
-    if (intent?.kind === 'uuid') void resolveAndBindBoardByUuid(intent.args);
-    else if (intent?.kind === 'serial') void resolveAndBindBoard(intent.args);
-    else if (intent?.kind === 'config') void resolveAndBindBoardByConfig(intent.args);
+    if (intent?.kind === 'uuid') {
+      void resolveAndBindBoardByUuid(intent.args);
+    } else if (intent?.kind === 'serial') {
+      void resolveAndBindBoard(intent.args);
+    } else if (intent?.kind === 'config') {
+      void resolveAndBindBoardByConfig(intent.args);
+    }
   }, [
     credentialGeneration,
     resetPresence,

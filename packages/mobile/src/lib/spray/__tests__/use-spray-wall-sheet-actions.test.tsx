@@ -130,11 +130,21 @@ describe('live spray wall sheet actions', () => {
         },
       );
       act(() => result.current.openShare(wall.uuid));
-      if (change === 'board') rerender({ board: { ...wall, uuid: 'wall-2' } });
-      if (change === 'permission') rerender({ board: { ...wall, canEdit: false } });
-      if (change === 'visibility') rerender({ board: { ...wall, isPublic: false } });
-      if (change === 'reopen') act(() => result.current.cancelPendingAction());
-      if (change === 'unmount') unmount();
+      if (change === 'board') {
+        rerender({ board: { ...wall, uuid: 'wall-2' } });
+      }
+      if (change === 'permission') {
+        rerender({ board: { ...wall, canEdit: false } });
+      }
+      if (change === 'visibility') {
+        rerender({ board: { ...wall, isPublic: false } });
+      }
+      if (change === 'reopen') {
+        act(() => result.current.cancelPendingAction());
+      }
+      if (change === 'unmount') {
+        unmount();
+      }
       await act(async () => {
         finish({ status: change === 'abort' ? 'aborted' : 'dismissed' });
       });

@@ -58,7 +58,9 @@ describe('Lay cable reconnections', () => {
       ],
     ]);
     expect(plan.output).toEqual({ sectionStart: 'a', tail: 'last' });
-    for (const step of plan.steps) expect(step.skips).toEqual(wiring.skips);
+    for (const step of plan.steps) {
+      expect(step.skips).toEqual(wiring.skips);
+    }
   });
 
   it('previews the same multi-join route while keeping only the final snapshot', () => {

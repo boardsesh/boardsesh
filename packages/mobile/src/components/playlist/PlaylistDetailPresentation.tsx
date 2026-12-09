@@ -327,7 +327,9 @@ export function PlaylistDetailPresentation({
   );
   const headerBarStyle = useAnimatedStyle(() => {
     const banner = heroBannerHeight.value;
-    if (banner <= 0) return { opacity: 0 };
+    if (banner <= 0) {
+      return { opacity: 0 };
+    }
     // Fully opaque once the banner's bottom edge reaches the bar's bottom.
     const threshold = Math.max(1, banner - headerBarHeight);
     return { opacity: interpolate(scrollY.value, [threshold - 24, threshold], [0, 1], Extrapolation.CLAMP) };
@@ -341,12 +343,16 @@ export function PlaylistDetailPresentation({
   useAnimatedReaction(
     (): 0 | 1 | 2 => {
       const banner = heroBannerHeight.value;
-      if (banner <= 0 || scrollY.value < banner - headerBarHeight) return 0;
+      if (banner <= 0 || scrollY.value < banner - headerBarHeight) {
+        return 0;
+      }
       const barBottom = filterBarBottom.value;
       return barBottom > 0 && scrollY.value >= barBottom - headerBarHeight ? 2 : 1;
     },
     (stage, previousStage) => {
-      if (stage !== previousStage) runOnJS(setScrollStage)(stage);
+      if (stage !== previousStage) {
+        runOnJS(setScrollStage)(stage);
+      }
     },
   );
   const collapsed = scrollStage >= 1;
@@ -381,7 +387,9 @@ export function PlaylistDetailPresentation({
   // `showPlayAll` already hides the button behind the board banner.
   const handleActivateAll = useCallback(() => {
     const first = playAllClimbsRef.current[0];
-    if (first) onActivateClimbRef.current(first);
+    if (first) {
+      onActivateClimbRef.current(first);
+    }
   }, []);
 
   const headerTitle = hero.name;
@@ -448,11 +456,15 @@ export function PlaylistDetailPresentation({
   const listRef = useRef<FlashListRef<Climb>>(null);
   const lastScrollResetKeyRef = useRef(scrollResetKey);
   useEffect(() => {
-    if (lastScrollResetKeyRef.current === scrollResetKey) return;
+    if (lastScrollResetKeyRef.current === scrollResetKey) {
+      return;
+    }
     lastScrollResetKeyRef.current = scrollResetKey;
     const barBottom = filterBarBottom.value;
     const heroTucked = heroBannerHeight.value - headerBarHeight;
-    if (barBottom <= 0 || heroTucked <= 0) return;
+    if (barBottom <= 0 || heroTucked <= 0) {
+      return;
+    }
     if (scrollY.value > barBottom - headerBarHeight && heroTucked < scrollY.value) {
       listRef.current?.scrollToOffset({ offset: heroTucked, animated: false });
     }
@@ -470,7 +482,9 @@ export function PlaylistDetailPresentation({
   ) : undefined;
 
   const loadNextPage = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const handleEndReached = loadNextPage;
 

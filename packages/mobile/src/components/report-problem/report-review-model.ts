@@ -32,9 +32,13 @@ export function waitingReports(reports: readonly DirectoryReport[]): DirectoryRe
 export type ReviewFootnote = { kind: 'team_date'; escalatesAt: string } | { kind: 'team_looking' } | null;
 
 export function reviewFootnote(waiting: readonly DirectoryReport[]): ReviewFootnote {
-  if (waiting.some((report) => !report.viewerCanResolve)) return { kind: 'team_looking' };
+  if (waiting.some((report) => !report.viewerCanResolve)) {
+    return { kind: 'team_looking' };
+  }
   const open = waiting.filter((report) => report.status === 'open');
-  if (open.length === 0) return null;
+  if (open.length === 0) {
+    return null;
+  }
   const earliest = open.reduce((first, report) =>
     Date.parse(report.escalatesAt) < Date.parse(first.escalatesAt) ? report : first,
   );

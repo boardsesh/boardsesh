@@ -25,9 +25,13 @@ export const PlaylistMoreByShelf = memo(function PlaylistMoreByShelf({
   const { query, playlists } = useUserPublicPlaylists(creatorId, { excludeUuid: playlistUuid });
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  if (playlists.length === 0) return null;
+  if (playlists.length === 0) {
+    return null;
+  }
   return (
     <PublicPlaylistsShelf
       title={t('save.moreBy', { name: creatorName })}

@@ -43,7 +43,9 @@ function compileThumbnail() {
       expoRequire('@babel/plugin-transform-modules-commonjs'),
     ],
   });
-  if (!compiled?.code) throw new Error('Compiler produced no thumbnail code');
+  if (!compiled?.code) {
+    throw new Error('Compiler produced no thumbnail code');
+  }
   const imports: Record<string, unknown> = {
     react: React,
     'react/compiler-runtime': compilerRuntime,
@@ -68,7 +70,9 @@ function compileThumbnail() {
   const compiledModule = { exports: {} as Record<string, unknown> };
   compileFunction(compiled.code, ['require', 'module', 'exports'])(
     (specifier: string) => {
-      if (!(specifier in imports)) throw new Error(`Unexpected compiled import: ${specifier}`);
+      if (!(specifier in imports)) {
+        throw new Error(`Unexpected compiled import: ${specifier}`);
+      }
       return imports[specifier];
     },
     compiledModule,

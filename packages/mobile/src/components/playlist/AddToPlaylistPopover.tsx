@@ -39,8 +39,9 @@ export function AddToPlaylistPopover({ anchorPoint, ...props }: AddToPlaylistPop
         source !== sourceRef.current ||
         !Number.isFinite(rootX) ||
         !Number.isFinite(rootY)
-      )
+      ) {
         return;
+      }
       setLocalPoint({ x: source.x - rootX, y: source.y - rootY });
     });
   }, []);

@@ -50,13 +50,21 @@ export function moonBoardImportStepFor(
   status: MoonBoardImportStatus | undefined,
   loadFailed: boolean,
 ): MoonBoardImportStep {
-  if (status === undefined) return loadFailed ? 'load-failed' : 'loading';
+  if (status === undefined) {
+    return loadFailed ? 'load-failed' : 'loading';
+  }
   // A finished copy is done for good. The server deletes the saved login when
   // it finishes, so `linked` reads false from then on: never ask for it again.
-  if (status.import?.status === 'complete') return 'done';
+  if (status.import?.status === 'complete') {
+    return 'done';
+  }
   // The steps that end in a link or a request need the backend open.
-  if (moonBoardImportNeedsRelink(status)) return status.importOpen ? 'relink' : 'closed';
-  if (!status.linked) return status.importOpen ? 'connect' : 'closed';
+  if (moonBoardImportNeedsRelink(status)) {
+    return status.importOpen ? 'relink' : 'closed';
+  }
+  if (!status.linked) {
+    return status.importOpen ? 'connect' : 'closed';
+  }
   switch (status.import?.status) {
     case undefined:
     case 'cancelled':
@@ -144,14 +152,20 @@ export function moonBoardImportReducer(
     case 'started':
       // One call at a time: a link and a request racing would leave the screen
       // showing whichever answer landed last.
-      if (state.busy !== null) return state;
+      if (state.busy !== null) {
+        return state;
+      }
       return { ...state, busy: event.action, failure: null };
     case 'succeeded':
     case 'abandoned':
-      if (state.busy !== event.action) return state;
+      if (state.busy !== event.action) {
+        return state;
+      }
       return INITIAL_MOONBOARD_IMPORT_STATE;
     case 'failed': {
-      if (state.busy !== event.action) return state;
+      if (state.busy !== event.action) {
+        return state;
+      }
       const waitSeconds = connectWaitSecondsOf(event.failure);
       return {
         busy: null,
@@ -180,8 +194,12 @@ export function canConnectMoonBoard(
   form: { username: string; password: string },
   now: number,
 ): boolean {
-  if (state.busy !== null) return false;
-  if (state.retryAt !== null && now < state.retryAt) return false;
+  if (state.busy !== null) {
+    return false;
+  }
+  if (state.retryAt !== null && now < state.retryAt) {
+    return false;
+  }
   return form.username.trim().length > 0 && form.password.length > 0;
 }
 
@@ -206,7 +224,9 @@ export type MoonBoardCardMode = {
  * remove their link.
  */
 export function moonBoardCardMode(flagOn: boolean, status: MoonBoardImportStatus | undefined): MoonBoardCardMode {
-  if (!flagOn || status === undefined) return { showEntry: false, replaceEmail: false };
+  if (!flagOn || status === undefined) {
+    return { showEntry: false, replaceEmail: false };
+  }
   return {
     showEntry: status.importOpen || status.linked || status.import !== null,
     replaceEmail: status.importOpen,
@@ -225,8 +245,12 @@ export function moonBoardLogbookImportEntryCopy(
 ): MoonBoardLogbookImportEntryCopy {
   const state = status?.import?.status;
   // Done, with or without a saved login: the server deletes it once the copy finishes.
-  if (state === 'complete') return { pill: { key: 'copied', tone: 'positive' }, button: 'manage' };
-  if (!status?.linked) return { pill: null, button: 'start' };
+  if (state === 'complete') {
+    return { pill: { key: 'copied', tone: 'positive' }, button: 'manage' };
+  }
+  if (!status?.linked) {
+    return { pill: null, button: 'start' };
+  }
   switch (state) {
     case 'pending':
     case 'running':

@@ -38,7 +38,11 @@ vi.mock('expo-file-system', () => {
       fsState.directoryCreated += 1;
     }
     delete() {
-      for (const uri of fsState.files.keys()) if (uri.startsWith(`file://${this.uri}/`)) fsState.files.delete(uri);
+      for (const uri of fsState.files.keys()) {
+        if (uri.startsWith(`file://${this.uri}/`)) {
+          fsState.files.delete(uri);
+        }
+      }
     }
     list() {
       return [...fsState.files.keys()]
@@ -64,7 +68,9 @@ vi.mock('expo-file-system', () => {
       fsState.files.delete(this.uri);
     }
     moveSync(destination: MockFileImpl) {
-      if (!this.exists) throw new Error('ENOENT');
+      if (!this.exists) {
+        throw new Error('ENOENT');
+      }
       fsState.files.delete(this.uri);
       fsState.files.set(destination.uri, { exists: true });
     }
@@ -74,13 +80,20 @@ vi.mock('expo-file-system', () => {
         downloadAsync: () =>
           new Promise<MockFileImpl | null>((resolve, reject) => {
             const settle = () => {
-              if (fsState.downloadResult === 'reject') return reject(new Error('403'));
-              if (fsState.downloadResult === 'null-file') return resolve(null);
+              if (fsState.downloadResult === 'reject') {
+                return reject(new Error('403'));
+              }
+              if (fsState.downloadResult === 'null-file') {
+                return resolve(null);
+              }
               fsState.files.set(destination.uri, { exists: true });
               resolve(destination);
             };
-            if (fsState.downloadResult === 'hang') fsState.pendingResolvers.push(settle);
-            else settle();
+            if (fsState.downloadResult === 'hang') {
+              fsState.pendingResolvers.push(settle);
+            } else {
+              settle();
+            }
           }),
       };
     }
@@ -156,7 +169,9 @@ describe('deleteCachedSprayPhotos', () => {
     const legacyVersion = 'file:///cache/spray-walls/4200-9.jpg';
     const newerVersion = `file:///cache/spray-walls/${sprayPhotoFileName({ layoutId: LAYOUT_ID, versionId: 2 })}`;
     const otherWall = `file:///cache/spray-walls/${sprayPhotoFileName({ layoutId: 42001, versionId: 1 })}`;
-    for (const uri of [legacyVersion, newerVersion, otherWall]) fsState.files.set(uri, { exists: true });
+    for (const uri of [legacyVersion, newerVersion, otherWall]) {
+      fsState.files.set(uri, { exists: true });
+    }
 
     registry.unregisterSprayWall(LAYOUT_ID);
     deleteCachedSprayPhotos(LAYOUT_ID);
@@ -185,13 +200,16 @@ describe('ensureSprayPhotoCached', () => {
     const targetPartial = fsState.downloads[0].destination;
     const otherPartial = fsState.downloads[1].destination;
     const unknownPrefix = `file:///cache/spray-walls/unrelated-${sprayPartialPhotoFileName(IDENTITY)}`;
-    for (const uri of [targetPartial, otherPartial, FINAL_URI, PART_URI, unknownPrefix])
+    for (const uri of [targetPartial, otherPartial, FINAL_URI, PART_URI, unknownPrefix]) {
       fsState.files.set(uri, { exists: true });
+    }
     registry.unregisterSprayWall(LAYOUT_ID);
     deleteCachedSprayPhotos(LAYOUT_ID);
     const survivingNames = [...fsState.files.keys()];
     fsState.downloadResult = 'resolve';
-    for (const resolveTransfer of fsState.pendingResolvers.splice(0)) resolveTransfer();
+    for (const resolveTransfer of fsState.pendingResolvers.splice(0)) {
+      resolveTransfer();
+    }
     await Promise.all([targetDownload, otherDownload]);
     expect(survivingNames.sort()).toEqual([otherPartial, unknownPrefix].sort());
     expect(fsState.files.has(FINAL_URI)).toBe(false);
@@ -254,7 +272,9 @@ describe('ensureSprayPhotoCached', () => {
     expect(fsState.downloads).toHaveLength(1);
 
     fsState.downloadResult = 'resolve';
-    for (const settle of fsState.pendingResolvers) settle();
+    for (const settle of fsState.pendingResolvers) {
+      settle();
+    }
     await expect(Promise.all([first, second, third])).resolves.toEqual([
       FINAL_URI.replace('file://', ''),
       FINAL_URI.replace('file://', ''),

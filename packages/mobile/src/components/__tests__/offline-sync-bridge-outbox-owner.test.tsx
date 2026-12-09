@@ -117,8 +117,12 @@ vi.mock('../../offline/offline-sync-adapter', async () => {
     subscribeConnectivity: () => () => {},
   };
   const readSignedInAccount = async () => {
-    if (auth.token === null) return { status: 'unsettled' as const };
-    if (auth.token === auth.noSub) return { status: 'no-user-id' as const };
+    if (auth.token === null) {
+      return { status: 'unsettled' as const };
+    }
+    if (auth.token === auth.noSub) {
+      return { status: 'no-user-id' as const };
+    }
     return { status: 'signed-in' as const, userId: auth.token };
   };
   const getSignedInUserId = async () => {
@@ -288,7 +292,9 @@ async function signOut({ view, queryClient }: App): Promise<void> {
 
 async function foreground(): Promise<void> {
   await act(async () => {
-    for (const listener of appState.listeners) listener('active');
+    for (const listener of appState.listeners) {
+      listener('active');
+    }
   });
   await settle();
 }
@@ -308,7 +314,9 @@ async function logSendAsB(app: App): Promise<void> {
 }
 
 function tickUuidOf(request: SentRequest): string | undefined {
-  if (request.operation !== 'SaveTick') return undefined;
+  if (request.operation !== 'SaveTick') {
+    return undefined;
+  }
   const input = request.variables?.input as { uuid?: string } | undefined;
   return input?.uuid;
 }
@@ -531,7 +539,9 @@ describe('OfflineSyncBridge: when the claim cannot be made', () => {
     const app = await launch();
     await signIn(app, 'user-b');
     await settle();
-    for (let attempt = 0; attempt < 5; attempt += 1) await foreground();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await foreground();
+    }
 
     expect(schedulerStarts).toEqual([]);
     expect(holdReports()).toEqual(['claim-failed']);
@@ -636,7 +646,9 @@ function replacementConnection(onStampRead?: () => void): TestSqliteDb & SQLiteD
     get(target, property, receiver) {
       if (property === 'getFirstAsync' && onStampRead) {
         return async <T,>(source: string, ...params: (string | number | null)[]): Promise<T | null> => {
-          if (JSON.stringify(params).includes(LOCAL_USER_ID_KEY)) onStampRead();
+          if (JSON.stringify(params).includes(LOCAL_USER_ID_KEY)) {
+            onStampRead();
+          }
           return target.getFirstAsync<T>(source, ...params);
         };
       }

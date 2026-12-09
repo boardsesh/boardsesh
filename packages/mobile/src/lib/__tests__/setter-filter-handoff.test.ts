@@ -99,6 +99,8 @@ describe('createFilterPickerHandoffId', () => {
     const ids = [createFilterPickerHandoffId(), createFilterPickerHandoffId(), createFilterPickerHandoffId()];
 
     expect(new Set(ids).size).toBe(3);
-    for (const id of ids) expect(id).toMatch(/^filter-picker-\d+$/);
+    for (const id of ids) {
+      expect(id).toMatch(/^filter-picker-\d+$/);
+    }
   });
 });

@@ -28,7 +28,9 @@ const storage = vi.hoisted(() => ({
 }));
 vi.mock('../../../lib/queue-snapshot-store', () => ({
   getStoredQueueSnapshot: vi.fn(async () => {
-    if (storage.gate) await storage.gate;
+    if (storage.gate) {
+      await storage.gate;
+    }
     return storage.snapshot;
   }),
   setStoredQueueSnapshot: storage.setSnapshot,
@@ -36,7 +38,9 @@ vi.mock('../../../lib/queue-snapshot-store', () => ({
 }));
 vi.mock('../../../lib/session-store', () => ({
   getStoredSessionId: vi.fn(async () => {
-    if (storage.readFailure) throw storage.readFailure;
+    if (storage.readFailure) {
+      throw storage.readFailure;
+    }
     return storage.sessionId;
   }),
   clearStoredSessionId: storage.clearSession,

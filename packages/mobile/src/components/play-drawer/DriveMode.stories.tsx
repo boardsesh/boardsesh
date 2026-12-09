@@ -192,7 +192,9 @@ const STORY_ARMING_MS = 700;
 function TryIt() {
   const [phase, setPhase] = useState<'off' | 'arming' | 'live'>('off');
   useEffect(() => {
-    if (phase !== 'arming') return undefined;
+    if (phase !== 'arming') {
+      return undefined;
+    }
     const timer = setTimeout(() => setPhase('live'), STORY_ARMING_MS);
     return () => clearTimeout(timer);
   }, [phase]);

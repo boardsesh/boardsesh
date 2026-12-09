@@ -30,7 +30,9 @@ import type { SwitcherFormModel, SwitcherRow, SwitcherSection } from './Switcher
 // they're on before switching.
 function getCurrentBranchName(): string | null {
   const manifest = Updates.manifest;
-  if (!manifest || typeof manifest !== 'object') return null;
+  if (!manifest || typeof manifest !== 'object') {
+    return null;
+  }
 
   if ('metadata' in manifest) {
     const metadata = (manifest as { metadata?: Record<string, unknown> }).metadata;
@@ -64,7 +66,9 @@ export function BranchSwitcherScreen() {
   useEffect(() => {
     let active = true;
     void getPreference<string>(OTA_CHANNEL_OVERRIDE_KEY).then((stored) => {
-      if (active) setOverride(stored);
+      if (active) {
+        setOverride(stored);
+      }
     });
     return () => {
       active = false;
@@ -98,7 +102,9 @@ export function BranchSwitcherScreen() {
         return fetched;
       },
       canLaunchFetchedUpdate: async (lease) => {
-        if (!fetched) return false;
+        if (!fetched) {
+          return false;
+        }
         receipt = await waitForOtaReloadReceipt(lease, fetched);
         return receipt !== null && isOtaReloadReceiptCurrent(receipt);
       },
@@ -112,7 +118,9 @@ export function BranchSwitcherScreen() {
 
   const switchToBranch = useCallback(
     async (branch: string) => {
-      if (inFlightRef.current) return;
+      if (inFlightRef.current) {
+        return;
+      }
       inFlightRef.current = true;
       const previousOverride = overrideRef.current;
       try {
@@ -127,7 +135,9 @@ export function BranchSwitcherScreen() {
           // i18n-ignore-next-line
           cancelLabel: 'Cancel',
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
 
         setSwitchingTo(branch);
         const result = await performChannelSwitch(branch, previousOverride, runtimeVersion, makeDeps());
@@ -158,7 +168,9 @@ export function BranchSwitcherScreen() {
   );
 
   const resetToBuildBranch = useCallback(async () => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current) {
+      return;
+    }
     inFlightRef.current = true;
     const previousOverride = overrideRef.current;
     try {
@@ -173,7 +185,9 @@ export function BranchSwitcherScreen() {
         // i18n-ignore-next-line
         cancelLabel: 'Cancel',
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
 
       setSwitchingTo(buildChannel);
       const result = await performChannelReset(previousOverride, makeDeps());
@@ -267,7 +281,9 @@ export function BranchSwitcherScreen() {
       const trimmedCustomBranch = customBranch.trim();
       const submitCustom = () => {
         const value = customBranch.trim();
-        if (value) void switchToBranch(value);
+        if (value) {
+          void switchToBranch(value);
+        }
       };
       sections.push({
         key: 'custom',

@@ -28,14 +28,18 @@ export function useTabBarSearchSwitch(): { enabled: boolean; onChange: (enabled:
       hapticSelection();
       setEnabled(next);
       trackSettingChanged('climbList', 'climbsTabBarSearch', next);
-      if (next === climbsTabBarSearchLaunchChoice()) return;
+      if (next === climbsTabBarSearchLaunchChoice()) {
+        return;
+      }
       void confirm({
         title: t('mobile.settings.tabBarSearch.restartTitle'),
         message: t('mobile.settings.tabBarSearch.restartMessage'),
         confirmLabel: t('mobile.settings.tabBarSearch.restartNow'),
         cancelLabel: t('mobile.settings.tabBarSearch.restartLater'),
       }).then((restart) => {
-        if (restart) void restartApp();
+        if (restart) {
+          void restartApp();
+        }
       });
     },
     [confirm, setEnabled, t],

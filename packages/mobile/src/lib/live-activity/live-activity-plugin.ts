@@ -34,7 +34,9 @@ const sessionModule =
 export const isAndroidSessionPresence = Platform.OS === 'android';
 
 export async function isLiveActivityAvailable(): Promise<boolean> {
-  if (!sessionModule) return false;
+  if (!sessionModule) {
+    return false;
+  }
   try {
     const result = await sessionModule.isAvailable();
     return result.available;
@@ -44,22 +46,30 @@ export async function isLiveActivityAvailable(): Promise<boolean> {
 }
 
 export async function startLiveActivitySession(options: LiveActivityStartSessionOptions): Promise<void> {
-  if (!sessionModule) return;
+  if (!sessionModule) {
+    return;
+  }
   await sessionModule.startSession(options);
 }
 
 export async function endLiveActivitySession(): Promise<void> {
-  if (!sessionModule) return;
+  if (!sessionModule) {
+    return;
+  }
   await sessionModule.endSession();
 }
 
 export async function updateLiveActivity(options: LiveActivityUpdateOptions): Promise<void> {
-  if (!sessionModule) return;
+  if (!sessionModule) {
+    return;
+  }
   await sessionModule.updateActivity(options);
 }
 
 export async function updateLiveActivityClimb(options: LiveActivityClimbUpdateOptions): Promise<void> {
-  if (!sessionModule) return;
+  if (!sessionModule) {
+    return;
+  }
   await sessionModule.updateActivityClimb(options);
 }
 
@@ -100,7 +110,9 @@ export const sessionPresenceSupportsLightingWindow =
 export async function updateLiveActivityLightingWindow(
   options: LiveActivityLightingWindowOptions | null,
 ): Promise<void> {
-  if (!sessionPresenceSupportsLightingWindow) return;
+  if (!sessionPresenceSupportsLightingWindow) {
+    return;
+  }
   try {
     await sessionModule?.updateLightingWindow?.(options);
   } catch (error) {
@@ -136,7 +148,9 @@ export const sessionPresenceSupportsLockScreenDriveStop =
 export async function updateLiveActivityKeepLightingConfig(
   config: LiveActivityKeepLightingConfig | null,
 ): Promise<void> {
-  if (!sessionPresenceMirrorsKeepLighting) return;
+  if (!sessionPresenceMirrorsKeepLighting) {
+    return;
+  }
   try {
     await liveActivityNative?.updateKeepLightingConfig?.(config);
   } catch (error) {
@@ -150,7 +164,9 @@ export async function updateLiveActivityKeepLightingConfig(
  * older binary, when nothing is stored, or when the read fails.
  */
 export function readLiveActivityLightingWindow(): LiveActivityLightingWindowSnapshot | null {
-  if (!sessionPresenceSupportsLightingWindow) return null;
+  if (!sessionPresenceSupportsLightingWindow) {
+    return null;
+  }
   try {
     return sessionModule?.getLightingWindow?.() ?? null;
   } catch {
@@ -165,7 +181,9 @@ export function readLiveActivityLightingWindow(): LiveActivityLightingWindowSnap
  * binary without the stamp, when nothing is stored, or when the read fails.
  */
 export function readLiveActivityLockScreenPress(): LiveActivityLockScreenPress | null {
-  if (Platform.OS !== 'ios') return null;
+  if (Platform.OS !== 'ios') {
+    return null;
+  }
   try {
     return liveActivityNative?.getLockScreenPress?.() ?? null;
   } catch {
@@ -214,7 +232,9 @@ export function addWidgetQueueNavigateListener(callback: (event: WidgetQueueNavi
  * the stop.
  */
 export function addLockScreenDriveStopListener(callback: () => void): () => void {
-  if (!sessionPresenceSupportsLockScreenDriveStop || !liveActivityNative) return () => {};
+  if (!sessionPresenceSupportsLockScreenDriveStop || !liveActivityNative) {
+    return () => {};
+  }
   const subscription = liveActivityNative.addListener('lockScreenDriveStop', callback);
   return () => subscription.remove();
 }
@@ -234,7 +254,9 @@ export function addBoardControlListener(callback: (event: BoardControlEvent) => 
 
 /** Android, new binaries only; older OTA hosts do not declare this event. */
 export function addNotificationPostFailedListener(callback: (event: NotificationPostFailedEvent) => void): () => void {
-  if (!sessionPresenceNative?.supportsNotificationPostFailed) return () => {};
+  if (!sessionPresenceNative?.supportsNotificationPostFailed) {
+    return () => {};
+  }
   const subscription = sessionPresenceNative.addListener('notificationPostFailed', callback);
   return () => subscription.remove();
 }
@@ -252,7 +274,9 @@ export type {
 
 /** New native binaries only; older OTA hosts do not declare this event. */
 export function addWidgetMirrorListener(callback: (event: WidgetMirrorEvent) => void): () => void {
-  if (!sessionModule?.supportsMirrorControl) return () => {};
+  if (!sessionModule?.supportsMirrorControl) {
+    return () => {};
+  }
   const subscription = sessionModule.addListener('queueMirror', callback);
   return () => subscription.remove();
 }

@@ -37,7 +37,9 @@ function findRow(input: DeveloperModelInput, key: string): MoreRow {
   const row = buildDeveloperModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -105,7 +107,9 @@ describe('buildDeveloperModel', () => {
     });
     for (const key of ['featureFlags', 'qaPick', 'branchSwitcher']) {
       const row = findRow(input, key);
-      if (row.kind !== 'nav') throw new Error(`${key} is not a nav row`);
+      if (row.kind !== 'nav') {
+        throw new Error(`${key} is not a nav row`);
+      }
       row.onPress();
     }
     expect(onNavigate.mock.calls.map(([href]) => href)).toEqual([
@@ -121,7 +125,9 @@ describe('buildDeveloperModel', () => {
     const input = makeInput({ devTools: devTools({ forceServerUnreachable }), bottomChromeDiagnostics });
     const unreachable = findRow(input, 'forceServerUnreachable');
     const overlay = findRow(input, 'bottomChromeDiagnostics');
-    if (unreachable.kind !== 'toggle' || overlay.kind !== 'toggle') throw new Error('not toggles');
+    if (unreachable.kind !== 'toggle' || overlay.kind !== 'toggle') {
+      throw new Error('not toggles');
+    }
     expect(unreachable.value).toBe(true);
     unreachable.onValueChange(false);
     overlay.onValueChange(true);

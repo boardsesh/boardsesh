@@ -64,7 +64,9 @@ function LongPressMenuAnchor({
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const consumedHoldRef = useRef(false);
   const cancelLongPress = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
     pointerStartRef.current = null;
   }, []);
@@ -73,7 +75,9 @@ function LongPressMenuAnchor({
   const startLongPress = (event: PointerEvent) => {
     cancelLongPress();
     consumedHoldRef.current = false;
-    if (!enabled || event.nativeEvent.button !== 0) return;
+    if (!enabled || event.nativeEvent.button !== 0) {
+      return;
+    }
     const pointer = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
     pointerStartRef.current = pointer;
     timerRef.current = setTimeout(() => {
@@ -93,7 +97,9 @@ function LongPressMenuAnchor({
   // intentionally omits the browser-only contextmenu event.
   const browserHandlers = {
     onContextMenu: (event: { preventDefault: () => void; clientX: number; clientY: number }) => {
-      if (!enabled) return;
+      if (!enabled) {
+        return;
+      }
       event.preventDefault();
       cancelLongPress();
       consumedHoldRef.current = true;
@@ -102,7 +108,9 @@ function LongPressMenuAnchor({
       onOpen(event.clientX === 0 && event.clientY === 0 ? undefined : { x: event.clientX, y: event.clientY });
     },
     onClickCapture: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
-      if (!consumedHoldRef.current) return;
+      if (!consumedHoldRef.current) {
+        return;
+      }
       consumedHoldRef.current = false;
       event.preventDefault();
       event.stopPropagation();
@@ -145,7 +153,9 @@ export function AppMenu(props: AppMenuProps) {
   const openedMenuRef = useRef<{ key: string | undefined; anchor: WindowAnchorPoint } | null>(null);
   const openMenu = useCallback(
     (point?: WindowAnchorPoint) => {
-      if (!hasRows) return;
+      if (!hasRows) {
+        return;
+      }
       const request = ++openRequestRef.current;
       const menuKey = currentMenuRef.current.key;
       const focusedElement = typeof document === 'undefined' ? null : document.activeElement;
@@ -154,16 +164,18 @@ export function AppMenu(props: AppMenuProps) {
           request !== openRequestRef.current ||
           menuKey !== currentMenuRef.current.key ||
           !currentMenuRef.current.hasRows
-        )
+        ) {
           return;
+        }
         const openedMenu = openedMenuRef.current;
         if (
           openedMenu &&
           openedMenu.key === menuKey &&
           openedMenu.anchor.x === anchor.x &&
           openedMenu.anchor.y === anchor.y
-        )
+        ) {
           return;
+        }
         openedMenuRef.current = { key: menuKey, anchor };
         openingFocusRef.current = focusedElement instanceof HTMLElement ? focusedElement : null;
         // Only the detached popup resets. Paper otherwise retains its scale
@@ -173,8 +185,11 @@ export function AppMenu(props: AppMenuProps) {
         setMenuAnchor(anchor);
         setVisible(true);
       };
-      if (point) showMenu(point);
-      else anchorRef.current?.measureInWindow((left, top, _width, height) => showMenu({ x: left, y: top + height }));
+      if (point) {
+        showMenu(point);
+      } else {
+        anchorRef.current?.measureInWindow((left, top, _width, height) => showMenu({ x: left, y: top + height }));
+      }
     },
     [hasRows],
   );
@@ -182,12 +197,16 @@ export function AppMenu(props: AppMenuProps) {
     openRequestRef.current++;
     openedMenuRef.current = null;
     setVisible(false);
-    if (openingFocusRef.current?.isConnected) openingFocusRef.current.focus({ preventScroll: true });
+    if (openingFocusRef.current?.isConnected) {
+      openingFocusRef.current.focus({ preventScroll: true });
+    }
     openingFocusRef.current = null;
   }, []);
   const onMenuLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (props.trigger === 'longPress') setMenuWidth(event.nativeEvent.layout.width);
+      if (props.trigger === 'longPress') {
+        setMenuWidth(event.nativeEvent.layout.width);
+      }
       props.onPresented?.();
     },
     [props.trigger, props.onPresented],
@@ -315,7 +334,9 @@ export function AppMenu(props: AppMenuProps) {
                 color: action.isDisabled ? disabledColor : action.isDestructive ? (m3.error as string) : labelColor,
               }}
               onPress={() => {
-                if (!isMenuActionSelectable(resolved, index)) return;
+                if (!isMenuActionSelectable(resolved, index)) {
+                  return;
+                }
                 closeMenu();
                 onSelectIndex(index);
               }}

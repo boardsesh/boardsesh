@@ -6,15 +6,21 @@ let revision = 0;
 const listeners = new Set<() => void>();
 let subscriptions: { remove(): void }[] = [];
 function publish(enabled: boolean) {
-  if (reduceMotion === enabled) return;
+  if (reduceMotion === enabled) {
+    return;
+  }
   reduceMotion = enabled;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 function read() {
   const readRevision = ++revision;
   void AccessibilityInfo.isReduceMotionEnabled()
     .then((enabled) => {
-      if (readRevision === revision) publish(enabled);
+      if (readRevision === revision) {
+        publish(enabled);
+      }
     })
     .catch(() => {});
 }
@@ -27,7 +33,9 @@ function subscribe(listener: () => void) {
         publish(enabled);
       }),
       AppState.addEventListener('change', (state) => {
-        if (state === 'active') read();
+        if (state === 'active') {
+          read();
+        }
       }),
     ];
     read();
@@ -36,7 +44,9 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     if (listeners.size === 0) {
       revision++;
-      for (const subscription of subscriptions) subscription.remove();
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
       subscriptions = [];
       // A newly mounted screen must be conservative until its fresh read settles.
       reduceMotion = true;

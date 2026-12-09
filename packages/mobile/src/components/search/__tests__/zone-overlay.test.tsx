@@ -119,7 +119,9 @@ function adjustables(container: HTMLElement): HTMLElement[] {
 
 function byLabel(container: HTMLElement, label: string): HTMLElement {
   const match = adjustables(container).find((node) => node.getAttribute('data-label') === label);
-  if (!match) throw new Error(`no adjustable with label "${label}"`);
+  if (!match) {
+    throw new Error(`no adjustable with label "${label}"`);
+  }
   return match;
 }
 

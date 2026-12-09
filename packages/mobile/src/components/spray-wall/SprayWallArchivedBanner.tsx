@@ -33,7 +33,9 @@ export const SprayWallArchivedBanner = memo(function SprayWallArchivedBanner({
 }: SprayWallArchivedBannerProps) {
   const archive = useSprayWallArchiveState(boardName, layoutId);
   // The live path stops here: one registry read, no switching machinery.
-  if (!archive?.archivedAt) return null;
+  if (!archive?.archivedAt) {
+    return null;
+  }
   return (
     <ArchivedNotice archivedAt={archive.archivedAt} replacedByWallUuid={archive.replacedByWallUuid} style={style} />
   );
@@ -54,7 +56,9 @@ const ArchivedNotice = memo(function ArchivedNotice({
   const setActiveBoard = useSetActiveBoard();
   const openSprayWall = useOpenSprayWall(setActiveBoard);
   const switchToReplacement = useCallback(() => {
-    if (replacedByWallUuid) void openSprayWall(replacedByWallUuid);
+    if (replacedByWallUuid) {
+      void openSprayWall(replacedByWallUuid);
+    }
   }, [openSprayWall, replacedByWallUuid]);
 
   const date = formatSprayArchiveDate(archivedAt, i18n.resolvedLanguage ?? i18n.language);

@@ -48,7 +48,9 @@ function activation(readBoard: () => Promise<void>, bind: () => Promise<void>) {
     onStage('fetch_board');
     await readBoard();
     onStage('bind');
-    if (!isLive()) return;
+    if (!isLive()) {
+      return;
+    }
     await bind();
   };
 }
@@ -126,7 +128,9 @@ describe('runPostPublishBind', () => {
     });
 
     expect(stagesSeen()).toEqual(['refresh', 'visibility', 'fetch_board', 'bind', 'navigate']);
-    for (const [breadcrumb] of breadcrumbs.mock.calls) expect(breadcrumb.category).toBe('spray-wall.bind');
+    for (const [breadcrumb] of breadcrumbs.mock.calls) {
+      expect(breadcrumb.category).toBe('spray-wall.bind');
+    }
   });
 
   it.each<[string, Partial<PostPublishBindInput>, string]>([

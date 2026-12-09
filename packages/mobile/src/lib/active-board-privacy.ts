@@ -21,7 +21,9 @@ export function authorizeActiveBoardProjection(board: UserBoard): UserBoard {
 
 export async function readActiveBoardSnapshot(storageKey: string): Promise<UserBoard | null> {
   const stored = await getPreference<UserBoard>(storageKey);
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   const snapshot = authorizedSnapshots.get(storageKey);
   // Legacy files also pass through the sanitizer. Relaunching cannot restore
   // withdrawn metadata from a file written by an older app.
@@ -33,7 +35,9 @@ export async function readActiveBoardSnapshot(storageKey: string): Promise<UserB
 export async function writeActiveBoardSnapshot(storageKey: string, board: UserBoard): Promise<void> {
   const generation = getCredentialGeneration();
   await setPreference(storageKey, sanitizeActiveBoard(board));
-  if (generation !== getCredentialGeneration()) return;
+  if (generation !== getCredentialGeneration()) {
+    return;
+  }
   authorizedSnapshots.set(storageKey, { generation, board: authorizeActiveBoardProjection(board) });
 }
 

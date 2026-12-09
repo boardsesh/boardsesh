@@ -14,14 +14,18 @@ const EXPO_WEB_SECURITY_HEADERS = {
 const EXPO_WEB_STRICT_TRANSPORT_SECURITY = 'max-age=31536000; includeSubDomains';
 
 function isExpoWebAppRequest(webFlag, rawUrl) {
-  if (webFlag !== '1' || !rawUrl) return false;
+  if (webFlag !== '1' || !rawUrl) {
+    return false;
+  }
 
   const pathName = rawUrl.split('?')[0].toLowerCase();
   return pathName === '/app' || pathName.startsWith('/app/');
 }
 
 function applyExpoWebResponseHeaders(response, webFlag, rawUrl) {
-  if (!isExpoWebAppRequest(webFlag, rawUrl)) return;
+  if (!isExpoWebAppRequest(webFlag, rawUrl)) {
+    return;
+  }
 
   response.setHeader('X-Robots-Tag', EXPO_WEB_ROBOTS_VALUE);
   for (const [name, value] of Object.entries(EXPO_WEB_SECURITY_HEADERS)) {

@@ -252,7 +252,9 @@ describe('useCrewGymBoardHeld (#7181)', () => {
     expect(result.current).toBe(true);
 
     act(() => {
-      for (const listener of lifecycle.connectionEndedListeners) listener();
+      for (const listener of lifecycle.connectionEndedListeners) {
+        listener();
+      }
     });
     expect(result.current).toBe(false);
     act(() => {

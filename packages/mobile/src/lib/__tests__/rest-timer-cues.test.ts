@@ -139,7 +139,9 @@ describe('sound', () => {
     sound.createSoundPlayer.mockReturnValue(makePlayer());
     expect(sound.createSoundPlayer).not.toHaveBeenCalled();
 
-    for (const cue of EVERY_CUE) playRestTimerCue(cue);
+    for (const cue of EVERY_CUE) {
+      playRestTimerCue(cue);
+    }
     expect(sound.createSoundPlayer).toHaveBeenCalledTimes(1);
   });
 

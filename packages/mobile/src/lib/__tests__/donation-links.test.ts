@@ -42,7 +42,9 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   storefrontMock = null;
   platformMock.OS = 'ios';
-  for (const key of Object.keys(flagsMock)) delete flagsMock[key];
+  for (const key of Object.keys(flagsMock)) {
+    delete flagsMock[key];
+  }
   adminMock.isAdmin = false;
 });
 

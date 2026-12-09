@@ -38,13 +38,17 @@ export function useSprayCableHistory(
   }
 
   function change(nextWiring: TnutWiring, pendingSkip = 0) {
-    if (nextWiring === wiring && pendingSkip === session.current.pendingSkip) return;
+    if (nextWiring === wiring && pendingSkip === session.current.pendingSkip) {
+      return;
+    }
     setStored({
       topology,
       current: { wiring: nextWiring, pendingSkip },
       history: [...session.history, session.current].slice(-HISTORY_LIMIT),
     });
-    if (nextWiring !== wiring) onChange({ wiring: nextWiring });
+    if (nextWiring !== wiring) {
+      onChange({ wiring: nextWiring });
+    }
   }
 
   return {
@@ -52,7 +56,9 @@ export function useSprayCableHistory(
     canUndo: session.history.length > 0,
     change,
     changeSteps: (wirings) => {
-      if (!wirings.length) return;
+      if (!wirings.length) {
+        return;
+      }
       const snapshots = [session.current, ...wirings.slice(0, -1).map((step) => ({ wiring: step, pendingSkip: 0 }))];
       const nextWiring = wirings[wirings.length - 1];
       setStored({
@@ -64,10 +70,14 @@ export function useSprayCableHistory(
     },
     undo: () => {
       const previous = session.history.at(-1);
-      if (!previous) return;
+      if (!previous) {
+        return;
+      }
       setStored({ current: previous, history: session.history.slice(0, -1), topology });
       // Only cable state is restored: newer hold links or photo edits survive.
-      if (previous.wiring !== wiring) onChange({ wiring: previous.wiring });
+      if (previous.wiring !== wiring) {
+        onChange({ wiring: previous.wiring });
+      }
     },
   };
 }

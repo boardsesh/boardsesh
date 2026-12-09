@@ -121,7 +121,9 @@ const modelFor = (
 
 describe('useWallControl', () => {
   beforeEach(() => {
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
 
   it.each([
@@ -175,7 +177,9 @@ describe('useWallControl', () => {
         expect(run[other]).not.toHaveBeenCalled();
       }
       expect(run.drive).not.toHaveBeenCalled();
-      for (const buzz of Object.values(haptics)) expect(buzz).not.toHaveBeenCalled();
+      for (const buzz of Object.values(haptics)) {
+        expect(buzz).not.toHaveBeenCalled();
+      }
       expect(analytics.tapped).toHaveBeenCalledOnce();
       expect(analytics.tapped).toHaveBeenCalledWith({
         state: 'switch_board',
@@ -210,9 +214,13 @@ describe('useWallControl', () => {
     expect(model.state).toBe('switch_board');
     const { hook, run } = setup(model);
     act(() => hook.result.current.longPress('button'));
-    for (const runner of Object.values(run)) expect(runner).not.toHaveBeenCalled();
+    for (const runner of Object.values(run)) {
+      expect(runner).not.toHaveBeenCalled();
+    }
     expect(analytics.opened).not.toHaveBeenCalled();
-    for (const buzz of Object.values(haptics)) expect(buzz).not.toHaveBeenCalled();
+    for (const buzz of Object.values(haptics)) {
+      expect(buzz).not.toHaveBeenCalled();
+    }
   });
 
   // #7113: a press on the frosted button stops driving and keeps the link.
@@ -421,14 +429,18 @@ describe('useWallControl', () => {
 describe("useWallControl: the player's first-row bulb during a drive", () => {
   beforeEach(() => {
     resetDriveModeForTests();
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
   afterEach(() => {
     vi.useRealTimers();
     resetDriveModeForTests();
     resetAllSettings();
     // The blocks after this one count their own taps from zero.
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
 
   /** This phone's link lights the climb on screen, its own committed climb. */
@@ -673,7 +685,9 @@ describe('useWallControl: the swipe peek’s replay', () => {
 describe('useWallControl: a press lights once without starting Driver mode', () => {
   beforeEach(() => {
     resetDriveModeForTests();
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
 
   /** A preview with the link up, after a press on You are driving the wall stopped it. */
@@ -724,7 +738,9 @@ describe('useWallControl: a press lights once without starting Driver mode', () 
     const { hook } = setup(previewAfterStop(input), run);
     act(() => hook.result.current.press(control));
     expect(run.drive).toHaveBeenCalledTimes(drives ? 1 : 0);
-    if (drives) expect(run.drive).toHaveBeenCalledWith('tap');
+    if (drives) {
+      expect(run.drive).toHaveBeenCalledWith('tap');
+    }
     expect(run.light).toHaveBeenCalledTimes(lights ? 1 : 0);
     expect(isDrivingStoppedForLink()).toBe(stoppedAfter);
     expect(getDriveMode() !== null).toBe(drives);
@@ -769,7 +785,9 @@ describe('useWallControl: a press lights once without starting Driver mode', () 
 describe('useWallControl: Put on board keeps lighting', () => {
   beforeEach(() => {
     resetDriveModeForTests();
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -956,7 +974,9 @@ describe('useWallControl: Put on board keeps lighting', () => {
 describe('useWallControl: Put on board’s timed drive', () => {
   beforeEach(() => {
     resetDriveModeForTests();
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -1357,7 +1377,9 @@ describe('useWallControl preview reason', () => {
 describe("useWallControl: the bar's Put on board request", () => {
   beforeEach(() => {
     resetDriveModeForTests();
-    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) mock.mockClear();
+    for (const mock of [...Object.values(analytics), ...Object.values(haptics), announceQueued]) {
+      mock.mockClear();
+    }
   });
   afterEach(() => {
     resetDriveModeForTests();
@@ -1406,7 +1428,9 @@ describe("useWallControl: the bar's Put on board request", () => {
     expect(clear).toHaveBeenCalledOnce();
     expect(getDriveMode()?.phase).toBe('live');
     expect(isDrivingStoppedForLink()).toBe(false);
-    for (const runner of Object.values(run)) expect(runner).not.toHaveBeenCalled();
+    for (const runner of Object.values(run)) {
+      expect(runner).not.toHaveBeenCalled();
+    }
     expect(analytics.tapped).not.toHaveBeenCalled();
     expect(analytics.ended).not.toHaveBeenCalled();
     expect(haptics.hapticLight).not.toHaveBeenCalled();
@@ -1426,7 +1450,9 @@ describe("useWallControl: the bar's Put on board request", () => {
   it('presses nothing for a climb this wall cannot light', () => {
     const { hook, run } = setupRequest(modelFor(null, 'noop'));
     act(() => hook.rerender({ intendedFor: 'queue-pick' }));
-    for (const runner of Object.values(run)) expect(runner).not.toHaveBeenCalled();
+    for (const runner of Object.values(run)) {
+      expect(runner).not.toHaveBeenCalled();
+    }
     expect(analytics.tapped).not.toHaveBeenCalled();
   });
 });

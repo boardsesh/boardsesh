@@ -91,13 +91,17 @@ vi.mock('react-i18next', async () => {
   const lookup = (catalog: unknown, key: string): string | undefined => {
     let node = catalog;
     for (const part of key.split('.')) {
-      if (typeof node !== 'object' || node === null) return undefined;
+      if (typeof node !== 'object' || node === null) {
+        return undefined;
+      }
       node = (node as Record<string, unknown>)[part];
     }
     return typeof node === 'string' ? node : undefined;
   };
   const t = (key: string, opts?: Record<string, unknown>) => {
-    if (!i18n.locale) return key;
+    if (!i18n.locale) {
+      return key;
+    }
     const catalog = catalogs[i18n.locale];
     const plural = typeof opts?.count === 'number' ? `${key}_${opts.count === 1 ? 'one' : 'other'}` : key;
     const template = lookup(catalog, plural) ?? lookup(catalog, key) ?? key;

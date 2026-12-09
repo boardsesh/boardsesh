@@ -105,7 +105,9 @@ export function LinkBoardAccountModal({ boardType, source, onClose, onLinked }: 
   });
 
   const handleSubmit = useCallback(() => {
-    if (!boardType) return;
+    if (!boardType) {
+      return;
+    }
     trackLinkStarted({ boardType, source });
     saveCredentialMutation.mutate({ boardType, username: identifier.trim(), password });
   }, [boardType, identifier, password, saveCredentialMutation, source]);

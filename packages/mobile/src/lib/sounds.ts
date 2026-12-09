@@ -119,7 +119,9 @@ type CuePlayers = Readonly<Record<CueSound, ExpoAudioModule.AudioPlayer>>;
 let currentCuePlayers: CuePlayers | null = null;
 
 function removeCurrentCuePlayers(): void {
-  if (currentCuePlayers === null) return;
+  if (currentCuePlayers === null) {
+    return;
+  }
   const { tick, final } = currentCuePlayers;
   currentCuePlayers = null;
   for (const player of [tick, final]) {
@@ -150,7 +152,9 @@ export function isSoundSupported(): boolean {
  * fresh one on the next cue.
  */
 export function createSoundPlayer(): SoundPlayer | null {
-  if (!isSoundSupported()) return null;
+  if (!isSoundSupported()) {
+    return null;
+  }
   try {
     return createCueSoundPlayer(bindings.loadExpoAudio());
   } catch (error) {
@@ -180,7 +184,9 @@ type SoundStep = 'create' | 'play' | 'release';
 const reportedFailureSteps = new Set<SoundStep>();
 
 function reportSoundFailure(step: SoundStep, error: unknown): void {
-  if (reportedFailureSteps.has(step)) return;
+  if (reportedFailureSteps.has(step)) {
+    return;
+  }
   reportedFailureSteps.add(step);
   reportHandledError(error, {
     level: 'warning',
@@ -267,23 +273,31 @@ function createCueSoundPlayer(audio: ExpoAudio): SoundPlayer {
   }
 
   async function releaseSession(leavingForeground = false): Promise<void> {
-    if (!holdsSession) return;
+    if (!holdsSession) {
+      return;
+    }
     holdsSession = false;
     releasedSinceLastPlay = true;
     // The background hand-back is marked even if the app is already back by
     // the time it runs. An idle one counts when it lands while the app is
     // inactive, as it is through a phone call.
-    if (leavingForeground || AppState.currentState !== 'active') handedBackWhileAway = true;
+    if (leavingForeground || AppState.currentState !== 'active') {
+      handedBackWhileAway = true;
+    }
     await withDeadline(audio.setIsAudioActiveAsync(false));
   }
 
   function handBackAgainAfterReturn(): void {
     const requestNumber = playRequestCount;
     enqueue('release', async () => {
-      if (!handedBackWhileAway) return;
+      if (!handedBackWhileAway) {
+        return;
+      }
       handedBackWhileAway = false;
       // A beep asked for since the return arms its own hand-back.
-      if (requestNumber !== playRequestCount) return;
+      if (requestNumber !== playRequestCount) {
+        return;
+      }
       // If nothing turned the session back on, this costs one native call
       // that turns off audio already off. In expo-audio 57.0.5 that is not
       // expected to fail (Android returns early with no focus held; iOS pauses
@@ -295,13 +309,17 @@ function createCueSoundPlayer(audio: ExpoAudio): SoundPlayer {
 
   function armIdleRelease(requestNumber: number): void {
     // A newer beep is already queued; it arms its own release once it plays.
-    if (requestNumber !== playRequestCount) return;
+    if (requestNumber !== playRequestCount) {
+      return;
+    }
     cancelIdleRelease();
     idleReleaseTimer = setTimeout(() => {
       idleReleaseTimer = null;
       enqueue('release', async () => {
         // A beep was asked for after this timer was armed: keep the session for it.
-        if (requestNumber !== playRequestCount) return;
+        if (requestNumber !== playRequestCount) {
+          return;
+        }
         await releaseSession();
       });
     }, SOUND_SESSION_IDLE_MS);
@@ -323,14 +341,18 @@ function createCueSoundPlayer(audio: ExpoAudio): SoundPlayer {
     play(sound) {
       // Away from the foreground the cue is the haptic alone, and whatever the
       // session is doing (held, or being handed back) carries on untouched.
-      if (!isInForeground()) return;
+      if (!isInForeground()) {
+        return;
+      }
       playRequestCount += 1;
       const requestNumber = playRequestCount;
       cancelIdleRelease();
       enqueue('play', async () => {
         try {
           // The app can leave the foreground while this beep waits its turn.
-          if (!isInForeground()) return;
+          if (!isInForeground()) {
+            return;
+          }
           if (!audioModeSet) {
             // Until the mode is set the session would STOP the climber's
             // music, so a failure here skips the beep; the next cue tries again.
@@ -346,10 +368,14 @@ function createCueSoundPlayer(audio: ExpoAudio): SoundPlayer {
           // A finished player stays at its end; it has to be rewound before it plays again.
           await withDeadline(player.seekTo(0));
           // Or while it rewinds. A session it turned on is handed back as usual.
-          if (!isInForeground()) return;
+          if (!isInForeground()) {
+            return;
+          }
           player.play();
         } finally {
-          if (holdsSession) armIdleRelease(requestNumber);
+          if (holdsSession) {
+            armIdleRelease(requestNumber);
+          }
         }
       });
     },

@@ -24,8 +24,9 @@ export function createConsentBoundAnalyticsRunner({
         origin.killed ||
         !isAnalyticsGranted(origin.record) ||
         (isRegionDefaultConsent(origin.record) && !origin.regionConfirmed)
-  )
+  ) {
     return () => {};
+  }
   const pending: Array<() => void> = [];
   let closed = false;
   let unsubscribe = () => {};
@@ -42,7 +43,9 @@ export function createConsentBoundAnalyticsRunner({
   };
   const isCurrent = () => {
     const current = getConsentSnapshot();
-    if (handoff) return handoff.isCurrent();
+    if (handoff) {
+      return handoff.isCurrent();
+    }
     return (
       current.authEpoch === origin.authEpoch &&
       !current.killed &&
@@ -52,23 +55,30 @@ export function createConsentBoundAnalyticsRunner({
     );
   };
   const flush = () => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     // This also observes browser-cookie withdrawals before capture.
     const granted = isProductAnalyticsGranted();
     if (!isCurrent()) {
       close();
       return;
     }
-    if (!granted || (accountId !== undefined && getConsentSnapshot().accountId !== accountId) || ready?.() === false)
+    if (!granted || (accountId !== undefined && getConsentSnapshot().accountId !== accountId) || ready?.() === false) {
       return;
-    while (pending.length > 0 && !closed && isProductAnalyticsGranted() && isCurrent()) pending.shift()?.();
+    }
+    while (pending.length > 0 && !closed && isProductAnalyticsGranted() && isCurrent()) {
+      pending.shift()?.();
+    }
   };
   unsubscribe = subscribeConsent(flush);
   unsubscribeIdentity = subscribeAnalyticsIdentity(flush);
   unsubscribeHandoff = subscribeAuthAnalyticsHandoff(flush);
   timer = setTimeout(close, AUTH_CONVERSION_WAIT_MS);
   return (capture) => {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     pending.push(capture);
     flush();
   };

@@ -37,7 +37,9 @@ export function useUndoSetupChange(): UndoSetupChange {
     async (notification: GroupedNotification) => {
       const notice = notification.directoryNotice;
       const eventId = notice?.setupChangeEventId;
-      if (!notice || !eventId || !canUndoSetupChange(notification)) return 'cancelled';
+      if (!notice || !eventId || !canUndoSetupChange(notification)) {
+        return 'cancelled';
+      }
       const board = notice.boardName ?? null;
       const before =
         notice.setupBefore && notice.boardType ? formatSetupSummary(notice.boardType, notice.setupBefore) : null;
@@ -48,16 +50,22 @@ export function useUndoSetupChange(): UndoSetupChange {
         confirmLabel: t('setupChange.undoConfirm'),
         cancelLabel: tCommon('actions.cancel'),
       });
-      if (!confirmed) return 'cancelled';
+      if (!confirmed) {
+        return 'cancelled';
+      }
       // The row may have moved on while the confirm was up (the inbox reloaded,
       // or an Undo elsewhere landed): undo only a change that is still live.
       const latest = findCachedNotification(queryClient, notification.uuid) ?? notification;
-      if (!canUndoSetupChange(latest)) return 'cancelled';
+      if (!canUndoSetupChange(latest)) {
+        return 'cancelled';
+      }
       let restored;
       try {
         restored = await undo({ eventId, notification });
       } catch (error) {
-        if (isBoardSetupChangedSinceError(error)) return 'changed_since';
+        if (isBoardSetupChangedSinceError(error)) {
+          return 'changed_since';
+        }
         if (isBoardSetupAlreadyUndoneError(error)) {
           // The old setup is back, but this device's active board is a stored
           // copy that never re-reads on its own: read the board as it is now
@@ -66,7 +74,9 @@ export function useUndoSetupChange(): UndoSetupChange {
           if (boardUuid) {
             try {
               const current = await fetchBoardByUuid(boardUuid);
-              if (current) await applyChangedBoard(current);
+              if (current) {
+                await applyChangedBoard(current);
+              }
             } catch {
               // The row still reads as undone; the active board heals from the
               // server on the next foreground (use-active-board-self-heal).
@@ -74,7 +84,9 @@ export function useUndoSetupChange(): UndoSetupChange {
           }
           return 'already_undone';
         }
-        if (extractGraphqlCode(error) === 'NOT_FOUND') return 'not_allowed';
+        if (extractGraphqlCode(error) === 'NOT_FOUND') {
+          return 'not_allowed';
+        }
         throw error;
       }
       try {

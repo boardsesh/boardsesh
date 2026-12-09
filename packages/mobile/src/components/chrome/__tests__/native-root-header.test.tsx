@@ -180,7 +180,9 @@ describe('NativeRootHeader', () => {
       />,
     );
     const headerTitle = lastOptions().headerTitle;
-    if (typeof headerTitle !== 'function') throw new Error('Expected a native center renderer');
+    if (typeof headerTitle !== 'function') {
+      throw new Error('Expected a native center renderer');
+    }
     const { getByRole, unmount } = render(headerTitle({ children: 'Climbs', tintColor: 'theme-label' }));
     const centerStyle = readStyle(getByRole('button').parentElement);
     unmount();
@@ -235,7 +237,9 @@ describe('NativeRootHeader', () => {
     );
     const centerWidth = () => {
       const headerTitle = lastOptions().headerTitle;
-      if (typeof headerTitle !== 'function') throw new Error('Expected a native center renderer');
+      if (typeof headerTitle !== 'function') {
+        throw new Error('Expected a native center renderer');
+      }
       const { getByText, unmount } = render(headerTitle({ children: 'Climbs', tintColor: 'theme-label' }));
       const width = readStyle(getByText('Long title').parentElement).maxWidth;
       unmount();
@@ -331,7 +335,9 @@ describe('NativeRootHeader', () => {
     const { rerender } = render(<NativeRootHeader rightItems={rightItems} onHeightChange={vi.fn()} />);
     expect(lastOptions().unstable_headerRightItems).toBe(rightItems);
     const [stopItem] = lastOptions().unstable_headerRightItems!({ tintColor: 'theme-label', canGoBack: false });
-    if (stopItem?.type !== 'button') throw new Error('Expected a native Stop item');
+    if (stopItem?.type !== 'button') {
+      throw new Error('Expected a native Stop item');
+    }
     stopItem.onPress?.();
     expect(onStop).toHaveBeenCalledOnce();
 
@@ -571,7 +577,9 @@ describe('NativeRootHeader', () => {
     expect(onHeightChange).toHaveBeenLastCalledWith(0);
     expect(lastOptions()).toMatchObject({ title: 'Climbs', headerLargeTitle: false });
     const headerTitle = lastOptions().headerTitle;
-    if (typeof headerTitle !== 'function') throw new Error('Expected a native center renderer');
+    if (typeof headerTitle !== 'function') {
+      throw new Error('Expected a native center renderer');
+    }
     const { container: headerContainer, getByRole } = render(
       headerTitle({ children: 'Climbs', tintColor: 'theme-label' }),
     );
@@ -627,7 +635,9 @@ describe('NativeRootHeader', () => {
     const nativeItem = lastOptions().unstable_headerLeftItems?.({ tintColor: 'theme-label', canGoBack: false })[0];
     expect(nativeItem).toMatchObject({ type: 'custom', hidesSharedBackground: true });
     expect(lastOptions().headerLeft).toBeUndefined();
-    if (nativeItem?.type !== 'custom') throw new Error('Expected a custom avatar item');
+    if (nativeItem?.type !== 'custom') {
+      throw new Error('Expected a custom avatar item');
+    }
     const { container, getByRole, getByTestId } = render(nativeItem.element);
 
     expect(readStyle(getByTestId('avatar-toolbar'))).toMatchObject({ width: 38, height: 38, borderRadius: 19 });

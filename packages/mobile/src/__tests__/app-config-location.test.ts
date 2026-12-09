@@ -30,7 +30,9 @@ async function resolveLocationMods() {
       typeof plugin[1] === 'object' &&
       plugin[1] !== null,
   );
-  if (!locationPlugin) throw new Error('Missing expo-location plugin');
+  if (!locationPlugin) {
+    throw new Error('Missing expo-location plugin');
+  }
 
   // Run the real location and permission mods without generating native projects.
   // This catches plugin defaults that can re-add Always or precision prompts.

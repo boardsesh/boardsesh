@@ -39,7 +39,9 @@ function getWindowTopInsetSnapshot(): number | null {
 }
 
 export function publishSheetKeyboardCalibration(next: { enabled: boolean; windowTopInset: number }): void {
-  if (calibrationEnabled === next.enabled && windowTopInset === next.windowTopInset) return;
+  if (calibrationEnabled === next.enabled && windowTopInset === next.windowTopInset) {
+    return;
+  }
   calibrationEnabled = next.enabled;
   windowTopInset = next.windowTopInset;
   notify();

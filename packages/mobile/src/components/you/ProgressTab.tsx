@@ -36,10 +36,14 @@ export const ProgressTab = memo(function ProgressTab({
   const [recordTipVisible, setRecordTipVisible] = useState(false);
   const hasSends = data.totalsStatus === 'ready' && data.statisticsSummary.totalAscents > 0;
   useEffect(() => {
-    if (!hasSends) return;
+    if (!hasSends) {
+      return;
+    }
     let cancelled = false;
     void hasSeenTip(ONBOARDING_TIP_RECORD_KEY).then((seen) => {
-      if (!cancelled && !seen) setRecordTipVisible(true);
+      if (!cancelled && !seen) {
+        setRecordTipVisible(true);
+      }
     });
     return () => {
       cancelled = true;

@@ -38,14 +38,24 @@ export function firstBoardGymState({
   nearbyFailed: boolean;
   nearbyCount: number;
 }): FirstBoardGymState {
-  if (!chosen) return 'idle';
+  if (!chosen) {
+    return 'idle';
+  }
   // `unavailable` is mostly Location Services switched off for the whole phone:
   // the permission prompt answers "granted" and the fix then fails. To the
   // climber that is the same thing as a denial, so it reads the same.
-  if (locationStatus === 'denied' || locationStatus === 'unavailable') return 'location_off';
-  if (locationStatus !== 'granted') return 'searching';
+  if (locationStatus === 'denied' || locationStatus === 'unavailable') {
+    return 'location_off';
+  }
+  if (locationStatus !== 'granted') {
+    return 'searching';
+  }
   // Boards already on screen stay there through a refetch, failed or not.
-  if (nearbyCount > 0) return 'found';
-  if (nearbyLoading) return 'searching';
+  if (nearbyCount > 0) {
+    return 'found';
+  }
+  if (nearbyLoading) {
+    return 'searching';
+  }
   return nearbyFailed ? 'nearby_error' : 'none_nearby';
 }

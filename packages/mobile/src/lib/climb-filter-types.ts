@@ -23,7 +23,9 @@ export type { SortOption };
  * nothing to change.
  */
 export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): ClimbFilters {
-  if (isAuthenticated) return filters;
+  if (isAuthenticated) {
+    return filters;
+  }
   const needsStatusReset = filters.status === 'drafts';
   const needsProgressReset =
     filters.hideAttempted ||
@@ -34,7 +36,9 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
     filters.onlyRatedByMe ||
     filters.onlyFollowedAuthors ||
     filters.onlyFavorited;
-  if (!needsStatusReset && !needsProgressReset) return filters;
+  if (!needsStatusReset && !needsProgressReset) {
+    return filters;
+  }
   return {
     ...filters,
     status: needsStatusReset ? 'any' : filters.status,
@@ -64,7 +68,9 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
  * filter state across boards cannot reach the slow query either.
  */
 export function filtersForBoard(filters: ClimbFilters, boardName: string): ClimbFilters {
-  if (!filters.includeOtherAngles || getBoardCapabilities(boardName).angleBoundClimbs) return filters;
+  if (!filters.includeOtherAngles || getBoardCapabilities(boardName).angleBoundClimbs) {
+    return filters;
+  }
   const { includeOtherAngles: _droppedOtherAngles, ...filtersWithoutOtherAngles } = filters;
   return filtersWithoutOtherAngles;
 }

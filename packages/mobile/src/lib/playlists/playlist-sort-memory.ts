@@ -21,7 +21,9 @@ export function playlistSortMemoryKey(playlistUuid: string): string {
 }
 
 function isStoredListSort(value: unknown): value is StoredListSort {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const entry = value as Record<string, unknown>;
   return typeof entry.listKey === 'string' && typeof entry.sortBy === 'string' && typeof entry.sortOrder === 'string';
 }
@@ -33,7 +35,9 @@ function isSortOrder(value: string): value is SortOrder {
 /** The stored entries that still have the right shape, newest first. Anything else is dropped. */
 function readEntries(): StoredListSort[] {
   const stored: unknown = getSetting('playlistSortsV1');
-  if (typeof stored !== 'object' || stored === null) return [];
+  if (typeof stored !== 'object' || stored === null) {
+    return [];
+  }
   const entries = (stored as { entries?: unknown }).entries;
   return Array.isArray(entries) ? entries.filter(isStoredListSort) : [];
 }
@@ -54,12 +58,16 @@ function defaultSortOf<K extends string>(model: SessionSortModel<K>): SessionSor
  */
 export function readListSort<K extends string>(listKey: string, model: SessionSortModel<K>): SessionSort<K> {
   const entry = readEntries().find((candidate) => candidate.listKey === listKey);
-  if (!entry || !model.isOption(entry.sortBy)) return defaultSortOf(model);
+  if (!entry || !model.isOption(entry.sortBy)) {
+    return defaultSortOf(model);
+  }
   const sortBy = entry.sortBy;
   const sortOrder =
     model.hasDirection(sortBy) && isSortOrder(entry.sortOrder) ? entry.sortOrder : model.defaultOrder(sortBy);
   const sort: SessionSort<K> = { sortBy, sortOrder };
-  if (model.isShuffle(sortBy)) sort.sortSeed = newSortSeed();
+  if (model.isShuffle(sortBy)) {
+    sort.sortSeed = newSortSeed();
+  }
   return sort;
 }
 

@@ -22,7 +22,9 @@ import { createElement, type ReactNode } from 'react';
 // readout while the slider drags, a stepper, a leaderboard column).
 
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 const resolveWeight = vi.hoisted(() => vi.fn());

@@ -162,7 +162,9 @@ export function recordRowWidth(
   if (previous === null || previous.layoutKey !== layoutKey) {
     return { layoutKey, widest: measured, latest: measured };
   }
-  if (previous.widest >= measured && previous.latest === measured) return previous;
+  if (previous.widest >= measured && previous.latest === measured) {
+    return previous;
+  }
   return { layoutKey, widest: Math.max(previous.widest, measured), latest: measured };
 }
 
@@ -188,7 +190,9 @@ export function recordRowWidth(
  * scroll.
  */
 export function wideRowCapacityWidth(record: MeasuredRowWidth | null, layoutKey: string): number | null {
-  if (record === null) return null;
+  if (record === null) {
+    return null;
+  }
   return record.layoutKey === layoutKey ? record.widest : record.latest;
 }
 
@@ -233,8 +237,12 @@ const UNMEASURED_WIDE_SLOTS = 99;
  *   doubled-text case.
  */
 export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide }: MiniPlayerBarShape): number {
-  if (placement === 'inline') return 1;
-  if (rowWidth === null) return wide ? UNMEASURED_WIDE_SLOTS : PHONE_MINI_PLAYER_MAX_SLOTS;
+  if (placement === 'inline') {
+    return 1;
+  }
+  if (rowWidth === null) {
+    return wide ? UNMEASURED_WIDE_SLOTS : PHONE_MINI_PLAYER_MAX_SLOTS;
+  }
   const nameFloor = wide ? ACCESSORY_MIN_NAME_WIDTH : PHONE_ACCESSORY_MIN_NAME_WIDTH;
   const fit = Math.max(1, Math.floor((rowWidth - widthBesideName - nameFloor) / ACCESSORY_SLOT_WIDTH));
   return wide ? fit : Math.min(PHONE_MINI_PLAYER_MAX_SLOTS, fit);
@@ -444,7 +452,9 @@ export function resolveMiniPlayerControls({
   // Beside a player the player's own, larger Fell / Sent sit next to the climb,
   // so the bar shows none: one pair on screen (#7000).
   if (workoutOutcome && paneMode !== 'mirror') {
-    if (slotCount <= 1) return { leading: [], workout: ['sent'], more: false, wallDisplay: false, trailing: [] };
+    if (slotCount <= 1) {
+      return { leading: [], workout: ['sent'], more: false, wallDisplay: false, trailing: [] };
+    }
     // With no board bound the bulb draws nothing, so the tick keeps its slot.
     const fixed: ('lightbulb' | 'log')[] = bulbAvailable && bulbShown ? ['lightbulb', 'log'] : ['log'];
     const trailing = fixed.slice(0, slotCount - 2);
@@ -494,7 +504,9 @@ export function trailingSlotFrame(
   shown: (slot: TrailingControlSlot) => boolean,
 ): { slotsShown: number; trailingShift: number } {
   const shownIndices = slots.flatMap((slot, index) => (shown(slot) ? [index] : []));
-  if (shownIndices.length === 0) return { slotsShown: 0, trailingShift: 0 };
+  if (shownIndices.length === 0) {
+    return { slotsShown: 0, trailingShift: 0 };
+  }
   const first = shownIndices[0];
   const last = shownIndices[shownIndices.length - 1];
   return { slotsShown: last - first + 1, trailingShift: slots.length - 1 - last };
@@ -523,7 +535,9 @@ export function miniPlayerPaneMode({
   isTablet: boolean;
   playerRouteUp: boolean;
 }): MiniPlayerPaneMode {
-  if (phoneSplit) return paneTaken ? 'none' : 'mirror';
+  if (phoneSplit) {
+    return paneTaken ? 'none' : 'mirror';
+  }
   return isTablet && playerRouteUp ? 'mirror' : 'none';
 }
 
@@ -545,6 +559,8 @@ export function playerMirroredByMiniPlayer({
   isTablet: boolean;
   isPane: boolean;
 }): boolean {
-  if (home !== 'nativeAccessory') return false;
+  if (home !== 'nativeAccessory') {
+    return false;
+  }
   return phoneSplit ? isPane : isTablet && !isPane;
 }

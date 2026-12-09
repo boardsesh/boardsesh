@@ -45,7 +45,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           boardsCatalog,
         );
-      if (typeof found !== 'string') return key;
+      if (typeof found !== 'string') {
+        return key;
+      }
       return found.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => values?.[name] ?? '');
     },
   }),

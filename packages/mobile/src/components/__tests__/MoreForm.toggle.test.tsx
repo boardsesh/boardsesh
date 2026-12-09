@@ -63,7 +63,9 @@ vi.mock('react-native-paper', () => {
         'aria-disabled'?: boolean;
         'aria-busy'?: boolean;
       }) => {
-        if (onPress) rowEvent.onPress = onPress;
+        if (onPress) {
+          rowEvent.onPress = onPress;
+        }
         return createElement(
           'button',
           {

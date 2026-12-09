@@ -128,7 +128,9 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
       // The buttons are only rendered for moderators; keep the action itself
       // gated too so a stale closure can never send a resolve the server would
       // reject anyway.
-      if (!canModerate) return;
+      if (!canModerate) {
+        return;
+      }
       const isApprove = status === 'approved';
       // A `hide` proposal cuts both ways: `proposedValue: 'false'` puts the climb
       // BACK. Approving that adds a climb to everyone's lists, so it is neither
@@ -148,7 +150,9 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
         // closes someone's report — both are worth a red button.
         destructive: hidesTheClimb || status === 'rejected',
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       // Errors toast and refetch from inside the hook, so there is nothing to
       // pass here — and nothing to lose if this card unmounts mid-request.
       resolveProposal({ proposalUuid: proposal.uuid, status });

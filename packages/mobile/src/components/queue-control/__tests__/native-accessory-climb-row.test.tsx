@@ -89,7 +89,9 @@ const boardRender = vi.hoisted(() => ({
 }));
 
 function styleDataValue(styleValue: unknown): string {
-  if (styleValue == null) return '';
+  if (styleValue == null) {
+    return '';
+  }
   if (typeof styleValue === 'string' || typeof styleValue === 'number' || typeof styleValue === 'boolean') {
     return String(styleValue);
   }
@@ -205,7 +207,9 @@ vi.mock('react-native', () => ({
           : '',
         // Keep the real callback attached to this mounted host for resize tests.
         ref: (host: HTMLDivElement | null) => {
-          if (host && onLayout) layout.callbacks.set(host, onLayout);
+          if (host && onLayout) {
+            layout.callbacks.set(host, onLayout);
+          }
         },
       },
       children,
@@ -858,8 +862,11 @@ describe('NativeAccessoryClimbRow', () => {
       (boardState) => {
         miniPlayer.verticalTabBar = true;
         layout.width = 290;
-        if (boardState === 'unbound') connection.state.bluetooth = null;
-        else connection.state.inAppBoardConnection = boardState;
+        if (boardState === 'unbound') {
+          connection.state.bluetooth = null;
+        } else {
+          connection.state.inAppBoardConnection = boardState;
+        }
         const { container } = renderRow('regular');
         const tick = container.querySelector('[data-tick="true"]');
         const tickSlot = tick?.parentElement;

@@ -13,7 +13,9 @@ type SessionCommentDraft = {
 
 export function setDraftComment(sessionId: string, comment: string, owner?: UserStorageOwner | null): Promise<void> {
   const storageKey = userScopedStorageKey(SESSION_COMMENT_DRAFT_KEY, owner);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return setPreference<SessionCommentDraft>(storageKey, {
     sessionId,
     comment,
@@ -23,9 +25,13 @@ export function setDraftComment(sessionId: string, comment: string, owner?: User
 
 export async function getDraftComment(sessionId: string, owner?: UserStorageOwner | null): Promise<string | null> {
   const storageKey = userScopedStorageKey(SESSION_COMMENT_DRAFT_KEY, owner);
-  if (!storageKey) return null;
+  if (!storageKey) {
+    return null;
+  }
   const draft = await getPreference<SessionCommentDraft>(storageKey);
-  if (!draft || draft.sessionId !== sessionId) return null;
+  if (!draft || draft.sessionId !== sessionId) {
+    return null;
+  }
   return draft.comment;
 }
 

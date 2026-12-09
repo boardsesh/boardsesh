@@ -26,7 +26,9 @@ const appStateMock = vi.hoisted(() => {
     addEventListener,
     emit(nextState: State) {
       state.current = nextState;
-      for (const listener of listeners) listener(nextState);
+      for (const listener of listeners) {
+        listener(nextState);
+      }
     },
     listenerCount: () => listeners.size,
     reset() {

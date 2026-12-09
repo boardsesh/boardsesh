@@ -103,7 +103,9 @@ function deferred<Result>() {
 
 function messageOf(call = 0): string {
   const options = confirmMock.mock.calls[call]?.[0] as { message?: string } | undefined;
-  if (!options) throw new Error(`confirm was not called ${call + 1} time(s)`);
+  if (!options) {
+    throw new Error(`confirm was not called ${call + 1} time(s)`);
+  }
   return options.message ?? '';
 }
 
@@ -375,8 +377,11 @@ describe('useConfirmSignOut', () => {
     controller.abort();
     await vi.waitFor(() => expect(settled).toBe(true));
     await attempt;
-    if (outcome === 'resolve') outboxRead.resolve(outbox(2, 1));
-    else outboxRead.reject(new Error('late read failure'));
+    if (outcome === 'resolve') {
+      outboxRead.resolve(outbox(2, 1));
+    } else {
+      outboxRead.reject(new Error('late read failure'));
+    }
     await Promise.resolve();
     await Promise.resolve();
 
@@ -402,8 +407,11 @@ describe('useConfirmSignOut', () => {
       controller.abort();
       await vi.waitFor(() => expect(settled).toBe(true));
       await attempt;
-      if (outcome === 'resolve') downloadsRead.resolve(true);
-      else downloadsRead.reject(new Error('late downloads failure'));
+      if (outcome === 'resolve') {
+        downloadsRead.resolve(true);
+      } else {
+        downloadsRead.reject(new Error('late downloads failure'));
+      }
       await Promise.resolve();
       await Promise.resolve();
 

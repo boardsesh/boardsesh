@@ -125,7 +125,9 @@ export function formatRestLength(seconds: number): string {
  *  so an arbitrary persisted rest (someone's old 100 s) survives a round trip. */
 export function clampRestLength(seconds: number): number {
   'worklet';
-  if (!Number.isFinite(seconds)) return DEFAULT_REST_LENGTH_SECONDS;
+  if (!Number.isFinite(seconds)) {
+    return DEFAULT_REST_LENGTH_SECONDS;
+  }
   return Math.min(MAX_REST_LENGTH_SECONDS, Math.max(MIN_REST_LENGTH_SECONDS, seconds));
 }
 
@@ -187,9 +189,13 @@ export function nextRestLength(
   current: number | null,
   { allowOff = true }: { allowOff?: boolean } = {},
 ): number | null {
-  if (!hasRestLength(current)) return REST_LENGTH_TAP_STEP_SECONDS;
+  if (!hasRestLength(current)) {
+    return REST_LENGTH_TAP_STEP_SECONDS;
+  }
   const next = (Math.floor(current / REST_LENGTH_TAP_STEP_SECONDS) + 1) * REST_LENGTH_TAP_STEP_SECONDS;
-  if (next <= MAX_TAP_REST_LENGTH_SECONDS) return next;
+  if (next <= MAX_TAP_REST_LENGTH_SECONDS) {
+    return next;
+  }
   return allowOff ? null : REST_LENGTH_TAP_STEP_SECONDS;
 }
 

@@ -205,7 +205,9 @@ function ToggleRow({ row, controlTint }: { row: MoreToggleRow; controlTint: stri
     <Toggle
       isOn={row.value}
       onIsOnChange={(next) => {
-        if (!row.disabled) row.onValueChange(next);
+        if (!row.disabled) {
+          row.onValueChange(next);
+        }
       }}
       modifiers={[
         tint(controlTint),
@@ -220,7 +222,9 @@ function ToggleRow({ row, controlTint }: { row: MoreToggleRow; controlTint: stri
       {subtitle.text && !subtitle.isReason ? <Text>{subtitle.text}</Text> : null}
     </Toggle>
   );
-  if (!subtitle.isReason) return toggle;
+  if (!subtitle.isReason) {
+    return toggle;
+  }
   return (
     <VStack alignment="leading" spacing={spacing[1]}>
       {toggle}
@@ -277,7 +281,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           key={row.key}
           selection={row.selectedKey}
           onSelectionChange={(value) => {
-            if (typeof value !== 'string' || row.disabled) return;
+            if (typeof value !== 'string' || row.disabled) {
+              return;
+            }
             // A SwiftUI segmented Picker cannot grey out one segment, so a
             // disabled key is enforced by ignoring the tap — same degrade, and
             // the same helper, as SegmentedControl.ios.
@@ -307,7 +313,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           label={row.label}
           selection={row.selectedKey}
           onSelectionChange={(value) => {
-            if (typeof value === 'string' && !row.disabled) row.onSelect(value);
+            if (typeof value === 'string' && !row.disabled) {
+              row.onSelect(value);
+            }
           }}
           modifiers={[
             pickerStyle('menu'),
@@ -323,7 +331,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           ))}
         </Picker>
       );
-      if (!row.subtitle) return picker;
+      if (!row.subtitle) {
+        return picker;
+      }
       // The explanation sits under the picker, in the same row, in the secondary style.
       return (
         <VStack key={row.key} alignment="leading" spacing={spacing[1]}>

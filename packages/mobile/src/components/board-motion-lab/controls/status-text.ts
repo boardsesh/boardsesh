@@ -9,7 +9,9 @@ import { SWAP_LOOK_LAB_MODE } from '../variants/look-variant';
  * or the program built.
  */
 export function swapLookProbeText(probe: ClimbOverlaySwapLookProbe | null | undefined): string | null {
-  if (!probe) return null;
+  if (!probe) {
+    return null;
+  }
   const step = probe.failure ? ` (${probe.failure})` : '';
   switch (probe.result) {
     case 'timeout':

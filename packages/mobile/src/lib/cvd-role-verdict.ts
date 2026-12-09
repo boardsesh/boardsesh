@@ -96,10 +96,14 @@ export function evaluateRoleSeparation(
   const colors: Partial<Record<HoldColorOverrideRole, string>> = {};
   for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
     const hex = roleColors[role];
-    if (!hex || !HEX_PATTERN.test(hex.trim())) return { kind: 'unknown' };
+    if (!hex || !HEX_PATTERN.test(hex.trim())) {
+      return { kind: 'unknown' };
+    }
     colors[role] = hex;
   }
-  if (!HEX_PATTERN.test(fieldColor.trim())) return { kind: 'unknown' };
+  if (!HEX_PATTERN.test(fieldColor.trim())) {
+    return { kind: 'unknown' };
+  }
 
   let worstPair: {
     vision: CvdType;
@@ -109,19 +113,31 @@ export function evaluateRoleSeparation(
   for (const [vision, transform] of VISION_TRANSFORMS) {
     for (const pair of ROLE_PAIRS) {
       const deltaE00 = deltaEHex(colors[pair[0]] as string, colors[pair[1]] as string, transform);
-      if (deltaE00 >= MIN_ROLE_PAIR_DELTA_E00) continue;
-      if (worstPair === null || deltaE00 < worstPair.deltaE00) worstPair = { vision, roles: pair, deltaE00 };
+      if (deltaE00 >= MIN_ROLE_PAIR_DELTA_E00) {
+        continue;
+      }
+      if (worstPair === null || deltaE00 < worstPair.deltaE00) {
+        worstPair = { vision, roles: pair, deltaE00 };
+      }
     }
   }
-  if (worstPair) return { kind: 'close', ...worstPair };
+  if (worstPair) {
+    return { kind: 'close', ...worstPair };
+  }
 
   let faintest: { role: HoldColorOverrideRole; contrastRatio: number } | null = null;
   for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
     const contrastRatio = contrastRatioHex(colors[role] as string, fieldColor);
-    if (contrastRatio >= MIN_FIELD_CONTRAST) continue;
-    if (faintest === null || contrastRatio < faintest.contrastRatio) faintest = { role, contrastRatio };
+    if (contrastRatio >= MIN_FIELD_CONTRAST) {
+      continue;
+    }
+    if (faintest === null || contrastRatio < faintest.contrastRatio) {
+      faintest = { role, contrastRatio };
+    }
   }
-  if (faintest) return { kind: 'faint', ...faintest };
+  if (faintest) {
+    return { kind: 'faint', ...faintest };
+  }
 
   return { kind: 'clear' };
 }

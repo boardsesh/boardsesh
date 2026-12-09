@@ -58,14 +58,22 @@ function bootShell({
   const reload = vi.fn();
   const fakeWindow: ShellWindow = {
     addEventListener: (type, handler) => {
-      if (type === 'unhandledrejection') listener = handler;
+      if (type === 'unhandledrejection') {
+        listener = handler;
+      }
     },
     location: { reload },
   };
   const fetchImpl = vi.fn((_url: string, _init?: RequestInit) => {
-    if (probe === 'answer-404') return Promise.resolve(new Response(null, { status: 404 }));
-    if (probe === 'answer-200') return Promise.resolve(new Response(null, { status: 200 }));
-    if (probe === 'no-answer') return Promise.reject(new TypeError('Failed to fetch'));
+    if (probe === 'answer-404') {
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }
+    if (probe === 'answer-200') {
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }
+    if (probe === 'no-answer') {
+      return Promise.reject(new TypeError('Failed to fetch'));
+    }
     return new Promise<Response>(() => {});
   });
   const timers: Array<() => void> = [];
@@ -89,7 +97,9 @@ function bootShell({
     expireProbe: () => timers.splice(0).forEach((callback) => callback()),
     /** Deliver a rejection and let the probe's promise settle. */
     reject: async (reason: unknown) => {
-      if (!listener) throw new Error('script installed no unhandledrejection listener');
+      if (!listener) {
+        throw new Error('script installed no unhandledrejection listener');
+      }
       listener({ reason });
       await new Promise((resolve) => setImmediate(resolve));
     },

@@ -105,8 +105,12 @@ function groupSections<K extends string>(
   const copy = groupCopy(t, surface);
   const [first] = sections;
   const last = sections[sections.length - 1];
-  if (first) first.title = copy.title;
-  if (last) last.footer = copy.footer;
+  if (first) {
+    first.title = copy.title;
+  }
+  if (last) {
+    last.footer = copy.footer;
+  }
   return sections;
 }
 

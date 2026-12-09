@@ -142,9 +142,13 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
   const hasScrolledToHighlight = useRef(false);
 
   useEffect(() => {
-    if (hasScrolledToHighlight.current || !highlightProposalUuid) return;
+    if (hasScrolledToHighlight.current || !highlightProposalUuid) {
+      return;
+    }
     const index = proposals.findIndex((proposal) => proposal.uuid === highlightProposalUuid);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     hasScrolledToHighlight.current = true;
     void listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 });
   }, [highlightProposalUuid, proposals]);
@@ -160,7 +164,9 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
   const handleRefresh = useCallback(() => void refetch(), [refetch]);
 
   const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // Preview, not activate: opening a reported climb from the queue is a look at
@@ -223,7 +229,9 @@ export function ModerationFeedScreen({ highlightProposalUuid, climbUuid, boardTy
     (proposal: Proposal) => {
       const boardConfig = getBoardConfigForPlaylist(proposal.boardType, proposal.layoutId);
       const climb = proposalToClimb(proposal);
-      if (!climb || !boardConfig) return;
+      if (!climb || !boardConfig) {
+        return;
+      }
       return getClimbActions(
         climb,
         {

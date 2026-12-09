@@ -16,8 +16,12 @@ import { loadNudgeState } from './nudge-storage';
  */
 export async function hasUnseenOfflineSpotlight(): Promise<boolean> {
   // Already downloading something: the spotlight has nothing to tell them.
-  if (getSetting('syncEnabledBoards').length > 0) return false;
-  if (getSetting('autoOfflineBoards')) return false;
+  if (getSetting('syncEnabledBoards').length > 0) {
+    return false;
+  }
+  if (getSetting('autoOfflineBoards')) {
+    return false;
+  }
   const state = await loadNudgeState();
   const spotlight = state.surfaces.whats_new;
   return !spotlight.dismissedForever && spotlight.shownCount === 0;

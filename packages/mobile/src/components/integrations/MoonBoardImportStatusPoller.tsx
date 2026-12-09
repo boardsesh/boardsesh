@@ -32,7 +32,9 @@ import {
 export function MoonBoardImportStatusPoller() {
   const enabled = useMoonBoardLogbookImportEnabled();
   const { isAuthenticated } = useAuth();
-  if (!enabled || !isAuthenticated) return null;
+  if (!enabled || !isAuthenticated) {
+    return null;
+  }
   return <MoonBoardImportStatusPoll />;
 }
 
@@ -47,24 +49,36 @@ function MoonBoardImportStatusPoll() {
   // signed-in account's status: sign-out clears it, and the screen drops
   // answers for an account that left.
   useEffect(() => {
-    if (userId === undefined) return;
+    if (userId === undefined) {
+      return;
+    }
     let listed = hasMoonBoardImportUnderWay(userId);
     const follow = (status: MoonBoardImportStatus | undefined) => {
-      if (status === undefined) return;
+      if (status === undefined) {
+        return;
+      }
       const underWay = isMoonBoardImportUnderWay(status);
-      if (underWay === listed) return;
+      if (underWay === listed) {
+        return;
+      }
       listed = underWay;
       recordMoonBoardImportUnderWay(userId, underWay);
     };
     const unsubscribe = queryClient.getQueryCache().subscribe(({ query }) => {
-      if (query.queryKey.length !== 1 || query.queryKey[0] !== MOONBOARD_IMPORT_STATUS_QUERY_KEY[0]) return;
+      if (query.queryKey.length !== 1 || query.queryKey[0] !== MOONBOARD_IMPORT_STATUS_QUERY_KEY[0]) {
+        return;
+      }
       follow(query.state.data as MoonBoardImportStatus | undefined);
     });
     const cached = queryClient.getQueryData<MoonBoardImportStatus>(MOONBOARD_IMPORT_STATUS_QUERY_KEY);
-    if (cached !== undefined) follow(cached);
+    if (cached !== undefined) {
+      follow(cached);
+    }
     // A copy still running when the app last saw it: read once, and the poll
     // takes over. Never throws; a failed read leaves the account listed.
-    else if (listed) void queryClient.prefetchQuery(moonBoardImportStatusQueryOptions());
+    else if (listed) {
+      void queryClient.prefetchQuery(moonBoardImportStatusQueryOptions());
+    }
     return unsubscribe;
   }, [queryClient, userId]);
 

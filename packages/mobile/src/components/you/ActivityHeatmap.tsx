@@ -67,7 +67,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
     let activeDays = 0;
     for (const day of heatmap.days) {
       totalClimbs += day.count;
-      if (day.count > 0) activeDays += 1;
+      if (day.count > 0) {
+        activeDays += 1;
+      }
     }
     return { totalClimbs, activeDays };
   }, [heatmap.days]);
@@ -120,7 +122,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
 
   const weekdayLabels = useMemo(() => {
     const monday = weeks[0]?.[0]?.date;
-    if (!monday) return [];
+    if (!monday) {
+      return [];
+    }
     const formatter = getCachedDateTimeFormat(locale, WEEKDAY_OPTIONS);
     // Any week works: the grid is ISO-week aligned, so row 0 is always Monday.
     const mondayDate = localDateFromDayKey(monday);
@@ -142,7 +146,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
     return shown.map((week) => {
       const date = weekFormatter.format(localDateFromDayKey(week[0].date));
       const activeDays = week.filter((day) => day.count > 0);
-      if (activeDays.length === 0) return t('stats.calendarWeekEmptyAria', { date });
+      if (activeDays.length === 0) {
+        return t('stats.calendarWeekEmptyAria', { date });
+      }
       const days = activeDays
         .map((day) => `${dayFormatter.format(localDateFromDayKey(day.date))}, ${describeCount(day.count)}`)
         .join('; ');
@@ -153,10 +159,14 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
   // Only a visible cell can stay selected: a narrower layout or a refetch that
   // slides the window drops the readout rather than describing a hidden day.
   const selectedDay = useMemo<RawActivityDay | null>(() => {
-    if (!selectedDayKey) return null;
+    if (!selectedDayKey) {
+      return null;
+    }
     for (const week of shown) {
       const match = week.find((day) => day.date === selectedDayKey);
-      if (match) return match;
+      if (match) {
+        return match;
+      }
     }
     return null;
   }, [shown, selectedDayKey]);
@@ -169,7 +179,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
   const handleWeekPress = useCallback(
     (columnIndex: number, event: GestureResponderEvent) => {
       const week = shown[columnIndex];
-      if (!week || pitch <= 0) return;
+      if (!week || pitch <= 0) {
+        return;
+      }
       // Each row owns its cell plus half the gap on either side.
       const rowIndex = Math.min(
         CALENDAR_ROWS - 1,
@@ -178,7 +190,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
       const day = week[rowIndex];
       // Days later this week haven't happened yet; there's nothing to report.
       // Read the clock at tap time: no render happens at midnight.
-      if (!day || day.date > localDayKey(nowDate())) return;
+      if (!day || day.date > localDayKey(nowDate())) {
+        return;
+      }
       setSelectedDayKey((current) => (current === day.date ? null : day.date));
     },
     [shown, pitch],

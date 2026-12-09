@@ -28,7 +28,9 @@ const NETWORK_SECURITY_CONFIG_XML = `<?xml version="1.0" encoding="utf-8"?>
  */
 function applyNetworkSecurityConfig(androidManifest) {
   const application = androidManifest.manifest.application?.[0];
-  if (!application) throw new Error('with-android-lan-http: AndroidManifest has no <application> element');
+  if (!application) {
+    throw new Error('with-android-lan-http: AndroidManifest has no <application> element');
+  }
   application.$ = {
     ...application.$,
     'android:networkSecurityConfig': `@xml/${NETWORK_SECURITY_CONFIG_NAME}`,

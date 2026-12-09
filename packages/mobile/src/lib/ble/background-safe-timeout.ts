@@ -23,7 +23,9 @@ export function setBackgroundSafeTimeout(callback: () => void, delayMs: number):
   let done = false;
   // Reads `jsTimer` before its const below: safe, only the native `.then` (a later microtask) calls this.
   const fire = () => {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     clearTimeout(jsTimer);
     callback();

@@ -41,7 +41,9 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
     isPlayerMountedRef.current = true;
     return () => {
       isPlayerMountedRef.current = false;
-      for (const handleRouteUnmount of pendingRouteUnmountsRef.current) handleRouteUnmount();
+      for (const handleRouteUnmount of pendingRouteUnmountsRef.current) {
+        handleRouteUnmount();
+      }
     };
   }, []);
 
@@ -49,7 +51,9 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
     // The callback is threaded through a root-mounted actions menu. If the
     // player disappeared while an earlier source-sheet wait was settling, do not
     // let its stale callback pop whatever route is now visible underneath.
-    if (!isPlayerMountedRef.current) return Promise.resolve(ABORTED_RESULT);
+    if (!isPlayerMountedRef.current) {
+      return Promise.resolve(ABORTED_RESULT);
+    }
 
     if (Platform.OS === 'web') {
       try {
@@ -74,10 +78,14 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
       };
 
       const finish = (result: DismissAndWaitResult) => {
-        if (finished) return;
+        if (finished) {
+          return;
+        }
         finished = true;
         pendingRouteUnmountsRef.current.delete(handleRouteUnmount);
-        if (ceilingTimer !== null) clearTimeout(ceilingTimer);
+        if (ceilingTimer !== null) {
+          clearTimeout(ceilingTimer);
+        }
         unsubscribeOnce();
         resolve(result);
       };
@@ -101,7 +109,9 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
         // Register first: a fast native transition must not finish in the gap
         // between router.dismiss() and listener attachment.
         unsubscribe = navigationRef.current.addListener('transitionEnd', (transition) => {
-          if (transition.data?.closing !== true) return;
+          if (transition.data?.closing !== true) {
+            return;
+          }
           finish(DISMISSED_RESULT);
         });
         // An unusual synchronous teardown while registering must not continue

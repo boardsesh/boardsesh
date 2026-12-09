@@ -114,9 +114,13 @@ export function createCrewRestPublisher({
   };
 
   async function pump(): Promise<void> {
-    if (sending || disposed) return;
+    if (sending || disposed) {
+      return;
+    }
     const build = queue.shift();
-    if (!build) return;
+    if (!build) {
+      return;
+    }
     const queued = build();
     if (queued === null) {
       void pump();
@@ -128,7 +132,9 @@ export function createCrewRestPublisher({
     try {
       const payload = await send(input);
       if (payload && !disposed) {
-        if (config !== null && payload.applied) lastPublishedConfig = config;
+        if (config !== null && payload.applied) {
+          lastPublishedConfig = config;
+        }
         handleCrewCadenceChange(payload.change, {
           sessionId,
           ownParticipantId: getOwnParticipantId(),
@@ -137,16 +143,22 @@ export function createCrewRestPublisher({
         });
       }
     } catch (error) {
-      if (!disposed) report(error, input.action);
+      if (!disposed) {
+        report(error, input.action);
+      }
     } finally {
       sending = false;
-      if (!disposed) onSettled?.();
+      if (!disposed) {
+        onSettled?.();
+      }
     }
     void pump();
   }
 
   function enqueue(build: () => QueuedSend | null): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     queue.push(build);
     void pump();
   }
@@ -160,7 +172,9 @@ export function createCrewRestPublisher({
   }
 
   function cancelPendingConfigure(): void {
-    if (configureTimer !== null) clearTimer(configureTimer);
+    if (configureTimer !== null) {
+      clearTimer(configureTimer);
+    }
     configureTimer = null;
     pendingConfigure = null;
   }
@@ -169,9 +183,13 @@ export function createCrewRestPublisher({
     configureTimer = null;
     const request = pendingConfigure;
     pendingConfigure = null;
-    if (request === null) return;
+    if (request === null) {
+      return;
+    }
     enqueue(() => {
-      if (!armedHere()) return null;
+      if (!armedHere()) {
+        return null;
+      }
       const state = getState();
       const own = getOwnPacing();
       const input = buildConfigureInput({
@@ -187,26 +205,34 @@ export function createCrewRestPublisher({
   }
 
   function requestConfigure(request: PendingConfigure): void {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     // A boundary's anchor outlives a plain edit that lands in the same window.
     pendingConfigure =
       request.anchor !== 'KEEP' || pendingConfigure === null || pendingConfigure.anchor === 'KEEP'
         ? request
         : pendingConfigure;
-    if (configureTimer !== null) clearTimer(configureTimer);
+    if (configureTimer !== null) {
+      clearTimer(configureTimer);
+    }
     configureTimer = setTimer(flushConfigure, CREW_CONFIGURE_DEBOUNCE_MS);
   }
 
   function enqueueArm(): void {
     enqueue(() => {
-      if (!armedHere()) return null;
+      if (!armedHere()) {
+        return null;
+      }
       const own = getOwnPacing();
       return { input: buildArmInput(own, getState(), nowMs()), config: normalizeCrewConfig(own) };
     });
     // ARM always starts the clock running; a paused timer follows with its pause.
     enqueueInput(() => {
       const state = getState();
-      if (!armedHere() || state.isRunning) return null;
+      if (!armedHere() || state.isRunning) {
+        return null;
+      }
       return { action: 'PAUSE', pausedElapsedSeconds: state.pausedElapsedSeconds };
     });
   }
@@ -214,8 +240,12 @@ export function createCrewRestPublisher({
   /** A timer this phone runs that the server has no clock for. */
   function armIfServerHasNoClock(): void {
     const snapshot = getLastCrewCadenceSnapshot();
-    if (snapshot?.sessionId !== sessionId || snapshot.hasClock) return;
-    if (!armedHere() || getState().crew !== null) return;
+    if (snapshot?.sessionId !== sessionId || snapshot.hasClock) {
+      return;
+    }
+    if (!armedHere() || getState().crew !== null) {
+      return;
+    }
     enqueueArm();
   }
 
@@ -232,10 +262,14 @@ export function createCrewRestPublisher({
    */
   function enqueueCrewPacingEdit(): void {
     enqueue(() => {
-      if (!armedHere()) return null;
+      if (!armedHere()) {
+        return null;
+      }
       const state = getState();
       const draft = state.crewPacingDraft;
-      if (draft === null || state.crew?.sessionId !== sessionId) return null;
+      if (draft === null || state.crew?.sessionId !== sessionId) {
+        return null;
+      }
       const settle = () => settleCrewRestPacingDraft(draft);
       const edit = buildCrewPacingEditInput({ draft, held: state.crew.config });
       if (edit === null) {
@@ -248,7 +282,9 @@ export function createCrewRestPublisher({
 
   return {
     handleLocalAction(action) {
-      if (disposed || action.sessionId !== sessionId) return;
+      if (disposed || action.sessionId !== sessionId) {
+        return;
+      }
       switch (action.type) {
         case 'arm':
           noteCrewClockArmedHere(sessionId);
@@ -265,19 +301,24 @@ export function createCrewRestPublisher({
           return;
         case 'tick': {
           const { tick, tickStartMs, tickRecorded } = action;
-          if (tick === null) return;
+          if (tick === null) {
+            return;
+          }
           // A late tick on another climb, kept out of the last tick here under a
           // tick or send rule, must not take the wall climb's place on the server
           // either (the server keeps whichever TICK came last).
           const crewRule = getState().crew?.config?.advanceOn ?? 'deadline';
-          if (crewRule !== 'deadline' && !tickRecorded) return;
+          if (crewRule !== 'deadline' && !tickRecorded) {
+            return;
+          }
           const foregroundAtSave = restTimerForegroundGeneration();
           const controlAtSave = restTimerControlGeneration();
           const acceptedAtMs = nowMs();
           const acceptanceId = createRestTimerAcceptanceId();
           enqueueInput(() => {
-            if (!sameRestTimerForeground(foregroundAtSave) || !sameRestTimerControlGeneration(controlAtSave))
+            if (!sameRestTimerForeground(foregroundAtSave) || !sameRestTimerControlGeneration(controlAtSave)) {
               return null;
+            }
             const ownPacing = getOwnPacing();
             const heldPacing = getState().crew?.config;
             const pacing = ownPacing.source === 'stage' ? ownPacing : (heldPacing ?? ownPacing);
@@ -292,11 +333,14 @@ export function createCrewRestPublisher({
               expiredImmediateClaim &&
               pacing.targetSeconds !== null &&
               nowMs() > Math.max(tickStartMs + pacing.targetSeconds * 1000, acceptedAtMs) + 5_000
-            )
+            ) {
               return null;
+            }
             const tagsWorkoutTick =
               (ownPacing.source === 'stage' || heldPacing?.source === 'stage') && acceptanceId !== null;
-            if (tagsWorkoutTick) noteLiveCrewTickAcceptance(acceptanceId);
+            if (tagsWorkoutTick) {
+              noteLiveCrewTickAcceptance(acceptanceId);
+            }
             return {
               ...buildTickInput(tick, tickStartMs, nowMs(), action.tickAgeAtLogMs),
               ...(tagsWorkoutTick ? { tickAcceptanceId: acceptanceId } : {}),
@@ -331,7 +375,9 @@ export function createCrewRestPublisher({
             }));
             return;
           }
-          if (action.anchorAfter === 'keep') return;
+          if (action.anchorAfter === 'keep') {
+            return;
+          }
           enqueueInput(() =>
             action.anchorAfter === 'now'
               ? { action: 'RESET', isRunning: true }
@@ -361,11 +407,15 @@ export function createCrewRestPublisher({
     noteSettingsEdited() {
       // Never over a crew clock this app cannot run: it would replace the
       // crew's clock with this phone's settings.
-      if (!armedHere() || getState().crew?.config === null) return;
+      if (!armedHere() || getState().crew?.config === null) {
+        return;
+      }
       requestConfigure({ anchor: 'KEEP', boundaryAtMs: null });
     },
     handleSnapshot(snapshot) {
-      if (disposed || snapshot.sessionId !== sessionId) return;
+      if (disposed || snapshot.sessionId !== sessionId) {
+        return;
+      }
       armIfServerHasNoClock();
     },
     dispose() {

@@ -49,7 +49,9 @@ export function withHoldIndexLine(
   climbCount: number | null | undefined,
   indexLine: (bytes: number) => string,
 ): string {
-  if (!climbCount || climbCount <= 0) return message;
+  if (!climbCount || climbCount <= 0) {
+    return message;
+  }
   return `${message}\n\n${indexLine(climbCount * HOLD_INDEX_BYTES_PER_CLIMB)}`;
 }
 
@@ -82,7 +84,9 @@ export function useConfirmBoardDownload() {
     ): Promise<boolean> => {
       // The file belongs to a newer bundle and `db` refuses every call: nothing
       // can be downloaded into it until the app updates (db/schema-downgrade).
-      if (getSchemaDowngrade() !== null) return false;
+      if (getSchemaDowngrade() !== null) {
+        return false;
+      }
       const scope = offlineBoardScopeForBoard(board);
       const key = offlineBoardKeyForBoard(board);
       // How big is this download? Only the snapshot path can answer honestly, and
@@ -134,7 +138,9 @@ export function useConfirmBoardDownload() {
         confirmLabel: t('mobile.offline.enableConfirm'),
         cancelLabel: t('mobile.manage.cancel'),
       });
-      if (!confirmed) return false;
+      if (!confirmed) {
+        return false;
+      }
       if (estimate.kind === 'snapshot' && hasBoardCheckpoint) {
         // The dialog just disclosed the artifact size. Mark this partial-scope
         // heal as explicitly requested so the engine does not quote ~128 MB and

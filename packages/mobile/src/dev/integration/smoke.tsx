@@ -51,18 +51,26 @@ export function OpenFirstSmokeClimb() {
   const opened = useRef(false);
 
   useEffect(() => {
-    if (!board || opened.current) return;
+    if (!board || opened.current) {
+      return;
+    }
     const cache = queryClient.getQueryCache();
     const openLoadedClimb = () => {
-      if (opened.current) return;
+      if (opened.current) {
+        return;
+      }
       const queries = cache.findAll({ queryKey: INFINITE_SEARCH_CLIMBS_QUERY_KEY, type: 'active' });
       const searches = queries.flatMap((query) => {
-        if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle') return [];
+        if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle') {
+          return [];
+        }
         const result = query.state.data as InfiniteData<SearchClimbsQueryResponse> | undefined;
         return result ? [{ input: query.queryKey[1], pages: result.pages, updatedAt: query.state.dataUpdatedAt }] : [];
       });
       const climb = selectSmokeClimb(searches, board);
-      if (!climb) return;
+      if (!climb) {
+        return;
+      }
       opened.current = true;
       openPlayDrawer(toQueueClimb(climb), {
         boardConfig: {
@@ -76,7 +84,9 @@ export function OpenFirstSmokeClimb() {
     };
     const unsubscribe = cache.subscribe(openLoadedClimb);
     const timeout = setTimeout(() => {
-      if (!opened.current) reportScreenshotSmokeError(new Error('No loaded climb for the active board'));
+      if (!opened.current) {
+        reportScreenshotSmokeError(new Error('No loaded climb for the active board'));
+      }
     }, 60_000);
     openLoadedClimb();
     return () => {

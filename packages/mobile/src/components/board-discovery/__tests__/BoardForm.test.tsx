@@ -131,7 +131,9 @@ vi.mock('../OwnPublicGymWarning', () => ({ OwnPublicGymWarning: () => null }));
 // A marker per chip row, by its label, so a test can see which rows are drawn.
 vi.mock('../BoardConfigChips', () => ({
   BoardConfigChips: ({ groupLabel, options }: { groupLabel: string; options: { key: string | number }[] }) => {
-    if (groupLabel === 'mobile.custom.board') quantumCatalog.boardOptions = options.map((option) => String(option.key));
+    if (groupLabel === 'mobile.custom.board') {
+      quantumCatalog.boardOptions = options.map((option) => String(option.key));
+    }
     return createElement('div', { 'data-chips': groupLabel });
   },
 }));
@@ -515,7 +517,9 @@ describe("BoardForm restyled as the wizard's Set up", () => {
     );
   }
   function rows() {
-    if (!setupRows.last) throw new Error('no setup rows');
+    if (!setupRows.last) {
+      throw new Error('no setup rows');
+    }
     return setupRows.last;
   }
 

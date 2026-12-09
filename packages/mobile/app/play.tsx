@@ -92,22 +92,28 @@ function PlayScreen() {
   const handleQueueDismissed = useCallback(() => setQueueSheetUp(false), []);
   const presentQueue = useCallback(() => {
     setQueueSheetUp(true);
-    if (queueSheetRef.current) queueSheetRef.current.present();
-    else {
+    if (queueSheetRef.current) {
+      queueSheetRef.current.present();
+    } else {
       pendingQueuePresentation.current = true;
       setMountQueue(true);
     }
   }, []);
   useEffect(() => {
-    if (!mountQueue || !queueSheetRef.current || !pendingQueuePresentation.current) return;
+    if (!mountQueue || !queueSheetRef.current || !pendingQueuePresentation.current) {
+      return;
+    }
     pendingQueuePresentation.current = false;
     queueSheetRef.current.present();
   }, [mountQueue]);
   // With Up next already beside the board, the queue button picks that segment
   // instead of stacking a second copy of the queue over the player.
   const openQueue = useCallback(() => {
-    if (sideBySide) sidePanelRef.current?.showUpNext();
-    else presentQueue();
+    if (sideBySide) {
+      sidePanelRef.current?.showUpNext();
+    } else {
+      presentQueue();
+    }
   }, [sideBySide, presentQueue]);
   const requestCloseQueue = useCallback(() => queueSheetRef.current?.dismiss(), []);
   // Rotating into landscape with the queue sheet up would show the queue twice,
@@ -162,8 +168,9 @@ function PlayScreen() {
       playTargetNonce == null ||
       playTargetNonce === consumedTargetNonceRef.current ||
       !canConsumeTarget(playTargetNonce)
-    )
+    ) {
       return;
+    }
     consumedTargetNonceRef.current = playTargetNonce;
     onTargetConsumedRef.current(playTargetNonce);
   }, [playTargetNonce, canConsumeTarget]);
@@ -171,7 +178,9 @@ function PlayScreen() {
   // The queue renders climbs against the stored active board (thumbnails + tick),
   // same as the host's instance.
   const queueBoard = useMemo<QueueItemRowBoard | null>(() => {
-    if (!storedBoardConfig) return null;
+    if (!storedBoardConfig) {
+      return null;
+    }
     return {
       boardName: storedBoardConfig.boardName as BoardName,
       layoutId: storedBoardConfig.layoutId,

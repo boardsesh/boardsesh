@@ -314,13 +314,17 @@ function firstUpdateVariables(): { uuid: string; input: UpdateTickInput } {
 
 function expectSavedClimbedAt(isoTimestamp: string | undefined) {
   expect(isoTimestamp).toBeDefined();
-  if (!isoTimestamp) return;
+  if (!isoTimestamp) {
+    return;
+  }
   expect(formatTickAbsoluteTime(isoTimestamp, 'YYYY-MM-DD HH:mm')).toBe('2026-01-09 20:15');
 }
 
 function expectClimbedAtIso(isoTimestamp: string | undefined, expectedDate: Date) {
   expect(isoTimestamp).toBeDefined();
-  if (!isoTimestamp) return;
+  if (!isoTimestamp) {
+    return;
+  }
   expect(isoTimestamp).toBe(expectedDate.toISOString());
 }
 

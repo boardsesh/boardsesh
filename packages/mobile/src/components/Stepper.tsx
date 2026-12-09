@@ -53,7 +53,9 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
   const applyStep = useCallback(
     (direction: 1 | -1): boolean => {
       const next = clampStepperValue(valueRef.current + direction, min, max);
-      if (next === valueRef.current) return false; // already at the bound
+      if (next === valueRef.current) {
+        return false;
+      } // already at the bound
       valueRef.current = next;
       onChange(next);
       return true;
@@ -74,7 +76,9 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
       // finger) so two simultaneous holds can't orphan a timer that never stops.
       stopHold();
       // Immediate step on touch-down (a tap is one step), then repeat while held.
-      if (!applyStep(direction)) return;
+      if (!applyStep(direction)) {
+        return;
+      }
       hapticSelection();
       repeatCount.current = 0;
       let delay = HOLD_INITIAL_DELAY_MS;
@@ -85,7 +89,9 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
         }
         repeatCount.current += 1;
         // Throttle the tick haptic so a fast hold doesn't buzz every frame.
-        if (repeatCount.current % 2 === 0) hapticSelection();
+        if (repeatCount.current % 2 === 0) {
+          hapticSelection();
+        }
         delay = nextHoldDelay(delay);
         holdTimer.current = setTimeout(repeat, delay);
       };
@@ -102,8 +108,12 @@ export function Stepper({ label, value, min, max, onChange }: StepperProps) {
       const { actionName } = event.nativeEvent;
       // Only our two registered actions step; ignore anything else (e.g. a future
       // action added to ADJUST_ACTIONS) rather than defaulting it to decrement.
-      if (actionName !== 'increment' && actionName !== 'decrement') return;
-      if (applyStep(actionName === 'increment' ? 1 : -1)) hapticSelection();
+      if (actionName !== 'increment' && actionName !== 'decrement') {
+        return;
+      }
+      if (applyStep(actionName === 'increment' ? 1 : -1)) {
+        hapticSelection();
+      }
     },
     [applyStep],
   );

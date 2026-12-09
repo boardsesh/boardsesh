@@ -169,24 +169,34 @@ export const LiveSessionsRail = memo(function LiveSessionsRail({
 
   // Quiet-days resets: somebody went live, or the climber connected to a board.
   useEffect(() => {
-    if (hasLiveCards) resetStartPromptImpressions();
+    if (hasLiveCards) {
+      resetStartPromptImpressions();
+    }
   }, [hasLiveCards]);
   useEffect(() => {
-    if (bleConnected) resetStartPromptImpressions();
+    if (bleConnected) {
+      resetStartPromptImpressions();
+    }
   }, [bleConnected]);
 
   // Once per focus, with settled data.
   const viewedThisFocusRef = useRef(false);
   useEffect(() => {
-    if (!isFocused) viewedThisFocusRef.current = false;
+    if (!isFocused) {
+      viewedThisFocusRef.current = false;
+    }
   }, [isFocused]);
   const cardCount = cards.length;
   const showsStartTile = plan.showsStartTile;
   useEffect(() => {
-    if (!isFocused || railState == null || viewedThisFocusRef.current) return;
+    if (!isFocused || railState == null || viewedThisFocusRef.current) {
+      return;
+    }
     viewedThisFocusRef.current = true;
     track(SHARED_EVENTS.LiveSessionsShelfViewed, { surface: 'home_rail', count: cardCount, state: railState });
-    if (showsStartTile && railState !== 'offline') recordStartPromptImpression(localDayKey(nowDate()));
+    if (showsStartTile && railState !== 'offline') {
+      recordStartPromptImpression(localDayKey(nowDate()));
+    }
   }, [isFocused, railState, cardCount, showsStartTile]);
 
   const handleCardPress = useCallback(

@@ -137,7 +137,9 @@ export type SwapFrameSource = SharedValue<WallSwapFrame> | SharedValue<BoardSwap
  */
 export function shippedSwapFrame(frame: BoardSwapFrame): WallSwapFrame {
   'worklet';
-  if (frame.length === 4) return frame;
+  if (frame.length === 4) {
+    return frame;
+  }
   const brighter = frame[1] > frame[2] ? frame[1] : frame[2];
   const shared = brighter > frame[3] ? brighter : frame[3];
   return [frame[0], frame[1], frame[2], shared < 1 ? shared : 1];

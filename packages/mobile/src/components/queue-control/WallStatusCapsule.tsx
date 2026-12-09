@@ -84,7 +84,9 @@ function WallStatusCapsuleImpl(props: WallStatusCapsuleProps) {
       canPreview && !history && !namedOther && !senderPending && (climb.angle != null || climb.source === 'aurora'),
   });
   const onPress = useCallback(() => {
-    if (!previewClimb || !canPreview) return;
+    if (!previewClimb || !canPreview) {
+      return;
+    }
     openWallPreview(withAuroraActionOrientation(previewClimb, climb, boardPanelProps?.getClimbMirror));
   }, [openWallPreview, previewClimb, canPreview, climb, boardPanelProps]);
   return (

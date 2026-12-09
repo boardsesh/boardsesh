@@ -33,9 +33,15 @@ export function resolveIosButtonStyle({
   overContent: boolean;
   supportsGlass: boolean;
 }): IosButtonStyle {
-  if (variant === 'filled') return 'borderedProminent';
-  if (variant === 'text') return 'borderless';
-  if (overContent) return 'borderedProminent';
+  if (variant === 'filled') {
+    return 'borderedProminent';
+  }
+  if (variant === 'text') {
+    return 'borderless';
+  }
+  if (overContent) {
+    return 'borderedProminent';
+  }
   return supportsGlass ? 'glass' : 'bordered';
 }
 
@@ -81,8 +87,12 @@ export function makeButtonPressHandler(
   fireHaptic: () => void = hapticLight,
 ): () => void {
   return () => {
-    if (disabled || loading) return;
-    if (haptic) fireHaptic();
+    if (disabled || loading) {
+      return;
+    }
+    if (haptic) {
+      fireHaptic();
+    }
     onPress();
   };
 }
@@ -112,8 +122,12 @@ export function pinnedButtonHeight(style: ViewStyle | undefined): number | undef
  * counts as unpinned.
  */
 export function iosControlSize(size: ButtonSize, style: ViewStyle | undefined): 'small' | 'regular' | 'large' {
-  if (size === 'small') return 'small';
-  if (size === 'large' && pinnedButtonHeight(style) === undefined) return 'large';
+  if (size === 'small') {
+    return 'small';
+  }
+  if (size === 'large' && pinnedButtonHeight(style) === undefined) {
+    return 'large';
+  }
   return 'regular';
 }
 
@@ -178,11 +192,15 @@ const BODY_POINT_SIZE_BY_DYNAMIC_TYPE = BUTTON_DYNAMIC_TYPE_SIZES.map(
  * default, so a cap can only stop growth, never shrink a label.
  */
 export function dynamicTypeSizeCap(maxScale: number): ButtonDynamicTypeSize {
-  if (maxScale <= 0) return 'accessibility5';
+  if (maxScale <= 0) {
+    return 'accessibility5';
+  }
   const defaultSize = 17;
   let cap: ButtonDynamicTypeSize = 'large';
   for (const [size, points] of BODY_POINT_SIZE_BY_DYNAMIC_TYPE) {
-    if (points >= defaultSize && points / defaultSize <= maxScale) cap = size;
+    if (points >= defaultSize && points / defaultSize <= maxScale) {
+      cap = size;
+    }
   }
   return cap;
 }
@@ -197,7 +215,9 @@ export function cappedComposeLabelSize(
   fontScale: number,
   maxScale: number | undefined,
 ): number | undefined {
-  if (maxScale == null || maxScale <= 0 || fontScale <= maxScale) return undefined;
+  if (maxScale == null || maxScale <= 0 || fontScale <= maxScale) {
+    return undefined;
+  }
   return (defaultSize * maxScale) / fontScale;
 }
 
@@ -216,7 +236,9 @@ export function buttonLabelStyle(cappedSize: number | undefined): {
   fontSize?: number;
   lineHeight?: number;
 } {
-  if (cappedSize == null) return { typography: 'labelLarge' };
+  if (cappedSize == null) {
+    return { typography: 'labelLarge' };
+  }
   return {
     typography: 'labelLarge',
     fontSize: cappedSize,

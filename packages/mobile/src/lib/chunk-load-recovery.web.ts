@@ -78,18 +78,28 @@ type ChunkLoadErrorShape = { name?: unknown; message?: unknown; request?: unknow
  * with the loader's fixed message as a fallback in case minification renames it.
  */
 export function isChunkLoadError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const { name, message } = error as ChunkLoadErrorShape;
-  if (name === 'AsyncRequireError') return true;
+  if (name === 'AsyncRequireError') {
+    return true;
+  }
   return typeof message === 'string' && CHUNK_FAILURE_MESSAGE.test(message);
 }
 
 /** The chunk URL the loader failed on, or null when the error does not carry one. */
 export function readChunkUrl(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null) return null;
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
   const { request, message } = error as ChunkLoadErrorShape;
-  if (typeof request === 'string' && request) return request;
-  if (typeof message !== 'string') return null;
+  if (typeof request === 'string' && request) {
+    return request;
+  }
+  if (typeof message !== 'string') {
+    return null;
+  }
   return CHUNK_FAILURE_MESSAGE.exec(message)?.[1] ?? null;
 }
 
@@ -132,12 +142,18 @@ function tabStorage(): GuardStorage | null {
  * whose guard did not stick is a reload that can loop.
  */
 export function claimAutoReload(storage: GuardStorage | null, now: number): boolean {
-  if (!storage) return false;
+  if (!storage) {
+    return false;
+  }
   try {
     const reloadCount = Number(storage.getItem(CHUNK_RELOAD_COUNT_KEY)) || 0;
-    if (reloadCount >= CHUNK_RELOAD_MAX_PER_TAB) return false;
+    if (reloadCount >= CHUNK_RELOAD_MAX_PER_TAB) {
+      return false;
+    }
     const lastReloadAt = Number(storage.getItem(CHUNK_RELOAD_GUARD_KEY));
-    if (lastReloadAt > 0 && now - lastReloadAt < CHUNK_RELOAD_WINDOW_MS) return false;
+    if (lastReloadAt > 0 && now - lastReloadAt < CHUNK_RELOAD_WINDOW_MS) {
+      return false;
+    }
     storage.setItem(CHUNK_RELOAD_GUARD_KEY, String(now));
     storage.setItem(CHUNK_RELOAD_COUNT_KEY, String(reloadCount + 1));
     return (
@@ -152,7 +168,9 @@ export function claimAutoReload(storage: GuardStorage | null, now: number): bool
 /** The entry bundle this tab booted from — the deployment it belongs to. */
 function readEntryBundle(): string | null {
   const entryScript = document.querySelector<HTMLScriptElement>('script[src*="/entry-"]');
-  if (!entryScript) return null;
+  if (!entryScript) {
+    return null;
+  }
   return entryScript.src.slice(entryScript.src.lastIndexOf('/') + 1);
 }
 

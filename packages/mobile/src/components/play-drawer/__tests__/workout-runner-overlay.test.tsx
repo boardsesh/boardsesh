@@ -66,7 +66,9 @@ const crewClock = vi.hoisted(() => ({
 vi.mock('../../../hooks/use-effective-rest-pacing', async () => {
   const store = await import('../../../lib/rest-timer-store');
   const effectivePacing = () => {
-    if (crewClock.pacing) return crewClock.pacing;
+    if (crewClock.pacing) {
+      return crewClock.pacing;
+    }
     const stagePacing = store.getRestTimerState().stagePacing;
     return { mode: stagePacing?.mode ?? 'afterTick', advanceOn: stagePacing?.advanceOn ?? 'deadline' };
   };
@@ -81,7 +83,9 @@ const restDisplay = vi.hoisted(() => ({
 }));
 function setRestDisplayPhase(phase: 'running' | 'exceeded'): void {
   restDisplay.phase = phase;
-  for (const listener of restDisplay.listeners) listener();
+  for (const listener of restDisplay.listeners) {
+    listener();
+  }
 }
 vi.mock('../../queue-control/RestTimerPill', async () => {
   const { useSyncExternalStore } = await import('react');
@@ -114,8 +118,12 @@ const backHandlers = vi.hoisted(() => new Set<() => boolean>());
 type StyleProp = Record<string, unknown> | ReadonlyArray<StyleProp> | false | null | undefined;
 const flattenStyle = vi.hoisted(() => {
   const flatten = (style: unknown): Record<string, unknown> => {
-    if (!style) return {};
-    if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+    if (!style) {
+      return {};
+    }
+    if (Array.isArray(style)) {
+      return Object.assign({}, ...style.map(flatten));
+    }
     return style as Record<string, unknown>;
   };
   return flatten;
@@ -250,7 +258,9 @@ const QUEUE = ['a', 'b', 'l1', 'l2', 'o1', 'o2'];
 const item = (uuid: string): TestQueueItem => ({ uuid, climb: { uuid: `climb-${uuid}`, name: `Climb ${uuid}` } });
 
 function notifyQueue(): void {
-  for (const listener of queueListeners) listener();
+  for (const listener of queueListeners) {
+    listener();
+  }
 }
 
 /** The stage pacing RestTimerPacingSync would store for `uuid`, counting its reps from the tick log. */
@@ -655,7 +665,9 @@ describe('WorkoutRunnerOverlay', () => {
 
       let handled = false;
       act(() => {
-        for (const handler of backHandlers) handled = handler();
+        for (const handler of backHandlers) {
+          handled = handler();
+        }
       });
       expect(handled).toBe(true);
       expect(screen.queryByTestId('workout-done-card')).toBeNull();

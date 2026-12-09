@@ -7,7 +7,9 @@ export const partyProfileStorage: PartyProfileStorage = {
   async get(): Promise<PartyProfile | null> {
     try {
       const raw = await AsyncStorage.getItem(PARTY_PROFILE_KEY);
-      if (!raw) return null;
+      if (!raw) {
+        return null;
+      }
       const parsed = JSON.parse(raw) as { id?: unknown };
       return typeof parsed.id === 'string' && parsed.id.length > 0 ? { id: parsed.id } : null;
     } catch {

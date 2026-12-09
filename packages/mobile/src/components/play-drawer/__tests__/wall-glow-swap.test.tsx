@@ -122,7 +122,9 @@ function swapWith(frame: BoardSwapFrame | null, next: WallGlowLayer | null): Wal
 
 /** Run every UI-thread reaction once, as the frame changes. */
 function runReactions() {
-  for (const reaction of animation.reactions) reaction();
+  for (const reaction of animation.reactions) {
+    reaction();
+  }
 }
 
 describe('the frost following the board swap', () => {

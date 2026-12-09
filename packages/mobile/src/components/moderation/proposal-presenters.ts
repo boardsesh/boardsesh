@@ -139,7 +139,9 @@ export function voteProgress(
  * loads the full row by uuid.
  */
 export function proposalToClimb(proposal: Proposal): Climb | null {
-  if (!proposal.frames || proposal.layoutId == null) return null;
+  if (!proposal.frames || proposal.layoutId == null) {
+    return null;
+  }
 
   const quality = proposal.climbQualityAverage ?? '0';
   const stars = Number(quality);
@@ -188,12 +190,16 @@ export function applyOptimisticVote(proposal: Proposal, value: ProposalVoteValue
     weightedUpvotes -= 1;
     upvoterCount -= 1;
   }
-  if (previousVote === -1) weightedDownvotes -= 1;
+  if (previousVote === -1) {
+    weightedDownvotes -= 1;
+  }
   if (nextVote === 1) {
     weightedUpvotes += 1;
     upvoterCount += 1;
   }
-  if (nextVote === -1) weightedDownvotes += 1;
+  if (nextVote === -1) {
+    weightedDownvotes += 1;
+  }
 
   return {
     ...proposal,

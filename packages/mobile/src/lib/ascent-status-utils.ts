@@ -54,9 +54,13 @@ export type AscentLogEntry = {
 export function countSentAscents(entries: readonly AscentLogEntry[], climbUuid: string, angle: number): number {
   let count = 0;
   for (const entry of entries) {
-    if (entry.climb_uuid !== climbUuid || entry.angle !== angle) continue;
+    if (entry.climb_uuid !== climbUuid || entry.angle !== angle) {
+      continue;
+    }
     const status = normalizeAscentStatus({ status: entry.status, isAscent: entry.is_ascent, tries: entry.tries });
-    if (status === 'send' || status === 'flash') count += 1;
+    if (status === 'send' || status === 'flash') {
+      count += 1;
+    }
   }
   return count;
 }

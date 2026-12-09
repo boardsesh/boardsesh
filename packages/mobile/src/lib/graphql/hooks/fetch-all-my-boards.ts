@@ -40,7 +40,9 @@ async function walkMyBoards(assertContextCurrent: () => void): Promise<UserBoard
     boards.push(...data.myBoards.boards);
     // An empty page with `hasMore` still set would re-request the same offset
     // forever, so it ends the walk as surely as `hasMore: false` does.
-    if (!data.myBoards.hasMore || data.myBoards.boards.length === 0) break;
+    if (!data.myBoards.hasMore || data.myBoards.boards.length === 0) {
+      break;
+    }
   }
   return boards;
 }

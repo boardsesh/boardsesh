@@ -34,9 +34,13 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
 
   function update(change: (intents: IntegrationFinalizationIntent[]) => IntegrationFinalizationIntent[]) {
     const next = writes.then(async () => {
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       const intents = await dependencies.read();
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       await dependencies.write(change(intents));
     });
     writes = next.catch(() => undefined);
@@ -44,8 +48,12 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   }
 
   function schedule(at: number) {
-    if (!current()) return;
-    if (timer) clearTimeout(timer);
+    if (!current()) {
+      return;
+    }
+    if (timer) {
+      clearTimeout(timer);
+    }
     timer = setTimeout(
       () => {
         timer = undefined;
@@ -56,7 +64,9 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   }
 
   async function drain() {
-    if (dependencies.canDeliver?.() === false) return;
+    if (dependencies.canDeliver?.() === false) {
+      return;
+    }
     if (!current() || running) {
       rerun = true;
       return;
@@ -67,10 +77,16 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
       await writes;
       const intents = await dependencies.read();
       for (const intent of intents) {
-        if (!current() || dependencies.canDeliver?.() === false) break;
-        if (intent.awaitingFlag) continue;
+        if (!current() || dependencies.canDeliver?.() === false) {
+          break;
+        }
+        if (intent.awaitingFlag) {
+          continue;
+        }
         const count = attempts.get(intent.sessionId) ?? 0;
-        if (count >= RETRY_DELAYS_MS.length) continue;
+        if (count >= RETRY_DELAYS_MS.length) {
+          continue;
+        }
         if (intent.nextAttemptAt > Date.now()) {
           nextWake = Math.min(nextWake, intent.nextAttemptAt);
           continue;
@@ -79,7 +95,9 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
           // Preparation can enqueue writes, and always precedes the last read.
           if (intent.workout && !intent.workoutPrepared) {
             await dependencies.prepareWorkout(intent.workout);
-            if (!current()) break;
+            if (!current()) {
+              break;
+            }
             await update((stored) =>
               stored.map((entry) =>
                 entry.sessionId === intent.sessionId ? { ...entry, workoutPrepared: true } : entry,
@@ -87,16 +105,24 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
             );
           }
           await dependencies.assertReady(intent.sessionId);
-          if (!current()) break;
+          if (!current()) {
+            break;
+          }
           attempts.set(intent.sessionId, count + 1);
           await dependencies.finalize(intent.sessionId);
-          if (!current()) break;
+          if (!current()) {
+            break;
+          }
           // Any successful response acknowledges processing, including an
           // ineligible/non-opted-in no-op. Only errors retain the intent.
           await update((stored) => stored.filter((entry) => entry.sessionId !== intent.sessionId));
-          if (current()) dependencies.onAcknowledged(intent.sessionId);
+          if (current()) {
+            dependencies.onAcknowledged(intent.sessionId);
+          }
         } catch (error) {
-          if (!current()) break;
+          if (!current()) {
+            break;
+          }
           const attempted = attempts.get(intent.sessionId) ?? count;
           // Offline/unsaved writes consume a bounded wake too. Outbox delivery,
           // reconnect or foreground grants a fresh budget; nothing is discarded.
@@ -105,7 +131,9 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
           await update((stored) =>
             stored.map((entry) => (entry.sessionId === intent.sessionId ? { ...entry, nextAttemptAt } : entry)),
           );
-          if (count + 1 < RETRY_DELAYS_MS.length) nextWake = Math.min(nextWake, nextAttemptAt);
+          if (count + 1 < RETRY_DELAYS_MS.length) {
+            nextWake = Math.min(nextWake, nextAttemptAt);
+          }
           dependencies.reportError(error);
         }
       }
@@ -113,7 +141,9 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
       dependencies.reportError(error);
     } finally {
       running = false;
-      if (Number.isFinite(nextWake)) schedule(nextWake);
+      if (Number.isFinite(nextWake)) {
+        schedule(nextWake);
+      }
       if (rerun && current()) {
         rerun = false;
         wake();
@@ -122,8 +152,12 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
   }
 
   function wake(freshBudget = false) {
-    if (!current()) return;
-    if (freshBudget) attempts.clear();
+    if (!current()) {
+      return;
+    }
+    if (freshBudget) {
+      attempts.clear();
+    }
     void drain();
   }
 
@@ -147,7 +181,9 @@ export function createIntegrationSessionFinalizer(dependencies: FinalizerDepende
     wake,
     stop() {
       stopped = true;
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     },
   };
 }

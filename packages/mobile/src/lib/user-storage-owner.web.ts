@@ -59,7 +59,9 @@ export async function sweepOrphanedUserStorage(owner: UserStorageOwner, now: num
   if (staleScopes.length > 0) {
     const staleSuffixes = staleScopes.map(scopeRowSuffix);
     await removePreferencesMatching((key) => staleSuffixes.some((suffix) => key.endsWith(suffix)));
-    for (const scope of staleScopes) delete index[scope];
+    for (const scope of staleScopes) {
+      delete index[scope];
+    }
   }
   await setPreference(OWNER_ACTIVITY_INDEX_KEY, index);
 }
@@ -74,7 +76,9 @@ export function setCurrentUserStorageOwner(owner: UserStorageOwner | null): void
     return;
   }
   const scope = ownerScope(owner);
-  if (scope === lastSweptOwnerScope) return;
+  if (scope === lastSweptOwnerScope) {
+    return;
+  }
   lastSweptOwnerScope = scope;
   // Best-effort GC; a slow or failed sweep must never block the authed UI.
   void sweepOrphanedUserStorage(owner).catch(() => {});
@@ -92,7 +96,9 @@ export function getCurrentUserStorageOwner(): UserStorageOwner | null {
  */
 export function userScopedStorageKey(baseKey: string, owner?: UserStorageOwner | null): string | null {
   const resolvedOwner = owner === undefined ? currentUserStorageOwner : owner;
-  if (!resolvedOwner) return null;
+  if (!resolvedOwner) {
+    return null;
+  }
   return (
     `${baseKey}:user:${encodeURIComponent(resolvedOwner.userId)}` +
     `:auth-session:${encodeURIComponent(resolvedOwner.authSessionId)}`

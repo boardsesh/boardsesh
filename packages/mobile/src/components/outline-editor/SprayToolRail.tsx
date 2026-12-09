@@ -130,7 +130,9 @@ export const SprayToolRail = React.memo(function SprayToolRail({
     trailingXSV.value = trailingX;
     middleXSV.value = windowWidth / 2;
     isLeadingSV.value = side === 'leading';
-    if (!springingSV.value) positionXSV.value = dockX;
+    if (!springingSV.value) {
+      positionXSV.value = dockX;
+    }
   }, [
     leadingX,
     trailingX,
@@ -191,7 +193,9 @@ export const SprayToolRail = React.memo(function SprayToolRail({
   const handleModePress = useCallback(
     (target: SprayEditorMode) => {
       if (target === mode) {
-        if (mode !== 'select') onModeChange('select');
+        if (mode !== 'select') {
+          onModeChange('select');
+        }
         return;
       }
       onModeChange(target);

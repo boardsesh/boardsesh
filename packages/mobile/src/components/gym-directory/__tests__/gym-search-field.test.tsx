@@ -53,7 +53,9 @@ vi.mock('../../AccessibleTextInput', () => ({
       onFocus,
       onBlur,
       onKeyDown: (event: { key: string }) => {
-        if (event.key === 'Enter') onSubmitEditing();
+        if (event.key === 'Enter') {
+          onSubmitEditing();
+        }
       },
     }),
 }));

@@ -49,7 +49,9 @@ export const BoardHoldsSummary = memo(function BoardHoldsSummary({
   }, [sets, selectedSetIds]);
   // Only a set this size offers can be added from here.
   const omissions = useMemo(() => {
-    if (layoutId == null) return [];
+    if (layoutId == null) {
+      return [];
+    }
     return likelySetupOmissions({ boardType: boardName, layoutId, setIds: selectedSetIds.join(',') }).flatMap(
       (hint) => {
         const set = sets.find((candidate) => candidate.id === hint.setId);
@@ -58,7 +60,9 @@ export const BoardHoldsSummary = memo(function BoardHoldsSummary({
     );
   }, [boardName, layoutId, selectedSetIds, sets]);
 
-  if (sets.length === 0) return null;
+  if (sets.length === 0) {
+    return null;
+  }
 
   return (
     <View style={styles.container} testID="board-holds-summary">

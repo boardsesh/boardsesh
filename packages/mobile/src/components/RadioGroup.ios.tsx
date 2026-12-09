@@ -52,9 +52,13 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
         onSelectionChange={(selected) => {
           // @expo/ui types the selection as the untyped Picker tag; our tags are
           // always the string option values, so guard rather than blind-cast.
-          if (typeof selected !== 'string') return;
+          if (typeof selected !== 'string') {
+            return;
+          }
           const option = options.find((candidate) => candidate.value === selected);
-          if (option) handleSelect(option);
+          if (option) {
+            handleSelect(option);
+          }
         }}
         modifiers={[
           pickerStyle('inline'),

@@ -17,9 +17,13 @@ export function SetterFollowButton({ username }: { username: string }) {
   const saveSettled = toggle.isSuccess && !follows.isFetching;
   const { reset: resetToggle } = toggle;
   useEffect(() => {
-    if (saveSettled) resetToggle();
+    if (saveSettled) {
+      resetToggle();
+    }
   }, [saveSettled, resetToggle]);
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) {
+    return null;
+  }
 
   // The icon is the only feedback, so it shows the tap's result straight away
   // and holds it through the refetch that follows a save.

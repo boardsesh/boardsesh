@@ -84,7 +84,9 @@ describe('setOfflineBoardEnabled / isOfflineBoardEnabled', () => {
     setOfflineBoardEnabled(scope, true, { trigger: 'toggle' });
     const previous = getDownloadRequest('kilter:1:5');
     expect(previous).toBeDefined();
-    if (!previous) throw new Error('download request was not created');
+    if (!previous) {
+      throw new Error('download request was not created');
+    }
     setOfflineBoardEnabled(scope, false);
     expect(getDownloadRequest('kilter:1:5')).toBeUndefined();
     setOfflineBoardEnabled(scope, true, { trigger: 'toggle' });

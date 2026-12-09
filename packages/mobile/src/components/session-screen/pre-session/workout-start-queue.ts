@@ -50,11 +50,15 @@ export function stagePreviewQueue({
   stageIdOf: (preview: PreviewItem) => string | undefined;
 }): StagedQueueItems {
   const kept = previews.slice(0, MAX_SYNCED_QUEUE_ITEMS);
-  if (kept.length === 0) return EMPTY_STAGED_QUEUE_ITEMS;
+  if (kept.length === 0) {
+    return EMPTY_STAGED_QUEUE_ITEMS;
+  }
   const entries: WorkoutRunEntry[] = [];
   for (const preview of kept) {
     const stageId = stageIdOf(preview);
-    if (stageId !== undefined) entries.push({ uuid: preview.item.uuid, stageId });
+    if (stageId !== undefined) {
+      entries.push({ uuid: preview.item.uuid, stageId });
+    }
   }
   return { items: kept.map((preview) => preview.item), run: buildWorkoutRun(entries, plan) };
 }
@@ -64,7 +68,9 @@ export function summarizeStartQueue(
   previews: readonly PreviewItem[],
   stages: readonly WorkoutStage[],
 ): StartQueueSummary {
-  if (previews.length === 0) return EMPTY_START_QUEUE_SUMMARY;
+  if (previews.length === 0) {
+    return EMPTY_START_QUEUE_SUMMARY;
+  }
   const { items, run } = stagePreviewQueue({
     previews,
     plan: { stages: [...stages] },

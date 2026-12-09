@@ -157,10 +157,18 @@ export function RangeRail<Stop extends RangeRailStop>({
   // still presenting can be swallowed (the rail stays pinned at the start), so
   // re-assert the offset across a few frames before latching.
   const startCentering = useCallback(() => {
-    if (didCenterRef.current || centeringRef.current) return;
-    if (touchingRef.current || draggingRef.current) return;
-    if (railWidth === 0 || centerStopId == null) return;
-    if (chipLayoutsRef.current[centerStopId] == null) return;
+    if (didCenterRef.current || centeringRef.current) {
+      return;
+    }
+    if (touchingRef.current || draggingRef.current) {
+      return;
+    }
+    if (railWidth === 0 || centerStopId == null) {
+      return;
+    }
+    if (chipLayoutsRef.current[centerStopId] == null) {
+      return;
+    }
     centeringRef.current = true;
     centerAssertsRef.current = 0;
     const assertCenter = () => {
@@ -187,7 +195,9 @@ export function RangeRail<Stop extends RangeRailStop>({
   // Skipped once the climber has interacted, so a tap never yanks the row.
   // `startCentering` changes identity only when the centre stop or the width does.
   useEffect(() => {
-    if (userInteractedRef.current) return;
+    if (userInteractedRef.current) {
+      return;
+    }
     clearCenterRaf();
     didCenterRef.current = false;
     centeringRef.current = false;
@@ -198,7 +208,9 @@ export function RangeRail<Stop extends RangeRailStop>({
   // while a finger is on the rail: that request is dropped, the row stays where
   // the climber is holding it.
   const recenter = useCallback(() => {
-    if (touchingRef.current || draggingRef.current) return;
+    if (touchingRef.current || draggingRef.current) {
+      return;
+    }
     userInteractedRef.current = false;
     clearCenterRaf();
     didCenterRef.current = false;
@@ -209,7 +221,9 @@ export function RangeRail<Stop extends RangeRailStop>({
   // A new `recenterKey` asks for that. Not on mount: the effect above has it.
   const seenRecenterKeyRef = useRef(recenterKey);
   useEffect(() => {
-    if (seenRecenterKeyRef.current === recenterKey) return;
+    if (seenRecenterKeyRef.current === recenterKey) {
+      return;
+    }
     seenRecenterKeyRef.current = recenterKey;
     recenter();
   }, [recenterKey, recenter]);
@@ -220,11 +234,15 @@ export function RangeRail<Stop extends RangeRailStop>({
   // window: the next tap on another stop switches, it does not extend.
   const seenBoundRef = useRef(bound);
   useEffect(() => {
-    if (isSameGradeBound(seenBoundRef.current, bound)) return;
+    if (isSameGradeBound(seenBoundRef.current, bound)) {
+      return;
+    }
     seenBoundRef.current = bound;
     const reportedBound = reportedBoundRef.current;
     reportedBoundRef.current = null;
-    if (reportedBound && isSameGradeBound(reportedBound, bound)) return;
+    if (reportedBound && isSameGradeBound(reportedBound, bound)) {
+      return;
+    }
     recenter();
   }, [bound, recenter]);
 

@@ -72,12 +72,18 @@ async function readPending(db: SqlExecutor, layoutId: number): Promise<PendingRe
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key = ?', [
     pendingKey(layoutId),
   ]);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(row.value);
-    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed || typeof parsed !== 'object') {
+      return null;
+    }
     const record = parsed as Record<string, unknown>;
-    if (typeof record.photoKey !== 'string') return null;
+    if (typeof record.photoKey !== 'string') {
+      return null;
+    }
     const attempts = typeof record.attempts === 'number' && Number.isFinite(record.attempts) ? record.attempts : 0;
     return { photoKey: record.photoKey, attempts };
   } catch {
@@ -108,7 +114,9 @@ export async function recordSprayPhotoFailure(
       'SELECT photo_key FROM spray_walls WHERE layout_id = ?',
       [layoutId],
     );
-    if (!wall || wall.photo_key !== photoKey) return;
+    if (!wall || wall.photo_key !== photoKey) {
+      return;
+    }
     const existing = await readPending(transaction, layoutId);
     // A different key means the wall published a new photo: the old failure is not
     // this one's, so the budget starts again.
@@ -118,7 +126,9 @@ export async function recordSprayPhotoFailure(
       JSON.stringify({ photoKey, attempts } satisfies PendingRecord),
     ]);
 
-    if (attempts > MAX_SPRAY_PHOTO_ATTEMPTS) return;
+    if (attempts > MAX_SPRAY_PHOTO_ATTEMPTS) {
+      return;
+    }
 
     // Deleting the checkpoint rather than rewinding it to an earlier cursor: the
     // table holds one row per scope, so "from the beginning" and "from just before
@@ -154,7 +164,9 @@ export async function clearSprayPhotoPending(
       await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [pendingKey(layoutId)]);
       return;
     }
-    if (photoKey === null) return;
+    if (photoKey === null) {
+      return;
+    }
     const pending = await readPending(transaction, layoutId);
     if (pending?.photoKey === photoKey) {
       await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [pendingKey(layoutId)]);

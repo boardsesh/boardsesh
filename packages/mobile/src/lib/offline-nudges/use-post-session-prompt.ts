@@ -41,7 +41,9 @@ export function usePostSessionPrompt(
     }
     let cancelled = false;
     void shouldRequestSessionStoreReview({ sessionId, totalSends }).then((willPrompt) => {
-      if (!cancelled) setPrompt(willPrompt ? 'review' : 'offline');
+      if (!cancelled) {
+        setPrompt(willPrompt ? 'review' : 'offline');
+      }
     });
     return () => {
       cancelled = true;

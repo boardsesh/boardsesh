@@ -134,7 +134,9 @@ export function refineBrushRangeAtZoom(
   zoom: number,
   limits: RefineBrushLimits,
 ): RefineBrushRange {
-  if (!(boardPxPerPt > 0) || !(zoom > 0)) return FULL_REFINE_BRUSH_RANGE;
+  if (!(boardPxPerPt > 0) || !(zoom > 0)) {
+    return FULL_REFINE_BRUSH_RANGE;
+  }
   const ptPerBoardPx = zoom / boardPxPerPt;
   const clampPt = (value: number) => Math.min(REFINE_BRUSH_MAX_PT, Math.max(REFINE_BRUSH_MIN_PT, value));
   let minPt = clampPt(limits.floorBoardPx * ptPerBoardPx);
@@ -163,7 +165,9 @@ export function refineBrushPtAtRatio(ratio: number, minPt: number, maxPt: number
 /** Where a size sits along the range's log track, 0-1. The inverse of {@link refineBrushPtAtRatio}. */
 export function refineBrushRatioForPt(screenPt: number, minPt: number, maxPt: number): number {
   'worklet';
-  if (!(screenPt > minPt) || !(maxPt > minPt)) return 0;
+  if (!(screenPt > minPt) || !(maxPt > minPt)) {
+    return 0;
+  }
   const ratio = Math.log(screenPt / minPt) / Math.log(maxPt / minPt);
   return ratio > 1 ? 1 : ratio;
 }
@@ -178,8 +182,12 @@ export function refineBrushRung(screenPt: number, minPt: number, maxPt: number):
 export function refineBrushPtAtRung(rung: number, minPt: number, maxPt: number): number {
   'worklet';
   const clamped = Math.min(REFINE_BRUSH_TOP_RUNG, Math.max(0, Math.round(rung)));
-  if (clamped === 0) return minPt;
-  if (clamped === REFINE_BRUSH_TOP_RUNG) return maxPt;
+  if (clamped === 0) {
+    return minPt;
+  }
+  if (clamped === REFINE_BRUSH_TOP_RUNG) {
+    return maxPt;
+  }
   return refineBrushPtAtRatio(clamped / REFINE_BRUSH_TOP_RUNG, minPt, maxPt);
 }
 
@@ -198,8 +206,12 @@ export function adjustRefineBrushPt(screenPt: number, direction: 1 | -1, minPt: 
 /** A stored size read back, or the default for anything that is not a size on the track. */
 export function parseRefineBrushPt(stored: unknown): number {
   const value = typeof stored === 'string' ? Number(stored) : stored;
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_REFINE_BRUSH_PT;
-  if (value < REFINE_BRUSH_MIN_PT || value > REFINE_BRUSH_MAX_PT) return DEFAULT_REFINE_BRUSH_PT;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_REFINE_BRUSH_PT;
+  }
+  if (value < REFINE_BRUSH_MIN_PT || value > REFINE_BRUSH_MAX_PT) {
+    return DEFAULT_REFINE_BRUSH_PT;
+  }
   return value;
 }
 
@@ -285,7 +297,9 @@ export function refineBrushScreenRadiusPt(
   capBoardPx: number,
 ): number {
   'worklet';
-  if (!(boardPxPerPt > 0)) return screenPt;
+  if (!(boardPxPerPt > 0)) {
+    return screenPt;
+  }
   return (refineBrushRadiusAtZoom(screenPt, boardPxPerPt, zoom, floorBoardPx, capBoardPx) * zoom) / boardPxPerPt;
 }
 
@@ -318,9 +332,13 @@ export function holdFromRefinedOutline(
   fallbackCentre: { x: number; y: number },
 ): HoldFromStrokeResult {
   const points = toRingPoints(outlineBoardPx);
-  if (points.length < 3) return { ok: false, reason: 'too-few-points' };
+  if (points.length < 3) {
+    return { ok: false, reason: 'too-few-points' };
+  }
   const { cx, cy, area } = polygonCentroidAndArea(points);
-  if (!(area >= POLYGON_MIN_AREA_BOARD_PX2)) return { ok: false, reason: 'too-few-points' };
+  if (!(area >= POLYGON_MIN_AREA_BOARD_PX2)) {
+    return { ok: false, reason: 'too-few-points' };
+  }
 
   let reason: 'out-of-bounds' | 'centre-outside' = 'centre-outside';
   const candidates = [
@@ -328,7 +346,9 @@ export function holdFromRefinedOutline(
     { x: fallbackCentre.x, y: fallbackCentre.y },
   ];
   const inside = interiorPointOnRow(outlineBoardPx, cy);
-  if (inside) candidates.push(inside);
+  if (inside) {
+    candidates.push(inside);
+  }
   for (const centre of candidates) {
     const r = radiusForRing(points, centre.x, centre.y, area);
     if (!Number.isFinite(centre.x) || !Number.isFinite(centre.y) || !Number.isFinite(r)) {
@@ -342,12 +362,16 @@ export function holdFromRefinedOutline(
         OUTLINE_DECIMALS,
       ),
     );
-    if (radiusRing.length < MIN_RING_NUMBERS) return { ok: false, reason: 'too-few-points' };
+    if (radiusRing.length < MIN_RING_NUMBERS) {
+      return { ok: false, reason: 'too-few-points' };
+    }
     if (!isValidOutlineRing(radiusRing)) {
       reason = 'out-of-bounds';
       continue;
     }
-    if (!ringCoversCentre(radiusRing)) continue;
+    if (!ringCoversCentre(radiusRing)) {
+      continue;
+    }
     return { ok: true, hold: { cx: centre.x, cy: centre.y, r, outline: radiusRing } };
   }
   return { ok: false, reason };
@@ -366,7 +390,9 @@ export function interiorPointOnRow(flatRing: readonly number[], rowY: number): {
     const fromY = flatRing[index * 2 + 1];
     const toX = flatRing[((index + 1) % count) * 2];
     const toY = flatRing[((index + 1) % count) * 2 + 1];
-    if (fromY > rowY === toY > rowY) continue;
+    if (fromY > rowY === toY > rowY) {
+      continue;
+    }
     crossings.push(fromX + ((rowY - fromY) / (toY - fromY)) * (toX - fromX));
   }
   crossings.sort((left, right) => left - right);
@@ -428,13 +454,21 @@ export function strokeKeepingLargestPiece(params: {
     holdRadius,
     reachBoardPx: strokeReachFromAnchor(strokeBrushPx, anchorX, anchorY, brushRadius),
   });
-  if (stampBrushStroke(mask, strokeBrushPx, brushRadius, mode) === 0) return { ok: false, reason: 'no-change' };
+  if (stampBrushStroke(mask, strokeBrushPx, brushRadius, mode) === 0) {
+    return { ok: false, reason: 'no-change' };
+  }
 
   const filled = fillHoles(mask.cells, mask.width, mask.height);
   const pieces = components(filled, mask.width, mask.height);
-  if (pieces.length === 0) return { ok: false, reason: 'nothing-left' };
+  if (pieces.length === 0) {
+    return { ok: false, reason: 'nothing-left' };
+  }
   let largest = pieces[0];
-  for (const piece of pieces) if (piece.length > largest.length) largest = piece;
+  for (const piece of pieces) {
+    if (piece.length > largest.length) {
+      largest = piece;
+    }
+  }
 
   const cells = new Uint8Array(filled.length);
   let sumX = 0;
@@ -467,7 +501,9 @@ export function strokeKeepingLargestPiece(params: {
   const centroidX = mask.originX + anchorCellX / mask.supersample;
   const centroidY = mask.originY + (anchorCell - anchorCellX) / mask.width / mask.supersample;
   const traced = maskToRing(cells, { ...mask, cells, anchorX: centroidX, anchorY: centroidY });
-  if (!traced.ok) return traced;
+  if (!traced.ok) {
+    return traced;
+  }
   return {
     ok: true,
     outlineBrushPx: traced.outlineBoardPx,

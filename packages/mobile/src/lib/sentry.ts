@@ -92,8 +92,12 @@ export function applyChunkLoadFingerprint<T extends FingerprintableEvent>(
     typeof originalException === 'object' && originalException !== null
       ? (originalException as { name?: unknown }).name
       : undefined;
-  if (exceptionType !== 'AsyncRequireError' && hintName !== 'AsyncRequireError') return event;
-  if (event.fingerprint?.[0] === CHUNK_LOAD_FINGERPRINT_ROOT) return event;
+  if (exceptionType !== 'AsyncRequireError' && hintName !== 'AsyncRequireError') {
+    return event;
+  }
+  if (event.fingerprint?.[0] === CHUNK_LOAD_FINGERPRINT_ROOT) {
+    return event;
+  }
   event.fingerprint = [CHUNK_LOAD_FINGERPRINT_ROOT, 'unknown'];
   return event;
 }
@@ -113,18 +117,26 @@ type NormalizableEvent = {
  * `Event captured as promise rejection` title will regroup under the new message.
  */
 export function applyCapturedValueNormalization<T extends NormalizableEvent>(event: T, originalException?: unknown): T {
-  if (originalException instanceof Error) return event;
+  if (originalException instanceof Error) {
+    return event;
+  }
   // Only close-event shapes (a numeric code or a socket target). Any other object
   // with a `type` key keeps the SDK's own grouping.
-  if (typeof originalException !== 'object' || originalException === null) return event;
+  if (typeof originalException !== 'object' || originalException === null) {
+    return event;
+  }
   if (typeof (originalException as { code?: unknown }).code !== 'number' && !('target' in originalException)) {
     return event;
   }
   const { error, extra } = normalizeCapturedValueForSentry(originalException);
-  if (!extra) return event;
+  if (!extra) {
+    return event;
+  }
   event.extra = { ...event.extra, ...extra };
   const firstValue = event.exception?.values?.[0];
-  if (firstValue) firstValue.value = error.message;
+  if (firstValue) {
+    firstValue.value = error.message;
+  }
   return event;
 }
 
@@ -146,9 +158,13 @@ if (isSentryEnabled) {
     // to that exact signature so every other rejection still reports. See
     // isExpoUiSheetNoHandlerRejection above.
     beforeSend(event, hint) {
-      if (isExpoUiSheetNoHandlerRejection(event, hint?.originalException)) return null;
+      if (isExpoUiSheetNoHandlerRejection(event, hint?.originalException)) {
+        return null;
+      }
       delete event.user;
-      if (event.contexts?.device) delete event.contexts.device.id;
+      if (event.contexts?.device) {
+        delete event.contexts.device.id;
+      }
       return scrubPasswordRecoveryEvent(
         applyChunkLoadFingerprint(
           applyCapturedValueNormalization(event, hint?.originalException),
@@ -158,7 +174,9 @@ if (isSentryEnabled) {
     },
     beforeSendTransaction(event) {
       delete event.user;
-      if (event.contexts?.device) delete event.contexts.device.id;
+      if (event.contexts?.device) {
+        delete event.contexts.device.id;
+      }
       return scrubPasswordRecoveryEvent(event);
     },
     beforeSendSpan: (span) => scrubPasswordRecoveryEvent(span),
@@ -201,7 +219,9 @@ if (isSentryEnabled) {
 // real data; fall back to String() for anything JSON can't handle (circular
 // refs, BigInt).
 export function toSentryTag(value: unknown): string | number | boolean {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
   try {
     return JSON.stringify(value) ?? String(value);
   } catch {
@@ -226,14 +246,18 @@ type SentryScopeLike = {
  * without this the coercion/mapping would be invisible to CI behind the gate.
  */
 export function applyErrorContextToScope(scope: SentryScopeLike, context?: ErrorReportContext): void {
-  if (context?.level) scope.setLevel(context.level);
+  if (context?.level) {
+    scope.setLevel(context.level);
+  }
   for (const [key, value] of Object.entries(context?.tags ?? {})) {
     scope.setTag(key, toSentryTag(value));
   }
   for (const [key, value] of Object.entries(context?.extra ?? {})) {
     scope.setExtra(key, value);
   }
-  if (context?.fingerprint && context.fingerprint.length > 0) scope.setFingerprint(context.fingerprint);
+  if (context?.fingerprint && context.fingerprint.length > 0) {
+    scope.setFingerprint(context.fingerprint);
+  }
 }
 
 /** Result of normalizing a captured value into something Sentry can render usefully. */
@@ -258,7 +282,9 @@ type EventLike = {
  * Sentry. Returns undefined for anything that isn't a parseable URL string.
  */
 function sanitizeSocketUrl(url: unknown): string | undefined {
-  if (typeof url !== 'string' || !url) return undefined;
+  if (typeof url !== 'string' || !url) {
+    return undefined;
+  }
   try {
     const parsed = new URL(url);
     return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
@@ -286,20 +312,32 @@ function sanitizeSocketUrl(url: unknown): string | undefined {
  * value is ever handed to Sentry raw.
  */
 export function normalizeCapturedValueForSentry(value: unknown): NormalizedCapturedError {
-  if (value instanceof Error) return { error: value };
+  if (value instanceof Error) {
+    return { error: value };
+  }
   if (typeof value === 'object' && value !== null && 'type' in value) {
     const eventLike = value as EventLike;
     const type = typeof eventLike.type === 'string' ? eventLike.type : 'unknown';
     const code = typeof eventLike.code === 'number' ? eventLike.code : undefined;
     const extra: Record<string, unknown> = { type };
-    if (code !== undefined) extra.code = code;
-    if (typeof eventLike.reason === 'string' && eventLike.reason) extra.reason = eventLike.reason;
-    if (typeof eventLike.wasClean === 'boolean') extra.wasClean = eventLike.wasClean;
+    if (code !== undefined) {
+      extra.code = code;
+    }
+    if (typeof eventLike.reason === 'string' && eventLike.reason) {
+      extra.reason = eventLike.reason;
+    }
+    if (typeof eventLike.wasClean === 'boolean') {
+      extra.wasClean = eventLike.wasClean;
+    }
     if (typeof eventLike.target === 'object' && eventLike.target !== null) {
       const target = eventLike.target as { readyState?: unknown; url?: unknown };
-      if (typeof target.readyState === 'number') extra.readyState = target.readyState;
+      if (typeof target.readyState === 'number') {
+        extra.readyState = target.readyState;
+      }
       const sanitizedUrl = sanitizeSocketUrl(target.url);
-      if (sanitizedUrl) extra.url = sanitizedUrl;
+      if (sanitizedUrl) {
+        extra.url = sanitizedUrl;
+      }
     }
     return {
       error: new Error(`WebSocket ${type}${code !== undefined ? ` (code ${code})` : ''}`),
@@ -317,7 +355,9 @@ export function normalizeCapturedValueForSentry(value: unknown): NormalizedCaptu
  * so a raw WebSocket Event/CloseEvent never reaches Sentry as an opaque object.
  */
 export function captureToSentry(error: unknown, context?: ErrorReportContext): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   const { error: normalizedError, extra } = normalizeCapturedValueForSentry(error);
   Sentry.withScope((scope) => {
     applyErrorContextToScope(scope, context);
@@ -344,7 +384,9 @@ export function addBreadcrumbToSentry(breadcrumb: {
   level?: 'fatal' | 'error' | 'warning' | 'info' | 'debug';
   data?: Record<string, unknown>;
 }): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   Sentry.addBreadcrumb(breadcrumb);
 }
 
@@ -409,7 +451,9 @@ export function captureEnabledLiveActivityIntentDiagnostic(
  * an exception or crash and therefore cannot inflate crash-free statistics.
  */
 export function captureLiveActivityIntentDiagnostic(diagnostic: InterruptedLiveActivityIntentDiagnostic): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   captureEnabledLiveActivityIntentDiagnostic(diagnostic, Sentry.withScope, Sentry.captureMessage);
 }
 
@@ -455,10 +499,14 @@ type TagScope = { setTag: (key: string, value: string | number | boolean | undef
  */
 export function applyBleDiagnosticsToScope(scope: TagScope, diagnostics: BleConnectionDiagnostics | null): void {
   if (!diagnostics) {
-    for (const key of BLE_DIAGNOSTIC_TAG_KEYS) scope.setTag(key, undefined);
+    for (const key of BLE_DIAGNOSTIC_TAG_KEYS) {
+      scope.setTag(key, undefined);
+    }
     return;
   }
-  if (diagnostics.chosenWriteType !== undefined) scope.setTag('ble_chosen_write_type', diagnostics.chosenWriteType);
+  if (diagnostics.chosenWriteType !== undefined) {
+    scope.setTag('ble_chosen_write_type', diagnostics.chosenWriteType);
+  }
   // Sentry stores/queries tag values as strings; stringify the boolean so a
   // filter reads `true`/`false` rather than a coerced primitive.
   if (diagnostics.supportsWriteWithoutResponse !== undefined) {
@@ -475,7 +523,9 @@ export function applyBleDiagnosticsToScope(scope: TagScope, diagnostics: BleConn
   }
   // The native bridge sends '' when it has no provenance to report; treat that
   // as absent rather than tagging an empty string.
-  if (diagnostics.connectOrigin) scope.setTag('ble_connect_origin', diagnostics.connectOrigin);
+  if (diagnostics.connectOrigin) {
+    scope.setTag('ble_connect_origin', diagnostics.connectOrigin);
+  }
   if (diagnostics.implicitRelightSuppressed !== undefined) {
     scope.setTag('ble_relight_suppressed', String(diagnostics.implicitRelightSuppressed));
   }
@@ -497,7 +547,9 @@ const tagScope: TagScope = { setTag: (key, value) => Sentry.setTag(key, value) }
  * leaving the previous connection's behind. No-op when Sentry is disabled.
  */
 export function setBleDiagnosticsTags(diagnostics: BleConnectionDiagnostics | null | undefined): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   applyBleDiagnosticsToScope(tagScope, diagnostics ?? null);
 }
 
@@ -506,7 +558,9 @@ export function setBleDiagnosticsTags(diagnostics: BleConnectionDiagnostics | nu
  * after a board drop doesn't carry stale `ble_*` tags from the previous link.
  */
 export function clearBleDiagnosticsTags(): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   applyBleDiagnosticsToScope(tagScope, null);
 }
 
@@ -549,7 +603,9 @@ export function applyOtaTagsToScope(scope: TagScope, fields: OtaTagFields): void
  * would break the sentry suite).
  */
 export function setOtaSentryTags(fields: OtaTagFields): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   applyOtaTagsToScope(tagScope, fields);
 }
 
@@ -565,7 +621,9 @@ export function flushSentry(): Promise<boolean> {
  * behind the tester-only Sentry diagnostics screen; not for regular app paths.
  */
 export function nativeSentryCrash(): void {
-  if (!isSentryEnabled) return;
+  if (!isSentryEnabled) {
+    return;
+  }
   Sentry.nativeCrash();
 }
 
@@ -588,6 +646,8 @@ installGlobalErrorCapture({
 // top type, so `Record<string, unknown>` accepts any object props (including
 // ReactNode children, callbacks, refs) — the constraint isn't restrictive.
 export function wrapWithSentry<P extends Record<string, unknown>>(component: ComponentType<P>): ComponentType<P> {
-  if (!isSentryEnabled) return component;
+  if (!isSentryEnabled) {
+    return component;
+  }
   return Sentry.wrap(component);
 }

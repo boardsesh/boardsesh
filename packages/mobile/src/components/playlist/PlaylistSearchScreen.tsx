@@ -136,13 +136,19 @@ export function PlaylistSearchScreen() {
   const reportedQueryRef = useRef<string | null>(null);
   const markSubmitted = useCallback((query: string) => {
     const trimmed = query.trim();
-    if (trimmed.length > 0) setSubmittedQuery(trimmed);
+    if (trimmed.length > 0) {
+      setSubmittedQuery(trimmed);
+    }
   }, []);
   const bothSettled = playlistsSearch.isSettled && mixesSearch.isSettled;
   useEffect(() => {
-    if (!submittedQuery || !bothSettled || submittedQuery !== debouncedSearchQuery) return;
+    if (!submittedQuery || !bothSettled || submittedQuery !== debouncedSearchQuery) {
+      return;
+    }
     const key = submittedQuery.toLocaleLowerCase();
-    if (reportedQueryRef.current === key) return;
+    if (reportedQueryRef.current === key) {
+      return;
+    }
     reportedQueryRef.current = key;
     trackPlaylistSearchSubmitted({
       query: submittedQuery,
@@ -299,7 +305,9 @@ export function PlaylistSearchScreen() {
   const loadMore = pagedSearch?.loadMore;
   const retryLoadMore = pagedSearch?.retryLoadMore;
   const handleEndReached = useCallback(() => {
-    if (showResults) loadMore?.();
+    if (showResults) {
+      loadMore?.();
+    }
   }, [showResults, loadMore]);
   const handleRetryLoadMore = useCallback(() => retryLoadMore?.(), [retryLoadMore]);
   const refetchPlaylists = playlistsSearch.refetch;

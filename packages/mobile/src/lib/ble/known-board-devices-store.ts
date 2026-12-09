@@ -33,14 +33,24 @@ export const MAX_KNOWN_BOARD_DEVICES = 8;
 export type KnownBoardDevices = ReadonlyArray<StoredLastConnectedBoard>;
 
 function isKnownBoardDevice(value: unknown): value is StoredLastConnectedBoard {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const candidate = value as Record<string, unknown>;
-  if (typeof candidate.configKey !== 'string') return false;
+  if (typeof candidate.configKey !== 'string') {
+    return false;
+  }
   const hasSerial = typeof candidate.serial === 'string';
   const hasDeviceId = typeof candidate.deviceId === 'string';
-  if (candidate.serial !== undefined && !hasSerial) return false;
-  if (candidate.deviceId !== undefined && !hasDeviceId) return false;
-  if (!hasValidForgetAfter(candidate)) return false;
+  if (candidate.serial !== undefined && !hasSerial) {
+    return false;
+  }
+  if (candidate.deviceId !== undefined && !hasDeviceId) {
+    return false;
+  }
+  if (!hasValidForgetAfter(candidate)) {
+    return false;
+  }
   // Exactly one handle, as the single record requires.
   return hasSerial !== hasDeviceId;
 }
@@ -50,7 +60,9 @@ export function findKnownBoardDevice(
   devices: KnownBoardDevices,
   configKey: string | null,
 ): StoredLastConnectedBoard | null {
-  if (!configKey) return null;
+  if (!configKey) {
+    return null;
+  }
   return devices.find((device) => device.configKey === configKey) ?? null;
 }
 
@@ -88,11 +100,15 @@ export function mergeKnownBoardDevices(
 
 export async function getStoredKnownBoardDevices(): Promise<KnownBoardDevices> {
   const stored = await getPreference<unknown>(KNOWN_BOARD_DEVICES_KEY);
-  if (!Array.isArray(stored)) return [];
+  if (!Array.isArray(stored)) {
+    return [];
+  }
   const seen = new Set<string>();
   const devices: StoredLastConnectedBoard[] = [];
   for (const entry of stored) {
-    if (!isKnownBoardDevice(entry) || seen.has(entry.configKey)) continue;
+    if (!isKnownBoardDevice(entry) || seen.has(entry.configKey)) {
+      continue;
+    }
     seen.add(entry.configKey);
     devices.push(entry);
   }

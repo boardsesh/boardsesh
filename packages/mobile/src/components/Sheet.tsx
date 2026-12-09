@@ -116,8 +116,12 @@ type SheetProps = SheetPresentationOptions & {
  * at once, since there is no settle signal to wait for.
  */
 export function dismissSheetAndWait(sheet: BottomSheetMethods | null | undefined): Promise<DismissAndWaitResult> {
-  if (!sheet) return Promise.resolve({ status: 'dismissed' });
-  if (canWaitForDismissal(sheet)) return sheet.dismissAndWait();
+  if (!sheet) {
+    return Promise.resolve({ status: 'dismissed' });
+  }
+  if (canWaitForDismissal(sheet)) {
+    return sheet.dismissAndWait();
+  }
   sheet.close();
   return Promise.resolve({ status: 'dismissed' });
 }
@@ -238,7 +242,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   activeIndexRef.current = activeIndex;
   const raiseToKeyboardDetent = useCallback(() => {
     const next = keyboardDetentIndex(activeIndexRef.current, lastDetentIndex);
-    if (next != null) snapWithoutHaptic(next);
+    if (next != null) {
+      snapWithoutHaptic(next);
+    }
   }, [lastDetentIndex, snapWithoutHaptic]);
   const {
     keyboardOverlap,
@@ -254,7 +260,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // A detent change while the keyboard is up (the raise above included) moves
   // the column without a layout event once the native animation ends.
   useEffect(() => {
-    if (isOpen) measureAfterDetentChange();
+    if (isOpen) {
+      measureAfterDetentChange();
+    }
   }, [activeIndex, isOpen, measureAfterDetentChange]);
   const handleColumnLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -291,7 +299,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   const handleBodyLayout = useCallback(
     (event: LayoutChangeEvent) => {
       observeContentLayout(event);
-      if (!hasChrome) onColumnLayout?.(event);
+      if (!hasChrome) {
+        onColumnLayout?.(event);
+      }
     },
     [observeContentLayout, hasChrome, onColumnLayout],
   );

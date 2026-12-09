@@ -113,7 +113,9 @@ export async function readSecureValue(key: string): Promise<string | null> {
   // A v2 hit ends the read: it is both the current value and the proof this key
   // already migrated, so the legacy copy is never consulted again. That is the
   // whole fix — the legacy read is the one that rejects on a locked device.
-  if (v2Value !== null || !USES_V2_NAMESPACE) return liveValue(v2Value);
+  if (v2Value !== null || !USES_V2_NAMESPACE) {
+    return liveValue(v2Value);
+  }
   return liveValue(await SecureStore.getItemAsync(key));
 }
 
@@ -126,7 +128,9 @@ function liveValue(stored: string | null): string | null {
 export async function writeSecureValue(key: string, value: string): Promise<void> {
   touchedSecureKeys.add(key);
   await SecureStore.setItemAsync(key, value, SECURE_STORE_V2_OPTIONS);
-  if (!USES_V2_NAMESPACE) return;
+  if (!USES_V2_NAMESPACE) {
+    return;
+  }
   const fingerprint = fingerprintSecureValue(value);
   let legacyContent: NamespaceContent;
   try {
@@ -170,7 +174,9 @@ export async function writeSecureValueToEitherNamespace(key: string, value: stri
   }
 
   if (!USES_V2_NAMESPACE) {
-    if (failures.length > 0) throw new SecureStoreWriteError(key, failures);
+    if (failures.length > 0) {
+      throw new SecureStoreWriteError(key, failures);
+    }
     return;
   }
 
@@ -186,7 +192,9 @@ export async function writeSecureValueToEitherNamespace(key: string, value: stri
   // Nothing landed, so nothing about the stored state changed and the existing
   // stamp is still the accurate one. Overwriting it with two unknowns would throw
   // away a repair we could otherwise still make.
-  if (failures.length === 2) throw new SecureStoreWriteError(key, failures);
+  if (failures.length === 2) {
+    throw new SecureStoreWriteError(key, failures);
+  }
 
   // One landed write is enough: readSecureValue consults v2 first and legacy
   // second, so either copy is reachable. Recording WHICH one landed is what keeps
@@ -205,7 +213,9 @@ export async function writeSecureValueToEitherNamespace(key: string, value: stri
 export async function deleteSecureValue(key: string): Promise<void> {
   touchedSecureKeys.add(key);
   await SecureStore.deleteItemAsync(key, SECURE_STORE_V2_OPTIONS);
-  if (!USES_V2_NAMESPACE) return;
+  if (!USES_V2_NAMESPACE) {
+    return;
+  }
   await SecureStore.deleteItemAsync(key);
 
   // Confirm by reading, the way clearStoredCredential already does for

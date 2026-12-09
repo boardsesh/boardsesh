@@ -144,8 +144,9 @@ function MockAnimatedView({
 }) {
   // Native onLayout supplies the slot's width; jsdom has no Yoga layout.
   useEffect(() => {
-    if (onLayout && spies.layoutWidth !== undefined)
+    if (onLayout && spies.layoutWidth !== undefined) {
       onLayout({ nativeEvent: { layout: { width: spies.layoutWidth, height: 48 } } });
+    }
   }, [onLayout]);
   return createElement(
     'div',

@@ -33,13 +33,17 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   // New builds no longer have that route; land those durable links on What's
   // New. Preview selection is available from More and the user drawer.
   if (isLegacyPreviewLink(path)) {
-    if (deferConsentDestination('/changelog')) return initial ? '/' : '';
+    if (deferConsentDestination('/changelog')) {
+      return initial ? '/' : '';
+    }
     return '/changelog';
   }
   // The iPad "On the Wall" tab became the full-screen Wall display; its old
   // `com.boardsesh.app://wall` link opens the new route.
   if (isLegacyWallTabLink(path)) {
-    if (deferConsentDestination(WALL_DISPLAY_HREF)) return initial ? '/' : '';
+    if (deferConsentDestination(WALL_DISPLAY_HREF)) {
+      return initial ? '/' : '';
+    }
     return WALL_DISPLAY_HREF;
   }
   try {
@@ -58,6 +62,8 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
     // loaded). Fall through to the no-op `return path` so ordinary deep links
     // (join/universal links) still reach their destination — never reroute them.
   }
-  if (deferConsentDestination(path)) return initial ? '/' : '';
+  if (deferConsentDestination(path)) {
+    return initial ? '/' : '';
+  }
   return path;
 }

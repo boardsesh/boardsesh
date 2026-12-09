@@ -31,10 +31,14 @@ export function buildLogbookBoardOptions(
   const tickCountFor = (boardType: string) => tickCountsByBoard?.[boardType] ?? 0;
   const boardTypes = new Set<string>();
   for (const [boardType, count] of Object.entries(tickCountsByBoard ?? {})) {
-    if (count > 0) boardTypes.add(boardType);
+    if (count > 0) {
+      boardTypes.add(boardType);
+    }
   }
   for (const row of layoutStats ?? []) {
-    if (row.distinctClimbCount > 0) boardTypes.add(row.boardType);
+    if (row.distinctClimbCount > 0) {
+      boardTypes.add(row.boardType);
+    }
   }
 
   return [...boardTypes]

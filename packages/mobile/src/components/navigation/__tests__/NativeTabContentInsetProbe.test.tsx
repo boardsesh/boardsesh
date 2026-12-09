@@ -37,7 +37,9 @@ vi.mock('expo-router', async () => {
       const tabIndexRef = reactUseRef(ctrl.currentTabIndex);
       const focused = ctrl.focusOf(tabIndexRef.current);
       reactUseEffect(() => {
-        if (!focused) return;
+        if (!focused) {
+          return;
+        }
         return effect();
       }, [effect, focused]);
     },

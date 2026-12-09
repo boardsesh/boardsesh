@@ -114,7 +114,9 @@ export function BugReportConversation({
   const focused = useIsFocused();
   const issueUrl = report.githubIssueUrl;
   const openIssue = useCallback(() => {
-    if (issueUrl) void openExternalUrl(issueUrl, 'bug-report-issue');
+    if (issueUrl) {
+      void openExternalUrl(issueUrl, 'bug-report-issue');
+    }
   }, [issueUrl]);
   const messagesQuery = useAppBugReportMessages(accountId, report.id, focused);
   const { data, refetch, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isRefetching } = messagesQuery;
@@ -136,7 +138,9 @@ export function BugReportConversation({
       readStaffMessageIds.current = null;
       return;
     }
-    if (!messagesLoaded) return;
+    if (!messagesLoaded) {
+      return;
+    }
     // Only the newest page can bring a new reply. Older pagination, our own
     // replies and delivery updates cannot make the staff notification unread.
     const staffMessageIds =
@@ -145,9 +149,13 @@ export function BugReportConversation({
     const hasNewStaffMessage =
       previousStaffMessageIds === null || staffMessageIds.some((id) => !previousStaffMessageIds.has(id));
     const seenStaffMessageIds = previousStaffMessageIds ?? new Set<string>();
-    for (const id of staffMessageIds) seenStaffMessageIds.add(id);
+    for (const id of staffMessageIds) {
+      seenStaffMessageIds.add(id);
+    }
     readStaffMessageIds.current = seenStaffMessageIds;
-    if (hasNewStaffMessage) markRead();
+    if (hasNewStaffMessage) {
+      markRead();
+    }
   }, [data, messagesLoaded, focused, markRead]);
   useFocusEffect(
     useCallback(() => {
@@ -159,7 +167,9 @@ export function BugReportConversation({
     onRefreshReport?.();
   }, [refetch, onRefreshReport]);
   const loadEarlier = useCallback(() => {
-    if (focused && hasNextPage && !isFetching) void fetchNextPage({ cancelRefetch: false });
+    if (focused && hasNextPage && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
   }, [focused, hasNextPage, isFetching, fetchNextPage]);
   const changeDraft = useCallback((next: string) => {
     setDraft(next);
@@ -167,10 +177,14 @@ export function BugReportConversation({
   }, []);
   const submit = useCallback(async () => {
     const body = draft.trim();
-    if (!body || body.length > MAX_REPLY_LENGTH || sending || !report.canReply) return;
+    if (!body || body.length > MAX_REPLY_LENGTH || sending || !report.canReply) {
+      return;
+    }
     // A failed/ambiguous response keeps its UUID. Retrying the same text cannot
     // create a second message if the first request committed before disconnect.
-    if (retryRef.current?.body !== body) retryRef.current = { body, clientMutationId: randomUUID() };
+    if (retryRef.current?.body !== body) {
+      retryRef.current = { body, clientMutationId: randomUUID() };
+    }
     setSendError(false);
     try {
       await sendMessage({ reportId: report.id, ...retryRef.current });
@@ -302,7 +316,9 @@ export default function BugReportScreen() {
   const signIn = useCallback(() => router.push('/auth/login'), [router]);
   useFocusEffect(
     useCallback(() => {
-      if (isAuthenticated && userId && /^\d+$/.test(reportId)) void refetch({ cancelRefetch: false });
+      if (isAuthenticated && userId && /^\d+$/.test(reportId)) {
+        void refetch({ cancelRefetch: false });
+      }
     }, [isAuthenticated, userId, reportId, refetch]),
   );
   const loading = authLoading || accountLoading || (isAuthenticated && userId && query.isPending);

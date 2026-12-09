@@ -25,7 +25,9 @@ export function usePendingMutations(db: OfflineDatabase | null) {
     queryKey: ['dev', 'pendingMutations'],
     enabled: db !== null,
     queryFn: async (): Promise<PendingMutationRow[]> => {
-      if (!db) return [];
+      if (!db) {
+        return [];
+      }
       return db.getAllAsync<PendingMutationRow>(
         `SELECT id, table_name, operation, idempotency_key, status, retry_count, created_at
          FROM pending_mutations ORDER BY id DESC LIMIT 50`,

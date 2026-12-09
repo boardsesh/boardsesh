@@ -44,8 +44,12 @@ async function refreshTokens(credentialGeneration: number): Promise<AuthRefreshR
     // fetch and must resolve as unavailable rather than reject the shared refresh
     // promise (which could otherwise make callers treat the session as absent).
     const currentRefreshToken = await getRefreshToken();
-    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
-    if (!currentRefreshToken) return rejectedRefreshResult(credentialGeneration);
+    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+      return { status: 'superseded' };
+    }
+    if (!currentRefreshToken) {
+      return rejectedRefreshResult(credentialGeneration);
+    }
 
     // Only the FETCH is wrapped. A keychain read that threw above is not a
     // backend signal, and reporting it as one would send the connectivity store
@@ -68,7 +72,9 @@ async function refreshTokens(credentialGeneration: number): Promise<AuthRefreshR
     // backend telling us something true. Only a 5xx says the backend is broken.
     reportBackendOutcome(response.status >= 500 ? { kind: 'failure', status: response.status } : { kind: 'success' });
 
-    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+      return { status: 'superseded' };
+    }
 
     if (!response.ok) {
       console.warn(`[Auth] Token refresh failed: HTTP ${response.status}`);
@@ -100,7 +106,9 @@ async function refreshTokens(credentialGeneration: number): Promise<AuthRefreshR
     const stored = await storeTokensForGeneration(credentialGeneration, data.jwt, data.refreshToken, data.expiresAt);
     return stored ? { status: 'refreshed', generation: credentialGeneration } : { status: 'superseded' };
   } catch (error) {
-    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+      return { status: 'superseded' };
+    }
     console.warn('[Auth] Token refresh error:', error instanceof Error ? error.message : 'unknown');
     // Offline/aborted refreshes downgrade to a warning; a real throw reports.
     reportHandledError(error, { tags: { source: 'auth-refresh' } });
@@ -114,10 +122,14 @@ async function refreshTokens(credentialGeneration: number): Promise<AuthRefreshR
 // endpoint exactly once.
 export function deduplicatedRefresh(): Promise<AuthRefreshResult> {
   const generation = captureAuthCredentialGeneration();
-  if (refresh?.generation === generation) return refresh.promise;
+  if (refresh?.generation === generation) {
+    return refresh.promise;
+  }
 
   const promise = refreshTokens(generation).finally(() => {
-    if (refresh?.promise === promise) refresh = null;
+    if (refresh?.promise === promise) {
+      refresh = null;
+    }
   });
   refresh = { generation, promise };
   return promise;
@@ -131,10 +143,14 @@ export async function ensureFreshToken(): Promise<boolean> {
   // by waiting, because the reactive 401 path below still refreshes the instant
   // the server answers again, and the refresh fetch itself is deliberately NOT
   // gated — it is one of the requests that discovers the recovery.
-  if (getConnectivitySnapshot().effectiveOffline) return true;
+  if (getConnectivitySnapshot().effectiveOffline) {
+    return true;
+  }
 
   const expiring = await isTokenExpiringSoon();
-  if (!expiring) return true;
+  if (!expiring) {
+    return true;
+  }
   return (await deduplicatedRefresh()).status === 'refreshed';
 }
 
@@ -143,8 +159,12 @@ let forcedSignOut: { generation: number; promise: Promise<void> } | null = null;
 // Collapse forced sign-out only within one credential generation. A later login
 // must never join an old cleanup promise or receive its provider callback.
 function forceSignOut(generation: number): Promise<void> {
-  if (!isAuthCredentialGenerationCurrent(generation)) return Promise.resolve();
-  if (forcedSignOut?.generation === generation) return forcedSignOut.promise;
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return Promise.resolve();
+  }
+  if (forcedSignOut?.generation === generation) {
+    return forcedSignOut.promise;
+  }
 
   // Capture the hook now. If the provider unmounts during credential cleanup its
   // effect nulls the module ref, but the
@@ -155,15 +175,21 @@ function forceSignOut(generation: number): Promise<void> {
   const promise = (async () => {
     try {
       const performed = await signOutForGeneration(generation);
-      if (performed && isAuthCredentialGenerationCurrent(generation + 1)) notifyProvider?.();
+      if (performed && isAuthCredentialGenerationCurrent(generation + 1)) {
+        notifyProvider?.();
+      }
     } catch (error) {
       // Cleanup failures happen after this generation was synchronously
       // invalidated, so provider isolation is still required before rethrowing.
-      if (isAuthCredentialGenerationCurrent(generation + 1)) notifyProvider?.();
+      if (isAuthCredentialGenerationCurrent(generation + 1)) {
+        notifyProvider?.();
+      }
       throw error;
     }
   })().finally(() => {
-    if (forcedSignOut?.promise === promise) forcedSignOut = null;
+    if (forcedSignOut?.promise === promise) {
+      forcedSignOut = null;
+    }
   });
   forcedSignOut = { generation, promise };
   return promise;
@@ -172,7 +198,9 @@ function forceSignOut(generation: number): Promise<void> {
 /** Recover a server-rejected credential or finish the forced sign-out path. */
 export async function recoverAuthRejection(): Promise<AuthRejectionResult> {
   const refreshResult = await deduplicatedRefresh();
-  if (refreshResult.status === 'rejected') await forceSignOut(refreshResult.generation);
+  if (refreshResult.status === 'rejected') {
+    await forceSignOut(refreshResult.generation);
+  }
   return refreshResult.status;
 }
 
@@ -196,7 +224,9 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
   }
 
   const response = await fetch(url, { ...options, headers });
-  if (!isAuthCredentialGenerationCurrent(requestGeneration)) return response;
+  if (!isAuthCredentialGenerationCurrent(requestGeneration)) {
+    return response;
+  }
 
   // On 401, force a refresh regardless of token expiry (server may have
   // revoked the token) and retry once with the new credentials.
@@ -211,7 +241,9 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
       isAuthCredentialGenerationCurrent(requestGeneration)
     ) {
       const newToken = await getAuthToken();
-      if (!isAuthCredentialGenerationCurrent(requestGeneration)) return response;
+      if (!isAuthCredentialGenerationCurrent(requestGeneration)) {
+        return response;
+      }
       if (newToken) {
         headers.set('Authorization', `Bearer ${newToken}`);
         return fetch(url, { ...options, headers });

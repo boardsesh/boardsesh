@@ -71,7 +71,9 @@ export function FeatureFlagsForm({ rows, onSelect, onReset, canReset, noticeText
                   // @expo/ui types the selection as the untyped Picker tag; narrow
                   // it to one of this row's own option keys before forwarding
                   // (drops anything unexpected rather than blind-casting).
-                  if (isKnownFeatureFlagChoice(value, row.options)) onSelect(row.key, value);
+                  if (isKnownFeatureFlagChoice(value, row.options)) {
+                    onSelect(row.key, value);
+                  }
                 }}
                 // Name the segmented group for VoiceOver (the visible label sits
                 // above; this gives the control itself an accessible name).

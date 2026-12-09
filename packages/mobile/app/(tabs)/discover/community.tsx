@@ -127,13 +127,17 @@ export default function CommunityPlaylistsScreen() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
     },
     [],
   );
   const handleSearchChange = useCallback((text: string) => {
     setSearchInput(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
     debounceRef.current = setTimeout(() => {
       setFilters((previous) => (previous.search === text ? previous : { ...previous, search: text }));
     }, SEARCH_DEBOUNCE_MS);
@@ -172,7 +176,9 @@ export default function CommunityPlaylistsScreen() {
     [pickedFilters, gradeBoardType, boardType],
   );
   const clearFilters = useCallback(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
     setSearchInput('');
     setFilters((previous) => clearCommunityPlaylistFilters(previous));
   }, []);
@@ -211,7 +217,9 @@ export default function CommunityPlaylistsScreen() {
   // Returns the profile promise so the pull spinner waits for it; the list's
   // own refetch flips `isLoading` synchronously, which the spinner already reads.
   const refreshScreen = useCallback(() => {
-    if (profileFailed) return refetchProfile();
+    if (profileFailed) {
+      return refetchProfile();
+    }
     refetch();
     return undefined;
   }, [profileFailed, refetch, refetchProfile]);
@@ -301,7 +309,9 @@ export default function CommunityPlaylistsScreen() {
   // One page per end-reach. The hook ignores a call while a page is in flight
   // or once the list is exhausted.
   const handleEndReached = useCallback(() => {
-    if (hasMore) loadMore();
+    if (hasMore) {
+      loadMore();
+    }
   }, [hasMore, loadMore]);
 
   // Until the board and viewer are known the hook is idle, which is still a load

@@ -50,7 +50,9 @@ export function FavoritesProvider({
   // subscriber is in the tree to observe the leftover data either. A future
   // remount will overwrite via `setFavorites` on its own mount.
   useLayoutEffect(() => {
-    if (!favorites) return;
+    if (!favorites) {
+      return;
+    }
     favoritesStore.setFavorites(favorites);
   }, [favorites]);
 
@@ -92,6 +94,8 @@ export function FavoritesProvider({
 
 export function useFavoritesContext(): FavoritesContextValue {
   const ctx = useContext(FavoritesContext);
-  if (!ctx) throw new Error('useFavoritesContext must be used within a FavoritesProvider');
+  if (!ctx) {
+    throw new Error('useFavoritesContext must be used within a FavoritesProvider');
+  }
   return ctx;
 }

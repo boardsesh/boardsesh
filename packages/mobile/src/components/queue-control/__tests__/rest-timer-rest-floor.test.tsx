@@ -26,7 +26,9 @@ const harness = vi.hoisted(() => {
     getQueueData: () => data,
     setQueueData: (next: { queue: QueueItemStub[]; currentClimbQueueItem: QueueItemStub | null }) => {
       data = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribeQueueData: (listener: () => void) => {
       listeners.add(listener);
@@ -42,7 +44,9 @@ const nextClimb = vi.fn(() => {
   const { queue, currentClimbQueueItem } = harness.getQueueData();
   const position = queue.findIndex((queueItem) => queueItem.uuid === currentClimbQueueItem?.uuid);
   const next = queue[position + 1];
-  if (next) harness.setQueueData({ queue, currentClimbQueueItem: next });
+  if (next) {
+    harness.setQueueData({ queue, currentClimbQueueItem: next });
+  }
 });
 
 vi.mock('react-native', () => ({

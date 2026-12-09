@@ -35,10 +35,14 @@ const AsyncStorage = {
     return keys.map((key) => [key, store.get(key) ?? null]);
   },
   async multiSet(pairs: [string, string][]): Promise<void> {
-    for (const [key, value] of pairs) store.set(key, value);
+    for (const [key, value] of pairs) {
+      store.set(key, value);
+    }
   },
   async multiRemove(keys: string[]): Promise<void> {
-    for (const key of keys) store.delete(key);
+    for (const key of keys) {
+      store.delete(key);
+    }
   },
 };
 

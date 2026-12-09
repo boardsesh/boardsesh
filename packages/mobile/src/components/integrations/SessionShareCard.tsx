@@ -34,7 +34,9 @@ export function SessionShareCard({ sessionId, disabled }: { sessionId: string; d
   const handleClose = useCallback(() => setOpen(false), []);
   const handleOpen = useCallback(() => setOpen(true), []);
   const handleShare = useCallback(async () => {
-    if (!preview.data || sharing || disabled) return;
+    if (!preview.data || sharing || disabled) {
+      return;
+    }
     setSharing(true);
     try {
       await shareSessionCard(

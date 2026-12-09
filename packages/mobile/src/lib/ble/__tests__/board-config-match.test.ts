@@ -149,9 +149,13 @@ describe('decideBlePickerSelection', () => {
     });
 
     expect(decision.kind).toBe('mismatch');
-    if (decision.kind !== 'mismatch') throw new Error('expected mismatch decision');
+    if (decision.kind !== 'mismatch') {
+      throw new Error('expected mismatch decision');
+    }
     expect(decision.entry.kind).toBe('recorded');
-    if (decision.entry.kind !== 'recorded') throw new Error('expected recorded entry');
+    if (decision.entry.kind !== 'recorded') {
+      throw new Error('expected recorded entry');
+    }
     expect(decision.entry.config.boardUuid).toBe('recorded-board-uuid');
   });
 

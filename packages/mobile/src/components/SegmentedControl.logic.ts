@@ -24,7 +24,9 @@ export function makeSelectHandler<K extends string>(
   haptic: () => void = hapticSelection,
 ): (key: K) => void {
   return (key: K) => {
-    if (disabledKeys?.has(key)) return;
+    if (disabledKeys?.has(key)) {
+      return;
+    }
     haptic();
     onSelect(key);
   };

@@ -97,8 +97,12 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { direction?: string; status?: string; grade?: string }) => {
-      if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
-      if (key === 'mobile.climbRow.communityGradeAria' && options) return `Community grade ${options.grade}`;
+      if (key === 'mobile.climbRow.directionStatus' && options) {
+        return `${options.direction}: ${options.status}`;
+      }
+      if (key === 'mobile.climbRow.communityGradeAria' && options) {
+        return `Community grade ${options.grade}`;
+      }
       return key;
     },
   }),

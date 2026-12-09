@@ -21,9 +21,15 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, unknown>) => {
-      if (key === 'mobile.tick.angleMeta') return `${values?.angle}°`;
-      if (key === 'mobile.tick.detailsNow') return 'Now';
-      if (key === 'mobile.tick.detailsToday') return `Today ${values?.time}`;
+      if (key === 'mobile.tick.angleMeta') {
+        return `${values?.angle}°`;
+      }
+      if (key === 'mobile.tick.detailsNow') {
+        return 'Now';
+      }
+      if (key === 'mobile.tick.detailsToday') {
+        return `Today ${values?.time}`;
+      }
       return `${key}:${JSON.stringify(values ?? {})}`;
     },
     i18n: language,

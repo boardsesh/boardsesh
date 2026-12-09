@@ -90,7 +90,9 @@ export function SprayScanPhoto({
   const photoHasSize = photo.width > 0 && photo.height > 0;
   const handleLoad = useCallback(
     (event: ImageLoadEventData) => {
-      if (photoHasSize) return;
+      if (photoHasSize) {
+        return;
+      }
       setLoadedSize({ width: event.source.width, height: event.source.height });
     },
     [photoHasSize],

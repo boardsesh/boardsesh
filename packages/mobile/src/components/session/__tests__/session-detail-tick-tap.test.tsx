@@ -155,7 +155,9 @@ describe('SessionDetailScreen tick taps', () => {
     render(createElement(SessionDetailScreen));
 
     expect(mocks.rowProps.map(({ tick }) => tick.uuid)).toEqual(['tick-1', 'tick-2']);
-    for (const props of mocks.rowProps) expect(props.onPress).toBe(mocks.open);
+    for (const props of mocks.rowProps) {
+      expect(props.onPress).toBe(mocks.open);
+    }
   });
 });
 

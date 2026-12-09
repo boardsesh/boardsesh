@@ -104,7 +104,9 @@ export function StoryTabStack() {
             ? t('mobile.session.headerStart', { ns: 'session' })
             : '';
   const stack = <Stack screenOptions={{ headerShown: false, title }} />;
-  if (Platform.OS !== 'ios' || Platform.isPad || variant !== 'liquidGlass') return stack;
+  if (Platform.OS !== 'ios' || Platform.isPad || variant !== 'liquidGlass') {
+    return stack;
+  }
   return (
     <NativeTabletContentView phoneSplit={layout.phoneSplit} renderPane={renderSplitPane}>
       {stack}

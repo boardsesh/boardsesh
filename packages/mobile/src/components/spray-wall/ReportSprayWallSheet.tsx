@@ -41,12 +41,16 @@ export function ReportSprayWallSheet({
   }));
   const pickReason = useCallback(
     (next: SprayWallReportReason) => {
-      if (!report.isPending) setReason(next);
+      if (!report.isPending) {
+        setReason(next);
+      }
     },
     [report.isPending],
   );
   const submit = useCallback(() => {
-    if (!reason || !canReport || effectiveOffline || inFlight.current || report.isSuccess) return;
+    if (!reason || !canReport || effectiveOffline || inFlight.current || report.isSuccess) {
+      return;
+    }
     inFlight.current = true;
     report.mutate(
       { input: { wallUuid, reason } },

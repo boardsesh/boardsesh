@@ -38,7 +38,9 @@ export function zoomStrokeStep(scale: number): number {
   'worklet';
   let step: number = ZOOM_STROKE_STEPS[0];
   for (const candidate of ZOOM_STROKE_STEPS) {
-    if (scale >= candidate) step = candidate;
+    if (scale >= candidate) {
+      step = candidate;
+    }
   }
   return step;
 }
@@ -116,7 +118,9 @@ type SprayHoldSvgLayerProps = {
  * not send one wall-sized string back through RNSVGPathParser.
  */
 export const SprayHoldSvgLayer = React.memo(function SprayHoldSvgLayer(props: SprayHoldSvgLayerProps) {
-  if (props.renderWidth <= 0 || props.renderHeight <= 0) return null;
+  if (props.renderWidth <= 0 || props.renderHeight <= 0) {
+    return null;
+  }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <SprayCommittedHoldSvgLayer
@@ -336,7 +340,9 @@ const SprayLiveHoldSvgLayer = React.memo(function SprayLiveHoldSvgLayer({
     'worklet';
     const corners = cornersSV.value;
     const count = Math.floor(corners.length / 2);
-    if (count === 0) return { edges: '', closing: '', dots: '', target: '' };
+    if (count === 0) {
+      return { edges: '', closing: '', dots: '', target: '' };
+    }
     let edges = '';
     if (count >= 2) {
       edges = `M${corners[0]} ${corners[1]}`;
@@ -373,7 +379,9 @@ const SprayLiveHoldSvgLayer = React.memo(function SprayLiveHoldSvgLayer({
   const draftProps = useAnimatedProps(() => {
     'worklet';
     const points = draftPointsSV.value;
-    if (points.length < 4) return { d: '' };
+    if (points.length < 4) {
+      return { d: '' };
+    }
     let path = `M${points[0]} ${points[1]}`;
     for (let index = 2; index < points.length; index += 2) {
       path += `L${points[index]} ${points[index + 1]}`;
@@ -381,7 +389,9 @@ const SprayLiveHoldSvgLayer = React.memo(function SprayLiveHoldSvgLayer({
     return { d: path };
   });
 
-  if (renderWidth <= 0 || renderHeight <= 0) return null;
+  if (renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   return (
     <Svg
@@ -505,7 +515,9 @@ export function useZoomStrokeStep(scaleSV: SharedValue<number>): number {
   useAnimatedReaction(
     () => zoomStrokeStep(scaleSV.value),
     (current, previous) => {
-      if (current !== previous) runOnJS(setStep)(current);
+      if (current !== previous) {
+        runOnJS(setStep)(current);
+      }
     },
     [scaleSV],
   );

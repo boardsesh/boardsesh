@@ -179,8 +179,11 @@ describe('performOtaRecovery', () => {
         complete = resolve;
       });
       const deps = makeDeps();
-      if (phase === 'check') deps.checkForUpdate = vi.fn(() => held);
-      else deps.fetchUpdate = vi.fn(() => held);
+      if (phase === 'check') {
+        deps.checkForUpdate = vi.fn(() => held);
+      } else {
+        deps.fetchUpdate = vi.fn(() => held);
+      }
       const onPhase = vi.fn();
       const onBeforeReload = vi.fn();
       const work = performOtaRecovery(deps, { timeoutMs: 10, onPhase, onBeforeReload });
@@ -196,7 +199,9 @@ describe('performOtaRecovery', () => {
       expect(onPhase.mock.calls).toEqual(phasesAtExpiry);
       expect(onBeforeReload).not.toHaveBeenCalled();
       expect(deps.reload).not.toHaveBeenCalled();
-      if (phase === 'check') expect(deps.fetchUpdate).not.toHaveBeenCalled();
+      if (phase === 'check') {
+        expect(deps.fetchUpdate).not.toHaveBeenCalled();
+      }
     } finally {
       vi.useRealTimers();
     }

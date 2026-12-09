@@ -39,7 +39,9 @@ async function requestObservedMatches(
       { input: observedInput },
     );
   } catch (error) {
-    if (!isGraphqlValidationFailedError(error)) throw error;
+    if (!isGraphqlValidationFailedError(error)) {
+      throw error;
+    }
     return client.request<GetObservedBoardSerialMatchesQueryResponse>(GET_OBSERVED_BOARD_SERIAL_MATCHES, {
       input: observedInput,
     });
@@ -84,9 +86,13 @@ export async function fetchBoardsForObservedSerials(
         input.boardType === match.boardType &&
         input.observedSerialNumber.trim().toUpperCase() === match.observedSerialNumber,
     );
-    if (!observation) return [];
+    if (!observation) {
+      return [];
+    }
     return match.candidates.flatMap((board, index): ObservedBoard[] => {
-      if (board.boardType !== observation.boardType) return [];
+      if (board.boardType !== observation.boardType) {
+        return [];
+      }
       // Lined up with `candidates`; absent when the lookup didn't ask for cards.
       const requestCard = requestCards ? (match.candidateRequestCards?.[index] ?? null) : null;
       // A card only ever stands for a stub: a board the climber can open is

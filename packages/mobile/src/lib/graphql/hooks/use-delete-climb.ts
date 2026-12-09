@@ -39,7 +39,9 @@ export function useDeleteClimb() {
       // Captured before the request, so a sign-out during it stops the local write.
       const authGeneration = captureAuthCredentialGeneration();
       await assertClimbDeleteReady(variables);
-      if (!isAuthCredentialGenerationCurrent(authGeneration)) throw new Error('Account changed before deleting climb');
+      if (!isAuthCredentialGenerationCurrent(authGeneration)) {
+        throw new Error('Account changed before deleting climb');
+      }
       const response = await getHttpClient().request<DeleteClimbMutationResponse>(DELETE_CLIMB_MUTATION, variables);
       return { deleted: response.deleteClimb, authGeneration };
     },

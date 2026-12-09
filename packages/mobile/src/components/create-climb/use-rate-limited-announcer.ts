@@ -28,7 +28,9 @@ export function useRateLimitedAnnouncer(minIntervalMs: number = ANNOUNCE_MIN_INT
 
   const clearPending = useCallback(() => {
     pendingTextRef.current = null;
-    if (timerRef.current) clearTimeout(timerRef.current);
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
   }, []);
 
@@ -46,7 +48,9 @@ export function useRateLimitedAnnouncer(minIntervalMs: number = ANNOUNCE_MIN_INT
         clearPending();
         return;
       }
-      if (text === pendingTextRef.current) return;
+      if (text === pendingTextRef.current) {
+        return;
+      }
       const now = Date.now();
       const elapsedMs = now - lastAnnouncedAtRef.current;
       if (elapsedMs >= minIntervalMs) {
@@ -58,12 +62,16 @@ export function useRateLimitedAnnouncer(minIntervalMs: number = ANNOUNCE_MIN_INT
       }
 
       pendingTextRef.current = text;
-      if (timerRef.current) return;
+      if (timerRef.current) {
+        return;
+      }
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         const pendingText = pendingTextRef.current;
         pendingTextRef.current = null;
-        if (!pendingText || pendingText === lastTextRef.current) return;
+        if (!pendingText || pendingText === lastTextRef.current) {
+          return;
+        }
         lastAnnouncedAtRef.current = Date.now();
         lastTextRef.current = pendingText;
         AccessibilityInfo.announceForAccessibility(pendingText);

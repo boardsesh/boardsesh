@@ -36,7 +36,9 @@ export function installIosBluetoothAuthorization(
     getBluetoothAuthorization: vi.fn(() => harness.authorization),
     requestBluetoothAuthorization: vi.fn(async () => {
       harness.requestCount += 1;
-      if (harness.authorization === 'notDetermined') harness.authorization = answer;
+      if (harness.authorization === 'notDetermined') {
+        harness.authorization = answer;
+      }
       return harness.authorization;
     }),
   };

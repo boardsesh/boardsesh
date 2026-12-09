@@ -43,21 +43,35 @@ export function isServerSessionId(sessionId: string | null | undefined): session
 export function captureWorkoutRunClimbs(items: readonly ClimbQueueItem[]): Record<string, WorkoutRunClimb> {
   const climbs: Record<string, WorkoutRunClimb> = {};
   for (const { uuid, climb } of items) {
-    if (!climb?.uuid || typeof climb.angle !== 'number') continue;
+    if (!climb?.uuid || typeof climb.angle !== 'number') {
+      continue;
+    }
     const captured: WorkoutRunClimb = { climbUuid: climb.uuid, angle: climb.angle };
-    if (typeof climb.mirrored === 'boolean') captured.isMirror = climb.mirrored;
-    if (climb.name) captured.name = climb.name;
-    if (climb.difficulty) captured.difficulty = climb.difficulty;
-    if (climb.boardType) captured.boardType = climb.boardType;
+    if (typeof climb.mirrored === 'boolean') {
+      captured.isMirror = climb.mirrored;
+    }
+    if (climb.name) {
+      captured.name = climb.name;
+    }
+    if (climb.difficulty) {
+      captured.difficulty = climb.difficulty;
+    }
+    if (climb.boardType) {
+      captured.boardType = climb.boardType;
+    }
     climbs[uuid] = captured;
   }
   return climbs;
 }
 
 function toPlanPacing(pacing: WorkoutStagePacing | undefined): SessionWorkoutPacing | undefined {
-  if (!pacing) return undefined;
+  if (!pacing) {
+    return undefined;
+  }
   const restSeconds = Math.max(0, Math.round(pacing.restSeconds));
-  if (pacing.mode === 'onTheMinute') return { mode: 'onTheMinute', restSeconds };
+  if (pacing.mode === 'onTheMinute') {
+    return { mode: 'onTheMinute', restSeconds };
+  }
   const flattened: SessionWorkoutPacing = { mode: 'afterTick', restSeconds, advanceOn: pacing.advanceOn };
   if (pacing.advanceOn === 'set') {
     flattened.repsPerSet = Math.round(pacing.sets.repsPerSet);
@@ -79,29 +93,46 @@ function toPlanStage(
   itemBudget: number,
   claimed: Set<string>,
 ): SessionWorkoutPlanStage | null {
-  if (!fitsServer(stage.id)) return null;
+  if (!fitsServer(stage.id)) {
+    return null;
+  }
   const items: SessionWorkoutPlanItem[] = [];
   for (const queueItemUuid of stage.itemUuids) {
-    if (items.length >= itemBudget) break;
+    if (items.length >= itemBudget) {
+      break;
+    }
     const climb = climbs[queueItemUuid];
     // A climb never captured (a run an older bundle rewrote, its item gone
     // from the queue) can't be stored: the server needs its climb and angle.
     // An item in two stages goes to the first: the server refuses a plan
     // that names one twice, since a tick on it could not say which it was.
-    if (!climb || claimed.has(queueItemUuid) || !fitsServer(queueItemUuid) || !fitsServer(climb.climbUuid)) continue;
+    if (!climb || claimed.has(queueItemUuid) || !fitsServer(queueItemUuid) || !fitsServer(climb.climbUuid)) {
+      continue;
+    }
     claimed.add(queueItemUuid);
     const item: SessionWorkoutPlanItem = { queueItemUuid, climbUuid: climb.climbUuid, angle: Math.round(climb.angle) };
-    if (stage.pacing?.mode === 'afterTick' && stage.pacing.advanceOn === 'round')
+    if (stage.pacing?.mode === 'afterTick' && stage.pacing.advanceOn === 'round') {
       item.position = stage.pacing.rounds.positionByItemUuid[queueItemUuid];
-    if (climb.isMirror !== undefined) item.isMirror = climb.isMirror;
+    }
+    if (climb.isMirror !== undefined) {
+      item.isMirror = climb.isMirror;
+    }
     items.push(item);
   }
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return null;
+  }
   const planStage: SessionWorkoutPlanStage = { id: stage.id, kind: stage.kind, items };
-  if (stage.coolDown) planStage.coolDown = true;
-  if (typeof stage.targetGrade === 'number') planStage.targetGrade = Math.round(stage.targetGrade);
+  if (stage.coolDown) {
+    planStage.coolDown = true;
+  }
+  if (typeof stage.targetGrade === 'number') {
+    planStage.targetGrade = Math.round(stage.targetGrade);
+  }
   const pacing = toPlanPacing(stage.pacing);
-  if (pacing) planStage.pacing = pacing;
+  if (pacing) {
+    planStage.pacing = pacing;
+  }
   return planStage;
 }
 
@@ -118,15 +149,23 @@ export function buildSessionWorkoutPlan(record: Pick<WorkoutRunRecord, 'run' | '
   const stageIds = new Set<string>();
   let itemCount = 0;
   for (const stage of record.run.stages) {
-    if (stages.length >= MAX_SESSION_WORKOUT_STAGES) break;
-    if (stageIds.has(stage.id)) continue;
+    if (stages.length >= MAX_SESSION_WORKOUT_STAGES) {
+      break;
+    }
+    if (stageIds.has(stage.id)) {
+      continue;
+    }
     stageIds.add(stage.id);
     const planStage = toPlanStage(stage, climbs, MAX_SESSION_WORKOUT_ITEMS - itemCount, claimed);
-    if (!planStage) continue;
+    if (!planStage) {
+      continue;
+    }
     stages.push(planStage);
     itemCount += planStage.items.length;
   }
-  if (stages.length === 0) return null;
+  if (stages.length === 0) {
+    return null;
+  }
   return parseSessionWorkoutPlan({ version: 1, stages });
 }
 
@@ -142,7 +181,9 @@ export function buildSessionWorkoutTickMap(
   const planItems = new Set(plan.stages.flatMap((stage) => stage.items.map((item) => item.queueItemUuid)));
   const byTick = new Map<string, string>();
   for (const entry of record.log ?? []) {
-    if (!entry.tickUuid || !planItems.has(entry.queueItemUuid)) continue;
+    if (!entry.tickUuid || !planItems.has(entry.queueItemUuid)) {
+      continue;
+    }
     byTick.delete(entry.tickUuid);
     byTick.set(entry.tickUuid, entry.queueItemUuid);
   }
@@ -159,9 +200,13 @@ export type SessionWorkoutContent = Omit<RecordSessionWorkoutInput, 'revision'>;
 export function buildSessionWorkoutContent(
   record: Pick<WorkoutRunRecord, 'sessionId' | 'run' | 'climbs' | 'log'>,
 ): SessionWorkoutContent | null {
-  if (!isServerSessionId(record.sessionId)) return null;
+  if (!isServerSessionId(record.sessionId)) {
+    return null;
+  }
   const plan = buildSessionWorkoutPlan(record);
-  if (!plan) return null;
+  if (!plan) {
+    return null;
+  }
   return { sessionId: record.sessionId, stages: plan.stages, ticks: buildSessionWorkoutTickMap(record, plan) };
 }
 

@@ -42,7 +42,9 @@ export function createBoardFeedSuggestionSource({
   feedClimbs: Climb[];
   boardKey: string;
 }): PlaylistSuggestionSource | null {
-  if (feedClimbs.length === 0) return null;
+  if (feedClimbs.length === 0) {
+    return null;
+  }
   const anchorIndex = feedClimbs.findIndex((climb) => climb.uuid === anchorClimb.uuid);
   return {
     playlistUuid: BOARD_FEED_SUGGESTION_SOURCE_ID,

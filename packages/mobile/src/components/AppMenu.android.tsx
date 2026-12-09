@@ -62,7 +62,9 @@ export function AppMenu(props: AppMenuProps) {
     props.trigger === 'longPress' ? props.menuRef : undefined,
     () => ({
       open: () => {
-        if (!hasRows) return;
+        if (!hasRows) {
+          return;
+        }
         setHostMounted(true);
         setExpanded(true);
       },
@@ -102,7 +104,9 @@ export function AppMenu(props: AppMenuProps) {
         // run the same pick, and a tap that reaches both reports it once.
         let picked = false;
         const pick = () => {
-          if (picked || !isMenuActionSelectable(resolved, index)) return;
+          if (picked || !isMenuActionSelectable(resolved, index)) {
+            return;
+          }
           picked = true;
           setExpanded(false);
           onSelectIndex(index);
@@ -121,7 +125,9 @@ export function AppMenu(props: AppMenuProps) {
                 ...(index === 0 && props.onPresented
                   ? [
                       onGloballyPositioned(({ width, height }) => {
-                        if (expanded && width > 0 && height > 0) props.onPresented?.();
+                        if (expanded && width > 0 && height > 0) {
+                          props.onPresented?.();
+                        }
                       }),
                     ]
                   : []),

@@ -31,13 +31,19 @@ export function buildSprayBackgroundModel(input: SprayBackgroundModelInput): Mor
   const { t, gate } = input;
   const selected = canPickBackground(gate, input.value) ? input.value : 'photo';
   const notes: string[] = [];
-  if (input.unavailable) notes.push(t('sprayWizard.look.unavailable'));
+  if (input.unavailable) {
+    notes.push(t('sprayWizard.look.unavailable'));
+  }
   if (gate.kind === 'loading') {
     notes.push(t('sprayWizard.look.loading'));
   } else if (gate.kind === 'open') {
     const note = backgroundPickerNote(gate, selected, true);
-    if (note) notes.push(t(`sprayBackground.note.${note}`));
-    if (selected === 'hold-cutouts') notes.push(t('sprayBackground.note.volumes'));
+    if (note) {
+      notes.push(t(`sprayBackground.note.${note}`));
+    }
+    if (selected === 'hold-cutouts') {
+      notes.push(t('sprayBackground.note.volumes'));
+    }
   } else if (gate.kind === 'unsupported') {
     notes.push(t('sprayWizard.background.unsupported'));
   } else {

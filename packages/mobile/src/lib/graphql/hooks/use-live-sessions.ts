@@ -102,7 +102,9 @@ export function useBoardLiveSessions(boardId: number | null, enabled: boolean, b
   return useQuery({
     queryKey: boardLiveSessionsQueryKey(boardId, boardUuid),
     queryFn: () => {
-      if (boardId == null) throw new Error('Cannot load live sessions without a board id.');
+      if (boardId == null) {
+        throw new Error('Cannot load live sessions without a board id.');
+      }
       return getHttpClient().request<BoardLiveSessionsResponse, BoardLiveSessionsVariables>(BOARD_LIVE_SESSIONS, {
         boardId,
         ...(boardUuid ? { boardUuid } : {}),

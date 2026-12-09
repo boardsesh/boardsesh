@@ -38,7 +38,9 @@ export function SprayEditorLoading({ photo, stalled, onRetry }: SprayEditorLoadi
   // wait turns into a stall, not on every render.
   const stalledMessage = stalled ? message : null;
   useEffect(() => {
-    if (stalledMessage) AccessibilityInfo.announceForAccessibility(stalledMessage);
+    if (stalledMessage) {
+      AccessibilityInfo.announceForAccessibility(stalledMessage);
+    }
   }, [stalledMessage]);
 
   if (photo) {

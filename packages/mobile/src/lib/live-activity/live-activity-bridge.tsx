@@ -137,7 +137,9 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
   const androidCardEnabled = useAndroidNotificationCardEnabled() && isAndroidSessionPresence;
   const notificationGlow = useClimbWallGlow(displayClimb, selectedBoardConfig, androidCardEnabled);
   const androidBokehJson = useMemo(() => {
-    if (!androidCardEnabled || !displayClimb) return undefined;
+    if (!androidCardEnabled || !displayClimb) {
+      return undefined;
+    }
     return JSON.stringify(
       buildAndroidCardPayload({
         glow: notificationGlow,
@@ -233,7 +235,9 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
       // Out-of-range can arrive if the JS queue and the widget's snapshot have
       // momentarily diverged (e.g. a queue edit mid-tap). Drop it rather than
       // crash or wrap around.
-      if (event.currentIndex < 0 || event.currentIndex >= queue.length) return;
+      if (event.currentIndex < 0 || event.currentIndex >= queue.length) {
+        return;
+      }
       if (isAndroidSessionPresence) {
         dispatchWidgetNavigationRef.current(queue[event.currentIndex], event.correlationId, { sendMutation: true });
       } else {
@@ -262,7 +266,9 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
   useEffect(() => {
     const unsubscribe = addBoardControlListener((event) => {
       const bluetoothCtx = bluetoothRef.current;
-      if (!bluetoothCtx) return;
+      if (!bluetoothCtx) {
+        return;
+      }
       if (event.action === 'reconnect') {
         // Bluetooth Connection Success / Failed record the outcome a few hundred
         // ms later. The tap is tracked too, like every other connect control
@@ -303,13 +309,19 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
 
   const handleMirrorRef = useRef<(event: WidgetMirrorEvent) => Promise<void>>(async () => {});
   handleMirrorRef.current = async (event) => {
-    if (event.sessionId !== sessionId) return;
-    if (event.kind === 'confirmed') {
-      // Native already changed the wall. Replay the sequenced result, never toggle again.
-      if (await dispatchWidgetMirror(event)) await acknowledgeWidgetMirror(event.sessionId, event.sequence);
+    if (event.sessionId !== sessionId) {
       return;
     }
-    if (!boardSupportsMirroring(boardName, layoutId)) return;
+    if (event.kind === 'confirmed') {
+      // Native already changed the wall. Replay the sequenced result, never toggle again.
+      if (await dispatchWidgetMirror(event)) {
+        await acknowledgeWidgetMirror(event.sessionId, event.sequence);
+      }
+      return;
+    }
+    if (!boardSupportsMirroring(boardName, layoutId)) {
+      return;
+    }
     if (state.currentClimbQueueItem?.uuid !== event.queueItemUuid) {
       // The queue moved on, so the server would refuse this anyway. Retire an
       // iOS tap parked by a failed request rather than replaying it forever.
@@ -319,7 +331,9 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
     // Not holding the board yet is a timing condition, not a verdict: a parked
     // tap replayed during a cold launch can arrive before Bluetooth reconnects,
     // so leave it parked for the next handover instead of acknowledging it.
-    if (boardConnection !== 'connectedByMe') return;
+    if (boardConnection !== 'connectedByMe') {
+      return;
+    }
     // Only a server-accepted replay retires the parked tap. The mutation turns
     // a failure into a toast, which on a locked phone nobody sees, so acking
     // unconditionally would throw the tap away in exactly the outage it exists
@@ -336,12 +350,16 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
     };
     const replay = () => {
       void getPendingWidgetMirror().then((event) => {
-        if (event) receive(event);
+        if (event) {
+          receive(event);
+        }
       });
     };
     const unsubscribe = addWidgetMirrorListener(receive);
     const appState = AppState.addEventListener('change', (next) => {
-      if (next === 'active') replay();
+      if (next === 'active') {
+        replay();
+      }
     });
     replay();
     return () => {
@@ -353,7 +371,9 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
   useEffect(() => {
     void getPendingWidgetMirror()
       .then((event) => {
-        if (event) return handleMirrorRef.current(event);
+        if (event) {
+          return handleMirrorRef.current(event);
+        }
       })
       .catch((error: unknown) => console.warn('[LiveActivity] Mirror replay failed:', error));
   }, [state.queue]);

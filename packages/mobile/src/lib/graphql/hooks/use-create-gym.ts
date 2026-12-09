@@ -31,7 +31,9 @@ export function useSimilarGyms(input: FindSimilarGymsInput | null, options?: { e
   return useQuery({
     queryKey: [...SIMILAR_GYMS_QUERY_KEY, input],
     queryFn: async ({ signal }) => {
-      if (!input) throw new Error('findSimilarGyms needs a name');
+      if (!input) {
+        throw new Error('findSimilarGyms needs a name');
+      }
       const response = await getHttpClient().request<FindSimilarGymsQueryResponse>({
         document: FIND_SIMILAR_GYMS,
         variables: { input },

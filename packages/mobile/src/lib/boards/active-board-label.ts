@@ -36,7 +36,9 @@ export function formatActiveBoardLabel(
   activeBoard: BoardLabelFields | null | undefined,
   { includeAngle = true, sprayKindLabel }: BoardLabelOptions = {},
 ): string | null {
-  if (!activeBoard) return null;
+  if (!activeBoard) {
+    return null;
+  }
 
   const angleLabel = includeAngle && activeBoard.angle != null ? `${activeBoard.angle}°` : null;
   const customName = activeBoard.name?.trim();

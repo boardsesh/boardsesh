@@ -65,17 +65,27 @@ export function useTrackPaging({
   // climber taps meanwhile. A committed walk releases the preview's.
   useEffect(() => {
     pinTrackLoader(previewTrack ? 'preview' : 'committed', source);
-    if (!previewTrack) pinTrackLoader('preview', null);
+    if (!previewTrack) {
+      pinTrackLoader('preview', null);
+    }
   }, [source, previewTrack]);
 
   useEffect(() => {
-    if (!source?.continuation || !listClimbUuid) return;
+    if (!source?.continuation || !listClimbUuid) {
+      return;
+    }
     const index = findPlaylistClimbIndex(source, listClimbUuid);
-    if (index < 0 || source.climbs.length - 1 - index > TRACK_PAGE_LOOKAHEAD) return;
-    if (!canLoadMoreOfTrack(source)) return;
+    if (index < 0 || source.climbs.length - 1 - index > TRACK_PAGE_LOOKAHEAD) {
+      return;
+    }
+    if (!canLoadMoreOfTrack(source)) {
+      return;
+    }
     const atLastClimb = index === source.climbs.length - 1;
     const land = (page: PlaylistTrackPage | null) => {
-      if (!page) return;
+      if (!page) {
+        return;
+      }
       // A page that added nothing and starts the next one where this one did
       // (a logbook's run of repeat-only pages) changes nothing on the track.
       // Landing it anyway would hand the track a new identity, rerun this
@@ -83,7 +93,9 @@ export function useTrackPaging({
       // it lands only when the climber is on the last climb and Next waits on
       // it; otherwise the next swipe asks again.
       const stalled = page.climbs.length === 0 && page.nextPage === source.continuation?.nextPage;
-      if (stalled && !atLastClimb) return;
+      if (stalled && !atLastClimb) {
+        return;
+      }
       if (previewTrack) {
         setPreviewSource((current) =>
           current && continuesFrom(current, source) ? appendPlaylistTrackPage(current, page) : current,

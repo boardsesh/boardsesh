@@ -17,12 +17,18 @@ export function selectRecentBetaVideos(rows: RecentBetaLinkGqlRow[], limit: numb
   const videos: RecentBetaVideo[] = [];
   for (const row of rows) {
     const betaLink = mapBetaLink(row.betaLink);
-    if (!isBetaVideoUrl(betaLink.link)) continue;
+    if (!isBetaVideoUrl(betaLink.link)) {
+      continue;
+    }
     const identity = betaLinkIdentity(betaLink.link);
-    if (seenIdentities.has(identity)) continue;
+    if (seenIdentities.has(identity)) {
+      continue;
+    }
     seenIdentities.add(identity);
     videos.push({ ...row, betaLink });
-    if (videos.length >= limit) break;
+    if (videos.length >= limit) {
+      break;
+    }
   }
   return videos;
 }

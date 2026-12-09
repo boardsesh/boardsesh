@@ -49,7 +49,9 @@ export function useDeleteAccount() {
         throw new Error('Account credentials changed before account deletion');
       }
       const response = await getHttpClient().request<DeleteAccountMutationResponse>(DELETE_ACCOUNT, variables);
-      if (response.deleteAccount !== true) return { deleted: false };
+      if (response.deleteAccount !== true) {
+        return { deleted: false };
+      }
       if (isAuthCredentialGenerationCurrent(credentialGeneration)) {
         // A delayed/rejected local delete must not block sign-out after server deletion.
         void forgetSignupConversion(intent.userId).catch(() => {});

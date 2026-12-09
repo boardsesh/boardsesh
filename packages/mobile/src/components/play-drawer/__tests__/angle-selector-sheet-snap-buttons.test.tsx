@@ -38,7 +38,9 @@ vi.mock('react-native', () => ({
     style?: unknown;
   }) => {
     // Resolve function styles so the pressed-state callback still runs.
-    if (typeof style === 'function') style({ pressed: false });
+    if (typeof style === 'function') {
+      style({ pressed: false });
+    }
     return createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel }, children);
   },
   StyleSheet: {
@@ -57,7 +59,9 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 vi.mock('../../../providers/sheet-presentation-provider', () => ({
   useManagedSheet: ({ onClose }: { onClose?: () => void }) => ({
     onChange: (index: number) => {
-      if (index === -1) onClose?.();
+      if (index === -1) {
+        onClose?.();
+      }
     },
     onFullyDismissed: () => {},
     handle: {

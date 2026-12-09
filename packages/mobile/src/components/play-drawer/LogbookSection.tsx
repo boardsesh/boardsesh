@@ -63,7 +63,9 @@ function takeInlineSessions(angles: LedgerAngleSection<LogbookEntry>[]): {
     const sessions = section.sessions.slice(0, remaining);
     remaining -= sessions.length;
     hiddenSessions += section.sessions.length - sessions.length;
-    if (sessions.some((session) => session.entries.length > MAX_ENTRIES_PER_SESSION)) hasHiddenEntries = true;
+    if (sessions.some((session) => session.entries.length > MAX_ENTRIES_PER_SESSION)) {
+      hasHiddenEntries = true;
+    }
     return { section, sessions };
   });
   return { inline, hiddenSessions, hasHiddenEntries };

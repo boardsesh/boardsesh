@@ -36,7 +36,9 @@ export function AddBoardMenu({ onSelect }: { onSelect: (kind: BoardPickerAddKind
   const handleSelect = useCallback(
     (index: number) => {
       const kind = ADD_BOARD_MENU_KINDS[index];
-      if (kind) onSelect(kind);
+      if (kind) {
+        onSelect(kind);
+      }
     },
     [onSelect],
   );

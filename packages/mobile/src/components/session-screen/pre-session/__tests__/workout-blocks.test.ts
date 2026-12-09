@@ -77,7 +77,9 @@ function withBlocks(blocks: WorkoutBlock[]): GeneratorSelection {
 function addedBlocks(count: number): GeneratorSelection {
   const makeId = counterIds();
   let selection = NO_WORKOUT;
-  for (let added = 0; added < count; added++) selection = addBlock(selection, makeId, FALLBACK_GRADE);
+  for (let added = 0; added < count; added++) {
+    selection = addBlock(selection, makeId, FALLBACK_GRADE);
+  }
   return selection;
 }
 
@@ -99,7 +101,9 @@ describe('nextBlockType', () => {
   });
 
   it('never steps onto a timed type, and steps off one back to volume', () => {
-    for (const type of TIMED_WORKOUT_TYPES) expect(nextBlockType(type)).toBe('volume');
+    for (const type of TIMED_WORKOUT_TYPES) {
+      expect(nextBlockType(type)).toBe('volume');
+    }
     for (const type of ['volume', 'pyramid', 'ladder', 'gradeFocus'] as const) {
       expect(TIMED_WORKOUT_TYPES).not.toContain(nextBlockType(type));
     }

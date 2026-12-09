@@ -106,7 +106,9 @@ function DetailStory({
     [data, connectionId, t, formatters],
   );
   useEffect(() => {
-    if (!confirm || detail.kind !== 'app') return;
+    if (!confirm || detail.kind !== 'app') {
+      return;
+    }
     void ask({
       ...connectedAppDisconnectPrompt({ name: detail.row.name }, t as ConnectedAppsTranslate),
       destructive: true,

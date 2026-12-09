@@ -73,8 +73,11 @@ vi.mock('react-native-reanimated', async () => {
     runOnJS:
       (callback: (...args: unknown[]) => unknown) =>
       (...args: unknown[]) => {
-        if (observed.deferJS) observed.pendingJS.push(() => callback(...args));
-        else callback(...args);
+        if (observed.deferJS) {
+          observed.pendingJS.push(() => callback(...args));
+        } else {
+          callback(...args);
+        }
       },
     runOnUI: (callback: unknown) => callback,
     useSharedValue: <T,>(initial: T) => {
@@ -151,7 +154,9 @@ function flushReactions() {
   act(() => {
     for (const record of observed.reactions) {
       const next = record.prepare();
-      if (next !== record.previous) record.react(next, record.previous);
+      if (next !== record.previous) {
+        record.react(next, record.previous);
+      }
       record.previous = next;
     }
   });
@@ -239,7 +244,9 @@ describe('native spray render isolation', () => {
     // Halo and line share d; count local geometry once rather than twice.
     const uniqueGeometry = [...new Set(before)].join('');
     expect(uniqueGeometry.match(/M/g)?.length ?? 0).toBeLessThan(150);
-    for (const path of before) expect(path?.match(/M/g)?.length ?? 0).toBeLessThanOrEqual(32);
+    for (const path of before) {
+      expect(path?.match(/M/g)?.length ?? 0).toBeLessThanOrEqual(32);
+    }
     viewport.centerXSV.value = 400;
     viewport.centerYSV.value = 350;
     flushReactions();
@@ -275,7 +282,9 @@ describe('native spray render isolation', () => {
     flushReactions();
     expect(viewport.readySV.value).toBe(true);
     act(() => {
-      for (const callback of observed.pendingJS.splice(0)) callback();
+      for (const callback of observed.pendingJS.splice(0)) {
+        callback();
+      }
     });
     flushReactions();
     expect(viewport.readySV.value).toBe(true);
@@ -322,7 +331,9 @@ describe('native spray render isolation', () => {
       </SprayLoupeViewportContext.Provider>,
     );
     flushReactions();
-    for (const record of observed.reactions) record.previous = null;
+    for (const record of observed.reactions) {
+      record.previous = null;
+    }
     flushReactions();
     expect(viewport.readySV.value).toBe(true);
   });
@@ -397,7 +408,9 @@ describe('inactive loupe artwork', () => {
     opacity.value = 0.3;
     flushReactions();
     act(() => {
-      for (const callback of observed.pendingJS.splice(0)) callback();
+      for (const callback of observed.pendingJS.splice(0)) {
+        callback();
+      }
     });
     expect(view.queryAllByTestId('canvas')).toHaveLength(2);
   });

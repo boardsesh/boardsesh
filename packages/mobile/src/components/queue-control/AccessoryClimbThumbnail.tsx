@@ -98,7 +98,9 @@ export function AccessoryClimbThumbnail({
       : null,
   );
 
-  if (!boardRenderData || !renderBoard) return null;
+  if (!boardRenderData || !renderBoard) {
+    return null;
+  }
 
   // Fit the board art into the 40×40 slot at its native aspect ratio, then
   // hand BoardImageNative an explicitly-sized, rounded, clipped box. (Its

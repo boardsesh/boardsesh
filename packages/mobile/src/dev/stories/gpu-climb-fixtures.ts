@@ -29,7 +29,9 @@ export type GpuParityFixture = { name: string; frames: string; holdCount: number
 
 /** Deterministic diagnostic climbs on real placements, never saved to the account. */
 export function buildGpuParityFixtures(holds: readonly HoldPlacement[]): GpuParityFixture[] {
-  if (holds.length < 30) throw new Error('The parity board needs at least 30 real holds.');
+  if (holds.length < 30) {
+    throw new Error('The parity board needs at least 30 real holds.');
+  }
   const ordered = [...holds].sort(
     (first, second) => first.cy - second.cy || first.cx - second.cx || first.id - second.id,
   );

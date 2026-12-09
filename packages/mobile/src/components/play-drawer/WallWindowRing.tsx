@@ -33,7 +33,9 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 export function useWindowValueText(active: boolean): string | null {
   const { t } = useTranslation('session');
   const clock = useWindowSecondsLeft(10);
-  if (!active || !clock) return null;
+  if (!active || !clock) {
+    return null;
+  }
   return windowBulbValue(clock.secondsLeft * 1000, t);
 }
 
@@ -59,7 +61,9 @@ function WallWindowRingComponent({ size, kind = 'drain' }: WallWindowRingProps) 
   const radius = Math.max(0, (size - WINDOW_RING_WIDTH) / 2);
   const circumference = 2 * Math.PI * radius;
   const arcProps = useAnimatedProps(() => ({ strokeDashoffset: circumference * (1 - fraction.value) }));
-  if ((!whole && !active) || radius <= 0) return null;
+  if ((!whole && !active) || radius <= 0) {
+    return null;
+  }
   const centre = size / 2;
   // The Live Activity ring's amber: the deep one in light, the bright one in dark.
   const color = brandColors.warning;

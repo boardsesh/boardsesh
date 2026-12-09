@@ -31,7 +31,9 @@ export function useBlockBack(): void {
   const isFocused = useIsFocused();
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused) {
+      return;
+    }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
   }, [isFocused]);

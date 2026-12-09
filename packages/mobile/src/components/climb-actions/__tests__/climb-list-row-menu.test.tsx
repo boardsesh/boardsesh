@@ -235,7 +235,9 @@ function measureNext() {
 function completeAnimations(finished = true) {
   act(() => {
     const animations = runtime.animations.splice(0);
-    for (const complete of animations) complete(finished);
+    for (const complete of animations) {
+      complete(finished);
+    }
   });
 }
 
@@ -243,14 +245,18 @@ function completeFrames() {
   act(() => {
     const frames = [...runtime.frames.values()];
     runtime.frames.clear();
-    for (const frame of frames) frame(0);
+    for (const frame of frames) {
+      frame(0);
+    }
   });
 }
 
 function changeCredentials() {
   act(() => {
     runtime.generation++;
-    for (const listener of runtime.credentialListeners) listener();
+    for (const listener of runtime.credentialListeners) {
+      listener();
+    }
   });
 }
 
@@ -478,7 +484,9 @@ describe('lifted climb list row menu', () => {
       fireEvent.click(screen.getByRole('button', { name: 'More Rocky' }));
       measureNext();
       fireEvent.click(screen.getByTestId('climb-row-menu-action-share'));
-      if (phase === 'after overlay unmount') completeAnimations();
+      if (phase === 'after overlay unmount') {
+        completeAnimations();
+      }
       changeCredentials();
       completeAnimations();
       completeFrames();

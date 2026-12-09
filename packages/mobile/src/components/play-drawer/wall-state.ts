@@ -112,14 +112,24 @@ export function resolveWallPillState({
   currentDark,
   otherBoard,
 }: WallPillStateInput): WallPillState {
-  if (isAnonymous) return null;
+  if (isAnonymous) {
+    return null;
+  }
   // With no live link presence can name a climb lit hours ago (#7000), so the
   // pill never says On the wall from presence alone.
   const displayedCantBeLit = currentDark || otherBoard || !wallDriven;
-  if (wallClimbUuid != null && displayedClimbUuid === wallClimbUuid) return displayedCantBeLit ? null : 'onWall';
-  if (browseLatchActive) return 'browsing';
-  if (displayedCantBeLit) return null;
-  if (navigationCommits && wallDriven) return 'live';
+  if (wallClimbUuid != null && displayedClimbUuid === wallClimbUuid) {
+    return displayedCantBeLit ? null : 'onWall';
+  }
+  if (browseLatchActive) {
+    return 'browsing';
+  }
+  if (displayedCantBeLit) {
+    return null;
+  }
+  if (navigationCommits && wallDriven) {
+    return 'live';
+  }
   return null;
 }
 
@@ -174,7 +184,9 @@ export function canLeavePreview({
   HeaderPillInput,
   'previewPinned' | 'isAnonymous' | 'displayedClimbUuid' | 'committedHeadUuid' | 'isPane'
 >): boolean {
-  if (!previewPinned || isAnonymous) return false;
+  if (!previewPinned || isAnonymous) {
+    return false;
+  }
   return committedHeadUuid !== null ? displayedClimbUuid !== committedHeadUuid : isPane;
 }
 
@@ -197,7 +209,9 @@ export function resolveHeaderPillState({
   wallClimbUuid,
   isPane,
 }: HeaderPillInput): HeaderPill {
-  if (!canLeavePreview({ previewPinned, isAnonymous, displayedClimbUuid, committedHeadUuid, isPane })) return null;
+  if (!canLeavePreview({ previewPinned, isAnonymous, displayedClimbUuid, committedHeadUuid, isPane })) {
+    return null;
+  }
   const backToWall = wallClimbUuid !== null && wallClimbUuid === committedHeadUuid;
   return { state: 'browsing', backTarget: backToWall ? 'wall' : 'current' };
 }
@@ -275,11 +289,21 @@ export function resolveBrowseCaption({
   wallPresenceTrusted,
   otherBoard = null,
 }: BrowseCaptionInput): BrowseCaption {
-  if (isAnonymous || climbUuid === null) return null;
-  if (otherBoard) return { kind: 'otherBoard', boardName: otherBoard.boardName, activeName: otherBoard.activeName };
-  if (!isPreview) return null;
-  if (climbUuid === wallClimbUuid || climbUuid === committedHeadUuid) return null;
-  if (inCrew) return { kind: 'crew', wallClimbName: wallClimbUuid !== null ? wallClimbName : null };
+  if (isAnonymous || climbUuid === null) {
+    return null;
+  }
+  if (otherBoard) {
+    return { kind: 'otherBoard', boardName: otherBoard.boardName, activeName: otherBoard.activeName };
+  }
+  if (!isPreview) {
+    return null;
+  }
+  if (climbUuid === wallClimbUuid || climbUuid === committedHeadUuid) {
+    return null;
+  }
+  if (inCrew) {
+    return { kind: 'crew', wallClimbName: wallClimbUuid !== null ? wallClimbName : null };
+  }
   const wallCouldLight = holdsLink || wallDriven || (wallClimbUuid !== null && wallPresenceTrusted);
   return wallCouldLight ? { kind: 'preview' } : null;
 }
@@ -417,7 +441,9 @@ export function resolveCommitBarModel({
  * from Fell / Sent until the climb is up.
  */
 export function resolveCommitButton(model: CommitBarModel): 'putOnWall' | 'confirm' | null {
-  if (model.showConfirm) return 'confirm';
+  if (model.showConfirm) {
+    return 'confirm';
+  }
   return model.mode === 'commit' && model.showPutOnWall ? 'putOnWall' : null;
 }
 
@@ -453,11 +479,21 @@ export function resolveWallStateAnnouncement({
 }: WallStateAnnouncementInput): WallStateAnnouncement {
   // Mount is not a transition: opening the drawer must never narrate a state the
   // climber navigated into deliberately.
-  if (previous === undefined || previous === next) return null;
-  if (next === 'browsing') return 'browse';
-  if (previous !== 'browsing') return null;
-  if (exit === 'commit') return 'committed';
-  if (exit === 'backToLive') return 'backToLive';
+  if (previous === undefined || previous === next) {
+    return null;
+  }
+  if (next === 'browsing') {
+    return 'browse';
+  }
+  if (previous !== 'browsing') {
+    return null;
+  }
+  if (exit === 'commit') {
+    return 'committed';
+  }
+  if (exit === 'backToLive') {
+    return 'backToLive';
+  }
   // The latch ended for some other reason (an angle change re-deriving the
   // drawer, say). Nothing was claimed, so nothing is claimed back.
   return null;
@@ -540,10 +576,16 @@ export function shouldAdoptLateWallRead({
 }: LateWallReadInput): boolean {
   // Only the unknown-wall case is in doubt: a snapshot that read a real climb
   // (or a real dark wall this device watched go dark) needs no help.
-  if (wallUuidAtLatchStart !== null) return false;
-  if (wallClimbUuid === null || wallClimbSentAt === null || latchStartedAt === null) return false;
+  if (wallUuidAtLatchStart !== null) {
+    return false;
+  }
+  if (wallClimbUuid === null || wallClimbSentAt === null || latchStartedAt === null) {
+    return false;
+  }
   const sentAtMs = Date.parse(wallClimbSentAt);
-  if (Number.isNaN(sentAtMs)) return false;
+  if (Number.isNaN(sentAtMs)) {
+    return false;
+  }
   // Anything lit during this browse — including a lighting stamped later than the
   // latch by a phone running slow — fails this and arms the confirm.
   return sentAtMs < latchStartedAt - WALL_READ_PRE_LATCH_TOLERANCE_MS;

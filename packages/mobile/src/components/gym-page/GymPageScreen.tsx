@@ -278,7 +278,9 @@ function GymPageContent({
   const viewedGymRef = useRef<string | null>(null);
   const identityResolved = !authLoading && (!isAuthenticated || viewerId !== undefined);
   useEffect(() => {
-    if (!identityResolved || viewedGymRef.current === gym.uuid) return;
+    if (!identityResolved || viewedGymRef.current === gym.uuid) {
+      return;
+    }
     viewedGymRef.current = gym.uuid;
     track(SHARED_EVENTS.GymPageViewed, {
       surface: 'app',
@@ -291,7 +293,9 @@ function GymPageContent({
   const [claimOpen, setClaimOpen] = useState(false);
   const claimSheetRef = useRef<ManagedSheetHandle>(null);
   useEffect(() => {
-    if (claimOpen) claimSheetRef.current?.present();
+    if (claimOpen) {
+      claimSheetRef.current?.present();
+    }
   }, [claimOpen]);
   const onClaimClosed = useCallback(() => {
     setClaimOpen(false);
@@ -312,10 +316,14 @@ function GymPageContent({
 
   const openExternal = useCallback(
     async (url: string | null, isValid: (candidate: string) => boolean) => {
-      if (url === null) return;
+      if (url === null) {
+        return;
+      }
       hapticSelection();
       const opened = await openValidatedUrl(url, isValid);
-      if (!opened) showToast(t('mobile.gymPage.openError'), 'error');
+      if (!opened) {
+        showToast(t('mobile.gymPage.openError'), 'error');
+      }
     },
     [showToast, t],
   );
@@ -349,7 +357,9 @@ function GymPageContent({
   // the gym read refreshes into the staff view.
   const scrollToBoards = useCallback(() => {
     const index = boardsHeaderIndex(itemsRef.current);
-    if (index >= 0) void listRef.current?.scrollToIndex({ index, animated: true });
+    if (index >= 0) {
+      void listRef.current?.scrollToIndex({ index, animated: true });
+    }
   }, []);
   const mapsUrl = useMemo(() => gymMapsUrl(gym, MAPS_PLATFORM), [gym]);
 
@@ -359,22 +369,34 @@ function GymPageContent({
       onClaim: claim,
       onSignIn: claimSignIn,
       onStartRow: (row: GymStartRow) => {
-        if (row === 'boards') scrollToBoards();
-        else if (row === 'hours') editGym();
-        else openManage('kiosks');
+        if (row === 'boards') {
+          scrollToBoards();
+        } else if (row === 'hours') {
+          editGym();
+        } else {
+          openManage('kiosks');
+        }
       },
       onStaffTool: (tool: GymStaffTool) => {
-        if (tool === 'editDetails') editGym();
-        else if (tool === 'insights') {
+        if (tool === 'editDetails') {
+          editGym();
+        } else if (tool === 'insights') {
           hapticSelection();
           router.push(gymAnalyticsHref(gym.uuid, stack));
-        } else if (tool === 'nearbyBoards') openManage('boards');
-        else openManage(tool);
+        } else if (tool === 'nearbyBoards') {
+          openManage('boards');
+        } else {
+          openManage(tool);
+        }
       },
       onInfoRow: (row: GymInfoRow) => {
-        if (row === 'website') void openExternal(gymWebsiteUrl(gym.website), isGymPageExternalUrl);
-        else if (row === 'phone') void openExternal(gymPhoneUrl(gym.contactPhone), isGymPageExternalUrl);
-        else if (row === 'email') void openExternal(gymEmailUrl(gym.contactEmail), isGymPageExternalUrl);
+        if (row === 'website') {
+          void openExternal(gymWebsiteUrl(gym.website), isGymPageExternalUrl);
+        } else if (row === 'phone') {
+          void openExternal(gymPhoneUrl(gym.contactPhone), isGymPageExternalUrl);
+        } else if (row === 'email') {
+          void openExternal(gymEmailUrl(gym.contactEmail), isGymPageExternalUrl);
+        }
       },
       onSetUpBoard: () => {
         hapticSelection();

@@ -48,7 +48,9 @@ export default function AboutScreen() {
   const handlePartnerEmail = useCallback(() => {
     // If no mail handler opens, surface the address so it can still be copied.
     void openPartnershipsEmail().then((opened) => {
-      if (!opened) showToast(PARTNERSHIPS_EMAIL, 'info');
+      if (!opened) {
+        showToast(PARTNERSHIPS_EMAIL, 'info');
+      }
     });
   }, [showToast]);
   const handleOpenAcknowledgements = useCallback(() => {

@@ -90,7 +90,9 @@ export function predictCompressedSize(
     return { width: 0, height: 0 };
   }
   const longest = Math.max(width, height);
-  if (longest <= maxDimension) return { width, height };
+  if (longest <= maxDimension) {
+    return { width, height };
+  }
   const scale = maxDimension / longest;
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
@@ -107,7 +109,9 @@ export function rescalePoint(
   from: { width: number; height: number },
   to: { width: number; height: number },
 ): [number, number] {
-  if (!(from.width > 0) || !(from.height > 0)) return [point[0], point[1]];
+  if (!(from.width > 0) || !(from.height > 0)) {
+    return [point[0], point[1]];
+  }
   return [(point[0] * to.width) / from.width, (point[1] * to.height) / from.height];
 }
 
@@ -165,9 +169,13 @@ async function renderEditFrom(uri: string, sourceSize: PixelSize, edit: WallPhot
   const plan = planWallPhotoRender(edit, sourceSize, WALL_PHOTO_MAX_DIMENSION);
   const context = ImageManipulator.manipulate(uri);
   for (const op of plan.ops) {
-    if (op.type === 'rotate') context.rotate(op.degrees);
-    else if (op.type === 'crop') context.crop(op.rect);
-    else context.resize('width' in op ? { width: op.width } : { height: op.height });
+    if (op.type === 'rotate') {
+      context.rotate(op.degrees);
+    } else if (op.type === 'crop') {
+      context.crop(op.rect);
+    } else {
+      context.resize('width' in op ? { width: op.width } : { height: op.height });
+    }
   }
   return saveRendered(context, WALL_PHOTO_QUALITY, plan.output);
 }
@@ -191,7 +199,9 @@ async function renderEditFrom(uri: string, sourceSize: PixelSize, edit: WallPhot
  * Throws only when the base cannot be rendered either.
  */
 export async function renderWallPhotoEdit(photo: EditableWallPhoto, edit: WallPhotoEdit): Promise<WallPhotoFile> {
-  if (isIdentityEdit(edit)) return { uri: photo.base.uri, width: photo.base.width, height: photo.base.height };
+  if (isIdentityEdit(edit)) {
+    return { uri: photo.base.uri, width: photo.base.width, height: photo.base.height };
+  }
   const original = renderableOriginalSize(photo.base, photo.original.longSide);
   if (original) {
     try {
@@ -215,7 +225,9 @@ export async function renderWallPhotoEdit(photo: EditableWallPhoto, edit: WallPh
  * itself.
  */
 export async function renderRotatedPreview(base: WallPhotoFile, turns: QuarterTurns): Promise<string> {
-  if (turns === 0) return base.uri;
+  if (turns === 0) {
+    return base.uri;
+  }
   const context = ImageManipulator.manipulate(base.uri).rotate(turns * 90);
   const turned = rotatedSize(base, turns);
   if (Math.max(turned.width, turned.height) > ROTATED_PREVIEW_MAX_DIMENSION) {
@@ -243,7 +255,9 @@ export async function pickWallPhotoFromLibrary(): Promise<WallPhotoLibraryResult
   // file to do it from, exactly as the screenshot picker does.
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
   const asset = result.canceled ? null : result.assets[0];
-  if (!asset) return { outcome: 'cancelled' };
+  if (!asset) {
+    return { outcome: 'cancelled' };
+  }
   return { outcome: 'picked', photo: await compressAsset(asset) };
 }
 
@@ -257,9 +271,13 @@ export async function pickWallPhotoFromLibrary(): Promise<WallPhotoLibraryResult
  */
 export async function pickWallPhotoFromCamera(): Promise<WallPhotoCameraResult> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) return { outcome: 'denied' };
+  if (!permission.granted) {
+    return { outcome: 'denied' };
+  }
   const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
   const asset = result.canceled ? null : result.assets[0];
-  if (!asset) return { outcome: 'cancelled' };
+  if (!asset) {
+    return { outcome: 'cancelled' };
+  }
   return { outcome: 'picked', photo: await compressAsset(asset) };
 }

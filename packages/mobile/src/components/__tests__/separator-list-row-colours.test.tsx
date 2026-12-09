@@ -13,8 +13,12 @@ const THEME_TERTIARY_LABEL = '#tertiary-label';
 type StyleInput = Record<string, unknown> | false | null | undefined | StyleInput[];
 
 function flattenStyle(style: StyleInput): Record<string, unknown> {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
   return style;
 }
 

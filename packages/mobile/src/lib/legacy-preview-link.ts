@@ -7,11 +7,17 @@ const LOCALE_PREFIXES: ReadonlySet<string> = new Set(SUPPORTED_LOCALES.filter((l
 /** Recognize durable links emitted by Boardsesh's retired OTA picker. */
 export function isLegacyPreviewLink(url: string): boolean {
   const normalizedPath = url.replace(LEGACY_PREVIEW_PREFIX, '/').split(/[?#]/, 1)[0];
-  if (!normalizedPath.startsWith('/')) return false;
+  if (!normalizedPath.startsWith('/')) {
+    return false;
+  }
 
   const segments = normalizedPath.split('/').filter((segment) => segment.length > 0);
-  if (segments.length > 0 && LOCALE_PREFIXES.has(segments[0])) segments.shift();
-  if (segments.length !== 2 || segments[0] !== 'preview') return false;
+  if (segments.length > 0 && LOCALE_PREFIXES.has(segments[0])) {
+    segments.shift();
+  }
+  if (segments.length !== 2 || segments[0] !== 'preview') {
+    return false;
+  }
 
   const branchMatch = LEGACY_PREVIEW_BRANCH.exec(segments[1]);
   return branchMatch !== null && Number.isSafeInteger(Number(branchMatch[1]));

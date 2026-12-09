@@ -69,15 +69,21 @@ export function BoardLookSlider({
   const selectOption = useCallback(
     (id: string) => {
       const option = availableOptions.find((candidate) => candidate.id === id);
-      if (option && !disabled) onSelect(option.id);
+      if (option && !disabled) {
+        onSelect(option.id);
+      }
     },
     [availableOptions, disabled, onSelect],
   );
   const skeleton = !!selectedOption?.requiresBoardseshRenderer && boardseshRendererAvailable !== true;
   useEffect(() => {
-    if (selectedOption && !skeleton) onCardSeen?.(selectedOption.id);
+    if (selectedOption && !skeleton) {
+      onCardSeen?.(selectedOption.id);
+    }
   }, [selectedOption, skeleton, onCardSeen]);
-  if (!selectedOption) return null;
+  if (!selectedOption) {
+    return null;
+  }
   const aspect = preview.boardWidth / preview.boardHeight;
   const width = heroThumb?.width ?? Math.min(320, windowWidth - spacing[5] * 2);
   const height = heroThumb?.height ?? Math.min(300, width / aspect);

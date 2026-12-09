@@ -45,9 +45,13 @@ export function fitCornerPhoto({
   photoWidth: number;
   photoHeight: number;
 }): CornerPhotoFit | null {
-  if (!(boxWidth > 0) || !(boxHeight > 0) || !(photoWidth > 0) || !(photoHeight > 0)) return null;
+  if (!(boxWidth > 0) || !(boxHeight > 0) || !(photoWidth > 0) || !(photoHeight > 0)) {
+    return null;
+  }
   const scale = Math.min(boxWidth / photoWidth, boxHeight / photoHeight);
-  if (!(scale > 0) || !Number.isFinite(scale)) return null;
+  if (!(scale > 0) || !Number.isFinite(scale)) {
+    return null;
+  }
   return { width: photoWidth * scale, height: photoHeight * scale, scale };
 }
 
@@ -70,7 +74,9 @@ export function quadToPhoto(quad: Quad, scale: number): Quad {
  * saved quad — re-seeding from the saved quad would throw that drag away.
  */
 export function rescaleRenderCoordinate(coordinate: number, fromScale: number, toScale: number): number {
-  if (!(fromScale > 0) || !(toScale > 0)) return coordinate;
+  if (!(fromScale > 0) || !(toScale > 0)) {
+    return coordinate;
+  }
   return (coordinate * toScale) / fromScale;
 }
 
@@ -124,7 +130,11 @@ export type CornerRefitState = { seedKey: string; scale: number };
  *  - `none`: nothing changed. A re-render must never move a ring.
  */
 export function planCornerRefit(previous: CornerRefitState, next: CornerRefitState): 'seed' | 'rescale' | 'none' {
-  if (previous.seedKey !== next.seedKey) return 'seed';
-  if (previous.scale !== next.scale) return 'rescale';
+  if (previous.seedKey !== next.seedKey) {
+    return 'seed';
+  }
+  if (previous.scale !== next.scale) {
+    return 'rescale';
+  }
   return 'none';
 }

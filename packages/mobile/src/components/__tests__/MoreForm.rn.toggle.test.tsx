@@ -69,7 +69,9 @@ function renderRow(row: MoreToggleRow) {
   const model: MoreFormModel = { sections: [{ key: 'keepLighting', rows: [row] }] };
   render(createElement(MoreFormRN, { model }));
   const switchRow = seen.switchRows.at(-1);
-  if (!switchRow) throw new Error('no SwitchRow');
+  if (!switchRow) {
+    throw new Error('no SwitchRow');
+  }
   return switchRow;
 }
 

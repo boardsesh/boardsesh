@@ -57,7 +57,9 @@ function ExternalNavRow({ row }: { row: MoreNavRow }) {
 function StubRow({ row }: { row: MoreRow }) {
   switch (row.kind) {
     case 'nav':
-      if (row.external) return <ExternalNavRow row={row} />;
+      if (row.external) {
+        return <ExternalNavRow row={row} />;
+      }
       return (
         <Pressable onPress={row.onPress} accessibilityRole="button" accessibilityLabel={row.label}>
           <NavRowBody row={row} />
@@ -71,7 +73,9 @@ function StubRow({ row }: { row: MoreRow }) {
           {row.value ? <Text>{row.value}</Text> : null}
         </>
       );
-      if (!row.onPress) return <View accessibilityState={{ busy: row.busy ?? false }}>{body}</View>;
+      if (!row.onPress) {
+        return <View accessibilityState={{ busy: row.busy ?? false }}>{body}</View>;
+      }
       return (
         <Pressable
           onPress={row.onPress}
@@ -108,7 +112,9 @@ function StubRow({ row }: { row: MoreRow }) {
               <Pressable
                 key={option.key}
                 onPress={() => {
-                  if (!optionDisabled) row.onSelect(option.key);
+                  if (!optionDisabled) {
+                    row.onSelect(option.key);
+                  }
                 }}
                 accessibilityRole="radio"
                 disabled={optionDisabled}

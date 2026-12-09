@@ -11,7 +11,9 @@ export async function loadRequiredFonts(
     // The package catches mounting-time load errors internally. Forward them to
     // the app's reporter so an affected device supplies the actual failure.
     setDynamicLoadingErrorCallback(({ error, fontFamily }) => {
-      if (reportedFontFamilies.has(fontFamily)) return;
+      if (reportedFontFamilies.has(fontFamily)) {
+        return;
+      }
       reportedFontFamilies.add(fontFamily);
       onDynamicFontError(error, fontFamily);
     });

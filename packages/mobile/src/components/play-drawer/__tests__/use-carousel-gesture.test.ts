@@ -36,7 +36,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     cancelAnimation,
@@ -47,20 +49,26 @@ vi.mock('react-native-reanimated', async () => {
     },
     ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
     withTiming: (toValue: unknown, _config?: unknown, onFinished?: (finished: boolean) => void) => {
-      if (onFinished) timingCallbacks.push(onFinished);
+      if (onFinished) {
+        timingCallbacks.push(onFinished);
+      }
       return toValue;
     },
     // Hands the delayed timing's callback to the test, which decides when the time is up.
     withDelay: (delayMs: number, animation: unknown, reduceMotion?: unknown) => {
       const finish = timingCallbacks.pop();
-      if (finish) deadlines.push({ delayMs, reduceMotion, finish });
+      if (finish) {
+        deadlines.push({ delayMs, reduceMotion, finish });
+      }
       return animation;
     },
     // Resolves to its target at once, like the rest of this mock, and hands the
     // completion callback to the test, which decides when the fling lands.
     withSpring: (toValue: unknown, config?: unknown, onFinished?: (finished: boolean) => void) => {
       springStarts.push({ toValue, config } as SpringStart);
-      if (onFinished) springCallbacks.push(onFinished);
+      if (onFinished) {
+        springCallbacks.push(onFinished);
+      }
       return toValue;
     },
     runOnJS:
@@ -151,7 +159,9 @@ function makePager(state: Partial<SwipePagerJsState> = {}, { trackEnd = false }:
     untoldStep,
     tellUntoldStep: () => {
       const step = untoldStep.value;
-      if (step === 0) return;
+      if (step === 0) {
+        return;
+      }
       untoldStep.value = 0;
       requestStep(flingDirection.value > 0 ? 1 : -1, step);
     },
@@ -176,7 +186,9 @@ function makeOptions(overrides: Partial<Options> = {}): Options {
 
 function latestHandlers(): RecordedHandlers {
   const latest = recordedBuilders[recordedBuilders.length - 1];
-  if (!latest) throw new Error('no Gesture.Pan() composed');
+  if (!latest) {
+    throw new Error('no Gesture.Pan() composed');
+  }
   return latest.handlers;
 }
 
@@ -189,14 +201,18 @@ function swipe(handlers: RecordedHandlers, translationX: number, velocityX = 0) 
 
 function landFling() {
   const onFinished = springCallbacks.pop();
-  if (!onFinished) throw new Error('no fling is running');
+  if (!onFinished) {
+    throw new Error('no fling is running');
+  }
   onFinished(true);
 }
 
 /** The waiting release's clock runs out (`finished` false: it was cancelled). */
 function passDeadline(finished = true) {
   const deadline = deadlines[deadlines.length - 1];
-  if (!deadline) throw new Error('no release is waiting');
+  if (!deadline) {
+    throw new Error('no release is waiting');
+  }
   deadline.finish(finished);
 }
 
@@ -553,9 +569,15 @@ describe('useCarouselGesture', () => {
       'discards the release when its %s changes while React is behind',
       (change) => {
         const { pager, catchUp } = releaseWhileBehind();
-        if (change === 'reset') pager.resetGeneration.value += 1;
-        if (change === 'anchor') pager.anchorPage.value = 0;
-        if (change === 'step') pager.uiSteps.value = 2;
+        if (change === 'reset') {
+          pager.resetGeneration.value += 1;
+        }
+        if (change === 'anchor') {
+          pager.anchorPage.value = 0;
+        }
+        if (change === 'step') {
+          pager.uiSteps.value = 2;
+        }
         catchUp();
         pager.resetGeneration.value = 0;
         pager.anchorPage.value = 1;
@@ -568,9 +590,15 @@ describe('useCarouselGesture', () => {
 
     it.each(['touch', 'start', 'cancel'] as const)('discards the release on a new %s interaction', (interaction) => {
       const { pager, handlers, catchUp } = releaseWhileBehind();
-      if (interaction === 'touch') handlers.onTouchesDown({ allTouches: [{ absoluteX: 100, absoluteY: 100 }] });
-      if (interaction === 'start') handlers.onStart({ translationX: 0 });
-      if (interaction === 'cancel') handlers.onTouchesCancelled({ allTouches: [] }, { fail: vi.fn() });
+      if (interaction === 'touch') {
+        handlers.onTouchesDown({ allTouches: [{ absoluteX: 100, absoluteY: 100 }] });
+      }
+      if (interaction === 'start') {
+        handlers.onStart({ translationX: 0 });
+      }
+      if (interaction === 'cancel') {
+        handlers.onTouchesCancelled({ allTouches: [] }, { fail: vi.fn() });
+      }
       pager.jsState.value = { center: 1, hasPrevious: true, hasNext: true, processedStep: 1 };
       catchUp();
       expect(pager.uiSteps.value).toBe(1);
@@ -861,9 +889,15 @@ describe('useCarouselGesture', () => {
       (interaction) => {
         const { pager, catchUp } = releaseOnto({ 0: 'ready', 1: 'loading' });
         const handlers = latestHandlers();
-        if (interaction === 'touch') handlers.onTouchesDown({ allTouches: [{ absoluteX: 100, absoluteY: 100 }] });
-        if (interaction === 'start') handlers.onStart({ translationX: 0 });
-        if (interaction === 'cancel') handlers.onTouchesCancelled({ allTouches: [] }, { fail: vi.fn() });
+        if (interaction === 'touch') {
+          handlers.onTouchesDown({ allTouches: [{ absoluteX: 100, absoluteY: 100 }] });
+        }
+        if (interaction === 'start') {
+          handlers.onStart({ translationX: 0 });
+        }
+        if (interaction === 'cancel') {
+          handlers.onTouchesCancelled({ allTouches: [] }, { fail: vi.fn() });
+        }
         passDeadline();
         catchUp();
         expect(pager.uiSteps.value).toBe(0);
@@ -882,17 +916,28 @@ describe('useCarouselGesture', () => {
       (outcome) => {
         const { pager, pageArt, catchUp, unmount } = releaseOnto({ 0: 'ready', 1: 'loading' });
         expect(clockStops(pager)).toBe(0);
-        if (outcome === 'paints') pageArt.value = { ...pageArt.value, 1: 'ready' };
-        if (outcome === 'fails') pageArt.value = { ...pageArt.value, 1: 'failed' };
+        if (outcome === 'paints') {
+          pageArt.value = { ...pageArt.value, 1: 'ready' };
+        }
+        if (outcome === 'fails') {
+          pageArt.value = { ...pageArt.value, 1: 'failed' };
+        }
         if (outcome === 'touch') {
           latestHandlers().onTouchesDown({ allTouches: [{ absoluteX: 100, absoluteY: 100 }] });
         }
-        if (outcome === 'boundary') pager.jsState.value = { ...pager.jsState.value, hasNext: false };
-        if (outcome === 'unmount') unmount();
-        else catchUp();
+        if (outcome === 'boundary') {
+          pager.jsState.value = { ...pager.jsState.value, hasNext: false };
+        }
+        if (outcome === 'unmount') {
+          unmount();
+        } else {
+          catchUp();
+        }
         expect(clockStops(pager)).toBe(1);
         // Nothing left to stop: a second delivery stops nothing more.
-        if (outcome !== 'unmount') catchUp();
+        if (outcome !== 'unmount') {
+          catchUp();
+        }
         expect(clockStops(pager)).toBe(1);
       },
     );
@@ -1015,13 +1060,19 @@ describe('useCarouselGesture', () => {
       const artCatchesUp = () => {
         pageArt.value = { ...pageArt.value, 2: 'ready' };
       };
-      if (first === 'React') reactCatchesUp();
-      else artCatchesUp();
+      if (first === 'React') {
+        reactCatchesUp();
+      } else {
+        artCatchesUp();
+      }
       catchUp();
       expect(pager.uiSteps.value).toBe(1);
       expect(pager.translateX.value).toBe(0);
-      if (first === 'React') artCatchesUp();
-      else reactCatchesUp();
+      if (first === 'React') {
+        artCatchesUp();
+      } else {
+        reactCatchesUp();
+      }
       catchUp();
       expect(pager.uiSteps.value).toBe(2);
       expect(pager.isAnimating.value).toBe(true);
@@ -1617,7 +1668,9 @@ describe('useCarouselGesture virtual finger', () => {
     renderHook(() => useCarouselGesture(makeOptions({ pager: touched })));
     const handlers = latestHandlers();
     handlers.onStart({ translationX: 0 });
-    for (const translationX of moves) handlers.onUpdate({ translationX });
+    for (const translationX of moves) {
+      handlers.onUpdate({ translationX });
+    }
     handlers.onEnd({ translationX: moves.at(-1), velocityX });
     const byTouch = outcome(touched);
 
@@ -1625,7 +1678,9 @@ describe('useCarouselGesture virtual finger', () => {
     const { result } = renderHook(() => useCarouselGesture(makeOptions({ pager: scripted })));
     const finger = result.current.virtualFinger;
     finger.down();
-    for (const translationX of moves) finger.move(translationX);
+    for (const translationX of moves) {
+      finger.move(translationX);
+    }
     finger.up(velocityX);
 
     expect(outcome(scripted)).toEqual(byTouch);

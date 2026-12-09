@@ -15,15 +15,28 @@ export type GpuFallbackReason =
   | 'cancelled';
 
 export function classifyGpuFallback(reason: unknown): GpuFallbackReason {
-  if (typeof reason !== 'string') return 'render-failed';
+  if (typeof reason !== 'string') {
+    return 'render-failed';
+  }
   const normalized = reason.toLowerCase();
-  if (normalized.includes('cancel') || normalized.includes('superseded')) return 'cancelled';
-  if (normalized.includes('timeout')) return 'presentation-timeout';
-  if (/unknown.role|unsupported.role|unsupported.frame|too.many.holds|active.hold/.test(normalized))
+  if (normalized.includes('cancel') || normalized.includes('superseded')) {
+    return 'cancelled';
+  }
+  if (normalized.includes('timeout')) {
+    return 'presentation-timeout';
+  }
+  if (/unknown.role|unsupported.role|unsupported.frame|too.many.holds|active.hold/.test(normalized)) {
     return 'unsupported-frame';
-  if (/budget|resource.limit|memory|allocation/.test(normalized)) return 'resource-limit';
-  if (/context|egl|device.unavailable/.test(normalized)) return 'context-failed';
-  if (/prepar|atlas|config|manifest/.test(normalized)) return 'preparation-failed';
+  }
+  if (/budget|resource.limit|memory|allocation/.test(normalized)) {
+    return 'resource-limit';
+  }
+  if (/context|egl|device.unavailable/.test(normalized)) {
+    return 'context-failed';
+  }
+  if (/prepar|atlas|config|manifest/.test(normalized)) {
+    return 'preparation-failed';
+  }
   return 'render-failed';
 }
 
@@ -60,8 +73,12 @@ export function resolveGpuFailureScope(
   rawReason: unknown,
   reason: GpuFallbackReason,
 ): ClimbOverlayGPUFailureScope {
-  if (nativeScope === 'frame' || nativeScope === 'context' || nativeScope === 'static') return nativeScope;
-  if (reason === 'unsupported-frame') return 'frame';
+  if (nativeScope === 'frame' || nativeScope === 'context' || nativeScope === 'static') {
+    return nativeScope;
+  }
+  if (reason === 'unsupported-frame') {
+    return 'frame';
+  }
   const normalized = typeof rawReason === 'string' ? rawReason.toLowerCase() : '';
   return DETERMINISTIC_UNSCOPED_REASONS.some((known) => normalized.includes(known)) ? 'static' : 'context';
 }
@@ -72,7 +89,9 @@ const decisions = new Set<string>();
 
 type Context = { boardName: string; apiVersion: number; surface: 'player' | 'editor' };
 function sampled(key: string): boolean {
-  if (!isProductAnalyticsGranted() || decisions.has(key) || decisions.size >= MAX_DECISIONS) return false;
+  if (!isProductAnalyticsGranted() || decisions.has(key) || decisions.size >= MAX_DECISIONS) {
+    return false;
+  }
   decisions.add(key);
   return Math.random() < SAMPLE_RATE;
 }
@@ -102,13 +121,17 @@ export function reportGpuFallback(
   reason: GpuFallbackReason,
   failureScope: ClimbOverlayGPUFailureScope,
 ): void {
-  if (reason === 'cancelled' || !sampled(`failure:${requestId}`)) return;
+  if (reason === 'cancelled' || !sampled(`failure:${requestId}`)) {
+    return;
+  }
   emitDiagnostic(SHARED_EVENTS.AuraGpuFallback, { ...properties(context), reason, failure_scope: failureScope });
 }
 
 /** Cold-preparation observations inform whether the parked CDN work is needed. */
 export function reportGpuPreparation(context: Context, ready: ClimbOverlayGPUReady): void {
-  if (ready.atlasCacheHit || !sampled(`prepare:${ready.requestId}`)) return;
+  if (ready.atlasCacheHit || !sampled(`prepare:${ready.requestId}`)) {
+    return;
+  }
   const bounded = (measurement: number) =>
     Number.isFinite(measurement) ? Math.max(0, Math.min(measurement, 60_000)) : null;
   emitDiagnostic(SHARED_EVENTS.AuraGpuPrepared, {
@@ -135,7 +158,9 @@ export function reportGpuFirstHolds(
   firstHoldsMs: number,
   cold: boolean,
 ): void {
-  if (!sampled(`first-holds:${requestId}`)) return;
+  if (!sampled(`first-holds:${requestId}`)) {
+    return;
+  }
   emitDiagnostic(SHARED_EVENTS.AuraGpuFirstHolds, {
     ...properties(context),
     source,

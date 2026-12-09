@@ -87,7 +87,9 @@ export function isDefaultHomeLayout(layout: SectionLayout<HomeSectionId>): boole
 export type HomeLayoutPreset = 'default' | 'focused' | 'custom';
 
 export function homeLayoutPreset(layout: SectionLayout<HomeSectionId>): HomeLayoutPreset {
-  if (isDefaultHomeLayout(layout)) return 'default';
+  if (isDefaultHomeLayout(layout)) {
+    return 'default';
+  }
   return isFocusedHomeLayout(layout) ? 'focused' : 'custom';
 }
 

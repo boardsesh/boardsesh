@@ -17,8 +17,9 @@ export function appendPartnerWorkout({
 }) {
   const alreadyRecorded = new Set(existingRun?.stages.flatMap((stage) => stage.itemUuids) ?? []).size;
   const remainingCapacity = Math.max(0, MAX_SESSION_WORKOUT_ITEMS - alreadyRecorded);
-  if (items.length > remainingCapacity && run.stages.some((stage) => stage.kind === 'fourByFour'))
+  if (items.length > remainingCapacity && run.stages.some((stage) => stage.kind === 'fourByFour')) {
     throw new Error('Partner workout exceeds stored plan capacity');
+  }
   // Non-round attachments have already committed. Preserve their established
   // partial-add behavior if another local block consumed capacity meanwhile.
   const acceptedItems = items.slice(0, remainingCapacity);

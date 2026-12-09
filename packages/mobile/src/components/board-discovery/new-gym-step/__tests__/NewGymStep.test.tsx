@@ -321,7 +321,9 @@ function typeName(name: string) {
 
 /** The ✓ in the bar, as the last render set it. */
 function saveAction(): HeaderTrailing {
-  if (!header.trailing) throw new Error('no trailing header action');
+  if (!header.trailing) {
+    throw new Error('no trailing header action');
+  }
   return header.trailing;
 }
 

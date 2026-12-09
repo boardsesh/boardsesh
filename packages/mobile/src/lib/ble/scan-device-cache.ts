@@ -37,7 +37,9 @@ export function signalStrengthOf(device: DiscoveredDevice): RssiStrength {
 
 function nextBucket(pushedBucket: RssiStrength, rssi: number): RssiStrength {
   const candidate = classifyRssiStrength(rssi);
-  if (candidate === pushedBucket) return pushedBucket;
+  if (candidate === pushedBucket) {
+    return pushedBucket;
+  }
   // Move as far toward the reading as it clears with the margin: a jump from
   // -85 to -58 lands on good (it cleared -80 by 22 dB), not stuck on weak. The
   // margin is smaller than a bucket, so this never lands past the pushed bucket
@@ -62,13 +64,17 @@ export function upsertDiscoveredDevice(devices: Map<string, DiscoveredDevice>, d
     // callback than the name. Enrich the stored record in place (the connect-time
     // telemetry reads it back later) rather than letting the first packet win and
     // dropping a payload that showed up second.
-    if (device.manufacturerData !== undefined) existingDevice.manufacturerData = device.manufacturerData;
+    if (device.manufacturerData !== undefined) {
+      existingDevice.manufacturerData = device.manufacturerData;
+    }
     if (device.serviceData !== undefined) {
       existingDevice.serviceData = { ...existingDevice.serviceData, ...device.serviceData };
     }
     // Evidence is already accumulated across packets by the adapter. Keep its
     // newest snapshot without publishing a picker update for every packet.
-    if (device.evidence !== undefined) existingDevice.evidence = device.evidence;
+    if (device.evidence !== undefined) {
+      existingDevice.evidence = device.evidence;
+    }
     // Keep RSSI fresh so the sort and the bars follow the climber walking
     // toward a box. Only a bucket change (with hysteresis) re-pushes, so
     // duplicate adverts do not re-render the picker at advert rate. A new object

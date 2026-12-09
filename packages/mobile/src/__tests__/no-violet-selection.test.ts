@@ -59,7 +59,9 @@ const ALLOWLIST: Record<string, number> = {};
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') {
+      continue;
+    }
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walk(full, files);
@@ -75,7 +77,9 @@ function countAll(): Map<string, number> {
   for (const root of SOURCE_ROOTS) {
     for (const file of walk(root)) {
       const uses = countSelectionTernaries(readFileSync(file, 'utf8'));
-      if (uses > 0) counts.set(relative(PACKAGE_ROOT, file), uses);
+      if (uses > 0) {
+        counts.set(relative(PACKAGE_ROOT, file), uses);
+      }
     }
   }
   return counts;

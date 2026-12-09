@@ -43,8 +43,9 @@ export function resolveNotificationRoute(
         typeof payload.versionId !== 'string' ||
         !/^\d+$/.test(payload.versionId) ||
         (resetOfWallUuid !== null && (typeof resetOfWallUuid !== 'string' || !UUID_PATTERN.test(resetOfWallUuid)))
-      )
+      ) {
         return null;
+      }
       const route = sprayImportRoute({
         wallUuid: payload.wallUuid,
         versionId: payload.versionId,
@@ -57,7 +58,9 @@ export function resolveNotificationRoute(
     // unresolved flag leaves it to the picker, which waits for the flag before
     // it opens either.
     case 'board_report_opened':
-      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) return null;
+      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) {
+        return null;
+      }
       return options.directoryReportsEnabled === false
         ? { path: '/boards', params: { board: payload.boardUuid, details: '1' } }
         : { path: '/boards', params: { board: payload.boardUuid, review: '1' } };
@@ -66,7 +69,9 @@ export function resolveNotificationRoute(
     // creator and the gym's owner and admins, carrying { type,
     // notificationUuid, boardUuid, setupChangeEventId }; only the board is read.
     case 'board_setup_changed_by_climber':
-      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) return null;
+      if (typeof payload.boardUuid !== 'string' || !UUID_PATTERN.test(payload.boardUuid)) {
+        return null;
+      }
       return { path: '/boards', params: { board: payload.boardUuid, details: '1' } };
     case 'session_invite':
       return typeof payload.sessionId === 'string'
@@ -103,37 +108,60 @@ export function resolveNotificationRoute(
 
 export function setupNotificationHandlers(router: RouterLike, options: NotificationHandlerOptions = {}): () => void {
   const consume = (response: Notifications.NotificationResponse) => {
-    if (options.canNavigate === false) return;
+    if (options.canNavigate === false) {
+      return;
+    }
     const identifier = response.notification.request.identifier;
-    if (consumedResponses.has(identifier)) return;
+    if (consumedResponses.has(identifier)) {
+      return;
+    }
     const route = resolveNotificationRoute(response.notification, options);
-    if (!route) return;
+    if (!route) {
+      return;
+    }
     consumedResponses.add(identifier);
-    if (response.notification.request.content.data?.type === 'spray_wall_detection_completed')
+    if (response.notification.request.content.data?.type === 'spray_wall_detection_completed') {
       options.onSprayCompletion?.();
-    if (route.path === '/bug-reports/[id]' && route.params?.id) options.onBugReportReply?.(route.params.id);
-    if (route.path === '/(tabs)/home/notifications') options.onRequestNotification?.();
+    }
+    if (route.path === '/bug-reports/[id]' && route.params?.id) {
+      options.onBugReportReply?.(route.params.id);
+    }
+    if (route.path === '/(tabs)/home/notifications') {
+      options.onRequestNotification?.();
+    }
     const href = (route.params ? { pathname: route.path, params: route.params } : route.path) as never;
     // Over the full-screen Wall display, a push to a tab would stack the tabs on
     // top of the kiosk. Close back down to the tabs instead. Root modals (the
     // spray import) still present over it, and nothing changes elsewhere.
-    if (route.path.startsWith('/(tabs)/') && isWallDisplayOpen() && router.dismissTo) router.dismissTo(href);
-    else router.push(href);
+    if (route.path.startsWith('/(tabs)/') && isWallDisplayOpen() && router.dismissTo) {
+      router.dismissTo(href);
+    } else {
+      router.push(href);
+    }
   };
   const responseSubscription = Notifications.addNotificationResponseReceivedListener(consume);
   const receivedSubscription = Notifications.addNotificationReceivedListener((notification) => {
-    if (options.canNavigate !== false && notification.request.content.data?.type === 'spray_wall_detection_completed')
+    if (options.canNavigate !== false && notification.request.content.data?.type === 'spray_wall_detection_completed') {
       options.onSprayCompletion?.();
+    }
     if (options.canNavigate !== false && notification.request.content.data?.type === 'app_feedback_reply') {
       const route = resolveNotificationRoute(notification);
-      if (route?.params?.id) options.onBugReportReply?.(route.params.id);
+      if (route?.params?.id) {
+        options.onBugReportReply?.(route.params.id);
+      }
     }
-    if (options.canNavigate !== false && resolveNotificationRoute(notification)?.path === '/(tabs)/home/notifications')
+    if (
+      options.canNavigate !== false &&
+      resolveNotificationRoute(notification)?.path === '/(tabs)/home/notifications'
+    ) {
       options.onRequestNotification?.();
+    }
   });
   // Preserve the OS response for the existing launch gate; consume once after auth resolves.
   const lastResponse = Notifications.getLastNotificationResponse();
-  if (lastResponse) consume(lastResponse);
+  if (lastResponse) {
+    consume(lastResponse);
+  }
   return () => {
     responseSubscription.remove();
     receivedSubscription.remove();

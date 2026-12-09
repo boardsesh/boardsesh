@@ -31,7 +31,9 @@ let latestNativeToken: { context: string; token: string } | null = null;
 
 async function installationId(): Promise<string> {
   const stored = await SecureStore.getItemAsync(INSTALLATION_KEY);
-  if (stored) return stored;
+  if (stored) {
+    return stored;
+  }
   const created = randomUUID();
   await SecureStore.setItemAsync(INSTALLATION_KEY, created);
   return created;
@@ -63,7 +65,9 @@ export async function registerNotificationDevice(
   force = false,
   devicePushToken?: Notifications.DevicePushToken,
 ): Promise<boolean> {
-  if (!Device.isDevice || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return false;
+  if (!Device.isDevice || (Platform.OS !== 'ios' && Platform.OS !== 'android')) {
+    return false;
+  }
   const generation = captureAuthCredentialGeneration();
   const epoch = lifecycleEpoch;
   try {
@@ -84,8 +88,9 @@ export async function registerNotificationDevice(
       epoch !== lifecycleEpoch ||
       !isAuthCredentialGenerationCurrent(generation) ||
       (devicePushToken && tokenRevision !== nativeTokenRevision)
-    )
+    ) {
       return false;
+    }
     const locale = isSupportedLocale(i18n.language) ? i18n.language : 'en-US';
     const requestKey = JSON.stringify([
       generation,
@@ -98,7 +103,9 @@ export async function registerNotificationDevice(
       devicePushToken ? tokenRevision : undefined,
     ]);
     const pending = registrationRequests.get(requestKey);
-    if (pending) return await pending;
+    if (pending) {
+      return await pending;
+    }
     const request = performRegistration(
       bearer,
       locale,
@@ -113,7 +120,9 @@ export async function registerNotificationDevice(
     try {
       return await request;
     } finally {
-      if (registrationRequests.get(requestKey) === request) registrationRequests.delete(requestKey);
+      if (registrationRequests.get(requestKey) === request) {
+        registrationRequests.delete(requestKey);
+      }
     }
   } catch {
     return false;
@@ -140,21 +149,24 @@ async function performRegistration(
       registration.locale === locale &&
       registration.registeredAt > 0 &&
       Date.now() - registration.registeredAt < 300_000
-    )
+    ) {
       return true;
-    if (Platform.OS === 'android')
+    }
+    if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Boardsesh',
         importance: Notifications.AndroidImportance.DEFAULT,
       });
+    }
     const permission = await Notifications.getPermissionsAsync();
     const status =
       permission.status === 'granted' || !requestPermission
         ? permission.status
         : (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') {
-      if (epoch === lifecycleEpoch && isAuthCredentialGenerationCurrent(generation))
+      if (epoch === lifecycleEpoch && isAuthCredentialGenerationCurrent(generation)) {
         await deactivateNotificationDevice();
+      }
       return false;
     }
     // Permission is granted by now, so asking again (each detection step mount)
@@ -165,11 +177,16 @@ async function performRegistration(
       registration.locale === locale &&
       registration.registeredAt > 0 &&
       Date.now() - registration.registeredAt < 300_000
-    )
+    ) {
       return true;
-    if (epoch !== lifecycleEpoch || !isAuthCredentialGenerationCurrent(generation)) return false;
+    }
+    if (epoch !== lifecycleEpoch || !isAuthCredentialGenerationCurrent(generation)) {
+      return false;
+    }
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-    if (typeof projectId !== 'string') return false;
+    if (typeof projectId !== 'string') {
+      return false;
+    }
     // Supplying the listener's native token avoids another native lookup, which
     // emits another token event on iOS and recursively triggers registration.
     const token = (
@@ -192,9 +209,13 @@ async function performRegistration(
     operations = operations
       .catch(() => {})
       .then(async () => {
-        if (!isCurrentRegistration()) return;
+        if (!isCurrentRegistration()) {
+          return;
+        }
         const deviceId = await installationId();
-        if (!isCurrentRegistration()) return;
+        if (!isCurrentRegistration()) {
+          return;
+        }
         if (
           (!force || devicePushToken) &&
           registration?.bearer === bearer &&
@@ -221,8 +242,12 @@ async function performRegistration(
           { input: { installationId: deviceId, token, platform: Platform.OS, locale } },
           bearer,
         );
-        if (!isCurrentRegistration()) return;
-        if (registration?.bearer === bearer) registration.registeredAt = Date.now();
+        if (!isCurrentRegistration()) {
+          return;
+        }
+        if (registration?.bearer === bearer) {
+          registration.registeredAt = Date.now();
+        }
         registered = true;
       });
     await operations;
@@ -241,12 +266,16 @@ export async function deactivateNotificationDevice(): Promise<void> {
   const generation = captureAuthCredentialGeneration();
   const bearer = previous?.bearer ?? (await getAuthToken().catch(() => null));
   const deviceId = previous?.installationId ?? (await SecureStore.getItemAsync(INSTALLATION_KEY).catch(() => null));
-  if (!previous && !isAuthCredentialGenerationCurrent(generation)) return;
+  if (!previous && !isAuthCredentialGenerationCurrent(generation)) {
+    return;
+  }
   operations = operations
     .catch(() => {})
     .then(async () => {
       try {
-        if (bearer && deviceId) await requestDevice(UNREGISTER, { installationId: deviceId }, bearer);
+        if (bearer && deviceId) {
+          await requestDevice(UNREGISTER, { installationId: deviceId }, bearer);
+        }
       } catch {}
     });
   await operations;

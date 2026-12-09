@@ -132,7 +132,9 @@ export const ProgressView = memo(function ProgressView({
   const toggleBoards = useCallback(() => {
     // Removing expanded rows while retaining their old scroll offset lands the
     // reader deep inside the charts. Return to the overview before collapsing.
-    if (boardsExpanded) listRef.current?.scrollToOffset({ offset: listTopOffset, animated: false });
+    if (boardsExpanded) {
+      listRef.current?.scrollToOffset({ offset: listTopOffset, animated: false });
+    }
     setBoardsExpanded(!boardsExpanded);
   }, [boardsExpanded, listTopOffset]);
 
@@ -180,23 +182,48 @@ export const ProgressView = memo(function ProgressView({
         largestCount: layouts[0]?.count ?? 0,
       }),
     );
-    if (layouts.length > collapsedBoardCount) result.push({ kind: 'expand' });
-    if (knownNoSends && !hasActivity) result.push({ kind: 'empty' });
-    if (recordTipVisible) result.push({ kind: 'tip' });
+    if (layouts.length > collapsedBoardCount) {
+      result.push({ kind: 'expand' });
+    }
+    if (knownNoSends && !hasActivity) {
+      result.push({ kind: 'empty' });
+    }
+    if (recordTipVisible) {
+      result.push({ kind: 'tip' });
+    }
     if (hasSends || hasActivity || data.hasActiveFilters) {
       result.push({ kind: 'progress' });
-      if (data.hardestSend || data.hardestFlash || (data.selectedBoard === 'all' && data.percentile))
+      if (data.hardestSend || data.hardestFlash || (data.selectedBoard === 'all' && data.percentile)) {
         result.push({ kind: 'records' });
-      if (data.periodComparison) result.push({ kind: 'comparison' });
-      if (!hasActivity) result.push({ kind: 'filtered-empty' });
-      if (data.activityHeatmap) result.push({ kind: 'calendar' });
-      if (data.weeklyBars) result.push({ kind: 'activity' });
-      if (data.aggregatedStackedBars) result.push({ kind: 'grades' });
-      if (data.aggregatedFlashRedpointBars) result.push({ kind: 'flash' });
-      if (data.vPointsTimeline) result.push({ kind: 'points' });
+      }
+      if (data.periodComparison) {
+        result.push({ kind: 'comparison' });
+      }
+      if (!hasActivity) {
+        result.push({ kind: 'filtered-empty' });
+      }
+      if (data.activityHeatmap) {
+        result.push({ kind: 'calendar' });
+      }
+      if (data.weeklyBars) {
+        result.push({ kind: 'activity' });
+      }
+      if (data.aggregatedStackedBars) {
+        result.push({ kind: 'grades' });
+      }
+      if (data.aggregatedFlashRedpointBars) {
+        result.push({ kind: 'flash' });
+      }
+      if (data.vPointsTimeline) {
+        result.push({ kind: 'points' });
+      }
     }
-    if (playlistsShelf) result.push({ kind: 'playlists' });
-    if (betaShelf) result.push({ kind: 'beta' });
+    if (playlistsShelf) {
+      result.push({ kind: 'playlists' });
+    }
+    if (betaShelf) {
+      result.push({ kind: 'beta' });
+    }
     return result;
   }, [
     data,

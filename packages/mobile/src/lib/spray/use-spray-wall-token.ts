@@ -31,7 +31,9 @@ export function useSprayWallToken(boardName: string | null | undefined, layoutId
   );
 
   useEffect(() => {
-    if (isSpray) ensureSprayWallLoaded(layoutId as number);
+    if (isSpray) {
+      ensureSprayWallLoaded(layoutId as number);
+    }
   }, [isSpray, layoutId, token]);
 
   return token;

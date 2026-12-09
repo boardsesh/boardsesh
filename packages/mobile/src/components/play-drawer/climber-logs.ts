@@ -216,8 +216,11 @@ export function groupClimberLogs(
   const logsByUser = new Map<string, ClimberLog[]>();
   for (const log of logs) {
     const existing = logsByUser.get(log.userId);
-    if (existing) existing.push(log);
-    else logsByUser.set(log.userId, [log]);
+    if (existing) {
+      existing.push(log);
+    } else {
+      logsByUser.set(log.userId, [log]);
+    }
   }
 
   const groups: ClimberLogGroup[] = [];
@@ -279,9 +282,13 @@ export function partitionClimberLogGroups(groups: readonly ClimberLogGroup[]): {
   const bareSent: ClimberLogGroup[] = [];
   const bareTried: ClimberLogGroup[] = [];
   for (const group of groups) {
-    if (!group.bare) loud.push(group);
-    else if (group.sent) bareSent.push(group);
-    else bareTried.push(group);
+    if (!group.bare) {
+      loud.push(group);
+    } else if (group.sent) {
+      bareSent.push(group);
+    } else {
+      bareTried.push(group);
+    }
   }
   return { loud, bareSent, bareTried };
 }
@@ -341,7 +348,9 @@ export function describeBareNames(groups: readonly ClimberLogGroup[], complete: 
 export function tallyDisagreeingGrades(groups: readonly ClimberLogGroup[]): { difficultyId: number; count: number }[] {
   const countByGrade = new Map<number, number>();
   for (const { disagreeingGradeId } of groups) {
-    if (disagreeingGradeId === null) continue;
+    if (disagreeingGradeId === null) {
+      continue;
+    }
     countByGrade.set(disagreeingGradeId, (countByGrade.get(disagreeingGradeId) ?? 0) + 1);
   }
   return sorted(
@@ -411,9 +420,14 @@ export function splitEveryoneLogs<TLog extends ClimberLog>(
   const followed: TLog[] = [];
   const strangers: TLog[] = [];
   for (const log of logs) {
-    if (log.userId === viewerId || shownFollowingUserIds.has(log.userId)) continue;
-    if (!followedUserIds.has(log.userId)) strangers.push(log);
-    else if (followingCapped) followed.push(log);
+    if (log.userId === viewerId || shownFollowingUserIds.has(log.userId)) {
+      continue;
+    }
+    if (!followedUserIds.has(log.userId)) {
+      strangers.push(log);
+    } else if (followingCapped) {
+      followed.push(log);
+    }
   }
   return { followed, strangers };
 }
@@ -433,7 +447,9 @@ export function foldEarlierLogs(
     isSent(log) && triesOf(log) === 1 && isBareLog(log, boardAngle, climbGradeId);
   const repeatsByAngle = new Map<number, number>();
   for (const log of earlier) {
-    if (isPlainRepeat(log)) repeatsByAngle.set(log.angle, (repeatsByAngle.get(log.angle) ?? 0) + 1);
+    if (isPlainRepeat(log)) {
+      repeatsByAngle.set(log.angle, (repeatsByAngle.get(log.angle) ?? 0) + 1);
+    }
   }
   const folds = sorted(
     [...repeatsByAngle].filter(([, count]) => count >= FOLD_MIN),
@@ -444,10 +460,14 @@ export function foldEarlierLogs(
 
   const lines: EarlierLogLine[] = [];
   for (const log of earlier) {
-    if (isPlainRepeat(log) && foldedAngles.has(log.angle)) continue;
+    if (isPlainRepeat(log) && foldedAngles.has(log.angle)) {
+      continue;
+    }
     lines.push({ kind: 'log', log });
   }
-  for (const [angle, count] of folds) lines.push({ kind: 'fold', angle, count });
+  for (const [angle, count] of folds) {
+    lines.push({ kind: 'fold', angle, count });
+  }
   return lines;
 }
 
@@ -486,7 +506,9 @@ export function buildClimberLogListItems(
   const listedUserIds = new Set<string>();
 
   const pushEarlier = (section: ClimberLogSection, group: ClimberLogGroup) => {
-    if (section.capped || !expandedUserIds.has(group.userId)) return;
+    if (section.capped || !expandedUserIds.has(group.userId)) {
+      return;
+    }
     for (const line of foldEarlierLogs(group.earlier, options.boardAngle, options.climbGradeId)) {
       items.push(
         line.kind === 'log'
@@ -512,7 +534,9 @@ export function buildClimberLogListItems(
   /** A climber with earlier logs takes the whole line, so the way into them fits beside the name. */
   const takesLine = (section: ClimberLogSection, group: ClimberLogGroup) => !section.capped && group.earlier.length > 0;
   const pushBareBlock = (section: ClimberLogSection, result: BareResult, groups: readonly ClimberLogGroup[]) => {
-    if (groups.length === 0) return;
+    if (groups.length === 0) {
+      return;
+    }
     items.push({
       kind: 'bareHeader',
       key: `bareHeader:${section.id}:${result}`,
@@ -521,7 +545,9 @@ export function buildClimberLogListItems(
       count: section.capped ? null : groups.length,
     });
     for (const group of groups) {
-      if (!takesLine(section, group)) continue;
+      if (!takesLine(section, group)) {
+        continue;
+      }
       pushBare(section, [group], true);
       pushEarlier(section, group);
     }
@@ -562,15 +588,21 @@ export function buildClimberLogListItems(
         }
         flush();
       }
-      for (const group of groups) listedUserIds.add(group.userId);
+      for (const group of groups) {
+        listedUserIds.add(group.userId);
+      }
     }
-    if (ownsNotices) items.push(...noticeItems);
+    if (ownsNotices) {
+      items.push(...noticeItems);
+    }
   }
   return items;
 }
 
 export function describeResult(log: ClimberLog): ClimberLogResult {
-  if (log.status === 'flash') return { kind: 'flash' };
+  if (log.status === 'flash') {
+    return { kind: 'flash' };
+  }
   return { kind: log.status === 'send' ? 'sent' : 'noSend', tries: triesOf(log) };
 }
 
@@ -583,7 +615,9 @@ export function deriveCrewCounts(
   result: { summary: FollowingClimbAscentsSummary } | undefined,
   boardAngle: number,
 ): CrewCounts | null {
-  if (!result || result.summary.climberCount === 0) return null;
+  if (!result || result.summary.climberCount === 0) {
+    return null;
+  }
   const atAngle = result.summary.byAngle.find((entry) => entry.angle === boardAngle);
   return {
     climbers: result.summary.climberCount,
@@ -599,8 +633,12 @@ export function deriveCrewCounts(
  * row count that the 100-log cap could make wrong.
  */
 export function followingSectionCount(counts: CrewCounts | null, filters: ClimberLogFilters): number | null {
-  if (!counts || filters.withNotes) return null;
-  if (filters.sendsOnly) return filters.angleOnly ? counts.sendersAtAngle : counts.senders;
+  if (!counts || filters.withNotes) {
+    return null;
+  }
+  if (filters.sendsOnly) {
+    return filters.angleOnly ? counts.sendersAtAngle : counts.senders;
+  }
   return filters.angleOnly ? counts.climbersAtAngle : counts.climbers;
 }
 
@@ -613,7 +651,9 @@ export function followingSectionCount(counts: CrewCounts | null, filters: Climbe
  * deliver is worse than no notice.
  */
 export function otherAnglesNoticeCount(counts: CrewCounts | null, filters: ClimberLogFilters): number {
-  if (!counts || !filters.angleOnly || filters.withNotes) return 0;
+  if (!counts || !filters.angleOnly || filters.withNotes) {
+    return 0;
+  }
   const elsewhere = filters.sendsOnly
     ? counts.senders - counts.sendersAtAngle
     : counts.climbers - counts.climbersAtAngle;

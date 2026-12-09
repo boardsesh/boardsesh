@@ -325,7 +325,9 @@ describe.each(PILLS)("%s: the header's You have the board pill", (_pill, climb, 
   };
   function Header({ linked, keepPill }: { linked: boolean; keepPill: boolean }) {
     useOwedDropAnnouncement(linked);
-    if (!linked && !keepPill) return null;
+    if (!linked && !keepPill) {
+      return null;
+    }
     // A fresh prop each render: the settled header redraws the pill as the link drops.
     return createElement(BoardHeldCapsule, {
       ledless: false,

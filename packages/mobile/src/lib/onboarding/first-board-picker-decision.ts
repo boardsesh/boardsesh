@@ -64,9 +64,13 @@ export type FirstBoardPickerInput = {
  * (a phone clock behind the server) is as new as an account gets.
  */
 export function isNewAccount(accountCreatedAt: string | null | undefined, nowMs: number): boolean {
-  if (!accountCreatedAt) return false;
+  if (!accountCreatedAt) {
+    return false;
+  }
   const createdMs = Date.parse(accountCreatedAt);
-  if (Number.isNaN(createdMs)) return false;
+  if (Number.isNaN(createdMs)) {
+    return false;
+  }
   return nowMs - createdMs <= NEW_ACCOUNT_MAX_AGE_MS;
 }
 
@@ -81,10 +85,20 @@ export function decideFirstBoardPicker(input: FirstBoardPickerInput): FirstBoard
   if (!input.userId || !input.accountCreatedAt || Number.isNaN(Date.parse(input.accountCreatedAt))) {
     return 'profile_unavailable';
   }
-  if (!isNewAccount(input.accountCreatedAt, input.nowMs)) return 'not_new_account';
-  if (!input.enabled) return 'kill_switch';
-  if (input.offline) return 'offline';
-  if (input.timesShown === null) return 'storage_error';
-  if (input.timesShown >= FIRST_BOARD_PICKER_MAX_SHOWS) return 'shown_twice';
+  if (!isNewAccount(input.accountCreatedAt, input.nowMs)) {
+    return 'not_new_account';
+  }
+  if (!input.enabled) {
+    return 'kill_switch';
+  }
+  if (input.offline) {
+    return 'offline';
+  }
+  if (input.timesShown === null) {
+    return 'storage_error';
+  }
+  if (input.timesShown >= FIRST_BOARD_PICKER_MAX_SHOWS) {
+    return 'shown_twice';
+  }
   return 'presented';
 }

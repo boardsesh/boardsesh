@@ -68,7 +68,9 @@ const CLIMB = { uuid: '0A1B2C3D4E5F60718293A4B5C6D7E8F9', name: 'Crimpy Thing' }
 
 function lastDrawerProps(): Record<string, unknown> {
   const props = drawerProps.calls.at(-1);
-  if (!props) throw new Error('PlayDrawer never rendered');
+  if (!props) {
+    throw new Error('PlayDrawer never rendered');
+  }
   return props;
 }
 

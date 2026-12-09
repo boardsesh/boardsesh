@@ -57,7 +57,9 @@ vi.mock('react-native', () => ({
     testID?: string;
     onLayout?: (event: { nativeEvent: { layout: { y: number } } }) => void;
   }) => {
-    if (testID && onLayout) layouts.set(testID, onLayout);
+    if (testID && onLayout) {
+      layouts.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID }, children);
   },
   Keyboard: {
@@ -136,7 +138,9 @@ vi.mock('../../../providers/sheet-presentation-provider', () => ({
     managedSheet.open = open;
     return {
       onChange: (index: number) => {
-        if (index === -1) onClose?.();
+        if (index === -1) {
+          onClose?.();
+        }
       },
       onFullyDismissed: () => {},
     };

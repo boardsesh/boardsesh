@@ -110,9 +110,13 @@ function downloadLifecycleOptions(): Pick<SyncOptions, 'getScopeDownloadContext'
   const generation = getDownloadActivityGeneration();
   return {
     getScopeDownloadContext(scopeKey) {
-      if (generation !== getDownloadActivityGeneration()) return undefined;
+      if (generation !== getDownloadActivityGeneration()) {
+        return undefined;
+      }
       const request = getDownloadRequest(scopeKey);
-      if (!request) return undefined;
+      if (!request) {
+        return undefined;
+      }
       return {
         requestId: request.requestId,
         attemptId: randomUUID(),
@@ -120,9 +124,13 @@ function downloadLifecycleOptions(): Pick<SyncOptions, 'getScopeDownloadContext'
       };
     },
     onScopeDownloadLifecycle(event: ScopeDownloadLifecycleEvent) {
-      if (generation !== getDownloadActivityGeneration() || !isDownloadContextCurrent(event.context)) return;
+      if (generation !== getDownloadActivityGeneration() || !isDownloadContextCurrent(event.context)) {
+        return;
+      }
       const previous = getDownloadRequest(event.scopeKey);
-      if (previous && isDownloadRemovalPending(previous.requestId)) return;
+      if (previous && isDownloadRemovalPending(previous.requestId)) {
+        return;
+      }
       const resumed =
         event.state === 'started' &&
         previous?.attemptId !== undefined &&
@@ -149,19 +157,27 @@ async function reconcileDownloadRequests(db: OfflineDatabase, getEnabledBoards: 
     for (const scopeKey of new Set([...enabled, ...getDownloadRequests().map((request) => request.scopeKey)])) {
       const request = getDownloadRequest(scopeKey);
       if (!enabled.has(scopeKey)) {
-        if (request && isDownloadRemovalPending(request.requestId)) continue;
-        if (request) transitionDownload(request, 'abandoned', { reason: 'disabled' });
+        if (request && isDownloadRemovalPending(request.requestId)) {
+          continue;
+        }
+        if (request) {
+          transitionDownload(request, 'abandoned', { reason: 'disabled' });
+        }
         continue;
       }
       const completed = await isScopeDownloadComplete(db, scopeKey);
-      if (generation !== getDownloadActivityGeneration() || !isAuthCredentialGenerationCurrent(accountGeneration))
+      if (generation !== getDownloadActivityGeneration() || !isAuthCredentialGenerationCurrent(accountGeneration)) {
         return;
+      }
       // A disable/re-enable during the read belongs to a different request.
-      if (getDownloadRequest(scopeKey)?.requestId !== request?.requestId || !getEnabledBoards().includes(scopeKey))
+      if (getDownloadRequest(scopeKey)?.requestId !== request?.requestId || !getEnabledBoards().includes(scopeKey)) {
         continue;
-      if (completed && request)
+      }
+      if (completed && request) {
         transitionDownload(request, 'completed', { completionSource: request.attemptId ? 'recovered' : 'cached' });
-      else if (!completed && !request) requestDownload(scopeKey, 'unknown', 'recovered');
+      } else if (!completed && !request) {
+        requestDownload(scopeKey, 'unknown', 'recovered');
+      }
     }
   } catch {
     // Locked/unavailable storage is retried after the next cycle. Never gate sync.
@@ -210,7 +226,9 @@ function reportMutationStatusListenerFailure({ error, event }: MutationStatusLis
       extra: { tableName: event.tableName, operation: event.operation, status: event.status },
     });
   } catch (reportingError) {
-    if (__DEV__) console.warn('[MutationQueue] delivery-listener error reporter failed:', reportingError);
+    if (__DEV__) {
+      console.warn('[MutationQueue] delivery-listener error reporter failed:', reportingError);
+    }
   }
 }
 
@@ -312,7 +330,9 @@ const reportSnapshotBootstrapError: SnapshotBootstrapErrorReporter = ({
   transferCompleted,
   downloadRequest,
 }) => {
-  if (!isDownloadContextCurrent(downloadContext)) return;
+  if (!isDownloadContextCurrent(downloadContext)) {
+    return;
+  }
   // The funnel's Failed leg (issue #4316). Sentry alone could never answer "what
   // fraction of downloads fail, and at which stage" — it groups by exception
   // shape, not by scope, and expected transport failures are deliberately
@@ -347,7 +367,9 @@ const reportSnapshotBootstrapError: SnapshotBootstrapErrorReporter = ({
   // A teardown is not a defect and there are as many of them as there are lock
   // screens, so it stops at the funnel. Sending them would bury the artifact and
   // database failures this issue exists to surface.
-  if (aborted) return;
+  if (aborted) {
+    return;
+  }
   reportHandledError(
     new Error(`Snapshot bootstrap failed for ${scopeKey} at stage "${stage}" (attempt ${attempt})`, { cause }),
     {
@@ -494,7 +516,9 @@ const reportScopeDownloadComplete: ScopeDownloadCompleteReporter = ({
   phases,
   downloadRequest,
 }) => {
-  if (!isDownloadContextCurrent(downloadContext)) return;
+  if (!isDownloadContextCurrent(downloadContext)) {
+    return;
+  }
   recordDownloadCompleted(scopeKey, downloadRequest);
   track(SHARED_EVENTS.OfflineBoardDownloadCompleted, {
     ...(downloadContext ? { requestId: downloadContext.requestId, attemptId: downloadContext.attemptId } : {}),
@@ -545,10 +569,14 @@ const reportScopeDownloadStart: ScopeDownloadStartReporter = ({
   downloadContext,
   downloadRequest,
 }) => {
-  if (!isDownloadContextCurrent(downloadContext)) return;
+  if (!isDownloadContextCurrent(downloadContext)) {
+    return;
+  }
   // Disable/re-enable does not purge the cached catalogue. An old queued pull
   // must not consume the replacement request's persisted attribution.
-  if (downloadContext && getDownloadRequest(scopeKey)?.requestId !== downloadContext.requestId) return;
+  if (downloadContext && getDownloadRequest(scopeKey)?.requestId !== downloadContext.requestId) {
+    return;
+  }
   recordDownloadStarted(scopeKey, downloadRequest);
   track(SHARED_EVENTS.OfflineBoardDownloadStarted, {
     ...(downloadContext ? { requestId: downloadContext.requestId, attemptId: downloadContext.attemptId } : {}),
@@ -585,7 +613,9 @@ function combinedScopeDownloadCompleteReporter(
 ): ScopeDownloadCompleteReporter {
   const generation = getDownloadActivityGeneration();
   return (info) => {
-    if (generation !== getDownloadActivityGeneration()) return;
+    if (generation !== getDownloadActivityGeneration()) {
+      return;
+    }
     reportScopeDownloadComplete(info);
     // After the event has read its telemetry: the download is done, so the
     // screen lock goes back and the store forgets the board.
@@ -624,7 +654,9 @@ const reportedCoverageVerdicts = new Set<string>();
 
 const reportCoverageEvaluated: CoverageEvaluatedReporter = ({ verdict, markerAgeDays, outcome }) => {
   const dedupeKey = `${verdict}:${outcome}`;
-  if (reportedCoverageVerdicts.has(dedupeKey)) return;
+  if (reportedCoverageVerdicts.has(dedupeKey)) {
+    return;
+  }
   reportedCoverageVerdicts.add(dedupeKey);
   track(SHARED_EVENTS.OfflineSyncCoverageEvaluated, { verdict, markerAgeDays, outcome });
 };
@@ -675,7 +707,9 @@ const readMetered = (state: NetInfoState): boolean =>
  * says why.
  */
 const isOnUnmeteredNetwork = async (): Promise<boolean> => {
-  if (isConnectionMetered !== null) return !isConnectionMetered;
+  if (isConnectionMetered !== null) {
+    return !isConnectionMetered;
+  }
   try {
     isConnectionMetered = readMetered(await NetInfo.fetch());
   } catch {
@@ -709,15 +743,21 @@ export function __resetMeteredStateForTests(): void {
  * confirmed is a better answer than a transport guess made from error prose.
  */
 function classifyCycleErrorKind(error: unknown, expected: boolean, status: number | null): string {
-  if (error instanceof Error && error.name === 'AbortError') return 'aborted';
+  if (error instanceof Error && error.name === 'AbortError') {
+    return 'aborted';
+  }
   // `reason`, not `backend`: it is already gated on the kill switch, and it has
   // resolved a captive portal or a dead uplink to `device_offline` rather than
   // blaming our server for the phone's problem.
   if (isServerUnavailableError(error) || getConnectivitySnapshot().reason === 'backend_unreachable') {
     return 'server_unavailable';
   }
-  if (expected) return 'network';
-  if (status !== null) return 'server';
+  if (expected) {
+    return 'network';
+  }
+  if (status !== null) {
+    return 'server';
+  }
   return error instanceof Error ? 'exception' : 'non-error';
 }
 
@@ -813,7 +853,9 @@ function reportSyncWriteRetried(report: PullWriteSettledReport): void {
       jsRestartCount: getJsRestartCount(),
     });
   } catch (reportError) {
-    if (__DEV__) console.warn('[Sync] sync write report failed:', reportError);
+    if (__DEV__) {
+      console.warn('[Sync] sync write report failed:', reportError);
+    }
   }
 }
 
@@ -822,8 +864,12 @@ function reportSyncWriteRetried(report: PullWriteSettledReport): void {
 // OfflineSyncBridge.
 export function startBackgroundTracking(): () => void {
   const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-    if (nextState === 'background') setBackgrounded(true);
-    if (nextState === 'active') setBackgrounded(false);
+    if (nextState === 'background') {
+      setBackgrounded(true);
+    }
+    if (nextState === 'active') {
+      setBackgrounded(false);
+    }
   });
   const unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     isConnectionMetered = readMetered(state);
@@ -839,7 +885,9 @@ export function startBackgroundTracking(): () => void {
 const schedulerTriggers: SchedulerTriggers = {
   subscribeForeground(callback) {
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      if (nextState === 'active') callback();
+      if (nextState === 'active') {
+        callback();
+      }
     });
     return () => subscription.remove();
   },
@@ -864,7 +912,9 @@ const schedulerTriggers: SchedulerTriggers = {
 
     return subscribeConnectivityStore(() => {
       const usable = isUsableConnection();
-      if (usable === lastUsable) return;
+      if (usable === lastUsable) {
+        return;
+      }
       lastUsable = usable;
       callback(usable);
     });
@@ -882,9 +932,13 @@ let reportedOtherAccountOutboxGeneration: number | null = null;
 function reportOutboxOwnerRefused(reason: OutboxOwnerRefusal): void {
   // The moment between sign-in and the stamp is ordinary; leave a trail only.
   addErrorBreadcrumb({ category: 'offline-sync.outbox-owner', message: `Drain declined: ${reason}`, level: 'info' });
-  if (reason !== 'other-account') return;
+  if (reason !== 'other-account') {
+    return;
+  }
   const generation = captureAuthCredentialGeneration();
-  if (reportedOtherAccountOutboxGeneration === generation) return;
+  if (reportedOtherAccountOutboxGeneration === generation) {
+    return;
+  }
   reportedOtherAccountOutboxGeneration = generation;
   reportHandledError(new Error('Offline outbox held: the local database belongs to another account'), {
     level: 'warning',
@@ -941,11 +995,15 @@ export function drainMutationQueue(
         })),
     onMutationStatusError: options?.onMutationStatusError ?? reportMutationStatusListenerFailure,
     onMutationStatus: (event) => {
-      if (!isAuthCredentialGenerationCurrent(sourceGeneration)) return;
+      if (!isAuthCredentialGenerationCurrent(sourceGeneration)) {
+        return;
+      }
       try {
         options?.onMutationStatus?.(event);
       } finally {
-        if (isAuthCredentialGenerationCurrent(sourceGeneration)) publishMutationDelivery(event);
+        if (isAuthCredentialGenerationCurrent(sourceGeneration)) {
+          publishMutationDelivery(event);
+        }
       }
     },
     // Composed, not defaulted (unlike the reporters above): telemetry for a
@@ -974,8 +1032,12 @@ async function forgetCompletedUserStartedDownloads(db: OfflineDatabase): Promise
   try {
     for (const scopeKey of getPendingUserStartedDownloads()) {
       const completed = await isScopeDownloadComplete(db, scopeKey);
-      if (generation !== getDownloadActivityGeneration()) return;
-      if (completed) clearUserStartedDownload(scopeKey);
+      if (generation !== getDownloadActivityGeneration()) {
+        return;
+      }
+      if (completed) {
+        clearUserStartedDownload(scopeKey);
+      }
     }
   } catch {
     // A database that cannot answer now is asked again at the end of the next cycle.
@@ -992,11 +1054,17 @@ async function forgetCompletedUserStartedDownloads(db: OfflineDatabase): Promise
 function downloadTrackingProgressSink(db: OfflineDatabase, onProgress: SyncProgressSink | undefined): SyncProgressSink {
   const generation = getDownloadActivityGeneration();
   return (progress) => {
-    if (generation !== getDownloadActivityGeneration()) return;
+    if (generation !== getDownloadActivityGeneration()) {
+      return;
+    }
     try {
-      if (noteDownloadProgress(progress) === 'idle') void forgetCompletedUserStartedDownloads(db);
+      if (noteDownloadProgress(progress) === 'idle') {
+        void forgetCompletedUserStartedDownloads(db);
+      }
     } catch (error) {
-      if (__DEV__) console.warn('[Sync] download keep-awake tracking failed:', error);
+      if (__DEV__) {
+        console.warn('[Sync] download keep-awake tracking failed:', error);
+      }
     }
     onProgress?.(progress);
   };
@@ -1038,7 +1106,9 @@ export type SignedInAccount =
 export async function readSignedInAccount(): Promise<SignedInAccount> {
   const generation = captureAuthCredentialGeneration();
   const token = await getAuthToken();
-  if (!token || !isAuthCredentialGenerationCurrent(generation)) return { status: 'unsettled' };
+  if (!token || !isAuthCredentialGenerationCurrent(generation)) {
+    return { status: 'unsettled' };
+  }
   const userId = userIdFromJwt(token);
   return userId ? { status: 'signed-in', userId } : { status: 'no-user-id' };
 }

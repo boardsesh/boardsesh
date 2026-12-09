@@ -26,8 +26,12 @@ export function sprayBackgroundGate(input: {
   status: 'pending' | 'error' | 'success';
   art: SprayWallArt | null | undefined;
 }): SprayBackgroundGate {
-  if (input.status === 'pending') return { kind: 'loading' };
-  if (input.status === 'error' || !input.art) return { kind: 'unsupported' };
+  if (input.status === 'pending') {
+    return { kind: 'loading' };
+  }
+  if (input.status === 'error' || !input.art) {
+    return { kind: 'unsupported' };
+  }
   const { quality, status } = input.art;
   if (quality.verdict === 'FAIL' || status === 'REFUSED') {
     return { kind: 'locked', reason: quality.reason === 'no-pins' ? 'no-pins' : 'retake' };
@@ -63,16 +67,32 @@ export function backgroundPickerNote(
   value: SprayWallBackground,
   isDraft: boolean,
 ): 'lockedNoPins' | 'lockedRetake' | 'generating' | 'failed' | 'preview' | 'soft' | 'volumes' | null {
-  if (gate.kind === 'locked') return gate.reason === 'no-pins' ? 'lockedNoPins' : 'lockedRetake';
-  if (gate.kind !== 'open') return null;
-  if (isDraft) return 'preview';
-  if (value === 'photo') return null;
+  if (gate.kind === 'locked') {
+    return gate.reason === 'no-pins' ? 'lockedNoPins' : 'lockedRetake';
+  }
+  if (gate.kind !== 'open') {
+    return null;
+  }
+  if (isDraft) {
+    return 'preview';
+  }
+  if (value === 'photo') {
+    return null;
+  }
   // NONE on a published version means the job is queued by this very read
   // (old recipe, or a wall published before generated looks): still coming.
-  if (gate.status === 'pending' || gate.status === 'none') return 'generating';
-  if (gate.status === 'failed') return 'failed';
-  if (gate.soft) return 'soft';
-  if (value === 'hold-cutouts') return 'volumes';
+  if (gate.status === 'pending' || gate.status === 'none') {
+    return 'generating';
+  }
+  if (gate.status === 'failed') {
+    return 'failed';
+  }
+  if (gate.soft) {
+    return 'soft';
+  }
+  if (value === 'hold-cutouts') {
+    return 'volumes';
+  }
   return null;
 }
 
@@ -85,7 +105,11 @@ export function backgroundPickerNote(
 export function sprayArtRefusalMessageKey(
   reason: string | null | undefined,
 ): 'notAvailableNoPins' | 'notAvailableSmall' | 'notAvailable' {
-  if (reason === 'no-pins') return 'notAvailableNoPins';
-  if (reason === 'small-frame') return 'notAvailableSmall';
+  if (reason === 'no-pins') {
+    return 'notAvailableNoPins';
+  }
+  if (reason === 'small-frame') {
+    return 'notAvailableSmall';
+  }
   return 'notAvailable';
 }

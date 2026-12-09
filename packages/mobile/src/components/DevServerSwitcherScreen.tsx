@@ -34,7 +34,9 @@ import { MEDIUM_LARGE_SNAP_POINTS } from './sheet-snap-points';
 
 function getTailscaleHosts(): string[] {
   const hosts = Constants.expoConfig?.extra?.tailscaleHosts;
-  if (!Array.isArray(hosts)) return [];
+  if (!Array.isArray(hosts)) {
+    return [];
+  }
   return hosts.filter((host): host is string => typeof host === 'string' && host.length > 0);
 }
 
@@ -49,9 +51,13 @@ function formatBundlerSubtitle(bundler: DiscoveredBundler): string {
 }
 
 function formatStartedAt(value: string | null | undefined): string {
-  if (!value) return 'unknown';
+  if (!value) {
+    return 'unknown';
+  }
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
   return date.toLocaleString();
 }
 
@@ -159,7 +165,9 @@ export function DevServerSwitcherScreen() {
         // i18n-ignore-next-line
         cancelLabel: 'Cancel',
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       switchMutation.mutate(bundler);
     },
     [confirm, switchMutation],
@@ -182,7 +190,9 @@ export function DevServerSwitcherScreen() {
   const handleAddPromptSave = useCallback(() => {
     const value = addInputValue.trim();
     setIsAddPromptOpen(false);
-    if (value.length === 0) return;
+    if (value.length === 0) {
+      return;
+    }
     addTargetMutation.mutate(value);
   }, [addInputValue, addTargetMutation]);
 
@@ -203,7 +213,9 @@ export function DevServerSwitcherScreen() {
         cancelLabel: 'Cancel',
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       removeTargetMutation.mutate(target);
     },
     [confirm, removeTargetMutation],

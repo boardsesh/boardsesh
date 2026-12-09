@@ -42,7 +42,9 @@ let clearGeneration = 0;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function ignoreStorageError(): void {}
@@ -51,7 +53,9 @@ function readEndedWorkout(candidate: unknown): EndedWorkoutRecord | null {
   const record = readWorkoutRunRecord(candidate);
   const fields = candidate as { endedAtMs?: unknown; userId?: unknown } | null;
   const endedAtMs = fields?.endedAtMs;
-  if (!record || typeof endedAtMs !== 'number' || !Number.isFinite(endedAtMs)) return null;
+  if (!record || typeof endedAtMs !== 'number' || !Number.isFinite(endedAtMs)) {
+    return null;
+  }
   return { ...record, endedAtMs, userId: typeof fields?.userId === 'string' ? fields.userId : null };
 }
 
@@ -60,10 +64,14 @@ function prune(candidates: readonly EndedWorkoutRecord[], nowMs: number): EndedW
   const seen = new Set<string>();
   const kept: EndedWorkoutRecord[] = [];
   for (const record of [...candidates].sort((left, right) => right.endedAtMs - left.endedAtMs)) {
-    if (seen.has(record.sessionId) || nowMs - record.endedAtMs > ENDED_WORKOUT_MAX_AGE_MS) continue;
+    if (seen.has(record.sessionId) || nowMs - record.endedAtMs > ENDED_WORKOUT_MAX_AGE_MS) {
+      continue;
+    }
     seen.add(record.sessionId);
     kept.push(record);
-    if (kept.length >= MAX_ENDED_WORKOUTS) break;
+    if (kept.length >= MAX_ENDED_WORKOUTS) {
+      break;
+    }
   }
   return kept;
 }
@@ -82,7 +90,9 @@ function persist(next: readonly EndedWorkoutRecord[]): void {
  * kept.
  */
 export function rememberEndedWorkout(record: WorkoutRunRecord, nowMs: number, userId: string | null): void {
-  if (record.run.stages.length === 0) return;
+  if (record.run.stages.length === 0) {
+    return;
+  }
   const ended: EndedWorkoutRecord = { ...record, endedAtMs: nowMs, userId };
   delete (ended as { pendingStart?: true }).pendingStart;
   records = prune([ended, ...records.filter((kept) => kept.sessionId !== record.sessionId)], nowMs);
@@ -91,19 +101,25 @@ export function rememberEndedWorkout(record: WorkoutRunRecord, nowMs: number, us
   // ones a cold start has not loaded yet.
   const clearGenerationAtWrite = clearGeneration;
   void hydrateEndedWorkouts(nowMs).then(() => {
-    if (clearGenerationAtWrite === clearGeneration) persist(records);
+    if (clearGenerationAtWrite === clearGeneration) {
+      persist(records);
+    }
   });
 }
 
 /** The recap for `sessionId`, or null. */
 export function getEndedWorkout(sessionId: string | null | undefined): EndedWorkoutRecord | null {
-  if (!sessionId) return null;
+  if (!sessionId) {
+    return null;
+  }
   return records.find((record) => record.sessionId === sessionId) ?? null;
 }
 
 /** A tick deleted from the logbook: out of every recap's tick log, so a summary stops counting it. */
 export function forgetEndedWorkoutTick(tickUuid: string, nowMs: number): void {
-  if (!records.some((record) => record.log?.some((entry) => entry.tickUuid === tickUuid))) return;
+  if (!records.some((record) => record.log?.some((entry) => entry.tickUuid === tickUuid))) {
+    return;
+  }
   records = records.map((record) =>
     record.log?.some((entry) => entry.tickUuid === tickUuid)
       ? { ...record, log: record.log.filter((entry) => entry.tickUuid !== tickUuid) }
@@ -112,7 +128,9 @@ export function forgetEndedWorkoutTick(tickUuid: string, nowMs: number): void {
   emit();
   const clearGenerationAtWrite = clearGeneration;
   void hydrateEndedWorkouts(nowMs).then(() => {
-    if (clearGenerationAtWrite === clearGeneration) persist(records);
+    if (clearGenerationAtWrite === clearGeneration) {
+      persist(records);
+    }
   });
 }
 
@@ -131,9 +149,13 @@ export function hydrateEndedWorkouts(nowMs: number): Promise<void> {
     }
     const storedRecords = Array.isArray(stored?.records) ? stored.records : [];
     const read = storedRecords.map(readEndedWorkout).filter((record): record is EndedWorkoutRecord => record !== null);
-    if (read.length === 0) return;
+    if (read.length === 0) {
+      return;
+    }
     // A sign-out landed while the read was in flight: what was read is gone.
-    if (generationAtRead !== clearGeneration) return;
+    if (generationAtRead !== clearGeneration) {
+      return;
+    }
     const inMemory = new Set(records.map((record) => record.sessionId));
     const next = prune([...records, ...read.filter((record) => !inMemory.has(record.sessionId))], nowMs);
     records = next;
@@ -165,7 +187,9 @@ export function useEndedWorkout(sessionId: string | null | undefined): EndedWork
 
 /** The newest recap `userId` ran on this phone, or null. Another account's recap never answers. */
 export function getLatestEndedWorkout(userId: string | null | undefined): EndedWorkoutRecord | null {
-  if (!userId) return null;
+  if (!userId) {
+    return null;
+  }
   return records.find((record) => record.userId === userId) ?? null;
 }
 

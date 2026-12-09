@@ -55,11 +55,15 @@ export function useSprayImportProgress(boards: UserBoard[]) {
     [boards],
   );
   const mergedBoards = useMemo(() => {
-    if (!query.data) return boards;
+    if (!query.data) {
+      return boards;
+    }
     const imports = new Map(query.data.map((progress) => [progress.wallUuid, progress]));
     const requested = new Set(wallUuids);
     return boards.map((board) => {
-      if (!requested.has(board.uuid)) return board;
+      if (!requested.has(board.uuid)) {
+        return board;
+      }
       const sprayImport = imports.get(board.uuid) ?? null;
       return board.sprayImport === sprayImport ? board : { ...board, sprayImport };
     });

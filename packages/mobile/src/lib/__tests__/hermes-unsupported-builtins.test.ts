@@ -17,7 +17,9 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', '__tests__', 'dist', 'gener
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
-    if (statSync(path).isDirectory()) return SKIPPED_DIRECTORIES.has(name) ? [] : sourceFiles(path);
+    if (statSync(path).isDirectory()) {
+      return SKIPPED_DIRECTORIES.has(name) ? [] : sourceFiles(path);
+    }
     return /\.tsx?$/.test(name) && !/\.(test|d)\.tsx?$/.test(name) ? [path] : [];
   });
 }

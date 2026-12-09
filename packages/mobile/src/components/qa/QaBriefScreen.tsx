@@ -66,7 +66,9 @@ export function QaBriefScreen() {
     () => () => {
       const after = pendingAfterCloseRef.current;
       pendingAfterCloseRef.current = null;
-      if (after) requestAnimationFrame(after);
+      if (after) {
+        requestAnimationFrame(after);
+      }
     },
     [],
   );
@@ -77,19 +79,27 @@ export function QaBriefScreen() {
   }, [presentQaVerdict]);
 
   const handleLeavePreview = useCallback(() => {
-    if (!surfingAvailable || leaving) return;
+    if (!surfingAvailable || leaving) {
+      return;
+    }
     setLeaving(true);
     void returnToOwnTrack(earlyUpdatesMember)
       .then((outcome) => {
         track(QA_PREVIEW_LEFT_EVENT, { prNumber: runningPrNumber });
         // The app is restarting onto the other bundle; this screen is about to
         // be torn down and has nothing left to show.
-        if (outcome === 'reloading') return;
+        if (outcome === 'reloading') {
+          return;
+        }
         setLeaving(false);
         // nothing-to-load confirms production is the selected track. A refused
         // exit rejects into the failure handler instead of reporting success.
-        if (outcome === 'nothing-to-load') showToast(t('qa.shared.backOnProduction'), 'info');
-        if (outcome === 'early-updates-next-launch') showToast(t('qa.shared.backOnEarlyUpdates'), 'info');
+        if (outcome === 'nothing-to-load') {
+          showToast(t('qa.shared.backOnProduction'), 'info');
+        }
+        if (outcome === 'early-updates-next-launch') {
+          showToast(t('qa.shared.backOnEarlyUpdates'), 'info');
+        }
       })
       .catch((error: unknown) => {
         setLeaving(false);
@@ -224,8 +234,12 @@ export function QaBriefScreen() {
 }
 
 function riskColorFor(tone: QaRiskTone, brandColors: { success: string; warning: string; error: string }): string {
-  if (tone === 'low') return brandColors.success;
-  if (tone === 'medium') return brandColors.warning;
+  if (tone === 'low') {
+    return brandColors.success;
+  }
+  if (tone === 'medium') {
+    return brandColors.warning;
+  }
   return brandColors.error;
 }
 

@@ -54,7 +54,9 @@ vi.mock('../../../lib/ble/ble-manager', () => ({ getBleManager: () => radio }));
 const radioWait = vi.hoisted(() => ({ gate: null as Promise<void> | null, open: () => {} }));
 vi.mock('../../../lib/ble/availability', () => ({
   waitForBlePoweredOn: vi.fn(async () => {
-    if (radioWait.gate) await radioWait.gate;
+    if (radioWait.gate) {
+      await radioWait.gate;
+    }
     return true;
   }),
 }));
@@ -99,13 +101,17 @@ const MY_BOARDS: UserBoard[] = [];
 function fireAppState(nextState: string) {
   appState.currentState = nextState;
   act(() => {
-    for (const handler of appState.handlers) handler(nextState);
+    for (const handler of appState.handlers) {
+      handler(nextState);
+    }
   });
 }
 
 async function flush() {
   await act(async () => {
-    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    for (let tick = 0; tick < 10; tick += 1) {
+      await Promise.resolve();
+    }
   });
 }
 

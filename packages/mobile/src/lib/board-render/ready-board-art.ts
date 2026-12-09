@@ -56,7 +56,9 @@ export function isReadyBoardArtCurrent(
       climbUuid?: string;
     },
 ): snapshot is ReadyBoardArtSnapshot {
-  if (!snapshot) return false;
+  if (!snapshot) {
+    return false;
+  }
   if (
     snapshot.boardName !== expected.boardName ||
     snapshot.layoutId !== expected.layoutId ||
@@ -70,8 +72,9 @@ export function isReadyBoardArtCurrent(
     snapshot.credentialGeneration !== getCredentialGeneration() ||
     snapshot.sprayVersion !== sprayCacheToken(snapshot.boardName, snapshot.layoutId) ||
     (snapshot.boardName === 'spray' && snapshot.sprayGeneration !== sprayPrivacyGeneration(snapshot.layoutId))
-  )
+  ) {
     return false;
+  }
   const entry = getRenderedOverlay(snapshot.overlayCacheKey);
   return entry?.uri === snapshot.overlayUri && entry.generation === snapshot.overlayGeneration;
 }

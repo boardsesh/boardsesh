@@ -37,7 +37,9 @@ const pendingDrawableCopies = new Map<string, Promise<Asset>>();
 const warnedMissingKeys = new Set<string>();
 
 function warnMissing(manifestKey: string, reason: string): void {
-  if (warnedMissingKeys.has(manifestKey)) return;
+  if (warnedMissingKeys.has(manifestKey)) {
+    return;
+  }
   warnedMissingKeys.add(manifestKey);
   // eslint-disable-next-line no-console
   console.warn(
@@ -61,10 +63,14 @@ function warnMissing(manifestKey: string, reason: string): void {
  */
 function tryResolveBundledPathSync(manifestKey: string): string | null {
   const cached = resolvedPaths.get(manifestKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const moduleId = BOARD_BACKGROUND_ASSETS[manifestKey];
-  if (moduleId === undefined) return null;
+  if (moduleId === undefined) {
+    return null;
+  }
 
   try {
     const asset = Asset.fromModule(moduleId);
@@ -96,10 +102,14 @@ function tryResolveBundledPathSync(manifestKey: string): string | null {
  */
 async function resolveBundledPathAsync(manifestKey: string): Promise<string | null> {
   const cached = resolvedPaths.get(manifestKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const pending = pendingPaths.get(manifestKey);
-  if (pending) return pending;
+  if (pending) {
+    return pending;
+  }
   const resolution = materializeBundledPath(manifestKey);
   pendingPaths.set(manifestKey, resolution);
   try {
@@ -114,7 +124,9 @@ async function materializeAndroidDrawable(asset: Asset): Promise<Asset> {
     asset.hash === null ? ['uri', asset.uri, asset.type] : ['hash', asset.hash, asset.type],
   );
   const pending = pendingDrawableCopies.get(cacheIdentity);
-  if (pending) return pending;
+  if (pending) {
+    return pending;
+  }
   const copy = (async () => {
     // Expo marks embedded drawables downloaded for Image compatibility, but
     // native file consumers need a copy. Keep its hash/type so Expo uses the
@@ -223,7 +235,9 @@ export type BackgroundLookupResult = {
  */
 export function tryGetBackgroundPathsSync(params: BackgroundParams): BackgroundLookupResult | null {
   const renderData = getBoardRenderData(params);
-  if (!renderData) return null;
+  if (!renderData) {
+    return null;
+  }
 
   const variant = params.variant ?? 'full';
   const colorScheme = params.colorScheme ?? 'light';
@@ -237,8 +251,11 @@ export function tryGetBackgroundPathsSync(params: BackgroundParams): BackgroundL
       // through to it. Until it lands on disk this is a missing layer, which is
       // the placeholder contract every other board already relies on.
       const photoPath = tryGetSprayPhotoPathSync(sprayPhoto);
-      if (photoPath) paths.push(photoPath);
-      else missingCount++;
+      if (photoPath) {
+        paths.push(photoPath);
+      } else {
+        missingCount++;
+      }
       continue;
     }
     const manifestKey = resolveManifestKey(backgroundImageKey, variant, colorScheme);
@@ -268,7 +285,9 @@ export function tryGetBackgroundPathsSync(params: BackgroundParams): BackgroundL
  */
 export async function ensureBackgroundsCached(params: BackgroundParams): Promise<BackgroundLookupResult | null> {
   const renderData = getBoardRenderData(params);
-  if (!renderData) return null;
+  if (!renderData) {
+    return null;
+  }
 
   const variant = params.variant ?? 'full';
   const colorScheme = params.colorScheme ?? 'light';
@@ -280,8 +299,11 @@ export async function ensureBackgroundsCached(params: BackgroundParams): Promise
       // This is the pass that actually fetches the photograph. Concurrent rows on
       // one wall share the single in-flight download.
       const photoPath = await ensureSprayPhotoCached(sprayPhoto);
-      if (photoPath) paths.push(photoPath);
-      else missingCount++;
+      if (photoPath) {
+        paths.push(photoPath);
+      } else {
+        missingCount++;
+      }
       continue;
     }
     const manifestKey = resolveManifestKey(backgroundImageKey, variant, colorScheme);

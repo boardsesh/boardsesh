@@ -213,12 +213,15 @@ describe('ShelfSection', () => {
         const wrapped = mapLabel.top >= title.bottom;
         expect(wrapped).toBe(width < 200);
         // The tap box leans; the label stays where an unpadded label would be.
-        if (wrapped) expect(mapLabel.top).toBe(title.bottom + 4);
+        if (wrapped) {
+          expect(mapLabel.top).toBe(title.bottom + 4);
+        }
         // Yoga rounds to whole points, so centred is within half a point.
-        else
+        else {
           expect(Math.abs(mapLabel.top + mapLabel.height / 2 - (title.top + title.height / 2))).toBeLessThanOrEqual(
             0.5,
           );
+        }
         expect(contentLabel.top).toBe(Math.max(title.bottom, mapLabel.bottom) + SHELF_HEADER_CONTENT_GAP);
         // Both targets are full size, and the lower one never reaches into the upper one.
         expect(mapTarget.height).toBeGreaterThanOrEqual(TEXT_ACTION_MIN_TARGET[variant]);

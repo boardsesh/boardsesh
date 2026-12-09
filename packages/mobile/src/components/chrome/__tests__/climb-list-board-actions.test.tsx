@@ -40,8 +40,12 @@ vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { board?: string; angle?: number }) => {
-      if (key === 'mobile.listOptions.history') return `Board history, ${options?.board}`;
-      if (key === 'mobile.angleSelector.buttonAria') return `Board angle, ${options?.angle}°`;
+      if (key === 'mobile.listOptions.history') {
+        return `Board history, ${options?.board}`;
+      }
+      if (key === 'mobile.angleSelector.buttonAria') {
+        return `Board angle, ${options?.angle}°`;
+      }
       return key;
     },
   }),
@@ -273,9 +277,15 @@ describe('Climb list angle, history and options', () => {
   it.each(['fixed', 'missing angle', 'missing board'])(
     'drops the angle and keeps menu destinations with %s',
     (scenario) => {
-      if (scenario === 'fixed') state.board = { ...BOARD, isAngleAdjustable: false };
-      if (scenario === 'missing angle') state.board = { ...BOARD, angle: null as unknown as number };
-      if (scenario === 'missing board') state.board = null;
+      if (scenario === 'fixed') {
+        state.board = { ...BOARD, isAngleAdjustable: false };
+      }
+      if (scenario === 'missing angle') {
+        state.board = { ...BOARD, angle: null as unknown as number };
+      }
+      if (scenario === 'missing board') {
+        state.board = null;
+      }
       const { getByRole, queryByRole, queryByText } = render(<ClimbListBoardActions onOpenHistory={vi.fn()} />);
       expect(queryByRole('button', { name: /Board angle/ })).toBeNull();
       expect(queryByText('35°')).toBeNull();

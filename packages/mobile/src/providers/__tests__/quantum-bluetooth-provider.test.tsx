@@ -256,7 +256,9 @@ function installPendingPickerAttempt(): AbortController {
   const abortController = new AbortController();
   transport.requestAndConnect.mockImplementationOnce(async () => {
     const devicePicker = transport.devicePicker;
-    if (!devicePicker) throw new Error('Quantum device picker was not registered');
+    if (!devicePicker) {
+      throw new Error('Quantum device picker was not registered');
+    }
     await devicePicker((onUpdate) => onUpdate([]), undefined, abortController.signal);
     throw new Error('Pending picker unexpectedly selected a device');
   });
@@ -477,8 +479,9 @@ describe('QuantumBluetoothProvider', () => {
       });
       const oldActions = latestActions;
       controller.refresh.mockClear();
-      if (pending === 'board persistence') boardReady = false;
-      else {
+      if (pending === 'board persistence') {
+        boardReady = false;
+      } else {
         leavePending = true;
         sessionRevision += 1;
       }
@@ -576,7 +579,9 @@ describe('QuantumBluetoothProvider', () => {
         finishLegacyBinding = resolve;
       });
       const legacyBinding = pendingBinding.then((binding) => {
-        if (!cancelled) boundBoardId = binding.boardId;
+        if (!cancelled) {
+          boundBoardId = binding.boardId;
+        }
       });
       presence.resetPresence.mockImplementation(() => {
         cancelled = true;
@@ -657,12 +662,15 @@ describe('QuantumBluetoothProvider', () => {
         connectResult = latestActions!.connect();
       });
       await waitFor(() => expect(permissions.request).toHaveBeenCalledOnce());
-      if (cancellation === 'disconnect')
+      if (cancellation === 'disconnect') {
         await act(async () => {
           await latestActions!.disconnect();
         });
-      else if (cancellation === 'selection') view.rerender(provider('xl', 'board-B'));
-      else view.unmount();
+      } else if (cancellation === 'selection') {
+        view.rerender(provider('xl', 'board-B'));
+      } else {
+        view.unmount();
+      }
 
       await act(async () => {
         grantPermission(true);

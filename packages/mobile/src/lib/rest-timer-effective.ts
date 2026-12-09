@@ -28,14 +28,20 @@ let workoutStartBoundary: { sessionId: string; queueItemUuids: ReadonlySet<strin
 /** The stage-boundary rule at a workout's start: on the minute starts its beat, a tick or send rule waits for the tick. */
 function workoutStartTransition(next: RestTimerStagePacing | null): RestTimerPacingTransition | null {
   const boundary = workoutStartBoundary;
-  if (boundary === null || next === null) return null;
+  if (boundary === null || next === null) {
+    return null;
+  }
   if (boundary.sessionId !== next.sessionId || getRestTimerState().crew?.config == null) {
     workoutStartBoundary = null;
     return null;
   }
-  if (!boundary.queueItemUuids.has(next.queueItemUuid)) return null;
+  if (!boundary.queueItemUuids.has(next.queueItemUuid)) {
+    return null;
+  }
   workoutStartBoundary = null;
-  if (next.mode === 'onTheMinute') return 'anchorNow';
+  if (next.mode === 'onTheMinute') {
+    return 'anchorNow';
+  }
   return next.advanceOn === 'deadline' ? null : 'waitForTick';
 }
 
@@ -63,7 +69,9 @@ export function syncRestTimerStagePacing(
   // Always consume a workout's crew boundary, even when an explicit launch
   // overrides it. Leaving it behind would restart a later climb's beat.
   const startTransition = workoutStartTransition(next);
-  if (sameStagePacing(current, next) && transitionOverride === undefined && startTransition === null) return;
+  if (sameStagePacing(current, next) && transitionOverride === undefined && startTransition === null) {
+    return;
+  }
   const settings = getRestPacingSettings();
   const ranOn = followsAnotherMembersCrewClock() ? (crew?.config ?? null) : null;
   const planned = planRestTimerPacingTransition(
@@ -87,7 +95,9 @@ export function syncRestTimerStagePacing(
  * send rule) instead of carrying on the crewmate's beat.
  */
 export function armRestTimerForWorkout(sessionId: string, run: WorkoutRun, nowMs: number): boolean {
-  if (!workoutRunHasPacing(run)) return false;
+  if (!workoutRunHasPacing(run)) {
+    return false;
+  }
   if (getRestTimerState().armed) {
     if (followsAnotherMembersCrewClock()) {
       const queueItemUuids = new Set(

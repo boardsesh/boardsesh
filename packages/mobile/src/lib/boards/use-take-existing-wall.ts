@@ -37,7 +37,9 @@ export function useTakeExistingWall({
   return useCallback(
     async (board: UserBoard): Promise<{ alreadyFollowed: boolean }> => {
       const alreadyFollowed = wallRelation(board, viewerId) !== null;
-      if (!alreadyFollowed) await followWall(board);
+      if (!alreadyFollowed) {
+        await followWall(board);
+      }
       // Before the bind, whose navigation unmounts the flow's screens; undone
       // if the bind fails, so leaving afterwards still counts as a quit.
       const undoSecured = noteBoardFlowSecured();

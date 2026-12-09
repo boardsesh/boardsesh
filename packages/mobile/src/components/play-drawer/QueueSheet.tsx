@@ -85,7 +85,9 @@ export const QueueSheet = forwardRef<QueueSheetHandle, QueueSheetProps>(function
   // Derive-during-render (compiler-safe) — no ref writes, no effect lag.
   const activeOrPresented = isActive || isPresented;
   const [snapshot, setSnapshot] = usePrivacyScopedState(liveQueueData);
-  if (activeOrPresented && snapshot !== liveQueueData) setSnapshot(liveQueueData);
+  if (activeOrPresented && snapshot !== liveQueueData) {
+    setSnapshot(liveQueueData);
+  }
   const { queue, currentClimbQueueItem, historyCount } = snapshot ?? sanitizeQueueSnapshot(liveQueueData);
 
   // The modal's dismiss animation has actually SETTLED (coordinator: header
@@ -117,7 +119,9 @@ export const QueueSheet = forwardRef<QueueSheetHandle, QueueSheetProps>(function
   } = useLogAscentSheetHost(`queue-tick:${managed.sheetId}`, managed.sheetId);
   resetTickRef.current = resetTick;
   useEffect(() => {
-    if (!dismissWhenUncovered || hasTickRequest) return;
+    if (!dismissWhenUncovered || hasTickRequest) {
+      return;
+    }
     invalidateTickRequest();
     managed.handle.dismiss();
   }, [dismissWhenUncovered, hasTickRequest, invalidateTickRequest, managed.handle]);
@@ -130,8 +134,9 @@ export const QueueSheet = forwardRef<QueueSheetHandle, QueueSheetProps>(function
         outcome.status !== 'presented' ||
         request !== tickOpenRequest.current ||
         credentialGeneration !== getCredentialGeneration()
-      )
+      ) {
         return;
+      }
       onTickHistory(item, openLogAscent);
     },
     [managed.waitForPresentation, onTickHistory, openLogAscent],
@@ -144,7 +149,9 @@ export const QueueSheet = forwardRef<QueueSheetHandle, QueueSheetProps>(function
   // (no auto-scroll to the current climb on a re-present).
   const handleSheetChange = useCallback(
     (index: number) => {
-      if (index < 0) invalidateTickRequest();
+      if (index < 0) {
+        invalidateTickRequest();
+      }
       managed.onChange(index);
       setIsPresented(index >= 0);
     },

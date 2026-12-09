@@ -52,7 +52,9 @@ export function useRoutePlayerHandoff({
   viewportHeightRef.current = viewportHeight;
 
   useEffect(() => {
-    if (isPane) return undefined;
+    if (isPane) {
+      return undefined;
+    }
     return registerRoutePlayer(() => ({
       climbUuid: displayedClimbUuidRef.current ?? null,
       offsetY: readScrollOffsetRef.current(),
@@ -64,9 +66,13 @@ export function useRoutePlayerHandoff({
   const pendingHandoff = usePendingPlayerScrollHandoff();
   const restoreRef = useRef<{ offsetY: number; takenAt: number } | null>(null);
   useEffect(() => {
-    if (!isPane || !acceptsHandoff || !pendingHandoff || !displayedClimbUuid) return;
+    if (!isPane || !acceptsHandoff || !pendingHandoff || !displayedClimbUuid) {
+      return;
+    }
     const offsetY = takePlayerScrollHandoff(displayedClimbUuid);
-    if (offsetY === null) return;
+    if (offsetY === null) {
+      return;
+    }
     restoreRef.current = { offsetY, takenAt: Date.now() };
     requestBelowFoldContent();
   }, [isPane, acceptsHandoff, pendingHandoff, displayedClimbUuid, requestBelowFoldContent]);
@@ -74,16 +80,22 @@ export function useRoutePlayerHandoff({
   return useCallback(
     (_contentWidth: number, contentHeight: number) => {
       const restore = restoreRef.current;
-      if (!restore) return;
+      if (!restore) {
+        return;
+      }
       if (Date.now() - restore.takenAt > PLAYER_SCROLL_HANDOFF_TTL_MS) {
         restoreRef.current = null;
         return;
       }
       const maxOffset = contentHeight - viewportHeightRef.current;
-      if (maxOffset <= 0) return;
+      if (maxOffset <= 0) {
+        return;
+      }
       scrollRef.current?.scrollTo({ y: Math.min(restore.offsetY, maxOffset), animated: false });
       // The sections arrive in steps; keep following them until the saved offset fits.
-      if (maxOffset >= restore.offsetY) restoreRef.current = null;
+      if (maxOffset >= restore.offsetY) {
+        restoreRef.current = null;
+      }
     },
     [scrollRef],
   );

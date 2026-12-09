@@ -29,14 +29,16 @@ beforeAll(async () => {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(body));
     };
-    if (request.url === '/api/auth/session')
+    if (request.url === '/api/auth/session') {
       return send(site.cookie ? { user: { id: site.cookie.userId }, authSessionId: site.cookie.authSessionId } : {});
-    if (request.url === '/api/internal/ws-auth')
+    }
+    if (request.url === '/api/internal/ws-auth') {
       return send(
         site.cookie
           ? { authenticated: true, token: tokenFor(site.cookie), ...site.cookie }
           : { authenticated: false, token: null },
       );
+    }
     response.writeHead(404).end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -59,7 +61,9 @@ async function openPage(cookie: Identity, { readSessionFirst = true } = {}) {
   site.cookie = cookie;
   const store = await import('../../auth-store.web');
   const { useAuthToken } = await import('../use-auth-token.web');
-  if (readSessionFirst) await store.synchronizeWebSession();
+  if (readSessionFirst) {
+    await store.synchronizeWebSession();
+  }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);

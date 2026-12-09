@@ -86,7 +86,9 @@ export function WorkoutBlockListView({
 
   const handleToggle = useCallback((blockId: string) => {
     const opening = expandedBlockIdRef.current !== blockId;
-    if (opening) pendingRevealIdRef.current = blockId;
+    if (opening) {
+      pendingRevealIdRef.current = blockId;
+    }
     setExpandedBlockId(opening ? blockId : null);
   }, []);
   const handleTypeChange = useCallback(
@@ -115,13 +117,17 @@ export function WorkoutBlockListView({
     hapticSelection();
     const blockId = makeBlockId();
     const next = addBlock(selectionRef.current, () => blockId, fallbackGradeRef.current);
-    if (next === selectionRef.current) return;
+    if (next === selectionRef.current) {
+      return;
+    }
     pendingRevealIdRef.current = blockId;
     setExpandedBlockId(blockId);
     onChange(next);
   }, [onChange]);
   const handleCardLayout = useCallback((blockId: string, cardView: ViewInstance) => {
-    if (pendingRevealIdRef.current !== blockId) return;
+    if (pendingRevealIdRef.current !== blockId) {
+      return;
+    }
     pendingRevealIdRef.current = null;
     onRevealBlockRef.current?.(cardView);
   }, []);

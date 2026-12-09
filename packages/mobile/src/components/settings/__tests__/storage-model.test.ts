@@ -39,19 +39,25 @@ function rowByKey(input: StorageModelInput, key: string): MoreRow {
   const row = buildStorageModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
 function buttonRow(input: StorageModelInput, key: string): MoreButtonRow {
   const row = rowByKey(input, key);
-  if (row.kind !== 'button') throw new Error(`${key} is not a button`);
+  if (row.kind !== 'button') {
+    throw new Error(`${key} is not a button`);
+  }
   return row;
 }
 
 function valueRow(input: StorageModelInput, key: string): MoreValueRow {
   const row = rowByKey(input, key);
-  if (row.kind !== 'value') throw new Error(`${key} is not a value row`);
+  if (row.kind !== 'value') {
+    throw new Error(`${key} is not a value row`);
+  }
   return row;
 }
 

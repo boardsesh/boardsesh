@@ -249,7 +249,9 @@ export function windowValueSeconds(remainingMs: number): number {
 /** "Stops in 30 seconds", then "Stops in under 10 seconds" (`windowValueSeconds`). */
 export function windowTimeValue(remainingMs: number, t: TFunction): string {
   const seconds = windowValueSeconds(remainingMs);
-  if (seconds < 10) return t('playView.wallControl.stopsInUnderTen');
+  if (seconds < 10) {
+    return t('playView.wallControl.stopsInUnderTen');
+  }
   return t('playView.wallControl.stopsInSeconds', { count: seconds });
 }
 

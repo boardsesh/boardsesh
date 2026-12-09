@@ -19,8 +19,12 @@ const measurements = new Map<string, Measurement>();
 /** Read a fresh-enough measurement, or null when one needs taking. */
 export function readCachedMeasurement(dirName: string, nowMs = Date.now()): number | null | undefined {
   const measurement = measurements.get(dirName);
-  if (!measurement) return undefined;
-  if (nowMs - measurement.measuredAtMs >= MEASUREMENT_TTL_MS) return undefined;
+  if (!measurement) {
+    return undefined;
+  }
+  if (nowMs - measurement.measuredAtMs >= MEASUREMENT_TTL_MS) {
+    return undefined;
+  }
   return measurement.bytes;
 }
 
@@ -31,8 +35,11 @@ export function recordCacheMeasurement(dirName: string, bytes: number | null, no
 
 /** Drop one directory's memo, or all of them. Call after anything that deletes. */
 export function invalidateCacheMeasurement(dirName?: string): void {
-  if (dirName === undefined) measurements.clear();
-  else measurements.delete(dirName);
+  if (dirName === undefined) {
+    measurements.clear();
+  } else {
+    measurements.delete(dirName);
+  }
 }
 
 /**
@@ -49,7 +56,9 @@ export async function measureCacheDirBytes(
   nowMs = Date.now(),
 ): Promise<number | null> {
   const cached = readCachedMeasurement(dirName, nowMs);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   const bytes = await measure();
   recordCacheMeasurement(dirName, bytes, Date.now());
   return bytes;

@@ -21,9 +21,13 @@ const OVERLAY_SELECTOR =
 
 function hidden(element: Element): boolean {
   for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
-    if (ancestor.matches('[hidden], [inert], [aria-hidden="true"]')) return true;
+    if (ancestor.matches('[hidden], [inert], [aria-hidden="true"]')) {
+      return true;
+    }
     const style = getComputedStyle(ancestor);
-    if (style.display === 'none' || style.visibility === 'hidden') return true;
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return true;
+    }
   }
   return false;
 }
@@ -62,8 +66,12 @@ export function usePlayerKeyboardNavigation({
         return;
       }
       const target = event.target;
-      if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
-      if (target.closest(ARROW_CONTROL_SELECTOR)) return;
+      if (!(target instanceof Element) || !event.currentTarget.contains(target)) {
+        return;
+      }
+      if (target.closest(ARROW_CONTROL_SELECTOR)) {
+        return;
+      }
       const action =
         event.key === 'ArrowLeft' && canPrevious
           ? onPrevious
@@ -72,7 +80,9 @@ export function usePlayerKeyboardNavigation({
             : event.key === 'Escape'
               ? onEscape
               : undefined;
-      if (!action) return;
+      if (!action) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       action();

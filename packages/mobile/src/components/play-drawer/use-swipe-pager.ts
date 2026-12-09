@@ -155,12 +155,24 @@ export function nextCenterPage(
   currentId: string | null,
   steppedDirection: -1 | 0 | 1,
 ): number {
-  if (currentId === null) return before.center;
-  if (steppedDirection === 1 && currentId === before.nextId) return before.center + 1;
-  if (steppedDirection === -1 && currentId === before.previousId) return before.center - 1;
-  if (currentId === before.currentId) return before.center;
-  if (currentId === before.nextId) return before.center + 1;
-  if (currentId === before.previousId) return before.center - 1;
+  if (currentId === null) {
+    return before.center;
+  }
+  if (steppedDirection === 1 && currentId === before.nextId) {
+    return before.center + 1;
+  }
+  if (steppedDirection === -1 && currentId === before.previousId) {
+    return before.center - 1;
+  }
+  if (currentId === before.currentId) {
+    return before.center;
+  }
+  if (currentId === before.nextId) {
+    return before.center + 1;
+  }
+  if (currentId === before.previousId) {
+    return before.center - 1;
+  }
   // Somewhere else entirely: the new climb takes the middle page's place.
   return before.center;
 }
@@ -221,9 +233,13 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
   const waitingStepsRef = useRef<{ direction: 1 | -1; step: number }[]>([]);
   const stepInFlightRef = useRef<number | null>(null);
   const startNextStep = useCallback(() => {
-    if (stepInFlightRef.current !== null) return;
+    if (stepInFlightRef.current !== null) {
+      return;
+    }
     const next = waitingStepsRef.current.shift();
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     stepInFlightRef.current = next.step;
     setStepSignal({ direction: next.direction, step: next.step });
     const artWait = artWaitsRef.current.get(next.step);
@@ -246,7 +262,9 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
   );
   const stepRendered = useCallback(
     (step: number) => {
-      if (stepInFlightRef.current === null || step < stepInFlightRef.current) return;
+      if (stepInFlightRef.current === null || step < stepInFlightRef.current) {
+        return;
+      }
       stepInFlightRef.current = null;
       startNextStep();
     },
@@ -256,7 +274,9 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
   const tellUntoldStep = useCallback(() => {
     'worklet';
     const step = untoldStep.value;
-    if (step === 0) return;
+    if (step === 0) {
+      return;
+    }
     untoldStep.value = 0;
     runOnJS(requestStep)(flingDirection.value > 0 ? 1 : -1, step);
   }, [untoldStep, flingDirection, requestStep]);
@@ -278,7 +298,9 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
   useAnimatedReaction(
     () => flingDirection.value !== 0 && Math.abs(translateX.value) >= slideWidth.value * (1 - TELL_JS_REMAINING),
     (incomingBoardHasStopped, before) => {
-      if (incomingBoardHasStopped && !before) tellUntoldStep();
+      if (incomingBoardHasStopped && !before) {
+        tellUntoldStep();
+      }
     },
   );
 
@@ -286,8 +308,12 @@ export function useSwipePager(): { pager: SwipePager; stepSignal: SwipeStepSigna
     () => jsState.value,
     (state) => {
       // The JS thread has not rendered every step yet. It writes again when it has.
-      if (state.processedStep !== uiSteps.value) return;
-      if (state.center === anchorPage.value + flingDirection.value) return;
+      if (state.processedStep !== uiSteps.value) {
+        return;
+      }
+      if (state.center === anchorPage.value + flingDirection.value) {
+        return;
+      }
       cancelAnimation(translateX);
       translateX.value = 0;
       flingDirection.value = 0;
@@ -482,7 +508,9 @@ export function pageOffset(
   const progress = Math.max(-1, Math.min(1, translateX / slideWidth));
   const distance = page - anchorPage + progress;
   // Parked a board width along, out of sight, like every page at rest.
-  if (Math.abs(distance) >= 1) return { visible: false, offset: slideWidth, opacity: 0 };
+  if (Math.abs(distance) >= 1) {
+    return { visible: false, offset: slideWidth, opacity: 0 };
+  }
   const margin = Math.max(0, exitWidth - slideWidth);
   const stretch = Math.min(margin, PAGE_MAX_STRETCH);
   const opacity = margin > stretch ? Math.min(1, (1 - Math.abs(distance)) / PAGE_EDGE_FADE) : 1;

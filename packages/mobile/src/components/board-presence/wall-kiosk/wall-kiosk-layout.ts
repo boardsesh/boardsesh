@@ -101,7 +101,9 @@ export type WallKioskLayoutInput = {
 /** Snap a measured dimension DOWN to the nearest {@link WALL_KIOSK_QUANTUM} so the
  *  engine never claims more space than the pane has. */
 export function quantizeDimension(value: number, quantum: number = WALL_KIOSK_QUANTUM): number {
-  if (!Number.isFinite(value) || value <= 0) return 0;
+  if (!Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
   return Math.floor(value / quantum) * quantum;
 }
 
@@ -121,21 +123,32 @@ function largestExtentAboveFloor(
   hi: number,
   floorArea: number,
 ): number {
-  if (hi <= lo) return lo;
-  if (areaOf(containWith(hi)) >= floorArea) return hi;
-  if (areaOf(containWith(lo)) < floorArea) return lo;
+  if (hi <= lo) {
+    return lo;
+  }
+  if (areaOf(containWith(hi)) >= floorArea) {
+    return hi;
+  }
+  if (areaOf(containWith(lo)) < floorArea) {
+    return lo;
+  }
   let low = lo;
   let high = hi;
   for (let i = 0; i < 40; i += 1) {
     const mid = (low + high) / 2;
-    if (areaOf(containWith(mid)) >= floorArea) low = mid;
-    else high = mid;
+    if (areaOf(containWith(mid)) >= floorArea) {
+      low = mid;
+    } else {
+      high = mid;
+    }
   }
   return low;
 }
 
 function clamp(min: number, value: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
+  if (!Number.isFinite(value)) {
+    return min;
+  }
   return value < min ? min : value > max ? max : value;
 }
 
@@ -155,10 +168,14 @@ export function resolveWallKioskLayout({
 }: WallKioskLayoutInput): WallKioskLayout | null {
   const W = quantizeDimension(paneW - insets.left - insets.right);
   const H = quantizeDimension(paneH - insets.top - insets.bottom);
-  if (W <= 0 || H <= 0 || !(boardAspectRatio > 0)) return null;
+  if (W <= 0 || H <= 0 || !(boardAspectRatio > 0)) {
+    return null;
+  }
 
   const full = computeContainedBoardSize(W, H, boardAspectRatio);
-  if (!full) return null;
+  if (!full) {
+    return null;
+  }
   const fullArea = full.width * full.height;
 
   const railMin = Math.max(RAIL_MIN * heroScale, contentFloorRail);
@@ -183,7 +200,9 @@ export function resolveWallKioskLayout({
   if (previous?.region && previous.region !== region) {
     const incumbentArea = previous.region === 'rail' ? railArea : bandArea;
     const challengerArea = region === 'rail' ? railArea : bandArea;
-    if (challengerArea <= incumbentArea * (1 + LEDGER_AXIS_HYSTERESIS)) region = previous.region;
+    if (challengerArea <= incumbentArea * (1 + LEDGER_AXIS_HYSTERESIS)) {
+      region = previous.region;
+    }
   }
 
   const isRail = region === 'rail';

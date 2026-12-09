@@ -65,5 +65,7 @@ export function subscribeToCredentialChanges(listener: () => void): () => void {
  */
 export function invalidateCredentialSnapshots(): void {
   credentialGeneration += 1;
-  for (const listener of credentialListeners) listener();
+  for (const listener of credentialListeners) {
+    listener();
+  }
 }

@@ -74,14 +74,17 @@ vi.mock('react-native', () => ({
     ref?: { current: unknown };
     onLayout?: (event: LayoutChangeEvent) => void;
   }) => {
-    if (testID === 'sheet-keyboard-host') captures.onHostLayout = onLayout;
+    if (testID === 'sheet-keyboard-host') {
+      captures.onHostLayout = onLayout;
+    }
     if (testID === 'sheet-chrome-column') {
       captures.columnStyle = style;
-      if (ref)
+      if (ref) {
         ref.current = {
           measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) =>
             callback(0, 16, 390, Number(flattenStyle(style).height)),
         };
+      }
     }
     return createElement('div', null, children);
   },
@@ -102,12 +105,16 @@ vi.mock('react-native', () => ({
     // Faithful flatten (arrays merge left-to-right, falsy entries skipped) — the
     // footerless body composes its bottom inset through withSheetBottomInset.
     flatten: function flatten(style: unknown): Record<string, unknown> | undefined {
-      if (style == null || style === false) return undefined;
+      if (style == null || style === false) {
+        return undefined;
+      }
       if (Array.isArray(style)) {
         const out: Record<string, unknown> = {};
         for (const entry of style) {
           const flat = flatten(entry);
-          if (flat) Object.assign(out, flat);
+          if (flat) {
+            Object.assign(out, flat);
+          }
         }
         return out;
       }
@@ -187,7 +194,9 @@ beforeEach(() => {
 });
 
 function flattenStyle(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 

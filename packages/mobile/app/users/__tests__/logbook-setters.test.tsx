@@ -36,7 +36,9 @@ vi.mock('expo-router', () => ({
     setOptions: navigation.setOptions,
     goBack: navigation.goBack,
     addListener: (event: string, listener: () => void) => {
-      if (event === 'removed') navigation.removed = listener;
+      if (event === 'removed') {
+        navigation.removed = listener;
+      }
       return () => {
         navigation.removed = null;
       };

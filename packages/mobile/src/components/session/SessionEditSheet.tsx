@@ -82,7 +82,9 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
 
   const handleChangeName = useCallback(
     (text: string) => {
-      if (updateSession.isError) updateSession.reset();
+      if (updateSession.isError) {
+        updateSession.reset();
+      }
       setName(text);
     },
     [updateSession],
@@ -90,14 +92,18 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
 
   const handleChangeRecap = useCallback(
     (text: string) => {
-      if (updateSession.isError) updateSession.reset();
+      if (updateSession.isError) {
+        updateSession.reset();
+      }
       setRecap(text);
     },
     [updateSession],
   );
 
   const handleSave = useCallback(() => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      return;
+    }
     const nextName = normalize(name);
     const nextNotes = normalize(recap);
     const nameChanged = nextName !== normalize(currentName ?? '');
@@ -112,8 +118,12 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
     // Only send the fields that changed: an omitted field is left untouched
     // server-side, while an explicit null clears it.
     const input: { sessionId: string; name?: string | null; notes?: string | null } = { sessionId };
-    if (nameChanged) input.name = nextName;
-    if (notesChanged) input.notes = nextNotes;
+    if (nameChanged) {
+      input.name = nextName;
+    }
+    if (notesChanged) {
+      input.notes = nextNotes;
+    }
 
     updateSession.mutate(
       { input },

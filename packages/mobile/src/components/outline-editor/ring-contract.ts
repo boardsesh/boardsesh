@@ -31,7 +31,9 @@ import { isValidOutlineRing } from '@boardsesh/board-art-geometry/ring';
  * fallback, which is a correct answer) instead of failing the whole batch.
  */
 export function passesBackendRingContract(ring: readonly number[] | null | undefined): ring is number[] {
-  if (ring == null) return false;
+  if (ring == null) {
+    return false;
+  }
   return isValidOutlineRing(ring);
 }
 

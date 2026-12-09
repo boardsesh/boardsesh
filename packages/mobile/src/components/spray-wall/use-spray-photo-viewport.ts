@@ -29,7 +29,9 @@ export function useSprayPhotoViewport(
   callback.current = onInteractionChange;
   const mounted = useRef(true);
   const reportInteraction = useCallback((active: boolean) => {
-    if (mounted.current) callback.current?.(active);
+    if (mounted.current) {
+      callback.current?.(active);
+    }
   }, []);
   useEffect(() => {
     mounted.current = true;
@@ -58,34 +60,48 @@ export function useSprayPhotoViewport(
   const viewportGesture = useMemo(() => {
     const releasePinch = () => {
       'worklet';
-      if (!isPinching.value) return;
+      if (!isPinching.value) {
+        return;
+      }
       isPinching.value = false;
       interactions.value--;
-      if (interactions.value === 0) runOnJS(reportInteraction)(false);
+      if (interactions.value === 0) {
+        runOnJS(reportInteraction)(false);
+      }
     };
     const pinch = Gesture.Pinch()
       .withRef(pinchRef)
       .onTouchesDown((event) => {
-        if (event.numberOfTouches < 2 || isPinching.value) return;
+        if (event.numberOfTouches < 2 || isPinching.value) {
+          return;
+        }
         isPinching.value = true;
         interactions.value++;
-        if (interactions.value === 1) runOnJS(reportInteraction)(true);
+        if (interactions.value === 1) {
+          runOnJS(reportInteraction)(true);
+        }
       })
       // iOS never begins a two-finger tap that doesn't pinch, so no onFinalize
       // comes to return the lock taken above.
       .onTouchesUp((event) => {
-        if (event.numberOfTouches === 0 && !pinchStarted.value) releasePinch();
+        if (event.numberOfTouches === 0 && !pinchStarted.value) {
+          releasePinch();
+        }
       })
       // A cancel covers every touch, though iOS still reports the count from before it.
       .onTouchesCancelled(() => {
-        if (!pinchStarted.value) releasePinch();
+        if (!pinchStarted.value) {
+          releasePinch();
+        }
       })
       .onStart((event) => {
         pinchStarted.value = true;
         if (!isPinching.value) {
           isPinching.value = true;
           interactions.value++;
-          if (interactions.value === 1) runOnJS(reportInteraction)(true);
+          if (interactions.value === 1) {
+            runOnJS(reportInteraction)(true);
+          }
         }
         pointerCount.value = event.numberOfPointers;
         startZoom.value = zoom.value;
@@ -144,34 +160,47 @@ export function useSprayPhotoViewport(
       .maxPointers(1)
       .manualActivation(true)
       .onTouchesMove((_event, manager) => {
-        if (panEnabled && zoom.value > 1 && !isPinching.value) manager.activate();
-        else manager.fail();
+        if (panEnabled && zoom.value > 1 && !isPinching.value) {
+          manager.activate();
+        } else {
+          manager.fail();
+        }
       })
       .onStart((event) => {
         lastX.value = event.translationX;
         lastY.value = event.translationY;
         panning.value = true;
         interactions.value++;
-        if (interactions.value === 1) runOnJS(reportInteraction)(true);
+        if (interactions.value === 1) {
+          runOnJS(reportInteraction)(true);
+        }
       })
       .onUpdate((event) => {
         const dx = event.translationX - lastX.value,
           dy = event.translationY - lastY.value;
         lastX.value = event.translationX;
         lastY.value = event.translationY;
-        if (isPinching.value) return;
+        if (isPinching.value) {
+          return;
+        }
         panFractionX.value =
           clampViewportPan(panFractionX.value * width + dx, width, zoom.value, SPRAY_PHOTO_MIN_PAN_TRAVEL) / width;
         panFractionY.value =
           clampViewportPan(panFractionY.value * height + dy, height, zoom.value, SPRAY_PHOTO_MIN_PAN_TRAVEL) / height;
       })
       .onFinalize(() => {
-        if (!panning.value) return;
+        if (!panning.value) {
+          return;
+        }
         panning.value = false;
         interactions.value--;
-        if (interactions.value === 0) runOnJS(reportInteraction)(false);
+        if (interactions.value === 0) {
+          runOnJS(reportInteraction)(false);
+        }
       });
-    if (failures.length) pan.requireExternalGestureToFail(...failures);
+    if (failures.length) {
+      pan.requireExternalGestureToFail(...failures);
+    }
     // A pinch only starts once the fingers spread or close, so a plain two-finger
     // drag would not move the photo. In the editors one finger draws or taps, which
     // leaves two fingers as the only way to pan. Once the pinch runs, it owns the pan.
@@ -184,24 +213,32 @@ export function useSprayPhotoViewport(
         lastTwoY.value = event.translationY;
         twoFingerPanning.value = true;
         interactions.value++;
-        if (interactions.value === 1) runOnJS(reportInteraction)(true);
+        if (interactions.value === 1) {
+          runOnJS(reportInteraction)(true);
+        }
       })
       .onUpdate((event) => {
         const dx = event.translationX - lastTwoX.value,
           dy = event.translationY - lastTwoY.value;
         lastTwoX.value = event.translationX;
         lastTwoY.value = event.translationY;
-        if (!panEnabled || pinchStarted.value) return;
+        if (!panEnabled || pinchStarted.value) {
+          return;
+        }
         panFractionX.value =
           clampViewportPan(panFractionX.value * width + dx, width, zoom.value, SPRAY_PHOTO_MIN_PAN_TRAVEL) / width;
         panFractionY.value =
           clampViewportPan(panFractionY.value * height + dy, height, zoom.value, SPRAY_PHOTO_MIN_PAN_TRAVEL) / height;
       })
       .onFinalize(() => {
-        if (!twoFingerPanning.value) return;
+        if (!twoFingerPanning.value) {
+          return;
+        }
         twoFingerPanning.value = false;
         interactions.value--;
-        if (interactions.value === 0) runOnJS(reportInteraction)(false);
+        if (interactions.value === 0) {
+          runOnJS(reportInteraction)(false);
+        }
       });
     return Gesture.Simultaneous(pinch, pan, twoFingerPan);
   }, [

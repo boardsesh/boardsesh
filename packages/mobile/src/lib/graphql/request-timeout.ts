@@ -35,7 +35,9 @@ export function createGraphqlTimeoutError(timeoutMs: number): GraphqlRequestTime
 }
 
 export function isGraphqlRequestTimeoutError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   return (error as { code?: unknown }).code === GRAPHQL_REQUEST_TIMEOUT_CODE;
 }
 

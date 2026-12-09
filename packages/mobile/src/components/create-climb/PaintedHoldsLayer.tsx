@@ -40,12 +40,16 @@ export const PaintedHoldsLayer = React.memo(function PaintedHoldsLayer({
   } = useHoldColorOverrides();
 
   const rings = useMemo(() => {
-    if (measuredWidth <= 0) return [];
+    if (measuredWidth <= 0) {
+      return [];
+    }
     return Object.entries(litUpHoldsMap)
       .map(([holdIdStr, hold]) => {
         const holdId = Number(holdIdStr);
         const target = holdById.get(holdId);
-        if (!target) return null;
+        if (!target) {
+          return null;
+        }
         const geometry = holdGeometry(target, boardWidth, boardHeight, measuredWidth, mirrored);
         return (
           <PaintedRing

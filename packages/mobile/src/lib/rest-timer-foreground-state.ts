@@ -13,7 +13,9 @@ export function invalidateRestTimerControlIntent(): void {
   controlGeneration += 1;
 }
 export function setRestTimerForeground(activeNow: boolean): void {
-  if (activeNow !== active) generation += 1;
+  if (activeNow !== active) {
+    generation += 1;
+  }
   active = activeNow;
 }
 export function restTimerForegroundGeneration(): number | null {
@@ -29,11 +31,15 @@ export function sameRestTimerForeground(snapshot: number | null): boolean {
 const acceptancePrefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-`;
 let acceptanceSequence = 0;
 export function createRestTimerAcceptanceId(): string | null {
-  if (!active) return null;
+  if (!active) {
+    return null;
+  }
   acceptanceSequence += 1;
   return `${acceptancePrefix}${generation}.${controlGeneration}-${acceptanceSequence}`;
 }
 export function canAdoptRestTimerAcceptance(acceptanceId: string | null | undefined): boolean {
-  if (!acceptanceId?.startsWith(acceptancePrefix)) return true;
+  if (!acceptanceId?.startsWith(acceptancePrefix)) {
+    return true;
+  }
   return active && acceptanceId.startsWith(`${acceptancePrefix}${generation}.${controlGeneration}-`);
 }

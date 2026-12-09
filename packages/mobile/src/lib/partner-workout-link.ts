@@ -16,12 +16,18 @@ export function serializePendingAppWorkout(workoutId: string, now = Date.now()):
   return JSON.stringify({ workoutId, stashedAt: now });
 }
 export function readPendingAppWorkout(stored: string | null, now = Date.now()): string | null {
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   try {
     const candidate: unknown = JSON.parse(stored);
-    if (!candidate || typeof candidate !== 'object') return null;
+    if (!candidate || typeof candidate !== 'object') {
+      return null;
+    }
     const { workoutId, stashedAt } = candidate as { workoutId?: unknown; stashedAt?: unknown };
-    if (!isAppWorkoutId(workoutId) || typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) return null;
+    if (!isAppWorkoutId(workoutId) || typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) {
+      return null;
+    }
     const age = now - stashedAt;
     return age >= 0 && age <= PENDING_APP_WORKOUT_MAX_AGE_MS ? workoutId : null;
   } catch {

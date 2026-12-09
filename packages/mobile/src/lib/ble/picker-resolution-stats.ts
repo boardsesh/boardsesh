@@ -41,7 +41,9 @@ export function noListedBoardMatchesSelectedType(
   currentBoardConfig: BleBoardConfig | undefined,
 ): boolean {
   const selectedType = currentBoardConfig?.boardName;
-  if (selectedType == null || devices.length === 0) return false;
+  if (selectedType == null || devices.length === 0) {
+    return false;
+  }
   return !devices.some((device) => effectiveBoardType(device, resolvedBoards) === selectedType);
 }
 
@@ -128,7 +130,9 @@ export function summarizePickerResolution(
 
   for (const device of devices) {
     const serial = parseSerialNumber(device.name);
-    if (serial) stats.devicesWithSerial += 1;
+    if (serial) {
+      stats.devicesWithSerial += 1;
+    }
 
     const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
 
@@ -153,7 +157,9 @@ export function summarizePickerResolution(
       continue;
     }
 
-    if (serial) stats.unresolvedWithSerial += 1;
+    if (serial) {
+      stats.unresolvedWithSerial += 1;
+    }
     const inferredBoardType = parseBoardTypeFromDeviceName(device.name);
     const showsFallbackPreview =
       currentBoardConfig !== undefined && (!inferredBoardType || inferredBoardType === currentBoardConfig.boardName);

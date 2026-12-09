@@ -20,13 +20,19 @@ let lastRegisteredValue: boolean | undefined;
 
 function register(lowPowerMode: boolean, client?: Pick<PostHog, 'register'> | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
     void Promise.resolve(target.register({ [LOW_POWER_MODE_SUPER_PROPERTY]: lowPowerMode })).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register low power mode', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register low power mode', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register low power mode', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register low power mode', error);
+    }
   }
 }
 
@@ -37,7 +43,9 @@ function register(lowPowerMode: boolean, client?: Pick<PostHog, 'register'> | nu
  * every `register()` is a persisted write.
  */
 export function registerLowPowerMode(lowPowerMode: boolean): void {
-  if (lastRegisteredValue === lowPowerMode) return;
+  if (lastRegisteredValue === lowPowerMode) {
+    return;
+  }
   lastRegisteredValue = lowPowerMode;
   register(lowPowerMode);
 }
@@ -47,7 +55,9 @@ export function registerLowPowerMode(lowPowerMode: boolean): void {
  * before the tracker has published anything.
  */
 export function reregisterLowPowerMode(client?: Pick<PostHog, 'register'> | null): void {
-  if (lastRegisteredValue === undefined) return;
+  if (lastRegisteredValue === undefined) {
+    return;
+  }
   register(lastRegisteredValue, client);
 }
 

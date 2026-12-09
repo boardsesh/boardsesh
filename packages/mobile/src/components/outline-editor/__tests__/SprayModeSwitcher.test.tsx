@@ -162,7 +162,9 @@ describe('sprayModeCopy', () => {
     const translate = (key: string) => {
       const path = key.replace('sprayEditor.modes.', '').split('.');
       let node: unknown = modes;
-      for (const segment of path) node = (node as Record<string, unknown>)[segment];
+      for (const segment of path) {
+        node = (node as Record<string, unknown>)[segment];
+      }
       return typeof node === 'string' ? node : `missing:${key}`;
     };
     for (const mode of ['select', 'add', 'trace', 'refine', 'join'] as const) {

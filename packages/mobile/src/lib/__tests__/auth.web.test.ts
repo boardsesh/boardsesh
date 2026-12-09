@@ -45,7 +45,9 @@ function authenticatedBridgeResponse(token: string, userId = 'user-1', authSessi
 
 function requestBody(callIndex: number): string {
   const options = fetchMock.mock.calls[callIndex]?.[1] as RequestInit | undefined;
-  if (typeof options?.body !== 'string') throw new Error(`No string request body at call ${callIndex}`);
+  if (typeof options?.body !== 'string') {
+    throw new Error(`No string request body at call ${callIndex}`);
+  }
   return options.body;
 }
 

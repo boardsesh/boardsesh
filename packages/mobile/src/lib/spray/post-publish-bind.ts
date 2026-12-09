@@ -184,16 +184,22 @@ export async function runPostPublishBind({
     // `activate` names its own two stages; the deadline covers both together.
     await withDeadline(activate({ onStage: enter, isLive }), deadlineMs, stalledError, signal);
   } catch (error) {
-    if (signal.aborted) return 'abandoned';
+    if (signal.aborted) {
+      return 'abandoned';
+    }
     throw error;
   }
 
-  if (!isLive()) return 'abandoned';
+  if (!isLive()) {
+    return 'abandoned';
+  }
   enter('navigate');
   navigate();
 
   const unmounted = await abortedWithin(signal, settleMs);
-  if (unmounted) return 'navigated';
+  if (unmounted) {
+    return 'navigated';
+  }
 
   // Still here: the dismiss was dispatched and nothing happened. Said loudly,
   // because the climber is looking at a spinner over a wall that is bound.
@@ -263,7 +269,9 @@ function abandonedError(): Error {
 
 /** Resolves true when `signal` aborts within `ms`, false when the time runs out first. */
 function abortedWithin(signal: AbortSignal, ms: number): Promise<boolean> {
-  if (signal.aborted) return Promise.resolve(true);
+  if (signal.aborted) {
+    return Promise.resolve(true);
+  }
   return new Promise<boolean>((resolve) => {
     // No `{ once: true }`: React Native's AbortSignal is a shim, and removing
     // the listener by hand works on every version of it.

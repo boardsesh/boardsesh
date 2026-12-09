@@ -490,7 +490,9 @@ describe('the wall owns the angle and the identity', () => {
       await reopened.result.current.handleSave();
     });
     expect(boardActions.saveClimb.mock.calls).toHaveLength(2);
-    for (const [options] of boardActions.saveClimb.mock.calls) expect(options.uuid).toBe(pendingClimbUuid);
+    for (const [options] of boardActions.saveClimb.mock.calls) {
+      expect(options.uuid).toBe(pendingClimbUuid);
+    }
     expect(draftStore.saveDraft).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ pendingClimbUuid }),

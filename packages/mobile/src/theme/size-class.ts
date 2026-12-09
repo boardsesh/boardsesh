@@ -131,8 +131,12 @@ export function resolveWallDeviceClass({
   isTablet: boolean;
   platformOS: PlatformOS;
 }): WallDeviceClass {
-  if (isTablet && (platformOS === 'android' || platformOS === 'web')) return 'panel-capable';
-  if (!isPad || screenLongSide < WALL_PANEL_MIN_DEVICE_LONG_SIDE) return 'sheet-only';
+  if (isTablet && (platformOS === 'android' || platformOS === 'web')) {
+    return 'panel-capable';
+  }
+  if (!isPad || screenLongSide < WALL_PANEL_MIN_DEVICE_LONG_SIDE) {
+    return 'sheet-only';
+  }
   return 'panel-capable';
 }
 
@@ -179,7 +183,9 @@ export function resolveWallSurface({
   widthClass: WidthClass;
   sidebarWidth: number;
 }): WallSurface {
-  if (widthClass !== 'regular') return 'none';
+  if (widthClass !== 'regular') {
+    return 'none';
+  }
   const balancedContentWidth = (width - sidebarWidth - WALL_COLUMN_WIDTH) / 2;
   return balancedContentWidth >= WALL_COLUMN_BALANCED_CONTENT_FLOOR ? 'column' : 'strip';
 }
@@ -203,7 +209,9 @@ export function resolveEffectiveWallSurface({
   wallDeviceClass: WallDeviceClass;
   sidebarWidth: number;
 }): WallSurface {
-  if (wallDeviceClass === 'sheet-only') return 'none';
+  if (wallDeviceClass === 'sheet-only') {
+    return 'none';
+  }
   return resolveWallSurface({ width, widthClass, sidebarWidth });
 }
 
@@ -254,7 +262,9 @@ export function resolveDetailPaneSurface({
   widthClass: WidthClass;
   sidebarWidth: number;
 }): DetailPaneSurface {
-  if (widthClass !== 'regular') return 'sheet';
+  if (widthClass !== 'regular') {
+    return 'sheet';
+  }
   const contentWidth = width - sidebarWidth - DETAIL_PANE_MIN_WIDTH;
   return contentWidth >= WALL_COLUMN_CONTENT_FLOOR ? 'pane' : 'sheet';
 }
@@ -382,7 +392,11 @@ export function resolveTabletopFoldTop({
   height: number;
   partiallyFolded: boolean;
 }): number | null {
-  if (!partiallyFolded || width >= height) return null;
-  if (!resolveFoldableInnerDisplay({ platformOS, isTablet, width, height })) return null;
+  if (!partiallyFolded || width >= height) {
+    return null;
+  }
+  if (!resolveFoldableInnerDisplay({ platformOS, isTablet, width, height })) {
+    return null;
+  }
   return Math.round(height / 2) - PHONE_SPLIT_FOLD_GUTTER / 2;
 }

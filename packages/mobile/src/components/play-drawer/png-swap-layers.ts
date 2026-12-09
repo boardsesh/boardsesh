@@ -41,7 +41,9 @@ const WHOLE_SLACK = 1e-6;
 
 function unit(value: number, fallback: number): number {
   'worklet';
-  if (!Number.isFinite(value)) return fallback;
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
   return value > 0 ? (value < 1 ? value : 1) : 0;
 }
 
@@ -119,7 +121,9 @@ export function pngSwapLayers(frame: BoardSwapFrame, wholeWall: boolean, restPag
 /** One board's opacity in `layers`; 0 for a page that is not in the pair. */
 export function pngSwapPageOpacity(layers: PngSwapLayers, page: number): number {
   'worklet';
-  if (page === layers.leavingPage) return layers.leavingOpacity;
+  if (page === layers.leavingPage) {
+    return layers.leavingOpacity;
+  }
   return page === layers.arrivingPage ? layers.arrivingOpacity : 0;
 }
 
@@ -131,8 +135,12 @@ export function pngSwapPageOpacity(layers: PngSwapLayers, page: number): number 
  */
 export function pngBareWallUsable(ready: boolean, wasUsable: boolean, frame: BoardSwapFrame): boolean {
   'worklet';
-  if (!ready) return false;
-  if (wasUsable) return true;
+  if (!ready) {
+    return false;
+  }
+  if (wasUsable) {
+    return true;
+  }
   const position = frame[0];
   return position === Math.round(position) && frame[1] >= 1;
 }

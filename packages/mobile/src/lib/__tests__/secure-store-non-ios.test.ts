@@ -30,7 +30,9 @@ vi.mock('expo-secure-store', () => {
     AFTER_FIRST_UNLOCK,
     getItemAsync: vi.fn(async (key: string) => storage[key] ?? null),
     setItemAsync: vi.fn(async (key: string, value: string) => {
-      if (rejectingKeys.has(key)) throw new Error('write failed');
+      if (rejectingKeys.has(key)) {
+        throw new Error('write failed');
+      }
       storage[key] = value;
     }),
     deleteItemAsync: vi.fn(async (key: string) => {

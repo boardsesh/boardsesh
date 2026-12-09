@@ -113,7 +113,9 @@ export function useClimbProposalsPinned({ climbUuid, boardType, enabled }: UseCl
     queryFn: async () => {
       // Unreachable while `enabled` holds, but the compiler can't see that and a
       // silent request with an empty uuid would 400 in a way nobody could read.
-      if (!climbUuid || !boardType) throw new Error('climbProposals needs a climb uuid and board type');
+      if (!climbUuid || !boardType) {
+        throw new Error('climbProposals needs a climb uuid and board type');
+      }
       const variables: GetClimbProposalsVariables = {
         input: { climbUuid, boardType, limit: PROPOSALS_PAGE_SIZE },
       };
@@ -148,7 +150,9 @@ function isProposalConnection(value: unknown): value is ProposalConnection {
  * happens to sit under the prefix is never mangled.
  */
 export function mapCachedProposals(cached: unknown, mapProposal: (proposal: Proposal) => Proposal): unknown {
-  if (!isRecord(cached)) return cached;
+  if (!isRecord(cached)) {
+    return cached;
+  }
 
   const { pages } = cached;
   if (Array.isArray(pages)) {
