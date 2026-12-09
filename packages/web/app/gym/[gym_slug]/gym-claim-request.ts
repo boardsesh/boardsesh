@@ -17,8 +17,12 @@ const gymClaimListeners = new Set<GymClaimListener>();
 const pendingClaims = new Map<string, GymClaimPlacement>();
 
 export function requestGymClaim(gymUuid: string, placement: GymClaimPlacement): void {
-  if (!pendingClaims.has(gymUuid)) pendingClaims.set(gymUuid, placement);
-  for (const listener of gymClaimListeners) listener(gymUuid, placement);
+  if (!pendingClaims.has(gymUuid)) {
+    pendingClaims.set(gymUuid, placement);
+  }
+  for (const listener of gymClaimListeners) {
+    listener(gymUuid, placement);
+  }
 }
 
 /** Start the claim when an entry point asks for this gym's. The latest handler always runs. */
@@ -30,15 +34,21 @@ export function useGymClaimRequests(
   const handler = useRef(onRequest);
   handler.current = onRequest;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     const listener: GymClaimListener = (requestedGymUuid, placement) => {
-      if (requestedGymUuid !== gymUuid) return;
+      if (requestedGymUuid !== gymUuid) {
+        return;
+      }
       pendingClaims.delete(gymUuid);
       handler.current(placement);
     };
     gymClaimListeners.add(listener);
     const pending = pendingClaims.get(gymUuid);
-    if (pending !== undefined) listener(gymUuid, pending);
+    if (pending !== undefined) {
+      listener(gymUuid, pending);
+    }
     return () => {
       gymClaimListeners.delete(listener);
       pendingClaims.delete(gymUuid);

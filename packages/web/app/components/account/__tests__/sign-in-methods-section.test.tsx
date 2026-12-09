@@ -53,7 +53,9 @@ function routes(answers: Record<string, Array<[number, MethodsBody]>>) {
   mocks.fetch.mockImplementation(async (input: string) => {
     const path = new URL(input, 'https://www.boardsesh.com').pathname.replace('/api/auth/provider-security/', '');
     const queue = answers[path];
-    if (!queue?.length) return new Response(null, { status: 404 });
+    if (!queue?.length) {
+      return new Response(null, { status: 404 });
+    }
     const [status, body] = queue.length > 1 ? queue.shift()! : queue[0];
     return Response.json(body, { status });
   });

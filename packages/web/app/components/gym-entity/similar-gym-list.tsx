@@ -45,7 +45,9 @@ export default function SimilarGymList({
   const [claimTarget, setClaimTarget] = useState<SimilarGym | null>(null);
 
   const formatDistance = (distanceMeters: number | null | undefined): string | null => {
-    if (distanceMeters == null) return null;
+    if (distanceMeters == null) {
+      return null;
+    }
     if (distanceMeters < 1000) {
       return t('similarGyms.distanceMeters', { meters: Math.round(distanceMeters) });
     }

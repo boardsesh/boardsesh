@@ -14,8 +14,11 @@ describe('parseCliArguments', () => {
   const originalPortEnv = process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
 
   afterEach(() => {
-    if (originalPortEnv === undefined) delete process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
-    else process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT = originalPortEnv;
+    if (originalPortEnv === undefined) {
+      delete process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT;
+    } else {
+      process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT = originalPortEnv;
+    }
     vi.restoreAllMocks();
   });
 

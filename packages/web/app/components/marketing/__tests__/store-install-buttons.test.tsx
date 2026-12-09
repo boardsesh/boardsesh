@@ -40,7 +40,9 @@ function setUserAgent(userAgent: string): void {
 
 function badgeOf(link: HTMLElement): HTMLImageElement {
   const image = link.querySelector('img');
-  if (!image) throw new Error('store link has no badge image');
+  if (!image) {
+    throw new Error('store link has no badge image');
+  }
   return image;
 }
 

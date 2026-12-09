@@ -20,15 +20,20 @@ export function waitForEnter(
     const reader = createInterface({ input, terminal: false });
     let finished = false;
     const finish = (error?: Error) => {
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       finished = true;
       clearTimeout(timer);
       signal.removeEventListener('abort', interrupted);
       reader.removeListener('close', closed);
       reader.close();
       input.pause();
-      if (error) reject(error);
-      else resolveReady();
+      if (error) {
+        reject(error);
+      } else {
+        resolveReady();
+      }
     };
     const interrupted = () =>
       finish(new QaFailure('Auth-drop interrupted; no further command will be sent', 'blocked'));
@@ -47,7 +52,9 @@ export function waitForEnter(
     );
     reader.once('close', closed);
     signal.addEventListener('abort', interrupted, { once: true });
-    if (signal.aborted) interrupted();
+    if (signal.aborted) {
+      interrupted();
+    }
   });
 }
 
@@ -63,12 +70,16 @@ export async function runAuthDrop(
   try {
     await fixture.open();
     const before = await fixture.request('status', undefined, true);
-    if (before.runId || before.boards.some((board) => board.connections > 0))
+    if (before.runId || before.boards.some((board) => board.connections > 0)) {
       throw new QaFailure('Fixture is busy; disconnect all fixture phones before starting this helper', 'blocked');
+    }
     const board = before.boards.find((entry) => entry.uuid === boardUuid);
-    if (!board) throw new QaFailure('Fixture does not contain the selected board UUID', 'blocked');
-    if (!board.activeConnections)
+    if (!board) {
+      throw new QaFailure('Fixture does not contain the selected board UUID', 'blocked');
+    }
+    if (!board.activeConnections) {
       throw new QaFailure('Auth-drop requires active connection generations; update fixture firmware', 'blocked');
+    }
     requireRunning();
     await fixture.start();
     log(`Fixture lease acquired. Connect the phone to board ${boardUuid} now.`);
@@ -103,10 +114,12 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 0;
   }
-  if (!values.port || !values.board || !UUID.test(values.board))
+  if (!values.port || !values.board || !UUID.test(values.board)) {
     throw new QaFailure('Provide --port PATH and --board UUID; see --help', 'blocked');
-  if (process.env.CI || !process.stdin.isTTY)
+  }
+  if (process.env.CI || !process.stdin.isTTY) {
     throw new QaFailure('Auth-drop requires a local interactive terminal', 'blocked');
+  }
   const runId = randomUUID();
   const evidence = new Evidence(resolve(values.output ?? join('.boardsesh', 'board-qa-runs', runId)));
   const fixture = new Fixture(values.port, runId, evidence);

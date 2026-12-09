@@ -68,8 +68,9 @@ export function assertLocalDockerIdentity(identity: LocalDockerIdentity): void {
     !allowedSockets.has(endpoint.pathname) ||
     !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(identity.context) ||
     !/^[A-Za-z0-9:-]{8,200}$/.test(identity.daemonId)
-  )
+  ) {
     throw new RehearsalSafetyError('LOCAL_DOCKER_REQUIRED');
+  }
 }
 
 /** Pure preflight. A refusal here must happen before constructing any SQL client. */
@@ -84,8 +85,9 @@ export function ownedLocalEndpoint(
     currentIdentity.context !== expected.identity.context ||
     currentIdentity.endpoint !== expected.identity.endpoint ||
     currentIdentity.daemonId !== expected.identity.daemonId
-  )
+  ) {
     throw new RehearsalSafetyError('DOCKER_IDENTITY_CHANGED');
+  }
   if (
     !/^[a-f0-9]{64}$/.test(expected.containerId) ||
     !/^sha256:[a-f0-9]{64}$/.test(expected.imageId) ||
@@ -97,10 +99,12 @@ export function ownedLocalEndpoint(
     container.containerName !== `/boardsesh-auth-rehearsal-${expected.service}-${expected.runNonce}` ||
     !container.running ||
     container.hasHostBindMount
-  )
+  ) {
     throw new RehearsalSafetyError('OWNED_CONTAINER_REQUIRED');
-  if (!container.internalNetwork || container.networkCount !== 1 || container.networkId !== expected.networkId)
+  }
+  if (!container.internalNetwork || container.networkCount !== 1 || container.networkId !== expected.networkId) {
     throw new RehearsalSafetyError('OWNED_INTERNAL_NETWORK_REQUIRED');
+  }
   const port = Number(container.hostPort);
   if (
     container.bindingCount !== 1 ||
@@ -109,16 +113,18 @@ export function ownedLocalEndpoint(
     !Number.isInteger(port) ||
     port < 1024 ||
     port > 65535
-  )
+  ) {
     throw new RehearsalSafetyError('OWNED_LOOPBACK_BINDING_REQUIRED');
+  }
   const endpoint = Object.freeze({ host: '127.0.0.1' as const, port, service: expected.service });
   verifiedEndpoints.set(endpoint, { runNonce: expected.runNonce, service: expected.service });
   return endpoint;
 }
 
 export function assertOwnedDatabaseName(databaseName: string, runNonce: string): void {
-  if (!/^[a-f0-9]{32}$/.test(runNonce) || databaseName !== `boardsesh_auth_rehearsal_${runNonce}`)
+  if (!/^[a-f0-9]{32}$/.test(runNonce) || databaseName !== `boardsesh_auth_rehearsal_${runNonce}`) {
     throw new RehearsalSafetyError('OWNED_DATABASE_REQUIRED');
+  }
 }
 
 /** Only an in-memory inspected endpoint can construct a client; copies/files cannot. */
@@ -137,12 +143,14 @@ export function connectOwnedPostgres<Client>(
   if (
     verifiedEndpoints.get(endpoint)?.runNonce !== credentials.runNonce ||
     verifiedEndpoints.get(endpoint)?.service !== 'postgres'
-  )
+  ) {
     throw new RehearsalSafetyError('INSPECTED_TARGET_CAPABILITY_REQUIRED');
+  }
   const databaseName = `boardsesh_auth_rehearsal_${credentials.runNonce}`;
   assertOwnedDatabaseName(databaseName, credentials.runNonce);
-  if (credentials.username !== 'auth_rehearsal' || !/^[a-f0-9]{64}$/.test(credentials.password))
+  if (credentials.username !== 'auth_rehearsal' || !/^[a-f0-9]{64}$/.test(credentials.password)) {
     throw new RehearsalSafetyError('FRESH_FIXTURE_CREDENTIALS_REQUIRED');
+  }
   return createClient({
     host: endpoint.host,
     port: endpoint.port,
@@ -178,14 +186,17 @@ export function rehearsalChildEnvironment(
   secrets: RehearsalSecrets,
   executablePath = process.env.PATH ?? '',
 ): NodeJS.ProcessEnv {
-  if (!freshSecretSets.has(secrets)) throw new RehearsalSafetyError('FRESH_FIXTURE_SECRETS_REQUIRED');
+  if (!freshSecretSets.has(secrets)) {
+    throw new RehearsalSafetyError('FRESH_FIXTURE_SECRETS_REQUIRED');
+  }
   for (const [endpoint, service] of [
     [targets.postgres, 'postgres'],
     [targets.redis, 'redis'],
   ] as const) {
     const inspected = verifiedEndpoints.get(endpoint);
-    if (inspected?.runNonce !== targets.runNonce || inspected.service !== service)
+    if (inspected?.runNonce !== targets.runNonce || inspected.service !== service) {
       throw new RehearsalSafetyError('INSPECTED_TARGET_CAPABILITY_REQUIRED');
+    }
   }
   const databaseName = `boardsesh_auth_rehearsal_${targets.runNonce}`;
   assertOwnedDatabaseName(databaseName, targets.runNonce);
@@ -222,14 +233,22 @@ export function rehearsalChildEnvironment(
 }
 
 export function keyedReference(key: Uint8Array, contents: string): string {
-  if (key.byteLength !== 32) throw new RehearsalSafetyError('REHEARSAL_REPORT_KEY_REQUIRED');
+  if (key.byteLength !== 32) {
+    throw new RehearsalSafetyError('REHEARSAL_REPORT_KEY_REQUIRED');
+  }
   return createHmac('sha256', key).update(contents).digest('hex');
 }
 
 /** No database URLs, files, credentials or arbitrary Docker endpoints are CLI inputs. */
 export function rehearsalArguments(arguments_: readonly string[]): { command: 'full' | 'synthetic' | 'help' } {
-  if (arguments_.length === 0 || (arguments_.length === 1 && arguments_[0] === 'full')) return { command: 'full' };
-  if (arguments_.length === 1 && arguments_[0] === 'synthetic') return { command: 'synthetic' };
-  if (arguments_.length === 1 && ['help', '--help'].includes(arguments_[0])) return { command: 'help' };
+  if (arguments_.length === 0 || (arguments_.length === 1 && arguments_[0] === 'full')) {
+    return { command: 'full' };
+  }
+  if (arguments_.length === 1 && arguments_[0] === 'synthetic') {
+    return { command: 'synthetic' };
+  }
+  if (arguments_.length === 1 && ['help', '--help'].includes(arguments_[0])) {
+    return { command: 'help' };
+  }
   throw new RehearsalSafetyError('REHEARSAL_ARGUMENTS_REFUSED');
 }

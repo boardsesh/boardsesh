@@ -70,11 +70,15 @@ export default function SetupSuggestionFields({ selection, onChange }: SetupSugg
 
   const handleSetsChange = (event: SelectChangeEvent<number[]>) => {
     const next = event.target.value;
-    if (typeof next === 'string') return;
+    if (typeof next === 'string') {
+      return;
+    }
     // One tap toggles one set: whichever id is in one list and not the other.
     const toggled =
       next.find((setId) => !shownSetIds.includes(setId)) ?? shownSetIds.find((setId) => !next.includes(setId));
-    if (toggled === undefined || next.length === 0) return;
+    if (toggled === undefined || next.length === 0) {
+      return;
+    }
     dispatch({ type: 'toggleSet', setId: toggled });
   };
 
@@ -94,7 +98,9 @@ export default function SetupSuggestionFields({ selection, onChange }: SetupSugg
           label={t('report.web.setup.layout')}
           value={knownValue(selection.layoutId, options.layouts)}
           onChange={(event: SelectChangeEvent<number | ''>) => {
-            if (event.target.value !== '') dispatch({ type: 'selectLayout', layoutId: Number(event.target.value) });
+            if (event.target.value !== '') {
+              dispatch({ type: 'selectLayout', layoutId: Number(event.target.value) });
+            }
           }}
         >
           {options.layouts.map((layout) => (
@@ -112,7 +118,9 @@ export default function SetupSuggestionFields({ selection, onChange }: SetupSugg
           label={t('report.web.setup.size')}
           value={knownValue(selection.sizeId, options.sizes)}
           onChange={(event: SelectChangeEvent<number | ''>) => {
-            if (event.target.value !== '') dispatch({ type: 'selectSize', sizeId: Number(event.target.value) });
+            if (event.target.value !== '') {
+              dispatch({ type: 'selectSize', sizeId: Number(event.target.value) });
+            }
           }}
         >
           {options.sizes.map((size) => (

@@ -14,16 +14,24 @@ const configModule = await import('../../next.config.mjs');
 const nextConfig = configModule.default as unknown as NextConfigWithExpoWeb;
 
 function flattenRewrites(result: RewriteResult): Rewrite[] {
-  if (Array.isArray(result)) return result;
+  if (Array.isArray(result)) {
+    return result;
+  }
   return [...(result.beforeFiles ?? []), ...(result.afterFiles ?? []), ...(result.fallback ?? [])];
 }
 
 afterEach(() => {
-  if (originalWebFlag === undefined) delete process.env.BOARDSESH_WEB;
-  else process.env.BOARDSESH_WEB = originalWebFlag;
+  if (originalWebFlag === undefined) {
+    delete process.env.BOARDSESH_WEB;
+  } else {
+    process.env.BOARDSESH_WEB = originalWebFlag;
+  }
 
-  if (originalProxyOrigin === undefined) delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
-  else process.env.BOARDSESH_EXPO_WEB_ORIGIN = originalProxyOrigin;
+  if (originalProxyOrigin === undefined) {
+    delete process.env.BOARDSESH_EXPO_WEB_ORIGIN;
+  } else {
+    process.env.BOARDSESH_EXPO_WEB_ORIGIN = originalProxyOrigin;
+  }
 
   // The static /app fallback is gated on NODE_ENV === 'development' (W-24,
   // #4438); vitest runs with NODE_ENV=test, so every test that exercises that

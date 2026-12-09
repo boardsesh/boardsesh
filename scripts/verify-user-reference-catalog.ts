@@ -23,7 +23,9 @@ export interface CatalogOptions {
 }
 
 export function parseCatalogOptions(arguments_: readonly string[]): CatalogOptions | null {
-  if (arguments_.length === 0 || (arguments_.length === 1 && arguments_[0] === '--plan')) return null;
+  if (arguments_.length === 0 || (arguments_.length === 1 && arguments_[0] === '--plan')) {
+    return null;
+  }
   // vp preserves its forwarding separator after the task's fixed --run flag.
   const runArguments =
     arguments_[0] === '--run' && arguments_[1] === '--' ? [arguments_[0], ...arguments_.slice(2)] : arguments_;
@@ -75,7 +77,9 @@ export function requireCatalogInvocation(
   for (;;) {
     requireCatalog(!existsSync(join(directory, 'tsconfig.json')));
     const parent = dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory) {
+      break;
+    }
     directory = parent;
   }
 }
@@ -371,7 +375,9 @@ export async function runUserReferenceCatalog(options: CatalogOptions): Promise<
     try {
       await owned?.stop();
     } finally {
-      if (descriptor !== undefined) closeSync(descriptor);
+      if (descriptor !== undefined) {
+        closeSync(descriptor);
+      }
     }
   }
 }
@@ -379,7 +385,7 @@ export async function runUserReferenceCatalog(options: CatalogOptions): Promise<
 async function main(): Promise<void> {
   try {
     const options = parseCatalogOptions(process.argv.slice(2));
-    if (!options)
+    if (!options) {
       console.info(
         JSON.stringify({
           action: 'plan',
@@ -390,7 +396,9 @@ async function main(): Promise<void> {
             '--run --source-root PATH --source-head SHA --harness-head SHA --image sha256:LOCAL_IMAGE_ID --out NEW_JSON',
         }),
       );
-    else console.info(JSON.stringify(await runUserReferenceCatalog(options)));
+    } else {
+      console.info(JSON.stringify(await runUserReferenceCatalog(options)));
+    }
   } catch (error) {
     const phase =
       error instanceof Error
@@ -401,4 +409,6 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) void main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  void main();
+}

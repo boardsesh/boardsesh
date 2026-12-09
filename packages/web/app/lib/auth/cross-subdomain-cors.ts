@@ -54,9 +54,13 @@ type CrossSubdomainAuthCors = { preflight: NextResponse } | { applyHeaders: (res
  *     CORS). The caller proceeds normally and NO `Access-Control-*` is added.
  */
 export function resolveCrossSubdomainAuthCors(request: NextRequest): CrossSubdomainAuthCors | null {
-  if (!CORS_AUTH_PATHS.has(request.nextUrl.pathname)) return null;
+  if (!CORS_AUTH_PATHS.has(request.nextUrl.pathname)) {
+    return null;
+  }
   const origin = request.headers.get('origin');
-  if (!isAllowedAppOrigin(origin)) return null;
+  if (!isAllowedAppOrigin(origin)) {
+    return null;
+  }
 
   const setCorsHeaders = (headers: Headers) => {
     // Echo the exact origin (never `*`) — required for credentialed CORS — and

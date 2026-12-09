@@ -40,10 +40,14 @@ const initDB = async (): Promise<IDBPDatabase | null> => {
 };
 
 export async function getRecentPlaylists(): Promise<RecentPlaylist[]> {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined') {
+    return [];
+  }
   try {
     const db = await initDB();
-    if (!db) return [];
+    if (!db) {
+      return [];
+    }
     const data = (await db.get(STORE_NAME, STORE_KEY)) as RecentPlaylist[] | undefined;
     return data ?? [];
   } catch (error) {
@@ -53,7 +57,9 @@ export async function getRecentPlaylists(): Promise<RecentPlaylist[]> {
 }
 
 export async function recordPlaylistOpen(entry: Omit<RecentPlaylist, 'timestamp'>): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   try {
     const existing = await getRecentPlaylists();
     // Dedupe by uuid so re-opening a playlist bubbles it to the front.
@@ -61,7 +67,9 @@ export async function recordPlaylistOpen(entry: Omit<RecentPlaylist, 'timestamp'
     const next: RecentPlaylist[] = [{ ...entry, timestamp: Date.now() }, ...deduped].slice(0, MAX_ITEMS);
 
     const db = await initDB();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     await db.put(STORE_NAME, next, STORE_KEY);
     window.dispatchEvent(new CustomEvent(RECENT_PLAYLISTS_CHANGED_EVENT));
   } catch (error) {
@@ -70,10 +78,14 @@ export async function recordPlaylistOpen(entry: Omit<RecentPlaylist, 'timestamp'
 }
 
 export async function clearRecentPlaylists(): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   try {
     const db = await initDB();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     await db.delete(STORE_NAME, STORE_KEY);
     window.dispatchEvent(new CustomEvent(RECENT_PLAYLISTS_CHANGED_EVENT));
   } catch (error) {

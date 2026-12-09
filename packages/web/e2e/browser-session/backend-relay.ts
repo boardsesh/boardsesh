@@ -33,7 +33,9 @@ export async function startBackendRelay(
       },
     );
     upstream.on('error', () => {
-      if (!outgoing.headersSent) outgoing.writeHead(502, { 'content-type': 'application/json' });
+      if (!outgoing.headersSent) {
+        outgoing.writeHead(502, { 'content-type': 'application/json' });
+      }
       outgoing.end('{"error":"relay"}');
     });
     incoming.pipe(upstream);

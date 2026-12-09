@@ -50,13 +50,17 @@ export default function HomeSupportBanner({ copy }: HomeSupportBannerProps) {
     // The browser's own clock, again: a page held in a cache past the 7th
     // must not show it.
     const now = new Date();
-    if (!isSupportBannerWindow(now)) return;
+    if (!isSupportBannerWindow(now)) {
+      return;
+    }
     let cancelled = false;
     void Promise.all([
       getPreference(SUPPORT_BANNER_SUPPORTER_KEY),
       getPreference(SUPPORT_BANNER_CLOSED_MONTH_KEY),
     ]).then(([supporter, closedMonth]) => {
-      if (cancelled || supporter === true || closedMonth === supportBannerMonth(now)) return;
+      if (cancelled || supporter === true || closedMonth === supportBannerMonth(now)) {
+        return;
+      }
       setVisible(true);
     });
     return () => {

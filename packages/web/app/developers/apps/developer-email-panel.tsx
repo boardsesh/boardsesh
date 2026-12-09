@@ -42,7 +42,9 @@ export default function DeveloperEmailPanel({ onVerified }: { onVerified: () => 
   const verified = status.data?.partnerDeveloperEmailStatus.verified === true;
 
   useEffect(() => {
-    if (verified) onVerified();
+    if (verified) {
+      onVerified();
+    }
   }, [verified, onVerified]);
 
   const request = async () => {
@@ -55,18 +57,26 @@ export default function DeveloperEmailPanel({ onVerified }: { onVerified: () => 
         token,
       ).request<RequestPartnerDeveloperEmailResponse>(REQUEST_PARTNER_DEVELOPER_EMAIL);
       // False: the address was already proven (another tab confirmed it), so nothing was sent.
-      if (emailOnItsWay) setSent(true);
-      else await status.refetch();
+      if (emailOnItsWay) {
+        setSent(true);
+      } else {
+        await status.refetch();
+      }
     } catch (error) {
       const problem = classifyConsoleError(error);
-      if (problem.kind === 'registration-paused') setFailure(t('emailVerification.registrationPaused'));
-      else if (problem.kind === 'email-proof-paused') setFailure(t('emailVerification.paused'));
-      else if (problem.kind === 'email-inbox-limit')
+      if (problem.kind === 'registration-paused') {
+        setFailure(t('emailVerification.registrationPaused'));
+      } else if (problem.kind === 'email-proof-paused') {
+        setFailure(t('emailVerification.paused'));
+      } else if (problem.kind === 'email-inbox-limit') {
         setFailure(t('emailVerification.inboxLimit', { email: SUPPORT_EMAIL }));
-      else if (problem.kind === 'email-proof-unavailable')
+      } else if (problem.kind === 'email-proof-unavailable') {
         setFailure(t('emailVerification.unavailable', { email: SUPPORT_EMAIL }));
-      else if (problem.kind === 'banned') setFailure(t('states.banned.body', { email: SUPPORT_EMAIL }));
-      else setFailure(t('emailVerification.failed'));
+      } else if (problem.kind === 'banned') {
+        setFailure(t('states.banned.body', { email: SUPPORT_EMAIL }));
+      } else {
+        setFailure(t('emailVerification.failed'));
+      }
     } finally {
       setSending(false);
     }

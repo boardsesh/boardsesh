@@ -52,7 +52,9 @@ function bmp(pixels: readonly number[][], bitsPerPixel: 24 | 32 = 32): Buffer {
   header.writeUInt16LE(bitsPerPixel, 28);
   const body = Buffer.alloc(pixels.length * bytesPerPixel);
   pixels.forEach((pixel, index) => {
-    for (let channel = 0; channel < bytesPerPixel; channel += 1) body[index * bytesPerPixel + channel] = pixel[channel];
+    for (let channel = 0; channel < bytesPerPixel; channel += 1) {
+      body[index * bytesPerPixel + channel] = pixel[channel];
+    }
   });
   return Buffer.concat([header, body]);
 }
@@ -140,8 +142,9 @@ describe('Duo Maestro flows', () => {
 
   it('keeps coordinate, swipe and text gestures out of the inner flow', () => {
     const commands = innerFlow.split('\n').filter((line) => !line.trimStart().startsWith('#'));
-    for (const forbidden of ['tapOn', 'swipe', 'point:', 'scroll', 'setOrientation'])
+    for (const forbidden of ['tapOn', 'swipe', 'point:', 'scroll', 'setOrientation']) {
       expect(commands.join('\n')).not.toContain(forbidden);
+    }
   });
 
   it('shoots the closed pass after priming the Open dialog, numbered after the open shots', () => {

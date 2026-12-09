@@ -113,7 +113,9 @@ export function GymAngleUsage({ stats }: { stats: GymStats }) {
   const { t, i18n } = useTranslation('boards');
   const locale = i18n.language || 'en-US';
   const boards = useMemo(() => presentGymAngleUsage(stats, locale), [stats, locale]);
-  if (boards.length === 0) return null;
+  if (boards.length === 0) {
+    return null;
+  }
 
   return (
     <Box component="section" sx={{ display: 'grid', gap: 2 }}>

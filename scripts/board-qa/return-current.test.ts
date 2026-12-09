@@ -44,24 +44,33 @@ it.each([true, false])(
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
         const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
         if (url.pathname.endsWith('/elements')) {
-          if (typeof init?.body !== 'string') throw new Error('Expected selector JSON');
+          if (typeof init?.body !== 'string') {
+            throw new Error('Expected selector JSON');
+          }
           const predicate = (JSON.parse(init.body) as { value: string }).value;
-          if (predicate === selectorPredicate({ id: 'play-drawer-close' }))
+          if (predicate === selectorPredicate({ id: 'play-drawer-close' })) {
             return Response.json({ value: player === 'preview' ? [{ ELEMENT: 'close' }] : [] });
-          if (predicate === selectorPredicate(playerHeader))
+          }
+          if (predicate === selectorPredicate(playerHeader)) {
             return Response.json({ value: player === 'closed' ? [] : [{ ELEMENT: 'header' }] });
-          if (predicate === selectorPredicate(currentHeader))
+          }
+          if (predicate === selectorPredicate(currentHeader)) {
             return Response.json({ value: player === 'committed' ? [{ ELEMENT: 'current' }] : [] });
+          }
           throw new Error('The last-look mini-player cannot identify the committed queue slot');
         }
         if (url.pathname.endsWith('/element/close/click')) {
           actions.push('close-preview');
-          if (closes) player = 'closed';
+          if (closes) {
+            player = 'closed';
+          }
           return Response.json({ value: null });
         }
         if (url.pathname.endsWith('/url')) {
           expect(player).toBe('closed');
-          if (typeof init?.body !== 'string') throw new Error('Expected player-link JSON');
+          if (typeof init?.body !== 'string') {
+            throw new Error('Expected player-link JSON');
+          }
           expect(JSON.parse(init.body)).toEqual({ url: 'com.boardsesh.app://play', bundleId: phone.appId });
           actions.push('open-committed-player');
           player = 'committed';

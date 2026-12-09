@@ -89,7 +89,9 @@ async function handleForgotPassword(request: NextRequest) {
     const identifier = getPasswordResetIdentifier(email);
 
     const issued = await db.transaction(async (tx) => {
-      if (!(await lockAccountEmailSnapshot(tx, account))) return false;
+      if (!(await lockAccountEmailSnapshot(tx, account))) {
+        return false;
+      }
       await tx.delete(schema.verificationTokens).where(eq(schema.verificationTokens.identifier, identifier));
 
       // Store the hash, not the raw token — raw token is only in the email link.

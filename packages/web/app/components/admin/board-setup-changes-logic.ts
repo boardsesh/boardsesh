@@ -23,8 +23,11 @@ export function readBoardReportsTab(value: string | string[] | undefined | null)
  */
 export function boardReportsTabHref(pathname: string, search: string, tab: BoardReportsTab): string {
   const params = new URLSearchParams(search);
-  if (tab === 'reports') params.delete('tab');
-  else params.set('tab', tab);
+  if (tab === 'reports') {
+    params.delete('tab');
+  } else {
+    params.set('tab', tab);
+  }
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;
 }
@@ -51,9 +54,15 @@ export function canUndoSetupChange(change: Pick<BoardSetupChange, 'state'>): boo
 export type SetupUndoOutcome = 'undone' | 'already_undone' | 'changed_since' | 'failed';
 
 export function setupUndoOutcome(outcome: { ok: true } | { ok: false; error: unknown }): SetupUndoOutcome {
-  if (outcome.ok) return 'undone';
-  if (isBoardSetupAlreadyUndoneError(outcome.error)) return 'already_undone';
-  if (isBoardSetupChangedSinceError(outcome.error)) return 'changed_since';
+  if (outcome.ok) {
+    return 'undone';
+  }
+  if (isBoardSetupAlreadyUndoneError(outcome.error)) {
+    return 'already_undone';
+  }
+  if (isBoardSetupChangedSinceError(outcome.error)) {
+    return 'changed_since';
+  }
   return 'failed';
 }
 

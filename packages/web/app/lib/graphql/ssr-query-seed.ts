@@ -25,9 +25,13 @@ export function ssrSeedMatchesQueryKey<K extends Record<string, string | number 
   snapshot: K,
   current: K,
 ): boolean {
-  if (!hasPayload) return false;
+  if (!hasPayload) {
+    return false;
+  }
   for (const key of Object.keys(snapshot) as Array<keyof K>) {
-    if (snapshot[key] !== current[key]) return false;
+    if (snapshot[key] !== current[key]) {
+      return false;
+    }
   }
   return true;
 }

@@ -175,13 +175,17 @@ interface ShotsOptions {
 }
 
 function expectValue(flag: string, value: string | undefined): string {
-  if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+  if (value === undefined || value.startsWith('--')) {
+    throw new Error(`${flag} requires a value`);
+  }
   return value;
 }
 
 function expectEnum(flag: string, value: string | undefined, allowed: readonly string[]): string {
   const resolved = expectValue(flag, value);
-  if (!allowed.includes(resolved)) throw new Error(`${flag} must be one of: ${allowed.join(', ')} (got "${resolved}")`);
+  if (!allowed.includes(resolved)) {
+    throw new Error(`${flag} must be one of: ${allowed.join(', ')} (got "${resolved}")`);
+  }
   return resolved;
 }
 
@@ -210,11 +214,17 @@ export function parseShotsArgs(argv: readonly string[]): ShotsOptions {
   let index = 0;
   if (args[index] && !args[index].startsWith('--')) {
     const sub = args[index];
-    if (sub === 'screenshot' || sub === 'shot') options.command = 'screenshot';
-    else if (sub === 'navigate' || sub === 'nav') options.command = 'navigate';
-    else if (sub === 'shutdown') options.command = 'shutdown';
-    else if (sub === 'run') options.command = 'run';
-    else throw new Error(`Unknown subcommand: ${sub} (expected run | screenshot | navigate | shutdown)`);
+    if (sub === 'screenshot' || sub === 'shot') {
+      options.command = 'screenshot';
+    } else if (sub === 'navigate' || sub === 'nav') {
+      options.command = 'navigate';
+    } else if (sub === 'shutdown') {
+      options.command = 'shutdown';
+    } else if (sub === 'run') {
+      options.command = 'run';
+    } else {
+      throw new Error(`Unknown subcommand: ${sub} (expected run | screenshot | navigate | shutdown)`);
+    }
     index++;
   }
 
@@ -255,7 +265,9 @@ export function parseShotsArgs(argv: readonly string[]): ShotsOptions {
         break;
       case '--settle': {
         const seconds = Number(expectValue(flag, value));
-        if (!Number.isFinite(seconds) || seconds < 0) throw new Error('--settle requires a non-negative number');
+        if (!Number.isFinite(seconds) || seconds < 0) {
+          throw new Error('--settle requires a non-negative number');
+        }
         options.settleSeconds = seconds;
         index++;
         break;
@@ -390,7 +402,9 @@ function navigate(udid: string, screen: string, env: NodeJS.ProcessEnv): void {
     '',
   ].join('\n');
   const status = runMaestroFlowFile(udid, flow, env);
-  if (status !== 0) throw new Error(`Maestro navigation exited ${status}`);
+  if (status !== 0) {
+    throw new Error(`Maestro navigation exited ${status}`);
+  }
 }
 
 /** Write a generated flow to a temp file and run it against the device. */
@@ -407,7 +421,9 @@ function runMaestroFlowFile(udid: string, flowYaml: string, env: NodeJS.ProcessE
 }
 
 function nextIndex(outDir: string): number {
-  if (!existsSync(outDir)) return 0;
+  if (!existsSync(outDir)) {
+    return 0;
+  }
   const indices = readdirSync(outDir)
     .map((file) => /^(\d+)-/.exec(file)?.[1])
     .filter((found): found is string => Boolean(found))
@@ -420,13 +436,19 @@ function captureScreenshot(udid: string, label: string, outDir: string): string 
   const index = String(nextIndex(outDir)).padStart(2, '0');
   const file = join(outDir, `${index}-${deviceSlug(label)}.png`);
   const result = simctl(['io', udid, 'screenshot', file]);
-  if (result.status !== 0) throw new Error(`simctl io screenshot exited ${result.status}`);
-  if (!existsSync(file) || statSync(file).size < 1000) throw new Error('simctl screenshot produced an empty image');
+  if (result.status !== 0) {
+    throw new Error(`simctl io screenshot exited ${result.status}`);
+  }
+  if (!existsSync(file) || statSync(file).size < 1000) {
+    throw new Error('simctl screenshot produced an empty image');
+  }
   return file;
 }
 
 function effectiveSettle(options: ShotsOptions, screen: string | null): number {
-  if (screen && HEAVY_ROUTES.has(screen)) return Math.max(options.settleSeconds, 5);
+  if (screen && HEAVY_ROUTES.has(screen)) {
+    return Math.max(options.settleSeconds, 5);
+  }
   return options.settleSeconds;
 }
 
@@ -436,7 +458,9 @@ function effectiveSettle(options: ShotsOptions, screen: string | null): number {
  * or the fixed settle for everything else.
  */
 function navigateAndSettle(udid: string, options: ShotsOptions, metroLogPath: string): void {
-  if (!options.to) return;
+  if (!options.to) {
+    return;
+  }
   const offset = metroLogOffset(metroLogPath);
   navigate(udid, options.to, process.env);
   if (options.story) {
@@ -496,7 +520,9 @@ function readPortAppStamp(stampPath: string): PortAppStamp | null {
  */
 function ensurePortApp(source: string, port: number): string {
   const launcherUrl = `http://localhost:${port}`;
-  if (readLauncherUrl(source) === launcherUrl) return source;
+  if (readLauncherUrl(source) === launcherUrl) {
+    return source;
+  }
 
   const target = portAppPath(port);
   const stampPath = join(dirname(target), 'source.json');
@@ -516,15 +542,21 @@ function ensurePortApp(source: string, port: number): string {
   rmSync(target, { recursive: true, force: true });
   mkdirSync(dirname(target), { recursive: true });
   const copy = runCapture('ditto', [source, target]);
-  if (copy.status !== 0) throw new Error(`ditto ${source} -> ${target} exited ${copy.status}: ${copy.stderr.trim()}`);
+  if (copy.status !== 0) {
+    throw new Error(`ditto ${source} -> ${target} exited ${copy.status}: ${copy.stderr.trim()}`);
+  }
   const plist = join(target, 'Info.plist');
   let edit = runCapture('/usr/libexec/PlistBuddy', ['-c', `Set :${LAUNCHER_URL_KEY} ${launcherUrl}`, plist]);
   if (edit.status !== 0) {
     edit = runCapture('/usr/libexec/PlistBuddy', ['-c', `Add :${LAUNCHER_URL_KEY} string ${launcherUrl}`, plist]);
   }
-  if (edit.status !== 0) throw new Error(`PlistBuddy could not set ${LAUNCHER_URL_KEY}: ${edit.stderr.trim()}`);
+  if (edit.status !== 0) {
+    throw new Error(`PlistBuddy could not set ${LAUNCHER_URL_KEY}: ${edit.stderr.trim()}`);
+  }
   const sign = runCapture('codesign', ['--force', '--sign', '-', target]);
-  if (sign.status !== 0) throw new Error(`codesign exited ${sign.status}: ${sign.stderr.trim()}`);
+  if (sign.status !== 0) {
+    throw new Error(`codesign exited ${sign.status}: ${sign.stderr.trim()}`);
+  }
   writeFileSync(stampPath, `${JSON.stringify({ source, sourceMtimeMs } satisfies PortAppStamp)}\n`);
   return target;
 }
@@ -536,9 +568,13 @@ function ensurePortApp(source: string, port: number): string {
  * already bakes BOARDSESH_METRO_PORT, so it's used as is.
  */
 function resolveShotsAppPath(options: ShotsOptions): string {
-  if (METRO_PORT === DEFAULT_METRO_PORT) return resolveAppPath(screenshotEnvOptions(options));
+  if (METRO_PORT === DEFAULT_METRO_PORT) {
+    return resolveAppPath(screenshotEnvOptions(options));
+  }
   const source = options.appPath ?? resolveAppPath(screenshotEnvOptions(options));
-  if (!existsSync(source)) throw new Error(`--app-path not found: ${source}`);
+  if (!existsSync(source)) {
+    throw new Error(`--app-path not found: ${source}`);
+  }
   return ensurePortApp(source, METRO_PORT);
 }
 
@@ -549,7 +585,9 @@ function devClientOpenUrl(port: number): string {
 
 /** Tap "Open" on the scheme confirmation if one is up. Best-effort. */
 function confirmSchemeDialog(udid: string, env: NodeJS.ProcessEnv): void {
-  if (!commandExists('maestro')) return;
+  if (!commandExists('maestro')) {
+    return;
+  }
   const flow = [
     `appId: ${APP_ID}`,
     '---',
@@ -571,7 +609,9 @@ function runFlow(udid: string, options: ShotsOptions, env: NodeJS.ProcessEnv): v
   const flowName = options.flow ?? 'app-store';
   const iosFlowFile = join(MAESTRO_DIR, `${flowName}-ios.yaml`);
   const flowFile = existsSync(iosFlowFile) ? iosFlowFile : join(MAESTRO_DIR, `${flowName}.yaml`);
-  if (!existsSync(flowFile)) throw new Error(`flow not found: ${flowFile}`);
+  if (!existsSync(flowFile)) {
+    throw new Error(`flow not found: ${flowFile}`);
+  }
   const email = process.env.SCREENSHOT_USER_EMAIL ?? DEFAULT_USER_EMAIL;
   const password = process.env.SCREENSHOT_USER_PASSWORD ?? DEFAULT_USER_PASSWORD;
   const captureDir = mkdtempSync(join(tmpdir(), 'boardsesh-ios-flow-'));
@@ -594,10 +634,14 @@ function runFlow(udid: string, options: ShotsOptions, env: NodeJS.ProcessEnv): v
       ],
       { env, cwd: captureDir },
     );
-    if (status !== 0) throw new Error(`Maestro exited ${status}`);
+    if (status !== 0) {
+      throw new Error(`Maestro exited ${status}`);
+    }
     mkdirSync(options.outDir, { recursive: true });
     const pngs = readdirSync(captureDir).filter((file) => file.toLowerCase().endsWith('.png'));
-    for (const png of pngs) runCapture('cp', [join(captureDir, png), join(options.outDir, png)]);
+    for (const png of pngs) {
+      runCapture('cp', [join(captureDir, png), join(options.outDir, png)]);
+    }
     console.log(`${LOG} Copied ${pngs.length} flow screenshot(s) to ${options.outDir}`);
   } finally {
     rmSync(captureDir, { recursive: true, force: true });
@@ -682,7 +726,9 @@ function runScreenshotSubcommand(options: ShotsOptions): number {
 }
 
 function runNavigateSubcommand(options: ShotsOptions): number {
-  if (!options.to) throw new Error('navigate requires --to <screen> or --story <id>');
+  if (!options.to) {
+    throw new Error('navigate requires --to <screen> or --story <id>');
+  }
   const device = attachToSimulator(options.device);
   if (options.story) {
     // Wait for the story too, so a capture right after this lands on a painted screen.
@@ -723,7 +769,9 @@ function blockUntilExit(metro: ChildProcess): Promise<void> {
   return new Promise<void>((resolvePromise) => {
     let settled = false;
     const finish = (): void => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       process.removeListener('SIGINT', onSignal);
       process.removeListener('SIGTERM', onSignal);
@@ -752,12 +800,13 @@ function blockUntilExit(metro: ChildProcess): Promise<void> {
 }
 
 async function runFullPipeline(options: ShotsOptions): Promise<number> {
-  if (options.flow)
+  if (options.flow) {
     throw new Error(
       'Visual flows now use isolated views. Use vp run mobile:screenshots -- --flow ' +
         options.flow +
         ' (or --story for one view).',
     );
+  }
   assertDarwinWithSimctl();
 
   const appPath = resolveShotsAppPath(options);
@@ -767,7 +816,9 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
 
   console.log(`${LOG} Installing ${appPath} on ${device.name}...`);
   const install = simctl(['install', device.udid, appPath]);
-  if (install.status !== 0) throw new Error(`simctl install exited ${install.status}`);
+  if (install.status !== 0) {
+    throw new Error(`simctl install exited ${install.status}`);
+  }
 
   if (portInUse(METRO_PORT)) {
     throw new Error(`port ${METRO_PORT} is already in use; stop it (another Metro would serve the wrong bundle).`);
@@ -788,7 +839,9 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
 
   let succeeded = false;
   try {
-    if (!waitForMetro()) throw new Error(`Metro did not become ready on port ${METRO_PORT}`);
+    if (!waitForMetro()) {
+      throw new Error(`Metro did not become ready on port ${METRO_PORT}`);
+    }
     prewarmMetroBundle('ios');
 
     const baseline = homeReadyMarkerCount(metroLogPath);
@@ -796,7 +849,9 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
     const bundleOffset = metroLogOffset(metroLogPath);
     console.log(`${LOG} Launching the app (auto-loads Metro via ${LAUNCHER_URL_KEY})...`);
     const launch = simctl(['launch', device.udid, APP_ID]);
-    if (launch.status !== 0) throw new Error(`simctl launch exited ${launch.status}`);
+    if (launch.status !== 0) {
+      throw new Error(`simctl launch exited ${launch.status}`);
+    }
     if (!waitForMetroLogLine(isIosBundledLine, bundleOffset, BUNDLE_REQUEST_TIMEOUT_SECONDS, metroLogPath)) {
       const url = devClientOpenUrl(METRO_PORT);
       console.warn(
@@ -830,10 +885,14 @@ async function runFullPipeline(options: ShotsOptions): Promise<number> {
     // `navigate`/`screenshot --to` runs land cleanly. Best-effort.
     primeSchemeDialog(device.udid, process.env);
 
-    if (options.flow) runFlow(device.udid, options, process.env);
+    if (options.flow) {
+      runFlow(device.udid, options, process.env);
+    }
 
     if (options.to) {
-      if (options.to !== 'home') navigateAndSettle(device.udid, options, metroLogPath);
+      if (options.to !== 'home') {
+        navigateAndSettle(device.udid, options, metroLogPath);
+      }
       const file = captureScreenshot(device.udid, options.label ?? options.to, options.outDir);
       console.log(`${LOG} Saved ${file}`);
     }

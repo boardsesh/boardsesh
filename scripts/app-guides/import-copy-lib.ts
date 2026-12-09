@@ -136,12 +136,17 @@ class PageReader {
 
   /** A `[PENDING-…]` placeholder: fine in a dev preview (`--allow-pending`), never in a release. */
   pending(path: string, message: string) {
-    if (this.options.allowPending) this.warn(path, message);
-    else this.error(path, `${message}; editors must replace it (or import with --allow-pending for a preview)`);
+    if (this.options.allowPending) {
+      this.warn(path, message);
+    } else {
+      this.error(path, `${message}; editors must replace it (or import with --allow-pending for a preview)`);
+    }
   }
 
   object(source: unknown, path: string): Json {
-    if (source && typeof source === 'object' && !Array.isArray(source)) return source as Json;
+    if (source && typeof source === 'object' && !Array.isArray(source)) {
+      return source as Json;
+    }
     this.error(path, 'is missing or not an object');
     return {};
   }
@@ -159,9 +164,13 @@ class PageReader {
 
   /** Read a required string. Returns it with surrounding space trimmed; records placeholders. */
   text(source: unknown, path: string, { cap, optional = false }: { cap?: number; optional?: boolean } = {}): string {
-    if (typeof source === 'number' && Number.isFinite(source)) return String(source);
+    if (typeof source === 'number' && Number.isFinite(source)) {
+      return String(source);
+    }
     if (typeof source !== 'string' || source.trim() === '') {
-      if (!optional) this.error(path, 'is missing or empty');
+      if (!optional) {
+        this.error(path, 'is missing or empty');
+      }
       return '';
     }
     const value = source.trim();
@@ -177,13 +186,16 @@ class PageReader {
 
   id(source: unknown, path: string): string {
     const value = this.text(source, path);
-    if (value && !/^[a-z][a-zA-Z0-9-]*$/.test(value))
+    if (value && !/^[a-z][a-zA-Z0-9-]*$/.test(value)) {
       this.error(path, `id "${value}" must be lowercase letters, digits and hyphens`);
+    }
     return value;
   }
 
   sourceIds(source: unknown, path: string, known: ReadonlySet<string>): { ids: string[]; pending: boolean } {
-    if (source === undefined) return { ids: [], pending: false };
+    if (source === undefined) {
+      return { ids: [], pending: false };
+    }
     if (!Array.isArray(source) || source.some((id) => typeof id !== 'string')) {
       this.error(path, 'must be a list of source ids');
       return { ids: [], pending: false };
@@ -209,7 +221,9 @@ class PageReader {
     entries.forEach((entry, index) => {
       const id = this.id(entry.id ?? entry.slug, `${path}[${index}].id`);
       const entryPath = `${path}.${id || index}`;
-      if (result.has(id)) this.error(entryPath, `repeats id "${id}"`);
+      if (result.has(id)) {
+        this.error(entryPath, `repeats id "${id}"`);
+      }
       result.set(id, read(entry, entryPath, id));
     });
     return result;
@@ -231,8 +245,12 @@ function readSources(
     const { entry: source, path } = entry;
     const url = reader.text(source.url, `${path}.url`);
     const checkedAt = reader.text(source.checkedAt, `${path}.checkedAt`);
-    if (url && !url.startsWith('https://')) reader.error(`${path}.url`, `must be an https URL (${url})`);
-    if (checkedAt && !DATE.test(checkedAt)) reader.error(`${path}.checkedAt`, `must be YYYY-MM-DD (${checkedAt})`);
+    if (url && !url.startsWith('https://')) {
+      reader.error(`${path}.url`, `must be an https URL (${url})`);
+    }
+    if (checkedAt && !DATE.test(checkedAt)) {
+      reader.error(`${path}.checkedAt`, `must be YYYY-MM-DD (${checkedAt})`);
+    }
     labels[id] = reader.text(source.label, `${path}.label`);
     sources.push({ id, url: url as GuideSource['url'], checkedAt: checkedAt as VerificationDate });
   }
@@ -301,14 +319,20 @@ export function findClaims(page: CatalogPage): { path: string; claim: GatedClaim
   const seen = new Set<string>();
   const visit = (node: CatalogNode, segments: string[]) => {
     if (typeof node !== 'string') {
-      for (const [key, child] of Object.entries(node)) visit(child, [...segments, key]);
+      for (const [key, child] of Object.entries(node)) {
+        visit(child, [...segments, key]);
+      }
       return;
     }
     for (const [claim, pattern] of Object.entries(GATED_CLAIM_PATTERNS) as [GatedClaimId, RegExp][]) {
-      if (!pattern.test(node)) continue;
+      if (!pattern.test(node)) {
+        continue;
+      }
       const grouped = ['rows', 'tiles', 'items', 'paths', 'pickIf', 'keepIf', 'captions'].includes(segments[1] ?? '');
       const path = (grouped ? segments.slice(0, 3) : segments).join('.');
-      if (!seen.has(`${claim}:${path}`)) claims.push({ path, claim });
+      if (!seen.has(`${claim}:${path}`)) {
+        claims.push({ path, claim });
+      }
       seen.add(`${claim}:${path}`);
     }
   };
@@ -319,14 +343,18 @@ export function findClaims(page: CatalogPage): { path: string; claim: GatedClaim
 /** A gated claim off its allowed pages must sit where the renderer can hide it. */
 function checkClaims(reader: PageReader, page: AppGuidePageId, claims: { path: string; claim: GatedClaimId }[]) {
   for (const { path, claim } of claims) {
-    if (GATED_CLAIM_PAGES[claim].includes(page) || GATEABLE_PATH.test(path)) continue;
+    if (GATED_CLAIM_PAGES[claim].includes(page) || GATEABLE_PATH.test(path)) {
+      continue;
+    }
     reader.error(path, `makes the ${claim} claim where it can't be hidden; move it into a row, tile, FAQ or bullet`);
   }
 }
 
 export function importComparisonPage(page: ComparisonPageId, json: Json, options: ImportOptions): ImportResult {
   const reader = new PageReader(page, options);
-  if (json.page !== page) reader.error('page', `says "${String(json.page)}", expected "${page}"`);
+  if (json.page !== page) {
+    reader.error('page', `says "${String(json.page)}", expected "${page}"`);
+  }
   const { sources, labels, known } = readSources(reader, json);
   const competitorNames: Record<string, string> = COMPETITOR_NAMES[page];
   const competitors = Object.keys(competitorNames);
@@ -336,7 +364,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
   const pickIf = reader.array(verdict.pickIf, 'verdict.pickIf', COUNTS.pickIf).map((value, index) => {
     const path = `verdict.pickIf[${index}]`;
     const text = reader.text(value, path, { cap: CAPS.pickIf });
-    if (text && !/^(You|Your)\b/.test(text)) reader.error(path, 'must start with the climber ("You…" or "Your…")');
+    if (text && !/^(You|Your)\b/.test(text)) {
+      reader.error(path, 'must start with the climber ("You…" or "Your…")');
+    }
     return text;
   });
   const keepIf = reader
@@ -364,23 +394,27 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
   for (const [id, { entry, path }] of reader.keyed(rowEntries, 'comparison.rows', (entry, path) => ({ entry, path }))) {
     const writerVerdict = typeof entry.verdict === 'string' ? entry.verdict : '';
     const rowVerdict = VERDICTS[writerVerdict];
-    if (!rowVerdict)
+    if (!rowVerdict) {
       reader.error(`${path}.verdict`, `"${writerVerdict}" is not one of ${Object.keys(VERDICTS).join(', ')}`);
-    if (writerVerdict === 'official' && page === 'spray-wall-apps')
+    }
+    if (writerVerdict === 'official' && page === 'spray-wall-apps') {
       reader.error(`${path}.verdict`, 'use "competitor" on the spray page');
-    if (writerVerdict === 'competitor' && page !== 'spray-wall-apps')
+    }
+    if (writerVerdict === 'competitor' && page !== 'spray-wall-apps') {
       reader.error(`${path}.verdict`, 'use "official" on a board page');
+    }
 
     const cells: Record<string, unknown> =
       page === 'spray-wall-apps'
         ? reader.object(entry.competitors, `${path}.competitors`)
         : { official: entry.official };
     for (const key of Object.keys(cells)) {
-      if (!competitors.includes(key))
+      if (!competitors.includes(key)) {
         reader.error(
           `${path}.competitors.${key}`,
           `is not a known competitor (${competitors.join(', ')}); add its name to COMPETITOR_NAMES`,
         );
+      }
     }
     const text: CatalogPage = {
       feature: reader.text(entry.feature, `${path}.feature`),
@@ -390,7 +424,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
     for (const competitor of competitors) {
       const cellPath = page === 'spray-wall-apps' ? `${path}.competitors.${competitor}` : `${path}.official`;
       const value = reader.text(cells[competitor], cellPath, { cap: CAPS.cell });
-      if (isPendingAny(value)) pendingCells.push(competitor);
+      if (isPendingAny(value)) {
+        pendingCells.push(competitor);
+      }
       // A tie whose competitor cell says the feature is missing contradicts its own chip.
       if (rowVerdict === 'same' && /^no\b|not documented|isn't documented|not found/i.test(value)) {
         reader.warn(cellPath, `reads "${value}" on a tie row; is this a Boardsesh win (with sharedWith)?`);
@@ -421,8 +457,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
         );
       }
       for (const winner of winners) {
-        if (!competitors.includes(winner))
+        if (!competitors.includes(winner)) {
           reader.error(`${path}.winners`, `"${winner}" is not a competitor on this page`);
+        }
       }
     }
     // A Boardsesh win another app shares ("Boardsesh and Crux do it best").
@@ -432,10 +469,13 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
         reader.error(`${path}.sharedWith`, 'must be a list of competitor ids');
       } else {
         sharedWith = entry.sharedWith as string[];
-        if (rowVerdict !== 'boardsesh') reader.error(`${path}.sharedWith`, 'is only allowed on a "boardsesh" row');
+        if (rowVerdict !== 'boardsesh') {
+          reader.error(`${path}.sharedWith`, 'is only allowed on a "boardsesh" row');
+        }
         for (const shared of sharedWith) {
-          if (!competitors.includes(shared))
+          if (!competitors.includes(shared)) {
             reader.error(`${path}.sharedWith`, `"${shared}" is not a competitor on this page`);
+          }
         }
       }
     }
@@ -492,7 +532,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
       brands.push(item(slug, cited.ids, cited.pending || isPendingAny(...Object.values(text))));
     }
     for (const slug of AURORA_BRAND_SLUGS) {
-      if (!itemsText[slug]) reader.error('brands.items', `is missing ${slug}`);
+      if (!itemsText[slug]) {
+        reader.error('brands.items', `is missing ${slug}`);
+      }
     }
     brandsText = {
       heading: reader.text(block.heading, 'brands.heading'),
@@ -513,8 +555,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
   const stepText: CatalogPage = {};
   for (const [id, { entry, path }] of reader.keyed(stepEntries, 'session.steps', (entry, path) => ({ entry, path }))) {
     const body = reader.text(entry.body, `${path}.body`);
-    if (body && countSentences(body) > CAPS.stepSentences)
+    if (body && countSentences(body) > CAPS.stepSentences) {
       reader.error(`${path}.body`, `has ${countSentences(body)} sentences (cap 1)`);
+    }
     // null: no capture fits this step, and none is borrowed.
     const screenshot = entry.screenshot === null ? null : typeof entry.screenshot === 'string' ? entry.screenshot : '';
     if (screenshot !== null && ![...GUIDE_SHOTS, 'board'].includes(screenshot)) {
@@ -552,7 +595,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
 
   // "Check your board" was dropped (Boardsesh supports the same boards as each
   // official app, so it said nothing). Older copy files may still carry it.
-  if (json.checkBoard !== undefined) reader.warn('checkBoard', 'is no longer rendered; ignored');
+  if (json.checkBoard !== undefined) {
+    reader.warn('checkBoard', 'is no longer rendered; ignored');
+  }
 
   const faq = readFaq(reader, json, known);
   const pickIfKeys = pickIf.map((_, index) => `p${index + 1}`);
@@ -627,7 +672,9 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
 
 export function importHubPage(json: Json, options: ImportOptions): ImportResult {
   const reader = new PageReader('hub', options);
-  if (json.page !== 'hub') reader.error('page', `says "${String(json.page)}", expected "hub"`);
+  if (json.page !== 'hub') {
+    reader.error('page', `says "${String(json.page)}", expected "hub"`);
+  }
   const { sources, labels, known } = readSources(reader, json);
 
   const boards = reader.object(json.boards, 'boards');
@@ -635,8 +682,9 @@ export function importHubPage(json: Json, options: ImportOptions): ImportResult 
   const boardOrder: string[] = [];
   const boardText: CatalogPage = {};
   for (const [slug, { entry, path }] of reader.keyed(tileEntries, 'boards.tiles', (entry, path) => ({ entry, path }))) {
-    if (!(HUB_BOARD_SLUGS as readonly string[]).includes(slug))
+    if (!(HUB_BOARD_SLUGS as readonly string[]).includes(slug)) {
       reader.error(`${path}.slug`, `"${slug}" is not a hub board`);
+    }
     const name = reader.text(entry.name, `${path}.name`);
     const linkText = reader.text(entry.linkText, `${path}.linkText`);
     // Search engines read the anchor text; "Compare the apps" eight times says nothing.
@@ -654,7 +702,9 @@ export function importHubPage(json: Json, options: ImportOptions): ImportResult 
     boardOrder.push(slug);
   }
   for (const slug of HUB_BOARD_SLUGS) {
-    if (!boardOrder.includes(slug)) reader.error('boards.tiles', `is missing ${slug}`);
+    if (!boardOrder.includes(slug)) {
+      reader.error('boards.tiles', `is missing ${slug}`);
+    }
   }
   const spray = reader.object(boards.spray, 'boards.spray');
   // Optional: the makers' call to action under the tiles. Its link is a path on www.
@@ -662,8 +712,11 @@ export function importHubPage(json: Json, options: ImportOptions): ImportResult 
   let makersHref: `/${string}` | null = null;
   if (makers) {
     const href = reader.text(makers.href, 'boards.makers.href');
-    if (/^\/(?!\/)[^\s?]*$/.test(href)) makersHref = href as `/${string}`;
-    else if (href) reader.error('boards.makers.href', `is ${JSON.stringify(href)}; use a path on boardsesh.com`);
+    if (/^\/(?!\/)[^\s?]*$/.test(href)) {
+      makersHref = href as `/${string}`;
+    } else if (href) {
+      reader.error('boards.makers.href', `is ${JSON.stringify(href)}; use a path on boardsesh.com`);
+    }
   }
 
   const everyBoard = reader.object(json.everyBoard, 'everyBoard');
@@ -757,7 +810,9 @@ function warnUncited(reader: PageReader, sources: GuideSource[], items: GuideIte
   const uncited = sources.filter((source) => !cited.has(source.id)).map((source) => source.id);
   // Not an error: an FAQ answer or the lead may lean on a source without a citation slot.
   // They still render, under "Other sources".
-  if (uncited.length > 0) reader.warn('sources', `not cited by any row, tile or FAQ: ${uncited.join(', ')}`);
+  if (uncited.length > 0) {
+    reader.warn('sources', `not cited by any row, tile or FAQ: ${uncited.join(', ')}`);
+  }
 }
 
 export function importPage(page: AppGuidePageId, json: Json, options: ImportOptions): ImportResult {
@@ -777,21 +832,29 @@ export function importQuotes(json: Json): { quotes: GuideQuote[]; issues: Import
   const quotes: GuideQuote[] = [];
   for (const [id, { entry, path }] of reader.keyed(entries, 'quotes', (entry, path) => ({ entry, path }))) {
     const store = entry.store;
-    if (store !== 'appStore' && store !== 'googlePlay')
+    if (store !== 'appStore' && store !== 'googlePlay') {
       reader.error(`${path}.store`, 'must be "appStore" or "googlePlay"');
+    }
     const date = reader.text(entry.date, `${path}.date`);
-    if (date && !DATE.test(date)) reader.error(`${path}.date`, `must be YYYY-MM-DD (${date})`);
+    if (date && !DATE.test(date)) {
+      reader.error(`${path}.date`, `must be YYYY-MM-DD (${date})`);
+    }
     const country =
       entry.country === null || entry.country === undefined ? null : reader.text(entry.country, `${path}.country`);
     const pages = Array.isArray(entry.pages) ? (entry.pages as unknown[]) : [];
-    if (pages.length === 0) reader.error(`${path}.pages`, 'must name at least one page');
+    if (pages.length === 0) {
+      reader.error(`${path}.pages`, 'must name at least one page');
+    }
     for (const page of pages) {
-      if (!(APP_GUIDE_PAGE_IDS as readonly unknown[]).includes(page))
+      if (!(APP_GUIDE_PAGE_IDS as readonly unknown[]).includes(page)) {
         reader.error(`${path}.pages`, `"${String(page)}" is not a page`);
+      }
     }
     // Take the text exactly as given: no trimming of inner whitespace, quotes or apostrophes.
     const text = typeof entry.text === 'string' ? entry.text : '';
-    if (!text.trim()) reader.error(`${path}.text`, 'is missing or empty');
+    if (!text.trim()) {
+      reader.error(`${path}.text`, 'is missing or empty');
+    }
     quotes.push({
       id,
       text,
@@ -805,8 +868,9 @@ export function importQuotes(json: Json): { quotes: GuideQuote[]; issues: Import
   for (const page of APP_GUIDE_PAGE_IDS) {
     const count = quotes.filter((quote) => quote.pages.includes(page)).length;
     const [min, max] = QUOTES_PER_PAGE;
-    if (count > max || (count > 0 && count < min))
+    if (count > max || (count > 0 && count < min)) {
       reader.error('quotes', `${page} has ${count} quotes; expected ${min} to ${max}`);
+    }
   }
   return { quotes, issues: reader.issues };
 }

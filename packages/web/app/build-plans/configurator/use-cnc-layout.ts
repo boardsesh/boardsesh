@@ -36,7 +36,9 @@ function useDebouncedConfig(config: CncBoardConfigInput | null): CncBoardConfigI
     return () => clearTimeout(timer);
   }, [configKey]);
 
-  if (!settled) return null;
+  if (!settled) {
+    return null;
+  }
   // Reparse rather than keep a second copy in a ref: the settled key IS the
   // value, and handing back the live object would return the un-debounced
   // config whenever a change landed between the timer firing and this render.
@@ -103,7 +105,9 @@ export function useCncLayout(
   const query = useQuery({
     queryKey: ['cncLayout', configKey, wantsHoles, cacheScope, authToken !== null] as const,
     queryFn: async ({ signal }) => {
-      if (!debouncedConfig) throw new Error('useCncLayout: queryFn ran without a config');
+      if (!debouncedConfig) {
+        throw new Error('useCncLayout: queryFn ran without a config');
+      }
       const isCurrent = beginRequest();
       const layout = await computeCnc('layout', debouncedConfig, {
         includeHoles: wantsHoles,
@@ -111,7 +115,9 @@ export function useCncLayout(
         signal,
         isCurrent,
       });
-      if (!isCurrent()) throw new Error('STALE_CNC_REQUEST');
+      if (!isCurrent()) {
+        throw new Error('STALE_CNC_REQUEST');
+      }
       return { summary: readLayoutSummary(layout), model: readLayoutModel(layout) };
     },
     enabled: debouncedConfig !== null && !missingAuth,

@@ -80,7 +80,9 @@ export async function GET(request: Request, props: { params: Promise<LegacySpray
       cache: 'no-store',
       signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
     });
-    if (!response.ok) return new Response(null, { status: 503, headers: responseHeaders });
+    if (!response.ok) {
+      return new Response(null, { status: 503, headers: responseHeaders });
+    }
     const payload = (await response.json()) as {
       data?: { sprayWallByLayout: SprayWallTarget | null };
       errors?: unknown[];

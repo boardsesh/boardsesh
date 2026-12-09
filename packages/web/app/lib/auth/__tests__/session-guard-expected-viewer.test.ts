@@ -40,7 +40,9 @@ function guardOn(): SessionGuard {
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing fixture address');
+  }
   pageOrigin = `http://127.0.0.1:${address.port}`;
   otherOrigin = `http://localhost:${address.port}`;
 });

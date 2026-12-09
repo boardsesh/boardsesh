@@ -40,7 +40,9 @@ async function main(): Promise<void> {
   // page missing one image is worse than a run that refused to start.
   const captures = resolveHelpShotSet(inputDir);
   if (dryRun) {
-    for (const capture of captures) console.log(`[help:convert-shots] would write ${capture.asset}.webp`);
+    for (const capture of captures) {
+      console.log(`[help:convert-shots] would write ${capture.asset}.webp`);
+    }
     return;
   }
 
@@ -56,7 +58,9 @@ async function main(): Promise<void> {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, webp);
     const oversize = webp.length > HELP_WEBP_EXPECTED_MAX_BYTES ? '  <- larger than the marketing assets' : '';
-    if (oversize) oversized += 1;
+    if (oversize) {
+      oversized += 1;
+    }
     console.log(`[help:convert-shots] ${capture.asset}.webp  ${webp.length.toLocaleString('en-US')} bytes${oversize}`);
   }
   if (oversized) {

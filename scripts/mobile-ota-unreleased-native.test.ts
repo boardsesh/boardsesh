@@ -16,7 +16,9 @@ const oldFingerprints = { ios: 'e'.repeat(40), android: 'f'.repeat(40) };
 const now = Date.parse('2026-11-01T20:00:00Z');
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function fixture(kind: 'bump' | 'adoption' | 'restoration' = 'bump') {
@@ -43,7 +45,9 @@ function fixture(kind: 'bump' | 'adoption' | 'restoration' = 'bump') {
   // The live stores below offer 2.6.0, so its approval anchor exists and closes that version.
   const publicAnchor = { tag: `release/ios-v2.6.0-${oldFingerprints.ios.slice(0, 12)}`, sha: baselineSha };
   git(['tag', publicAnchor.tag, baselineSha]);
-  if (kind !== 'bump') writeVersion('2.7.0');
+  if (kind !== 'bump') {
+    writeVersion('2.7.0');
+  }
   writeFileSync(join(directory, 'native.txt'), 'new native pair');
   git(['add', '.']);
   git(['commit', '--quiet', '-m', 'native change']);

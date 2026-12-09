@@ -580,7 +580,9 @@ describe('SprayTrainingPanel notes', () => {
     const dialog = await openWall(1);
     expect(notesField(dialog).value).toBe('too dark');
 
-    if (typed !== null) fireEvent.change(notesField(dialog), { target: { value: typed } });
+    if (typed !== null) {
+      fireEvent.change(notesField(dialog), { target: { value: typed } });
+    }
     mockRequest.mockResolvedValueOnce(reviewResponse('v1', 'APPROVED'));
     fireEvent.click(approveButton(dialog));
 

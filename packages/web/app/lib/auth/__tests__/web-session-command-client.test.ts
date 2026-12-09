@@ -159,7 +159,8 @@ describe('web session command client', () => {
           code: 'unavailable',
         }),
       ],
-    ] as const)
+    ] as const) {
       await expect(backend(status, reply).client.access(presented)).rejects.toThrow('AuthBackendUnavailable');
+    }
   });
 });

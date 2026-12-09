@@ -37,7 +37,9 @@ export async function getAppGuideMetadata(guide: AppGuidePage): Promise<Metadata
   // Comparison titles already name Boardsesh ("Boardsesh vs the Kilter Board App"),
   // and a long title (the hub's 58) has no room for " | Boardsesh" before the
   // 60-character cut: either way the suffix only pushes search words off the end.
-  if (!/\bBoardsesh\b/.test(title) && `${title} | Boardsesh`.length <= 60) return metadata;
+  if (!/\bBoardsesh\b/.test(title) && `${title} | Boardsesh`.length <= 60) {
+    return metadata;
+  }
   return {
     ...metadata,
     title: { absolute: title },

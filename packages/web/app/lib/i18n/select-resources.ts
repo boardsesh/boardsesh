@@ -27,7 +27,9 @@ export function selectI18nResources(
             ? (source as Record<string, unknown>)[segment]
             : undefined;
       }
-      if (source === undefined) throw new Error(`Missing translation branch: ${namespace}.${path}`);
+      if (source === undefined) {
+        throw new Error(`Missing translation branch: ${namespace}.${path}`);
+      }
       let target = subtree;
       for (const segment of segments.slice(0, -1)) {
         target[segment] ??= {};

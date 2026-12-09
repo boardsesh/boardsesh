@@ -14,13 +14,17 @@ type NativeIosBoardBlePlugin = {
 };
 
 export const supportsCapacitorBleManualScan = (): boolean => {
-  if (!isCapacitor()) return false;
+  if (!isCapacitor()) {
+    return false;
+  }
   const plugin = window.Capacitor?.Plugins?.BluetoothLe as CapacitorBleManualScanPlugin | undefined;
   return typeof plugin?.requestLEScan === 'function' && typeof plugin?.stopLEScan === 'function';
 };
 
 export const supportsNativeIosBoardBle = (): boolean => {
-  if (!isCapacitor() || getPlatform() !== 'ios') return false;
+  if (!isCapacitor() || getPlatform() !== 'ios') {
+    return false;
+  }
   const plugin = window.Capacitor?.Plugins?.BoardBle as NativeIosBoardBlePlugin | undefined;
   return (
     typeof plugin?.startScan === 'function' &&
@@ -42,7 +46,9 @@ export const supportsNativeIosBoardBle = (): boolean => {
  * it appears — it primarily matches native-app WKWebViews.
  */
 export const isCapacitorWebView = (): boolean => {
-  if (typeof navigator === 'undefined') return false;
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
   const ua = navigator.userAgent || '';
   const isAndroidWebView = /Android/.test(ua) && /\bwv\b/.test(ua);
   const isIOSWebView = /iPhone|iPad|iPod/.test(ua) && !/Safari/.test(ua);
@@ -78,8 +84,12 @@ export const waitForCapacitor = (timeoutMs = CAPACITOR_BRIDGE_TIMEOUT_MS, interv
 export const isNativeApp = (): boolean => isCapacitor() && window.Capacitor?.isNativePlatform?.() === true;
 
 export const getPlatform = (): 'ios' | 'android' | 'web' => {
-  if (!isCapacitor()) return 'web';
+  if (!isCapacitor()) {
+    return 'web';
+  }
   const platform = window.Capacitor?.getPlatform?.();
-  if (platform === 'ios' || platform === 'android') return platform;
+  if (platform === 'ios' || platform === 'android') {
+    return platform;
+  }
   return 'web';
 };

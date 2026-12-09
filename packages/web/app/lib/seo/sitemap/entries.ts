@@ -113,7 +113,9 @@ export function expandDefaultLocaleOnly(items: readonly SitemapItem[]): SitemapU
 export function latestLastModified(items: readonly SitemapItem[]): Date | null {
   let latest: Date | null = null;
   for (const item of items) {
-    if (!item.lastModified) continue;
+    if (!item.lastModified) {
+      continue;
+    }
     if (!latest || item.lastModified > latest) {
       latest = item.lastModified;
     }

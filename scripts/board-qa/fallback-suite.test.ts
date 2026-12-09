@@ -25,7 +25,9 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 type Fault =
@@ -158,12 +160,13 @@ function harness(fault?: Fault, peerEnabled = true) {
   const deliver = (role: Role, boardIndex: number, climbIndex: number, report = true) => {
     const board = status.boards[boardIndex],
       climb = boards[boardIndex].catalog[climbIndex];
-    for (const [otherIndex, other] of status.boards.entries())
+    for (const [otherIndex, other] of status.boards.entries()) {
       if (otherIndex !== boardIndex && other.connections) {
         other.connections = 0;
         other.handles = [];
         presence[otherIndex].holder = null;
       }
+    }
     if (!board.connections) {
       board.connectionGeneration++;
       board.connectionHandle = board.connectionGeneration + 7;
@@ -175,7 +178,9 @@ function harness(fault?: Fault, peerEnabled = true) {
     board.writes += 2;
     board.commands = climb.commands;
     cleared[boardIndex] = false;
-    if (fault === 'wrong-generation' && role === 'ios' && climbIndex === 1) board.connectionGeneration++;
+    if (fault === 'wrong-generation' && role === 'ios' && climbIndex === 1) {
+      board.connectionGeneration++;
+    }
     if (report) {
       const entry = {
         climbUuid: climb.uuid,
@@ -187,9 +192,12 @@ function harness(fault?: Fault, peerEnabled = true) {
       };
       presence[boardIndex].holder = { userId: 'physical-user' };
       presence[boardIndex].recent.unshift(entry);
-      if (!(fault === 'missing-relay-history' && role === 'android')) presence[boardIndex].history.unshift(entry);
-      if (!(fault === 'missing-relay-event' && role === 'android'))
+      if (!(fault === 'missing-relay-history' && role === 'android')) {
+        presence[boardIndex].history.unshift(entry);
+      }
+      if (!(fault === 'missing-relay-event' && role === 'android')) {
         events.push({ boardUuid: board.uuid, event: { __typename: 'BoardClimbSet', climb: entry } });
+      }
     }
   };
   const phone = (role: Role) =>
@@ -198,34 +206,43 @@ function harness(fault?: Fault, peerEnabled = true) {
       flow: vi.fn<Driver['flow']>().mockImplementation(async (name, variables) => {
         timeline.push(`${role}:${basename(name)}`);
         const current = selected[role];
-        if (basename(name) === 'inspect-record.yaml' && fault === 'retained-session')
+        if (basename(name) === 'inspect-record.yaml' && fault === 'retained-session') {
           throw new QaFailure('Existing native session is active');
+        }
         if (name === 'open-climb') {
           const boardIndex = boards.findIndex((board) => variables?.CLIMB_URL.includes(`/b/${board.slug}/`));
           const climbIndex = boards[boardIndex].catalog.findIndex((climb) =>
             variables?.CLIMB_URL.endsWith(`/play/${climb.uuid}`),
           );
           selected[role] = { board: boardIndex, climb: climbIndex };
-          if (historyPanel[role] !== null) throw new Error('Route navigation left the history sheet covering the app');
+          if (historyPanel[role] !== null) {
+            throw new Error('Route navigation left the history sheet covering the app');
+          }
           if (
             fault === 'foreign-preview' &&
             role === 'ios' &&
             status.boards.some((board, index) => index !== boardIndex && board.connections)
-          )
+          ) {
             deliver(role, boardIndex, climbIndex);
+          }
         }
-        if (name === 'return-current') selected[role] = { ...current, climb: 0 };
+        if (name === 'return-current') {
+          selected[role] = { ...current, climb: 0 };
+        }
         if (
           (name === 'connect' || name === 'put') &&
           !(fault === 'same-peer-relight-dedup' && role === 'android' && cleared[current.board])
-        )
+        ) {
           deliver(role, current.board, current.climb);
-        if (name === 'open-history')
+        }
+        if (name === 'open-history') {
           historyPanel[role] = boards.findIndex((board) => board.uuid === variables?.BOARD_UUID);
+        }
         if (name === 'close-history') {
           const panel = historyPanel[role];
-          if (panel === null || variables?.BOARD_UUID !== boards[panel].uuid)
+          if (panel === null || variables?.BOARD_UUID !== boards[panel].uuid) {
             throw new Error('Wrong history sheet close');
+          }
           historyPanel[role] = null;
         }
         if (name === 'assert-id' && variables?.EXPECTED_ID.startsWith('board-current-')) {
@@ -235,8 +252,9 @@ function harness(fault?: Fault, peerEnabled = true) {
             cleared[panel] ||
             variables.EXPECTED_ID !== `board-current-${presence[panel].recent[0]?.climbUuid}-physical-user` ||
             (fault === 'peer-current-missing' && presence[panel].recent[0]?.climbUuid === boards[panel].catalog[1].uuid)
-          )
+          ) {
             throw new QaFailure('Expected fresh peer current hero is not visible');
+          }
         }
         if (name === 'observe-clear-history') {
           const panel = historyPanel[role];
@@ -252,12 +270,14 @@ function harness(fault?: Fault, peerEnabled = true) {
             ) ||
             fault === 'peer-current-stays' ||
             fault === 'peer-history-missing'
-          )
+          ) {
             throw new QaFailure('Fresh peer current-to-history transition is not visible');
+          }
         }
         if (name === 'assert-id' && variables?.EXPECTED_ID === 'wall-control-crew-crew-idle') {
-          if (role !== 'android' || historyPanel[role] !== null || !cleared[current.board])
+          if (role !== 'android' || historyPanel[role] !== null || !cleared[current.board]) {
             throw new QaFailure('Expected normal cleared crew control is not visible');
+          }
         }
         if (name === 'drive') {
           driving = true;
@@ -267,7 +287,9 @@ function harness(fault?: Fault, peerEnabled = true) {
           selected[role].climb = 1;
           deliver(role, current.board, 1);
         }
-        if (name === 'stop-driving') driving = false;
+        if (name === 'stop-driving') {
+          driving = false;
+        }
         if (name === 'disconnect') {
           status.boards[current.board].connections = 0;
           status.boards[current.board].handles = [];
@@ -277,8 +299,12 @@ function harness(fault?: Fault, peerEnabled = true) {
           sessionActive = true;
           sessionBoard = current.board;
         }
-        if (name === 'join-session') peerJoined = true;
-        if (name === 'leave-session' && fault !== 'stuck-leave') peerJoined = false;
+        if (name === 'join-session') {
+          peerJoined = true;
+        }
+        if (name === 'leave-session' && fault !== 'stuck-leave') {
+          peerJoined = false;
+        }
         if (name === 'end-session') {
           sessionActive = false;
           peerJoined = false;
@@ -290,9 +316,13 @@ function harness(fault?: Fault, peerEnabled = true) {
           board.writes++;
           board.commands = [];
           cleared[current.board] = true;
-          if (fault === 'clear-generation') board.connectionGeneration++;
-          if (fault === 'clear-unrelated') status.boards[(current.board + 1) % boards.length].writes++;
-          if (fault !== 'missing-clear-event')
+          if (fault === 'clear-generation') {
+            board.connectionGeneration++;
+          }
+          if (fault === 'clear-unrelated') {
+            status.boards[(current.board + 1) % boards.length].writes++;
+          }
+          if (fault !== 'missing-clear-event') {
             events.push({
               boardUuid: board.uuid,
               event: {
@@ -300,6 +330,7 @@ function harness(fault?: Fault, peerEnabled = true) {
                 seq: fault === 'stale-clear-event' ? backendSeq[current.board] : ++backendSeq[current.board],
               },
             });
+          }
         }
       }),
       hierarchy: vi
@@ -340,10 +371,11 @@ describe('explicit native simulator-peer preflight', () => {
     vi.stubEnv('CI', '1');
     const execute = vi.spyOn(driverTools, 'command');
     const resourceLease = vi.spyOn(evidenceTools, 'lease');
-    for (const action of ['doctor', 'run'])
+    for (const action of ['doctor', 'run']) {
       await expect(main([action, '--holder-only', '--config', '/never/read/qa-config.json'])).rejects.toThrow(
         'local only',
       );
+    }
     expect(execute).not.toHaveBeenCalled();
     expect(resourceLease).not.toHaveBeenCalled();
   });
@@ -368,10 +400,14 @@ describe('explicit native simulator-peer preflight', () => {
     };
     writeFileSync(configPath, JSON.stringify(config), { mode: 0o600 });
     const execute = vi.spyOn(driverTools, 'command').mockImplementation(async (executable, args) => {
-      if (executable === 'git') return args[0] === 'rev-parse' ? 'host-revision' : '';
-      if (executable !== 'xcrun' || args[0] !== 'devicectl') throw new Error(`Unexpected host tool ${executable}`);
+      if (executable === 'git') {
+        return args[0] === 'rev-parse' ? 'host-revision' : '';
+      }
+      if (executable !== 'xcrun' || args[0] !== 'devicectl') {
+        throw new Error(`Unexpected host tool ${executable}`);
+      }
       const output = args[args.indexOf('--json-output') + 1];
-      if (args[1] === 'list')
+      if (args[1] === 'list') {
         writeFileSync(
           output,
           JSON.stringify({
@@ -387,9 +423,11 @@ describe('explicit native simulator-peer preflight', () => {
             },
           }),
         );
-      else if (args.includes('apps'))
+      } else if (args.includes('apps')) {
         writeFileSync(output, JSON.stringify({ result: { apps: [{ version: '2.7.0', bundleVersion: '1' }] } }));
-      else throw new Error('Unexpected device action');
+      } else {
+        throw new Error('Unexpected device action');
+      }
       return '';
     });
     const resourceLease = vi.spyOn(evidenceTools, 'lease').mockReturnValue(() => {});
@@ -441,8 +479,9 @@ describe('explicit native simulator-peer preflight', () => {
       ['emulator-5588', '0', 'emulator-5588 device'],
       ['emulator-5588', '1', 'emulator-5554 device'],
       ['emulator-5588', '1', 'emulator-5588 offline'],
-    ])
+    ]) {
       expect(() => requireEmulator(inventory, serial, qemu)).toThrow('exact ready Android emulator');
+    }
   });
   it('requires explicit normal-mode flags and production backend without echoing private environment', () => {
     const normal =
@@ -554,11 +593,13 @@ describe('explicit native simulator-peer preflight', () => {
 describe('physical iPhone with native emulator peer schedule', () => {
   it('runs exactly six holder-only cases and six captures without any peer driver method', async () => {
     const current = harness(undefined, false);
-    for (const method of Object.values(current.phones.android))
-      if (typeof method === 'function')
+    for (const method of Object.values(current.phones.android)) {
+      if (typeof method === 'function') {
         vi.mocked(method).mockImplementation(() => {
           throw new Error('Peer must never be touched');
         });
+      }
+    }
     expect(
       await finish(
         (async () => {
@@ -573,8 +614,11 @@ describe('physical iPhone with native emulator peer schedule', () => {
     expect(current.evidence.results).toHaveLength(6);
     expect(current.evidence.results.every((result) => result.verdict === 'passed')).toBe(true);
     expect(current.phones.ios.screenshot.mock.calls.filter(([name]) => name.startsWith('fallback-'))).toHaveLength(6);
-    for (const method of Object.values(current.phones.android))
-      if (typeof method === 'function') expect(method).not.toHaveBeenCalled();
+    for (const method of Object.values(current.phones.android)) {
+      if (typeof method === 'function') {
+        expect(method).not.toHaveBeenCalled();
+      }
+    }
     await expect(current.suite.sessions()).rejects.toMatchObject({ kind: 'blocked' });
     const coverage = fallbackCoverage(EXAMPLE_CONFIG, false);
     expect(coverage).toMatchObject({
@@ -721,12 +765,13 @@ describe('physical iPhone with native emulator peer schedule', () => {
   it('observes one member after Leave before allowing the next Join', async () => {
     const current = harness();
     expect(await finish(current.suite.sessions())).toBeUndefined();
-    for (const [index, step] of current.timeline.entries())
+    for (const [index, step] of current.timeline.entries()) {
       if (step === 'android:leave-session') {
         const nextJoin = current.timeline.indexOf('android:join-session', index + 1);
         expect(nextJoin).toBeGreaterThan(index);
         expect(current.timeline.slice(index + 1, nextJoin)).toContain('roster:1');
       }
+    }
     const generated = readFlow(join(current.directory, 'inspect-record.yaml'), {
       APP_ID: EXAMPLE_CONFIG.phones.ios.appId,
       RECORD_URL: 'com.boardsesh.app://record',

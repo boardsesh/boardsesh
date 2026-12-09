@@ -28,7 +28,9 @@ vi.mock('@/app/lib/db/db', () => ({
       from: (table: unknown) => ({
         where: () => ({
           limit: async () => {
-            if (database.failing) throw new Error('database unavailable');
+            if (database.failing) {
+              throw new Error('database unavailable');
+            }
             return database.rows.get(table) ?? [];
           },
         }),
@@ -150,7 +152,9 @@ async function providerCallback(cookie?: string): Promise<Response> {
 
 function issuedSession(response: Response): Promise<JWT | null> | null {
   const header = response.headers.getSetCookie().find((candidate) => candidate.startsWith(`${SESSION_COOKIE}=`));
-  if (!header) return null;
+  if (!header) {
+    return null;
+  }
   return decode({ token: header.split(';')[0].slice(SESSION_COOKIE.length + 1), secret: sessionSecret });
 }
 

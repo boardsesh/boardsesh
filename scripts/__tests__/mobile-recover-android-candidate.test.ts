@@ -102,7 +102,9 @@ describe('original native gate log transport', () => {
 
   it.each(['API', 'storage'] as const)('sanitizes %s transport errors and drops their cause', async (phase) => {
     const fetchImpl = vi.fn<typeof fetch>();
-    if (phase === 'storage') fetchImpl.mockResolvedValueOnce(redirect());
+    if (phase === 'storage') {
+      fetchImpl.mockResolvedValueOnce(redirect());
+    }
     fetchImpl.mockRejectedValueOnce(new Error(`${signedUrl} private-token`));
     const failure = await readOriginalNativeGateLog({ ...options, fetchImpl }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(Error);
@@ -185,8 +187,9 @@ describe('original native gate log transport', () => {
       { maxBytes: 0 },
       { maxBytes: 33 * 1024 * 1024 },
       { timeoutMs: 120_001 },
-    ])
+    ]) {
       await expect(readOriginalNativeGateLog({ ...options, fetchImpl, ...override })).rejects.toThrow();
+    }
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
@@ -226,10 +229,11 @@ describe('uploaded Android candidate recovery', () => {
   });
 
   it('distinguishes missing commands, timeouts and output-buffer failures without raw error text', () => {
-    for (const code of ['ENOENT', 'ENOBUFS', 'ETIMEDOUT'])
+    for (const code of ['ENOENT', 'ENOBUFS', 'ETIMEDOUT']) {
       expect(
         recoveryCommandFailure('read original native jobs', { code, message: 'private credentials' }).message,
       ).toBe(`Android recovery command failed (read original native jobs; ${code}).`);
+    }
     expect(
       recoveryCommandFailure('read original native run', {
         code: 'private token',
@@ -303,11 +307,12 @@ describe('uploaded Android candidate recovery', () => {
     expect(validateRecoveryRun(run, [unconfirmedJob], repository, '123', SOURCE, true)).toMatchObject({
       uploadConfirmed: false,
     });
-    for (const conclusion of ['success', 'cancelled', 'skipped', null])
+    for (const conclusion of ['success', 'cancelled', 'skipped', null]) {
       expect(() =>
         validateRecoveryRun(run, [{ ...unconfirmedJob, conclusion }], repository, '123', SOURCE, true),
       ).toThrow();
-    for (const conclusion of ['cancelled', 'skipped', null])
+    }
+    for (const conclusion of ['cancelled', 'skipped', null]) {
       expect(() =>
         validateRecoveryRun(
           run,
@@ -325,6 +330,7 @@ describe('uploaded Android candidate recovery', () => {
           true,
         ),
       ).toThrow();
+    }
   });
 
   it('rejects missing, failed, repeated and reordered prerequisites for unconfirmed uploads', () => {
@@ -334,10 +340,11 @@ describe('uploaded Android candidate recovery', () => {
         unconfirmedJob.steps.map((step) => (step === prerequisite ? { ...step, conclusion: 'failure' } : step)),
         [prerequisite, ...unconfirmedJob.steps],
         [...unconfirmedJob.steps.filter((step) => step !== prerequisite), prerequisite],
-      ])
+      ]) {
         expect(() =>
           validateRecoveryRun(run, [{ ...unconfirmedJob, steps }], repository, '123', SOURCE, true),
         ).toThrow();
+      }
     }
     expect(() =>
       validateRecoveryRun(
@@ -379,8 +386,9 @@ describe('uploaded Android candidate recovery', () => {
       { versionCode: '2001683' },
       { version: '2.7.2' },
       { applicationId: 'other.app' },
-    ])
+    ]) {
       expect(() => validateStoreApkEvidence(manifest, manifest, apk, { ...apk, ...mismatch })).toThrow();
+    }
   });
 
   it.each([
@@ -404,16 +412,19 @@ describe('uploaded Android candidate recovery', () => {
       { versionCode: '2001683' },
       { version: '2.7.1-beta' },
       { runtime: 'f'.repeat(12) },
-    ])
+    ]) {
       expect(() => validateApkIdentity({ ...apk, ...invalid }, '2001682')).toThrow();
+    }
   });
 
   it('requires exact Play submission evidence, without claiming review means publication', () => {
     requireReviewedPlayBuild(releases('RELEASE_LIFECYCLE_STATE_PUBLISHED'), 'internal', '2001682');
-    for (const state of ['IN_REVIEW', 'APPROVED_NOT_PUBLISHED', 'PUBLISHED'])
+    for (const state of ['IN_REVIEW', 'APPROVED_NOT_PUBLISHED', 'PUBLISHED']) {
       requireReviewedPlayBuild(releases(`RELEASE_LIFECYCLE_STATE_${state}`), 'beta', '2001682');
-    for (const state of ['DRAFT', 'NOT_SENT_FOR_REVIEW', 'NOT_APPROVED'])
+    }
+    for (const state of ['DRAFT', 'NOT_SENT_FOR_REVIEW', 'NOT_APPROVED']) {
       expect(() => requireReviewedPlayBuild(releases(`RELEASE_LIFECYCLE_STATE_${state}`), 'beta', '2001682')).toThrow();
+    }
     expect(() =>
       requireReviewedPlayBuild(releases('RELEASE_LIFECYCLE_STATE_IN_REVIEW'), 'internal', '2001682'),
     ).toThrow();
@@ -428,10 +439,11 @@ describe('uploaded Android candidate recovery', () => {
 
   it('requires an exact published production release for a lost upload response', () => {
     requireReviewedPlayBuild(releases('RELEASE_LIFECYCLE_STATE_PUBLISHED', 2001879), 'production', '2001879');
-    for (const state of ['IN_REVIEW', 'APPROVED_NOT_PUBLISHED', 'DRAFT', 'NOT_APPROVED'])
+    for (const state of ['IN_REVIEW', 'APPROVED_NOT_PUBLISHED', 'DRAFT', 'NOT_APPROVED']) {
       expect(() =>
         requireReviewedPlayBuild(releases(`RELEASE_LIFECYCLE_STATE_${state}`, 2001879), 'production', '2001879'),
       ).toThrow();
+    }
     expect(() =>
       requireReviewedPlayBuild(releases('RELEASE_LIFECYCLE_STATE_PUBLISHED', 2001875), 'production', '2001879'),
     ).toThrow();

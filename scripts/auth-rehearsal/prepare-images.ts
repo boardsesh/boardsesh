@@ -7,7 +7,9 @@ import { REHEARSAL_REDIS_IMAGE } from './owned-target';
 
 /** Public immutable image preparation only: no fixture containers, URLs or operator registry credentials. */
 async function main() {
-  if (process.argv.length !== 2) throw new RehearsalSafetyError('IMAGE_PREPARATION_ARGUMENTS_REFUSED');
+  if (process.argv.length !== 2) {
+    throw new RehearsalSafetyError('IMAGE_PREPARATION_ARGUMENTS_REFUSED');
+  }
   const identity = await localDockerIdentity();
   const docker = pinnedDocker(identity);
   const configuration = await mkdtemp(join(tmpdir(), 'boardsesh-public-rehearsal-images-'));

@@ -63,7 +63,9 @@ export type SelectResult = {
 
 /** True when `branch` matches a protected exact name or one of the protected prefixes. */
 export function isProtected(branch: string, protectedNames: string[], protectedPrefixes: string[]): boolean {
-  if (protectedNames.includes(branch)) return true;
+  if (protectedNames.includes(branch)) {
+    return true;
+  }
   return protectedPrefixes.some((prefix) => branch.startsWith(prefix));
 }
 

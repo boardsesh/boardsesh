@@ -61,7 +61,9 @@ async function measureBody(relativePath: string): Promise<Body> {
   const luminances: number[] = [];
   const reds: number[] = [];
   for (let offset = 0; offset < data.length; offset += info.channels) {
-    if (data[offset + 3] <= 200) continue;
+    if (data[offset + 3] <= 200) {
+      continue;
+    }
     luminances.push(relativeLuminance(data[offset], data[offset + 1], data[offset + 2]));
     reds.push(data[offset]);
   }
@@ -119,7 +121,9 @@ describe('coordinate labels clear AA against both surfaces', () => {
 
     const distinct = new Set<number>();
     for (let offset = 0; offset < data.length; offset += info.channels) {
-      if (data[offset + 3] <= 200) continue;
+      if (data[offset + 3] <= 200) {
+        continue;
+      }
       distinct.add(data[offset]);
     }
     expect(distinct).toEqual(new Set([0]));

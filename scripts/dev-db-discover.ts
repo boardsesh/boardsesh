@@ -83,9 +83,15 @@ type CountRow = {
 
 function normalizeHost(rawHost: string | undefined): string | null {
   const trimmedHost = rawHost?.trim().replace(/\.$/, '');
-  if (!trimmedHost) return null;
-  if (trimmedHost.includes('://') || trimmedHost.includes('/')) return null;
-  if (!/^[a-zA-Z0-9.:-]+$/.test(trimmedHost)) return null;
+  if (!trimmedHost) {
+    return null;
+  }
+  if (trimmedHost.includes('://') || trimmedHost.includes('/')) {
+    return null;
+  }
+  if (!/^[a-zA-Z0-9.:-]+$/.test(trimmedHost)) {
+    return null;
+  }
   return trimmedHost.toLowerCase();
 }
 
@@ -110,7 +116,9 @@ async function isTcpPortOpen(host: string, port: number, timeoutMs: number): Pro
     let settled = false;
 
     function finish(isOpen: boolean): void {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       socket.destroy();
       resolvePortCheck(isOpen);
@@ -134,7 +142,9 @@ async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise
   try {
     return await Promise.race([operation, timeout]);
   } finally {
-    if (timeoutHandle) clearTimeout(timeoutHandle);
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
   }
 }
 
@@ -159,7 +169,9 @@ export async function raceAgainstWatchdog<T>(operation: Promise<T>, timeoutMs: n
   try {
     return await Promise.race([operation, watchdog]);
   } finally {
-    if (timeoutHandle) clearTimeout(timeoutHandle);
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
   }
 }
 
@@ -204,7 +216,9 @@ async function probeDatabaseCandidateUnbounded(candidate: DatabaseCandidate): Pr
 
   try {
     const isBoardseshDatabase = await withTimeout(isBoardseshDevDatabase(client), postgresProbeTimeoutMs);
-    if (!isBoardseshDatabase) return null;
+    if (!isBoardseshDatabase) {
+      return null;
+    }
 
     const hasRedis = await isTcpPortOpen(candidate.host, redisPort, redisProbeTimeoutMs);
     return {
@@ -226,7 +240,9 @@ function uniqueCandidates(candidates: DatabaseCandidate[]): DatabaseCandidate[] 
   const unique: DatabaseCandidate[] = [];
 
   for (const candidate of candidates) {
-    if (seenHosts.has(candidate.host)) continue;
+    if (seenHosts.has(candidate.host)) {
+      continue;
+    }
     seenHosts.add(candidate.host);
     unique.push(candidate);
   }
@@ -244,7 +260,9 @@ function hostCandidatesFromNode(node: TailscaleNode, labelFallback: string): Dat
 
   if (Array.isArray(node.TailscaleIPs)) {
     for (const tailscaleIp of node.TailscaleIPs) {
-      if (typeof tailscaleIp !== 'string') continue;
+      if (typeof tailscaleIp !== 'string') {
+        continue;
+      }
       const normalizedIp = normalizeHost(tailscaleIp);
       if (normalizedIp) {
         candidates.push({ host: normalizedIp, label: hostName, source: 'tailscale' });
@@ -282,7 +300,9 @@ async function discoverDatabases(): Promise<DatabaseSelection[]> {
     source: 'local-standalone',
   };
   const localSelection = await probeDatabaseCandidate(localCandidate);
-  if (localSelection) return [localSelection];
+  if (localSelection) {
+    return [localSelection];
+  }
 
   const selections: DatabaseSelection[] = [];
   const explicitHost = normalizeHost(process.env.BOARDSESH_DEV_DB_HOST);
@@ -292,7 +312,9 @@ async function discoverDatabases(): Promise<DatabaseSelection[]> {
       label: explicitHost,
       source: 'env',
     });
-    if (explicitSelection) selections.push(explicitSelection);
+    if (explicitSelection) {
+      selections.push(explicitSelection);
+    }
   }
 
   const candidates = tailscaleCandidates();
@@ -316,7 +338,9 @@ async function ensureMigrationTracker(client: postgres.Sql): Promise<void> {
   const publicTrackerRows = await client<{ public_tracker_exists: boolean }[]>`
     SELECT to_regclass('public.__drizzle_migrations') IS NOT NULL AS public_tracker_exists
   `;
-  if (!publicTrackerRows[0]?.public_tracker_exists) return;
+  if (!publicTrackerRows[0]?.public_tracker_exists) {
+    return;
+  }
 
   await client`
     INSERT INTO drizzle."__drizzle_migrations" (hash, created_at)
@@ -351,8 +375,12 @@ export function decideMigrationTarget(
   selection: Pick<DatabaseCandidate, 'source' | 'host' | 'label'>,
   pendingTags: string[],
 ): MigrationTargetDecision {
-  if (pendingTags.length === 0) return { action: 'use' };
-  if (selection.source === 'local-standalone') return { action: 'migrate' };
+  if (pendingTags.length === 0) {
+    return { action: 'use' };
+  }
+  if (selection.source === 'local-standalone') {
+    return { action: 'migrate' };
+  }
 
   const firstTag = pendingTags[0];
   const lastTag = pendingTags[pendingTags.length - 1];
@@ -402,7 +430,9 @@ async function readLastMigrationCreatedAt(client: postgres.Sql): Promise<number>
     has_public: false,
   };
   const drizzleCreatedAt = hasDrizzle ? await readTrackerCreatedAt(client, 'drizzle') : 0;
-  if (drizzleCreatedAt > 0) return drizzleCreatedAt;
+  if (drizzleCreatedAt > 0) {
+    return drizzleCreatedAt;
+  }
   return hasPublic ? await readTrackerCreatedAt(client, 'public') : 0;
 }
 
@@ -444,7 +474,9 @@ const cutoffGuardMigrationTag = 'sync_deletions_cutoff';
 function installSyncDeletionsCutoffHelper(): void {
   const databaseDirectory = join(repoRoot, 'packages/db');
   const environment = { ...process.env };
-  for (const name of ['DB_URL', 'POSTGRES_URL', 'DATABASE_URL', 'SYNC_CUTOFF_RUNTIME_ROLE']) delete environment[name];
+  for (const name of ['DB_URL', 'POSTGRES_URL', 'DATABASE_URL', 'SYNC_CUTOFF_RUNTIME_ROLE']) {
+    delete environment[name];
+  }
   execFileSync(
     join(repoRoot, 'node_modules/.bin/tsx'),
     ['scripts/bootstrap-sync-deletions-cutoff-development.ts', '--apply'],
@@ -491,7 +523,9 @@ export async function prepareMigrations(
     }
     // Match on the tag, not the number: the renumber bot may move 0272.
     const needsCutoffHelper = pendingMigrations.some((migration) => migration.tag.includes(cutoffGuardMigrationTag));
-    if (needsCutoffHelper) installCutoffHelper();
+    if (needsCutoffHelper) {
+      installCutoffHelper();
+    }
     await applyPendingMigrations(client, pendingMigrations);
     return true;
   } finally {
@@ -524,7 +558,9 @@ function writeGeneratedEnv(selection: DatabaseSelection): void {
 }
 
 function clearGeneratedEnv(): void {
-  if (!existsSync(generatedEnvFile)) return;
+  if (!existsSync(generatedEnvFile)) {
+    return;
+  }
   rmSync(generatedEnvFile);
 }
 
@@ -535,7 +571,9 @@ async function main(): Promise<void> {
     // minutes and must not be raced against this timer.
     selections = await raceAgainstWatchdog(discoverDatabases(), discoveryWatchdogTimeoutMs);
   } catch (error) {
-    if (!(error instanceof DiscoveryTimeoutError)) throw error;
+    if (!(error instanceof DiscoveryTimeoutError)) {
+      throw error;
+    }
     clearGeneratedEnv();
     console.error(
       `[dev-db] ${error.message}; falling back to Docker. See https://github.com/boardsesh/boardsesh/issues/3874.`,
@@ -555,7 +593,9 @@ async function main(): Promise<void> {
     const sourceLabel = selection.source === 'tailscale' ? `Tailscale peer ${selection.label}` : selection.label;
     console.info(`[dev-db] Trying ${sourceLabel} Postgres at ${selection.host}:${postgresPort}.`);
     console.info('[dev-db] Checking for pending migrations...');
-    if (!(await prepareMigrations(selection))) continue;
+    if (!(await prepareMigrations(selection))) {
+      continue;
+    }
 
     if (selection.redisUrl) {
       console.info(`[dev-db] Redis available at ${selection.redisUrl}.`);

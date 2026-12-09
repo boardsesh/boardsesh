@@ -68,13 +68,17 @@ export default function AnalyticsIdentity() {
   useEffect(() => {
     // Reconciling against a half-resolved session would identify the wrong
     // person; `status === 'loading'` is every page load's first render.
-    if (status === 'loading' || !granted) return;
+    if (status === 'loading' || !granted) {
+      return;
+    }
     // Admin pages are excluded from analytics wholesale, and /embed/** must
     // capture nothing at all — those are iframe widgets on gym websites whose
     // visitors never saw a consent surface (see analytics-paths.ts). Identity
     // events are as much of a capture as a pageview. `pathname` is in the deps,
     // so navigating off either surface reconciles then.
-    if (pathname && (isAdminAnalyticsUrl(pathname) || isProductAnalyticsFreeUrl(pathname))) return;
+    if (pathname && (isAdminAnalyticsUrl(pathname) || isProductAnalyticsFreeUrl(pathname))) {
+      return;
+    }
 
     try {
       // `null` means no PostHog client (server render, dev, preview, missing
@@ -82,7 +86,9 @@ export default function AnalyticsIdentity() {
       // no identity to reconcile.
       const distinctId = getAnalyticsDistinctId();
       const anonymousId = getAnalyticsAnonymousId();
-      if (distinctId === null || anonymousId === null) return;
+      if (distinctId === null || anonymousId === null) {
+        return;
+      }
 
       // The one question that matters, answered out of the SDK's own storage so
       // it is true for browsers that were identified long before this component
@@ -94,14 +100,18 @@ export default function AnalyticsIdentity() {
         // Signed out while still pinned: drop the identity so the next visitor
         // on this browser starts from a fresh anonymous id. Without this, their
         // anonymous events are attributed to the previous person.
-        if (isPinnedToAPerson) reset();
+        if (isPinnedToAPerson) {
+          reset();
+        }
         return;
       }
 
       // Pinned to somebody else — a shared browser, or a session that switched
       // accounts without a signed-out render in between. Clear first: PostHog
       // must never be asked to stitch one real person onto another.
-      if (isPinnedToAPerson && distinctId !== authUserId) reset();
+      if (isPinnedToAPerson && distinctId !== authUserId) {
+        reset();
+      }
 
       // Unconditional for a signed-in visitor, including one already identified
       // as this user. @posthog/core turns the repeat into a `$set` and dedupes

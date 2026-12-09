@@ -22,7 +22,9 @@ const workflow = parse(
 const steps = workflow.jobs.backport.steps;
 function script(name: string): string {
   const step = steps.find((candidate) => candidate.name === name);
-  if (!step?.run) throw new Error(`Missing backport step ${name}`);
+  if (!step?.run) {
+    throw new Error(`Missing backport step ${name}`);
+  }
   return step.run;
 }
 const anchorStep = script('Locate the release anchor and prepare the hotfix tree');
@@ -41,7 +43,9 @@ const gitEnv = {
 
 function git(cwd: string, ...args: string[]): string {
   const result = spawnSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
+  }
   return result.stdout.trim();
 }
 
@@ -100,7 +104,9 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function runStep(fixCommits: string, sourceSha = '', apply = true, version = '1.0.0') {
@@ -118,7 +124,9 @@ function runStep(fixCommits: string, sourceSha = '', apply = true, version = '1.
     GITHUB_RUN_ID: String(Date.now()),
   };
   const validation = spawnSync('bash', ['-c', anchorStep], { cwd: runner, encoding: 'utf8', env: environment });
-  if (validation.status !== 0 || !apply) return validation;
+  if (validation.status !== 0 || !apply) {
+    return validation;
+  }
   const resolvedFixes = readFileSync(output, 'utf8').match(/^fix_commits=(.+)$/m)?.[1];
   const applied = spawnSync('bash', ['-c', applyStep], {
     cwd: runner,

@@ -113,10 +113,16 @@ export function sessionViewerOf(session: Session | null): SessionViewer {
 
 /** The account ws-auth says the cookie names now; undefined when the probe proves nothing. */
 export function readProbedViewer(candidate: unknown): SessionViewer | undefined {
-  if (typeof candidate !== 'object' || candidate === null) return undefined;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return undefined;
+  }
   const probe = candidate as Record<string, unknown>;
-  if (probe.authenticated === false) return null;
-  if (probe.authenticated !== true || typeof probe.userId !== 'string') return undefined;
+  if (probe.authenticated === false) {
+    return null;
+  }
+  if (probe.authenticated !== true || typeof probe.userId !== 'string') {
+    return undefined;
+  }
   return signedInViewer(probe.userId, typeof probe.authSessionId === 'string' ? probe.authSessionId : null);
 }
 
@@ -142,7 +148,9 @@ function requestMethod(input: RequestInfo | URL, init?: RequestInit): string {
 }
 
 function isSameOrigin(input: RequestInfo | URL, pageOrigin: string | undefined): boolean {
-  if (!pageOrigin) return false;
+  if (!pageOrigin) {
+    return false;
+  }
   try {
     return new URL(requestTarget(input), pageOrigin).origin === pageOrigin;
   } catch {
@@ -202,7 +210,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   let unauthorizedTimer: ReturnType<typeof setTimeout> | undefined;
 
   const notify = () => {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
   const generationCurrent = (captured: number) => !retiring && captured === generation;
   const viewerKey = () => (viewer === undefined ? undefined : sessionViewerKey(viewer));
@@ -231,7 +241,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   }
 
   function noteUnauthorized(): void {
-    if (unauthorizedTimer !== undefined) return;
+    if (unauthorizedTimer !== undefined) {
+      return;
+    }
     unauthorizedTimer = setTimeout(() => {
       unauthorizedTimer = undefined;
       dependencies.requestSessionCheck();
@@ -277,7 +289,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   }
   /** Settles the open re-check only for a read that started after it was asked. */
   function settleCheckStartedAt(readStarted: number | undefined, confirmed: boolean): void {
-    if (pendingCheck && readStarted !== undefined && readStarted >= pendingCheck.epoch) settleCheck(confirmed);
+    if (pendingCheck && readStarted !== undefined && readStarted >= pendingCheck.epoch) {
+      settleCheck(confirmed);
+    }
   }
   const afterSessionCheck = (): Promise<void> => pendingCheck?.done.then(() => undefined) ?? Promise.resolve();
 
@@ -305,12 +319,16 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
     markerSeen = false;
     falseMarkers.clear();
     runningMarkerChecks.clear();
-    if (next === null || next.authSessionId === PENDING_LOGIN_IDENTITY) return;
+    if (next === null || next.authSessionId === PENDING_LOGIN_IDENTITY) {
+      return;
+    }
     const forViewer = sessionViewerKey(next);
     void computeMarker(next.authSessionId)
       .catch(() => undefined)
       .then((marker) => {
-        if (viewerKey() !== forViewer) return;
+        if (viewerKey() !== forViewer) {
+          return;
+        }
         expectedMarker = marker;
         // Armed at once when the browser already holds this login's marker (the login or bridge just wrote it).
         armIfOwnMarker();
@@ -325,24 +343,35 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
 
   function armIfOwnMarker(): void {
     const reading = readMarkerNow();
-    if (expectedMarker !== undefined && reading?.kind === 'present' && reading.value === expectedMarker)
+    if (expectedMarker !== undefined && reading?.kind === 'present' && reading.value === expectedMarker) {
       markerSeen = true;
+    }
   }
 
   /** The false value the browser holds now, or undefined when a reply may be delivered as far as the marker goes. */
   function falseMarkerNow(): string | undefined {
-    if (markerCheckOff || expectedMarker === undefined || retiring) return undefined;
+    if (markerCheckOff || expectedMarker === undefined || retiring) {
+      return undefined;
+    }
     const reading = readMarkerNow();
-    if (reading === undefined) return undefined;
+    if (reading === undefined) {
+      return undefined;
+    }
     if (reading.kind === 'present' && reading.value === expectedMarker) {
       markerSeen = true;
       return undefined;
     }
     // Not armed: this document never saw its own marker, so nothing a server wrote is known. Ignore any value.
-    if (!markerSeen) return undefined;
+    if (!markerSeen) {
+      return undefined;
+    }
     // Armed: two differing copies (another Path or scope) are one false value; a missing marker is a sign-out.
-    if (reading.kind === 'conflicted') return CONFLICTED_MARKER;
-    if (reading.kind === 'missing') return ABSENT_MARKER;
+    if (reading.kind === 'conflicted') {
+      return CONFLICTED_MARKER;
+    }
+    if (reading.kind === 'missing') {
+      return ABSENT_MARKER;
+    }
     return reading.value;
   }
 
@@ -353,19 +382,27 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
    */
   function checkFalseMarker(value: string): Promise<FalseMarkerOutcome | 'other'> {
     const running = runningMarkerChecks.get(value);
-    if (running) return running;
+    if (running) {
+      return running;
+    }
     falseMarkerChecks += 1;
     const forViewer = viewerKey();
     const forGeneration = generation;
     const check = askForCheck().then((confirmed): FalseMarkerOutcome | 'other' => {
-      if (runningMarkerChecks.get(value) === check) runningMarkerChecks.delete(value);
-      if (retiring || generation !== forGeneration || viewerKey() !== forViewer) return 'other';
+      if (runningMarkerChecks.get(value) === check) {
+        runningMarkerChecks.delete(value);
+      }
+      if (retiring || generation !== forGeneration || viewerKey() !== forViewer) {
+        return 'other';
+      }
       const outcome: FalseMarkerOutcome = confirmed ? 'same-login' : 'unproven';
       const attempts = (falseMarkers.get(value)?.attempts ?? 0) + 1;
       const backoff = Math.min(UNPROVEN_RETRY_MS * 2 ** (attempts - 1), UNPROVEN_RETRY_MAX_MS);
       falseMarkers.set(value, { outcome, attempts, retryAt: now() + backoff });
       // What waited for this check (a toast, a navigation, a subscriber) runs or re-reads now.
-      if (outcome === 'same-login') notify();
+      if (outcome === 'same-login') {
+        notify();
+      }
       return outcome;
     });
     runningMarkerChecks.set(value, check);
@@ -379,10 +416,14 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
    */
   function markerGate(): { readonly kind: 'deliver' } | { readonly kind: 'hold'; readonly value: string } {
     const value = falseMarkerNow();
-    if (value === undefined) return { kind: 'deliver' };
+    if (value === undefined) {
+      return { kind: 'deliver' };
+    }
     // Checked before: a confirmed same login, or a check that proved nothing and is not due again yet.
     const checked = falseMarkers.get(value);
-    if (checked && (checked.outcome === 'same-login' || now() < checked.retryAt)) return { kind: 'deliver' };
+    if (checked && (checked.outcome === 'same-login' || now() < checked.retryAt)) {
+      return { kind: 'deliver' };
+    }
     if (!runningMarkerChecks.has(value)) {
       if (falseMarkerChecks >= MARKER_FALSE_VALUE_LIMIT) {
         markerCheckOff = true;
@@ -396,7 +437,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   /** True when a reply sent under `sentGeneration` may reach its caller as far as the marker goes; waits for a check. */
   async function markerAdmits(sentGeneration: number): Promise<boolean> {
     const gate = markerGate();
-    if (gate.kind === 'deliver') return true;
+    if (gate.kind === 'deliver') {
+      return true;
+    }
     const outcome = await checkFalseMarker(gate.value);
     return outcome === 'same-login' && generationCurrent(sentGeneration);
   }
@@ -411,14 +454,18 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
    * when the check names another account or proves nothing.
    */
   function runIfCurrent(captured: number, action: () => void): void {
-    if (!generationCurrent(captured)) return;
+    if (!generationCurrent(captured)) {
+      return;
+    }
     const gate = markerGate();
     if (gate.kind === 'deliver') {
       action();
       return;
     }
     void checkFalseMarker(gate.value).then((outcome) => {
-      if (outcome === 'same-login' && generationCurrent(captured)) action();
+      if (outcome === 'same-login' && generationCurrent(captured)) {
+        action();
+      }
     });
   }
 
@@ -431,7 +478,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   // read the page shows nobody, so it names nobody.
   const pageOrigin = dependencies.pageOrigin ?? browserPageOrigin;
   const withExpectedViewer = (input: RequestInfo | URL, init?: RequestInit): RequestInit | undefined => {
-    if (viewer === undefined || !isSameOrigin(input, pageOrigin())) return init;
+    if (viewer === undefined || !isSameOrigin(input, pageOrigin())) {
+      return init;
+    }
     const headers = outgoingHeaders(input, init);
     headers.set(EXPECTED_VIEWER_HEADER, sessionViewerKey(viewer));
     return { ...init, headers };
@@ -442,12 +491,15 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   let canRefreshToken: (token: string) => boolean = () => false;
 
   const guardedFetch: typeof fetch = async (input, init) => {
-    if (retiring) throw new SessionSupersededError();
+    if (retiring) {
+      throw new SessionSupersededError();
+    }
     const token = bearerToken(input, init);
     const tokenOwner = token === undefined ? undefined : tokenOwners.get(token);
     // A closure that kept an earlier account's token fails before anything is sent.
-    if (tokenOwner !== undefined && viewer !== undefined && tokenOwner !== sessionViewerKey(viewer))
+    if (tokenOwner !== undefined && viewer !== undefined && tokenOwner !== sessionViewerKey(viewer)) {
       throw new SessionSupersededError();
+    }
     const sentGeneration = generation;
     // A 15-minute browser token the backend refuses is replaced once and the
     // request sent once more; a Request body can be read only once, so keep a copy.
@@ -470,10 +522,14 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
         }
       }
     } catch (error) {
-      if (!generationCurrent(sentGeneration)) throw new SessionSupersededError();
+      if (!generationCurrent(sentGeneration)) {
+        throw new SessionSupersededError();
+      }
       throw error;
     }
-    if (!generationCurrent(sentGeneration)) throw new SessionSupersededError();
+    if (!generationCurrent(sentGeneration)) {
+      throw new SessionSupersededError();
+    }
     // The cookie names another account than this page shows, and the route read
     // and wrote nothing. Ask now rather than at the next focus.
     if (response.status === 409 && isViewerChangedBody(body)) {
@@ -481,9 +537,13 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
       throw new SessionSupersededError({ refusedByServer: true });
     }
     // Still refused (or never retried): the session check decides who this page is.
-    if (response.status === 401) noteUnauthorized();
+    if (response.status === 401) {
+      noteUnauthorized();
+    }
     // The browser holds another login's marker: held until the session check decides.
-    if (!(await markerAdmits(sentGeneration))) throw new SessionSupersededError();
+    if (!(await markerAdmits(sentGeneration))) {
+      throw new SessionSupersededError();
+    }
     return new Response(NULL_BODY_STATUSES.has(response.status) ? null : body, {
       status: response.status,
       statusText: response.statusText,
@@ -492,7 +552,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
   };
 
   function acceptViewer(next: SessionViewer): 'publish' | 'retire' {
-    if (retiring) return 'retire';
+    if (retiring) {
+      return 'retire';
+    }
     const previous = viewer;
     viewer = next;
     if (previous === undefined) {
@@ -500,7 +562,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
       notify();
       return 'publish';
     }
-    if (sessionViewerKey(previous) === sessionViewerKey(next)) return 'publish';
+    if (sessionViewerKey(previous) === sessionViewerKey(next)) {
+      return 'publish';
+    }
     expectMarkerOf(next);
     generation += 1;
     refusedWrites.clear();
@@ -535,11 +599,17 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
     try {
       response = await guardedFetch(input instanceof Request ? input.clone() : input, init);
     } catch (error) {
-      if (!isSessionSuperseded(error) || retiring) throw error;
+      if (!isSessionSuperseded(error) || retiring) {
+        throw error;
+      }
       await afterSessionCheck();
-      if (retiring) throw error;
+      if (retiring) {
+        throw error;
+      }
       if (!RETRIED_METHODS.has(method)) {
-        if (!error.refusedByServer) throw new ReloadRequiredError();
+        if (!error.refusedByServer) {
+          throw new ReloadRequiredError();
+        }
         const refusals = (refusedWrites.get(action) ?? 0) + 1;
         if (refusals < 2) {
           refusedWrites.set(action, refusals);
@@ -551,7 +621,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
       try {
         response = await guardedFetch(input, init);
       } catch (retryError) {
-        if (!isSessionSuperseded(retryError) || retiring) throw retryError;
+        if (!isSessionSuperseded(retryError) || retiring) {
+          throw retryError;
+        }
         throw new ReloadRequiredError();
       }
     }
@@ -583,10 +655,14 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
       localChange = claim;
       return {
         extend: () => {
-          if (localChange === claim) claim.until = now() + localChangeWindowMs;
+          if (localChange === claim) {
+            claim.until = now() + localChangeWindowMs;
+          }
         },
         cancel: () => {
-          if (localChange === claim) localChange = null;
+          if (localChange === claim) {
+            localChange = null;
+          }
         },
       };
     },
@@ -611,10 +687,14 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
     rememberToken(token: string, owner: NonNullable<SessionViewer>): void {
       tokenOwners.delete(token);
       tokenOwners.set(token, sessionViewerKey(owner));
-      if (tokenOwners.size > REMEMBERED_TOKEN_LIMIT) tokenOwners.delete(tokenOwners.keys().next().value ?? token);
+      if (tokenOwners.size > REMEMBERED_TOKEN_LIMIT) {
+        tokenOwners.delete(tokenOwners.keys().next().value ?? token);
+      }
     },
     whenViewerKnown(timeoutMs: number): Promise<string | undefined> {
-      if (viewer !== undefined) return Promise.resolve(viewerKey());
+      if (viewer !== undefined) {
+        return Promise.resolve(viewerKey());
+      }
       return new Promise((resolve) => {
         const finish = () => {
           clearTimeout(timer);
@@ -623,7 +703,9 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
         };
         const timer = setTimeout(finish, timeoutMs);
         const unsubscribe = subscribe(() => {
-          if (viewer !== undefined) finish();
+          if (viewer !== undefined) {
+            finish();
+          }
         });
       });
     },
@@ -633,8 +715,11 @@ export function createSessionGuard(dependencies: SessionGuardDependencies) {
       const outcome = acceptViewer(next);
       // A read that moved the viewer answers an open re-check whenever it
       // started; one that found the same viewer (a confirmation) only if it started after.
-      if (outcome === 'retire' || viewerKey() !== before) settleCheck(false);
-      else settleCheckStartedAt(readStarted, true);
+      if (outcome === 'retire' || viewerKey() !== before) {
+        settleCheck(false);
+      } else {
+        settleCheckStartedAt(readStarted, true);
+      }
       return outcome;
     },
   };

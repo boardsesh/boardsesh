@@ -15,7 +15,9 @@ import { buildOgContentVersion } from './og-family';
 
 /** A grade as the cards print it (`7b/V8`), or null when this board has no such grade. */
 export function formatCardGrade(boardType: string, difficulty: number | null | undefined): string | null {
-  if (difficulty === null || difficulty === undefined) return null;
+  if (difficulty === null || difficulty === undefined) {
+    return null;
+  }
   const grade = getBoulderGradesForBoard(boardType).find((candidate) => candidate.difficulty_id === difficulty);
   return grade ? `${grade.font_grade}/${grade.v_grade}` : null;
 }
@@ -68,7 +70,9 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
     { userId },
   );
   // A private account stops here, before any activity is read.
-  if (!publicProfile || publicProfile.isPrivate) return null;
+  if (!publicProfile || publicProfile.isPrivate) {
+    return null;
+  }
 
   // The card's own reads: `userProfileStats` takes a tick's grade from the
   // consensus when the climber logged none, and `userAscentsFeed` applies tick
@@ -91,7 +95,9 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
 
   const sendsByBoard = new Map<string, number>();
   for (const layout of userProfileStats.layoutStats) {
-    if (layout.distinctClimbCount <= 0) continue;
+    if (layout.distinctClimbCount <= 0) {
+      continue;
+    }
     sendsByBoard.set(layout.boardType, (sendsByBoard.get(layout.boardType) ?? 0) + layout.distinctClimbCount);
   }
   const sentBoardTypes = [...sendsByBoard].sort((first, second) => second[1] - first[1]).map(([board]) => board);
@@ -145,7 +151,9 @@ export const getSetterOgSummary = cache(async (username: string): Promise<Setter
   }`,
     { input: { username } },
   );
-  if (!setterProfile?.climbCount) return null;
+  if (!setterProfile?.climbCount) {
+    return null;
+  }
   return {
     displayName: setterProfile.linkedUserDisplayName || username,
     totalAscents: setterProfile.totalAscents,
@@ -220,12 +228,20 @@ const SEND_STATUSES = new Set(['send', 'flash']);
 function pickHardestTick(ticks: readonly SessionTickRead[]): SessionOgHighlight | null {
   let picked: SessionTickRead | null = null;
   for (const tick of ticks) {
-    if (tick.difficulty === null) continue;
-    if (!picked || tick.difficulty > (picked.difficulty ?? -1)) picked = tick;
+    if (tick.difficulty === null) {
+      continue;
+    }
+    if (!picked || tick.difficulty > (picked.difficulty ?? -1)) {
+      picked = tick;
+    }
   }
-  if (!picked) return null;
+  if (!picked) {
+    return null;
+  }
   const grade = formatCardGrade(picked.boardType, picked.difficulty) ?? picked.difficultyName;
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   return { grade, angle: picked.angle, flashed: picked.status === 'flash' };
 }
 
@@ -236,7 +252,9 @@ function pickHardestTick(ticks: readonly SessionTickRead[]): SessionOgHighlight 
  * the board's type and angle and never its name or location.
  */
 async function resolveLiveBoard(boardPath: string | null): Promise<SessionOgSummary['liveBoard']> {
-  if (!boardPath) return null;
+  if (!boardPath) {
+    return null;
+  }
   const named = parseNamedBoardPath(boardPath);
   if (named) {
     const { boardBySlug } = await executeGraphQLInternal<{
@@ -305,7 +323,9 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
   }`,
     { sessionId },
   );
-  if (!sessionDetail && !session) return empty;
+  if (!sessionDetail && !session) {
+    return empty;
+  }
   const participantNames = sessionDetail
     ? sessionDetail.participants.flatMap((participant) => (participant.displayName ? [participant.displayName] : []))
     : (session?.users ?? []).flatMap((participant) => (participant.userId ? [participant.username] : []));
@@ -386,10 +406,14 @@ export const getPlaylistOgSummary = cache(async (playlistUuid: string): Promise<
     }`,
     { playlistId: playlistUuid },
   );
-  if (!playlist) return null;
+  if (!playlist) {
+    return null;
+  }
   const { updatedAt, gradeSummary, ...rest } = playlist;
   // A private list is never advertised, so its climbs are not read at all.
-  if (!playlist.isPublic) return { ...rest, gradeSummary: null, version: buildOgVersionToken(updatedAt) };
+  if (!playlist.isPublic) {
+    return { ...rest, gradeSummary: null, version: buildOgVersionToken(updatedAt) };
+  }
 
   const { playlistClimbs } = await executeGraphQLInternal<{ playlistClimbs: { totalCount: number } }>(
     `query PlaylistPreviewCount($input: GetPlaylistClimbsInput!) {

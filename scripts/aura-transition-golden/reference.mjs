@@ -214,7 +214,7 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
       'Tile directory outside resource bytes',
     );
     ranges.push([directory, directory + rows * columns * 8]);
-    for (let row = 0; row < rows; row++)
+    for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
         const tile = row * columns + column,
           start = resources.readUInt32LE(directory + tile * 8) * 4,
@@ -236,9 +236,12 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
           expected,
           'Tile membership/order changed',
         );
-        if (count) ranges.push([start, start + count * 4]);
+        if (count) {
+          ranges.push([start, start + count * 4]);
+        }
         checkedTiles++;
       }
+    }
   });
   ranges.sort((first, second) => first[0] - second[0]);
   check(
@@ -258,14 +261,24 @@ export function referencePacket(manifest, request, packet, chunks, oldPixels, ne
    * holds keep a pair of lit climbs off the still compositor.
    */
   function progressOf(sample) {
-    if (!sample.swap) return sample.progress;
-    if (sample.lower === sample.upper) return 0;
+    if (!sample.swap) {
+      return sample.progress;
+    }
+    if (sample.lower === sample.upper) {
+      return 0;
+    }
     const [lowerWeight, upperWeight] = sample.swap.slice(0, 2).map(Math.fround);
     const lit = [counts[sample.lower] > 0, counts[sample.upper] > 0];
-    if (lit[0] && !lit[1]) return Math.fround(1 - lowerWeight);
-    if (!lit[0] && lit[1]) return upperWeight;
+    if (lit[0] && !lit[1]) {
+      return Math.fround(1 - lowerWeight);
+    }
+    if (!lit[0] && lit[1]) {
+      return upperWeight;
+    }
     const progress = Math.fround(Math.fround(Math.fround(1 - lowerWeight) + upperWeight) * 0.5);
-    if (sharedOf(sample) >= 1) return progress;
+    if (sharedOf(sample) >= 1) {
+      return progress;
+    }
     return progress < F32_EPSILON ? F32_EPSILON : progress > BELOW_ONE ? BELOW_ONE : progress;
   }
   function uniforms(sample, tiled) {

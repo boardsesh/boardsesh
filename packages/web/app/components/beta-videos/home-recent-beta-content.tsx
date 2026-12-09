@@ -63,10 +63,14 @@ function RecentBetaContent() {
     const hrefByLink = new Map<string, string | null>();
     for (const row of rows) {
       const link = mapBetaLinkRow(row.betaLink);
-      if (!link.thumbnail) continue;
+      if (!link.thumbnail) {
+        continue;
+      }
       mapped.push(link);
       // Keep the newest row's climb metadata when legacy rows repeat a URL.
-      if (nameByLink.has(link.link)) continue;
+      if (nameByLink.has(link.link)) {
+        continue;
+      }
       nameByLink.set(link.link, row.climbName);
       const href =
         row.layoutId != null && link.angle != null
@@ -83,7 +87,9 @@ function RecentBetaContent() {
     return { links: mapped, climbNameByLink: nameByLink, climbHrefByLink: hrefByLink };
   }, [rows]);
 
-  if (!isLoading && links.length === 0) return null;
+  if (!isLoading && links.length === 0) {
+    return null;
+  }
 
   return (
     <BoardseshBetaList

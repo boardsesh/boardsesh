@@ -157,7 +157,9 @@ const subSx = {
  * The cards repeat climbs the list below also links, at the same URL.
  */
 export default async function SetterMostSent({ picks }: SetterMostSentProps) {
-  if (picks.length === 0) return null;
+  if (picks.length === 0) {
+    return null;
+  }
   const { t, locale } = await getServerTranslation('profile');
   const numberFormat = new Intl.NumberFormat(locale);
 

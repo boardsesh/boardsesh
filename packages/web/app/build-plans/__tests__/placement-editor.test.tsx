@@ -110,7 +110,9 @@ function stubImageDecoder(widthPx: number, heightPx: number) {
   return async () => {
     // Keep decoding asynchronous so unmount cleanup can still cancel its load.
     await Promise.resolve();
-    for (const completeLoad of pendingLoads.splice(0)) completeLoad();
+    for (const completeLoad of pendingLoads.splice(0)) {
+      completeLoad();
+    }
   };
 }
 

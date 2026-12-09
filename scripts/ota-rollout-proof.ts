@@ -97,7 +97,9 @@ export function proofRuntimeVersion(now: Date, randomHex: string = randomBytes(3
 
 /** Refuse any runtime version an installed app could send. */
 export function assertProofRuntimeVersion(runtimeVersion: string): void {
-  if (PROOF_RUNTIME_VERSION.test(runtimeVersion)) return;
+  if (PROOF_RUNTIME_VERSION.test(runtimeVersion)) {
+    return;
+  }
   const looksReal = /^[0-9a-f]{40}$/i.test(runtimeVersion) || /^\d+(\.\d+)+$/.test(runtimeVersion);
   throw new Error(
     `Runtime version ${JSON.stringify(runtimeVersion)} is not a rollout-proof runtime version` +
@@ -171,7 +173,9 @@ export function createMasker(secrets: readonly (string | undefined)[]): (text: s
       .flatMap((secret) => [secret, encodeURIComponent(secret)])
       .sort((left, right) => right.length - left.length);
     let masked = text;
-    for (const secret of known) masked = masked.split(secret).join('[masked]');
+    for (const secret of known) {
+      masked = masked.split(secret).join('[masked]');
+    }
     return masked
       .replace(/X-Amz-[A-Za-z-]+=[^&\s"'<]+/gi, 'X-Amz-[masked]')
       .replace(/<(AWSAccessKeyId|StringToSign|SignatureProvided|CanonicalRequest)>[^<]*</gi, '<$1>[masked]<')
@@ -191,8 +195,12 @@ export function sanitizeBody(body: unknown, mask: (text: string) => string, dept
     const masked = mask(body);
     return masked.length > 300 ? `${masked.slice(0, 300)}… (${masked.length} chars)` : masked;
   }
-  if (body === null || typeof body !== 'object') return body;
-  if (depth >= 6) return '[nested]';
+  if (body === null || typeof body !== 'object') {
+    return body;
+  }
+  if (depth >= 6) {
+    return '[nested]';
+  }
   if (Array.isArray(body)) {
     const shown = body.slice(0, 6).map((entry) => sanitizeBody(entry, mask, depth + 1));
     return body.length > 6 ? [...shown, `… (${body.length - 6} more)`] : shown;
@@ -264,25 +272,35 @@ export function requestRefusal(
 ): string | null {
   const { url, method } = request;
   if (url.origin !== scope.base.origin) {
-    if (method !== 'PUT' || url.protocol !== 'https:') return `${method} to another origin`;
+    if (method !== 'PUT' || url.protocol !== 'https:') {
+      return `${method} to another origin`;
+    }
     return scope.leasedUploads.has(url.href) ? null : 'an upload to a URL no lease named';
   }
   const prefix = scope.base.pathname.replace(/\/$/, '');
-  if (!url.pathname.startsWith(`${prefix}/`)) return 'a path outside the update server';
+  if (!url.pathname.startsWith(`${prefix}/`)) {
+    return 'a path outside the update server';
+  }
   const path = url.pathname.slice(prefix.length);
   const app = `/api/apps/${encodeURIComponent(scope.appId)}`;
   const branch = encodeURIComponent(scope.branch);
   const runtimeVersion = encodeURIComponent(scope.runtimeVersion);
 
-  if (method === 'POST' && path === '/auth/login') return null;
+  if (method === 'POST' && path === '/auth/login') {
+    return null;
+  }
   if (method === 'GET' && path === '/manifest') {
-    if (request.headers.get('xprem-branch') !== scope.branch) return 'a manifest probe of another branch';
+    if (request.headers.get('xprem-branch') !== scope.branch) {
+      return 'a manifest probe of another branch';
+    }
     if (request.headers.get('expo-runtime-version') !== scope.runtimeVersion) {
       return 'a manifest probe of another runtime version';
     }
     return null;
   }
-  if (method === 'GET' && (path === `${app}/channels` || path === `${app}/branches`)) return null;
+  if (method === 'GET' && (path === `${app}/channels` || path === `${app}/branches`)) {
+    return null;
+  }
   if (
     method === 'GET' &&
     (path === `${app}/identity/update-health` || path === `${app}/observe/update-health/history`)
@@ -292,9 +310,15 @@ export function requestRefusal(
   const scoped = `${app}/branch/${branch}/runtimeVersion/${runtimeVersion}/`;
   if (path.startsWith(scoped)) {
     const rest = path.slice(scoped.length);
-    if (method === 'GET' && (rest === 'rollout' || rest === 'updates' || /^updates\/[^/]+$/.test(rest))) return null;
-    if (method === 'PUT' && rest === 'rollout') return null;
-    if (method === 'POST' && rest === 'rollout/revert') return null;
+    if (method === 'GET' && (rest === 'rollout' || rest === 'updates' || /^updates\/[^/]+$/.test(rest))) {
+      return null;
+    }
+    if (method === 'PUT' && rest === 'rollout') {
+      return null;
+    }
+    if (method === 'POST' && rest === 'rollout/revert') {
+      return null;
+    }
     return `${method} ${rest} is not a call the proof makes`;
   }
   const publishPaths = ['requestUploadUrl', 'markUpdateAsUploaded', 'republish', 'rollback'].map(
@@ -308,7 +332,9 @@ export function requestRefusal(
   // A local-bucket server takes the files itself. The lease's signed upload
   // token pins the path it may write, and only a lease for the proof branch is
   // ever requested.
-  if (method === 'PUT' && path === `/${scope.appId}/uploadLocalFile`) return null;
+  if (method === 'PUT' && path === `/${scope.appId}/uploadLocalFile`) {
+    return null;
+  }
   return `${method} ${path} is outside the proof's allowlist`;
 }
 
@@ -344,7 +370,9 @@ export function createProofFetch(options: {
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const { url, method } = requestParts(input, init);
     const refusal = requestRefusal({ url, method, headers: new Headers(init?.headers) }, { ...options, leasedUploads });
-    if (refusal) throw new Error(`Refused before sending: ${refusal} (${method} ${url.origin}${url.pathname}).`);
+    if (refusal) {
+      throw new Error(`Refused before sending: ${refusal} (${method} ${url.origin}${url.pathname}).`);
+    }
     const response = await options.fetchImpl(input, init);
     const onServer = url.origin === options.base.origin;
     // A storage URL is presigned: its path and query are the credential.
@@ -373,7 +401,9 @@ export function createProofFetch(options: {
       return taken;
     },
     allowUploads: (lease) => {
-      for (const upload of lease.uploadRequests) leasedUploads.add(new URL(upload.requestUploadUrl).href);
+      for (const upload of lease.uploadRequests) {
+        leasedUploads.add(new URL(upload.requestUploadUrl).href);
+      }
     },
     mark: () => exchanges.length,
     since: (mark) => exchanges.slice(mark),
@@ -502,7 +532,9 @@ class BlockingFailure extends Error {}
 
 /** A step is FAIL on any failed expectation, PASS when at least one held, and OBSERVED otherwise. */
 export function classifyStep(findings: readonly Finding[]): Exclude<StepOutcome, 'SKIPPED'> {
-  if (findings.some((finding) => finding.outcome === 'FAIL')) return 'FAIL';
+  if (findings.some((finding) => finding.outcome === 'FAIL')) {
+    return 'FAIL';
+  }
   return findings.some((finding) => finding.outcome === 'PASS') ? 'PASS' : 'OBSERVED';
 }
 
@@ -656,7 +688,9 @@ function headUpdates(listed: readonly XpremUpdateListItem[]): Partial<Record<str
   const heads: Partial<Record<string, XpremUpdateListItem>> = {};
   for (const update of listed) {
     const current = heads[update.platform];
-    if (!current || BigInt(String(update.updateId)) > BigInt(String(current.updateId))) heads[update.platform] = update;
+    if (!current || BigInt(String(update.updateId)) > BigInt(String(current.updateId))) {
+      heads[update.platform] = update;
+    }
   }
   return heads;
 }
@@ -672,8 +706,12 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
   const startedAt = options.now ?? new Date();
   const runtimeVersion = proofRuntimeVersion(startedAt);
   assertProofRuntimeVersion(runtimeVersion);
-  if (!options.adminEmail || !options.adminPassword) throw new Error('Set OTA_ADMIN_EMAIL and OTA_ADMIN_PASSWORD.');
-  if (!options.publishToken) throw new Error('Set EOO_TOKEN (the publish token).');
+  if (!options.adminEmail || !options.adminPassword) {
+    throw new Error('Set OTA_ADMIN_EMAIL and OTA_ADMIN_PASSWORD.');
+  }
+  if (!options.publishToken) {
+    throw new Error('Set EOO_TOKEN (the publish token).');
+  }
 
   const base = uploadServerBase(options.manifestUrl);
   const appId = desiredOtaState.appId;
@@ -699,7 +737,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
   // Shared across steps. Filled as the sequence goes.
   let client: XpremAdminClient | null = null;
   const admin = (): XpremAdminClient => {
-    if (!client) throw new Error('The admin session was never opened.');
+    if (!client) {
+      throw new Error('The admin session was never opened.');
+    }
     return client;
   };
   const published: Record<string, Record<OtaPlatform, PublishedUpdate>> = {};
@@ -713,7 +753,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
   let lastUploadStart = 0;
   const paceUpload = async (): Promise<void> => {
     const remainingMs = lastUploadStart + uploadPaceMs - Date.now();
-    if (remainingMs > 0) await sleep(remainingMs);
+    if (remainingMs > 0) {
+      await sleep(remainingMs);
+    }
     lastUploadStart = Date.now();
   };
 
@@ -774,7 +816,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
         echoedRolloutPercentage: echoed,
       };
     }
-    if (leaseOnly) return { kind: 'leased' };
+    if (leaseOnly) {
+      return { kind: 'leased' };
+    }
     for (const platform of PLATFORMS) {
       const { lease } = leases[platform];
       proofFetch.allowUploads(lease);
@@ -807,7 +851,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
     rolloutPercentage: number | null,
   ): Promise<Record<OtaPlatform, PublishedUpdate>> => {
     const outcome = await publishSynthetic(label, rolloutPercentage);
-    if (outcome.kind === 'leased') return recorder.block(`Update ${label} was leased and not published.`);
+    if (outcome.kind === 'leased') {
+      return recorder.block(`Update ${label} was leased and not published.`);
+    }
     if (outcome.kind === 'refused') {
       return recorder.block(
         `Publishing update ${label} was refused at ${outcome.stage} for ${outcome.platform}: HTTP ${outcome.status}, ` +
@@ -819,15 +865,21 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
 
   /** Which published update a manifest id or launch hash belongs to. */
   const labelOf = (answer: ProbeAnswer): string => {
-    if (answer.kind !== 'update') return answer.kind === 'http' ? `HTTP ${answer.status}` : answer.kind;
+    if (answer.kind !== 'update') {
+      return answer.kind === 'http' ? `HTTP ${answer.status}` : answer.kind;
+    }
     for (const [label, updates] of Object.entries(published)) {
       for (const platform of PLATFORMS) {
-        if (updates[platform].updateUUID?.toLowerCase() === answer.updateUUID.toLowerCase()) return label;
+        if (updates[platform].updateUUID?.toLowerCase() === answer.updateUUID.toLowerCase()) {
+          return label;
+        }
       }
     }
     for (const [label, updates] of Object.entries(published)) {
       for (const platform of PLATFORMS) {
-        if (updates[platform].bundleHash !== answer.launchHash) continue;
+        if (updates[platform].bundleHash !== answer.launchHash) {
+          continue;
+        }
         // Without a UUID from the finalize answer, the bundle is the only way to name the update.
         return updates[platform].updateUUID === null ? label : `${label} (same bundle, new update id)`;
       }
@@ -850,7 +902,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
       return { kind: 'http', status: response.status };
     }
     const served = classifyServedManifest(await response.text());
-    if (served.kind !== 'update') return { kind: served.kind };
+    if (served.kind !== 'update') {
+      return { kind: served.kind };
+    }
     const extra = served.manifest.extra as { branch?: unknown } | undefined;
     const launchAsset = served.manifest.launchAsset as { hash?: unknown } | undefined;
     return {
@@ -884,7 +938,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
 
   const tally = (served: Map<string, string>): string => {
     const counts = new Map<string, number>();
-    for (const label of served.values()) counts.set(label, (counts.get(label) ?? 0) + 1);
+    for (const label of served.values()) {
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
     return [...counts.entries()].map(([label, count]) => `${count} got ${label}`).join(', ');
   };
 
@@ -892,7 +948,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
   const waitForRollout = async (expectLive: boolean): Promise<ActiveRollout[]> => {
     let rollouts = await readRollout(admin(), branch, runtimeVersion);
     for (const delayMs of settleDelaysMs) {
-      if (rollouts.length > 0 === expectLive) break;
+      if (rollouts.length > 0 === expectLive) {
+        break;
+      }
       await sleep(delayMs);
       rollouts = await readRollout(admin(), branch, runtimeVersion);
     }
@@ -1040,7 +1098,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
           );
         }
         const rollouts = await waitForRollout(true);
-        if (rollouts.length === 0) recorder.block('No rollout is live after publishing B at 10%.');
+        if (rollouts.length === 0) {
+          recorder.block('No rollout is live after publishing B at 10%.');
+        }
         recorder.record('rollout', rollouts);
         const rawRollout = proofFetch
           .since(0)
@@ -1195,7 +1255,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
             `After set ${percentage}, a status read shows ${describeRollouts(after)}.`,
             `After set ${percentage}, a status read does not show every platform at ${percentage}%: ${describeRollouts(after)}.`,
           );
-          if (!probesAnswerFromBranch || !canaryCohort) continue;
+          if (!probesAnswerFromBranch || !canaryCohort) {
+            continue;
+          }
           const served = await probeCohort();
           for (const platform of PLATFORMS) {
             const now = new Set([...served[platform].entries()].filter(([, label]) => label === 'B').map(([id]) => id));
@@ -1271,7 +1333,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
       run: async (recorder) => {
         const { changed, after } = await countedWrite('revert', () => revertRollout(admin(), target));
         recorder.record('reverted', changed);
-        if (after.length > 0) recorder.block(`A rollout is still live after revert: ${describeRollouts(after)}.`);
+        if (after.length > 0) {
+          recorder.block(`A rollout is still live after revert: ${describeRollouts(after)}.`);
+        }
         recorder.pass('No rollout is active after revert.');
         const heads = await readHeads(recorder);
         for (const platform of heads ? PLATFORMS : []) {
@@ -1306,8 +1370,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
           }
         }
         const unlocked = await publishSynthetic('C', null);
-        if (unlocked.kind === 'published') recorder.pass('Publishing is unlocked: update C at 100% was accepted.');
-        else if (unlocked.kind === 'refused') {
+        if (unlocked.kind === 'published') {
+          recorder.pass('Publishing is unlocked: update C at 100% was accepted.');
+        } else if (unlocked.kind === 'refused') {
           recorder.fail(
             `Publishing is still locked after revert: C was refused with HTTP ${unlocked.status} at ${unlocked.stage}.`,
           );
@@ -1321,7 +1386,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
       run: async (recorder) => {
         const updateD = await publishOrBlock(recorder, 'D', 10);
         const rollouts = await waitForRollout(true);
-        if (rollouts.length === 0) recorder.block('No rollout is live after publishing D at 10%.');
+        if (rollouts.length === 0) {
+          recorder.block('No rollout is live after publishing D at 10%.');
+        }
         recorder.record('rollout', rollouts);
         for (const platform of PLATFORMS) {
           const live = rollouts.find((rollout) => rollout.platform === platform);
@@ -1347,7 +1414,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
             await write();
             return null;
           } catch (error) {
-            if (error instanceof XpremApiError) return error.status;
+            if (error instanceof XpremApiError) {
+              return error.status;
+            }
             throw error;
           }
         };
@@ -1401,7 +1470,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
       run: async (recorder) => {
         const { changed, after } = await countedWrite('finish', () => setRolloutPercentage(admin(), target, 100));
         recorder.record('finished', changed);
-        if (after.length > 0) recorder.block(`A rollout is still live after finish: ${describeRollouts(after)}.`);
+        if (after.length > 0) {
+          recorder.block(`A rollout is still live after finish: ${describeRollouts(after)}.`);
+        }
         recorder.pass('No rollout is active after finish.');
         const heads = await readHeads(recorder);
         for (const platform of heads ? PLATFORMS : []) {
@@ -1425,8 +1496,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
           }
         }
         const unlocked = await publishSynthetic('E', null);
-        if (unlocked.kind === 'published') recorder.pass('Publishing is unlocked: update E at 100% was accepted.');
-        else if (unlocked.kind === 'refused') {
+        if (unlocked.kind === 'published') {
+          recorder.pass('Publishing is unlocked: update E at 100% was accepted.');
+        } else if (unlocked.kind === 'refused') {
           recorder.fail(
             `Publishing is still locked after finish: E was refused with HTTP ${unlocked.status} at ${unlocked.stage}.`,
           );
@@ -1441,8 +1513,9 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
       needs: ['guards'],
       run: async (recorder) => {
         const reverted = await revertRollout(admin(), target, { allowNone: true });
-        if (reverted.length === 0) recorder.pass('No rollout was live at the end of the sequence.');
-        else {
+        if (reverted.length === 0) {
+          recorder.pass('No rollout was live at the end of the sequence.');
+        } else {
           recorder.observe(
             `A rollout was still live at the end (${describeRollouts(reverted)}), left by a step that did not ` +
               'complete. It was reverted, so the next run starts clean.',
@@ -1510,14 +1583,18 @@ export async function runRolloutProof(options: ProofOptions): Promise<ProofRepor
 // ---------------------------------------------------------------------------
 
 const compact = (body: unknown): string => {
-  if (body === null || body === undefined || body === '') return '';
+  if (body === null || body === undefined || body === '') {
+    return '';
+  }
   const serialised = typeof body === 'string' ? body : JSON.stringify(body);
   return serialised.length > 700 ? `${serialised.slice(0, 700)}…` : serialised;
 };
 
 /** The first finding of the step's outcome, as the one-line reason in the summary table. */
 function headline(step: StepResult): string {
-  if (step.skippedBecause !== null) return step.skippedBecause;
+  if (step.skippedBecause !== null) {
+    return step.skippedBecause;
+  }
   const finding = step.findings.find((candidate) => candidate.outcome === step.outcome) ?? step.findings[0];
   const text = finding?.text ?? '';
   return (text.length > 160 ? `${text.slice(0, 160)}…` : text).replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -1543,8 +1620,12 @@ export function formatTranscript(report: ProofReport): string {
   ];
   for (const step of report.steps) {
     lines.push(`## ${step.id}. ${step.title}`, '', `**${step.outcome}**`, '');
-    if (step.skippedBecause !== null) lines.push(`- SKIPPED: ${step.skippedBecause}.`);
-    for (const finding of step.findings) lines.push(`- ${finding.outcome}: ${finding.text}`);
+    if (step.skippedBecause !== null) {
+      lines.push(`- SKIPPED: ${step.skippedBecause}.`);
+    }
+    for (const finding of step.findings) {
+      lines.push(`- ${finding.outcome}: ${finding.text}`);
+    }
     if (step.exchanges.length > 0) {
       lines.push('', 'Requests:', '', '```');
       for (const exchange of step.exchanges) {
@@ -1581,16 +1662,25 @@ export function parseProofArgs(argv: string[]): { branch: string; outDir: string
   let uuidClientIds = false;
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
     if (argument === '--uuid-client-ids') {
       uuidClientIds = true;
       continue;
     }
-    if (argument !== '--branch' && argument !== '--out-dir') throw new Error(`Unknown argument: ${argument}.`);
+    if (argument !== '--branch' && argument !== '--out-dir') {
+      throw new Error(`Unknown argument: ${argument}.`);
+    }
     const flagInput = argv[++index];
-    if (!flagInput || flagInput.startsWith('--')) throw new Error(`${argument} needs a value.`);
-    if (argument === '--branch') branch = flagInput;
-    else outDir = flagInput;
+    if (!flagInput || flagInput.startsWith('--')) {
+      throw new Error(`${argument} needs a value.`);
+    }
+    if (argument === '--branch') {
+      branch = flagInput;
+    } else {
+      outDir = flagInput;
+    }
   }
   return { branch, outDir, uuidClientIds };
 }
@@ -1600,7 +1690,9 @@ async function main(): Promise<void> {
   // Before the environment is read: a wrong branch must not get as far as a credential.
   assertProofBranch(args.branch, desiredOtaState);
   const manifestUrl = process.env.EXPO_UPDATES_URL ?? '';
-  if (!manifestUrl) throw new Error('Set EXPO_UPDATES_URL (the manifest endpoint of the update server).');
+  if (!manifestUrl) {
+    throw new Error('Set EXPO_UPDATES_URL (the manifest endpoint of the update server).');
+  }
   const report = await runRolloutProof({
     manifestUrl,
     adminEmail: process.env.OTA_ADMIN_EMAIL ?? '',
@@ -1617,12 +1709,16 @@ async function main(): Promise<void> {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
     appendFileSync(summaryPath, transcript);
-    for (const step of report.steps) console.log(`${LOG} ${step.outcome.padEnd(8)} ${step.id}. ${step.title}`);
+    for (const step of report.steps) {
+      console.log(`${LOG} ${step.outcome.padEnd(8)} ${step.id}. ${step.title}`);
+    }
   } else {
     console.log(transcript);
   }
   console.log(`${LOG} Result and transcript written to ${outDir}.`);
-  if (!report.ok) process.exitCode = 1;
+  if (!report.ok) {
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

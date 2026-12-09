@@ -27,8 +27,11 @@ describe('GET /api/internal/beta-link-thumbnail', () => {
   });
 
   afterEach(() => {
-    if (ORIGINAL_FLAG === undefined) delete process.env[PROXY_FLAG];
-    else process.env[PROXY_FLAG] = ORIGINAL_FLAG;
+    if (ORIGINAL_FLAG === undefined) {
+      delete process.env[PROXY_FLAG];
+    } else {
+      process.env[PROXY_FLAG] = ORIGINAL_FLAG;
+    }
     vi.unstubAllGlobals();
   });
 

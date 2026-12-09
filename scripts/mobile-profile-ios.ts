@@ -34,25 +34,41 @@ export function parseProfileArgs(argv: readonly string[]): ProfileOptions {
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const argument = args[index + 1];
-    if (!argument || argument.startsWith('--')) throw new Error(`${flag} requires a value.`);
-    if (flag === '--udid') options.udid = argument;
-    else if (flag === '--source-ref') options.sourceRef = argument;
-    else if (flag === '--configuration' && (argument === 'Debug' || argument === 'Release'))
+    if (!argument || argument.startsWith('--')) {
+      throw new Error(`${flag} requires a value.`);
+    }
+    if (flag === '--udid') {
+      options.udid = argument;
+    } else if (flag === '--source-ref') {
+      options.sourceRef = argument;
+    } else if (flag === '--configuration' && (argument === 'Debug' || argument === 'Release')) {
       options.configuration = argument;
-    else if (flag === '--port') options.port = Number(argument);
-    else if (flag === '--run-dir') options.runDir = resolve(argument);
-    else if (flag === '--checkout') options.checkout = resolve(argument);
-    else if (flag === '--fixtures') options.fixtureManifest = resolve(argument);
-    else throw new Error(`Unknown option or invalid value: ${flag} ${argument}`);
+    } else if (flag === '--port') {
+      options.port = Number(argument);
+    } else if (flag === '--run-dir') {
+      options.runDir = resolve(argument);
+    } else if (flag === '--checkout') {
+      options.checkout = resolve(argument);
+    } else if (flag === '--fixtures') {
+      options.fixtureManifest = resolve(argument);
+    } else {
+      throw new Error(`Unknown option or invalid value: ${flag} ${argument}`);
+    }
   }
-  if (!/^[0-9a-f-]{36}$/i.test(options.udid)) throw new Error('--udid must identify an explicitly owned simulator.');
-  if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) throw new Error('Invalid --port.');
+  if (!/^[0-9a-f-]{36}$/i.test(options.udid)) {
+    throw new Error('--udid must identify an explicitly owned simulator.');
+  }
+  if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
+    throw new Error('Invalid --port.');
+  }
   return options;
 }
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): void {
   const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
-  if (result.status !== 0) throw new Error(`${command} failed with exit ${result.status ?? 1}.`);
+  if (result.status !== 0) {
+    throw new Error(`${command} failed with exit ${result.status ?? 1}.`);
+  }
 }
 
 export function assertCapturePrerequisites(env: NodeJS.ProcessEnv = process.env): void {
@@ -75,16 +91,24 @@ async function assertFreePort(port: number): Promise<void> {
 async function waitForOwnedMetro(port: number, checkout: string, metro: ChildProcess): Promise<void> {
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    if (metro.exitCode !== null) throw new Error('Owned Metro exited before becoming ready.');
+    if (metro.exitCode !== null) {
+      throw new Error('Owned Metro exited before becoming ready.');
+    }
     try {
       const response = await fetch(`http://localhost:${port}/_boardsesh/metro-info`, {
         signal: AbortSignal.timeout(2000),
       });
       const metadata = (await response.json()) as { rootDir?: string };
-      if (metadata.rootDir === checkout) return;
-      if (response.ok) throw new Error('Metro source identity differs from the profiling checkout.');
+      if (metadata.rootDir === checkout) {
+        return;
+      }
+      if (response.ok) {
+        throw new Error('Metro source identity differs from the profiling checkout.');
+      }
     } catch (error) {
-      if (error instanceof Error && error.message.includes('source identity')) throw error;
+      if (error instanceof Error && error.message.includes('source identity')) {
+        throw error;
+      }
     }
     await new Promise((resolvePoll) => setTimeout(resolvePoll, 500));
   }
@@ -93,14 +117,17 @@ async function waitForOwnedMetro(port: number, checkout: string, metro: ChildPro
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
   const options = parseProfileArgs(argv);
-  if (process.platform !== 'darwin') throw new Error('iOS profiling requires macOS and Xcode.');
+  if (process.platform !== 'darwin') {
+    throw new Error('iOS profiling requires macOS and Xcode.');
+  }
   // Local fixtures only. Never silently send the screenshot account to production.
   const apiUrl = process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
   if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(apiUrl)) {
     throw new Error('Set EXPO_PUBLIC_BACKEND_URL to the seeded local backend before profiling.');
   }
-  if (!existsSync(options.fixtureManifest))
+  if (!existsSync(options.fixtureManifest)) {
     throw new Error('Seed local profiling fixtures and pass their manifest with --fixtures.');
+  }
   const fixtures = JSON.parse(readFileSync(options.fixtureManifest, 'utf8')) as {
     owned?: number;
     community?: number;
@@ -115,8 +142,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     throw new Error('Profiling requires at least 200 owned and 200 community playlists with real climbs.');
   }
   assertCapturePrerequisites();
-  if (existsSync(join(options.runDir, 'manifest.json')))
+  if (existsSync(join(options.runDir, 'manifest.json'))) {
     throw new Error('Run directory already has a manifest. Use a fresh run directory.');
+  }
   mkdirSync(options.runDir, { recursive: true });
   const checkout = options.checkout ?? join(options.runDir, 'source');
   const udid = resolveSimulatorUdid(options.udid);
@@ -164,15 +192,18 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   let metro: ChildProcess | undefined;
   try {
     save();
-    if (!options.checkout) run('git', ['worktree', 'add', '--detach', checkout, options.sourceRef], ROOT, env);
+    if (!options.checkout) {
+      run('git', ['worktree', 'add', '--detach', checkout, options.sourceRef], ROOT, env);
+    }
     if (!existsSync(join(checkout, 'packages/mobile/src/lib/profiling/startup-profile.ts'))) {
       throw new Error(
         'This source needs the companion startup instrumentation (src/lib/profiling/startup-profile.ts) before native profiling builds.',
       );
     }
     // Profiling must never reuse a previously generated native project.
-    if (existsSync(join(checkout, 'packages/mobile/ios')))
+    if (existsSync(join(checkout, 'packages/mobile/ios'))) {
       throw new Error('Profiling checkout already has ios/. Use a fresh dedicated checkout.');
+    }
     manifest.sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }).trim();
     manifest.sourceDiff = execFileSync('git', ['diff', '--binary', 'HEAD'], {
       cwd: checkout,
@@ -203,7 +234,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       writeFileSync(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
       manifest.debugAutolinkingExclusions = excludedModules;
     }
-    if (!existsSync(join(checkout, 'node_modules'))) run('vp', ['install'], checkout, env);
+    if (!existsSync(join(checkout, 'node_modules'))) {
+      run('vp', ['install'], checkout, env);
+    }
     // Compute through the installed API, preserving the full source attribution artifact.
     const fingerprintPath = join(options.runDir, 'native-fingerprint.json');
     run(
@@ -273,8 +306,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       Object.values(listing.devices)
         .flat()
         .find((device) => device.udid === udid)?.state !== 'Booted'
-    )
+    ) {
       simctl(['boot', udid]);
+    }
     simctl(['bootstatus', udid, '-b']);
     simctl(['install', udid, appPath]);
     const installedPath = simctl(['get_app_container', udid, identity.bundleIdentifier, 'app']);

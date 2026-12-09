@@ -371,7 +371,9 @@ describe('runHealthCheck (networked path)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
-    while (tmpDirs.length > 0) rmSync(tmpDirs.pop() as string, { recursive: true, force: true });
+    while (tmpDirs.length > 0) {
+      rmSync(tmpDirs.pop() as string, { recursive: true, force: true });
+    }
   });
 
   it('skips (exit 0) and writes nothing when the API key is absent', async () => {

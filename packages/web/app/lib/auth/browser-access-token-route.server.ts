@@ -45,22 +45,30 @@ export async function browserAccessTokenAnswer(
 ): Promise<Response> {
   try {
     const resolution = await resolveBrowserSession(request, cookies, { bridges: true, bucket: 'ws-auth' });
-    if (resolution.kind === 'unavailable' || resolution.kind === 'legacy-answer')
+    if (resolution.kind === 'unavailable' || resolution.kind === 'legacy-answer') {
       return unavailableCredentialResponse();
-    if (resolution.kind === 'signed-out') return signedOut(resolution.reason === 'session-ended' ? 401 : 200);
+    }
+    if (resolution.kind === 'signed-out') {
+      return signedOut(resolution.reason === 'session-ended' ? 401 : 200);
+    }
     let access: WebSessionAccessResult;
     try {
       access = await createWebSessionCommandClient().access({ kind: 'canonical-token', token: resolution.token });
     } catch {
       return unavailableCredentialResponse();
     }
-    if (access.status === 'no-session') return signedOut(401);
-    if (access.status === 'bridge-required') return unavailableCredentialResponse();
+    if (access.status === 'no-session') {
+      return signedOut(401);
+    }
+    if (access.status === 'bridge-required') {
+      return unavailableCredentialResponse();
+    }
     const { grant } = access;
     // The token must name the session the resolver found, or the page would
     // hold a token for another login than its session JSON shows.
-    if (grant.userId !== resolution.session.userId || grant.authSessionId !== resolution.session.authSessionId)
+    if (grant.userId !== resolution.session.userId || grant.authSessionId !== resolution.session.authSessionId) {
       return unavailableCredentialResponse();
+    }
     return NextResponse.json(
       {
         token: grant.accessToken,

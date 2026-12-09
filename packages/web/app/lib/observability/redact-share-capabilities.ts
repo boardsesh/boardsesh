@@ -22,6 +22,8 @@ export function redactShareCapabilitiesFromEvent<TEvent>(event: TEvent): TEvent 
   } catch {
     return recoverySafe;
   }
-  if (!serialized || !carriesShareCapability(serialized)) return recoverySafe;
+  if (!serialized || !carriesShareCapability(serialized)) {
+    return recoverySafe;
+  }
   return JSON.parse(redactShareCapabilities(serialized)) as TEvent;
 }

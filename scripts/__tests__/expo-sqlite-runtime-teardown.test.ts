@@ -13,12 +13,18 @@ const mobileRequire = createRequire(new URL('../../packages/mobile/package.json'
 
 function swiftBlock(source: string, declaration: string): string {
   const start = source.indexOf(declaration);
-  if (start < 0) throw new Error(`Missing installed Swift declaration: ${declaration}`);
+  if (start < 0) {
+    throw new Error(`Missing installed Swift declaration: ${declaration}`);
+  }
   const opening = source.indexOf('{', start);
   let depth = 1;
   for (let position = opening + 1; position < source.length; position++) {
-    if (source[position] === '{') depth++;
-    if (source[position] === '}' && --depth === 0) return source.slice(start, position + 1);
+    if (source[position] === '{') {
+      depth++;
+    }
+    if (source[position] === '}' && --depth === 0) {
+      return source.slice(start, position + 1);
+    }
   }
   throw new Error(`Unclosed installed Swift declaration: ${declaration}`);
 }
@@ -114,7 +120,9 @@ describe.skipIf(process.platform !== 'darwin')('Expo native runtime teardown', (
   }, 250_000);
 
   afterAll(async () => {
-    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
   });
 
   it.each([

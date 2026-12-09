@@ -60,7 +60,9 @@ function kioskTvPath(
   kiosk: Pick<GymKioskOperationResult, 'slug'>,
   isDefaultKiosk: boolean,
 ): string | null {
-  if (!gymSlug) return null;
+  if (!gymSlug) {
+    return null;
+  }
   return isDefaultKiosk ? `/kiosk/${gymSlug}` : `/kiosk/${gymSlug}/${kiosk.slug}`;
 }
 
@@ -144,7 +146,9 @@ export default function KiosksTab({ gym, onDirtyChange }: GymManageTabProps) {
   };
 
   const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget) {
+      return;
+    }
     const target = deleteTarget;
     setDeleteTarget(null);
     const result = await deleteMutation.execute({ kioskUuid: target.uuid });

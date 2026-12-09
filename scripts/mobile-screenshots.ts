@@ -552,8 +552,9 @@ export function parseArgs(argv: readonly string[]): ScreenshotOptions {
         index++;
         break;
       case '--cpp':
-        if (value !== 'all' && !isCppTarget(value))
+        if (value !== 'all' && !isCppTarget(value)) {
           throw new Error('--cpp requires kilter|tension|moonboard|spray|all');
+        }
         options.cpp = value;
         index++;
         break;
@@ -642,8 +643,9 @@ export function parseArgs(argv: readonly string[]): ScreenshotOptions {
       options.platform !== 'ios' ||
       !['app-store', 'app-store-campaign', 'app-store-cpp'].includes(options.flow) ||
       options.boards
-    )
+    ) {
       throw new Error('--cpp requires iOS App Store capture and controls its board selectors');
+    }
     const campaign = JSON.parse(readFileSync(CPP_MANIFEST_PATH, 'utf8')) as { locales: Record<string, string[]> };
     const campaignLocales = Object.keys(campaign.locales).filter(isSupportedLocale);
     const localesFlag = args.indexOf('--locales');
@@ -653,14 +655,20 @@ export function parseArgs(argv: readonly string[]): ScreenshotOptions {
       throw new Error(`--cpp locales must have reviewed campaign assets (${campaignLocales.join(', ')})`);
     }
     options.flow = 'app-store-cpp';
-    if (!args.includes('--fixtures')) options.fixtures = 'replay';
+    if (!args.includes('--fixtures')) {
+      options.fixtures = 'replay';
+    }
   }
 
-  if (options.cppScenarioFile && (!options.cpp || options.fixtures !== 'record'))
+  if (options.cppScenarioFile && (!options.cpp || options.fixtures !== 'record')) {
     throw new Error('--cpp-scenario requires --cpp with --fixtures record');
-  if (options.cpp && options.fixtures === 'off') throw new Error('--cpp requires record or replay fixtures');
-  if (options.cpp === 'all' && options.fixtures === 'record')
+  }
+  if (options.cpp && options.fixtures === 'off') {
+    throw new Error('--cpp requires record or replay fixtures');
+  }
+  if (options.cpp === 'all' && options.fixtures === 'record') {
     throw new Error('Record one CPP target per scenario; --cpp all requires replay');
+  }
 
   if (options.flow === 'app-store-campaign' && options.platform !== 'ios') {
     throw new Error('--flow app-store-campaign requires --platform ios; Android keeps its existing campaign.');
@@ -670,8 +678,9 @@ export function parseArgs(argv: readonly string[]): ScreenshotOptions {
     options.platform === 'ios' &&
     (options.flow === 'app-store' || options.flow === 'app-store-campaign') &&
     !args.includes('--fixtures')
-  )
+  ) {
     options.fixtures = 'replay';
+  }
 
   if (options.flow === 'smoke') {
     // One result file and one retry budget per invocation, so one platform.
@@ -680,8 +689,12 @@ export function parseArgs(argv: readonly string[]): ScreenshotOptions {
     }
     // The pinned fixture set was recorded on the iPhone in en-US, and the smoke
     // can only ask for what that set holds. An explicit flag still wins.
-    if (!args.includes('--device') && !args.includes('--devices')) options.devices = ['iPhone 16 Pro Max'];
-    if (!args.includes('--locales')) options.appLocales = ['en-US'];
+    if (!args.includes('--device') && !args.includes('--devices')) {
+      options.devices = ['iPhone 16 Pro Max'];
+    }
+    if (!args.includes('--locales')) {
+      options.appLocales = ['en-US'];
+    }
   }
 
   // Replay has nothing to discard and record is the only mode that writes, so a
@@ -797,7 +810,9 @@ function cppRuntimeNavigationCommands(
     // stack root with their editor renders it inline beside the previous player.
     // Enter the owned list first; the real Create control pushes its modal.
     for (const index of [1, 2]) {
-      if (coverage.boardHeroModes?.[page.heroBoards[index].id] !== 'wall-editor') continue;
+      if (coverage.boardHeroModes?.[page.heroBoards[index].id] !== 'wall-editor') {
+        continue;
+      }
       const scene = `hero-${index + 1}`;
       const alias = `${scene}-editor-list`;
       commands[alias] = {
@@ -806,14 +821,16 @@ function cppRuntimeNavigationCommands(
       };
     }
   }
-  if (coverage.target !== 'spray')
+  if (coverage.target !== 'spray') {
     commands.kiosk = { ...commands.island, route: '/wall-display?screenshotCppScene=kiosk' };
+  }
   if (coverage.target !== 'spray') {
     const tabletStatus = new URL(commands.island.route, 'http://localhost');
     tabletStatus.searchParams.set('screenshotCppScene', 'status-ipad');
     if (coverage.heroClimbs) {
-      if (!isCppClimbId(coverage.scenes.status.climbId))
+      if (!isCppClimbId(coverage.scenes.status.climbId)) {
         throw new Error('CPP tablet status requires its genuine original climb ID');
+      }
       tabletStatus.searchParams.set('screenshotClimbId', coverage.scenes.status.climbId);
     }
     commands['status-ipad'] = { ...commands.island, route: `${tabletStatus.pathname}${tabletStatus.search}` };
@@ -910,7 +927,9 @@ export function buildScreenshotEnv(
   }
   if (options.cpp && options.cpp !== 'all') {
     env.EXPO_PUBLIC_SCREENSHOT_CPP_URL = `http://localhost:${SCREENSHOT_READY_PORT}/cpp`;
-    if (!options.cppCoverage) throw new Error('CPP capture requires explicit fixture coverage');
+    if (!options.cppCoverage) {
+      throw new Error('CPP capture requires explicit fixture coverage');
+    }
     const page = options.cppCapturePage ?? readCppPage(options.cpp);
     const commands = cppRuntimeNavigationCommands(page, options.cppCoverage, options.cppRecordedBoards ?? []);
     env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = JSON.stringify(commands);
@@ -1059,12 +1078,16 @@ function readPlistString(plistPath: string, key: string): string | null {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   return result.stdout.trim();
 }
 
 export function validateIosAppLauncherUrl(appPath: string, metroPort = METRO_PORT): void {
-  if (!appPath.endsWith('.app')) return;
+  if (!appPath.endsWith('.app')) {
+    return;
+  }
   const infoPlist = join(appPath, 'Info.plist');
   const expectedLauncherUrl = `http://localhost:${metroPort}`;
   const actualLauncherUrl = readPlistString(infoPlist, 'DEV_CLIENT_DEFAULT_LAUNCHER_URL');
@@ -1083,7 +1106,9 @@ function commandExists(command: string): boolean {
 /** All simulator devices, flattened across runtimes. */
 function listSimulatorDevices(capture = runCapture): DeviceInfo[] {
   const { status, stdout } = capture('xcrun', ['simctl', 'list', 'devices', '--json']);
-  if (status !== 0) return [];
+  if (status !== 0) {
+    return [];
+  }
   // simctl can emit partial/empty JSON while Xcode is installing or updating
   // components; treat unparseable output as "no devices" rather than throwing a
   // SyntaxError that surfaces as a confusing stack in main()'s catch.
@@ -1096,7 +1121,9 @@ function listSimulatorDevices(capture = runCapture): DeviceInfo[] {
   const devices: DeviceInfo[] = [];
   for (const runtimeDevices of Object.values(parsed.devices)) {
     for (const device of runtimeDevices) {
-      if (device.isAvailable === false) continue;
+      if (device.isAvailable === false) {
+        continue;
+      }
       devices.push({ udid: device.udid, name: device.name, state: device.state });
     }
   }
@@ -1132,7 +1159,9 @@ export function pickIosRuntime(runtimes: readonly SimulatorRuntimeInfo[], typeId
 /** Newest available iOS runtime identifier (for creating a missing device). */
 function newestIosRuntime(typeId: string, capture = runCapture): string | null {
   const { status, stdout } = capture('xcrun', ['simctl', 'list', 'runtimes', '--json']);
-  if (status !== 0) return null;
+  if (status !== 0) {
+    return null;
+  }
   // Same defensive parse as listSimulatorDevices: partial JSON during a Xcode
   // component install shouldn't crash the run.
   let parsed: { runtimes: SimulatorRuntimeInfo[] };
@@ -1152,7 +1181,9 @@ export function resolveIosScreenshotDevices(
     const knownDevice = IOS_STORE_SCREENSHOT_DEVICES.find((device) => device.name === deviceName);
     // A known device keeps its own orientation — an override never clobbers a
     // record whose orientation we already know is correct.
-    if (knownDevice) return knownDevice;
+    if (knownDevice) {
+      return knownDevice;
+    }
     // An unlisted device name: usable only if a simulator by that name already
     // exists (typeId: '' tells findOrCreateIosDevice it can't auto-create one, so
     // it errors with a clear message instead). Portrait is the fallback, but an
@@ -1177,7 +1208,9 @@ export function findOrCreateIosDevice(screenshotDevice: IosScreenshotDevice, cap
   const selectedUdid = process.env.BOARDSESH_IOS_SIMULATOR_UDID;
   if (selectedUdid) {
     const selectedDevice = devices.find((device) => device.udid.toUpperCase() === selectedUdid.toUpperCase());
-    if (!selectedDevice) throw new Error(`Selected simulator ${selectedUdid} is unavailable.`);
+    if (!selectedDevice) {
+      throw new Error(`Selected simulator ${selectedUdid} is unavailable.`);
+    }
     if (
       screenshotDevice.name !== selectedDevice.name &&
       screenshotDevice.name.toUpperCase() !== selectedUdid.toUpperCase()
@@ -1189,9 +1222,13 @@ export function findOrCreateIosDevice(screenshotDevice: IosScreenshotDevice, cap
     return selectedDevice;
   }
   const booted = devices.find((device) => device.name === screenshotDevice.name && device.state === 'Booted');
-  if (booted) return booted;
+  if (booted) {
+    return booted;
+  }
   const existing = devices.find((device) => device.name === screenshotDevice.name);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   if (screenshotDevice.typeId.length === 0) {
     throw new Error(
       `No "${screenshotDevice.name}" simulator found. Create it in Xcode or use one of: ${COMMON_IOS_DEVICE_NAMES.join(', ')}.`,
@@ -1218,7 +1255,9 @@ export function findOrCreateIosDevice(screenshotDevice: IosScreenshotDevice, cap
     );
   }
   const created = listSimulatorDevices(capture).find((device) => device.name === screenshotDevice.name);
-  if (!created) throw new Error(`Created "${screenshotDevice.name}" but could not locate it afterwards.`);
+  if (!created) {
+    throw new Error(`Created "${screenshotDevice.name}" but could not locate it afterwards.`);
+  }
   return created;
 }
 
@@ -1231,13 +1270,19 @@ export function findOrCreateIosDevice(screenshotDevice: IosScreenshotDevice, cap
 export function resolveBootedIosDevice(name?: string): DeviceInfo | null {
   name = process.env.BOARDSESH_IOS_SIMULATOR_UDID ?? name;
   const booted = listSimulatorDevices().filter((device) => device.state === 'Booted');
-  if (booted.length === 0) return null;
+  if (booted.length === 0) {
+    return null;
+  }
   if (name) {
     const named = booted.filter((device) => device.name === name || device.udid === name);
-    if (named.length === 1) return named[0];
+    if (named.length === 1) {
+      return named[0];
+    }
     throw new Error(`Requested simulator ${name} is not uniquely booted.`);
   }
-  if (booted.length === 1) return booted[0];
+  if (booted.length === 1) {
+    return booted[0];
+  }
   throw new Error(
     `Multiple booted simulators (${booted.map((device) => device.name).join(', ')}); pass --device "<name>" to pick one.`,
   );
@@ -1351,7 +1396,9 @@ export function findScreenshotRenderProblems(
   let sawRenderLine = false;
   for (const line of lines) {
     const renderMode = line.match(RENDER_MODE_LINE);
-    if (!renderMode) continue;
+    if (!renderMode) {
+      continue;
+    }
     const [, effective, requested, probe] = renderMode;
     sawRenderLine = true;
     if (requested !== wantedRequested) {
@@ -1372,7 +1419,9 @@ export function findScreenshotRenderProblems(
   const boardProblems: string[] = [];
   for (const line of lines) {
     const warning = line.match(BOARD_WARN_LINE);
-    if (warning) boardProblems.push(warning[0].trim());
+    if (warning) {
+      boardProblems.push(warning[0].trim());
+    }
   }
   // The roster the app logged alongside a miss, so the failing run says what to
   // use instead. Carried separately because the app logs it on its own line —
@@ -1380,7 +1429,9 @@ export function findScreenshotRenderProblems(
   if (boardProblems.length > 0) {
     for (const line of lines) {
       const roster = line.match(BOARD_ROSTER_LINE);
-      if (roster) boardProblems.push(roster[0].trim());
+      if (roster) {
+        boardProblems.push(roster[0].trim());
+      }
     }
   }
   problems.push(...boardProblems);
@@ -1458,7 +1509,9 @@ export function findFrozenClockProblems(logText: string, frozenNow: string): str
       continue;
     }
     const frozen = line.match(FROZEN_CLOCK_LINE);
-    if (!frozen) continue;
+    if (!frozen) {
+      continue;
+    }
     sawClockLine = true;
     if (Date.parse(frozen[1]) !== expectedMs) {
       problems.push(
@@ -1482,15 +1535,21 @@ export function findFrozenClockProblems(logText: string, frozenNow: string): str
  * Maestro lines. The summary is the one place a green run's caveats get seen.
  */
 export function appendNotesToStepSummary(notes: readonly string[], summaryPath: string | undefined): void {
-  if (!summaryPath || notes.length === 0) return;
+  if (!summaryPath || notes.length === 0) {
+    return;
+  }
   appendFileSync(summaryPath, `${notes.map((note) => `- Screenshot replay note: ${note}`).join('\n')}\n`);
 }
 
 /** Print what `findFrozenClockProblems` found; true when the clock is pinned correctly. */
 function reportFrozenClockProblems(logText: string, frozenNow: string, source: string): boolean {
   const problems = findFrozenClockProblems(logText, frozenNow);
-  if (problems.length === 0) return true;
-  for (const problem of problems) console.error(`${LOG} FAILED: ${problem}`);
+  if (problems.length === 0) {
+    return true;
+  }
+  for (const problem of problems) {
+    console.error(`${LOG} FAILED: ${problem}`);
+  }
   console.error(`${LOG} (read from ${source})`);
   return false;
 }
@@ -1505,11 +1564,17 @@ function reportFrozenClockProblems(logText: string, frozenNow: string, source: s
  */
 function reportScreenshotBackendProblems(logText: string, mode: ScreenshotBackendMode): boolean {
   const notes = findScreenshotBackendNotes(logText);
-  for (const note of notes) console.log(`${LOG} NOTE: ${note}`);
+  for (const note of notes) {
+    console.log(`${LOG} NOTE: ${note}`);
+  }
   appendNotesToStepSummary(notes, process.env.GITHUB_STEP_SUMMARY);
   const problems = findScreenshotBackendProblems(logText, { mode });
-  if (problems.length === 0) return true;
-  for (const problem of problems) console.error(`${LOG} FAILED: ${problem}`);
+  if (problems.length === 0) {
+    return true;
+  }
+  for (const problem of problems) {
+    console.error(`${LOG} FAILED: ${problem}`);
+  }
   console.error(`${LOG} (read from ${SCREENSHOT_BACKEND_LOG_PATH})`);
   return false;
 }
@@ -1523,7 +1588,9 @@ function reportScreenshotBackendProblems(logText: string, mode: ScreenshotBacken
  * later shard fails on a problem that was already reported.
  */
 export function screenshotBackendLogLineCount(logPath: string = SCREENSHOT_BACKEND_LOG_PATH): number {
-  if (!existsSync(logPath)) return 0;
+  if (!existsSync(logPath)) {
+    return 0;
+  }
   // Newlines, not `split().length` — the log is being appended to while this
   // reads it, and counting the trailing empty element as a line would make the
   // slice below drop the first line the capture actually produced.
@@ -1535,7 +1602,9 @@ export function readScreenshotBackendLogSince(
   baselineLines: number,
   logPath: string = SCREENSHOT_BACKEND_LOG_PATH,
 ): string {
-  if (!existsSync(logPath)) return '';
+  if (!existsSync(logPath)) {
+    return '';
+  }
   return readFileSync(logPath, 'utf8').split('\n').slice(baselineLines).join('\n');
 }
 
@@ -1569,8 +1638,12 @@ export function resolveFixturesDir(options: ScreenshotOptions): string {
 function screenshotBackendReady(port: number): boolean {
   const healthy =
     runCapture('curl', ['-fsS', '-o', '/dev/null', '--max-time', '2', `http://127.0.0.1:${port}/health`]).status === 0;
-  if (!healthy) return false;
-  if (!existsSync(SCREENSHOT_BACKEND_LOG_PATH)) return false;
+  if (!healthy) {
+    return false;
+  }
+  if (!existsSync(SCREENSHOT_BACKEND_LOG_PATH)) {
+    return false;
+  }
   return readFileSync(SCREENSHOT_BACKEND_LOG_PATH, 'utf8')
     .split('\n')
     .some((line) => {
@@ -1628,9 +1701,15 @@ export function buildBackendArgs(
   if (context.mode === 'record') {
     // `--backend prod` leaves the upstream unset so the CLI's own PROD default
     // applies — one place owns that URL.
-    if (options.backend === 'local') args.push('--upstream', LOCAL_BACKEND_URL);
-    if (options.fresh && !alreadyStartedThisRun) args.push('--fresh');
-    if (!options.pseudonymise) args.push('--no-pseudonymise');
+    if (options.backend === 'local') {
+      args.push('--upstream', LOCAL_BACKEND_URL);
+    }
+    if (options.fresh && !alreadyStartedThisRun) {
+      args.push('--fresh');
+    }
+    if (!options.pseudonymise) {
+      args.push('--no-pseudonymise');
+    }
   }
   return args;
 }
@@ -1668,7 +1747,9 @@ export function startScreenshotBackend(options: ScreenshotOptions): ScreenshotBa
       ['run', 'mobile:screenshot-fixtures-fetch', '--', '--reference', reference],
       process.env,
     );
-    if (status !== 0) throw new Error('Could not download the pinned screenshot fixtures');
+    if (status !== 0) {
+      throw new Error('Could not download the pinned screenshot fixtures');
+    }
     fixturesDir = fixtureSnapshotDirectory(readFixtureSnapshotReference(reference));
   }
   const port = resolveScreenshotBackendPort(process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT);
@@ -1740,7 +1821,9 @@ export function startScreenshotBackend(options: ScreenshotOptions): ScreenshotBa
       // child that died on startup (port taken, bad fixture set) took the wipe
       // with it, and the NEXT platform's backend then extended whatever set was
       // already on disk instead of recording a clean one.
-      if (mode === 'record' && options.fresh) freshConsumedThisRun = true;
+      if (mode === 'record' && options.fresh) {
+        freshConsumedThisRun = true;
+      }
       return { process: backend, mode, frozenNow, port, fixturesDir, capture };
     }
     spawnSync('sleep', ['0.5']);
@@ -1756,7 +1839,9 @@ export function startScreenshotBackend(options: ScreenshotOptions): ScreenshotBa
 
 /** SIGTERM the backend's process group, so its final manifest rewrite runs. */
 export function stopScreenshotBackend(session: ScreenshotBackendSession | null): void {
-  if (!session || session.process.pid === undefined) return;
+  if (!session || session.process.pid === undefined) {
+    return;
+  }
   console.log(`${LOG} Stopping the screenshot backend...`);
   try {
     process.kill(-session.process.pid, 'SIGTERM');
@@ -1794,7 +1879,9 @@ export interface RecordingStatus {
  * itself.
  */
 export function parseRecordingStatus(curlResult: { status: number; stdout: string }): RecordingStatus | null {
-  if (curlResult.status !== 0) return null;
+  if (curlResult.status !== 0) {
+    return null;
+  }
   try {
     return JSON.parse(curlResult.stdout) as RecordingStatus;
   } catch {
@@ -1857,7 +1944,9 @@ export function writeCapturedScreenshots(captureDir: string, outputDir: string):
   // run on an empty result either way, and the Play folder is committed to git —
   // a capture that produced nothing should not also stage the deletion of the
   // set that is currently live.
-  if (pngs.length === 0) return [];
+  if (pngs.length === 0) {
+    return [];
+  }
   mkdirSync(outputDir, { recursive: true });
   for (const existingFile of readdirSync(outputDir)) {
     if (existingFile.toLowerCase().endsWith('.png')) {
@@ -1896,7 +1985,9 @@ export function collectScreenshots(
     if (writeCapturedScreenshots(captureDir, raw).length === 0) {
       throw new Error(`No PNG screenshots were captured in ${captureDir}; refusing to frame previous images.`);
     }
-    if (cpp) cpSync(join(captureDir, 'cpp-capture.json'), join(raw, 'cpp-capture.json'));
+    if (cpp) {
+      cpSync(join(captureDir, 'cpp-capture.json'), join(raw, 'cpp-capture.json'));
+    }
     const status = runInherit(
       'vp',
       [
@@ -1917,7 +2008,9 @@ export function collectScreenshots(
       ],
       process.env,
     );
-    if (status !== 0) throw new Error(`Screenshot framing failed for ${shard}`);
+    if (status !== 0) {
+      throw new Error(`Screenshot framing failed for ${shard}`);
+    }
     saved.push(
       ...readdirSync(output)
         .filter((name) => name.endsWith('.png'))
@@ -1967,7 +2060,9 @@ function waitForSmokePings(baseline = 0): SmokePing[] {
   const deadline = Date.now() + SMOKE_PING_WAIT_SECONDS * 1000;
   for (;;) {
     const pings = parseSmokePingLog(readTextIfPresent(SMOKE_PING_LOG_PATH).slice(baseline));
-    if (smokePingsSettled(pings, SMOKE_ROUTES) || Date.now() >= deadline) return pings;
+    if (smokePingsSettled(pings, SMOKE_ROUTES) || Date.now() >= deadline) {
+      return pings;
+    }
     runCapture('sleep', ['1']);
   }
 }
@@ -1981,7 +2076,9 @@ function describeNativeCrash(crash: NativeCrash): string {
 /** Keep the files a failed attempt was judged on, next to the other debug artifacts. */
 function preserveSmokeEvidence(attemptNumber: number): void {
   const debugDir = process.env.SCREENSHOT_DEBUG_DIR;
-  if (!debugDir) return;
+  if (!debugDir) {
+    return;
+  }
   const target = join(debugDir, `smoke-attempt-${attemptNumber}`);
   mkdirSync(target, { recursive: true });
   for (const [source, name] of [
@@ -1991,7 +2088,9 @@ function preserveSmokeEvidence(attemptNumber: number): void {
     [METRO_LOG_PATH, 'metro.log'],
     [SCREENSHOT_BACKEND_LOG_PATH, 'screenshot-backend.log'],
   ] as const) {
-    if (existsSync(source)) copyFileSync(source, join(target, name));
+    if (existsSync(source)) {
+      copyFileSync(source, join(target, name));
+    }
   }
   console.error(`${LOG} kept the evidence for smoke attempt ${attemptNumber} in ${target}`);
 }
@@ -2027,7 +2126,9 @@ function judgeSmokeAttempt(input: SmokeAttemptInput): number {
   if (input.backendSession) {
     const backendLog = readScreenshotBackendLogSince(input.backendLogBaseline);
     const notes = findScreenshotBackendNotes(backendLog);
-    for (const note of notes) console.log(`${LOG} NOTE: ${note}`);
+    for (const note of notes) {
+      console.log(`${LOG} NOTE: ${note}`);
+    }
     appendNotesToStepSummary(notes, process.env.GITHUB_STEP_SUMMARY);
     backendProblems = replayProblemsForSmoke(
       findScreenshotBackendProblems(backendLog, { mode: input.backendSession.mode }),
@@ -2071,7 +2172,9 @@ function judgeSmokeAttempt(input: SmokeAttemptInput): number {
     return 0;
   }
   console.error(`${LOG} FAILED: smoke attempt ${smokeAttempts.length}: ${SMOKE_FAILURE_LABELS[failureClass]}.`);
-  for (const problem of problems) console.error(`${LOG}   - ${problem}`);
+  for (const problem of problems) {
+    console.error(`${LOG}   - ${problem}`);
+  }
   console.error(`${LOG}   content pings received: ${countSummary}.`);
   preserveSmokeEvidence(smokeAttempts.length);
   return 1;
@@ -2104,13 +2207,17 @@ function freshBootForSmokeRetry(options: ScreenshotOptions): void {
     return;
   }
   const deviceId = resolveAndroidDeviceId();
-  if (!deviceId) throw new Error('no Android device to reboot for the smoke retry');
+  if (!deviceId) {
+    throw new Error('no Android device to reboot for the smoke retry');
+  }
   console.log(`${LOG} Rebooting ${deviceId}...`);
   runCapture('adb', ['-s', deviceId, 'reboot']);
   runCapture('adb', ['-s', deviceId, 'wait-for-device']);
   const deadline = Date.now() + ANDROID_REBOOT_TIMEOUT_SECONDS * 1000;
   while (runCapture('adb', ['-s', deviceId, 'shell', 'getprop', 'sys.boot_completed']).stdout.trim() !== '1') {
-    if (Date.now() >= deadline) throw new Error(`${deviceId} did not finish booting after the smoke retry reboot`);
+    if (Date.now() >= deadline) {
+      throw new Error(`${deviceId} did not finish booting after the smoke retry reboot`);
+    }
     runCapture('sleep', ['2']);
   }
   // Dismiss the keyguard, as the emulator action does after its own boot.
@@ -2125,7 +2232,9 @@ export function renderSmokeSummary(result: SmokeResult): string {
     const counts = attempt.pings.map(({ route, count }) => `${route}=${count}`).join(', ') || 'none';
     lines.push(`- Attempt ${index + 1}: ${outcome}. Content pings: ${counts}.`);
     // First line only: a backtrace belongs in the log, not the summary.
-    for (const problem of attempt.problems) lines.push(`  - ${problem.split('\n')[0]}`);
+    for (const problem of attempt.problems) {
+      lines.push(`  - ${problem.split('\n')[0]}`);
+    }
   });
   return `${lines.join('\n')}\n`;
 }
@@ -2136,12 +2245,16 @@ function writeSmokeResult(platform: 'ios' | 'android'): void {
   mkdirSync(dirname(resultPath), { recursive: true });
   writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`);
   console.log(`${LOG} Wrote the smoke result to ${resultPath}.`);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderSmokeSummary(result));
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderSmokeSummary(result));
+  }
 }
 
 function flowFileForPlatform(options: ScreenshotOptions, platform: 'ios' | 'android'): string {
   const platformFlowFile = join(MAESTRO_DIR, `${options.flow}-${platform}.yaml`);
-  if (existsSync(platformFlowFile)) return platformFlowFile;
+  if (existsSync(platformFlowFile)) {
+    return platformFlowFile;
+  }
   return join(MAESTRO_DIR, `${options.flow}.yaml`);
 }
 
@@ -2181,7 +2294,9 @@ export interface DuoInnerShot {
  */
 export function splitDuoInnerFlow(source: string): DuoInnerShot[] {
   const separator = source.indexOf('\n---\n');
-  if (separator < 0) throw new Error('Duo inner flow has no `---` header separator');
+  if (separator < 0) {
+    throw new Error('Duo inner flow has no `---` header separator');
+  }
   const header = source.slice(0, separator + 5);
   const shots: DuoInnerShot[] = [];
   let commands: string[] = [];
@@ -2192,13 +2307,19 @@ export function splitDuoInnerFlow(source: string): DuoInnerShot[] {
       continue;
     }
     const body = commands.join('\n');
-    if (!/^- /m.test(body)) throw new Error(`Duo inner shot ${screenshot[1]} has no commands before it`);
+    if (!/^- /m.test(body)) {
+      throw new Error(`Duo inner shot ${screenshot[1]} has no commands before it`);
+    }
     const relaunch = body.split('\n').some((commandLine) => commandLine.trim() === DUO_RELAUNCH_MARKER);
     shots.push({ name: screenshot[1], flow: `${header}${body}\n`, relaunch });
     commands = [];
   }
-  if (/^- /m.test(commands.join('\n'))) throw new Error('Duo inner flow has commands after its last takeScreenshot');
-  if (shots.length === 0) throw new Error('Duo inner flow takes no screenshots');
+  if (/^- /m.test(commands.join('\n'))) {
+    throw new Error('Duo inner flow has commands after its last takeScreenshot');
+  }
+  if (shots.length === 0) {
+    throw new Error('Duo inner flow takes no screenshots');
+  }
   return shots;
 }
 
@@ -2209,7 +2330,9 @@ export function buildIosDuoInnerShots(
 ): DuoInnerShot[] {
   let source = readFileSync(join(MAESTRO_DIR, DUO_INNER_FLOW_FILE), 'utf8');
   if (options.flow === 'app-store-campaign' && !options.cpp) {
-    if (!options.iosCampaignPhoneBoards) throw new Error('Duo campaign requires verified board navigation');
+    if (!options.iosCampaignPhoneBoards) {
+      throw new Error('Duo campaign requires verified board navigation');
+    }
     source = compileIosCampaignDuoNavigation(source, options.iosCampaignPhoneBoards).source;
   }
   return splitDuoInnerFlow(renderMaestroFlowForIosDevice(source, screenshotDevice));
@@ -2223,12 +2346,18 @@ export function buildIosDuoInnerShots(
  * (iPhone's deep-link flow) when no iPad variant exists.
  */
 export function iosSourceFlowFile(options: ScreenshotOptions, screenshotDevice: IosScreenshotDevice): string {
-  if (options.cpp) return join(MAESTRO_DIR, 'app-store-cpp.yaml');
-  if (usesDuoStoreFlow(options, screenshotDevice)) return join(MAESTRO_DIR, 'app-store-duo.yaml');
+  if (options.cpp) {
+    return join(MAESTRO_DIR, 'app-store-cpp.yaml');
+  }
+  if (usesDuoStoreFlow(options, screenshotDevice)) {
+    return join(MAESTRO_DIR, 'app-store-duo.yaml');
+  }
   if (isIpadScreenshotDevice(screenshotDevice)) {
     const ipadFlow = options.flow === 'app-store-campaign' ? 'app-store' : options.flow;
     const ipadFlowFile = join(MAESTRO_DIR, `${ipadFlow}-ipad.yaml`);
-    if (existsSync(ipadFlowFile)) return ipadFlowFile;
+    if (existsSync(ipadFlowFile)) {
+      return ipadFlowFile;
+    }
   }
   return flowFileForPlatform(options, 'ios');
 }
@@ -2247,7 +2376,9 @@ export function cppLogbookReadinessSelector(
   locale: Locale,
   ascentId: unknown,
 ): { id: string; text: string } {
-  if (!isCppAscentId(ascentId)) throw new Error('CPP logbook readiness requires a genuine ascent UUID');
+  if (!isCppAscentId(ascentId)) {
+    throw new Error('CPP logbook readiness requires a genuine ascent UUID');
+  }
   const catalog = JSON.parse(
     readFileSync(join(ROOT_DIR, 'packages/shared/i18n/locales', locale, 'you.json'), 'utf8'),
   ) as { mobile: { logbook: { row: { a11yFlashed: string; a11ySent: string; project: string } } } };
@@ -2318,7 +2449,9 @@ export function cppQueueReadinessSelectors(climbName: string, locale: Locale): {
 
 export function cppBoardHeaderReadinessSelector(board: CppBoard, coverage: CppCaptureCoverage): string {
   const name = coverage.boardNames?.[board.id];
-  if (!name?.trim()) throw new Error(`CPP board ${board.id} needs its genuine recorded name`);
+  if (!name?.trim()) {
+    throw new Error(`CPP board ${board.id} needs its genuine recorded name`);
+  }
   const label = formatActiveBoardLabel({ name, boardType: board.boardType, angle: board.angle ?? null });
   return `^${cppReadinessSelector(label!)}${board.angle == null ? '(?: • -?[0-9]+(?:\\.[0-9]+)?°)?' : ''}$`;
 }
@@ -2332,9 +2465,15 @@ export function cppWallStatusReadinessSelector(climbName: string, locale: Locale
     template
       .split(/(\{\{(?:name|grade|sender)\}\})/)
       .map((part) => {
-        if (part === '{{name}}') return cppReadinessSelector(climbName);
-        if (part === '{{grade}}') return '[^,\\r\\n]*';
-        if (part === '{{sender}}') return '[^\\r\\n]+';
+        if (part === '{{name}}') {
+          return cppReadinessSelector(climbName);
+        }
+        if (part === '{{grade}}') {
+          return '[^,\\r\\n]*';
+        }
+        if (part === '{{sender}}') {
+          return '[^\\r\\n]+';
+        }
         return cppReadinessSelector(part);
       })
       .join('');
@@ -2352,8 +2491,9 @@ export function cppGradeFilterSelectors(filter: NonNullable<CppSceneCoverage['gr
     filter.minGradeId > filter.maxGradeId ||
     !Number.isSafeInteger(filter.expectedCount) ||
     filter.expectedCount < 1
-  )
+  ) {
     throw new Error('CPP grade filter requires genuine bounds, labels and a positive count');
+  }
   const catalog = JSON.parse(
     readFileSync(join(ROOT_DIR, 'packages/shared/i18n/locales', locale, 'climbs.json'), 'utf8'),
   ) as {
@@ -2366,7 +2506,9 @@ export function cppGradeFilterSelectors(filter: NonNullable<CppSceneCoverage['gr
     `^${cppReadinessSelector(template.replaceAll('{{grade}}', () => label))}$`;
   const countTemplate =
     catalog.mobile.filter[`matchingCount_${new Intl.PluralRules(locale).select(filter.expectedCount)}`];
-  if (!countTemplate) throw new Error(`Missing native matchingCount plural for ${locale}`);
+  if (!countTemplate) {
+    throw new Error(`Missing native matchingCount plural for ${locale}`);
+  }
   const countLabel = countTemplate.replace(/\{\{count(?:, number)?\}\}/g, () =>
     new Intl.NumberFormat(locale).format(filter.expectedCount),
   );
@@ -2415,7 +2557,9 @@ export function renderCppMaestroFlow(
   recordFixtures = false,
   logbookAttempts?: CppLogbookAttemptsProof,
 ): string {
-  if (!coverage || coverage.target !== target) throw new Error(`Missing CPP content gates for ${target}`);
+  if (!coverage || coverage.target !== target) {
+    throw new Error(`Missing CPP content gates for ${target}`);
+  }
   if (
     target === 'moonboard' &&
     !recordFixtures &&
@@ -2424,8 +2568,9 @@ export function renderCppMaestroFlow(
       logbookAttempts.ascentId !== coverage.scenes.logbook.ascentId ||
       !/^[a-f0-9]{64}$/.test(logbookAttempts.variablesHash) ||
       !/^[a-f0-9]{64}$/.test(logbookAttempts.responseSha256))
-  )
+  ) {
     throw new Error('MoonBoard replay requires the prepared genuine Attempts page');
+  }
   const page = readCppPage(target);
   const ipad = isIpadScreenshotDevice(device);
   const navigation = cppRuntimeNavigationCommands(page, coverage, []);
@@ -2537,13 +2682,18 @@ export function renderCppMaestroFlow(
           ? [scene.command, ...(gradeSelectors ? ['search-grade'] : []), 'search-results']
           : [navigationScene];
     for (const command of sceneCommands) {
-      if (!navigation[command]) throw new Error(`CPP ${target} has no native navigation command for ${command}`);
+      if (!navigation[command]) {
+        throw new Error(`CPP ${target} has no native navigation command for ${command}`);
+      }
     }
-    if (!scene.ready?.trim()) throw new Error(`Missing CPP ready text for ${scene.command}`);
+    if (!scene.ready?.trim()) {
+      throw new Error(`Missing CPP ready text for ${scene.command}`);
+    }
     commands.push(dismiss);
     if (scene.command === 'logbook') {
-      if (!ipad)
+      if (!ipad) {
         commands.push('- extendedWaitUntil:\n    notVisible:\n      id: play-drawer-board-overlay\n    timeout: 60000');
+      }
     }
     if (scene.command === 'queue') {
       commands.push(
@@ -2553,7 +2703,7 @@ export function renderCppMaestroFlow(
         '- tapOn: ${SCREENSHOT_JOIN_LABEL}',
         '- waitForAnimationToEnd',
       );
-      if (ipad)
+      if (ipad) {
         commands.push(
           // Join replaces its route with Session. Wait for that native selection
           // before using the Climbs tab, which UIKit also exposes when collapsed.
@@ -2567,6 +2717,7 @@ export function renderCppMaestroFlow(
             : '- repeat:\n    times: 3\n    while:\n      visible:\n        text: ${SCREENSHOT_SIDEBAR_CLIMBS_LABEL}\n        selected: false\n        enabled: true\n    commands:\n      - tapOn:\n          text: ${SCREENSHOT_SIDEBAR_CLIMBS_LABEL}\n          selected: false\n          enabled: true\n      - waitForAnimationToEnd:\n          timeout: 10000',
           '- extendedWaitUntil:\n    visible:\n      text: ${SCREENSHOT_SIDEBAR_CLIMBS_LABEL}\n      selected: true\n    timeout: 90000',
         );
+      }
     }
     commands.push(
       `- evalScript: \${output.cppSequence = JSON.parse(http.get(SCREENSHOT_CPP_URL + '/set?scene=${navigationScene}').body).sequence}`,
@@ -2582,8 +2733,9 @@ export function renderCppMaestroFlow(
       );
     }
     if (selectedHero && !scene.wallEditor) {
-      if (!isCppClimbId(selectedHero.climbId) || selectedHero.boardId !== coverage.boardIds?.[scene.variant!.id])
+      if (!isCppClimbId(selectedHero.climbId) || selectedHero.boardId !== coverage.boardIds?.[scene.variant!.id]) {
         throw new Error(`CPP ${scene.command} requires a genuine selected climb on its actual board`);
+      }
       if (
         recordFixtures &&
         ipad &&
@@ -2627,7 +2779,9 @@ export function renderCppMaestroFlow(
       );
     } else if (scene.command === 'status-ipad') {
       const status = coverage.scenes.status;
-      if (!isCppClimbId(status.climbId)) throw new Error('CPP tablet wall status requires its genuine climb ID');
+      if (!isCppClimbId(status.climbId)) {
+        throw new Error('CPP tablet wall status requires its genuine climb ID');
+      }
       commands.push(
         '- extendedWaitUntil:\n    visible:\n      id: climbs-screen\n    timeout: 90000',
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-list-${status.boardId}`))}\n    timeout: 90000`,
@@ -2636,23 +2790,26 @@ export function renderCppMaestroFlow(
         '- extendedWaitUntil:\n    visible:\n      id: board-sheet-stats\n    timeout: 60000',
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-wall-hero-${status.boardId}-${status.climbId}`))}\n    timeout: 90000`,
       );
-      if (coverage.heroClimbs)
+      if (coverage.heroClimbs) {
         commands.push(
           `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-painted-${status.boardId}-${status.climbId}`))}\n    timeout: 90000`,
         );
-    } else if (scene.command !== 'queue')
+      }
+    } else if (scene.command !== 'queue') {
       commands.push(
         `- extendedWaitUntil:\n    visible: ${JSON.stringify(cppReadinessSelector(scene.ready))}\n    timeout: 90000`,
       );
+    }
     commands.push('- waitForAnimationToEnd:\n    timeout: 30000');
     if (selectedHero && !scene.wallEditor) {
       commands.push(
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-painted-${selectedHero.boardId}-${selectedHero.climbId}`))}\n    timeout: 90000`,
       );
-      if (selectedHero.gradeLabel)
+      if (selectedHero.gradeLabel) {
         commands.push(
           `- extendedWaitUntil:\n    visible: ${JSON.stringify(`^${cppReadinessSelector(selectedHero.gradeLabel)}$`)}\n    timeout: 90000`,
         );
+      }
     }
     if (
       !ipad &&
@@ -2660,19 +2817,22 @@ export function renderCppMaestroFlow(
       (!scene.filename || scene.command === 'workout' || scene.command === 'status')
     ) {
       const primary = coverage.accessoryClimb;
-      if (!scene.filename)
+      if (!scene.filename) {
         commands.push(
           dismiss,
           '- extendedWaitUntil:\n    notVisible:\n      id: play-drawer-board-overlay\n    timeout: 60000',
           '- waitForAnimationToEnd:\n    timeout: 30000',
         );
+      }
       commands.push(
         `- extendedWaitUntil:\n    visible: ${JSON.stringify({ id: `^cpp-accessory-climb-${cppReadinessSelector(primary.climbId)}$`, text: `^${cppReadinessSelector(primary.readyText)}$` })}\n    timeout: 90000`,
       );
     }
     if (ipad && scene.variant && !scene.wallEditor) {
       const uuid = coverage.boardIds?.[scene.variant.id];
-      if (!uuid?.trim()) throw new Error(`CPP ${scene.variant.id} lacks its genuine board UUID`);
+      if (!uuid?.trim()) {
+        throw new Error(`CPP ${scene.variant.id} lacks its genuine board UUID`);
+      }
       const scrollSelectedHero =
         target !== 'spray' &&
         selectedHero !== undefined &&
@@ -2688,12 +2848,14 @@ export function renderCppMaestroFlow(
         `- extendedWaitUntil:\n    visible: ${JSON.stringify(cppBoardHeaderReadinessSelector(scene.variant, coverage))}\n    timeout: 90000`,
       );
       if (scrollSelectedHero)
-        // A genuine selected hero can be eighth in the first ten query rows,
-        // below the tablet viewport even after its detail has painted. Search
-        // only this owned board's FlashList and retain the final exact row gate.
+      // A genuine selected hero can be eighth in the first ten query rows,
+      // below the tablet viewport even after its detail has painted. Search
+      // only this owned board's FlashList and retain the final exact row gate.
+      {
         commands.push(
           `- repeat:\n    times: 3\n    while:\n      notVisible: ${JSON.stringify(rowSelector)}\n    commands:\n      - swipe:\n          from: ${JSON.stringify(listSelector)}\n          direction: UP\n          duration: 700\n      - waitForAnimationToEnd:\n          timeout: 30000`,
         );
+      }
       commands.push(
         `- extendedWaitUntil:\n    visible: ${JSON.stringify(rowSelector)}\n    timeout: 90000`,
         '- extendedWaitUntil:\n    visible:\n      id: play-drawer-board-overlay\n    timeout: 60000',
@@ -2707,19 +2869,24 @@ export function renderCppMaestroFlow(
         scene.command.startsWith('other-') ||
         scene.command === 'queue' ||
         (scene.command === 'island' && target !== 'spray'))
-    )
+    ) {
       commands.push('- extendedWaitUntil:\n    visible:\n      id: play-drawer-board-overlay\n    timeout: 60000');
-    if (scene.command === 'island' && target === 'spray')
+    }
+    if (scene.command === 'island' && target === 'spray') {
       commands.push('- extendedWaitUntil:\n    visible:\n      id: spray-hold-editor-board\n    timeout: 60000');
-    if (scene.wallEditor)
+    }
+    if (scene.wallEditor) {
       commands.push('- extendedWaitUntil:\n    visible:\n      id: create-climb-editor\n    timeout: 60000');
-    if (tabletWallEditor)
+    }
+    if (tabletWallEditor) {
       commands.push(
         '- extendedWaitUntil:\n    notVisible:\n      id: "^play-drawer-board-overlay$"\n    timeout: 60000',
         '- extendedWaitUntil:\n    notVisible:\n      id: "^board-sheet-stats$"\n    timeout: 60000',
       );
-    if (scene.command === 'search')
+    }
+    if (scene.command === 'search') {
       commands.push('- extendedWaitUntil:\n    visible:\n      id: climb-filter-column\n    timeout: 60000');
+    }
     if (scene.command === 'search' && gradeSelectors) {
       // Maestro's visible selector finds hierarchy entries even offscreen, and
       // tapOn uses their coordinates. Use the fixed real header Reset, then
@@ -2735,10 +2902,11 @@ export function renderCppMaestroFlow(
         "- retry:\n    maxRetries: 3\n    commands:\n      - evalScript: ${output.cppAcknowledged = JSON.parse(http.get(SCREENSHOT_CPP_URL + '/status?waitFor=' + output.cppSequence).body).acknowledged}\n      - assertTrue: ${output.cppAcknowledged == output.cppSequence}",
         `- extendedWaitUntil:\n    visible: ${JSON.stringify(gradeControl(gradeSelectors.minSelected, true))}\n    timeout: 90000`,
       );
-      if (gradeFilter?.maxLabel && gradeFilter.maxLabel !== gradeFilter.minLabel)
+      if (gradeFilter?.maxLabel && gradeFilter.maxLabel !== gradeFilter.minLabel) {
         commands.push(
           `- extendedWaitUntil:\n    visible: ${JSON.stringify(gradeControl(gradeSelectors.maxSelected!, true))}\n    timeout: 90000`,
         );
+      }
       if (recordFixtures) {
         const proofCondition = `\${output.cppGradeCount.sequence == output.cppSequence && output.cppGradeCount.locale == '${locale}' && output.cppGradeCount.proof.totalCount > 0}`;
         const recordedCountProof = `- retry:\n    maxRetries: 3\n    commands:\n      - evalScript: \${output.cppGradeCount = JSON.parse(http.get(SCREENSHOT_CPP_URL + '/grade-count?sequence=' + output.cppSequence + '&locale=${locale}').body)}\n      - assertTrue: ${proofCondition}`;
@@ -2784,7 +2952,7 @@ export function renderCppMaestroFlow(
     const mirrorHero =
       target === 'tension' && !!scene.filename && scene.variant?.id === page.primaryBoard.id && !!selectedHero;
     const mirrorSelectors = mirrorHero ? cppMirrorSelectors(locale) : null;
-    if (mirrorSelectors && selectedHero)
+    if (mirrorSelectors && selectedHero) {
       commands.push(
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-local-mirror-${selectedHero.boardId}-${selectedHero.climbId}`))}\n    timeout: 60000`,
         `- extendedWaitUntil:\n    visible:\n      text: ${JSON.stringify(mirrorSelectors.mirror)}\n      selected: false\n    timeout: 60000`,
@@ -2793,15 +2961,17 @@ export function renderCppMaestroFlow(
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-painted-${selectedHero.boardId}-${selectedHero.climbId}-mirrored`))}\n    timeout: 60000`,
         '- waitForAnimationToEnd:\n    timeout: 30000',
       );
+    }
     if (scene.command === 'queue') {
       const selectors = cppQueueReadinessSelectors(scene.ready, locale);
       // The modal removes sidebar controls from accessibility while leaving the
       // floating sidebar drawn underneath. Verify it is closed before opening.
-      if (ipad)
+      if (ipad) {
         commands.push(
           ...collapseSidebarCommands,
           '- extendedWaitUntil:\n    visible:\n      id: "^ToggleSideBar$"\n      text: "^${SCREENSHOT_SIDEBAR_TOGGLE_LABEL}$"\n    timeout: 15000',
         );
+      }
       commands.push(
         '- tapOn: ${SCREENSHOT_QUEUE_LABEL}',
         '- swipe:\n    start: "50%,54%"\n    end: "50%,15%"\n    duration: 700',
@@ -2810,7 +2980,7 @@ export function renderCppMaestroFlow(
         '- waitForAnimationToEnd:\n    timeout: 30000',
       );
     }
-    if (scene.command === 'island' && target !== 'spray')
+    if (scene.command === 'island' && target !== 'spray') {
       commands.push(
         '- tapOn:\n    point: "87%,84%"',
         '- waitForAnimationToEnd',
@@ -2818,14 +2988,19 @@ export function renderCppMaestroFlow(
         '- longPressOn:\n    point: "50%,3%"',
         '- extendedWaitUntil:\n    visible: "Next climb"\n    timeout: 15000',
       );
+    }
     if (scene.filename && scene.variant && scene.variant.boardType !== 'spray' && !scene.wallEditor) {
       const drivingId = selectedHero
         ? `^${cppReadinessSelector(`store-driving-${selectedHero.boardId}-${selectedHero.climbId}${mirrorHero ? '-mirrored' : ''}`)}$`
         : '^store-driving-.+$';
       commands.push(`- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(drivingId)}\n    timeout: 60000`);
     }
-    if (ipad) commands.push(...collapseSidebarCommands);
-    if (scene.filename) commands.push(`- takeScreenshot: ${scene.filename}`);
+    if (ipad) {
+      commands.push(...collapseSidebarCommands);
+    }
+    if (scene.filename) {
+      commands.push(`- takeScreenshot: ${scene.filename}`);
+    }
     if (tabletWallEditor) {
       const close = { text: `^${cppReadinessSelector(editorCatalog!.mobile.create.actions.close)}$`, enabled: true };
       commands.push(
@@ -2834,21 +3009,23 @@ export function renderCppMaestroFlow(
         '- extendedWaitUntil:\n    notVisible:\n      id: "^create-climb-editor$"\n    timeout: 60000',
       );
     }
-    if (mirrorSelectors && selectedHero)
+    if (mirrorSelectors && selectedHero) {
       commands.push(
         `- tapOn: ${JSON.stringify(mirrorSelectors.unmirror)}`,
         `- extendedWaitUntil:\n    visible:\n      text: ${JSON.stringify(mirrorSelectors.mirror)}\n      selected: false\n    timeout: 60000`,
         `- extendedWaitUntil:\n    visible:\n      id: ${JSON.stringify(cppReadinessSelector(`cpp-climb-painted-${selectedHero.boardId}-${selectedHero.climbId}`))}\n    timeout: 60000`,
         '- waitForAnimationToEnd:\n    timeout: 30000',
       );
+    }
     if (scene.command === 'search') {
-      if (gradeSelectors)
+      if (gradeSelectors) {
         commands.push(
           `- extendedWaitUntil:\n    visible: ${JSON.stringify({ ...filterReset, enabled: true })}\n    timeout: 90000`,
           // Reset is disabled iff all live filters, including BOTH grade
           // bounds and the name, are cleared. Any may be offscreen in the rail.
           resetFilters,
         );
+      }
       // The current native filter sheet has leading Close and trailing Reset.
       // Close through its real control before clearing the route opener, then
       // require dismissal so the next scene cannot remain behind the sheet.
@@ -2881,7 +3058,9 @@ export function renderedFlowFileForIosDevice(
   locale: Locale = 'en-US',
 ): string {
   const flowFile = iosSourceFlowFile(options, screenshotDevice);
-  if (!existsSync(flowFile)) return flowFile;
+  if (!existsSync(flowFile)) {
+    return flowFile;
+  }
   const renderedFlowFile = join(captureDir, `${options.flow}-${deviceSlug(screenshotDevice.name)}.yaml`);
   let source = readFileSync(flowFile, 'utf8');
   if (
@@ -2896,11 +3075,13 @@ export function renderedFlowFileForIosDevice(
     // campaign suffix. The callback inserts the legacy YAML bytes literally.
     source = source.replace('- runFlow: app-store.yaml', () => legacyCommands);
     if (!options.cpp) {
-      if (!options.iosCampaignPhoneBoards) throw new Error('Default phone campaign requires verified board navigation');
+      if (!options.iosCampaignPhoneBoards) {
+        throw new Error('Default phone campaign requires verified board navigation');
+      }
       source = compileIosCampaignPhoneNavigation(source, options.iosCampaignPhoneBoards).source;
     }
   }
-  if (options.cpp && options.cpp !== 'all')
+  if (options.cpp && options.cpp !== 'all') {
     source = renderCppMaestroFlow(
       options.cpp,
       screenshotDevice,
@@ -2909,13 +3090,16 @@ export function renderedFlowFileForIosDevice(
       options.fixtures === 'record',
       options.cppLogbookAttempts,
     );
+  }
   writeFileSync(renderedFlowFile, renderMaestroFlowForIosDevice(source, screenshotDevice));
   return renderedFlowFile;
 }
 
 function readPngDimensions(filePath: string): { width: number; height: number } | null {
   const { status, stdout } = runCapture('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', filePath]);
-  if (status !== 0) return null;
+  if (status !== 0) {
+    return null;
+  }
   const widthMatch = stdout.match(/pixelWidth:\s*(\d+)/);
   const heightMatch = stdout.match(/pixelHeight:\s*(\d+)/);
   const width = widthMatch ? Number.parseInt(widthMatch[1], 10) : Number.NaN;
@@ -2925,13 +3109,17 @@ function readPngDimensions(filePath: string): { width: number; height: number } 
 
 function normalizeCapturedIosScreenshots(captureDir: string, screenshotDevice: IosScreenshotDevice): number {
   const rotationDegrees = rotationDegreesForIosOrientation(screenshotDevice.orientation);
-  if (rotationDegrees === null) return 0;
+  if (rotationDegrees === null) {
+    return 0;
+  }
 
   const pngs = readdirSync(captureDir).filter((file) => file.toLowerCase().endsWith('.png'));
   for (const png of pngs) {
     const screenshotPath = join(captureDir, png);
     const dimensions = readPngDimensions(screenshotPath);
-    if (dimensions && dimensions.width > dimensions.height) continue;
+    if (dimensions && dimensions.width > dimensions.height) {
+      continue;
+    }
     const { status } = runCapture('sips', ['-r', String(rotationDegrees), screenshotPath]);
     if (status !== 0) {
       console.error(`${LOG} FAILED: could not rotate landscape iOS screenshot ${png}.`);
@@ -3001,8 +3189,9 @@ function captureIosDevice(
     // INCREASE (not merely be present), or device 2+ would skip the readiness wait
     // on a stale marker and capture a blank/loading frame.
     let homeReadyBaseline = homeReadyMarkerCount();
-    if (options.cpp || options.flow === 'app-store-campaign')
+    if (options.cpp || options.flow === 'app-store-campaign') {
       runCapture('curl', ['--fail', '--silent', `http://localhost:${SCREENSHOT_READY_PORT}/cpp/set?scene=reset`]);
+    }
     let readinessBaseline = screenshotReadinessCount();
     let smokePingBaseline = 0;
     // Snapshot before the app can talk to the backend, so the gate below judges
@@ -3174,7 +3363,9 @@ function captureIosDevice(
               '--silent',
               `http://localhost:${SCREENSHOT_READY_PORT}/cpp/set?scene=reset`,
             ]);
-            if (reset.status !== 0) throw new Error('Could not reset Duo navigation before relaunch');
+            if (reset.status !== 0) {
+              throw new Error('Could not reset Duo navigation before relaunch');
+            }
           }
           const markerBaseline = homeReadyMarkerCount();
           const readyBaseline = screenshotReadinessCount();
@@ -3213,28 +3404,37 @@ function captureIosDevice(
     }
 
     const normalizeStatus = normalizeCapturedIosScreenshots(captureDir, screenshotDevice);
-    if (normalizeStatus !== 0) return normalizeStatus;
+    if (normalizeStatus !== 0) {
+      return normalizeStatus;
+    }
 
     // The app's own `[screenshot]` markers land in Metro's stdout, which startMetro
     // tees here (truncated per locale, so this is only ever the current run's).
     const metroLog = existsSync(METRO_LOG_PATH) ? readFileSync(METRO_LOG_PATH, 'utf8') : '';
-    if (!reportScreenshotRenderProblems(metroLog, options, METRO_LOG_PATH)) return 1;
+    if (!reportScreenshotRenderProblems(metroLog, options, METRO_LOG_PATH)) {
+      return 1;
+    }
 
     if (backendSession) {
       const backendLog = readScreenshotBackendLogSince(backendLogBaseline);
-      if (!reportScreenshotBackendProblems(backendLog, backendSession.mode)) return 1;
+      if (!reportScreenshotBackendProblems(backendLog, backendSession.mode)) {
+        return 1;
+      }
       // Both modes carry a frozenNow — replay reads it from the manifest, record
       // mints one (or takes --frozen-now) — so the bundle's clock is checked
       // against it either way.
-      if (!reportFrozenClockProblems(metroLog, backendSession.frozenNow, METRO_LOG_PATH)) return 1;
+      if (!reportFrozenClockProblems(metroLog, backendSession.frozenNow, METRO_LOG_PATH)) {
+        return 1;
+      }
     }
 
-    if (options.cpp && options.cpp !== 'all')
+    if (options.cpp && options.cpp !== 'all') {
       resolveCppRecipes(
         readCppPage(options.cpp),
         deviceSlug(device.name),
         readdirSync(captureDir).filter((file) => file.endsWith('.png')),
       );
+    }
     if (
       options.flow === 'app-store-campaign' &&
       !isIpadScreenshotDevice(screenshotDevice) &&
@@ -3254,10 +3454,14 @@ function captureIosDevice(
     }
 
     if (options.cpp && options.cpp !== 'all') {
-      if (!backendSession) throw new Error('CPP captures require a record/replay fixture session');
+      if (!backendSession) {
+        throw new Error('CPP captures require a record/replay fixture session');
+      }
       if (options.cppCoverage?.scenes.search?.gradeFilter) {
         const recorded = readScreenshotFixtureManifest(backendSession.fixturesDir);
-        if (!recorded) throw new Error('CPP grade count recording manifest is missing');
+        if (!recorded) {
+          throw new Error('CPP grade count recording manifest is missing');
+        }
         assertCppGradeCountProof(recorded, readCppCountFixtures(backendSession.fixturesDir, recorded));
         options.cppCoverage = recorded.capture?.cpp;
       }
@@ -3287,11 +3491,15 @@ function captureIosDevice(
     console.log(
       `${LOG} Saved ${saved.length} screenshot(s) to ${relative(ROOT_DIR, options.cpp ? OUTPUT_ROOT : outputRootForFlow(options.flow))}/${STORE_BY_PLATFORM.ios}${options.cpp ? `/cpp/${options.cpp}` : ''}/screenshots/{${localeTarget.appStoreLocales.join(',')}}/${deviceSlug(device.name)}/`,
     );
-    for (const file of saved) console.log(`${LOG}   ${file}`);
+    for (const file of saved) {
+      console.log(`${LOG}   ${file}`);
+    }
     captureSucceeded = true;
   } finally {
     if (!captureSucceeded) {
-      if (options.cpp) preserveFailedRunArtifacts(captureDir);
+      if (options.cpp) {
+        preserveFailedRunArtifacts(captureDir);
+      }
       if (options.cpp && process.env.SCREENSHOT_DEBUG_DIR) {
         try {
           preserveIosCaptureDiagnostics({
@@ -3314,13 +3522,14 @@ function captureIosDevice(
           console.error(`${LOG} CPP native diagnostic collection did not complete.`);
         }
       }
-      if (process.env.SCREENSHOT_DEBUG_DIR)
+      if (process.env.SCREENSHOT_DEBUG_DIR) {
         runCapture(
           'xcrun',
           ['simctl', 'io', device.udid, 'screenshot', join(captureDir, 'failure-screen.png')],
           undefined,
           options.cpp ? 15000 : undefined,
         );
+      }
       preserveFailedRunArtifacts(captureDir);
     }
     deviceLogStream?.kill();
@@ -3382,8 +3591,12 @@ function startLogcatStream(deviceId: string): ChildProcess {
  * is a broken reader, the other an app that has not spoken yet.
  */
 export function screenshotLogcatState(streamAlive: boolean, logText: string): 'ready' | 'reader-died' | 'waiting' {
-  if (!streamAlive) return 'reader-died';
-  if (RENDER_MODE_LINE.test(logText)) return 'ready';
+  if (!streamAlive) {
+    return 'reader-died';
+  }
+  if (RENDER_MODE_LINE.test(logText)) {
+    return 'ready';
+  }
   return 'waiting';
 }
 
@@ -3398,7 +3611,9 @@ export function screenshotLogcatState(streamAlive: boolean, logText: string): 'r
  * event loop that will not run until the capture is over.
  */
 function deviceLogStreamAlive(pid: number | undefined): boolean {
-  if (pid === undefined) return false;
+  if (pid === undefined) {
+    return false;
+  }
   const state = runCapture('ps', ['-o', 'stat=', '-p', String(pid)]).stdout.trim();
   return state.length > 0 && !state.startsWith('Z');
 }
@@ -3434,7 +3649,9 @@ function readSettledLogcat(stream: ChildProcess): string | null {
       logcat = size > 0 ? readFileSync(LOGCAT_LOG_PATH, 'utf8') : '';
     }
     const state = screenshotLogcatState(deviceLogStreamAlive(stream.pid), logcat);
-    if (state === 'ready') return logcat;
+    if (state === 'ready') {
+      return logcat;
+    }
     if (state === 'reader-died') {
       console.error(
         `${LOG} FAILED: the adb logcat stream is no longer running, so the log is truncated and anything the app logged after it died is missing.`,
@@ -3485,11 +3702,13 @@ export function readIosCampaignPhoneBoards(
   selectors: readonly string[],
   recordedBoards: readonly IosCampaignBoard[],
 ): IosCampaignPhoneBoard[] {
-  if (selectors.length !== IOS_CAMPAIGN_BOARD_TYPES.length)
+  if (selectors.length !== IOS_CAMPAIGN_BOARD_TYPES.length) {
     throw new Error('Phone campaign needs exactly seven board selectors');
+  }
   const manifest = readScreenshotFixtureManifest(fixturesDir);
-  if (!manifest || manifest.flow !== 'app-store-campaign')
+  if (!manifest || manifest.flow !== 'app-store-campaign') {
     throw new Error('Phone campaign requires its recorded manifest');
+  }
   const captures = selectors.map((selector, index) => {
     const candidates = matchScreenshotBoardCandidates(recordedBoards, selector);
     if (
@@ -3506,8 +3725,9 @@ export function readIosCampaignPhoneBoards(
           !board.setIds ||
           !/^\d+(,\d+)*$/.test(board.setIds),
       )
-    )
+    ) {
       throw new Error(`Phone campaign board[${index}] has no genuine recorded identity`);
+    }
     const identities = new Map(
       candidates.map((board) => [
         canonicalJson({
@@ -3521,7 +3741,9 @@ export function readIosCampaignPhoneBoards(
         board,
       ]),
     );
-    if (identities.size !== 1) throw new Error(`Phone campaign board[${index}] identity is ambiguous`);
+    if (identities.size !== 1) {
+      throw new Error(`Phone campaign board[${index}] identity is ambiguous`);
+    }
     const recorded = [...identities.values()][0];
     const board = { ...recorded, setIds: recorded.setIds! };
     const expectedInput = toClimbSearchInput(
@@ -3545,10 +3767,12 @@ export function readIosCampaignPhoneBoards(
           !input ||
           typeof input.setIds !== 'string' ||
           canonicalJson({ ...input, setIds: canonicalCampaignSets(input.setIds) }) !== canonicalJson(expectedInput)
-        )
+        ) {
           return [];
-        if (normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS))
+        }
+        if (normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS)) {
           throw new Error('Phone campaign seed document changed');
+        }
         const key = graphqlFixtureKey(fixture, (text) => createHash('sha256').update(text).digest('hex'));
         const response = fixture.response as {
           errors?: unknown[];
@@ -3574,8 +3798,9 @@ export function readIosCampaignPhoneBoards(
           key.variablesHash !== entry.variablesHash ||
           fixture.documentHash !== entry.documentHash ||
           fixture.variablesHash !== entry.variablesHash
-        )
+        ) {
           throw new Error('Phone campaign seed provenance is invalid');
+        }
         const climb = response.data?.searchClimbs?.climbs?.[0];
         if (
           !climb ||
@@ -3586,16 +3811,20 @@ export function readIosCampaignPhoneBoards(
           climb.layoutId !== board.layoutId ||
           climb.angle !== board.angle ||
           (climb.compatibleSizeIds && !climb.compatibleSizeIds.includes(board.sizeId))
-        )
+        ) {
           throw new Error('Phone campaign seed has no genuine compatible hero climb');
+        }
         return [{ uuid: climb.uuid, name: climb.name, frames: climb.frames, angle: climb.angle }];
       });
     const uniqueSeeds = new Map(seeds.map((climb) => [canonicalJson(climb), climb]));
-    if (uniqueSeeds.size !== 1) throw new Error(`Phone campaign board[${index}] needs one unambiguous exact seed`);
+    if (uniqueSeeds.size !== 1) {
+      throw new Error(`Phone campaign board[${index}] needs one unambiguous exact seed`);
+    }
     return { selector, board, climb: [...uniqueSeeds.values()][0] };
   });
-  if (new Set(captures.map(({ board }) => board.uuid)).size !== 7)
+  if (new Set(captures.map(({ board }) => board.uuid)).size !== 7) {
     throw new Error('Phone campaign board UUIDs must be distinct');
+  }
   return captures;
 }
 
@@ -3620,7 +3849,9 @@ function compileIosCampaignClimbsNavigation(
   device: 'phone' | 'duo',
 ) {
   const deviceLabel = device === 'duo' ? 'Duo' : 'Phone';
-  if (boards.length !== 7) throw new Error(`${deviceLabel} campaign navigation requires seven verified boards`);
+  if (boards.length !== 7) {
+    throw new Error(`${deviceLabel} campaign navigation requires seven verified boards`);
+  }
   const sequenceVariable = device === 'duo' ? 'campaignDuoSequence' : 'campaignPhoneSequence';
   const acknowledgedVariable = device === 'duo' ? 'campaignDuoAcknowledged' : 'campaignPhoneAcknowledged';
   const commands: Record<
@@ -3639,14 +3870,17 @@ function compileIosCampaignClimbsNavigation(
       if (
         link.searchParams.getAll('screenshotBoardIndex').length > 1 ||
         (rawIndex !== null && !/^[0-6]$/.test(rawIndex))
-      )
+      ) {
         throw new Error(`${deviceLabel} campaign link has an invalid board index`);
+      }
       const index = rawIndex === null ? 0 : Number(rawIndex);
       const capture = boards[index];
       const scene = (device === 'duo' ? iosCampaignDuoScene : iosCampaignPhoneScene)(Object.keys(commands).length);
       link.searchParams.set('screenshotBoardIndex', String(index));
       link.searchParams.set('screenshotCppScene', scene);
-      if (link.searchParams.get('screenshotOpenFirst')) link.searchParams.set('screenshotClimbId', capture.climb.uuid);
+      if (link.searchParams.get('screenshotOpenFirst')) {
+        link.searchParams.set('screenshotClimbId', capture.climb.uuid);
+      }
       commands[scene] = {
         // Preflight accepts native selector aliases; the runtime command resolver
         // intentionally requires the resolved recorded name plus exact identity.
@@ -3673,8 +3907,9 @@ function compileIosCampaignClimbsNavigation(
         .join('\n');
     },
   );
-  if (/^\s*- openLink:\s*['"]?com\.boardsesh\.app:\/\/climbs/m.test(rewritten))
+  if (/^\s*- openLink:\s*['"]?com\.boardsesh\.app:\/\/climbs/m.test(rewritten)) {
     throw new Error(`Uncompiled ${device} campaign Climbs link`);
+  }
   return { source: rewritten, commands };
 }
 
@@ -3711,7 +3946,9 @@ export function waitForCppRecordedRoster(
     } catch (error) {
       lastError = error;
     }
-    if (attempt + 1 < maxAttempts) pause();
+    if (attempt + 1 < maxAttempts) {
+      pause();
+    }
   }
   throw new Error(
     `CPP roster did not become ready within ${maxAttempts} checks: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
@@ -3966,7 +4203,9 @@ function runAndroid(options: ScreenshotOptions): number {
   let backendLogBaseline = 0;
   const smokeCrashes = (): NativeCrash[] => findAndroidNativeCrashes(readTextIfPresent(LOGCAT_LOG_PATH), packageId);
   try {
-    if (options.fixtures !== 'off') backendSession = startScreenshotBackend(options);
+    if (options.fixtures !== 'off') {
+      backendSession = startScreenshotBackend(options);
+    }
     if (options.devClient) {
       // Android captures the single en-US tree (the locale matrix is iOS-only),
       // so no locale is baked into the bundle here.
@@ -4025,7 +4264,9 @@ function runAndroid(options: ScreenshotOptions): number {
       // No screenshots to collect: the run is judged on evidence, pass or fail.
       // The settled read waits for the board's render line, which only a flow
       // that ran to the end can have produced.
-      if (maestroStatus === 0) readSettledLogcat(logcatStream);
+      if (maestroStatus === 0) {
+        readSettledLogcat(logcatStream);
+      }
       const smokeStatus = judgeSmokeAttempt({
         options,
         readNativeCrashes: smokeCrashes,
@@ -4045,17 +4286,27 @@ function runAndroid(options: ScreenshotOptions): number {
     }
 
     const logcat = readSettledLogcat(logcatStream);
-    if (logcat === null) return 1;
-    if (!reportScreenshotRenderProblems(logcat, options, LOGCAT_LOG_PATH)) return 1;
+    if (logcat === null) {
+      return 1;
+    }
+    if (!reportScreenshotRenderProblems(logcat, options, LOGCAT_LOG_PATH)) {
+      return 1;
+    }
 
     if (backendSession) {
       const backendLog = readScreenshotBackendLogSince(backendLogBaseline);
-      if (!reportScreenshotBackendProblems(backendLog, backendSession.mode)) return 1;
+      if (!reportScreenshotBackendProblems(backendLog, backendSession.mode)) {
+        return 1;
+      }
       // Both modes carry a frozenNow — replay reads it from the manifest, record
       // mints one (or takes --frozen-now) — so the bundle's clock is checked
       // against it either way.
-      if (!reportFrozenClockProblems(logcat, backendSession.frozenNow, LOGCAT_LOG_PATH)) return 1;
-      if (backendSession.mode === 'record' && !reportRecordingSummary(backendSession)) return 1;
+      if (!reportFrozenClockProblems(logcat, backendSession.frozenNow, LOGCAT_LOG_PATH)) {
+        return 1;
+      }
+      if (backendSession.mode === 'record' && !reportRecordingSummary(backendSession)) {
+        return 1;
+      }
     }
 
     const duplicateGroups = findDuplicateScreenshotGroups(captureDir);
@@ -4084,16 +4335,22 @@ function runAndroid(options: ScreenshotOptions): number {
     console.log(
       `${LOG} Saved ${saved.length} screenshot(s) to ${relative(ROOT_DIR, options.cpp ? OUTPUT_ROOT : outputRootForFlow(options.flow))}/${STORE_BY_PLATFORM.android}/screenshots/${deviceSlug(deviceName)}/`,
     );
-    for (const file of saved) console.log(`${LOG}   ${file}`);
+    for (const file of saved) {
+      console.log(`${LOG}   ${file}`);
+    }
     captureSucceeded = true;
   } finally {
     // First, so a Maestro failure (or any early return above) still takes Metro
     // and the readiness server down with it.
-    if (devClientSession) stopDevClientSession(devClientSession);
+    if (devClientSession) {
+      stopDevClientSession(devClientSession);
+    }
     stopScreenshotBackend(backendSession);
     logcatStream.kill();
     clearAndroidStatusBar(deviceId);
-    if (!captureSucceeded) preserveFailedRunArtifacts(captureDir);
+    if (!captureSucceeded) {
+      preserveFailedRunArtifacts(captureDir);
+    }
     rmSync(captureDir, { force: true, recursive: true });
     if (options.shutdown && deviceId.startsWith('emulator-')) {
       runCapture('adb', ['-s', deviceId, 'emu', 'kill']);
@@ -4119,12 +4376,16 @@ function runAndroid(options: ScreenshotOptions): number {
  */
 function preserveFailedRunArtifacts(captureDir: string): void {
   const debugDir = process.env.SCREENSHOT_DEBUG_DIR;
-  if (!debugDir) return;
+  if (!debugDir) {
+    return;
+  }
   const pngs = readdirSync(captureDir).filter((file) => file.endsWith('.png'));
   if (pngs.length > 0) {
     const target = join(debugDir, 'captures');
     mkdirSync(target, { recursive: true });
-    for (const png of pngs) copyFileSync(join(captureDir, png), join(target, png));
+    for (const png of pngs) {
+      copyFileSync(join(captureDir, png), join(target, png));
+    }
     console.error(`${LOG} kept ${pngs.length} capture(s) from the failed run in ${target}`);
   }
   mkdirSync(debugDir, { recursive: true });
@@ -4132,7 +4393,9 @@ function preserveFailedRunArtifacts(captureDir: string): void {
     [SCREENSHOT_BACKEND_LOG_PATH, 'screenshot-backend.log'],
     [METRO_LOG_PATH, 'metro.log'],
   ]) {
-    if (!existsSync(source)) continue;
+    if (!existsSync(source)) {
+      continue;
+    }
     copyFileSync(source, join(debugDir, filename));
     console.error(`${LOG} kept ${filename} from the failed run in ${debugDir}`);
   }
@@ -4140,10 +4403,14 @@ function preserveFailedRunArtifacts(captureDir: string): void {
 
 function resolveAndroidDeviceId(): string | null {
   const explicitSerial = process.env.ANDROID_SERIAL;
-  if (explicitSerial && explicitSerial.length > 0) return explicitSerial;
+  if (explicitSerial && explicitSerial.length > 0) {
+    return explicitSerial;
+  }
 
   const { status, stdout } = runCapture('adb', ['devices']);
-  if (status !== 0) return null;
+  if (status !== 0) {
+    return null;
+  }
   const readyDevices = stdout
     .split(/\r?\n/)
     .slice(1)
@@ -4289,10 +4556,11 @@ export function assertIosRegularIpadCaptureFlow(
   options: ScreenshotOptions,
   devices: readonly IosScreenshotDevice[],
 ): void {
-  if (!options.cpp && options.flow === 'app-store' && devices.some(isIpadScreenshotDevice))
+  if (!options.cpp && options.flow === 'app-store' && devices.some(isIpadScreenshotDevice)) {
     throw new Error(
       'Regular iPad captures require --flow app-store-campaign --fixtures replay with a verified campaign fixture',
     );
+  }
 }
 
 function runIos(options: ScreenshotOptions): number {
@@ -4317,7 +4585,9 @@ function runIos(options: ScreenshotOptions): number {
   }
 
   const screenshotDevices = resolveIosScreenshotDevices(options.devices, options.orientation).filter((device) => {
-    if (!options.cpp || !isDuoScreenshotDevice(device)) return true;
+    if (!options.cpp || !isDuoScreenshotDevice(device)) {
+      return true;
+    }
     console.log(`${LOG} Skipping ${device.name}: custom product pages have no iPhone Duo set.`);
     return false;
   });
@@ -4334,7 +4604,9 @@ function runIos(options: ScreenshotOptions): number {
   try {
     // Started once for the whole run (every locale, every device), so the
     // per-capture gate slices the log from a baseline rather than reading it whole.
-    if (options.fixtures !== 'off') backendSession = startScreenshotBackend(options);
+    if (options.fixtures !== 'off') {
+      backendSession = startScreenshotBackend(options);
+    }
     if (options.cpp && options.cpp !== 'all') {
       const fixturesDir = backendSession?.fixturesDir ?? resolveFixturesDir(options);
       const manifest = readScreenshotFixtureManifest(fixturesDir);
@@ -4342,15 +4614,18 @@ function runIos(options: ScreenshotOptions): number {
       if (
         options.fixtures === 'replay' &&
         resolveFixturesDir(options) === resolve(ROOT_DIR, DEFAULT_SCREENSHOT_FIXTURES_DIR)
-      )
+      ) {
         options.cppFixtureSha256 = readFixtureSnapshotReference(screenshotFixtureReference(options)).sha256;
+      }
       options.cppCoverage = capture?.cpp;
       let selectors = capture?.boards;
-      if (options.cppScenarioFile)
+      if (options.cppScenarioFile) {
         selectors = (JSON.parse(readFileSync(options.cppScenarioFile, 'utf8')) as ScreenshotCaptureScenario).boards;
+      }
       const page = readCppPage(options.cpp);
-      if (!selectors || selectors.length !== 6 || new Set(selectors).size !== 6)
+      if (!selectors || selectors.length !== 6 || new Set(selectors).size !== 6) {
         throw new Error('CPP fixture must name its six verified roster boards');
+      }
       const variants = [...page.heroBoards, ...page.otherBoards].map((board, index) => ({
         ...board,
         selector: selectors[index],
@@ -4375,7 +4650,7 @@ function runIos(options: ScreenshotOptions): number {
           ),
         );
       }
-      if (options.fixtures === 'replay')
+      if (options.fixtures === 'replay') {
         assertCppCaptureReady(
           options.cpp,
           options.cppCapturePage,
@@ -4383,14 +4658,18 @@ function runIos(options: ScreenshotOptions): number {
           options.cppRecordedBoards,
           fixturesDir,
         );
-      else if (options.cppScenarioFile) {
+      } else if (options.cppScenarioFile) {
         const scenario = JSON.parse(readFileSync(options.cppScenarioFile, 'utf8')) as ScreenshotCaptureScenario & {
           cpp?: CppCaptureCoverage;
         };
-        if (scenario.cpp?.target !== options.cpp) throw new Error('CPP recording scenario target mismatch');
+        if (scenario.cpp?.target !== options.cpp) {
+          throw new Error('CPP recording scenario target mismatch');
+        }
         options.cppCoverage = scenario.cpp;
       }
-      if (!options.cppCoverage) throw new Error('CPP recording needs --cpp-scenario with real seeded scene identities');
+      if (!options.cppCoverage) {
+        throw new Error('CPP recording needs --cpp-scenario with real seeded scene identities');
+      }
     }
     if (options.flow === 'app-store-campaign') {
       assertIosCampaignCaptureReady(
@@ -4398,22 +4677,29 @@ function runIos(options: ScreenshotOptions): number {
         backendSession?.capture,
         backendSession ? readIosCampaignBoards(backendSession.fixturesDir) : [],
       );
-      if (!backendSession) throw new Error('Regular campaign requires a verified fixture backend');
+      if (!backendSession) {
+        throw new Error('Regular campaign requires a verified fixture backend');
+      }
       options.iosCampaignPrimaryCapture = readIosCampaignPrimaryCapture(
         backendSession.fixturesDir,
         parseScreenshotBoardSelectors(options.boards ?? backendSession.capture?.boards.join('|') ?? '')[0] ?? '',
         readIosCampaignBoards(backendSession.fixturesDir),
       );
-      if (screenshotDevices.some((device) => !isIpadScreenshotDevice(device)))
+      if (screenshotDevices.some((device) => !isIpadScreenshotDevice(device))) {
         options.iosCampaignPhoneBoards = readIosCampaignPhoneBoards(
           backendSession.fixturesDir,
           parseScreenshotBoardSelectors(options.boards ?? backendSession.capture?.boards.join('|') ?? ''),
           readIosCampaignBoards(backendSession.fixturesDir),
         );
+      }
     }
     const status = runIosLocales(options, appPath, screenshotDevices, localeTargets, backendSession);
-    if (status !== 0) return status;
-    if (backendSession?.mode === 'record' && !reportRecordingSummary(backendSession)) return 1;
+    if (status !== 0) {
+      return status;
+    }
+    if (backendSession?.mode === 'record' && !reportRecordingSummary(backendSession)) {
+      return 1;
+    }
     return 0;
   } finally {
     stopScreenshotBackend(backendSession);
@@ -4450,7 +4736,9 @@ function runIosLocales(
       prewarmMetroBundle();
       for (const screenshotDevice of screenshotDevices) {
         const status = captureIosDevice(options, screenshotDevice, appPath, localeTarget, backendSession);
-        if (status !== 0) return status;
+        if (status !== 0) {
+          return status;
+        }
       }
     } finally {
       stopMetro(metro);
@@ -4519,7 +4807,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       options.flow === 'smoke'
         ? runSmoke(options, platform)
         : runPlatform(options, platform, !argv.includes('--fixtures'));
-    if (status !== 0) return status;
+    if (status !== 0) {
+      return status;
+    }
   }
 
   return 0;
@@ -4545,10 +4835,11 @@ export function resolvePlatformScreenshotOptions(
 export function screenshotFixtureReference(options: ScreenshotOptions): string {
   if (options.cpp && options.cpp !== 'all') {
     const reference = readCppPage(options.cpp).fixtureReference;
-    if (!reference)
+    if (!reference) {
       throw new Error(
         `CPP ${options.cpp} needs a verified fixtureReference; record and pin its own complete capture first`,
       );
+    }
     return reference;
   }
   return options.platform === 'ios' &&
@@ -4561,9 +4852,13 @@ export function screenshotFixtureReference(options: ScreenshotOptions): string {
 /** Only derived thumbnail pixels in this simulator's app group are disposable. */
 export function clearNativeCaptureThumbnails(container: string): void {
   const directory = join(container, 'thumbnails');
-  if (!existsSync(directory)) return;
+  if (!existsSync(directory)) {
+    return;
+  }
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.webp')) rmSync(join(directory, entry.name));
+    if (entry.isFile() && entry.name.endsWith('.webp')) {
+      rmSync(join(directory, entry.name));
+    }
   }
 }
 
@@ -4575,8 +4870,9 @@ function endNativeActivityCapture(deviceId: string, captureDir: string): void {
   );
   const boundary = snapshotCaptureLogs([METRO_LOG_PATH, IOS_DEVICE_LOG_PATH], IOS_DEVICE_LOG_PATH);
   const status = runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: false, captureDir });
-  if (status !== 0 || !waitForCaptureLogLine((line) => line.includes('[stories] native ended'), boundary, 15))
+  if (status !== 0 || !waitForCaptureLogLine((line) => line.includes('[stories] native ended'), boundary, 15)) {
     throw new Error('Native activity cleanup was not confirmed');
+  }
 }
 
 /** Wait for the real native thumbnail cache, then expand ActivityKit before capturing pixels. */
@@ -4595,16 +4891,21 @@ function prepareNativeActivityCapture(
     30,
   );
   const filename = line?.match(/\[stories\] native started [a-z0-9-]+ ([A-Za-z0-9-]+-classic\.webp)/)?.[1];
-  if (!filename) throw new Error(line ?? 'Native activity did not initialize');
+  if (!filename) {
+    throw new Error(line ?? 'Native activity did not initialize');
+  }
   const container = runCapture('xcrun', ['simctl', 'get_app_container', deviceId, APP_ID, 'group.com.boardsesh.app']);
-  if (container.status !== 0 || !container.stdout.trim())
+  if (container.status !== 0 || !container.stdout.trim()) {
     throw new Error('Native activity app-group container unavailable');
+  }
   const thumbnail = join(container.stdout.trim(), 'thumbnails', filename);
   const deadline = Date.now() + 30000;
-  while ((!existsSync(thumbnail) || statSync(thumbnail).size === 0) && Date.now() < deadline)
+  while ((!existsSync(thumbnail) || statSync(thumbnail).size === 0) && Date.now() < deadline) {
     runCapture('sleep', ['0.25']);
-  if (!existsSync(thumbnail) || statSync(thumbnail).size === 0)
+  }
+  if (!existsSync(thumbnail) || statSync(thumbnail).size === 0) {
     throw new Error(`Native activity thumbnail did not load: ${filename}`);
+  }
   const flow = join(captureDir, 'expand-native-activity.yaml');
   writeFileSync(
     flow,
@@ -4618,8 +4919,9 @@ function prepareNativeActivityCapture(
       '    timeout: 5000',
     ].join('\n') + '\n',
   );
-  if (runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: true, captureDir }) !== 0)
+  if (runIosScreenshotMaestro(['--device', deviceId, 'test', flow], { deviceId, cpp: true, captureDir }) !== 0) {
     throw new Error('Could not expand the native Live Activity');
+  }
 }
 
 /** Visual captures load only injected view props; the smoke runner retains real application providers. */
@@ -4631,8 +4933,12 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
     }
     throw new Error('Android platform tooling (adb) is unavailable');
   }
-  if (!commandExists('maestro')) throw new Error(`Maestro not found. ${MAESTRO_INSTALL_HINT}`);
-  if (portInUse(METRO_PORT)) throw new Error(`Metro port ${METRO_PORT} is already occupied`);
+  if (!commandExists('maestro')) {
+    throw new Error(`Maestro not found. ${MAESTRO_INSTALL_HINT}`);
+  }
+  if (portInUse(METRO_PORT)) {
+    throw new Error(`Metro port ${METRO_PORT} is already occupied`);
+  }
   const iosDevices =
     platform === 'ios'
       ? resolveIosScreenshotDevices(options.devices, options.orientation).filter(
@@ -4640,7 +4946,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
         )
       : [];
   const androidId = platform === 'android' ? resolveAndroidDeviceId() : null;
-  if (platform === 'android' && !androidId) throw new Error('No ready Android emulator');
+  if (platform === 'android' && !androidId) {
+    throw new Error('No ready Android emulator');
+  }
   const appPath =
     platform === 'ios' ? resolveAppPath(options) : ensureAndroidApk({ appPath: options.appPath ?? undefined });
   const localeTargets =
@@ -4654,7 +4962,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
   const metro = startMetro(metroEnv);
   let nativeBackend: ScreenshotBackendSession | null = null;
   try {
-    if (!waitForMetro()) throw new Error('Story Metro did not become ready');
+    if (!waitForMetro()) {
+      throw new Error('Story Metro did not become ready');
+    }
     prewarmMetroBundle(platform);
     const devices =
       platform === 'ios'
@@ -4682,7 +4992,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
               runCommand: (args) => runCapture('xcrun', args, undefined, 15000),
             });
             const launchLog = join(captureDir, 'ios-launch.json');
-            if (existsSync(launchLog)) copyFileSync(launchLog, join(diagnosticDir, 'ios-launch.json'));
+            if (existsSync(launchLog)) {
+              copyFileSync(launchLog, join(diagnosticDir, 'ios-launch.json'));
+            }
             runCapture(
               'xcrun',
               ['simctl', 'io', device.udid, 'screenshot', join(diagnosticDir, 'failure-screen.png')],
@@ -4700,10 +5012,13 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
         if (descriptor) {
           bootDevice(device);
           deviceLogStream = startIosDeviceLogStream(device.udid, IOS_CAPTURE_LOG_PREDICATE);
-          if (usesDuoStoreFlow(options, descriptor)) hingeLog = prepareDuoHinge(device.udid);
+          if (usesDuoStoreFlow(options, descriptor)) {
+            hingeLog = prepareDuoHinge(device.udid);
+          }
           applyCleanStatusBar(device.udid);
-          if (runCapture('xcrun', ['simctl', 'install', device.udid, appPath]).status !== 0)
+          if (runCapture('xcrun', ['simctl', 'install', device.udid, appPath]).status !== 0) {
             throw new Error('Story app install failed');
+          }
           runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]);
         } else {
           installDevClient('adb', device.udid, appPath);
@@ -4719,10 +5034,15 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
             join(captureDir, 'ios-launch.json'),
             JSON.stringify({ args: launchArgs, ...launchResult }, null, 2),
           );
-          if (launchResult.status !== 0) throw new Error(`Story app launch failed: ${launchResult.stderr}`);
+          if (launchResult.status !== 0) {
+            throw new Error(`Story app launch failed: ${launchResult.stderr}`);
+          }
         };
-        if (descriptor) launchStoryApp();
-        else launchDevClient('adb', device.udid);
+        if (descriptor) {
+          launchStoryApp();
+        } else {
+          launchDevClient('adb', device.udid);
+        }
         const waitForRoot = () => waitForCaptureLogLine(isStoryRootReadyLine, rootBoundary, 120) !== null;
         const rootReady = descriptor
           ? waitForIosCaptureReady({
@@ -4732,14 +5052,17 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
                 console.log(`${LOG} Story root not ready; terminating and re-launching (attempt ${attempt}/3)...`);
               },
               relaunch: () => {
-                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0)
+                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0) {
                   throw new Error('Could not stop the previous story process');
+                }
                 rootBoundary = snapshotCaptureLogs(readinessPaths, descriptor ? IOS_DEVICE_LOG_PATH : undefined);
                 launchStoryApp();
               },
             })
           : waitForRoot();
-        if (!rootReady) throw new Error('Isolated story root did not become ready after bounded launch attempts');
+        if (!rootReady) {
+          throw new Error('Isolated story root did not become ready after bounded launch attempts');
+        }
         for (const localeTarget of localeTargets) {
           const passes: Array<{ captures: VisualStoryCapture[]; inner: boolean }> = [];
           if (options.cpp && options.cpp !== 'all') {
@@ -4766,18 +5089,23 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
             passes.push({ captures: readVisualStoryCaptures(flow), inner: false });
           }
           for (const pass of passes) {
-            if (hingeLog) setDuoPose(device.udid, pass.inner ? 'open' : 'closed', hingeLog);
+            if (hingeLog) {
+              setDuoPose(device.udid, pass.inner ? 'open' : 'closed', hingeLog);
+            }
             for (const capture of pass.captures) {
-              if (capture.nativeActivityBoard && !descriptor)
+              if (capture.nativeActivityBoard && !descriptor) {
                 throw new Error('Native Live Activity captures require iOS');
-              if (capture.nativeActivityBoard && !nativeBackend)
+              }
+              if (capture.nativeActivityBoard && !nativeBackend) {
                 nativeBackend = startScreenshotBackend({ ...options, fixtures: 'replay' });
+              }
               if (capture.nativeActivityBoard) {
                 // End the activity and stop its process before evicting pixels:
                 // endSession alone does not cancel native thumbnail tasks.
                 endNativeActivityCapture(device.udid, captureDir);
-                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0)
+                if (runCapture('xcrun', ['simctl', 'terminate', device.udid, APP_ID]).status !== 0) {
                   throw new Error('Could not stop the previous native thumbnail producer');
+                }
                 const container = runCapture('xcrun', [
                   'simctl',
                   'get_app_container',
@@ -4785,8 +5113,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
                   APP_ID,
                   'group.com.boardsesh.app',
                 ]);
-                if (container.status !== 0 || !container.stdout.trim())
+                if (container.status !== 0 || !container.stdout.trim()) {
                   throw new Error('Native activity app-group container unavailable');
+                }
                 clearNativeCaptureThumbnails(container.stdout.trim());
                 const restartBoundary = snapshotCaptureLogs(
                   readinessPaths,
@@ -4795,8 +5124,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
                 if (
                   runCapture('xcrun', iosSimulatorLaunchArgs(device.udid), simulatorLaunchEnv()).status !== 0 ||
                   !waitForCaptureLogLine(isStoryRootReadyLine, restartBoundary, 120)
-                )
+                ) {
                   throw new Error('Story root did not restart for a fresh native capture');
+                }
               }
               const route = capture.nativeActivityBoard
                 ? `dev/stories/native-live-activity?board=${capture.nativeActivityBoard}&server=${encodeURIComponent(`http://localhost:${nativeBackend!.port}`)}&shot=${Date.now()}`
@@ -4825,7 +5155,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
               const status = descriptor
                 ? runIosScreenshotMaestro(args, { deviceId: device.udid, cpp: false, captureDir })
                 : runInherit('maestro', args, process.env, captureDir);
-              if (status !== 0) throw new Error(`Story navigation failed for ${capture.storyId}`);
+              if (status !== 0) {
+                throw new Error(`Story navigation failed for ${capture.storyId}`);
+              }
               if (capture.nativeActivityBoard) {
                 nativeActivityStarted = true;
                 prepareNativeActivityCapture(
@@ -4835,21 +5167,29 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
                   captureDir,
                   nativeBoundary,
                 );
-              } else settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary);
+              } else {
+                settleAfterStory(capture.storyId, METRO_LOG_PATH, offset, 0, LOG, nativeBoundary);
+              }
               const path = join(captureDir, `${capture.name}.png`);
               if (descriptor) {
                 const captureStatus = hingeLog
                   ? captureDuoDisplay(device.udid, pass.inner ? 'open' : 'closed', path)
                   : runCapture('xcrun', ['simctl', 'io', device.udid, 'screenshot', path]).status;
-                if (captureStatus !== 0) throw new Error(`Native screenshot failed for ${capture.name}`);
-                if (hingeLog && !pngIsLit(path)) throw new Error(`Duo display is dark for ${capture.name}`);
+                if (captureStatus !== 0) {
+                  throw new Error(`Native screenshot failed for ${capture.name}`);
+                }
+                if (hingeLog && !pngIsLit(path)) {
+                  throw new Error(`Duo display is dark for ${capture.name}`);
+                }
               } else {
                 const descriptor = openSync(path, 'w');
                 try {
                   const result = spawnSync('adb', ['-s', device.udid, 'exec-out', 'screencap', '-p'], {
                     stdio: ['ignore', descriptor, 'inherit'],
                   });
-                  if (result.status !== 0) throw new Error(`Android screenshot failed for ${capture.name}`);
+                  if (result.status !== 0) {
+                    throw new Error(`Android screenshot failed for ${capture.name}`);
+                  }
                 } finally {
                   closeSync(descriptor);
                 }
@@ -4857,16 +5197,21 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
               if (
                 capture.nativeActivityBoard &&
                 runCapture('vp', ['exec', 'tsx', 'scripts/assert-native-island-capture.ts', path]).status !== 0
-              )
+              ) {
                 throw new Error('The native screenshot does not contain the expanded Dynamic Island');
-              if (!existsSync(path) || statSync(path).size < 1000) throw new Error(`Empty screenshot: ${capture.name}`);
+              }
+              if (!existsSync(path) || statSync(path).size < 1000) {
+                throw new Error(`Empty screenshot: ${capture.name}`);
+              }
             }
           }
-          if (descriptor && !hingeLog && normalizeCapturedIosScreenshots(captureDir, descriptor) !== 0)
+          if (descriptor && !hingeLog && normalizeCapturedIosScreenshots(captureDir, descriptor) !== 0) {
             throw new Error('Screenshot orientation normalization failed');
+          }
           const duplicates = findDuplicateScreenshotGroups(captureDir);
-          if (duplicates.length)
+          if (duplicates.length) {
             throw new Error(`Duplicate screenshots: ${duplicates.map((group) => group.join(' = ')).join('; ')}`);
+          }
           if (options.cpp && options.cpp !== 'all') {
             writeFileSync(
               join(captureDir, 'cpp-capture.json'),
@@ -4895,7 +5240,9 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
             options.cpp ? OUTPUT_ROOT : outputRootForFlow(options.flow),
             options.cpp && options.cpp !== 'all' ? options.cpp : undefined,
           );
-          if (!saved.length) throw new Error('No story captures were saved');
+          if (!saved.length) {
+            throw new Error('No story captures were saved');
+          }
           console.log(`${LOG} Saved ${saved.length} view screenshots for ${device.name} / ${localeTarget.appLocale}`);
         }
         succeeded = true;
@@ -4917,10 +5264,16 @@ function runVisualStories(options: ScreenshotOptions, platform: 'ios' | 'android
         }
         rmSync(captureDir, { recursive: true, force: true });
         if (descriptor) {
-          if (hingeLog) setDuoPose(device.udid, 'closed', hingeLog);
+          if (hingeLog) {
+            setDuoPose(device.udid, 'closed', hingeLog);
+          }
           clearStatusBar(device.udid);
-          if (options.shutdown) runCapture('xcrun', ['simctl', 'shutdown', device.udid]);
-        } else clearAndroidStatusBar(device.udid);
+          if (options.shutdown) {
+            runCapture('xcrun', ['simctl', 'shutdown', device.udid]);
+          }
+        } else {
+          clearAndroidStatusBar(device.udid);
+        }
       }
     }
     return 0;
@@ -4939,16 +5292,21 @@ function runPlatform(
   if (options.cpp === 'all') {
     for (const target of CPP_TARGETS) {
       const status = runPlatform({ ...options, cpp: target }, platform, false);
-      if (status !== 0) return status;
+      if (status !== 0) {
+        return status;
+      }
     }
     return 0;
   }
-  if (options.cpp)
+  if (options.cpp) {
     options.boards = [...readCppPage(options.cpp).heroBoards, ...readCppPage(options.cpp).otherBoards]
       .map((board) => board.selector)
       .join('|');
+  }
   try {
-    if (options.flow !== 'smoke') return runVisualStories(options, platform);
+    if (options.flow !== 'smoke') {
+      return runVisualStories(options, platform);
+    }
     return platform === 'ios' ? runIos(options) : runAndroid(options);
   } catch (error) {
     console.error(`${LOG} FAILED: ${error instanceof Error ? error.message : String(error)}`);

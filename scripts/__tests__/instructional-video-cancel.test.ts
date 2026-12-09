@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 async function waitUntil(check: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    if (await check()) return;
+    if (await check()) {
+      return;
+    }
     await new Promise((done) => setTimeout(done, 50));
   }
   throw new Error('Cancellation test child did not reach its expected state');
@@ -18,11 +20,15 @@ async function isRunning(pid: number): Promise<boolean> {
     process.kill(pid, 0);
     if (process.platform === 'linux') {
       const status = await readFile(`/proc/${pid}/stat`, 'utf8');
-      if (status.slice(status.lastIndexOf(')') + 2).startsWith('Z')) return false;
+      if (status.slice(status.lastIndexOf(')') + 2).startsWith('Z')) {
+        return false;
+      }
     }
     return true;
   } catch (error: unknown) {
-    if (error instanceof Error && 'code' in error && ['ESRCH', 'ENOENT'].includes(String(error.code))) return false;
+    if (error instanceof Error && 'code' in error && ['ESRCH', 'ENOENT'].includes(String(error.code))) {
+      return false;
+    }
     throw error;
   }
 }
@@ -95,10 +101,11 @@ describe('instructional CLI startup cancellation', () => {
             cli!.once('close', done);
           });
           await waitUntil(() => {
-            if (cli!.exitCode !== null)
+            if (cli!.exitCode !== null) {
               throw new Error(
                 `CLI exited before startup cancellation (node=${process.execPath}, cwd=${resolve('.')}, code=${cli!.exitCode}, signal=${cli!.signalCode}): ${log}`,
               );
+            }
             return existsSync(readyPath);
           });
           const ready = JSON.parse(await readFile(readyPath, 'utf8')) as {
@@ -123,7 +130,9 @@ describe('instructional CLI startup cancellation', () => {
           expect(stopped.args).toContain(ready.args[ready.args.indexOf('-p') + 1]);
           expect(existsSync(lockPath)).toBe(false);
         } finally {
-          if (cli && cli.exitCode === null && cli.signalCode === null) cli.kill('SIGKILL');
+          if (cli && cli.exitCode === null && cli.signalCode === null) {
+            cli.kill('SIGKILL');
+          }
           if (ownedCommandPid) {
             try {
               process.kill(-ownedCommandPid, 'SIGKILL');

@@ -14,11 +14,15 @@ export function resolveSubmitMode(input: { eventName: string; requestedAction: s
   mode: SubmitMode;
   reason: string;
 } {
-  if (input.eventName !== 'workflow_dispatch') throw new Error('Public store submission requires a manual dispatch.');
-  if (input.requestedAction !== 'plan' && input.requestedAction !== 'submit')
+  if (input.eventName !== 'workflow_dispatch') {
+    throw new Error('Public store submission requires a manual dispatch.');
+  }
+  if (input.requestedAction !== 'plan' && input.requestedAction !== 'submit') {
     throw new Error('Dispatch action must be plan or submit.');
-  if (input.killSwitch.trim().toLowerCase() === 'off')
+  }
+  if (input.killSwitch.trim().toLowerCase() === 'off') {
     return { mode: 'plan', reason: 'STORE_AUTO_SUBMIT is off: store reads only.' };
+  }
   return {
     mode: input.requestedAction,
     reason:
@@ -41,12 +45,16 @@ export type TargetRuntime = {
 };
 
 export function resolveSubmitTarget(runtime: TargetRuntime, selection: SubmissionSelection): SubmitTarget {
-  if (!/^[0-9a-f]{40}$/.test(selection.releaseSha)) throw new Error('release_sha must be a full commit SHA.');
+  if (!/^[0-9a-f]{40}$/.test(selection.releaseSha)) {
+    throw new Error('release_sha must be a full commit SHA.');
+  }
   parseSemver(selection.version);
-  if (!runtime.isAncestor(selection.releaseSha, 'refs/remotes/origin/main'))
+  if (!runtime.isAncestor(selection.releaseSha, 'refs/remotes/origin/main')) {
     throw new Error('The selected release commit must be in main history.');
-  if (readMarketingVersion(runtime.appConfigAt(selection.releaseSha)) !== selection.version)
+  }
+  if (readMarketingVersion(runtime.appConfigAt(selection.releaseSha)) !== selection.version) {
     throw new Error('The selected marketing version does not match the release commit.');
+  }
   const tagNames = runtime.tagNames();
   const iosBuildTag = selectSubmissionBuildTag(tagNames, 'ios', selection.iosBuildNumber, selection.version);
   const androidBuildTag = selectSubmissionBuildTag(
@@ -56,8 +64,9 @@ export function resolveSubmitTarget(runtime: TargetRuntime, selection: Submissio
     selection.version,
   );
   for (const tag of [iosBuildTag, androidBuildTag]) {
-    if (!runtime.isAncestor(runtime.tagCommit(tag), selection.releaseSha))
+    if (!runtime.isAncestor(runtime.tagCommit(tag), selection.releaseSha)) {
       throw new Error(`${tag} is not contained in the selected release commit.`);
+    }
   }
   return { ...selection, iosBuildTag, androidBuildTag };
 }
@@ -66,7 +75,9 @@ export function anchoredPlatforms(tagNames: readonly string[], version: string):
   const anchors = { ios: false, android: false };
   for (const name of tagNames) {
     const tag = parseReleaseTag(name);
-    if (tag?.version === version) anchors[tag.platform] = true;
+    if (tag?.version === version) {
+      anchors[tag.platform] = true;
+    }
   }
   return anchors;
 }
@@ -103,7 +114,9 @@ export function createRuntime(cwd: string): TargetRuntime {
         git(['merge-base', '--is-ancestor', sha, descendant]);
         return true;
       } catch (error) {
-        if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) return false;
+        if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) {
+          return false;
+        }
         throw error;
       }
     },
@@ -111,7 +124,9 @@ export function createRuntime(cwd: string): TargetRuntime {
 }
 
 function main(): void {
-  if (process.argv.length !== 2) throw new Error('Use the exact release inputs; positional arguments are unsupported.');
+  if (process.argv.length !== 2) {
+    throw new Error('Use the exact release inputs; positional arguments are unsupported.');
+  }
   const { mode, reason } = resolveSubmitMode({
     eventName: process.env.GITHUB_EVENT_NAME ?? '',
     requestedAction: process.env.SUBMIT_ACTION ?? '',
@@ -142,12 +157,15 @@ function main(): void {
     .map(([key, entry]) => `${key}=${entry}`)
     .join('\n');
   console.log(output);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY)
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       `### Manual store submission\n\n${reason}\n\nVersion ${target.version}, iOS ${target.iosBuildNumber}, Android ${target.androidVersionCode}, source \`${target.releaseSha}\`.\n`,
     );
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

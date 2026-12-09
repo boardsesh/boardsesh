@@ -44,7 +44,9 @@ function directory(): string {
   return path;
 }
 afterEach(() => {
-  for (const path of directories.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of directories.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 describe('wall showcase detail', () => {
@@ -77,7 +79,9 @@ describe('wall showcase detail', () => {
       let greenPixels = 0;
       for (let column = 0; column < info.width; column++) {
         const offset = (row * info.width + column) * info.channels;
-        if (pixels[offset] < 10 && pixels[offset + 1] > 245 && pixels[offset + 2] < 10) greenPixels++;
+        if (pixels[offset] < 10 && pixels[offset + 1] > 245 && pixels[offset + 2] < 10) {
+          greenPixels++;
+        }
       }
       widestCardRow = Math.max(widestCardRow, greenPixels);
     }
@@ -202,9 +206,15 @@ describe('board-specific CPP openings', () => {
         expect(first.headline.trim()).not.toBe('');
         expect(first.description.trim()).not.toBe('');
         expect(catalog[page.recipes.phone[1].caption].headline).toBe(otherHeadlines[locale]);
-        if (target === 'moonboard') expect(first.description).toContain('CSV');
-        if (target === 'spray') expect(first.description).not.toMatch(/import|CSV/i);
-        if (target === 'kilter' || target === 'tension') expect(first.description).toMatch(/import/i);
+        if (target === 'moonboard') {
+          expect(first.description).toContain('CSV');
+        }
+        if (target === 'spray') {
+          expect(first.description).not.toMatch(/import|CSV/i);
+        }
+        if (target === 'kilter' || target === 'tension') {
+          expect(first.description).toMatch(/import/i);
+        }
       }
     }
     expect(readCaptionCatalog('en-US').cppKilterLayouts.description).toBe(
@@ -316,7 +326,9 @@ describe('CPP trio board labels', () => {
         const expected = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16));
         let hits = 0;
         for (let pixel = 0; pixel < reduced.length; pixel += 3) {
-          if (expected.every((channel, index) => reduced[pixel + index] === channel)) hits++;
+          if (expected.every((channel, index) => reduced[pixel + index] === channel)) {
+            hits++;
+          }
         }
         expect(hits, `${device} must retain the ${color} native footer`).toBeGreaterThan(3);
       }
@@ -366,7 +378,9 @@ describe('CPP trio board labels', () => {
               const mask = await sharp(label.data).ensureAlpha().raw().toBuffer();
               let opaqueInk = 0;
               for (let pixel = 0; pixel < mask.length / 4; pixel++) {
-                if (mask[pixel * 4 + 3] !== 255) continue;
+                if (mask[pixel * 4 + 3] !== 255) {
+                  continue;
+                }
                 opaqueInk++;
                 expect(footer[pixel * 3]).toBeGreaterThan(180);
                 expect(footer[pixel * 3 + 1]).toBeGreaterThan(180);
@@ -385,8 +399,9 @@ describe('CPP trio board labels', () => {
               .toBuffer();
             let nativePixels = 0;
             for (let pixel = 0; pixel < footerPixels.length; pixel += 3) {
-              if (footerPixels[pixel] === 22 && footerPixels[pixel + 1] === 76 && footerPixels[pixel + 2] === 57)
+              if (footerPixels[pixel] === 22 && footerPixels[pixel + 1] === 76 && footerPixels[pixel + 2] === 57) {
                 nativePixels++;
+              }
             }
             expect(nativePixels).toBe(0);
           }
@@ -408,8 +423,9 @@ describe('store screenshot presentation', () => {
     const raw = await sharp(pixels, { raw: { ...size, channels: 3 } })
       .png()
       .toBuffer();
-    for (const capture of cppStoryCaptures(readCppPage('spray'), 'phone'))
+    for (const capture of cppStoryCaptures(readCppPage('spray'), 'phone')) {
       writeFileSync(join(input, capture.name + '.png'), raw);
+    }
     const storyCapture = createCppStoryCapture(
       {
         target: 'spray',
@@ -483,7 +499,9 @@ describe('store screenshot presentation', () => {
     const raw = await sharp(pixels, { raw: { ...size, channels: 3 } })
       .png()
       .toBuffer();
-    for (const name of IOS_CAMPAIGN_CAPTURE_NAMES) writeFileSync(join(input, name), raw);
+    for (const name of IOS_CAMPAIGN_CAPTURE_NAMES) {
+      writeFileSync(join(input, name), raw);
+    }
     const saved = await frameDirectory({ platform: 'ios', device: 'iphone-16-pro', locale: 'it', input, output });
     expect(saved).toHaveLength(9);
     const manifest = readPresentationManifest(output);
@@ -606,8 +624,12 @@ describe('store screenshot presentation', () => {
         '09-live-queue.png',
         '10-wall-status.png',
       ];
-      if (moonBoard) names.push('08-moonboard-board-view.png');
-      for (const name of names) writeFileSync(join(input, name), capture);
+      if (moonBoard) {
+        names.push('08-moonboard-board-view.png');
+      }
+      for (const name of names) {
+        writeFileSync(join(input, name), capture);
+      }
       writeFileSync(join(output, '02-live-climb.png'), 'old composite');
       const saved = await frameDirectory({ platform: 'android', device: 'pixel-2', locale: 'en-US', input, output });
       expect(saved).toHaveLength(8);
@@ -643,10 +665,15 @@ describe('store screenshot presentation', () => {
       const regions = (color: readonly number[]) => {
         const matches: Array<{ top: number; height: number }> = [];
         for (let row = 0; row < 1920; row++) {
-          if (!color.every((channel, index) => column[row * 3 + index] === channel)) continue;
+          if (!color.every((channel, index) => column[row * 3 + index] === channel)) {
+            continue;
+          }
           const last = matches.at(-1);
-          if (last && last.top + last.height === row) last.height += 1;
-          else matches.push({ top: row, height: 1 });
+          if (last && last.top + last.height === row) {
+            last.height += 1;
+          } else {
+            matches.push({ top: row, height: 1 });
+          }
         }
         return matches;
       };
@@ -754,7 +781,9 @@ describe('store screenshot presentation', () => {
         '12-grasshopper-board-view.png',
         '13-moonboard-2024-view.png',
       ];
-      if (history) names.push('14-logbook.png', '15-session-detail.png');
+      if (history) {
+        names.push('14-logbook.png', '15-session-detail.png');
+      }
       const captures = new Map<string, Buffer>();
       for (const [index, name] of names.entries()) {
         const capture = await sharp({
@@ -767,7 +796,9 @@ describe('store screenshot presentation', () => {
         writeFileSync(join(input, name), capture);
       }
       const oldNames = ['01-live-queue.png', '02-wall-status.png', '07-board-sheet.png'];
-      for (const name of oldNames) writeFileSync(join(output, name), 'previous campaign');
+      for (const name of oldNames) {
+        writeFileSync(join(output, name), 'previous campaign');
+      }
       const recipes = resolveScreenshotRecipes('android', 'pixel-2', names);
       const saved = await frameDirectory({ platform: 'android', device: 'pixel-2', locale: 'en-US', input, output });
       expect(saved).toEqual(recipes.map(({ output: name }) => join(output, name)));
@@ -790,8 +821,12 @@ describe('store screenshot presentation', () => {
           expect(entry.rawSha256).toBe(sha256Screenshot(captures.get(recipe.sources[0])!));
         }
       }
-      for (const name of oldNames) expect(existsSync(join(output, name))).toBe(false);
-      for (const [name, bytes] of captures) expect(readFileSync(join(input, name))).toEqual(bytes);
+      for (const name of oldNames) {
+        expect(existsSync(join(output, name))).toBe(false);
+      }
+      for (const [name, bytes] of captures) {
+        expect(readFileSync(join(input, name))).toEqual(bytes);
+      }
       expect(
         findContentOffenders(readPngSizesRecursively(output), new Map(), { minBytes: 61440, minRatio: 0.4 }),
       ).toEqual([]);
@@ -930,7 +965,9 @@ describe('store screenshot presentation', () => {
       .png()
       .toBuffer();
     const names = Object.keys(screenshotCaptions('android', 'pixel-2'));
-    for (const name of names) writeFileSync(join(input, name), raw);
+    for (const name of names) {
+      writeFileSync(join(input, name), raw);
+    }
 
     const saved = await frameDirectory({ platform: 'android', device: 'pixel-2', locale: 'en-US', input, output });
 
@@ -960,7 +997,9 @@ describe('store screenshot presentation', () => {
       .png()
       .toBuffer();
     const names = Object.keys(screenshotCaptions('ios', device));
-    for (const name of names) writeFileSync(join(input, shard, name), raw);
+    for (const name of names) {
+      writeFileSync(join(input, shard, name), raw);
+    }
 
     expect(await main(['--platform', 'ios', '--input', input, '--output', output])).toBe(0);
 
@@ -1045,7 +1084,9 @@ describe('store screenshot presentation', () => {
     const raw = await sharp({ create: { width: 1080, height: 1920, channels: 3, background: '#111111' } })
       .png()
       .toBuffer();
-    for (const name of Object.keys(screenshotCaptions('android', 'pixel-2'))) writeFileSync(join(input, name), raw);
+    for (const name of Object.keys(screenshotCaptions('android', 'pixel-2'))) {
+      writeFileSync(join(input, name), raw);
+    }
     await expect(
       frameDirectory({ platform: 'android', device: 'pixel-2', locale: 'en-US', input, output: directory() }),
     ).rejects.toThrow('likely blank');
@@ -1205,13 +1246,17 @@ describe('store screenshot presentation', () => {
     };
     // The capture occupies the right of the canvas and never the copy column.
     expect(capture(2000, 1032)).toBe(true);
-    for (let y = 0; y < 2064; y += 16) expect(capture(400, y)).toBe(false);
+    for (let y = 0; y < 2064; y += 16) {
+      expect(capture(400, y)).toBe(false);
+    }
     // Copy ink sits in the left column, vertically around the middle.
     const columnInk = (() => {
       for (let y = 0; y < 2064; y += 4) {
         for (let x = 100; x < 900; x += 4) {
           const at = (y * 2752 + x) * 3;
-          if (data[at] > 120 && data[at + 1] > 120 && data[at + 2] > 120) return { x, y };
+          if (data[at] > 120 && data[at + 1] > 120 && data[at + 2] > 120) {
+            return { x, y };
+          }
         }
       }
       return null;

@@ -84,8 +84,9 @@ function branchDeployments(deployments, branch) {
   const targets = deployments.filter((deployment) => deployment.deployment_trigger?.metadata?.branch === branch);
   for (const deployment of targets) {
     identifier(deployment.id, 'deployment ID');
-    if (deployment.environment !== 'preview')
+    if (deployment.environment !== 'preview') {
       throw new Error(`Refusing to delete a non-preview deployment on ${branch}.`);
+    }
     if (typeof deployment.created_on !== 'string' || !Number.isFinite(Date.parse(deployment.created_on))) {
       throw new Error(`Cannot identify the latest deployment on ${branch}: invalid creation timestamp.`);
     }
@@ -106,14 +107,18 @@ function ownsRecord(record, identity, domainExists) {
 }
 
 async function responsePrefix(response, length = 512) {
-  if (!response.body) return new Uint8Array();
+  if (!response.body) {
+    return new Uint8Array();
+  }
   const reader = response.body.getReader();
   const prefix = new Uint8Array(length);
   let offset = 0;
   try {
     while (offset < length) {
       const { done, value: chunk } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       const bytes = chunk.subarray(0, length - offset);
       prefix.set(bytes, offset);
       offset += bytes.length;
@@ -125,7 +130,9 @@ async function responsePrefix(response, length = 512) {
 }
 
 async function boundedResponseText(response, limit, label) {
-  if (!response.body) return { text: '', bytes: 0 };
+  if (!response.body) {
+    return { text: '', bytes: 0 };
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
@@ -133,9 +140,13 @@ async function boundedResponseText(response, limit, label) {
   try {
     while (true) {
       const { done, value: chunk } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       bytes += chunk.length;
-      if (bytes > limit) throw new Error(`${label} exceeds the smoke byte limit.`);
+      if (bytes > limit) {
+        throw new Error(`${label} exceeds the smoke byte limit.`);
+      }
       text += decoder.decode(chunk, { stream: true });
     }
     return { text: text + decoder.decode(), bytes };
@@ -176,9 +187,13 @@ export function createCloudflareClient({
   fetch: fetchImpl = globalThis.fetch,
   sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 }) {
-  if (typeof token !== 'string' || !token.trim()) throw new Error('CLOUDFLARE_API_TOKEN is required for web previews.');
+  if (typeof token !== 'string' || !token.trim()) {
+    throw new Error('CLOUDFLARE_API_TOKEN is required for web previews.');
+  }
   identifier(accountId, 'account ID');
-  if (zoneId !== undefined) identifier(zoneId, 'zone ID');
+  if (zoneId !== undefined) {
+    identifier(zoneId, 'zone ID');
+  }
   const projectPath = `/accounts/${accountId}/pages/projects/${PREVIEW_PROJECT}`;
   let resolvedZoneId = zoneId;
 
@@ -195,7 +210,9 @@ export function createCloudflareClient({
     } catch (error) {
       throw new Error(`Cloudflare ${method} ${path} could not connect or timed out.`, { cause: error });
     }
-    if (allowMissing && response.status === 404) return null;
+    if (allowMissing && response.status === 404) {
+      return null;
+    }
     let envelope;
     try {
       envelope = await response.json();
@@ -226,8 +243,12 @@ export function createCloudflareClient({
         undefined,
         allowMissing,
       );
-      if (envelope === null) return [];
-      if (!Array.isArray(envelope.result)) throw new Error(`Cloudflare ${path} did not return a list.`);
+      if (envelope === null) {
+        return [];
+      }
+      if (!Array.isArray(envelope.result)) {
+        throw new Error(`Cloudflare ${path} did not return a list.`);
+      }
       results.push(...envelope.result);
       const pageInfo = envelope.result_info;
       if (pageInfo !== undefined && pageInfo !== null) {
@@ -259,7 +280,9 @@ export function createCloudflareClient({
         if (totalPages !== undefined && envelope.result.length === 0) {
           throw new Error(`Cloudflare ${path} returned a truncated listing before its final page.`);
         }
-        if (totalPages === undefined && envelope.result.length < effectivePageSize) return results;
+        if (totalPages === undefined && envelope.result.length < effectivePageSize) {
+          return results;
+        }
       } else if (singlePageWithoutInfo || envelope.result.length < pageSize) {
         return results;
       }
@@ -271,10 +294,11 @@ export function createCloudflareClient({
     if (!resolvedZoneId) {
       const zones = await list(`/zones?name=${encodeURIComponent(ZONE_NAME)}`, false, { pageSize: PAGES_PAGE_SIZE });
       const matching = zones.filter((zone) => zone.name === ZONE_NAME);
-      if (matching.length !== 1)
+      if (matching.length !== 1) {
         throw new Error(
           `Expected one Cloudflare zone for ${ZONE_NAME}; grant Zone.Zone Read or set CLOUDFLARE_ZONE_ID.`,
         );
+      }
       resolvedZoneId = identifier(matching[0].id, 'zone ID');
     }
     return `/zones/${resolvedZoneId}`;
@@ -287,7 +311,9 @@ export function createCloudflareClient({
 
   async function ensureProject() {
     const project = await projectOrMissing();
-    if (project) return project;
+    if (project) {
+      return project;
+    }
     try {
       const envelope = await request('POST', `/accounts/${accountId}/pages/projects`, {
         name: PREVIEW_PROJECT,
@@ -298,7 +324,9 @@ export function createCloudflareClient({
       // Different PRs can both make the first deployment at once. A create
       // conflict is safe only when a fresh read confirms the expected project.
       const concurrent = await projectOrMissing();
-      if (concurrent) return concurrent;
+      if (concurrent) {
+        return concurrent;
+      }
       throw error;
     }
   }
@@ -320,7 +348,9 @@ export function createCloudflareClient({
 
   async function ensurePreviewDomain(prNumber) {
     const identity = previewIdentity(prNumber);
-    if (!(await projectOrMissing())) throw new Error(`Create ${PREVIEW_PROJECT} before attaching preview domains.`);
+    if (!(await projectOrMissing())) {
+      throw new Error(`Create ${PREVIEW_PROJECT} before attaching preview domains.`);
+    }
     const domains = await listDomains();
     let domainExists = domains.some((domain) => domain.name === identity.hostname);
     if (!domainExists && domains.length >= DOMAIN_LIMIT) {
@@ -370,7 +400,9 @@ export function createCloudflareClient({
       throw new Error(`Refusing to delete unrelated DNS for ${identity.hostname}.`);
     }
     let targets = branchDeployments(deployments, identity.branch);
-    for (const record of records) identifier(record.id, 'DNS record ID');
+    for (const record of records) {
+      identifier(record.id, 'DNS record ID');
+    }
     if (targets.length > 0 && !isRetiredDeployment(targets[0], identity.branch)) {
       // Pages protects the newest deployment of EACH branch, even with force.
       // Move the alias to a trusted inert document before deleting old app code.
@@ -388,7 +420,9 @@ export function createCloudflareClient({
       // stage. A successful build/initialize is not proof the inert site serves.
       for (let attempt = 0; attempt < 12; attempt += 1) {
         targets = branchDeployments(await listDeployments(), identity.branch);
-        if (isRetiredDeployment(targets[0], identity.branch)) break;
+        if (isRetiredDeployment(targets[0], identity.branch)) {
+          break;
+        }
         const failed =
           hasRetirementMarker(targets[0], identity.branch) &&
           ['failure', 'canceled'].includes(targets[0].latest_stage?.status);
@@ -403,7 +437,9 @@ export function createCloudflareClient({
     for (const record of records) {
       await request('DELETE', `${await zonePath()}/dns_records/${record.id}`, undefined, true);
     }
-    if (domainExists) await request('DELETE', `${projectPath}/domains/${identity.hostname}`, undefined, true);
+    if (domainExists) {
+      await request('DELETE', `${projectPath}/domains/${identity.hostname}`, undefined, true);
+    }
     // Keep the one provider-protected newest tombstone. Older tombstones are
     // deletable too, so interrupted cleanup does not accumulate retirement code.
     for (const deployment of targets.slice(1)) {
@@ -419,12 +455,16 @@ export function createCloudflareClient({
     const previews = new Map();
     function include(prNumber) {
       const identity = previewIdentity(prNumber);
-      if (!previews.has(identity.prNumber)) previews.set(identity.prNumber, { prNumber: identity.prNumber });
+      if (!previews.has(identity.prNumber)) {
+        previews.set(identity.prNumber, { prNumber: identity.prNumber });
+      }
       return previews.get(identity.prNumber);
     }
     for (const domain of domains) {
       const match = HOST_PATTERN.exec(domain.name ?? '');
-      if (match) include(match[1]);
+      if (match) {
+        include(match[1]);
+      }
     }
     for (const record of records) {
       const match = HOST_PATTERN.exec(record.name ?? '');
@@ -432,19 +472,26 @@ export function createCloudflareClient({
         match &&
         record.comment === previewIdentity(match[1]).comment &&
         ownsRecord(record, previewIdentity(match[1]), false)
-      )
+      ) {
         include(match[1]);
+      }
     }
     for (const deployment of deployments) {
       const metadata = deployment.deployment_trigger?.metadata;
       const match = PR_PATTERN.exec(metadata?.branch ?? '');
-      if (!match || deployment.environment !== 'preview' || isRetiredDeployment(deployment, metadata.branch)) continue;
+      if (!match || deployment.environment !== 'preview' || isRetiredDeployment(deployment, metadata.branch)) {
+        continue;
+      }
       const preview = include(match[1]);
       if (!preview.createdOn || Date.parse(deployment.created_on) > Date.parse(preview.createdOn)) {
-        if (typeof deployment.created_on === 'string' && Number.isFinite(Date.parse(deployment.created_on)))
+        if (typeof deployment.created_on === 'string' && Number.isFinite(Date.parse(deployment.created_on))) {
           preview.createdOn = deployment.created_on;
-        if (SHA_PATTERN.test(metadata.commit_hash ?? '')) preview.sha = metadata.commit_hash;
-        else delete preview.sha;
+        }
+        if (SHA_PATTERN.test(metadata.commit_hash ?? '')) {
+          preview.sha = metadata.commit_hash;
+        } else {
+          delete preview.sha;
+        }
       }
     }
     return [...previews.values()].sort((left, right) => left.prNumber - right.prNumber);
@@ -452,8 +499,9 @@ export function createCloudflareClient({
 
   async function smokePreview(prNumber, sha) {
     const identity = previewIdentity(prNumber);
-    if (typeof sha !== 'string' || !SHA_PATTERN.test(sha))
+    if (typeof sha !== 'string' || !SHA_PATTERN.test(sha)) {
       throw new Error('Preview smoke requires the full deployed commit SHA.');
+    }
     const deadline = Date.now() + 180000;
     async function get(path) {
       return fetchImpl(`${identity.url}${path}`, {
@@ -473,60 +521,77 @@ export function createCloudflareClient({
       ]);
       assertResponse(root, /^text\/html\b/i, 'Preview root');
       assertResponse(deep, /^text\/html\b/i, 'Preview deep link');
-      if (!/\bnoindex\b/i.test(root.headers.get('x-robots-tag') ?? ''))
+      if (!/\bnoindex\b/i.test(root.headers.get('x-robots-tag') ?? '')) {
         throw new Error('Preview root is missing noindex.');
-      if (/\bimmutable\b/i.test(root.headers.get('cache-control') ?? ''))
+      }
+      if (/\bimmutable\b/i.test(root.headers.get('cache-control') ?? '')) {
         throw new Error('Preview HTML must revalidate, not be immutable.');
+      }
       assertResponse(metadata, /^application\/json\b/i, 'Preview source metadata');
       const source = await metadata.json();
-      if (source.prNumber !== identity.prNumber || source.sha !== sha)
+      if (source.prNumber !== identity.prNumber || source.sha !== sha) {
         throw new Error('Preview host is serving a different PR or commit SHA.');
+      }
       assertResponse(manifest, /^application\/json\b|^application\/manifest\+json\b/i, 'Preview PWA manifest');
       const manifestBody = await manifest.json();
-      if (manifestBody.start_url !== '/' || manifestBody.scope !== '/')
+      if (manifestBody.start_url !== '/' || manifestBody.scope !== '/') {
         throw new Error('Preview PWA manifest must start and scope at /.');
+      }
       assertResponse(wasm, /^application\/(?:wasm|octet-stream)\b/i, 'Preview board-renderer WASM');
       const prefix = await responsePrefix(wasm, 4);
-      if (prefix.length < 4 || prefix[0] !== 0 || prefix[1] !== 97 || prefix[2] !== 115 || prefix[3] !== 109)
+      if (prefix.length < 4 || prefix[0] !== 0 || prefix[1] !== 97 || prefix[2] !== 115 || prefix[3] !== 109) {
         throw new Error('Preview WASM response is not a WASM binary.');
-      if (missing.status !== 404 || !/\bno-store\b/i.test(missing.headers.get('cache-control') ?? ''))
+      }
+      if (missing.status !== 404 || !/\bno-store\b/i.test(missing.headers.get('cache-control') ?? '')) {
         throw new Error('Missing preview assets must return HTTP 404 without caching.');
+      }
       const { text: html } = await boundedResponseText(root, 1024 * 1024, 'Preview HTML');
-      if (!/\bid=["']root["']/.test(html) || !/\bid=["']root["']/.test(await deep.text()))
+      if (!/\bid=["']root["']/.test(html) || !/\bid=["']root["']/.test(await deep.text())) {
         throw new Error('Preview root/deep link did not serve the Expo shell.');
-      if (!/<link\b[^>]*\bhref=["']\/manifest\.json["']/i.test(html))
+      }
+      if (!/<link\b[^>]*\bhref=["']\/manifest\.json["']/i.test(html)) {
         throw new Error('Preview shell must link its root PWA manifest.');
+      }
       const scriptPaths = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)]
         .map((match) => match[1])
         .filter((path) => path.startsWith('/_expo/') && path.endsWith('.js') && !path.startsWith('//'));
-      if (scriptPaths.length === 0) throw new Error('Preview shell contains no root-relative Expo JavaScript chunks.');
-      if (scriptPaths.length > MAX_SMOKE_SCRIPTS) throw new Error('Preview exceeds the smoke JavaScript chunk limit.');
+      if (scriptPaths.length === 0) {
+        throw new Error('Preview shell contains no root-relative Expo JavaScript chunks.');
+      }
+      if (scriptPaths.length > MAX_SMOKE_SCRIPTS) {
+        throw new Error('Preview exceeds the smoke JavaScript chunk limit.');
+      }
       const fontPaths = new Set();
       let scriptBytes = 0;
       for (const path of new Set(scriptPaths)) {
         smokeAssetPath(path, '/_expo/', identity.url);
         const chunk = await get(path);
         assertResponse(chunk, /^(?:application|text)\/(?:javascript|ecmascript)\b/i, `Preview JavaScript ${path}`);
-        if (!/\bimmutable\b/i.test(chunk.headers.get('cache-control') ?? ''))
+        if (!/\bimmutable\b/i.test(chunk.headers.get('cache-control') ?? '')) {
           throw new Error('Preview JavaScript must be immutable-cached.');
+        }
         const { text: javascript, bytes } = await boundedResponseText(
           chunk,
           Math.min(MAX_SMOKE_SCRIPT_BYTES, MAX_SMOKE_TOTAL_SCRIPT_BYTES - scriptBytes),
           'Preview JavaScript',
         );
         scriptBytes += bytes;
-        if (!javascript || /^\s*</.test(javascript))
+        if (!javascript || /^\s*</.test(javascript)) {
           throw new Error('Preview JavaScript response is empty or contains HTML.');
+        }
         // Metro emits static asset URLs as string literals. Treat the bundle only
         // as bounded text: never import/evaluate PR code in this privileged job.
         for (const match of javascript.matchAll(/(["'])(\/assets\/[^"'\\\r\n]*\.ttf)\1/g)) {
           fontPaths.add(smokeAssetPath(match[2], '/assets/', identity.url));
-          if (fontPaths.size > MAX_SMOKE_FONTS) throw new Error('Preview exceeds the smoke font limit.');
+          if (fontPaths.size > MAX_SMOKE_FONTS) {
+            throw new Error('Preview exceeds the smoke font limit.');
+          }
         }
       }
       for (const { label, names } of REQUIRED_ICON_FONTS) {
-        if (![...fontPaths].some((path) => names.some((name) => path.split('/').at(-1)?.startsWith(`${name}.`))))
+        if (![...fontPaths].some((path) => names.some((name) => path.split('/').at(-1)?.startsWith(`${name}.`)))) {
           throw new Error(`Preview JavaScript is missing the ${label} icon font reference.`);
+        }
       }
       for (const path of fontPaths) {
         const font = await get(path);
@@ -536,8 +601,9 @@ export function createCloudflareClient({
           `Preview font ${path}`,
         );
         const signature = [...(await responsePrefix(font, 4))].join(',');
-        if (!['0,1,0,0', '116,114,117,101', '79,84,84,79'].includes(signature))
+        if (!['0,1,0,0', '116,114,117,101', '79,84,84,79'].includes(signature)) {
           throw new Error(`Preview font ${path} is not a TrueType/OpenType binary.`);
+        }
       }
       return identity.url;
     }
@@ -547,7 +613,9 @@ export function createCloudflareClient({
         return await attempt();
       } catch (error) {
         failure = error;
-        if (index < 23 && Date.now() < deadline) await sleep(5000);
+        if (index < 23 && Date.now() < deadline) {
+          await sleep(5000);
+        }
       }
     }
     throw new Error(

@@ -36,8 +36,12 @@ let pending: Promise<string | null> | null = null;
 function secureRandomId(): string | null {
   try {
     const webCrypto = globalThis.crypto;
-    if (typeof webCrypto?.randomUUID === 'function') return webCrypto.randomUUID();
-    if (typeof webCrypto?.getRandomValues !== 'function') return null;
+    if (typeof webCrypto?.randomUUID === 'function') {
+      return webCrypto.randomUUID();
+    }
+    if (typeof webCrypto?.getRandomValues !== 'function') {
+      return null;
+    }
     const bytes = webCrypto.getRandomValues(new Uint8Array(16));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -49,10 +53,16 @@ function secureRandomId(): string | null {
 }
 
 function parseStored(stored: unknown): StoredFlagsId | null {
-  if (!stored || typeof stored !== 'object') return null;
+  if (!stored || typeof stored !== 'object') {
+    return null;
+  }
   const { id, createdAt } = stored as Record<string, unknown>;
-  if (typeof id !== 'string' || !UUID_PATTERN.test(id)) return null;
-  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return null;
+  if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+    return null;
+  }
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) {
+    return null;
+  }
   return { id, createdAt };
 }
 
@@ -67,9 +77,13 @@ async function loadOrCreate(): Promise<string | null> {
   // blocked storage); the id then lasts for this page load only.
   const now = Date.now();
   const stored = parseStored(await getPreference<unknown>(ANONYMOUS_FLAGS_ID_KEY));
-  if (stored && !isExpired(stored.createdAt, now)) return stored.id;
+  if (stored && !isExpired(stored.createdAt, now)) {
+    return stored.id;
+  }
   const created = secureRandomId();
-  if (!created) return null;
+  if (!created) {
+    return null;
+  }
   const record: StoredFlagsId = { id: created, createdAt: now };
   await setPreference(ANONYMOUS_FLAGS_ID_KEY, record);
   return created;
@@ -80,7 +94,9 @@ async function loadOrCreate(): Promise<string | null> {
  * Never rejects: a storage failure falls back to an id for this page load.
  */
 export function getAnonymousFlagsId(): Promise<string | null> {
-  if (knownId) return Promise.resolve(knownId);
+  if (knownId) {
+    return Promise.resolve(knownId);
+  }
   pending ??= loadOrCreate()
     .catch(() => secureRandomId())
     .then((id) => {
@@ -114,7 +130,9 @@ export function withAnonymousFlagsIdentity(body: string, distinctId: string): st
   } catch {
     return body;
   }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return body;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return body;
+  }
   const rewritten: Record<string, unknown> = { ...payload, distinct_id: distinctId };
   delete rewritten.$anon_distinct_id;
   delete rewritten.$device_id;

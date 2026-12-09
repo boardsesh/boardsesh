@@ -26,7 +26,9 @@ const MAX_VIEWER_CHANGED_BODY_BYTES = 256;
 
 /** True for the body `requireExpectedViewer` answers, and for nothing else a route sends with 409. */
 export function isViewerChangedBody(body: ArrayBuffer): boolean {
-  if (body.byteLength === 0 || body.byteLength > MAX_VIEWER_CHANGED_BODY_BYTES) return false;
+  if (body.byteLength === 0 || body.byteLength > MAX_VIEWER_CHANGED_BODY_BYTES) {
+    return false;
+  }
   try {
     const parsed: unknown = JSON.parse(new TextDecoder().decode(body));
     return (

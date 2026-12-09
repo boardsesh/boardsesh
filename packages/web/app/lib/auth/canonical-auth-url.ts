@@ -35,7 +35,9 @@ function isLoopbackHostname(hostname: string): boolean {
 
 function parseAbsoluteHttpUrl(value: string | undefined): URL | undefined {
   const trimmed = value?.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) {
+    return undefined;
+  }
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -51,7 +53,9 @@ function parseAbsoluteHttpUrl(value: string | undefined): URL | undefined {
 // raw strings, so no normalisation happens here.
 function nonLoopbackOrigin(value: string | undefined): string | undefined {
   const parsed = parseAbsoluteHttpUrl(value);
-  if (!parsed || isLoopbackHostname(parsed.hostname)) return undefined;
+  if (!parsed || isLoopbackHostname(parsed.hostname)) {
+    return undefined;
+  }
   return value?.trim();
 }
 
@@ -85,11 +89,15 @@ function isHostedDeployment(env: AuthEnv): boolean {
  */
 export function resolveCanonicalAuthUrl(env: AuthEnv = process.env): string | undefined {
   const explicit = nonLoopbackOrigin(env.NEXTAUTH_URL);
-  if (explicit) return explicit;
+  if (explicit) {
+    return explicit;
+  }
 
   // Past this point NEXTAUTH_URL is unset, unparseable, or loopback. A loopback
   // value on a developer machine is correct, so only override when hosted.
-  if (parseAbsoluteHttpUrl(env.NEXTAUTH_URL) && !isHostedDeployment(env)) return undefined;
+  if (parseAbsoluteHttpUrl(env.NEXTAUTH_URL) && !isHostedDeployment(env)) {
+    return undefined;
+  }
 
   const vercelEnv = env.VERCEL_ENV?.trim();
   const vercelUrl = env.VERCEL_URL?.trim();
@@ -101,14 +109,22 @@ export function resolveCanonicalAuthUrl(env: AuthEnv = process.env): string | un
   // `Domain=.boardsesh.com` on a `*.vercel.app` response, where the browser
   // rejects it and the preview login silently never stores a cookie (the exact
   // failure secure-cookies.ts is written to prevent).
-  if (vercelEnv === 'preview' && vercelUrl) return `https://${vercelUrl}`;
+  if (vercelEnv === 'preview' && vercelUrl) {
+    return `https://${vercelUrl}`;
+  }
 
   const baseUrl = nonLoopbackOrigin(env.BASE_URL);
-  if (baseUrl) return baseUrl;
+  if (baseUrl) {
+    return baseUrl;
+  }
 
-  if (vercelEnv === 'production') return SITE_URL;
+  if (vercelEnv === 'production') {
+    return SITE_URL;
+  }
 
-  if (vercelUrl) return `https://${vercelUrl}`;
+  if (vercelUrl) {
+    return `https://${vercelUrl}`;
+  }
 
   return undefined;
 }
@@ -149,9 +165,13 @@ export const ALLOW_MISSING_CANONICAL_ORIGIN_ENV_VAR = 'AUTH_ALLOW_MISSING_CANONI
 // exists. `NODE_ENV === 'production'` is the host-agnostic form of the same
 // question, and it is exactly what the runner stage bakes in (ENV NODE_ENV=production).
 function isProductionServerRuntime(env: AuthEnv): boolean {
-  if (env.NODE_ENV !== 'production') return false;
+  if (env.NODE_ENV !== 'production') {
+    return false;
+  }
   // A vitest worker handed NODE_ENV=production by a fixture is still a test run.
-  if (env.VITEST === 'true') return false;
+  if (env.VITEST === 'true') {
+    return false;
+  }
   // `next build` sets NODE_ENV=production too. Measured on Next 16.2.12: it does
   // not invoke the instrumentation hook, so this branch is belt-and-braces — but
   // a build has no visitors and no cookies, so if that ever changes it must not
@@ -201,8 +221,12 @@ export type CanonicalOriginDiagnosis =
   | { level: 'fatal'; message: string };
 
 export function diagnoseCanonicalOrigin(env: AuthEnv = process.env): CanonicalOriginDiagnosis {
-  if (!isProductionServerRuntime(env)) return { level: 'ok' };
-  if (resolveCanonicalAuthUrl(env)) return { level: 'ok' };
+  if (!isProductionServerRuntime(env)) {
+    return { level: 'ok' };
+  }
+  if (resolveCanonicalAuthUrl(env)) {
+    return { level: 'ok' };
+  }
 
   if (namesAnyOrigin(env)) {
     const named = CANONICAL_ORIGIN_ENV_VARS.filter((variableName) => env[variableName]?.trim())

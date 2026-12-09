@@ -41,7 +41,9 @@ export function CapacitorRetirementGate({
     let cancelled = false;
 
     const retire = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setRetired(true);
       track('Capacitor Retirement Screen Shown', { platform: getPlatform() });
     };
@@ -59,7 +61,9 @@ export function CapacitorRetirementGate({
     // only thing that can trigger the takeover the real bridge.
     void waitForCapacitor()
       .then((appeared) => {
-        if (appeared && isNativeApp()) retire();
+        if (appeared && isNativeApp()) {
+          retire();
+        }
       })
       .catch(() => {
         // Bridge never showed up — treat as a browser and leave the app alone.
@@ -70,7 +74,9 @@ export function CapacitorRetirementGate({
     };
   }, []);
 
-  if (!retired) return <>{children}</>;
+  if (!retired) {
+    return <>{children}</>;
+  }
   return copy ? <CapacitorRetirementContent copy={copy} /> : <CapacitorRetirementScreen />;
 }
 

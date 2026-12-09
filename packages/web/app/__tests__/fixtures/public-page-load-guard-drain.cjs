@@ -11,7 +11,9 @@ async function child() {
     continueRender = resolve;
   });
   process.on('message', (message) => {
-    if (message === 'continue') continueRender();
+    if (message === 'continue') {
+      continueRender();
+    }
   });
   // Exercise the installed Next server's actual signal/close sequence with a
   // controlled route. Production component retention is tested by the soak.
@@ -51,7 +53,9 @@ async function parent() {
   const ready = new Promise((resolve) =>
     server.on('message', (message) => {
       events.push(message.type);
-      if (message.type === 'ready') resolve(message.port);
+      if (message.type === 'ready') {
+        resolve(message.port);
+      }
       if (message.type === 'render-started') {
         server.kill('SIGTERM');
         setTimeout(() => server.send('continue'), 25);

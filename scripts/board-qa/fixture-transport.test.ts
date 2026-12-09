@@ -13,7 +13,9 @@ import { SerialTransport } from './fixture';
 const directories: string[] = [];
 afterEach(() => {
   vi.useRealTimers();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function harness() {
   const child = Object.assign(new EventEmitter(), {

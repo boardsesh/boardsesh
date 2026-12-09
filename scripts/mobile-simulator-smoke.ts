@@ -35,6 +35,8 @@ export function runSimulatorSmoke(appPath: string, workspaceRoot = root): void {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const appPath = process.argv[2];
-  if (!appPath) throw new Error('Pass the existing simulator app export for the smoke check.');
+  if (!appPath) {
+    throw new Error('Pass the existing simulator app export for the smoke check.');
+  }
   runSimulatorSmoke(appPath);
 }

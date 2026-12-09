@@ -40,7 +40,9 @@ export function nonceHash(nonce: string): string {
 }
 
 export function sameSecret(expected: string, presented: string | null | undefined): boolean {
-  if (typeof presented !== 'string') return false;
+  if (typeof presented !== 'string') {
+    return false;
+  }
   const left = Buffer.from(expected, 'utf8');
   const right = Buffer.from(presented, 'utf8');
   return left.length === right.length && timingSafeEqual(left, right);
@@ -63,7 +65,9 @@ export type StepResult =
 
 /** A reply that is not the step's success, as a step result. */
 export function refusedStep(reply: ProviderSecurityReply): StepResult {
-  if (!('code' in reply)) return { kind: 'unavailable' };
+  if (!('code' in reply)) {
+    return { kind: 'unavailable' };
+  }
   // A wrong password, or an expired proof: the intent still waits for a reauthentication.
   return { kind: 'refused', reply, keep: reply.outcome === 'reauthentication_required' && reply.code !== 'expired' };
 }
@@ -90,7 +94,9 @@ export async function finalizeWithRecovery(
   } catch {
     return recoverLostReply(client, actor, record, reauthenticationToken);
   }
-  if (reply.outcome === 'committed') return { kind: 'committed', generation: reply.generation };
+  if (reply.outcome === 'committed') {
+    return { kind: 'committed', generation: reply.generation };
+  }
   return refusedStep(reply);
 }
 
@@ -107,7 +113,9 @@ export async function recoverLostReply(
       recoveryToken: record.recoveryToken,
       reauthenticationToken,
     });
-    if (recovered.outcome === 'recovered') return { kind: 'committed', generation: recovered.generation };
+    if (recovered.outcome === 'recovered') {
+      return { kind: 'committed', generation: recovered.generation };
+    }
     return refusedStep(recovered);
   } catch {
     return { kind: 'unavailable' };
@@ -127,7 +135,9 @@ export async function continueAfterReauthentication(
   publicOrigin: string,
 ): Promise<StepResult> {
   const reauthenticationToken = record.reauthenticationToken;
-  if (!reauthenticationToken) return { kind: 'unavailable' };
+  if (!reauthenticationToken) {
+    return { kind: 'unavailable' };
+  }
   try {
     if (record.action === 'unlink') {
       const prepared = await client.send('prepare', {
@@ -137,18 +147,24 @@ export async function continueAfterReauthentication(
         flowHash: null,
         providerProof: null,
       });
-      if (prepared.outcome !== 'prepared') return refusedStep(prepared);
+      if (prepared.outcome !== 'prepared') {
+        return refusedStep(prepared);
+      }
       return finalizeWithRecovery(client, actor, record, reauthenticationToken, prepared.preparationToken);
     }
     const provider = providerClient(options, record.provider);
-    if (!provider) return { kind: 'unavailable' };
+    if (!provider) {
+      return { kind: 'unavailable' };
+    }
     const providerLeg = newRoundTrip();
     const bound = await client.send('bind', {
       actor,
       intentToken: record.intentToken,
       flowHash: linkFlowHash(record.provider, providerLeg.state),
     });
-    if (bound.outcome !== 'bound') return refusedStep(bound);
+    if (bound.outcome !== 'bound') {
+      return refusedStep(bound);
+    }
     const url = await authorizationUrl(
       provider,
       providerLeg,
@@ -157,7 +173,9 @@ export async function continueAfterReauthentication(
     );
     return { kind: 'redirect', url, record: { ...record, providerLeg, reauthentication: undefined } };
   } catch (error) {
-    if (error instanceof AuthBackendUnavailableError) return { kind: 'unavailable' };
+    if (error instanceof AuthBackendUnavailableError) {
+      return { kind: 'unavailable' };
+    }
     throw error;
   }
 }
@@ -174,7 +192,9 @@ export async function finishLink(
   identity: VerifiedProviderIdentity,
 ): Promise<StepResult> {
   const reauthenticationToken = record.reauthenticationToken;
-  if (!reauthenticationToken) return { kind: 'unavailable' };
+  if (!reauthenticationToken) {
+    return { kind: 'unavailable' };
+  }
   let prepared: ProviderSecurityReply;
   try {
     prepared = await client.send('prepare', {
@@ -192,7 +212,9 @@ export async function finishLink(
   } catch {
     return { kind: 'unavailable' };
   }
-  if (prepared.outcome !== 'prepared') return refusedStep(prepared);
+  if (prepared.outcome !== 'prepared') {
+    return refusedStep(prepared);
+  }
   return finalizeWithRecovery(client, actor, record, reauthenticationToken, prepared.preparationToken);
 }
 

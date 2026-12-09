@@ -26,7 +26,9 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function WorkoutLaunchPage({ params }: Props) {
   const { workoutId } = await params;
-  if (!/^wk_[A-Za-z0-9_-]{1,128}$/.test(workoutId)) notFound();
+  if (!/^wk_[A-Za-z0-9_-]{1,128}$/.test(workoutId)) {
+    notFound();
+  }
   const { t, locale } = await getServerTranslation('session');
   return (
     <PageShell title={t('partnerWorkouts.webTitle')}>

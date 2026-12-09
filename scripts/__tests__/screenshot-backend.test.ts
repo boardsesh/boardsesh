@@ -61,9 +61,13 @@ const UPSTREAM_REFRESH_TOKEN = 'upstream-refresh-token-that-must-never-reach-dis
  */
 function subjectFromJwt(token: string): string | undefined {
   const segments = token.split('.');
-  if (segments.length !== 3) return undefined;
+  if (segments.length !== 3) {
+    return undefined;
+  }
   const payload: unknown = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
-  if (typeof payload !== 'object' || payload === null) return undefined;
+  if (typeof payload !== 'object' || payload === null) {
+    return undefined;
+  }
   const subject = (payload as { sub?: unknown }).sub;
   return typeof subject === 'string' ? subject : undefined;
 }
@@ -189,7 +193,9 @@ describe('screenshot backend', () => {
   };
 
   const stop = async (): Promise<void> => {
-    if (!backend) return;
+    if (!backend) {
+      return;
+    }
     await backend.close();
     backend = null;
   };
@@ -370,7 +376,9 @@ describe('screenshot backend', () => {
       );
       await expect(start({ mode: 'record', fresh: true })).rejects.toThrow('capture.sharedSessionId must be a UUID');
       expect(listFixtureFiles(fixturesDir).sort()).toEqual([...originals.keys()].sort());
-      for (const [file, bytes] of originals) expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      for (const [file, bytes] of originals) {
+        expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      }
     } finally {
       vi.unstubAllEnvs();
     }
@@ -518,7 +526,9 @@ describe('screenshot backend', () => {
       expect(backend?.stats().misses).toBe(0);
       expect(backend?.stats().hits).toBe(3);
       expect(listFixtureFiles(fixturesDir).sort()).toEqual([...originals.keys()].sort());
-      for (const [file, bytes] of originals) expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      for (const [file, bytes] of originals) {
+        expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      }
     });
 
     it('keeps exact recordings first and rejects contradictory paginated counts', async () => {

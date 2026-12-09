@@ -19,17 +19,24 @@ export interface StagedPreflight {
 }
 
 export function preflightStagedPromotion(stage: string, sourceSha: string): StagedPreflight {
-  if (!/^[0-9a-f]{40}$/.test(sourceSha)) throw new Error('Source SHA must be a full lowercase commit SHA.');
+  if (!/^[0-9a-f]{40}$/.test(sourceSha)) {
+    throw new Error('Source SHA must be a full lowercase commit SHA.');
+  }
   const receipt = parseStageReceipt(JSON.parse(readFileSync(join(stage, 'receipt.json'), 'utf8')) as unknown);
-  if (receipt.commitHash !== sourceSha) throw new Error('Archived receipt does not match the pinned source SHA.');
+  if (receipt.commitHash !== sourceSha) {
+    throw new Error('Archived receipt does not match the pinned source SHA.');
+  }
   const exports = {
     ios: validateExport(join(stage, 'ios'), 'ios', receipt.platforms.ios.bundleSha256),
     android: validateExport(join(stage, 'android'), 'android', receipt.platforms.android.bundleSha256),
   };
-  if (exports.ios.appId !== exports.android.appId) throw new Error('Archived platforms must share an app ID.');
+  if (exports.ios.appId !== exports.android.appId) {
+    throw new Error('Archived platforms must share an app ID.');
+  }
   for (const platform of ['ios', 'android'] as const) {
-    if (!/^[0-9a-f]{40}$/.test(receipt.platforms[platform].runtimeVersion))
+    if (!/^[0-9a-f]{40}$/.test(receipt.platforms[platform].runtimeVersion)) {
       throw new Error(`${platform} runtime must be a full lowercase fingerprint.`);
+    }
     const configRuntime = exports[platform].expoConfig.runtimeVersion;
     const usesFingerprintPolicy =
       typeof configRuntime === 'object' &&
@@ -38,8 +45,9 @@ export function preflightStagedPromotion(stage: string, sourceSha: string): Stag
       Object.keys(configRuntime).length === 1 &&
       'policy' in configRuntime &&
       configRuntime.policy === 'fingerprint';
-    if (configRuntime !== receipt.platforms[platform].runtimeVersion && !usesFingerprintPolicy)
+    if (configRuntime !== receipt.platforms[platform].runtimeVersion && !usesFingerprintPolicy) {
       throw new Error(`${platform} archived Expo config runtime differs from its receipt.`);
+    }
   }
   return { receipt, exports };
 }
@@ -59,8 +67,9 @@ export async function assertStagedProductionBaselines(
     },
   });
   for (const platform of ['ios', 'android'] as const) {
-    if (current[platform] !== preflight.receipt.baselineProductionUpdateIds[platform])
+    if (current[platform] !== preflight.receipt.baselineProductionUpdateIds[platform]) {
       throw new Error(`${platform} production baseline changed since staging; refusing unlock and stale promotion.`);
+    }
   }
 }
 
@@ -112,30 +121,36 @@ export function formatPromotionReport(evidence: PlatformEvidence[], promotionOut
 
 async function main(): Promise<void> {
   const [command, ...flags] = process.argv.slice(2);
-  if (command !== 'preflight' && command !== 'report') throw new Error('Expected preflight or report.');
+  if (command !== 'preflight' && command !== 'report') {
+    throw new Error('Expected preflight or report.');
+  }
   const args = new Map<string, string>();
   for (let index = 0; index < flags.length; index += 2) {
     const flag = flags[index];
     const argument = flags[index + 1];
-    if (!['--stage', '--source-sha'].includes(flag) || !argument || argument.startsWith('--') || args.has(flag))
+    if (!['--stage', '--source-sha'].includes(flag) || !argument || argument.startsWith('--') || args.has(flag)) {
       throw new Error(`Invalid or duplicate argument: ${flag}.`);
+    }
     args.set(flag, argument);
   }
   const stage = args.get('--stage');
   const sourceSha = args.get('--source-sha');
-  if (!stage || !sourceSha) throw new Error('--stage and --source-sha are required.');
+  if (!stage || !sourceSha) {
+    throw new Error('--stage and --source-sha are required.');
+  }
   const preflight = preflightStagedPromotion(stage, sourceSha);
   if (command === 'preflight') {
     await assertStagedProductionBaselines(
       preflight,
       process.env.EXPO_UPDATES_URL || 'https://updates.boardsesh.com/manifest',
     );
-    if (process.env.GITHUB_OUTPUT)
+    if (process.env.GITHUB_OUTPUT) {
       appendFileSync(
         process.env.GITHUB_OUTPUT,
         `ios_runtime=${preflight.receipt.platforms.ios.runtimeVersion}\nandroid_runtime=${preflight.receipt.platforms.android.runtimeVersion}\n` +
           `app_id=${preflight.exports.ios.appId}\nios_baseline=${preflight.receipt.baselineProductionUpdateIds.ios}\nandroid_baseline=${preflight.receipt.baselineProductionUpdateIds.android}\n`,
       );
+    }
     console.log(`Validated both archived exports for ${sourceSha}; production baselines remain unchanged.`);
     return;
   }
@@ -145,8 +160,12 @@ async function main(): Promise<void> {
   );
   const report = formatPromotionReport(evidence, process.env.PROMOTION_OUTCOME ?? 'unknown');
   console.log(report);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
-  if (evidence.some((entry) => !entry.verified)) process.exitCode = 1;
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+  }
+  if (evidence.some((entry) => !entry.verified)) {
+    process.exitCode = 1;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

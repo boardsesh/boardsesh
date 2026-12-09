@@ -76,7 +76,9 @@ const CONVENTIONAL_PATTERN = /^([a-z]+)(?:\(([^)]+)\))?(!)?:[ ](.+)$/;
  */
 export function parseConventional(subject: string): ParsedConventional | null {
   const match = CONVENTIONAL_PATTERN.exec(subject.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, type, scope, breaking, description] = match;
   return {
     type,

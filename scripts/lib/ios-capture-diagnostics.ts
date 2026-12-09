@@ -75,11 +75,15 @@ export function snapshotIosDiagnosticReports(directories: readonly string[]): Io
       continue;
     }
     for (const filename of filenames) {
-      if (!/^(?:Boardsesh|JetsamEvent)[-_].*\.(?:ips|crash)$/.test(filename)) continue;
+      if (!/^(?:Boardsesh|JetsamEvent)[-_].*\.(?:ips|crash)$/.test(filename)) {
+        continue;
+      }
       const path = join(directory, filename);
       try {
         const metadata = statSync(path);
-        if (metadata.isFile()) reports.push({ path, modifiedMs: metadata.mtimeMs, bytes: metadata.size });
+        if (metadata.isFile()) {
+          reports.push({ path, modifiedMs: metadata.mtimeMs, bytes: metadata.size });
+        }
       } catch {
         // macOS may rotate/remove a report between listing and inspecting it.
       }
@@ -103,7 +107,9 @@ export function preserveIosCaptureDiagnostics(input: {
   // Keep every failed attempt separately; a retry must not overwrite its process/crash evidence.
   const target = mkdtempSync(join(input.debugDir, 'ios-native-'));
   try {
-    if (existsSync(input.nativeLogPath)) copyFileSync(input.nativeLogPath, join(target, 'live-device.log'));
+    if (existsSync(input.nativeLogPath)) {
+      copyFileSync(input.nativeLogPath, join(target, 'live-device.log'));
+    }
   } catch {
     // A failed log copy must not prevent collecting process/report evidence.
   }
@@ -124,14 +130,17 @@ export function preserveIosCaptureDiagnostics(input: {
   let copiedBytes = 0;
   let copiedCount = 0;
   for (const report of freshReports) {
-    if (copiedCount >= 5 || report.bytes > 10 * 1024 * 1024 - copiedBytes) continue;
+    if (copiedCount >= 5 || report.bytes > 10 * 1024 * 1024 - copiedBytes) {
+      continue;
+    }
     try {
       // Jetsam reports cover many processes. Keep one only if this app actually appears.
       if (
         basename(report.path).startsWith('JetsamEvent') &&
         !/Boardsesh|com\.boardsesh\./.test(readFileSync(report.path, 'utf8'))
-      )
+      ) {
         continue;
+      }
       copyFileSync(report.path, join(target, `${copiedCount + 1}-${basename(report.path)}`));
       copiedBytes += report.bytes;
       copiedCount += 1;

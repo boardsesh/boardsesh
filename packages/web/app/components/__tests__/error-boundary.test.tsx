@@ -24,7 +24,9 @@ const AlwaysThrow = () => {
 };
 
 const Conditional = ({ throwNow }: { throwNow: boolean }) => {
-  if (throwNow) throw new Error('transient');
+  if (throwNow) {
+    throw new Error('transient');
+  }
   return <div>recovered</div>;
 };
 
@@ -134,7 +136,9 @@ describe('ErrorBoundary', () => {
         rerender(recoverableTree(false));
         await nextFrame();
         expect(screen.getByText('recovered')).toBeTruthy();
-        if (round < 2) rerender(recoverableTree(true));
+        if (round < 2) {
+          rerender(recoverableTree(true));
+        }
       }
 
       // 30 s error-free puts the budget back to zero.

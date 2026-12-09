@@ -26,7 +26,9 @@ import {
 import { createAuditAccessToken, parseExpectedVersionCode } from './mobile-store-android-audit';
 
 export function parseRolloutPercent(input: string): number {
-  if (!/^(100|[1-9]\d?)$/.test(input)) throw new Error('Rollout percent must be a whole number from 1 to 100');
+  if (!/^(100|[1-9]\d?)$/.test(input)) {
+    throw new Error('Rollout percent must be a whole number from 1 to 100');
+  }
   return Number(input);
 }
 
@@ -58,7 +60,9 @@ function productionTrack(internalEdit: unknown, productionEdit: unknown, version
     throw new Error('Production edit contains a newer versionCode; refusing a downgrade');
   }
   const matches = current.filter((entry) => releaseVersionCodes(entry).includes(String(versionCode)));
-  if (matches.length > 1) throw new Error('Production edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  if (matches.length > 1) {
+    throw new Error('Production edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  }
   const match = matches[0];
   const release: JsonRecord = { ...internalRelease, ...(match ? releaseIdentity(match) : {}) };
 
@@ -79,7 +83,9 @@ function productionTrack(internalEdit: unknown, productionEdit: unknown, version
   const fallback = current.filter(
     (entry) => entry['status'] === 'completed' && !releaseVersionCodes(entry).includes(String(versionCode)),
   );
-  if (fallback.length > 1) throw new Error('Production edit has more than one completed release');
+  if (fallback.length > 1) {
+    throw new Error('Production edit has more than one completed release');
+  }
   const fallbackReleases: JsonRecord[] = fallback.map((entry) => ({
     versionCodes: releaseVersionCodes(entry),
     status: 'completed',
@@ -163,11 +169,15 @@ export async function promoteAndroidProduction(options: {
 async function main() {
   try {
     const args = process.argv.slice(2);
-    if (args.some((argument) => argument !== '--apply')) throw new Error('Only --apply is supported');
+    if (args.some((argument) => argument !== '--apply')) {
+      throw new Error('Only --apply is supported');
+    }
     const versionCode = parseExpectedVersionCode(process.env['ANDROID_VERSION_CODE'] ?? '');
     const rolloutPercent = parseRolloutPercent(process.env['ANDROID_ROLLOUT_PERCENT'] ?? '100');
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const accessToken = await createAuditAccessToken(secret);
     const report = await promoteAndroidProduction({
       accessToken,
@@ -176,7 +186,9 @@ async function main() {
       apply: args.includes('--apply'),
     });
     const output = `${JSON.stringify(report, null, 2)}\n`;
-    if (process.env['STORE_PRODUCTION_OUTPUT']) writeFileSync(process.env['STORE_PRODUCTION_OUTPUT'], output);
+    if (process.env['STORE_PRODUCTION_OUTPUT']) {
+      writeFileSync(process.env['STORE_PRODUCTION_OUTPUT'], output);
+    }
     console.log(output);
     return 0;
   } catch (error) {

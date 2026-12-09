@@ -26,7 +26,9 @@ export async function capturePresentedWebCredential(request: NextRequest): Promi
         secret: process.env.NEXTAUTH_SECRET,
         raw: true,
       });
-      if (typeof credential === 'string' && credential.trim()) return Object.freeze({ credential, cookieName });
+      if (typeof credential === 'string' && credential.trim()) {
+        return Object.freeze({ credential, cookieName });
+      }
     }
     return null;
   } catch {
@@ -56,7 +58,9 @@ async function captureServerCredential(): Promise<PresentedWebCredential | null>
  */
 const admitServerCredentialForRender = cache(async () => {
   const presented = await captureServerCredential();
-  if (!presented) return null;
+  if (!presented) {
+    return null;
+  }
   const userId = await admitPresentedWebCredential(presented.credential);
   return userId ? { presented, userId } : null;
 });
@@ -81,7 +85,9 @@ async function resolvedForRequest(source: AdmittedSessionSource) {
   // Unset, empty and `legacy` are `legacy` to `browserSessionRouteMode` as
   // well; any other value goes there and gets its answer (503 when invalid).
   const rawMode = process.env[BROWSER_SESSION_MODE_ENV];
-  if (rawMode === undefined || rawMode === '' || rawMode === 'legacy') return undefined;
+  if (rawMode === undefined || rawMode === '' || rawMode === 'legacy') {
+    return undefined;
+  }
   const module = await import('./server-browser-session.server');
   const resolved = await module.serverBrowserSession(source.method === undefined ? {} : { method: source.method });
   return resolved === undefined ? undefined : { resolved, module };
@@ -100,20 +106,26 @@ async function getLegacyAdmittedRawServerToken(): Promise<string | undefined> {
  */
 export async function getAdmittedRawServerToken(source: AdmittedSessionSource = {}): Promise<string | undefined> {
   const held = await resolvedForRequest(source);
-  if (!held || held.resolved.kind === 'legacy') return getLegacyAdmittedRawServerToken();
+  if (!held || held.resolved.kind === 'legacy') {
+    return getLegacyAdmittedRawServerToken();
+  }
   return held.resolved.kind === 'active' ? held.resolved.accessToken : undefined;
 }
 
 /** Never mint a session or silently turn an authority outage into anonymity. */
 export async function getAdmittedServerSession(source: AdmittedSessionSource = {}) {
   const held = await resolvedForRequest(source);
-  if (!held || held.resolved.kind === 'legacy') return getLegacyAdmittedServerSession();
+  if (!held || held.resolved.kind === 'legacy') {
+    return getLegacyAdmittedServerSession();
+  }
   return held.resolved.kind === 'active' ? held.module.sessionFromActive(held.resolved.session) : null;
 }
 
 async function getLegacyAdmittedServerSession() {
   const admitted = await admitServerCredentialForRender();
-  if (!admitted) return null;
+  if (!admitted) {
+    return null;
+  }
   const { presented, userId } = admitted;
 
   const { authOptions } = await import('./auth-options');
@@ -129,10 +141,16 @@ async function getLegacyAdmittedServerSession() {
       },
     },
   });
-  if (!session) return null;
-  if (session.user?.id !== userId) throw new CredentialAuthorityUnavailable();
+  if (!session) {
+    return null;
+  }
+  if (session.user?.id !== userId) {
+    throw new CredentialAuthorityUnavailable();
+  }
   // A deletion that completed while the local session callback ran must not
   // turn that callback's result into a newly admitted private viewer.
-  if (!(await admitPresentedWebCredential(presented.credential))) return null;
+  if (!(await admitPresentedWebCredential(presented.credential))) {
+    return null;
+  }
   return session;
 }

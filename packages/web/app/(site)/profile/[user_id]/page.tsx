@@ -48,7 +48,9 @@ function buildProfileShareCopy(
   const ogTitle = t('metadata.profile.ogTitleNoSends', { name: displayName });
   // Sends with none to name: every one can be on a community-hidden climb,
   // which a card never features but the public stats still count.
-  if (count > 0) return { ogTitle, ogDescription: t('metadata.profile.ogDescriptionCount', { count, boards }) };
+  if (count > 0) {
+    return { ogTitle, ogDescription: t('metadata.profile.ogDescriptionCount', { count, boards }) };
+  }
   return { ogTitle, ogDescription: t('metadata.profile.ogDescriptionNoSends') };
 }
 

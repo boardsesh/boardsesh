@@ -113,7 +113,9 @@ export function object(input: unknown, label: string): Record<string, unknown> {
 }
 
 export function string(input: unknown, label: string): string {
-  if (typeof input !== 'string') throw new Error(`${label} must be a string.`);
+  if (typeof input !== 'string') {
+    throw new Error(`${label} must be a string.`);
+  }
   return input;
 }
 
@@ -133,11 +135,16 @@ function regularExportFile(root: string, declaredPath: string): ExportFile {
   let current = root;
   for (const segment of relativePath.split('/')) {
     current = join(current, segment);
-    if (!existsSync(current)) throw new Error(`Expo export file is missing: ${relativePath}.`);
-    if (lstatSync(current).isSymbolicLink())
+    if (!existsSync(current)) {
+      throw new Error(`Expo export file is missing: ${relativePath}.`);
+    }
+    if (lstatSync(current).isSymbolicLink()) {
       throw new Error(`Expo export path contains a symbolic link: ${relativePath}.`);
+    }
   }
-  if (!statSync(current).isFile()) throw new Error(`Expo export path is not a regular file: ${relativePath}.`);
+  if (!statSync(current).isFile()) {
+    throw new Error(`Expo export path is not a regular file: ${relativePath}.`);
+  }
   const relativeRealPath = relative(root, realpathSync(current));
   if (relativeRealPath === '..' || relativeRealPath.startsWith(`..${sep}`) || isAbsolute(relativeRealPath)) {
     throw new Error(`Expo export path escapes archive: ${relativePath}.`);
@@ -158,22 +165,30 @@ export function validateExport(
   const metadataFile = regularExportFile(root, 'metadata.json');
   const expoConfigFile = regularExportFile(root, 'expoConfig.json');
   const metadata = object(JSON.parse(readFileSync(metadataFile.absolutePath, 'utf8')) as unknown, 'metadata.json');
-  if (metadata.version !== 0 || metadata.bundler !== 'metro') throw new Error('Expo metadata must be Metro version 0.');
+  if (metadata.version !== 0 || metadata.bundler !== 'metro') {
+    throw new Error('Expo metadata must be Metro version 0.');
+  }
   const fileMetadata = object(metadata.fileMetadata, 'metadata.json fileMetadata');
   if (Object.keys(fileMetadata).length !== 1 || !(platform in fileMetadata)) {
     throw new Error(`${platform} export must contain exactly one platform's metadata.`);
   }
   const platformMetadata = object(fileMetadata[platform], `${platform} metadata`);
   const bundlePath = string(platformMetadata.bundle, `${platform} bundle`);
-  if (!/\.(?:js|hbc)$/.test(bundlePath)) throw new Error(`${platform} bundle must be JavaScript or Hermes bytecode.`);
-  if (!Array.isArray(platformMetadata.assets)) throw new Error(`${platform} metadata assets must be an array.`);
+  if (!/\.(?:js|hbc)$/.test(bundlePath)) {
+    throw new Error(`${platform} bundle must be JavaScript or Hermes bytecode.`);
+  }
+  if (!Array.isArray(platformMetadata.assets)) {
+    throw new Error(`${platform} metadata assets must be an array.`);
+  }
 
   const files = new Map<string, ExportFile>();
   const assetPaths: string[] = [];
   const assetExtensions = new Map<string, string>();
   const addFile = (declaredPath: string): void => {
     const file = regularExportFile(root, declaredPath);
-    if (files.has(file.relativePath)) throw new Error(`Duplicate Expo export path: ${file.relativePath}.`);
+    if (files.has(file.relativePath)) {
+      throw new Error(`Duplicate Expo export path: ${file.relativePath}.`);
+    }
     files.set(file.relativePath, file);
   };
   addFile('metadata.json');
@@ -187,7 +202,9 @@ export function validateExport(
   const declaredSourcemapPath = `${bundlePath}.map`;
   const sourcemapEntry = lstatSync(join(root, ...declaredSourcemapPath.split('/')), { throwIfNoEntry: false });
   const sourcemapPath = sourcemapEntry === undefined ? null : declaredSourcemapPath;
-  if (sourcemapPath !== null) addFile(sourcemapPath);
+  if (sourcemapPath !== null) {
+    addFile(sourcemapPath);
+  }
   for (const [index, assetInput] of platformMetadata.assets.entries()) {
     const asset = object(assetInput, `${platform} asset ${index}`);
     const assetPath = string(asset.path, `${platform} asset ${index} path`);
@@ -198,18 +215,22 @@ export function validateExport(
     const assetName = assetPath.split('/').pop() ?? '';
     const dot = assetName.lastIndexOf('.');
     const shapeMatches = dot === -1 ? /^[0-9a-f]{32}$/i.test(assetName) : assetName.slice(dot + 1) === extension;
-    if (!/^[a-z0-9]+$/i.test(extension) || !shapeMatches)
+    if (!/^[a-z0-9]+$/i.test(extension) || !shapeMatches) {
       throw new Error(`${platform} asset extension mismatch: ${assetPath}.`);
+    }
     addFile(assetPath);
     assetPaths.push(assetPath);
     assetExtensions.set(assetPath, extension);
   }
 
   const bundle = files.get(bundlePath);
-  if (!bundle || statSync(bundle.absolutePath).size === 0) throw new Error(`${platform} bundle is empty.`);
+  if (!bundle || statSync(bundle.absolutePath).size === 0) {
+    throw new Error(`${platform} bundle is empty.`);
+  }
   const actualHash = createHash('sha256').update(readFileSync(bundle.absolutePath)).digest('hex');
-  if (actualHash !== expectedBundleSha256.toLowerCase())
+  if (actualHash !== expectedBundleSha256.toLowerCase()) {
     throw new Error(`${platform} bundle SHA-256 differs from stage receipt.`);
+  }
 
   const expoConfig = object(
     JSON.parse(readFileSync(expoConfigFile.absolutePath, 'utf8')) as unknown,
@@ -218,7 +239,9 @@ export function validateExport(
   const updates = object(expoConfig.updates, 'expoConfig.json updates');
   const requestHeaders = object(updates.requestHeaders, 'expoConfig.json updates.requestHeaders');
   const appId = string(requestHeaders['expo-app-id'], 'expo-app-id');
-  if (!UUID.test(appId)) throw new Error('expo-app-id must be a UUID.');
+  if (!UUID.test(appId)) {
+    throw new Error('expo-app-id must be a UUID.');
+  }
   return { platform, appId, files, bundlePath, sourcemapPath, assetPaths, assetExtensions, expoConfig };
 }
 
@@ -239,7 +262,9 @@ function fileDigest(absolutePath: string): { hash: string; key: string } {
 export function buildUploadFiles(exportFiles: ValidatedExport): UploadFileItem[] {
   const fileAt = (relativePath: string): ExportFile => {
     const file = exportFiles.files.get(relativePath);
-    if (!file) throw new Error(`${exportFiles.platform} export file disappeared: ${relativePath}.`);
+    if (!file) {
+      throw new Error(`${exportFiles.platform} export file disappeared: ${relativePath}.`);
+    }
     return file;
   };
   const configFiles = ['metadata.json', 'expoConfig.json'].map((relativePath): UploadFileItem => ({
@@ -269,9 +294,13 @@ export function buildUploadFiles(exportFiles: ValidatedExport): UploadFileItem[]
  * has none, and the publish then goes out without one.
  */
 export function buildSourcemapUpload(exportFiles: ValidatedExport): UploadSourcemapItem | undefined {
-  if (exportFiles.sourcemapPath === null) return undefined;
+  if (exportFiles.sourcemapPath === null) {
+    return undefined;
+  }
   const sourcemap = exportFiles.files.get(exportFiles.sourcemapPath);
-  if (!sourcemap) throw new Error(`${exportFiles.platform} export source map disappeared.`);
+  if (!sourcemap) {
+    throw new Error(`${exportFiles.platform} export source map disappeared.`);
+  }
   return {
     path: exportFiles.sourcemapPath,
     hash: createHash('sha256').update(readFileSync(sourcemap.absolutePath)).digest('base64url'),
@@ -317,8 +346,12 @@ export function parseUploadLease(
       : typeof updateIdRaw === 'string' && /^\d+$/.test(updateIdRaw)
         ? updateIdRaw
         : null;
-  if (!updateId) throw new Error('Upload lease has no valid updateId.');
-  if (!Array.isArray(lease.uploadRequests)) throw new Error('Upload lease has no uploadRequests array.');
+  if (!updateId) {
+    throw new Error('Upload lease has no valid updateId.');
+  }
+  if (!Array.isArray(lease.uploadRequests)) {
+    throw new Error('Upload lease has no uploadRequests array.');
+  }
   const seen = new Set<string>();
   const uploadRequests = lease.uploadRequests.map((itemInput, index): UploadRequest => {
     const item = object(itemInput, `Upload request ${index}`);
@@ -327,15 +360,18 @@ export function parseUploadLease(
     if (!exportFiles.has(filePath) || normalizedPath(filePath) !== filePath || fileName !== basename(filePath)) {
       throw new Error(`Upload request ${index} is not an exported file: ${filePath}.`);
     }
-    if (seen.has(filePath)) throw new Error(`Duplicate upload request for ${filePath}.`);
+    if (seen.has(filePath)) {
+      throw new Error(`Duplicate upload request for ${filePath}.`);
+    }
     seen.add(filePath);
     const requestUploadUrl = string(item.requestUploadUrl, `Upload request ${index} URL`);
     const target = new URL(requestUploadUrl);
     if (target.protocol !== 'https:' && !(target.protocol === 'http:' && isLocalUpload(target, base, appId))) {
       throw new Error(`Upload request ${index} uses an unsafe URL.`);
     }
-    if (target.username || target.password || target.hash)
+    if (target.username || target.password || target.hash) {
       throw new Error(`Upload request ${index} URL has unsafe components.`);
+    }
     let headers: Record<string, string> | undefined;
     if (item.headers !== undefined) {
       const rawHeaders = object(item.headers, `Upload request ${index} headers`);
@@ -356,20 +392,40 @@ export function parseUploadLease(
 
 function contentType(filePath: string, assetExtension?: string): string {
   const extension = (assetExtension ?? filePath.split('.').pop())?.toLowerCase();
-  if (extension === 'json' || extension === 'map') return 'application/json';
-  if (extension === 'xml') return 'application/xml';
-  if (extension === 'js') return 'application/javascript';
-  if (extension === 'png') return 'image/png';
-  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
-  if (extension === 'webp') return 'image/webp';
-  if (extension === 'svg') return 'image/svg+xml';
-  if (extension === 'ttf') return 'font/ttf';
-  if (extension === 'otf') return 'font/otf';
+  if (extension === 'json' || extension === 'map') {
+    return 'application/json';
+  }
+  if (extension === 'xml') {
+    return 'application/xml';
+  }
+  if (extension === 'js') {
+    return 'application/javascript';
+  }
+  if (extension === 'png') {
+    return 'image/png';
+  }
+  if (extension === 'jpg' || extension === 'jpeg') {
+    return 'image/jpeg';
+  }
+  if (extension === 'webp') {
+    return 'image/webp';
+  }
+  if (extension === 'svg') {
+    return 'image/svg+xml';
+  }
+  if (extension === 'ttf') {
+    return 'font/ttf';
+  }
+  if (extension === 'otf') {
+    return 'font/otf';
+  }
   return 'application/octet-stream';
 }
 
 export async function requireSuccess(response: Response, action: string): Promise<void> {
-  if (!response.ok) throw new Error(`${action} failed (${response.status}): ${(await response.text()).slice(0, 300)}.`);
+  if (!response.ok) {
+    throw new Error(`${action} failed (${response.status}): ${(await response.text()).slice(0, 300)}.`);
+  }
 }
 
 export const sleep = (delayMs: number): Promise<void> => new Promise((done) => setTimeout(done, delayMs));
@@ -389,8 +445,12 @@ async function fetchWithRetry(
       signal = requestInit.signal;
       signal?.throwIfAborted();
       const response = await fetchImpl(input, requestInit);
-      if (response.status !== 429 && response.status < 500) return response;
-      if (attempt === 3) return response;
+      if (response.status !== 429 && response.status < 500) {
+        return response;
+      }
+      if (attempt === 3) {
+        return response;
+      }
       await response.body?.cancel();
       const retryAfterSeconds = Number(response.headers.get('Retry-After'));
       const delayMs =
@@ -400,7 +460,9 @@ async function fetchWithRetry(
       await retryDelay(delayMs, undefined, { signal: signal ?? undefined });
     } catch (error) {
       signal?.throwIfAborted();
-      if (attempt === 3) throw error;
+      if (attempt === 3) {
+        throw error;
+      }
       await retryDelay(1_000 * 2 ** attempt, undefined, { signal: signal ?? undefined });
     }
   }
@@ -466,7 +528,9 @@ export async function uploadLeaseFiles(
   const { base, appId, token, fetchImpl } = target;
   for (const request of lease.uploadRequests) {
     const file = exportFiles.files.get(request.filePath);
-    if (!file) throw new Error(`Unvalidated upload file: ${request.filePath}.`);
+    if (!file) {
+      throw new Error(`Unvalidated upload file: ${request.filePath}.`);
+    }
     const bytes = readFileSync(file.absolutePath);
     if (isLocalUpload(new URL(request.requestUploadUrl), base, appId)) {
       await requireSuccess(
@@ -594,9 +658,15 @@ export function classifyServedManifest(responseText: string): ServedManifest {
       // Multipart signature and metadata parts are not update manifests.
       continue;
     }
-    if (candidate.launchAsset !== undefined) return { kind: 'update', manifest: candidate };
-    if (candidate.type === 'noUpdateAvailable') noUpdateAvailable = true;
-    if (candidate.type === 'rollBackToEmbedded') return { kind: 'rollBackToEmbedded' };
+    if (candidate.launchAsset !== undefined) {
+      return { kind: 'update', manifest: candidate };
+    }
+    if (candidate.type === 'noUpdateAvailable') {
+      noUpdateAvailable = true;
+    }
+    if (candidate.type === 'rollBackToEmbedded') {
+      return { kind: 'rollBackToEmbedded' };
+    }
   }
   return noUpdateAvailable ? { kind: 'noUpdateAvailable' } : { kind: 'unrecognized' };
 }
@@ -604,10 +674,15 @@ export function classifyServedManifest(responseText: string): ServedManifest {
 /** The update manifest a response serves, null for "no update", and an error for anything else. */
 export function parseServedManifest(responseText: string, branch: string): Record<string, unknown> | null {
   const served = classifyServedManifest(responseText);
-  if (served.kind === 'update') return served.manifest;
-  if (served.kind === 'noUpdateAvailable') return null;
-  if (served.kind === 'rollBackToEmbedded')
+  if (served.kind === 'update') {
+    return served.manifest;
+  }
+  if (served.kind === 'noUpdateAvailable') {
+    return null;
+  }
+  if (served.kind === 'rollBackToEmbedded') {
     throw new Error(`${sentenceLabel(branch)} is serving a rollback directive.`);
+  }
   throw new Error(`${sentenceLabel(branch)} did not serve an Expo update manifest.`);
 }
 

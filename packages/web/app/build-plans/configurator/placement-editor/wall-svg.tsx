@@ -175,11 +175,17 @@ export default function WallSvg({
   // on the server or in jsdom, so the estimate stands wherever it is missing
   // rather than the component refusing to render.
   useEffect(() => {
-    if (isImage) return;
+    if (isImage) {
+      return;
+    }
     const node = measureRef.current;
-    if (!node || typeof node.getBBox !== 'function') return;
+    if (!node || typeof node.getBBox !== 'function') {
+      return;
+    }
     const box = node.getBBox();
-    if (box.width <= 0 || box.height <= 0) return;
+    if (box.width <= 0 || box.height <= 0) {
+      return;
+    }
     onMetrics({ aspect: box.width / box.height, fontSizePerHeightMm: MEASURE_FONT_SIZE / box.height });
   }, [text, isImage, onMetrics]);
 
@@ -189,12 +195,16 @@ export default function WallSvg({
   // constructor is missing on the server and in some test environments, so a
   // guard keeps the square fallback standing wherever it cannot run.
   useEffect(() => {
-    if (!imageUrl || typeof window === 'undefined' || typeof window.Image !== 'function') return;
+    if (!imageUrl || typeof window === 'undefined' || typeof window.Image !== 'function') {
+      return;
+    }
     const probe = new window.Image();
     let isCurrent = true;
     probe.onload = () => {
       const { naturalWidth, naturalHeight } = probe;
-      if (!isCurrent || naturalWidth <= 0 || naturalHeight <= 0) return;
+      if (!isCurrent || naturalWidth <= 0 || naturalHeight <= 0) {
+        return;
+      }
       onMetrics({ aspect: naturalWidth / naturalHeight, fontSizePerHeightMm: 0 });
     };
     probe.src = imageUrl;
@@ -252,7 +262,9 @@ export default function WallSvg({
     // behind within a frame, and without capture the gesture would die there.
     // Guarded because pointer capture is missing in jsdom, and a gesture that
     // only works where the API exists is a gesture nobody can test.
-    if (node && typeof node.setPointerCapture === 'function') node.setPointerCapture(event.pointerId);
+    if (node && typeof node.setPointerCapture === 'function') {
+      node.setPointerCapture(event.pointerId);
+    }
     activePointerIdRef.current = event.pointerId;
     setIsDragging(true);
     onPointerDownArt(kind, handle, event.pointerId, toWallMm(event.clientX, event.clientY));
@@ -260,7 +272,9 @@ export default function WallSvg({
 
   /** True only for the pointer a gesture actually captured. */
   const endGesture = (pointerId: number) => {
-    if (pointerId !== activePointerIdRef.current) return;
+    if (pointerId !== activePointerIdRef.current) {
+      return;
+    }
     activePointerIdRef.current = null;
     setIsDragging(false);
     onPointerUpArt(pointerId);
@@ -311,7 +325,9 @@ export default function WallSvg({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onPointerMove={(event) => {
-        if (!isDragging) return;
+        if (!isDragging) {
+          return;
+        }
         onPointerMoveArt(event.pointerId, toWallMm(event.clientX, event.clientY), event.shiftKey);
       }}
       onPointerUp={(event) => endGesture(event.pointerId)}

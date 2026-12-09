@@ -35,7 +35,9 @@ const requestUrl = (input: RequestInfo | URL): URL =>
 const temporaryDirectories: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function emptyTargetReader(branch = 'pr-beta') {
@@ -124,7 +126,9 @@ function fetchServer(
     if (url.pathname.includes('/requestUploadUrl/production')) {
       const platform = url.searchParams.get('platform') as 'ios' | 'android';
       const uploadRequestStatus = uploadRequestStatusByPlatform[platform];
-      if (uploadRequestStatus !== undefined) return new Response('', { status: uploadRequestStatus });
+      if (uploadRequestStatus !== undefined) {
+        return new Response('', { status: uploadRequestStatus });
+      }
       const filePath = `_expo/static/js/${platform}/main.hbc`;
       return Response.json({
         updateId: platform === 'ios' ? 101 : 102,
@@ -170,7 +174,9 @@ function restoredControlServer(fixture: ReturnType<typeof stageFixture>, unchang
   const currentIds = { ...restoredIds };
   const fetchImpl = vi.fn<typeof fetch>(async (input, init = {}) => {
     const response = await server.fetchImpl(input, init);
-    if (requestUrl(input).pathname !== '/manifest') return response;
+    if (requestUrl(input).pathname !== '/manifest') {
+      return response;
+    }
     const platform = new Headers(init.headers).get('expo-platform') as 'ios' | 'android';
     manifestReads[platform] += 1;
     return Response.json({ ...((await response.json()) as object), id: currentIds[platform] });
@@ -213,8 +219,11 @@ describe('attested control replacements for immediate production', () => {
         EXPO_UPDATES_URL: 'http://127.0.0.1:1/manifest',
         EOO_TOKEN: 'test-token',
       };
-      if (missing === undefined) delete environment[variable];
-      else environment[variable] = missing;
+      if (missing === undefined) {
+        delete environment[variable];
+      } else {
+        environment[variable] = missing;
+      }
       const result = spawnSync(
         process.execPath,
         [
@@ -269,7 +278,9 @@ describe('attested control replacements for immediate production', () => {
     const fixture = stageFixture();
     const server = restoredControlServer(fixture);
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
-      if (server.manifestReads.ios >= 1) server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      if (server.manifestReads.ios >= 1) {
+        server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      }
       return server.fetchImpl(input, init);
     });
     await expect(
@@ -287,7 +298,9 @@ describe('attested control replacements for immediate production', () => {
     const fixture = stageFixture();
     const server = restoredControlServer(fixture, true);
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
-      if (server.manifestReads.ios >= 2) server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      if (server.manifestReads.ios >= 2) {
+        server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      }
       return server.fetchImpl(input, init);
     });
     await expect(
@@ -1011,7 +1024,9 @@ describe('exact-byte production promotion', () => {
     const server = fetchServer(fixture);
     const multipartFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const response = await server.fetchImpl(input, init);
-      if (requestUrl(input).pathname !== '/manifest') return response;
+      if (requestUrl(input).pathname !== '/manifest') {
+        return response;
+      }
       const manifestJson = await response.text();
       const boundary = 'xprem-test-boundary';
       return new Response(
@@ -1104,7 +1119,9 @@ function branchServer(
     if (url.pathname === `/${APP_ID}/requestUploadUrl/${branch}`) {
       behaviour.onRequest?.(platform);
       const status = behaviour.requestStatus?.[platform];
-      if (status !== undefined) return new Response('', { status });
+      if (status !== undefined) {
+        return new Response('', { status });
+      }
       const rolloutPercentage = url.searchParams.get('rolloutPercentage');
       return Response.json({
         updateId: LEASE_IDS[platform],
@@ -1142,7 +1159,9 @@ function branchServer(
         extra: { branch: headers.get('xprem-branch') || 'production', expoClient },
       });
     }
-    if (url.hostname === 'bucket.example') return new Response('', { status: 200 });
+    if (url.hostname === 'bucket.example') {
+      return new Response('', { status: 200 });
+    }
     throw new Error(`Unexpected request: ${init.method ?? 'GET'} ${url.href}`);
   }) as unknown as typeof fetch;
   const manifestCalls = () => calls.filter((call) => call.url.pathname === '/manifest');
@@ -1282,15 +1301,30 @@ describe('promotion to a named branch', () => {
     const fixture = stageFixture();
     const server = branchServer(fixture, 'production');
     const { reader, target, channel } = emptyTargetReader();
-    if (scenario === 'existing-runtime') vi.mocked(reader.getRuntimeVersions).mockResolvedValue([RUNTIME]);
-    if (scenario === 'unprotected') target.protected = false;
-    if (scenario === 'missing-branch') vi.mocked(reader.getBranches).mockResolvedValue([]);
-    if (scenario === 'surfing-off') channel.branchSurfing = { enabled: false, pattern: 'pr-*' };
-    if (scenario === 'different-pattern') channel.branchSurfing = { enabled: true, pattern: 'pr-6*' };
-    if (scenario === 'different-mapping') channel.branchName = 'another-branch';
-    if (scenario === 'channel-rollout') channel.rollout = { percentage: 5, rolloutBranchName: 'other' };
-    if (scenario === 'admin-unavailable')
+    if (scenario === 'existing-runtime') {
+      vi.mocked(reader.getRuntimeVersions).mockResolvedValue([RUNTIME]);
+    }
+    if (scenario === 'unprotected') {
+      target.protected = false;
+    }
+    if (scenario === 'missing-branch') {
+      vi.mocked(reader.getBranches).mockResolvedValue([]);
+    }
+    if (scenario === 'surfing-off') {
+      channel.branchSurfing = { enabled: false, pattern: 'pr-*' };
+    }
+    if (scenario === 'different-pattern') {
+      channel.branchSurfing = { enabled: true, pattern: 'pr-6*' };
+    }
+    if (scenario === 'different-mapping') {
+      channel.branchName = 'another-branch';
+    }
+    if (scenario === 'channel-rollout') {
+      channel.rollout = { percentage: 5, rolloutBranchName: 'other' };
+    }
+    if (scenario === 'admin-unavailable') {
       vi.mocked(reader.getRuntimeVersions).mockRejectedValue(new Error('Admin unavailable'));
+    }
     const fallbackFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       headers.set('xprem-branch', '');
@@ -1337,8 +1371,11 @@ describe('promotion to a named branch', () => {
         fetchImpl,
         emptyBranchReader: reader,
       });
-      if (existing) await expect(capture).rejects.toThrow('already has runtime');
-      else await expect(capture).resolves.toEqual({ ios: null, android: null });
+      if (existing) {
+        await expect(capture).rejects.toThrow('already has runtime');
+      } else {
+        await expect(capture).resolves.toEqual({ ios: null, android: null });
+      }
       expect(reader.getRuntimeVersions).toHaveBeenCalledWith('pr-beta');
     },
   );
@@ -1384,12 +1421,21 @@ describe('promotion to a named branch', () => {
           runtimeVersion: string;
           extra: { branch: string; expoClient: { updates: { requestHeaders: Record<string, string> } } };
         };
-        if (field === 'runtime') manifest.runtimeVersion = 'c'.repeat(40);
-        if (field === 'app')
+        if (field === 'runtime') {
+          manifest.runtimeVersion = 'c'.repeat(40);
+        }
+        if (field === 'app') {
           manifest.extra.expoClient.updates.requestHeaders['expo-app-id'] = '11111111-1111-4111-8111-111111111111';
-        if (field === 'channel') manifest.extra.expoClient.updates.requestHeaders['expo-channel-name'] = 'other';
-        if (field === 'uuid') manifest.id = 'not-a-native-uuid';
-        if (field === 'other-branch') manifest.extra.branch = 'pr-other';
+        }
+        if (field === 'channel') {
+          manifest.extra.expoClient.updates.requestHeaders['expo-channel-name'] = 'other';
+        }
+        if (field === 'uuid') {
+          manifest.id = 'not-a-native-uuid';
+        }
+        if (field === 'other-branch') {
+          manifest.extra.branch = 'pr-other';
+        }
         return Response.json(manifest);
       }) as unknown as typeof fetch;
       await expect(
@@ -1428,8 +1474,9 @@ describe('promotion to a named branch', () => {
     ]);
     const bootstrapFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
-      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? ''))
+      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? '')) {
         headers.set('xprem-branch', '');
+      }
       return server.fetchImpl(input, { ...init, headers });
     }) as unknown as typeof fetch;
     await promoteArchivedOta({
@@ -1454,8 +1501,9 @@ describe('promotion to a named branch', () => {
     vi.mocked(reader.getRuntimeVersions).mockImplementation(async () => (published.size ? [RUNTIME] : []));
     const bootstrapFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
-      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? ''))
+      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? '')) {
         headers.set('xprem-branch', '');
+      }
       return server.fetchImpl(input, { ...init, headers });
     }) as unknown as typeof fetch;
     await expect(
@@ -1847,7 +1895,9 @@ describe('promotion as a rollout', () => {
       // Another run of this same commit won the race for iOS. This run was never
       // leased that update, so it cannot vouch for what is in it.
       onRequest: (platform) => {
-        if (platform === 'ios') admin.live.ios = { updateId: 555, commitHash: COMMIT, percentage: 5 };
+        if (platform === 'ios') {
+          admin.live.ios = { updateId: 555, commitHash: COMMIT, percentage: 5 };
+        }
       },
     });
     await expect(
@@ -1940,10 +1990,11 @@ describe('promotion as a rollout', () => {
         },
       });
       const checkedFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-        if (init.method === 'PUT')
+        if (init.method === 'PUT') {
           expect(JSON.parse(readFileSync(rolloutReceiptPath(fixture), 'utf8'))).toMatchObject({
             unchangedPlatforms: { [unchanged]: BASELINE_IDS[unchanged] },
           });
+        }
         return server.fetchImpl(input, init);
       }) as unknown as typeof fetch;
       const options = {
@@ -1999,24 +2050,34 @@ describe('promotion as a rollout', () => {
       const wrongFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
         const response = await server.fetchImpl(input, init);
         const url = requestUrl(input);
-        if (url.pathname.includes('/requestUploadUrl/') && url.searchParams.get('platform') === 'android')
+        if (url.pathname.includes('/requestUploadUrl/') && url.searchParams.get('platform') === 'android') {
           requestSeen = true;
+        }
         if (
           url.pathname !== '/manifest' ||
           !requestSeen ||
           new Headers(init.headers).get('expo-platform') !== 'android'
-        )
+        ) {
           return response;
+        }
         const manifest = (await response.json()) as {
           id: string;
           launchAsset: { hash: string };
           assets: { hash: string }[];
           extra: { expoClient: unknown };
         };
-        if (mismatch === 'bundle') manifest.launchAsset.hash = 'wrong';
-        if (mismatch === 'assets') manifest.assets = [];
-        if (mismatch === 'config') manifest.extra.expoClient = {};
-        if (mismatch === 'uuid') manifest.id = BASELINE_IDS.ios;
+        if (mismatch === 'bundle') {
+          manifest.launchAsset.hash = 'wrong';
+        }
+        if (mismatch === 'assets') {
+          manifest.assets = [];
+        }
+        if (mismatch === 'config') {
+          manifest.extra.expoClient = {};
+        }
+        if (mismatch === 'uuid') {
+          manifest.id = BASELINE_IDS.ios;
+        }
         return Response.json(manifest);
       }) as unknown as typeof fetch;
       await expect(
@@ -2049,7 +2110,9 @@ describe('promotion as a rollout', () => {
     const server = branchServer(fixture, 'production');
     const wrongFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const response = await server.fetchImpl(input, init);
-      if (requestUrl(input).pathname !== '/manifest') return response;
+      if (requestUrl(input).pathname !== '/manifest') {
+        return response;
+      }
       return Response.json({ ...((await response.json()) as Record<string, unknown>), id: BASELINE_IDS.android });
     }) as unknown as typeof fetch;
     await expect(

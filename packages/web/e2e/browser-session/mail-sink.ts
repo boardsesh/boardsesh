@@ -94,15 +94,17 @@ export async function startMailSink(
         reply(`250-${HOST_NAME}`);
         reply('250-AUTH PLAIN');
         reply('250 8BITMIME');
-      } else if (verb === 'HELO') reply(`250 ${HOST_NAME}`);
-      else if (/^AUTH PLAIN$/i.test(line)) {
+      } else if (verb === 'HELO') {
+        reply(`250 ${HOST_NAME}`);
+      } else if (/^AUTH PLAIN$/i.test(line)) {
         awaitingPlain = true;
         reply('334 ');
       } else if (/^AUTH PLAIN /i.test(line)) {
         authenticated = line.slice('AUTH PLAIN '.length) === expectedPlain;
         reply(authenticated ? '235 2.7.0 ok' : '535 5.7.8 refused');
-      } else if (!authenticated && ['MAIL', 'RCPT', 'DATA'].includes(verb)) reply('530 5.7.0 authenticate first');
-      else if (verb === 'MAIL') {
+      } else if (!authenticated && ['MAIL', 'RCPT', 'DATA'].includes(verb)) {
+        reply('530 5.7.0 authenticate first');
+      } else if (verb === 'MAIL') {
         recipients = [];
         reply('250 2.1.0 ok');
       } else if (verb === 'RCPT') {
@@ -114,11 +116,14 @@ export async function startMailSink(
       } else if (verb === 'RSET') {
         recipients = [];
         reply('250 2.0.0 ok');
-      } else if (verb === 'NOOP') reply('250 2.0.0 ok');
-      else if (verb === 'QUIT') {
+      } else if (verb === 'NOOP') {
+        reply('250 2.0.0 ok');
+      } else if (verb === 'QUIT') {
         reply('221 2.0.0 bye');
         socket.end();
-      } else reply('502 5.5.1 not implemented');
+      } else {
+        reply('502 5.5.1 not implemented');
+      }
     };
     socket.setEncoding('utf8');
     socket.on('data', (chunk: string) => {
@@ -138,7 +143,9 @@ export async function startMailSink(
   const close = () =>
     new Promise<void>((done) => {
       server.close(() => done());
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
     });
   return { server, port: (server.address() as AddressInfo).port, ...credentials, messages, close };
 }

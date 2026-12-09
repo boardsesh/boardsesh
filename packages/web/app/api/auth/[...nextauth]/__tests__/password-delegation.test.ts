@@ -92,7 +92,9 @@ function backendResponse(
   options: { verified?: boolean; outcome?: string; status?: number; privateField?: boolean } = {},
 ) {
   return vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    if (typeof init?.body !== 'string') throw new Error('Expected serialized command');
+    if (typeof init?.body !== 'string') {
+      throw new Error('Expected serialized command');
+    }
     const command = JSON.parse(init.body) as { requestId: string };
     const body =
       options.outcome === 'invalid_credentials'
@@ -226,7 +228,9 @@ describe('public NextAuth App Router password delegation', () => {
   it('stops one client before the backend while another client keeps signing in', async () => {
     const fetchMock = backendResponse({ outcome: 'invalid_credentials' });
     vi.stubGlobal('fetch', fetchMock);
-    for (let attempt = 0; attempt < 10; attempt += 1) expect((await password()).status).toBe(401);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await password()).status).toBe(401);
+    }
     expect(fetchMock).toHaveBeenCalledTimes(10);
 
     // A forged first hop cannot buy a fresh bucket: the ingress appends the real one last.
@@ -250,7 +254,9 @@ describe('public NextAuth App Router password delegation', () => {
       expect((await response).status).toBe(401);
       expect(fetchMock).toHaveBeenCalledOnce();
       const init = fetchMock.mock.calls[0][1];
-      if (typeof init?.body !== 'string') throw new Error('Expected serialized command');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected serialized command');
+      }
       return (JSON.parse(init.body) as { clientAddress?: string }).clientAddress;
     }
     let fetchMock: ReturnType<typeof backendResponse>;
@@ -304,14 +310,18 @@ describe('public NextAuth App Router password delegation', () => {
     legacyAuthorize.mockResolvedValue({ id: 'legacy-user', email: 'legacy@example.com' });
     legacySignIn.mockResolvedValue(true);
     vi.stubGlobal('fetch', vi.fn());
-    for (let attempt = 0; attempt < 20; attempt += 1) expect((await passwordFromVisitor()).status).toBe(200);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      expect((await passwordFromVisitor()).status).toBe(200);
+    }
     expect(legacyAuthorize).toHaveBeenCalledTimes(20);
   });
   it('limits the 11th wrong legacy password from one visitor, with the same answer for every address', async () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
     legacyAuthorize.mockResolvedValue(null);
     vi.stubGlobal('fetch', vi.fn());
-    for (let attempt = 0; attempt < 10; attempt += 1) expect((await passwordFromVisitor()).status).toBe(401);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await passwordFromVisitor()).status).toBe(401);
+    }
     expect(legacyAuthorize).toHaveBeenCalledTimes(10);
 
     const existingAddress = await passwordFromVisitor();
@@ -350,7 +360,9 @@ describe('public NextAuth App Router password delegation', () => {
     legacyAuthorize.mockResolvedValue(null);
     vi.stubGlobal('fetch', vi.fn());
     const unproven = () => password('172.70.9.9', selected.email, { 'CF-Connecting-IP': clientAddress });
-    for (let attempt = 0; attempt < 10; attempt += 1) expect((await unproven()).status).toBe(401);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await unproven()).status).toBe(401);
+    }
     expect((await unproven()).status).toBe(429);
     expect(legacyAuthorize).toHaveBeenCalledTimes(10);
     warn.mockRestore();

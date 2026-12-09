@@ -96,8 +96,12 @@ function PartnerSignInForm({ view }: { view: SignInFormView }) {
 
   const updateField = (field: keyof LoginValues, value: string) => {
     setValues((previous) => ({ ...previous, [field]: value }));
-    if (errors[field]) setErrors((previous) => ({ ...previous, [field]: undefined }));
-    if (serverError) setServerError(null);
+    if (errors[field]) {
+      setErrors((previous) => ({ ...previous, [field]: undefined }));
+    }
+    if (serverError) {
+      setServerError(null);
+    }
   };
 
   const handleSubmit = async () => {
@@ -136,7 +140,9 @@ function PartnerSignInForm({ view }: { view: SignInFormView }) {
         id={formId}
         onSubmit={(event) => {
           event.preventDefault();
-          if (interactive) void handleSubmit();
+          if (interactive) {
+            void handleSubmit();
+          }
         }}
         error={serverError}
         maxWidth={false}

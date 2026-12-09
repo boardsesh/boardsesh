@@ -183,7 +183,9 @@ export default async function BoardSlugViewPage(props: BoardSlugViewPageProps) {
   }
 
   const parsedBoardParams = boardToRouteParamsFromAngleSegment(board, params.angle);
-  if (!parsedBoardParams) return notFound();
+  if (!parsedBoardParams) {
+    return notFound();
+  }
   const parsedParams = { ...parsedBoardParams, climb_uuid: extractUuidFromSlug(params.climb_uuid) };
 
   if (board.boardType === SPRAY_BOARD_TYPE) {
@@ -196,7 +198,9 @@ export default async function BoardSlugViewPage(props: BoardSlugViewPageProps) {
 
   try {
     const currentClimb = await getClimb(parsedParams);
-    if (!currentClimb) notFound();
+    if (!currentClimb) {
+      notFound();
+    }
 
     if (currentClimb.uuid !== parsedParams.climb_uuid) {
       // Keep the saved-board context and requested angle while retiring the

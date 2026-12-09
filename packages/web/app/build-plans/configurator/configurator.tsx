@@ -123,7 +123,9 @@ type ConfiguratorProps = {
  */
 export default function Configurator(props: ConfiguratorProps) {
   const { data: session, status } = useSession();
-  if (status === 'loading') return null;
+  if (status === 'loading') {
+    return null;
+  }
   const ownerId = session?.user?.id ?? null;
   const authSessionId = session?.authSessionId ?? null;
   return (
@@ -228,7 +230,9 @@ function OwnedConfigurator({
   const handleLocalCollisions = useCallback((id: string, hasCollisions: boolean) => {
     setCollidingArtworkIds((previous) => {
       const without = previous.filter((entry) => entry !== id);
-      if (!hasCollisions) return without.length === previous.length ? previous : without;
+      if (!hasCollisions) {
+        return without.length === previous.length ? previous : without;
+      }
       return previous.includes(id) ? previous : [...previous, id];
     });
   }, []);
@@ -274,7 +278,9 @@ function OwnedConfigurator({
   const reportStep = useCallback((step: CncConfiguratorStep) => {
     const timers = stepTimersRef.current;
     const existing = timers.get(step);
-    if (existing) clearTimeout(existing);
+    if (existing) {
+      clearTimeout(existing);
+    }
     timers.set(
       step,
       setTimeout(() => {
@@ -287,14 +293,18 @@ function OwnedConfigurator({
   useEffect(() => {
     const timers = stepTimersRef.current;
     return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
       timers.clear();
     };
   }, []);
 
   const hasReportedViewRef = useRef(false);
   useEffect(() => {
-    if (hasReportedViewRef.current) return;
+    if (hasReportedViewRef.current) {
+      return;
+    }
     hasReportedViewRef.current = true;
     trackCncFunnelEvent(
       cncBuildPlansPageViewed({ config: analyticsConfigRef.current, catalog_version: catalog.version }),
@@ -310,9 +320,13 @@ function OwnedConfigurator({
     let cancelled = false;
     void (async () => {
       const stored = await getPreference<unknown>(CNC_CONFIGURATOR_DRAFT_KEY);
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       const restored = fromOwnedDraft(stored, entries, ownerId, authSessionId);
-      if (restored) dispatch({ type: 'restoreDraft', state: restored });
+      if (restored) {
+        dispatch({ type: 'restoreDraft', state: restored });
+      }
       setIsDraftRestored(true);
     })();
     return () => {
@@ -321,7 +335,9 @@ function OwnedConfigurator({
   }, [entries, ownerId, authSessionId]);
 
   useEffect(() => {
-    if (!isDraftRestored) return;
+    if (!isDraftRestored) {
+      return;
+    }
     const timer = setTimeout(() => {
       void setPreference(CNC_CONFIGURATOR_DRAFT_KEY, { ownerId, authSessionId, draft: toDraft(state) });
     }, DRAFT_SAVE_DEBOUNCE_MS);
@@ -339,21 +355,33 @@ function OwnedConfigurator({
   const isLicenseeEmailEmpty = state.licenseeEmail.length === 0;
   const isLicenseeNameEmpty = state.licenseeName.length === 0;
   useEffect(() => {
-    if (hasPrefilledRef.current || !isDraftRestored) return;
+    if (hasPrefilledRef.current || !isDraftRestored) {
+      return;
+    }
     const email = session?.user?.email;
     const name = session?.user?.name;
-    if (!email && !name) return;
+    if (!email && !name) {
+      return;
+    }
     hasPrefilledRef.current = true;
-    if (email && isLicenseeEmailEmpty) dispatch({ type: 'setLicenseeEmail', value: email });
-    if (name && isLicenseeNameEmpty) dispatch({ type: 'setLicenseeName', value: name });
+    if (email && isLicenseeEmailEmpty) {
+      dispatch({ type: 'setLicenseeEmail', value: email });
+    }
+    if (name && isLicenseeNameEmpty) {
+      dispatch({ type: 'setLicenseeName', value: name });
+    }
   }, [session, isDraftRestored, isLicenseeEmailEmpty, isLicenseeNameEmpty]);
 
   // ------------------------------------------------------------------- actions
   const handleEntryChange = (entryKey: string) => {
     const next = entries.find((candidate) => catalogEntryKey(candidate) === entryKey);
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     dispatch({ type: 'selectEntry', entry: next });
-    if (boardFamilyKey(next) !== boardFamilyKey(entry)) reportStep('board');
+    if (boardFamilyKey(next) !== boardFamilyKey(entry)) {
+      reportStep('board');
+    }
     reportStep('size');
   };
 
@@ -399,15 +427,21 @@ function OwnedConfigurator({
     const newlyPlaced = state.artwork.filter(
       (item) => isArtworkReady(item) && !placedArtworkIdsRef.current.has(item.id),
     );
-    if (newlyPlaced.length === 0) return;
-    for (const item of newlyPlaced) placedArtworkIdsRef.current.add(item.id);
+    if (newlyPlaced.length === 0) {
+      return;
+    }
+    for (const item of newlyPlaced) {
+      placedArtworkIdsRef.current.add(item.id);
+    }
     trackCncFunnelEvent(cncArtworkPlaced({ config: analyticsConfigRef.current, artwork_count: state.artwork.length }));
   }, [artworkOk, state.artwork]);
 
   const handlePreview = async () => {
     if (!isAuthenticated) {
       await setPreference(CNC_CONFIGURATOR_DRAFT_KEY, { ownerId, authSessionId, draft: toDraft(state) });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        return;
+      }
       // The draft is already on disk, and OAuth leaves the page entirely, so the
       // callback has to carry the buyer back here for the restore to happen.
       openAuthModal({
@@ -421,7 +455,9 @@ function OwnedConfigurator({
     // this is the function a stale click or a re-render race could reach with
     // the button's disabled state out of date, and unrouteable artwork is
     // exactly the job this check exists to keep out of the generator's queue.
-    if (isArtworkBlocking || isRequestingPreview) return;
+    if (isArtworkBlocking || isRequestingPreview) {
+      return;
+    }
 
     trackCncFunnelEvent(cncPreviewRequested({ config: analyticsConfig, is_update: state.previewOrderId !== null }));
 
@@ -431,14 +467,18 @@ function OwnedConfigurator({
     // for.
     const sentConfigKey = currentConfigKey;
     const order = await requestPreview(configInput);
-    if (!order || !isMountedRef.current) return;
+    if (!order || !isMountedRef.current) {
+      return;
+    }
     seedOrder(order);
     dispatch({ type: 'previewCreated', orderId: order.id, licenceId: order.licenceId, configKey: sentConfigKey });
   };
 
   const handleFinalise = () => {
     const orderId = state.previewOrderId;
-    if (!orderId || !canFinalise || isFinalising) return;
+    if (!orderId || !canFinalise || isFinalising) {
+      return;
+    }
 
     void finalise({
       orderId,
@@ -694,7 +734,9 @@ function OwnedConfigurator({
               isDownloading={isDownloadingPreview}
               locale={locale}
               onDownload={() => {
-                if (previewOrder) void downloadPreview(previewOrder.licenceId);
+                if (previewOrder) {
+                  void downloadPreview(previewOrder.licenceId);
+                }
               }}
             />
 
@@ -814,10 +856,18 @@ function PreviewStep({
   const isReady = status === 'preview_ready';
 
   const note = (() => {
-    if (isRateLimited) return t('configurator.preview.rateLimited');
-    if (!order) return isAuthenticated ? t('configurator.preview.idle') : t('configurator.preview.signedOut');
-    if (status === 'preview_failed') return t('configurator.preview.failed');
-    if (!isReady) return t('configurator.preview.working');
+    if (isRateLimited) {
+      return t('configurator.preview.rateLimited');
+    }
+    if (!order) {
+      return isAuthenticated ? t('configurator.preview.idle') : t('configurator.preview.signedOut');
+    }
+    if (status === 'preview_failed') {
+      return t('configurator.preview.failed');
+    }
+    if (!isReady) {
+      return t('configurator.preview.working');
+    }
     return isStale ? t('configurator.preview.stale') : t('configurator.preview.ready');
   })();
 
@@ -832,8 +882,12 @@ function PreviewStep({
   const sheetLabel = (name: string): string => {
     const base = name.replace(/\.[^.]+$/, '');
     const panel = /^panel(\d+)$/.exec(base);
-    if (panel) return t('configurator.preview.panel', { number: Number(panel[1]) });
-    if (base === 'assembly') return t('configurator.preview.assembly');
+    if (panel) {
+      return t('configurator.preview.panel', { number: Number(panel[1]) });
+    }
+    if (base === 'assembly') {
+      return t('configurator.preview.assembly');
+    }
     return base;
   };
 
@@ -946,7 +1000,9 @@ function WallStep({
           value={selectedFamily}
           onChange={(event) => {
             const next = entries.find((candidate) => boardFamilyKey(candidate) === event.target.value);
-            if (next) onEntryChange(catalogEntryKey(next));
+            if (next) {
+              onEntryChange(catalogEntryKey(next));
+            }
           }}
         >
           {families.map((candidate) => (
@@ -1111,10 +1167,18 @@ function SummaryRail({
   }
 
   const previewLabel = (() => {
-    if (isRequesting) return t('cta.previewing');
-    if (!isAuthenticated) return t('cta.previewSignedOut');
-    if (isFailed && !isStale) return t('cta.previewRetry');
-    if (isStale) return t('cta.previewUpdate');
+    if (isRequesting) {
+      return t('cta.previewing');
+    }
+    if (!isAuthenticated) {
+      return t('cta.previewSignedOut');
+    }
+    if (isFailed && !isStale) {
+      return t('cta.previewRetry');
+    }
+    if (isStale) {
+      return t('cta.previewUpdate');
+    }
     return t('cta.preview');
   })();
 

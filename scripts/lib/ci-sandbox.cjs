@@ -21,14 +21,20 @@ const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 /** PURE: `ci-sandbox/<workflowKey>/pr-<number>/`, without `refs/heads/`. */
 function sandboxPrefix(workflowKey, prNumber) {
-  if (!WORKFLOW_KEY.test(String(workflowKey))) throw new Error(`Invalid sandbox workflow key '${workflowKey}'.`);
-  if (!PR_NUMBER.test(String(prNumber))) throw new Error(`Invalid sandbox PR number '${prNumber}'.`);
+  if (!WORKFLOW_KEY.test(String(workflowKey))) {
+    throw new Error(`Invalid sandbox workflow key '${workflowKey}'.`);
+  }
+  if (!PR_NUMBER.test(String(prNumber))) {
+    throw new Error(`Invalid sandbox PR number '${prNumber}'.`);
+  }
   return `${SANDBOX_ROOT}/${workflowKey}/pr-${prNumber}/`;
 }
 
 /** PURE: true when `ref` is a sandbox branch for exactly this workflow and PR. */
 function isSandboxRef(ref, workflowKey, prNumber) {
-  if (typeof ref !== 'string') return false;
+  if (typeof ref !== 'string') {
+    return false;
+  }
   let prefix;
   try {
     prefix = `refs/heads/${sandboxPrefix(workflowKey, prNumber)}`;
@@ -40,7 +46,9 @@ function isSandboxRef(ref, workflowKey, prNumber) {
 
 /** PURE: true when `ref` is any sandbox branch for this workflow. */
 function isAnySandboxRef(ref, workflowKey) {
-  if (typeof ref !== 'string' || !WORKFLOW_KEY.test(String(workflowKey))) return false;
+  if (typeof ref !== 'string' || !WORKFLOW_KEY.test(String(workflowKey))) {
+    return false;
+  }
   const match = /^refs\/heads\/ci-sandbox\/([a-z0-9-]+)\/pr-([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(ref);
   return match !== null && match[1] === workflowKey;
 }
@@ -50,7 +58,9 @@ async function deleteRef(github, context, ref) {
     await github.rest.git.deleteRef({ ...context.repo, ref: ref.replace(/^refs\//, '') });
   } catch (error) {
     // Already gone: a concurrent cleanup or the branch sweep got there first.
-    if (error?.status !== 404 && error?.status !== 422) throw error;
+    if (error?.status !== 404 && error?.status !== 422) {
+      throw error;
+    }
   }
 }
 
@@ -62,12 +72,18 @@ async function deleteRef(github, context, ref) {
  * those refs are removed first.
  */
 async function handOffToSandbox({ github, context, core, workflowKey, workflowFile, prNumber, inputs, sha }) {
-  if (!COMMIT_SHA.test(String(sha))) throw new Error(`Sandbox needs a full commit SHA, got '${sha}'.`);
-  if (!RUN_ID.test(String(context.runId))) throw new Error(`Invalid run id '${context.runId}'.`);
+  if (!COMMIT_SHA.test(String(sha))) {
+    throw new Error(`Sandbox needs a full commit SHA, got '${sha}'.`);
+  }
+  if (!RUN_ID.test(String(context.runId))) {
+    throw new Error(`Invalid run id '${context.runId}'.`);
+  }
   const prefix = sandboxPrefix(workflowKey, prNumber);
   const stale = await github.paginate(github.rest.git.listMatchingRefs, { ...context.repo, ref: `heads/${prefix}` });
   for (const { ref } of stale) {
-    if (typeof ref === 'string' && ref.startsWith(`refs/heads/${prefix}`)) await deleteRef(github, context, ref);
+    if (typeof ref === 'string' && ref.startsWith(`refs/heads/${prefix}`)) {
+      await deleteRef(github, context, ref);
+    }
   }
   const branch = `${prefix}${context.runId}`;
   await github.rest.git.createRef({ ...context.repo, ref: `refs/heads/${branch}`, sha });

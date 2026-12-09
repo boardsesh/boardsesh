@@ -59,7 +59,9 @@ function getRequestUrl(input: RequestInfo | URL): URL | null {
 }
 
 function getRequestMethod(input: RequestInfo | URL, init?: RequestInit): string {
-  if (init?.method) return init.method.toUpperCase();
+  if (init?.method) {
+    return init.method.toUpperCase();
+  }
   if (typeof input !== 'string' && 'method' in input && typeof input.method === 'string') {
     return input.method.toUpperCase();
   }
@@ -67,16 +69,22 @@ function getRequestMethod(input: RequestInfo | URL, init?: RequestInit): string 
 }
 
 function getRequestSignal(input: RequestInfo | URL, init?: RequestInit): AbortSignal | undefined {
-  if (init?.signal !== undefined) return init.signal ?? undefined;
+  if (init?.signal !== undefined) {
+    return init.signal ?? undefined;
+  }
   return typeof input !== 'string' && 'signal' in input ? input.signal : undefined;
 }
 
 function isNextAuthCookieRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
   const requestUrl = getRequestUrl(input);
-  if (!requestUrl || requestUrl.origin !== window.location.origin) return false;
+  if (!requestUrl || requestUrl.origin !== window.location.origin) {
+    return false;
+  }
 
   const pathname = requestUrl.pathname.endsWith('/') ? requestUrl.pathname.slice(0, -1) : requestUrl.pathname;
-  if (pathname === NEXTAUTH_SESSION_PATH || pathname === NEXTAUTH_CSRF_PATH) return true;
+  if (pathname === NEXTAUTH_SESSION_PATH || pathname === NEXTAUTH_CSRF_PATH) {
+    return true;
+  }
 
   const method = getRequestMethod(input, init);
   const isMutation = method !== 'GET' && method !== 'HEAD';
@@ -96,8 +104,11 @@ function abortReason(signal: AbortSignal): unknown {
 function createBoundedAuthSignal(sourceSignal?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
   const controller = new AbortController();
   const abortFromSource = () => controller.abort(sourceSignal?.reason);
-  if (sourceSignal?.aborted) abortFromSource();
-  else sourceSignal?.addEventListener('abort', abortFromSource, { once: true });
+  if (sourceSignal?.aborted) {
+    abortFromSource();
+  } else {
+    sourceSignal?.addEventListener('abort', abortFromSource, { once: true });
+  }
 
   const timeout = setTimeout(
     () => controller.abort(new Error('NextAuth cookie operation timed out')),
@@ -118,7 +129,9 @@ function enqueueFallback<Result>(
   signal?: AbortSignal,
 ): Promise<Result> {
   const guardedOperation = () => {
-    if (signal?.aborted) return Promise.reject(abortReason(signal));
+    if (signal?.aborted) {
+      return Promise.reject(abortReason(signal));
+    }
     return operation();
   };
   const queuedResult = state.fallbackQueue.then(guardedOperation, guardedOperation);
@@ -126,7 +139,9 @@ function enqueueFallback<Result>(
     () => undefined,
     () => undefined,
   );
-  if (!signal) return queuedResult;
+  if (!signal) {
+    return queuedResult;
+  }
 
   return new Promise<Result>((resolve, reject) => {
     const rejectFromAbort = () => reject(abortReason(signal));
@@ -166,10 +181,16 @@ function runWithCookieLock<Result>(
 }
 
 function isSessionIdentity(candidate: unknown): candidate is { user: { id: string }; authSessionId: string } {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return false;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return false;
+  }
   const session = candidate as Record<string, unknown>;
-  if (typeof session.authSessionId !== 'string' || !session.authSessionId.trim()) return false;
-  if (typeof session.user !== 'object' || session.user === null || Array.isArray(session.user)) return false;
+  if (typeof session.authSessionId !== 'string' || !session.authSessionId.trim()) {
+    return false;
+  }
+  if (typeof session.user !== 'object' || session.user === null || Array.isArray(session.user)) {
+    return false;
+  }
   const user = session.user as Record<string, unknown>;
   return typeof user.id === 'string' && Boolean(user.id.trim());
 }
@@ -184,15 +205,21 @@ function isAnonymousSession(candidate: unknown): boolean {
 }
 
 function readCsrfToken(candidate: unknown): string | null {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return null;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return null;
+  }
   const csrfToken = (candidate as Record<string, unknown>).csrfToken;
   return typeof csrfToken === 'string' && csrfToken ? csrfToken : null;
 }
 
 function readValidatedSignOutUrl(candidate: unknown, callbackUrl: string): string | null {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return null;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return null;
+  }
   const responseUrl = (candidate as Record<string, unknown>).url;
-  if (typeof responseUrl !== 'string' || !responseUrl) return null;
+  if (typeof responseUrl !== 'string' || !responseUrl) {
+    return null;
+  }
 
   try {
     const parsingBaseUrl = window.location.origin;
@@ -220,7 +247,9 @@ function broadcastExpoAuthChange(
     | { type: 'signout-started'; identity: NextAuthSessionIdentity }
     | { type: 'confirmed-signout'; identity: NextAuthSessionIdentity },
 ): void {
-  if (typeof BroadcastChannel === 'undefined') return;
+  if (typeof BroadcastChannel === 'undefined') {
+    return;
+  }
   try {
     const channel = new BroadcastChannel(EXPO_AUTH_CHANNEL_NAME);
     channel.postMessage({
@@ -238,7 +267,9 @@ function broadcastExpoAuthChange(
 
 function redirectTo(url: string): void {
   window.location.href = url;
-  if (url.includes('#')) window.location.reload();
+  if (url.includes('#')) {
+    window.location.reload();
+  }
 }
 
 /**
@@ -254,13 +285,17 @@ function redirectTo(url: string): void {
  * remains outside this Phase 0 boundary. Expo web OAuth is currently disabled.
  */
 export function installNextAuthCookieFetchLock(): void {
-  if (typeof window === 'undefined' || typeof globalThis.fetch !== 'function') return;
+  if (typeof window === 'undefined' || typeof globalThis.fetch !== 'function') {
+    return;
+  }
 
   const lockGlobal = globalThis as FetchLockGlobal;
   // Keep the record outside the wrapped function. HMR can reevaluate this module,
   // and observability tools can wrap fetch after installation; wrapping that new
   // outer function again would recurse into the existing non-reentrant lock.
-  if (lockGlobal[LOCK_INSTALLATION_KEY]) return;
+  if (lockGlobal[LOCK_INSTALLATION_KEY]) {
+    return;
+  }
 
   const state: FetchLockState = {
     originalFetch: globalThis.fetch,
@@ -269,7 +304,9 @@ export function installNextAuthCookieFetchLock(): void {
   };
   const lockedFetch: typeof fetch = (input, init) => {
     const performUnboundedFetch = () => state.originalFetch.call(globalThis, input, init);
-    if (!isNextAuthCookieRequest(input, init)) return performUnboundedFetch();
+    if (!isNextAuthCookieRequest(input, init)) {
+      return performUnboundedFetch();
+    }
 
     const sourceSignal = getRequestSignal(input, init);
     const boundedSignal = createBoundedAuthSignal(sourceSignal);
@@ -302,7 +339,9 @@ export async function guardedNextAuthSignOut(
   installNextAuthCookieFetchLock();
   const lockGlobal = globalThis as FetchLockGlobal;
   const state = lockGlobal[LOCK_INSTALLATION_KEY];
-  if (!state) throw new Error('NextAuth cookie lock is unavailable');
+  if (!state) {
+    throw new Error('NextAuth cookie lock is unavailable');
+  }
 
   const callbackUrl = options.callbackUrl ?? window.location.href;
   const boundedSignal = createBoundedAuthSignal();
@@ -347,7 +386,9 @@ export async function guardedNextAuthSignOut(
           signal: boundedSignal.signal,
         });
         const csrfToken = readCsrfToken(await readJson(csrfResponse));
-        if (!csrfResponse.ok || !csrfToken) throw new Error('Unable to prepare sign out');
+        if (!csrfResponse.ok || !csrfToken) {
+          throw new Error('Unable to prepare sign out');
+        }
 
         localChange = browserSessionGuard().expectLocalChange();
         const signOutResponse = await originalFetch.call(globalThis, NEXTAUTH_SIGNOUT_PATH, {
@@ -366,9 +407,13 @@ export async function guardedNextAuthSignOut(
         if (signOutResponse.status === 409) {
           return { status: 'identity-changed' as const, url: callbackUrl };
         }
-        if (!signOutResponse.ok) throw new Error('Unable to sign out');
+        if (!signOutResponse.ok) {
+          throw new Error('Unable to sign out');
+        }
         const validatedSignOutUrl = readValidatedSignOutUrl(signOutBody, callbackUrl);
-        if (!validatedSignOutUrl) throw new Error('Unable to confirm sign out');
+        if (!validatedSignOutUrl) {
+          throw new Error('Unable to confirm sign out');
+        }
         return { status: 'signed-out' as const, url: validatedSignOutUrl };
       },
       state,
@@ -389,8 +434,11 @@ export async function guardedNextAuthSignOut(
 
   if (result.status === 'signed-out') {
     broadcastExpoAuthChange({ type: 'confirmed-signout', identity });
-    if (localChange) localChange.extend();
-    else browserSessionGuard().expectLocalChange();
+    if (localChange) {
+      localChange.extend();
+    } else {
+      browserSessionGuard().expectLocalChange();
+    }
   } else {
     broadcastExpoAuthChange({ type: 'credential-rotation' });
     // The cookie names another login: that change came from elsewhere, and the
@@ -402,6 +450,8 @@ export async function guardedNextAuthSignOut(
   // browser message loss, after releasing the non-reentrant outer lock.
   requestWebSessionRefresh(signOutEpoch);
   await getSession();
-  if (options.redirect ?? true) redirectTo(result.url);
+  if (options.redirect ?? true) {
+    redirectTo(result.url);
+  }
   return result;
 }

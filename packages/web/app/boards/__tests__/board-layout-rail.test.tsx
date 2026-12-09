@@ -44,7 +44,9 @@ function renderRail() {
     scrollLeft: { configurable: true, writable: true, value: 0 },
   });
   const firstCard = rail.firstElementChild;
-  if (!firstCard) throw new Error('Missing rail card');
+  if (!firstCard) {
+    throw new Error('Missing rail card');
+  }
   vi.spyOn(firstCard, 'getBoundingClientRect').mockReturnValue({ width: 205 } as DOMRect);
   const scrollBy = vi.fn();
   const scrollTo = vi.fn();

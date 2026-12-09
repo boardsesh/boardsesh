@@ -118,17 +118,22 @@ export default function WebhookDialog({
           clientId,
         }),
       ]);
-      if (generation.current !== requestGeneration || currentIdentity.current !== identity) return;
+      if (generation.current !== requestGeneration || currentIdentity.current !== identity) {
+        return;
+      }
       const configured = settings.partnerWebhookSettings;
       setLoaded({ identity, settings: configured, deliveries: deliveries.partnerWebhookDeliveries });
       setUrl(configured?.url ?? '');
       setEvents(configured?.events ?? [...EVENTS]);
       setEnabled(configured ? deliveriesRequested(configured) : true);
     } catch {
-      if (generation.current === requestGeneration && currentIdentity.current === identity)
+      if (generation.current === requestGeneration && currentIdentity.current === identity) {
         setProblem(t('webhooks.failed'));
+      }
     } finally {
-      if (generation.current === requestGeneration && currentIdentity.current === identity) setLoading(false);
+      if (generation.current === requestGeneration && currentIdentity.current === identity) {
+        setLoading(false);
+      }
     }
   }, [clientId, identity, session?.user?.id, t, token]);
 
@@ -140,7 +145,9 @@ export default function WebhookDialog({
   }, [load]);
 
   const run = async (action: WebhookAction) => {
-    if (!token || !current || working || visibleSecret) return;
+    if (!token || !current || working || visibleSecret) {
+      return;
+    }
     const operationGeneration = ++generation.current;
     setWorking(true);
     setProblem(null);
@@ -172,22 +179,33 @@ export default function WebhookDialog({
         );
         credentials = response.updatePartnerWebhook;
       }
-      if (generation.current !== operationGeneration || currentIdentity.current !== identity) return;
+      if (generation.current !== operationGeneration || currentIdentity.current !== identity) {
+        return;
+      }
       if (credentials) {
         setLoaded({ ...current, settings: credentials.settings });
         setUrl(credentials.settings.url);
         setEvents(credentials.settings.events);
         setEnabled(deliveriesRequested(credentials.settings));
-        if (credentials.secret) setSecret({ identity, text: credentials.secret });
+        if (credentials.secret) {
+          setSecret({ identity, text: credentials.secret });
+        }
       }
       setNotice(action === 'test' ? (verifying ? 'verify' : 'test') : 'saved');
     } catch (error) {
-      if (generation.current !== operationGeneration || currentIdentity.current !== identity) return;
+      if (generation.current !== operationGeneration || currentIdentity.current !== identity) {
+        return;
+      }
       const classified = classifyConsoleError(error);
-      if (classified.kind === 'sign-in-again') setSignInAgain(true);
-      else setProblem(classified.kind === 'invalid-input' ? classified.message : t('webhooks.failed'));
+      if (classified.kind === 'sign-in-again') {
+        setSignInAgain(true);
+      } else {
+        setProblem(classified.kind === 'invalid-input' ? classified.message : t('webhooks.failed'));
+      }
     } finally {
-      if (generation.current === operationGeneration && currentIdentity.current === identity) setWorking(false);
+      if (generation.current === operationGeneration && currentIdentity.current === identity) {
+        setWorking(false);
+      }
     }
   };
 

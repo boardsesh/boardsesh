@@ -138,13 +138,17 @@ const desired = desiredCloudflareState;
 
 function requiredDnsRecord(name: string): DnsRecordDesired {
   const record = desired.dnsRecords.find((candidate) => candidate.name === name);
-  if (!record) throw new Error(`Expected ${name} in desired Cloudflare DNS state`);
+  if (!record) {
+    throw new Error(`Expected ${name} in desired Cloudflare DNS state`);
+  }
   return record;
 }
 
 function requiredFullyManagedDnsRecord(name: string): FullyManagedDnsRecordDesired {
   const record = requiredDnsRecord(name);
-  if (record.management !== 'full') throw new Error(`Expected ${name} to be fully managed`);
+  if (record.management !== 'full') {
+    throw new Error(`Expected ${name} to be fully managed`);
+  }
   return record;
 }
 
@@ -1379,17 +1383,25 @@ function evaluateCrawlerExpression(
       String(request.pathname.endsWith(suffix)),
     );
   const tokens = parsed.match(/true|false|not|and|or|[()]/g) ?? [];
-  if (tokens.join('') !== parsed.replaceAll(/\s/g, '')) throw new Error(`Unexpected WAF grammar: ${parsed}`);
+  if (tokens.join('') !== parsed.replaceAll(/\s/g, '')) {
+    throw new Error(`Unexpected WAF grammar: ${parsed}`);
+  }
   let cursor = 0;
   const atom = (): boolean => {
     const token = tokens[cursor++];
-    if (token === 'not') return !atom();
+    if (token === 'not') {
+      return !atom();
+    }
     if (token === '(') {
       const result = disjunction();
-      if (tokens[cursor++] !== ')') throw new Error('Unbalanced WAF expression');
+      if (tokens[cursor++] !== ')') {
+        throw new Error('Unbalanced WAF expression');
+      }
       return result;
     }
-    if (token !== 'true' && token !== 'false') throw new Error('Unexpected WAF token');
+    if (token !== 'true' && token !== 'false') {
+      throw new Error('Unexpected WAF token');
+    }
     return token === 'true';
   };
   const conjunction = (): boolean => {
@@ -1411,7 +1423,9 @@ function evaluateCrawlerExpression(
     return result;
   };
   const result = disjunction();
-  if (cursor !== tokens.length) throw new Error('Unconsumed WAF tokens');
+  if (cursor !== tokens.length) {
+    throw new Error('Unconsumed WAF tokens');
+  }
   return result;
 }
 
@@ -1435,7 +1449,9 @@ describe('automation default-deny (allow-list model)', () => {
   /** Full shipped expressions preserve boolean/path scopes, not just UA token membership. */
   const blockedAtEdge = (userAgent: string): boolean => {
     const request = { userAgent, pathname: '/kilter', method: 'GET', host: WWW_HOSTNAME };
-    if (evaluateCrawlerExpression(allowRule.expression, request)) return false;
+    if (evaluateCrawlerExpression(allowRule.expression, request)) {
+      return false;
+    }
     return (
       evaluateCrawlerExpression(blockRule.expression, request) ||
       evaluateCrawlerExpression(defaultDenyRule.expression, request)
@@ -1686,7 +1702,9 @@ describe('Perplexity public-guide bot exception (#8122)', () => {
   const expressionParts = exception.expression.match(
     /^\(http\.request\.method eq "([^"]+)" and http\.host eq "([^"]+)" and lower\(http\.user_agent\) contains "([^"]+)" and http\.request\.uri\.path in \{((?:"[^"]+" ?)+)\}\)$/,
   );
-  if (!expressionParts) throw new Error('Unexpected public-guide exception grammar');
+  if (!expressionParts) {
+    throw new Error('Unexpected public-guide exception grammar');
+  }
   const [, allowedMethod, allowedHost, agentToken, pathSet] = expressionParts;
   const allowedPaths = [...pathSet.matchAll(/"([^"]+)"/g)].map(([, path]) => path);
   const matches = (path: string, method = 'GET', host = 'www.boardsesh.com', agent = 'PerplexityBot') =>
@@ -2300,7 +2318,9 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
         body: init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : undefined,
       });
 
-      if (url.pathname === '/client/v4/zones') return envelope([{ id: 'zone-1', name: desired.zoneName }]);
+      if (url.pathname === '/client/v4/zones') {
+        return envelope([{ id: 'zone-1', name: desired.zoneName }]);
+      }
       if (url.pathname === '/client/v4/zones/zone-1') {
         return (
           phaseResponses[`${method} ${url.pathname}`] ??
@@ -2310,12 +2330,20 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
       if (url.pathname === '/client/v4/zones/zone-1/dns_records') {
         return envelope(dnsByName[url.searchParams.get('name') ?? ''] ?? []);
       }
-      if (url.pathname.startsWith('/client/v4/zones/zone-1/dns_records/')) return envelope({});
-      if (url.pathname === '/client/v4/zones/zone-1/settings/ssl') return envelope({ id: 'ssl', value: 'strict' });
-      if (url.pathname === '/client/v4/zones/zone-1/dns_settings') return envelope({ flatten_all_cnames: false });
+      if (url.pathname.startsWith('/client/v4/zones/zone-1/dns_records/')) {
+        return envelope({});
+      }
+      if (url.pathname === '/client/v4/zones/zone-1/settings/ssl') {
+        return envelope({ id: 'ssl', value: 'strict' });
+      }
+      if (url.pathname === '/client/v4/zones/zone-1/dns_settings') {
+        return envelope({ flatten_all_cnames: false });
+      }
       if (url.pathname.includes('/rulesets/phases/')) {
         const response = phaseResponses[`${method} ${url.pathname}`];
-        if (response) return response;
+        if (response) {
+          return response;
+        }
         return envelope({ id: 'ruleset-id', rules: [] });
       }
       // R2 is only fetched when CLOUDFLARE_ACCOUNT_ID is set.
@@ -2327,7 +2355,9 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
         return envelope({ domains: method === 'GET' ? readCustomDomains(bucketName) : [] });
       }
       if (url.pathname.endsWith('/domains/managed')) {
-        if (method === 'GET') return envelope({ bucketId: 'bucket-id', domain: 'example.r2.dev', enabled: true });
+        if (method === 'GET') {
+          return envelope({ bucketId: 'bucket-id', domain: 'example.r2.dev', enabled: true });
+        }
         return envelope({ bucketId: 'bucket-id', domain: 'example.r2.dev', enabled: false });
       }
       if (url.pathname.endsWith('/cors')) {
@@ -2482,9 +2512,13 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     async (freshRead) => {
       let privateReads = 0;
       const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()), (bucketName) => {
-        if (bucketName !== 'boardsesh-user-private') return [];
+        if (bucketName !== 'boardsesh-user-private') {
+          return [];
+        }
         privateReads += 1;
-        if (privateReads === 1) return [USER_EXPORT_LIFECYCLE_RULE];
+        if (privateReads === 1) {
+          return [USER_EXPORT_LIFECYCLE_RULE];
+        }
         return freshRead === 'unreadable'
           ? null
           : [
@@ -2895,7 +2929,9 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
   /** Pull a `['a', 'b']`-shaped literal out of a repo source file, so a drift guard reads the real list. */
   function stringArrayLiteral(source: string, declaration: string): string[] {
     const match = source.match(new RegExp(`${declaration} = \\[([\\s\\S]*?)\\]`));
-    if (!match) throw new Error(`Could not find "${declaration}" — the drift guard is reading the wrong file`);
+    if (!match) {
+      throw new Error(`Could not find "${declaration}" — the drift guard is reading the wrong file`);
+    }
     return [...match[1].matchAll(/'([^']+)'/g)].map((quoted) => quoted[1]);
   }
 
@@ -3018,11 +3054,13 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
     const codec = readFileSync('packages/shared/auth-protocol/src/browser-session-cookie.ts', 'utf8');
     const baseNames = [codec.match(/login: '([^']+)'/)?.[1], codec.match(/bridged: '([^']+)'/)?.[1]];
     expect(baseNames).toEqual(['boardsesh.session_token', 'boardsesh.bridged_session_token']);
-    for (const baseName of baseNames)
-      for (const cookieName of [`__Secure-${baseName}`, `${baseName}`])
+    for (const baseName of baseNames) {
+      for (const cookieName of [`__Secure-${baseName}`, `${baseName}`]) {
         expect(FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS.some((substring) => cookieName.includes(substring))).toBe(
           true,
         );
+      }
+    }
     // Each name is matched by its own substring: neither covers the other.
     expect('__Secure-boardsesh.bridged_session_token').not.toContain('boardsesh.session_token');
   });
@@ -3030,8 +3068,9 @@ describe('www list + climb-view HTML cache rule (#4652)', () => {
   it('never caches the www auth and token endpoints, whatever they answer (#7596)', () => {
     expect(WWW_API_PATH_PREFIX).toBe('/api/');
     expect(expression).toContain('not starts_with(http.request.uri.path, "/api/")');
-    for (const path of ['/api/auth/session', '/api/auth/csrf', '/api/internal/ws-auth'])
+    for (const path of ['/api/auth/session', '/api/auth/csrf', '/api/internal/ws-auth']) {
       expect(path.startsWith(WWW_API_PATH_PREFIX)).toBe(true);
+    }
     // The only other www cache rule is the board render's own prefix.
     expect(BOARD_RENDER_CACHE_EXPRESSION).toBe(
       '(http.host eq "www.boardsesh.com" and starts_with(http.request.uri.path, "/api/internal/board-render"))',
@@ -3693,14 +3732,18 @@ describe('Claude search path scope at the edge (#8122)', () => {
   });
   it('preserves the five-rule quota and Free-plan expression limits', () => {
     expect(desired.wafRules).toHaveLength(5);
-    for (const rule of desired.wafRules) expect(rule.expression.length).toBeLessThan(4096);
+    for (const rule of desired.wafRules) {
+      expect(rule.expression.length).toBeLessThan(4096);
+    }
   });
 });
 
 /** A numeric `const NAME = 123;` from a backend source file, read as text so no backend module loads here. */
 function backendConstant(path: string, name: string): number {
   const match = new RegExp(`const ${name} = ([\\d_]+);`).exec(readFileSync(path, 'utf8'));
-  if (!match) throw new Error(`${name} is no longer a numeric constant in ${path}`);
+  if (!match) {
+    throw new Error(`${name} is no longer a numeric constant in ${path}`);
+  }
   return Number(match[1].replaceAll('_', ''));
 }
 
@@ -3832,7 +3875,9 @@ describe('partner API flood exemption', () => {
     for (const entry of PARTNER_API_FLOOD_EXEMPT_ADDRESSES) {
       const [address, prefix] = entry.split('/');
       expect(isIP(address ?? ''), entry).not.toBe(0);
-      if (prefix !== undefined) expect(prefix, entry).toMatch(/^\d{1,3}$/);
+      if (prefix !== undefined) {
+        expect(prefix, entry).toMatch(/^\d{1,3}$/);
+      }
     }
     for (const zone of PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES) {
       expect(zone).toMatch(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/);
@@ -3844,7 +3889,9 @@ describe('partner API flood exemption', () => {
     expect(exemption?.action).toBe('skip');
     expect(exemption?.action_parameters).toEqual({ phases: ['http_ratelimit'] });
     expect(exemption?.expression.startsWith(`(http.host eq "${API_HOSTNAME}" and `)).toBe(true);
-    for (const host of [WWW_HOSTNAME, WS_HOSTNAME]) expect(exemption?.expression).not.toContain(host);
+    for (const host of [WWW_HOSTNAME, WS_HOSTNAME]) {
+      expect(exemption?.expression).not.toContain(host);
+    }
   });
 
   it('lists every API-host rate-limit rule the exemption would also skip', () => {
@@ -3894,7 +3941,9 @@ describe('zone plan gate', () => {
     const converged = MANAGED_RULE_PHASES.flatMap((phase) =>
       phase.selectDesired(desiredCloudflareState).map((rule) => rule.description),
     );
-    for (const rule of withheldCloudflareRules) expect(converged).not.toContain(rule.description);
+    for (const rule of withheldCloudflareRules) {
+      expect(converged).not.toContain(rule.description);
+    }
     const withheldDescriptions = new Set(withheldCloudflareRules.map((rule) => rule.description));
     expect(desiredCloudflareState.wafRules).toEqual(
       declaredCloudflareState.wafRules.filter((rule) => !withheldDescriptions.has(rule.description)),
@@ -3981,7 +4030,9 @@ describe('zone plan gate', () => {
     const { desired: proState } = resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'pro', {});
     const ruleFields = new Set(['description', 'expression', 'action', 'action_parameters', 'ratelimit', 'enabled']);
     for (const rule of [...proState.wafRules, ...proState.rateLimitRules]) {
-      for (const key of Object.keys(rule)) expect(ruleFields, `${rule.description}: ${key}`).toContain(key);
+      for (const key of Object.keys(rule)) {
+        expect(ruleFields, `${rule.description}: ${key}`).toContain(key);
+      }
     }
   });
 

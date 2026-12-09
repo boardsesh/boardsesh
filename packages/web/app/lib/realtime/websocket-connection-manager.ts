@@ -79,7 +79,9 @@ class WebSocketConnectionManager {
     });
 
     attach('ping', (received: boolean) => {
-      if (received) markActivity();
+      if (received) {
+        markActivity();
+      }
     });
 
     attach('pong', (received: boolean) => {
@@ -147,7 +149,9 @@ class WebSocketConnectionManager {
   // Health check to proactively terminate stale sockets on iOS Safari background kills.
   // Only runs while the tab is visible — paused on hide, resumed on visibility return.
   private startHealthCheck() {
-    if (this.intervalId) return;
+    if (this.intervalId) {
+      return;
+    }
     this.intervalId = setInterval(() => {
       const now = Date.now();
       this.clients.forEach((record) => {
@@ -181,7 +185,9 @@ class WebSocketConnectionManager {
 
     // Immediately check if the primary connection went stale while hidden
     const primary = this.getPrimary();
-    if (!primary) return;
+    if (!primary) {
+      return;
+    }
 
     const now = Date.now();
     const isStale = now - primary.lastActivity > STALE_GRACE_MS;
@@ -195,7 +201,9 @@ class WebSocketConnectionManager {
     const name = targetName || this.primaryName;
     if (name) {
       const byName = Array.from(this.clients.values()).find((c) => c.name === name);
-      if (byName) return byName;
+      if (byName) {
+        return byName;
+      }
     }
     // Fallback to first client if primary not set
     return this.clients.values().next().value;

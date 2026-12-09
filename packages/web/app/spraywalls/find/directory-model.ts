@@ -33,15 +33,25 @@ export function parseSprayDirectoryQuery(searchParams: DirectorySearchParams): D
 
 export function buildSprayDirectoryHref(query: DirectoryQuery, page = 1): string {
   const params = new URLSearchParams();
-  if (query.query) params.set('q', query.query);
-  for (const angle of query.angles ?? []) params.append('angle', String(angle));
+  if (query.query) {
+    params.set('q', query.query);
+  }
+  for (const angle of query.angles ?? []) {
+    params.append('angle', String(angle));
+  }
   if (query.latitude !== null && query.longitude !== null) {
-    if (query.place) params.set('place', query.place);
+    if (query.place) {
+      params.set('place', query.place);
+    }
     params.set('lat', String(query.latitude));
     params.set('lng', String(query.longitude));
-    if (query.radiusKm !== null) params.set('radius', String(query.radiusKm));
+    if (query.radiusKm !== null) {
+      params.set('radius', String(query.radiusKm));
+    }
   }
-  if (page > 1) params.set('page', String(page));
+  if (page > 1) {
+    params.set('page', String(page));
+  }
   return params.size ? `${SPRAY_DIRECTORY_PATH}?${params}` : SPRAY_DIRECTORY_PATH;
 }
 
@@ -66,8 +76,9 @@ export function sprayDirectoryPins(walls: readonly SprayWallDirectoryEntry[]): M
       wall.longitude == null ||
       !Number.isFinite(wall.latitude) ||
       !Number.isFinite(wall.longitude)
-    )
+    ) {
       return [];
+    }
     return [
       {
         uuid: wall.uuid,

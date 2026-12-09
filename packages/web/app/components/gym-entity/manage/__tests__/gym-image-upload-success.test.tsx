@@ -60,7 +60,9 @@ afterEach(() => {
 
 function pickImage(container: HTMLElement, kind: 'photo' | 'logo'): void {
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
-  if (!input) throw new Error('Upload input was not rendered');
+  if (!input) {
+    throw new Error('Upload input was not rendered');
+  }
   const file =
     kind === 'logo'
       ? new File(['logo-image'], 'logo.gif', { type: 'image/gif' })
@@ -118,8 +120,11 @@ describe.each(['photo', 'logo'] as const)('Gym %s upload attachment', (kind) => 
     pickImage(container, kind);
 
     await waitFor(() => {
-      if (kind === 'logo') expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('upload'), 'error');
-      else expect(screen.getByRole('alert').textContent).toContain('upload');
+      if (kind === 'logo') {
+        expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('upload'), 'error');
+      } else {
+        expect(screen.getByRole('alert').textContent).toContain('upload');
+      }
     });
     expect(onGymChange).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();

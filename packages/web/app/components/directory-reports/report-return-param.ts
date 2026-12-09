@@ -25,7 +25,9 @@ export function buildReportReturnPath(pathname: string, search: string, key: str
 export function readReportReturnKey(search: string): string | null {
   const values = new URLSearchParams(search).getAll(REPORT_PARAM);
   // A repeated param is a crafted or double-appended URL; it opens nothing.
-  if (values.length !== 1) return null;
+  if (values.length !== 1) {
+    return null;
+  }
   const [value] = values;
   return REPORT_KEY_PATTERN.test(value) ? value : null;
 }

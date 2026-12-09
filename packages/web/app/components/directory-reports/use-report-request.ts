@@ -61,31 +61,48 @@ export function useReportRequest({
 
   const request = useCallback(
     (key: string) => {
-      if (status === 'authenticated') onOpenRef.current(key);
-      else if (status === 'unauthenticated') promptSignIn(key);
-      else setPendingKey(key);
+      if (status === 'authenticated') {
+        onOpenRef.current(key);
+      } else if (status === 'unauthenticated') {
+        promptSignIn(key);
+      } else {
+        setPendingKey(key);
+      }
     },
     [status, promptSignIn],
   );
 
   // A tap made before the session answered.
   useEffect(() => {
-    if (pendingKey === null || status === 'loading') return;
+    if (pendingKey === null || status === 'loading') {
+      return;
+    }
     setPendingKey(null);
-    if (status === 'authenticated') onOpenRef.current(pendingKey);
-    else promptSignIn(pendingKey);
+    if (status === 'authenticated') {
+      onOpenRef.current(pendingKey);
+    } else {
+      promptSignIn(pendingKey);
+    }
   }, [pendingKey, status, promptSignIn]);
 
   // Back from a social sign-in on `?report=`: reopen the dialog, then drop the
   // param. The drop waits a tick so Next's patched `replaceState` handles it
   // (see use-claim-param-strip.ts for why the native one breaks Back).
   useEffect(() => {
-    if (returnHandledRef.current || status === 'loading') return;
+    if (returnHandledRef.current || status === 'loading') {
+      return;
+    }
     returnHandledRef.current = true;
     const key = readReportReturnKey(window.location.search);
-    if (key === null || !isKnownKeyRef.current(key)) return;
-    if (status === 'authenticated') onOpenRef.current(key);
-    if (status === 'unauthenticated' && preserveAnonymousReturn) return;
+    if (key === null || !isKnownKeyRef.current(key)) {
+      return;
+    }
+    if (status === 'authenticated') {
+      onOpenRef.current(key);
+    }
+    if (status === 'unauthenticated' && preserveAnonymousReturn) {
+      return;
+    }
     setTimeout(() => {
       window.history.replaceState(null, '', stripReportParam(window.location.href));
     }, 0);

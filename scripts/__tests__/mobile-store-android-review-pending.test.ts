@@ -124,7 +124,9 @@ describe('Play review pre-check', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0]![0]).toMatch(/\/tracks\/production\/releases$/);
     expect(fetchMock.mock.calls[1]![0]).toMatch(/\/tracks\/beta\/releases$/);
-    for (const call of fetchMock.mock.calls) expect(call[1]!.method).toBe('GET');
+    for (const call of fetchMock.mock.calls) {
+      expect(call[1]!.method).toBe('GET');
+    }
   });
 
   it('treats an empty track (HTTP 204) as nothing pending', async () => {

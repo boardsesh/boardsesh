@@ -58,7 +58,9 @@ function guardWith(options: { cleanupTimeoutMs?: number; send?: typeof fetch } =
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing fixture address');
+  }
   origin = `http://127.0.0.1:${address.port}`;
 });
 
@@ -182,7 +184,9 @@ describe('guarded fetch', () => {
     let switchFirst = false;
     const guard = guardWith({
       send: async () => {
-        if (switchFirst) guard.accept(accountA2);
+        if (switchFirst) {
+          guard.accept(accountA2);
+        }
         throw failure;
       },
     });

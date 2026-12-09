@@ -54,13 +54,16 @@ export function extractArtifactZip(archivePath: string, outputPath: string): voi
     ) {
       throw new Error('Artifact output must be a new or empty directory.');
     }
-  } else mkdirSync(outputDir, { recursive: true });
+  } else {
+    mkdirSync(outputDir, { recursive: true });
+  }
   const result = spawnSync('python3', ['-c', EXTRACT_ZIP, resolve(archivePath), outputDir], {
     encoding: 'utf8',
     timeout: 120_000,
   });
-  if (result.status !== 0)
+  if (result.status !== 0) {
     throw new Error(`Artifact ZIP extraction failed: ${result.error?.message ?? result.stderr.trim()}`);
+  }
 }
 
 export interface ArtifactOptions {
@@ -78,18 +81,21 @@ export function assertProductionLockContext(environment: Record<string, string |
     environment.GITHUB_JOB !== 'promote-mobile-ota' ||
     environment.GITHUB_WORKFLOW_REF !== `${environment.GITHUB_REPOSITORY}/${SOURCE_WORKFLOW}@refs/heads/main` ||
     !['push', 'workflow_dispatch'].includes(environment.GITHUB_EVENT_NAME ?? '')
-  )
+  ) {
     throw new Error('--production-locked is restricted to the trusted main production promotion job.');
+  }
 }
 
 export function parseArtifactArgs(argv: readonly string[], currentRunId?: string): ArtifactOptions {
   const [command, ...inputFlags] = argv;
   const productionLocked = inputFlags.includes('--production-locked');
-  if (inputFlags.filter((flag) => flag === '--production-locked').length > 1)
+  if (inputFlags.filter((flag) => flag === '--production-locked').length > 1) {
     throw new Error('Duplicate --production-locked.');
+  }
   const flags = inputFlags.filter((flag) => flag !== '--production-locked');
-  if (command !== 'source' && command !== 'state' && command !== 'candidate')
+  if (command !== 'source' && command !== 'state' && command !== 'candidate') {
     throw new Error('Expected source, state, or candidate.');
+  }
   const options = new Map<string, string>();
   for (let index = 0; index < flags.length; index += 2) {
     const flag = flags[index];
@@ -105,16 +111,26 @@ export function parseArtifactArgs(argv: readonly string[], currentRunId?: string
     options.set(flag, argument);
   }
   const out = options.get('--out');
-  if (!out) throw new Error('--out is required.');
+  if (!out) {
+    throw new Error('--out is required.');
+  }
   const runId = options.get('--run-id');
   const excludeRunId = options.get('--exclude-run-id') ?? (command === 'state' ? currentRunId : undefined);
-  if (command === 'candidate' && runId === undefined) throw new Error('--run-id is required for candidate.');
-  if (command === 'state' && runId !== undefined) throw new Error('--run-id applies only to source or candidate.');
-  if (command === 'state' && excludeRunId === undefined)
+  if (command === 'candidate' && runId === undefined) {
+    throw new Error('--run-id is required for candidate.');
+  }
+  if (command === 'state' && runId !== undefined) {
+    throw new Error('--run-id applies only to source or candidate.');
+  }
+  if (command === 'state' && excludeRunId === undefined) {
     throw new Error('state requires --exclude-run-id or GITHUB_RUN_ID.');
-  if (command !== 'state' && options.has('--exclude-run-id'))
+  }
+  if (command !== 'state' && options.has('--exclude-run-id')) {
     throw new Error('--exclude-run-id applies only to state.');
-  if (productionLocked && command !== 'state') throw new Error('--production-locked applies only to state.');
+  }
+  if (productionLocked && command !== 'state') {
+    throw new Error('--production-locked applies only to state.');
+  }
   return {
     command,
     out: resolve(out),
@@ -137,14 +153,18 @@ export async function downloadStableArtifact(
   client: StableGithubClient,
 ): Promise<ArtifactResult> {
   let artifact: TrustedArtifact | null;
-  if (options.command === 'source')
+  if (options.command === 'source') {
     artifact = options.runId === null ? await client.latestSource() : await client.source(options.runId);
-  else if (options.command === 'state')
+  } else if (options.command === 'state') {
     artifact = options.productionLocked
       ? await client.latestCheckpoint(githubId(options.excludeRunId, 'Excluded run id'), true)
       : await client.latestCheckpoint(githubId(options.excludeRunId, 'Excluded run id'));
-  else artifact = await client.candidate(githubId(options.runId, 'Candidate run id'));
-  if (artifact === null) return { found: false, runId: null, headSha: null, artifactId: null, path: null };
+  } else {
+    artifact = await client.candidate(githubId(options.runId, 'Candidate run id'));
+  }
+  if (artifact === null) {
+    return { found: false, runId: null, headSha: null, artifactId: null, path: null };
+  }
   const scratchDir = mkdtempSync(join(tmpdir(), 'ota-stable-artifact-'));
   try {
     const archivePath = join(scratchDir, 'artifact.zip');
@@ -169,7 +189,9 @@ export async function downloadStableArtifact(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const args = parseArtifactArgs(process.argv.slice(2), process.env.GITHUB_RUN_ID);
-  if (args.productionLocked) assertProductionLockContext(process.env);
+  if (args.productionLocked) {
+    assertProductionLockContext(process.env);
+  }
   const client = createStableGithubClient({
     repository: process.env.GITHUB_REPOSITORY ?? '',
     token: process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? '',

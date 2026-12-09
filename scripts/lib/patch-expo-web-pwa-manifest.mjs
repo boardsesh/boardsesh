@@ -75,7 +75,9 @@ function findLinkByRel(shellHtml, relation) {
 
 function staticAssetUrl(staticAssetManifest, staticAssetBaseUrl, logicalPath) {
   const objectKey = staticAssetManifest?.[logicalPath];
-  if (typeof objectKey !== 'string' || objectKey === '') fail(`static asset catalog has no ${logicalPath}`);
+  if (typeof objectKey !== 'string' || objectKey === '') {
+    fail(`static asset catalog has no ${logicalPath}`);
+  }
   return `${staticAssetBaseUrl.replace(/\/$/, '')}/${objectKey}`;
 }
 
@@ -89,13 +91,17 @@ function patchShellIcon(shellHtml, relation, iconUrl, shellPath) {
   if (originalHref === null) {
     fail(`<link rel="${relation}"> has no href (${shellPath})`);
   }
-  if (originalHref === iconUrl) return shellHtml;
+  if (originalHref === iconUrl) {
+    return shellHtml;
+  }
   const patchedLink = originalLink.replace(/\bhref=["'][^"']*["']/i, `href="${iconUrl}"`);
   return shellHtml.replace(originalLink, patchedLink);
 }
 
 function patchManifestIcons(manifest, staticAssetManifest, staticAssetBaseUrl) {
-  if (!Array.isArray(manifest.icons)) fail('manifest.json has no icons array');
+  if (!Array.isArray(manifest.icons)) {
+    fail('manifest.json has no icons array');
+  }
   const catalogUrls = new Set(
     Object.keys(staticAssetManifest ?? {}).map((logicalPath) =>
       staticAssetUrl(staticAssetManifest, staticAssetBaseUrl, logicalPath),
@@ -105,7 +111,9 @@ function patchManifestIcons(manifest, staticAssetManifest, staticAssetBaseUrl) {
     if (typeof icon?.src !== 'string' || icon.src.trim() === '') {
       fail(`manifest icon has no source: ${JSON.stringify(icon)}`);
     }
-    if (catalogUrls.has(icon.src)) continue;
+    if (catalogUrls.has(icon.src)) {
+      continue;
+    }
 
     let logicalPath;
     try {
@@ -212,7 +220,9 @@ export function patchExpoWebPwaManifest({ exportDir, basePrefix, staticAssetBase
 
   if (staticAssetBaseUrl) {
     const expectedIconUrl = staticAssetUrl(staticAssetManifest, staticAssetBaseUrl, '/icons/icon-192.png');
-    if (!writtenShell.includes(expectedIconUrl)) fail(`post-write check: index.html is missing ${expectedIconUrl}`);
+    if (!writtenShell.includes(expectedIconUrl)) {
+      fail(`post-write check: index.html is missing ${expectedIconUrl}`);
+    }
     for (const icon of writtenManifest.icons ?? []) {
       if (typeof icon.src !== 'string' || !icon.src.startsWith(`${staticAssetBaseUrl.replace(/\/$/, '')}/`)) {
         fail(`post-write check: manifest icon did not use ${staticAssetBaseUrl}`);
@@ -231,7 +241,9 @@ function main(argv) {
   const staticAssetBaseUrl = process.env.EXPO_PUBLIC_STATIC_ASSET_BASE_URL?.trim();
   let staticAssetManifest;
   if (staticAssetBaseUrl) {
-    if (!staticAssetManifestPath) fail('static asset base URL is set but no catalog path was provided');
+    if (!staticAssetManifestPath) {
+      fail('static asset base URL is set but no catalog path was provided');
+    }
     try {
       staticAssetManifest = JSON.parse(readRequired(staticAssetManifestPath, 'static asset catalog'));
     } catch (error) {

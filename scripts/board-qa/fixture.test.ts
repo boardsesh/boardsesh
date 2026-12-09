@@ -58,10 +58,14 @@ class FakeTransport implements FixtureTransport {
   }
   write(selected: FixtureRequest): void {
     this.writes.push(selected);
-    if (this.autoReply) queueMicrotask(() => this.respond(selected));
+    if (this.autoReply) {
+      queueMicrotask(() => this.respond(selected));
+    }
   }
   respond(selected = this.writes.at(-1), overrides: Record<string, unknown> = {}): void {
-    if (!selected) throw new Error('No pending fake request');
+    if (!selected) {
+      throw new Error('No pending fake request');
+    }
     const snapshot = status(selected);
     Object.assign(snapshot.boards[0], this.boardOverrides);
     if (selected.action === 'auth-drop') {
@@ -89,7 +93,9 @@ function harness(): { fixture: Fixture; transport: FakeTransport } {
 }
 afterEach(() => {
   vi.useRealTimers();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('physical fixture evidence validation', () => {

@@ -129,7 +129,9 @@ async function fetchClimbFromDb(
     ),
   );
   const row = result[0];
-  if (!row) throw new ClimbRowMissingError(requestedClimbUuid);
+  if (!row) {
+    throw new ClimbRowMissingError(requestedClimbUuid);
+  }
   return {
     ...row,
     difficulty: getGradeLabel(row.difficulty_id),
@@ -163,7 +165,9 @@ async function cachedClimbFetch(
       tags: [`climb-${climbUuid}`],
     })(boardName, layoutId, angle, climbUuid);
   } catch (error) {
-    if (error instanceof ClimbRowMissingError) return null;
+    if (error instanceof ClimbRowMissingError) {
+      return null;
+    }
     throw error;
   }
 }
@@ -182,7 +186,9 @@ async function cachedClimbFetch(
 const getClimbCached = cache(
   async (boardName: BoardName, layoutId: LayoutId, angle: number, climbUuid: string): Promise<Climb | null> => {
     const climb = await cachedClimbFetch(boardName, layoutId, angle, climbUuid);
-    if (!climb || climb.uuid === climbUuid) return climb;
+    if (!climb || climb.uuid === climbUuid) {
+      return climb;
+    }
     // An alias URL. The entry above is keyed and tagged on the alias uuid, and
     // `revalidate-climb` only ever clears `climb-${canonical}`, so an edit to
     // the canonical climb would sit behind the alias URL for up to an hour.

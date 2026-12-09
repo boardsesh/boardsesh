@@ -77,7 +77,9 @@ async function resolveFontFile(): Promise<string> {
   const fontFlagIndex = process.argv.indexOf('--font');
   if (fontFlagIndex !== -1) {
     const fontPath = process.argv[fontFlagIndex + 1];
-    if (!fontPath || !existsSync(fontPath)) throw new Error('--font needs the path to an existing NotoSans-Bold.ttf');
+    if (!fontPath || !existsSync(fontPath)) {
+      throw new Error('--font needs the path to an existing NotoSans-Bold.ttf');
+    }
     const fontHash = sha256(readFileSync(fontPath));
     if (fontHash !== pinnedFont.sha256) {
       throw new Error(
@@ -89,11 +91,15 @@ async function resolveFontFile(): Promise<string> {
   }
 
   const cachedFont = path.join(FONT_CACHE_DIRECTORY, `NotoSans-Bold-${pinnedFont.sha256.slice(0, 12)}.ttf`);
-  if (existsSync(cachedFont) && sha256(readFileSync(cachedFont)) === pinnedFont.sha256) return cachedFont;
+  if (existsSync(cachedFont) && sha256(readFileSync(cachedFont)) === pinnedFont.sha256) {
+    return cachedFont;
+  }
 
   console.info(`Downloading ${pinnedFont.family} from ${pinnedFont.url}`);
   const response = await fetch(pinnedFont.url);
-  if (!response.ok) throw new Error(`Font download failed: HTTP ${response.status}. Pass --font <path> instead.`);
+  if (!response.ok) {
+    throw new Error(`Font download failed: HTTP ${response.status}. Pass --font <path> instead.`);
+  }
   const fontBytes = Buffer.from(await response.arrayBuffer());
   const downloadedHash = sha256(fontBytes);
   if (downloadedHash !== pinnedFont.sha256) {

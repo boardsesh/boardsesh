@@ -23,7 +23,9 @@ function readIndexCss(): string {
   ];
   for (const candidate of candidates) {
     const path = resolve(process.cwd(), candidate);
-    if (existsSync(path)) return readFileSync(path, 'utf8');
+    if (existsSync(path)) {
+      return readFileSync(path, 'utf8');
+    }
   }
   throw new Error(`index.css not found from cwd ${process.cwd()}`);
 }
@@ -40,25 +42,32 @@ const cssRules = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
 /** Extract the `:root { ... }` var map. There is only one scheme block. */
 function extractVars(selector: string): Record<string, string> {
   const start = cssText.indexOf(selector);
-  if (start === -1) throw new Error(`selector ${selector} not found in index.css`);
+  if (start === -1) {
+    throw new Error(`selector ${selector} not found in index.css`);
+  }
   const open = cssText.indexOf('{', start);
   // Brace-balanced scan to the matching close, so a future nested at-rule inside the
   // block doesn't silently truncate the var map at the first '}'.
   let depth = 0;
   let close = -1;
   for (let i = open; i < cssText.length; i++) {
-    if (cssText[i] === '{') depth += 1;
-    else if (cssText[i] === '}' && --depth === 0) {
+    if (cssText[i] === '{') {
+      depth += 1;
+    } else if (cssText[i] === '}' && --depth === 0) {
       close = i;
       break;
     }
   }
-  if (close === -1) throw new Error(`unbalanced braces after ${selector}`);
+  if (close === -1) {
+    throw new Error(`unbalanced braces after ${selector}`);
+  }
   const body = cssText.slice(open + 1, close);
   const vars: Record<string, string> = {};
   for (const line of body.split('\n')) {
     const match = line.match(/^\s*(--[\w-]+):\s*(.+?);/);
-    if (match) vars[match[1]] = match[2].trim();
+    if (match) {
+      vars[match[1]] = match[2].trim();
+    }
   }
   return vars;
 }
@@ -182,7 +191,9 @@ function contrast(a: string, b: string): number {
 // (`separator`, `captureFrame`) against the surface they sit on.
 function blendOpaque(rgba: string, bgHex: string): string {
   const match = rgba.match(/rgba?\(([^)]+)\)/);
-  if (!match) throw new Error(`not an rgba() colour: ${rgba}`);
+  if (!match) {
+    throw new Error(`not an rgba() colour: ${rgba}`);
+  }
   const parts = match[1].split(',').map((part) => part.trim());
   const alpha = parts[3] === undefined ? 1 : parseFloat(parts[3]);
   const foreground = parts.slice(0, 3).map((channel) => parseInt(channel, 10));
@@ -277,7 +288,9 @@ describe('MUI theme wires the foreground/fill split correctly', () => {
 function overrideSlot(component: string, slot: string): Record<string, unknown> {
   const components = darkTheme.components as Record<string, { styleOverrides?: Record<string, unknown> } | undefined>;
   const value = components[component]?.styleOverrides?.[slot];
-  if (typeof value !== 'object' || value === null) throw new Error(`${component}.${slot} is not a static override`);
+  if (typeof value !== 'object' || value === null) {
+    throw new Error(`${component}.${slot} is not a static override`);
+  }
   return value as Record<string, unknown>;
 }
 
@@ -646,7 +659,9 @@ describe('the marketing lit-hold layer', () => {
       themeTokens.semantic.surfaceElevated,
     ];
     for (const role of Object.values(themeTokens.marketing.lit)) {
-      for (const surface of surfaces) expect(contrast(role, surface)).toBeGreaterThanOrEqual(3);
+      for (const surface of surfaces) {
+        expect(contrast(role, surface)).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
@@ -660,12 +675,17 @@ describe('the marketing lit-hold layer', () => {
     const offenders: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules' || entry.name === '.next') continue;
+        if (entry.name === 'node_modules' || entry.name === '.next') {
+          continue;
+        }
         const full = resolve(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.name.endsWith('.module.css')) {
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (entry.name.endsWith('.module.css')) {
           const css = readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-          if (/(?:^|[\s;{])(?:color|-webkit-text-fill-color)\s*:[^;]*var\(\s*--lit-/m.test(css)) offenders.push(full);
+          if (/(?:^|[\s;{])(?:color|-webkit-text-fill-color)\s*:[^;]*var\(\s*--lit-/m.test(css)) {
+            offenders.push(full);
+          }
         }
       }
     };

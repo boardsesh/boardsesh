@@ -26,7 +26,9 @@ const SETUP_VP_ACTION = 'voidzero-dev/setup-vp';
 function githubYamlPaths(directory = '.github'): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) return githubYamlPaths(entryPath);
+    if (entry.isDirectory()) {
+      return githubYamlPaths(entryPath);
+    }
     return entry.name.endsWith('.yml') || entry.name.endsWith('.yaml') ? [entryPath] : [];
   });
 }
@@ -51,7 +53,9 @@ function withoutCommentLines(source: string): string[] {
 function jobBlocks(source: string): Map<string, string[]> {
   const lines = withoutCommentLines(source);
   const jobsIndex = lines.findIndex((line) => line === 'jobs:');
-  if (jobsIndex < 0) throw new Error('workflow has no top-level `jobs:` key');
+  if (jobsIndex < 0) {
+    throw new Error('workflow has no top-level `jobs:` key');
+  }
 
   const blocks = new Map<string, string[]>();
   let currentName: string | null = null;
@@ -60,16 +64,24 @@ function jobBlocks(source: string): Map<string, string[]> {
   for (const line of lines.slice(jobsIndex + 1)) {
     const jobHeader = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
     if (jobHeader) {
-      if (currentName) blocks.set(currentName, currentLines);
+      if (currentName) {
+        blocks.set(currentName, currentLines);
+      }
       currentName = jobHeader[1];
       currentLines = [];
       continue;
     }
     // A non-blank line back at column 0 ends the jobs mapping entirely.
-    if (line.trim() && !line.startsWith(' ')) break;
-    if (currentName) currentLines.push(line);
+    if (line.trim() && !line.startsWith(' ')) {
+      break;
+    }
+    if (currentName) {
+      currentLines.push(line);
+    }
   }
-  if (currentName) blocks.set(currentName, currentLines);
+  if (currentName) {
+    blocks.set(currentName, currentLines);
+  }
 
   return blocks;
 }
@@ -90,9 +102,13 @@ describe.each(WORKFLOW_PATHS)('%s', (workflowPath) => {
 
     for (const [jobName, jobLines] of jobs) {
       const runsVp = jobLines.some((line) => VP_INVOCATION.test(line));
-      if (!runsVp) continue;
+      if (!runsVp) {
+        continue;
+      }
       const installsVp = jobLines.some((line) => line.includes(SETUP_VP_ACTION));
-      if (!installsVp) missing.push(jobName);
+      if (!installsVp) {
+        missing.push(jobName);
+      }
     }
 
     expect(missing, `jobs run \`vp\` without \`${SETUP_VP_ACTION}\`: ${missing.join(', ')}`).toEqual([]);
@@ -138,11 +154,15 @@ describe('Vite+ Node runtime contract', () => {
     for (const workflowPath of githubYamlPaths()) {
       const source = readFileSync(workflowPath, 'utf8');
       const setupCount = source.match(/uses: voidzero-dev\/setup-vp@/g)?.length ?? 0;
-      if (setupCount === 0) continue;
+      if (setupCount === 0) {
+        continue;
+      }
       const pinnedSetupCount =
         source.match(/uses: voidzero-dev\/setup-vp@[^\n]+\n(?:[ \t]+[^\n]*\n){0,4}?[ \t]+node-version: '22\.x'/g)
           ?.length ?? 0;
-      if (pinnedSetupCount !== setupCount) mismatches.push(`${workflowPath}: ${pinnedSetupCount}/${setupCount}`);
+      if (pinnedSetupCount !== setupCount) {
+        mismatches.push(`${workflowPath}: ${pinnedSetupCount}/${setupCount}`);
+      }
     }
 
     expect(mismatches, `setup-vp steps not pinned to Node 22.x: ${mismatches.join(', ')}`).toEqual([]);

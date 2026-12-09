@@ -27,7 +27,9 @@ async function stored(): Promise<unknown> {
 beforeEach(async () => {
   const db = await openDB('boardsesh-react-query', 1, {
     upgrade(upgradeDb) {
-      if (!upgradeDb.objectStoreNames.contains('cache')) upgradeDb.createObjectStore('cache');
+      if (!upgradeDb.objectStoreNames.contains('cache')) {
+        upgradeDb.createObjectStore('cache');
+      }
     },
   });
   await db.clear('cache');

@@ -53,13 +53,17 @@ const publisher = readWorkflow('expo-web-preview-publish.yml');
 
 function findStep(job: WorkflowJob, name: string): WorkflowStep {
   const step = job.steps.find((candidate) => candidate.name === name);
-  if (!step) throw new Error(`Missing workflow step: ${name}`);
+  if (!step) {
+    throw new Error(`Missing workflow step: ${name}`);
+  }
   return step;
 }
 
 function lifecycleCondition(github: Record<string, unknown>): boolean {
   const condition = lifecycle.jobs.lifecycle.if;
-  if (!condition) throw new Error('The lifecycle job must guard its privileged execution.');
+  if (!condition) {
+    throw new Error('The lifecycle job must guard its privileged execution.');
+  }
   // Resolve missing event fields as undefined, as Actions does for absent
   // context properties. Execute the real YAML expression rather than a copy.
   const expression = condition.replace(
@@ -68,7 +72,9 @@ function lifecycleCondition(github: Record<string, unknown>): boolean {
   );
   const readPath = (path: string): unknown =>
     path.split('.').reduce<unknown>((current, segment) => {
-      if (current === null || typeof current !== 'object') return undefined;
+      if (current === null || typeof current !== 'object') {
+        return undefined;
+      }
       return (current as Record<string, unknown>)[segment];
     }, github);
   const startsWith = (input: unknown, prefix: string): boolean =>
@@ -213,7 +219,9 @@ describe('Expo web preview workflow trust boundaries', () => {
   it('keeps trusted checkouts out of downloaded artifacts and PR source', () => {
     for (const workflow of [lifecycle, build, publisher]) {
       for (const [jobName, job] of Object.entries(workflow.jobs)) {
-        if (workflow === build && jobName === 'build') continue;
+        if (workflow === build && jobName === 'build') {
+          continue;
+        }
         const checkouts = job.steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
         expect(checkouts.length).toBeGreaterThan(0);
         for (const checkout of checkouts) {
@@ -296,7 +304,9 @@ describe('Expo web preview workflow trust boundaries', () => {
         const receivesCredentials = job.steps.some((step) =>
           Object.values(step.env ?? {}).some((setting) => setting.includes('secrets.CLOUDFLARE_')),
         );
-        if (!receivesCredentials) continue;
+        if (!receivesCredentials) {
+          continue;
+        }
         credentialJobs.push(jobName);
         expect(job.environment).toBe('Production');
         expect(workflow).not.toBe(build);
@@ -312,6 +322,8 @@ describe('Expo web preview workflow trust boundaries', () => {
     expect(publisher.jobs.inspect.if).toBe("github.ref == 'refs/heads/main'");
     expect(publisher.jobs.publish.needs).toBe('inspect');
     expect(publisher.jobs.publish.if).toBe("needs.inspect.outputs.pr_number != ''");
-    for (const job of Object.values(build.jobs)) expect(job.environment).toBeUndefined();
+    for (const job of Object.values(build.jobs)) {
+      expect(job.environment).toBeUndefined();
+    }
   });
 });

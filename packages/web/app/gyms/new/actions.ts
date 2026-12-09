@@ -8,7 +8,9 @@ import { loadSetupGym } from './load-setup-gym';
 export async function refreshGymDirectory(gymUuid: string): Promise<boolean> {
   try {
     const token = await getServerAuthToken();
-    if (!token || !(await loadSetupGym(gymUuid, token))) return false;
+    if (!token || !(await loadSetupGym(gymUuid, token))) {
+      return false;
+    }
     revalidateTag('gym-directory', { expire: 0 });
     revalidateTag('gym-directory-facet-counts', { expire: 0 });
     return true;

@@ -10,7 +10,9 @@ const MAX_MAESTRO_TIMEOUT_MS = 60 * 60 * 1000;
 
 /** Only the wrapper's leading option is consumed; Maestro receives the rest verbatim. */
 export function parseScreenshotMaestroArguments(args: string[]): { timeoutMs: number; maestroArgs: string[] } {
-  if (args[0] !== '--capture-timeout-ms') return { timeoutMs: CPP_MAESTRO_TIMEOUT_MS, maestroArgs: args };
+  if (args[0] !== '--capture-timeout-ms') {
+    return { timeoutMs: CPP_MAESTRO_TIMEOUT_MS, maestroArgs: args };
+  }
   const timeout = args[1] ?? '';
   const timeoutMs = Number(timeout);
   if (!/^[1-9]\d*$/.test(timeout) || !Number.isSafeInteger(timeoutMs) || timeoutMs > MAX_MAESTRO_TIMEOUT_MS) {
@@ -38,7 +40,9 @@ export async function runScreenshotMaestro(args: string[], options: MaestroProce
   });
   let failed = false;
   const fail = (reason: string) => {
-    if (failed) return;
+    if (failed) {
+      return;
+    }
     failed = true;
     console.error(`[mobile:screenshots] ${reason}; stopping this Maestro attempt.`);
     settle(1);
@@ -46,8 +50,11 @@ export async function runScreenshotMaestro(args: string[], options: MaestroProce
   const children = new CriticalChildProcessGroup({
     gracePeriodMs: options.gracePeriodMs,
     onUnexpectedTermination: (termination) => {
-      if (termination.type === 'error') fail('Maestro could not start');
-      else settle(termination.code ?? 1);
+      if (termination.type === 'error') {
+        fail('Maestro could not start');
+      } else {
+        settle(termination.code ?? 1);
+      }
     },
   });
   const maestro = spawn(options.command ?? 'maestro', args, {
@@ -64,8 +71,11 @@ export async function runScreenshotMaestro(args: string[], options: MaestroProce
   // its exact stderr exception prefix, including prefixes split across chunks.
   let stderrTail = '';
   maestro.stderr?.on('data', (chunk: Buffer) => {
-    if (options.onStderr) options.onStderr(chunk);
-    else process.stderr.write(chunk);
+    if (options.onStderr) {
+      options.onStderr(chunk);
+    } else {
+      process.stderr.write(chunk);
+    }
     const combined = stderrTail + chunk.toString('utf8');
     if (/(?:^|\r?\n)Exception in thread "main"(?:\s|$)/.test(combined)) {
       fail('Maestro main thread crashed');

@@ -30,14 +30,20 @@ export function stripLocalePrefix(path: string, locale: Locale): string {
 }
 
 export function shouldPassThrough(href: string): boolean {
-  if (!href) return true;
-  if (href.startsWith('/api/')) return true;
+  if (!href) {
+    return true;
+  }
+  if (href.startsWith('/api/')) {
+    return true;
+  }
   return PASS_THROUGH_RE.test(href);
 }
 
 export function alreadyPrefixed(href: string): boolean {
   for (const locale of SUPPORTED_LOCALES) {
-    if (locale === DEFAULT_LOCALE) continue;
+    if (locale === DEFAULT_LOCALE) {
+      continue;
+    }
     if (href === `/${locale}` || href.startsWith(`/${locale}/`) || href.startsWith(`/${locale}?`)) {
       return true;
     }
@@ -46,11 +52,17 @@ export function alreadyPrefixed(href: string): boolean {
 }
 
 export function applyLocale(href: string, locale: Locale): string {
-  if (shouldPassThrough(href)) return href;
-  if (!alreadyPrefixed(href)) return localeHref(href, locale);
+  if (shouldPassThrough(href)) {
+    return href;
+  }
+  if (!alreadyPrefixed(href)) {
+    return localeHref(href, locale);
+  }
   let stripped = href;
   for (const candidate of SUPPORTED_LOCALES) {
-    if (candidate === DEFAULT_LOCALE) continue;
+    if (candidate === DEFAULT_LOCALE) {
+      continue;
+    }
     stripped = stripLocalePrefix(stripped, candidate);
   }
   return localeHref(stripped, locale);

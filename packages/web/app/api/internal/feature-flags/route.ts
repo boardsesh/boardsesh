@@ -139,7 +139,9 @@ export async function GET(request: Request) {
   try {
     return await featureFlagDiagnostics(request);
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     throw error;
   }
 }

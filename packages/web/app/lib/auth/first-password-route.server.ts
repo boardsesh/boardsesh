@@ -49,7 +49,9 @@ const unavailable = (setCookies: readonly string[] = []) => answer(503, { status
 
 /** A backend refusal as www answers it; the flow cookie goes when the challenge can no longer be used. */
 function refusalOf(reply: FirstPasswordReply, context: Context): Response {
-  if (!('code' in reply)) return unavailable();
+  if (!('code' in reply)) {
+    return unavailable();
+  }
   const terminal = reply.code !== 'invalid_proof' && reply.outcome !== 'canonical_session_required';
   return refused(
     reply,
@@ -71,7 +73,9 @@ async function requestEmail(context: Context, session: LiveSession): Promise<Res
   } catch {
     return unavailable();
   }
-  if (reply.outcome !== 'issued') return refusalOf(reply, context);
+  if (reply.outcome !== 'issued') {
+    return refusalOf(reply, context);
+  }
   const record: FirstPasswordFlowRecord = {
     version: 1,
     userId: session.userId,
@@ -118,10 +122,12 @@ function flowForLink(
     read.kind !== 'open' ||
     typeof operation !== 'string' ||
     !sameSecret(firstPasswordOperationKey(read.record.challengeToken), operation)
-  )
+  ) {
     return answer(409, { status: 'other_browser' });
-  if (read.record.userId !== session.userId || read.record.authSessionId !== session.authSessionId)
+  }
+  if (read.record.userId !== session.userId || read.record.authSessionId !== session.authSessionId) {
     return answer(409, { status: 'other_account' });
+  }
   return read.record;
 }
 
@@ -132,13 +138,16 @@ async function status(context: Context, session: LiveSession, record: FirstPassw
   } catch {
     return unavailable();
   }
-  if (reply.outcome === 'pending' || reply.outcome === 'prepared')
+  if (reply.outcome === 'pending' || reply.outcome === 'prepared') {
     return answer(200, { status: 'pending', expiresAt: reply.expiresAt });
+  }
   return refusalOf(reply, context);
 }
 
 async function recoverLost(context: Context, session: LiveSession, record: FirstPasswordFlowRecord) {
-  if (!record.preparationToken) return refused({ outcome: 'denied', code: 'invalid_proof' }, 400);
+  if (!record.preparationToken) {
+    return refused({ outcome: 'denied', code: 'invalid_proof' }, 400);
+  }
   let reply: FirstPasswordReply;
   try {
     reply = await context.client.send('recover', {
@@ -150,7 +159,9 @@ async function recoverLost(context: Context, session: LiveSession, record: First
   } catch {
     return unavailable([sealFirstPasswordFlowCookie(context.cookies, record)]);
   }
-  if (reply.outcome === 'recovered') return committed(context, reply.generation);
+  if (reply.outcome === 'recovered') {
+    return committed(context, reply.generation);
+  }
   return refusalOf(reply, context);
 }
 
@@ -161,11 +172,15 @@ async function confirm(
   body: Record<string, unknown>,
 ): Promise<Response> {
   const { token, password, confirmPassword } = body;
-  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     return refused({ outcome: 'denied', code: 'invalid_proof' }, 400);
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128)
+  }
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return answer(400, { status: 'invalid_password' });
-  if (confirmPassword !== password) return answer(400, { status: 'password_mismatch' });
+  }
+  if (confirmPassword !== password) {
+    return answer(400, { status: 'password_mismatch' });
+  }
   let prepared: FirstPasswordReply;
   try {
     prepared = await context.client.send('prepare', {
@@ -178,7 +193,9 @@ async function confirm(
   } catch {
     return unavailable();
   }
-  if (prepared.outcome !== 'prepared' || prepared.operation !== 'prepare') return refusalOf(prepared, context);
+  if (prepared.outcome !== 'prepared' || prepared.operation !== 'prepare') {
+    return refusalOf(prepared, context);
+  }
   const withPreparation = { ...record, preparationToken: prepared.preparationToken };
   let finalized: FirstPasswordReply;
   try {
@@ -191,21 +208,33 @@ async function confirm(
     // The reply may have followed a commit: ask once, with the same session.
     return recoverLost(context, session, withPreparation);
   }
-  if (finalized.outcome === 'committed') return committed(context, finalized.generation);
+  if (finalized.outcome === 'committed') {
+    return committed(context, finalized.generation);
+  }
   return refusalOf(finalized, context);
 }
 
 /** `/api/auth/first-password/<step>`: `request`, `status`, `confirm`, `recover`. */
 export async function routeFirstPassword(request: NextRequest, step: readonly string[]): Promise<Response> {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'legacy') return answer(404, { error: 'not_found' });
-  if (mode.kind === 'unavailable' || !wwwFirstPasswordStaged()) return unavailable();
+  if (mode.kind === 'legacy') {
+    return answer(404, { error: 'not_found' });
+  }
+  if (mode.kind === 'unavailable' || !wwwFirstPasswordStaged()) {
+    return unavailable();
+  }
   const path = step.join('/');
-  if (!['request', 'status', 'confirm', 'recover'].includes(path)) return answer(404, { error: 'not_found' });
+  if (!['request', 'status', 'confirm', 'recover'].includes(path)) {
+    return answer(404, { error: 'not_found' });
+  }
   // The emailed link is built from this origin: only the configured one, never the request's (fail closed).
   const publicOrigin = resolvePublicAuthOrigin();
-  if (!publicOrigin) return unavailable();
-  if (!sameOriginPost(request, publicOrigin)) return answer(403, { error: 'origin_refused' });
+  if (!publicOrigin) {
+    return unavailable();
+  }
+  if (!sameOriginPost(request, publicOrigin)) {
+    return answer(403, { error: 'origin_refused' });
+  }
   let client: FirstPasswordCommandClient;
   try {
     client = createFirstPasswordCommandClient();
@@ -214,19 +243,33 @@ export async function routeFirstPassword(request: NextRequest, step: readonly st
   }
   const context: Context = { cookies: mode.cookies, client, publicOrigin };
   const body = await jsonBody(request);
-  if (!body) return refused({ outcome: 'denied', code: 'invalid_proof' }, 400);
+  if (!body) {
+    return refused({ outcome: 'denied', code: 'invalid_proof' }, 400);
+  }
   const session = await liveSession(request, context.cookies);
-  if (session instanceof Response) return session;
+  if (session instanceof Response) {
+    return session;
+  }
   const viewerChanged = requireExpectedViewer(
     request,
     { user: { id: session.userId }, authSessionId: session.authSessionId },
     { route: '/api/auth/first-password', missing: 'reject' },
   );
-  if (viewerChanged) return viewerChanged;
-  if (path === 'request') return requestEmail(context, session);
+  if (viewerChanged) {
+    return viewerChanged;
+  }
+  if (path === 'request') {
+    return requestEmail(context, session);
+  }
   const record = flowForLink(request, context, session, body.operation);
-  if (record instanceof Response) return record;
-  if (path === 'status') return status(context, session, record);
-  if (path === 'recover') return recoverLost(context, session, record);
+  if (record instanceof Response) {
+    return record;
+  }
+  if (path === 'status') {
+    return status(context, session, record);
+  }
+  if (path === 'recover') {
+    return recoverLost(context, session, record);
+  }
   return confirm(context, session, record, body);
 }

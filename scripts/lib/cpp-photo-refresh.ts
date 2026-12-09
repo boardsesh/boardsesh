@@ -49,8 +49,9 @@ function photoObjectKey(source: string, wallUuid: string): string {
     parsed.username ||
     parsed.password ||
     parsed.hash
-  )
+  ) {
     throw new Error('Spray photo refresh is not the authorized private R2 wall');
+  }
   return `${parsed.origin}${parsed.pathname}`;
 }
 
@@ -64,8 +65,9 @@ function verifyWall(wall: RefreshWallEntity | null | undefined, expected: Refres
     wall.uuid !== expected.wallUuid ||
     wall.layoutId !== expected.layoutId ||
     wall.board?.ownerId !== accountUserId
-  )
+  ) {
     throw new Error('Spray photo refresh wall does not match the recorded owner and identity');
+  }
 }
 
 /**
@@ -75,20 +77,26 @@ function verifyWall(wall: RefreshWallEntity | null | undefined, expected: Refres
  */
 export async function createCppPhotoRefreshDownloader(options: CppPhotoRefreshOptions): Promise<typeof fetch> {
   const { accountUserId, authenticatedAccountUserId, authorizedWalls, recordedFixtures, transport } = options;
-  if (!accountUserId || authenticatedAccountUserId !== accountUserId)
+  if (!accountUserId || authenticatedAccountUserId !== accountUserId) {
     throw new Error('Spray photo refresh requires the recorded screenshot account');
+  }
   if (
     !authorizedWalls.length ||
     authorizedWalls.some(({ wallUuid, layoutId }) => !wallUuid || !Number.isSafeInteger(layoutId) || layoutId < 1) ||
     new Set(authorizedWalls.map(({ wallUuid }) => wallUuid)).size !== authorizedWalls.length
-  )
+  ) {
     throw new Error('Spray photo refresh requires distinct authorized wall identities');
+  }
 
   const freshUrls = new Map<string, string>();
   function addPhoto(version: RefreshVersion, wallUuid: string): void {
-    if (!version.photo) return;
+    if (!version.photo) {
+      return;
+    }
     for (const source of [version.photo.url, version.photo.thumbUrl]) {
-      if (source) freshUrls.set(photoObjectKey(source, wallUuid), source);
+      if (source) {
+        freshUrls.set(photoObjectKey(source, wallUuid), source);
+      }
     }
   }
   for (const expectedWall of authorizedWalls) {
@@ -97,13 +105,19 @@ export async function createCppPhotoRefreshDownloader(options: CppPhotoRefreshOp
     });
     verifyWall(result.sprayWall, expectedWall, accountUserId);
     const liveWall = result.sprayWall!;
-    for (const version of versions(liveWall)) addPhoto(version, expectedWall.wallUuid);
+    for (const version of versions(liveWall)) {
+      addPhoto(version, expectedWall.wallUuid);
+    }
 
     const refreshedDrafts = new Set<string>();
     for (const fixture of recordedFixtures) {
-      if (fixture.operationName !== 'GetSprayWallDraftRenderData') continue;
+      if (fixture.operationName !== 'GetSprayWallDraftRenderData') {
+        continue;
+      }
       const variables = fixture.variables as { uuid?: string; version?: number | null };
-      if (variables.uuid !== expectedWall.wallUuid) continue;
+      if (variables.uuid !== expectedWall.wallUuid) {
+        continue;
+      }
       const recorded = (
         fixture.response as {
           data?: {
@@ -115,18 +129,29 @@ export async function createCppPhotoRefreshDownloader(options: CppPhotoRefreshOp
           };
         }
       ).data?.sprayWallRenderData;
-      if (!recorded?.photoFullUrl) continue;
-      if (recorded.wall?.uuid !== expectedWall.wallUuid)
+      if (!recorded?.photoFullUrl) {
+        continue;
+      }
+      if (recorded.wall?.uuid !== expectedWall.wallUuid) {
         throw new Error('Recorded full-photo refresh wall identity does not match');
+      }
       const versionNumber = variables.version ?? recorded.versionNumber;
-      if (!Number.isSafeInteger(versionNumber) || (versionNumber ?? 0) < 1 || recorded.versionNumber !== versionNumber)
+      if (
+        !Number.isSafeInteger(versionNumber) ||
+        (versionNumber ?? 0) < 1 ||
+        recorded.versionNumber !== versionNumber
+      ) {
         throw new Error('Recorded full-photo refresh requires an exact version number');
+      }
       const recordedVersion = versions(recorded.wall).find((version) => version.number === versionNumber);
       const liveVersion = versions(liveWall).find((version) => version.number === versionNumber);
-      if (!liveVersion || (recordedVersion?.id && liveVersion.id !== recordedVersion.id))
+      if (!liveVersion || (recordedVersion?.id && liveVersion.id !== recordedVersion.id)) {
         throw new Error('Recorded full-photo refresh version was removed or replaced');
+      }
       const recordedObject = photoObjectKey(recorded.photoFullUrl, expectedWall.wallUuid);
-      if (refreshedDrafts.has(recordedObject)) continue;
+      if (refreshedDrafts.has(recordedObject)) {
+        continue;
+      }
       const draftResult = await transport.request<{
         sprayWallRenderData: {
           versionNumber: number;
@@ -143,8 +168,9 @@ export async function createCppPhotoRefreshDownloader(options: CppPhotoRefreshOp
         (liveVersion.id && draftVersion?.id !== liveVersion.id) ||
         !draft.photoFullUrl ||
         photoObjectKey(draft.photoFullUrl, expectedWall.wallUuid) !== recordedObject
-      )
+      ) {
         throw new Error('Refreshed full-photo object or version does not match the recording');
+      }
       freshUrls.set(recordedObject, draft.photoFullUrl);
       refreshedDrafts.add(recordedObject);
     }
@@ -161,9 +187,13 @@ export async function createCppPhotoRefreshDownloader(options: CppPhotoRefreshOp
         return false;
       }
     });
-    if (!expectedWall) throw new Error('Spray photo refresh download is not an authorized wall');
+    if (!expectedWall) {
+      throw new Error('Spray photo refresh download is not an authorized wall');
+    }
     const fresh = freshUrls.get(photoObjectKey(source, expectedWall.wallUuid));
-    if (!fresh) throw new Error('Recorded spray photo object has no matching fresh signature');
+    if (!fresh) {
+      throw new Error('Recorded spray photo object has no matching fresh signature');
+    }
     return download(fresh, init);
   };
 }

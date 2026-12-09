@@ -17,7 +17,9 @@ const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'nu
  */
 export default function QuoteStrip({ pageId, t }: { pageId: AppGuidePageId; t: T }) {
   const quotes = quotesFor(pageId);
-  if (quotes.length === 0) return null;
+  if (quotes.length === 0) {
+    return null;
+  }
   const listing = { appStore: BOARDSESH_APP_STORE_RATING.source, googlePlay: BOARDSESH_PLAY_RATING.source };
   return (
     <Box

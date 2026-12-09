@@ -72,7 +72,9 @@ function GymClaimFlow({
   // a tick to appear reads as a dropped tap. Deps are server props, which the
   // cleanup's history swap doesn't change, so this settles after one run.
   useEffect(() => {
-    if (viewerState !== 'signed-in' || !returningFromAuth) return;
+    if (viewerState !== 'signed-in' || !returningFromAuth) {
+      return;
+    }
     setOpen(true);
   }, [viewerState, returningFromAuth]);
 
@@ -114,9 +116,13 @@ function GymClaimFlow({
   const started = useRef(false);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (started.current || !initialPlacement) return;
+    if (started.current || !initialPlacement) {
+      return;
+    }
     started.current = true;
-    if (document.activeElement === document.body) container.current?.querySelector('button')?.focus();
+    if (document.activeElement === document.body) {
+      container.current?.querySelector('button')?.focus();
+    }
     startClaim(initialPlacement);
   });
 

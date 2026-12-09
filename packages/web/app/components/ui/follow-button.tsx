@@ -47,9 +47,15 @@ function GenericFollowButton({
   }
 
   const getButtonLabel = () => {
-    if (isLoading) return <CircularProgress size={16} color="inherit" />;
-    if (isFollowing && isHovered) return t('follow.unfollow');
-    if (isFollowing) return t('follow.following');
+    if (isLoading) {
+      return <CircularProgress size={16} color="inherit" />;
+    }
+    if (isFollowing && isHovered) {
+      return t('follow.unfollow');
+    }
+    if (isFollowing) {
+      return t('follow.following');
+    }
     return t('follow.follow');
   };
 
@@ -70,7 +76,7 @@ function GenericFollowButton({
 }
 
 export default function FollowButton(props: FollowButtonProps) {
-  if (props.entityLabel === 'user')
+  if (props.entityLabel === 'user') {
     return (
       <AccountFollowButton
         userId={props.entityId}
@@ -78,5 +84,6 @@ export default function FollowButton(props: FollowButtonProps) {
         fallback={<GenericFollowButton {...props} />}
       />
     );
+  }
   return <GenericFollowButton {...props} />;
 }

@@ -40,7 +40,9 @@ export function resolveBoardGeometryBackendUrl(rawWsUrl, runtimeEnvironment = pr
 }
 
 export function resolveExpoWebDevOrigin(rawOrigin) {
-  if (!rawOrigin) return null;
+  if (!rawOrigin) {
+    return null;
+  }
 
   let parsedOrigin;
   try {
@@ -324,7 +326,9 @@ export function expandLocaleRedirects(rules) {
 
 /** Production can retain hashed build assets independently of the web image. */
 export function resolveNextAssetPrefix(rawBaseUrl, runtimeEnvironment = process.env.NODE_ENV) {
-  if (runtimeEnvironment !== 'production' || !rawBaseUrl?.trim()) return undefined;
+  if (runtimeEnvironment !== 'production' || !rawBaseUrl?.trim()) {
+    return undefined;
+  }
   const prefix = new URL(rawBaseUrl.trim());
   if (
     prefix.protocol !== 'https:' ||

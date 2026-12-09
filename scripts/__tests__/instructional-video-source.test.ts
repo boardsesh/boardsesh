@@ -35,8 +35,9 @@ function sourceRepository(): string {
     'packages/shared/queue/src/state.ts',
     'scripts/instructional-video.ts',
     'packages/backend/src/scripts/seed-instructional-video.ts',
-  ])
+  ]) {
     writeSource(directory, path);
+  }
   writeSource(directory, '.gitignore', 'packages/mobile/src/ignored.ts\n');
   git(directory, ['add', '.']);
   git(directory, ['commit', '--quiet', '-m', 'Reviewed release']);
@@ -44,7 +45,9 @@ function sourceRepository(): string {
 }
 
 afterEach(() => {
-  for (const directory of temporaryRepositories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryRepositories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('tutorial release source provenance', () => {

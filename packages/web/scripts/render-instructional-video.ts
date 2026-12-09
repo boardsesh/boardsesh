@@ -103,7 +103,9 @@ async function assertSafeText(page: Page): Promise<void> {
       }),
     TUTORIAL_SAFE_AREA,
   );
-  if (overflow.length) throw new Error(`Reel safe area exceeded by: ${overflow.join(', ')}`);
+  if (overflow.length) {
+    throw new Error(`Reel safe area exceeded by: ${overflow.join(', ')}`);
+  }
 }
 
 async function encodeSegment(
@@ -159,14 +161,22 @@ async function encodeSegment(
   const finished = new Promise<number | null>((accept) => encoder.on('close', accept));
   try {
     for (let frame = 0; frame < frames; frame++) {
-      if (encoderError || encoder.exitCode !== null) throw encoderError ?? new Error(`Encoder exited: ${diagnostics}`);
+      if (encoderError || encoder.exitCode !== null) {
+        throw encoderError ?? new Error(`Encoder exited: ${diagnostics}`);
+      }
       const png = await renderFrame(page, frame, sceneAt(frame));
-      if (frame === 0 || frame === Math.floor(frames / 2)) await assertSafeText(page);
-      if (!encoder.stdin.write(png)) await once(encoder.stdin, 'drain');
+      if (frame === 0 || frame === Math.floor(frames / 2)) {
+        await assertSafeText(page);
+      }
+      if (!encoder.stdin.write(png)) {
+        await once(encoder.stdin, 'drain');
+      }
     }
     encoder.stdin.end();
     const status = await finished;
-    if (status !== 0 || encoderError) throw new Error(`Video encoding failed: ${encoderError?.message ?? diagnostics}`);
+    if (status !== 0 || encoderError) {
+      throw new Error(`Video encoding failed: ${encoderError?.message ?? diagnostics}`);
+    }
     renameSync(partial, output);
   } catch (error) {
     encoder.kill('SIGTERM');
@@ -179,37 +189,45 @@ async function encodeSegment(
 export async function renderTutorial(options: TutorialRenderOptions): Promise<string> {
   const { episode, platform, workRoot, draft } = options;
   writeTutorialRecordingPack(episode, workRoot);
-  if (episode.releaseVersion && !options.sourceRef)
+  if (episode.releaseVersion && !options.sourceRef) {
     throw new Error('Release video requires --source-ref naming its reviewed release commit.');
+  }
   const voices = new Map<string, TutorialVoice>();
   const selected = episode.chapters.filter((chapter) => !options.chapterIds || options.chapterIds.includes(chapter.id));
   for (const beat of selected.flatMap((chapter) => chapter.beats)) {
     const recording = voicePath(workRoot, episode.id, beat.id, options.audioDir);
-    if (recording && !draft) voices.set(beat.id, await tutorialVoice(recording));
-    else if (!draft)
+    if (recording && !draft) {
+      voices.set(beat.id, await tutorialVoice(recording));
+    } else if (!draft) {
       throw new Error(`Record ${beat.id}.wav before final rendering; --draft produces a silent review only.`);
+    }
   }
-  if (!draft && (!options.music || !existsSync(options.music)))
+  if (!draft && (!options.music || !existsSync(options.music))) {
     throw new Error('Final rendering requires the supplied music file: --music <path>.');
-  if (!draft && options.music && !(await probeTutorialMedia(options.music)).hasAudio)
+  }
+  if (!draft && options.music && !(await probeTutorialMedia(options.music)).hasAudio) {
     throw new Error('Music file contains no audio.');
+  }
   const cuts = buildTutorialCuts(episode, voices, options.chapterIds);
   const manifests = new Map<string, TutorialTakeManifest>();
   const frameSetHashes = new Map<string, string>();
   for (const beat of cuts.flatMap((cut) => cut.beats)) {
     const manifest = manifests.get(beat.takeId) ?? readTutorialTake(workRoot, platform, beat.takeId);
     manifests.set(beat.takeId, manifest);
-    if (episode.releaseVersion && manifest.sourceDirty !== false)
+    if (episode.releaseVersion && manifest.sourceDirty !== false) {
       throw new Error(
         `Release take ${beat.takeId} lacks proof of clean app sources. Recapture it at the pinned release.`,
       );
-    if (options.sourceRef && manifest.sourceCommit !== options.sourceRef)
+    }
+    if (options.sourceRef && manifest.sourceCommit !== options.sourceRef) {
       throw new Error(
         `Take ${beat.takeId} was captured at ${manifest.sourceCommit}, not pinned ${options.sourceRef}. Recapture the release.`,
       );
+    }
     sourceFrameIndex(beat, manifest, 0);
-    if (beat.anchor && !manifest.anchors[beat.anchor]?.length)
+    if (beat.anchor && !manifest.anchors[beat.anchor]?.length) {
       throw new Error(`Take ${beat.takeId} needs measured anchor ${beat.anchor}; recapture it.`);
+    }
     if (!frameSetHashes.has(beat.takeId)) {
       const digest = createHash('sha256');
       for (let frame = 1; frame <= manifest.frameCount; frame++) {
@@ -218,7 +236,9 @@ export async function renderTutorial(options: TutorialRenderOptions): Promise<st
           'frames',
           `${String(frame).padStart(6, '0')}.jpg`,
         );
-        if (!existsSync(framePath)) throw new Error(`Take ${beat.takeId} is missing frame ${frame}.`);
+        if (!existsSync(framePath)) {
+          throw new Error(`Take ${beat.takeId} is missing frame ${frame}.`);
+        }
         digest.update(readFileSync(framePath));
       }
       frameSetHashes.set(beat.takeId, digest.digest('hex'));
@@ -257,8 +277,9 @@ export async function renderTutorial(options: TutorialRenderOptions): Promise<st
   try {
     await page.goto(pathToFileURL(resolve(stageDirectory, 'index.html')).href);
     await page.evaluate(async (colors) => {
-      for (const [name, color] of Object.entries(colors))
+      for (const [name, color] of Object.entries(colors)) {
         document.documentElement.style.setProperty(`--${name}`, color);
+      }
       await document.fonts.ready;
     }, palette);
     await page.waitForFunction(
@@ -266,7 +287,9 @@ export async function renderTutorial(options: TutorialRenderOptions): Promise<st
     );
     for (const cut of cuts) {
       const firstBeat = cut.beats[0];
-      if (!firstBeat) throw new Error(`Cut ${cut.id} has no teaching beats.`);
+      if (!firstBeat) {
+        throw new Error(`Cut ${cut.id} has no teaching beats.`);
+      }
       const segmentPaths: string[] = [];
       const coverFrame = Math.floor(firstBeat.frames / 2);
       let firstBeatCoverScene: StageScene | undefined;
@@ -338,7 +361,9 @@ export async function renderTutorial(options: TutorialRenderOptions): Promise<st
             anchor,
           };
         };
-        if (beat === firstBeat) firstBeatCoverScene = sceneAt(coverFrame);
+        if (beat === firstBeat) {
+          firstBeatCoverScene = sceneAt(coverFrame);
+        }
         // Cut position does not affect beat visuals; reuse the same beat across overview/master.
         await segment(
           {
@@ -397,11 +422,14 @@ export async function renderTutorial(options: TutorialRenderOptions): Promise<st
         encoded.fps !== 30 ||
         !encoded.hasAudio ||
         Math.abs(encoded.seconds - cut.totalFrames / TUTORIAL_FPS) > 0.12
-      )
+      ) {
         throw new Error(`Invalid delivery encoding for ${cut.id}.`);
+      }
       renameSync(partialVideo, resolve(outputDirectory, videoName));
       register(videoName, 'video', 'video/mp4', cut.id);
-      if (!firstBeatCoverScene) throw new Error(`Cut ${cut.id} has no cover scene.`);
+      if (!firstBeatCoverScene) {
+        throw new Error(`Cut ${cut.id} has no cover scene.`);
+      }
       await renderFrame(page, coverFrame, firstBeatCoverScene);
       await sharp(await page.screenshot())
         .webp({ quality: 90 })
@@ -436,7 +464,9 @@ function writeCutFiles(cut: TutorialCut, outputDirectory: string, episode: Tutor
   writeFileSync(resolve(outputDirectory, `${cut.id}.vtt`), tutorialWebVtt(cut));
   const seen = new Set<string>();
   const chapters = cut.beats.flatMap((beat) => {
-    if (seen.has(beat.chapterId)) return [];
+    if (seen.has(beat.chapterId)) {
+      return [];
+    }
     seen.add(beat.chapterId);
     return [{ id: beat.chapterId, title: beat.chapterTitle, seconds: beat.startFrame / TUTORIAL_FPS }];
   });

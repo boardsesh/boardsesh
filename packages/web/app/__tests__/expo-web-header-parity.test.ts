@@ -44,10 +44,16 @@ describe('/app security-header parity across middleware, next.config, and Metro'
   });
 
   afterAll(() => {
-    if (originalExpoWebFlag === undefined) delete process.env.BOARDSESH_WEB;
-    else process.env.BOARDSESH_WEB = originalExpoWebFlag;
-    if (originalNextAuthUrl === undefined) delete process.env.NEXTAUTH_URL;
-    else process.env.NEXTAUTH_URL = originalNextAuthUrl;
+    if (originalExpoWebFlag === undefined) {
+      delete process.env.BOARDSESH_WEB;
+    } else {
+      process.env.BOARDSESH_WEB = originalExpoWebFlag;
+    }
+    if (originalNextAuthUrl === undefined) {
+      delete process.env.NEXTAUTH_URL;
+    } else {
+      process.env.NEXTAUTH_URL = originalNextAuthUrl;
+    }
   });
 
   it('middleware serves exactly the canonical Metro (non-HSTS) header set on /app', () => {

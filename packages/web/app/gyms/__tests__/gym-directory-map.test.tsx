@@ -124,7 +124,9 @@ function pin(index: number, latitude: number, longitude: number, overrides: Part
 
 function latestObserver(): FakeResizeObserver {
   const observer = FakeResizeObserver.instances.at(-1);
-  if (!observer) throw new Error('no ResizeObserver was constructed');
+  if (!observer) {
+    throw new Error('no ResizeObserver was constructed');
+  }
   return observer;
 }
 
@@ -345,7 +347,9 @@ describe('pinned-count pill', () => {
       <GymDirectoryMap pins={[pin(1, 51, -2)]} pinnedCount={15} shownCount={24} locale="en-US" />,
     );
     const pill = container.querySelector('.MuiChip-root');
-    if (!(pill instanceof HTMLElement)) throw new Error('no pill rendered');
+    if (!(pill instanceof HTMLElement)) {
+      throw new Error('no pill rendered');
+    }
 
     const style = getComputedStyle(pill);
     expect(style.position).not.toBe('absolute');

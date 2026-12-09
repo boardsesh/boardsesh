@@ -83,8 +83,9 @@ export function tutorialModifiedSourcePaths(repoRoot: string, sourceRef = 'HEAD'
 }
 
 export function assertTutorialReleaseClean(changedPaths: readonly string[]): void {
-  if (changedPaths.length)
+  if (changedPaths.length) {
     throw new Error(
       `Release capture cannot include modified app sources: ${changedPaths.slice(0, 5).join(', ')}. Capture the reviewed release sources first.`,
     );
+  }
 }

@@ -21,7 +21,9 @@ function renderSnackbar() {
       <Consumer />
     </SnackbarProvider>,
   );
-  if (!latestShowMessage) throw new Error('Consumer did not render');
+  if (!latestShowMessage) {
+    throw new Error('Consumer did not render');
+  }
   return latestShowMessage;
 }
 

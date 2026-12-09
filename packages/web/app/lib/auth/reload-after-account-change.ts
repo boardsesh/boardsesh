@@ -20,6 +20,8 @@ export function reloadAfterAccountChange(target: ReloadTarget = window): void {
   const { locale, strippedPath } = detectLocale(target.location.pathname);
   const inPlace = RELOAD_IN_PLACE_PREFIXES.some((prefix) => strippedPath.startsWith(prefix));
   const navigate = () => (inPlace ? target.location.reload() : target.location.replace(localeHref('/', locale)));
-  for (const type of RETRY_EVENTS) target.addEventListener(type, navigate);
+  for (const type of RETRY_EVENTS) {
+    target.addEventListener(type, navigate);
+  }
   navigate();
 }

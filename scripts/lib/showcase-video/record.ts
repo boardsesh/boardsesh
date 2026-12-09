@@ -63,9 +63,13 @@ export async function waitForShowcaseHome(
     options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
   const started = now();
   while (true) {
-    if (options.hasReachedHome()) return true;
+    if (options.hasReachedHome()) {
+      return true;
+    }
     const elapsed = now() - started;
-    if (elapsed >= options.timeoutMs) return false;
+    if (elapsed >= options.timeoutMs) {
+      return false;
+    }
     await sleep(Math.min(1000, options.timeoutMs - elapsed));
   }
 }
@@ -88,11 +92,14 @@ export const SHOWCASE_DEVICES: Readonly<Record<'primary' | 'secondary', Showcase
 /** A separate device pair for parallel recordings; never changes the default pair. */
 export function showcaseDevice(role: 'primary' | 'secondary', nameSuffix = ''): ShowcaseDevice {
   const suffix = nameSuffix.trim();
-  if (!suffix) return SHOWCASE_DEVICES[role];
-  if (!/^[\p{L}\p{N} _-]{1,60}$/u.test(suffix))
+  if (!suffix) {
+    return SHOWCASE_DEVICES[role];
+  }
+  if (!/^[\p{L}\p{N} _-]{1,60}$/u.test(suffix)) {
     throw new Error(
       'SHOWCASE_SIMULATOR_NAME_SUFFIX must contain 1–60 letters, numbers, spaces, underscores or hyphens.',
     );
+  }
   return { ...SHOWCASE_DEVICES[role], name: `${SHOWCASE_DEVICES[role].name} [${suffix}]` };
 }
 
@@ -104,7 +111,9 @@ export function showcaseCalendarPattern(heading: string): string {
 /** Match the localized history button while allowing its active board label. */
 export function showcaseBoardHistoryPattern(label: string): string {
   const fragments = label.split('{{board}}');
-  if (fragments.length !== 2) throw new Error('Board history label must contain one {{board}} placeholder');
+  if (fragments.length !== 2) {
+    throw new Error('Board history label must contain one {{board}} placeholder');
+  }
   const escapeLiteral = (fragment: string) => fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return `^${escapeLiteral(fragments[0])}[^\\r\\n]+${escapeLiteral(fragments[1])}$`;
 }
@@ -123,7 +132,9 @@ export function showcaseFilterPatterns(catalog: ShowcaseFilterCatalog): Record<s
   const escapeLiteral = (label: string) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const template = (label: string, placeholder: string, actualControl: string): string => {
     const fragments = label.split(`{{${placeholder}}}`);
-    if (fragments.length !== 2) throw new Error(`Filter label must contain one {{${placeholder}}} placeholder`);
+    if (fragments.length !== 2) {
+      throw new Error(`Filter label must contain one {{${placeholder}}} placeholder`);
+    }
     return `${escapeLiteral(fragments[0])}${actualControl}${escapeLiteral(fragments[1])}`;
   };
   const { filter, search, gradeRail } = catalog.mobile;
@@ -192,7 +203,9 @@ export type ShowcaseRecordArgs = Readonly<{
 }>;
 
 function expectValue(flag: string, value: string | undefined): string {
-  if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+  if (value === undefined || value.startsWith('--')) {
+    throw new Error(`${flag} requires a value`);
+  }
   return value;
 }
 
@@ -217,8 +230,12 @@ function parseTakeIds(raw: string): ShowcaseTakeId[] {
 export function recordRunMode(
   args: Readonly<Pick<ShowcaseRecordArgs, 'hold' | 'endSession'>>,
 ): 'hold' | 'end-session' | 'record' {
-  if (args.hold) return 'hold';
-  if (args.endSession) return 'end-session';
+  if (args.hold) {
+    return 'hold';
+  }
+  if (args.endSession) {
+    return 'end-session';
+  }
   return 'record';
 }
 
@@ -259,20 +276,24 @@ export function parseRecordArgs(argv: readonly string[]): ShowcaseRecordArgs {
       case '--kind': {
         kindFlagSeen = true;
         const chosen = expectValue(flag, value);
-        if (!(SHOWCASE_VARIANT_KINDS as readonly string[]).includes(chosen))
+        if (!(SHOWCASE_VARIANT_KINDS as readonly string[]).includes(chosen)) {
           throw new Error(`--kind must be one of ${SHOWCASE_VARIANT_KINDS.join(', ')}`);
+        }
         kind = chosen as ShowcaseVariantKind;
         index++;
         break;
       }
       case '--locale':
       case '--locales': {
-        if (localeFlagSeen) throw new Error('Use --locale or --locales once per run');
+        if (localeFlagSeen) {
+          throw new Error('Use --locale or --locales once per run');
+        }
         localeFlagSeen = true;
         const chosen = expectValue(flag, value);
         const requested = chosen === 'all' ? [...SHOWCASE_LOCALES] : chosen.split(',').map((entry) => entry.trim());
-        if (!requested.length || requested.some((entry) => !(SHOWCASE_LOCALES as readonly string[]).includes(entry)))
+        if (!requested.length || requested.some((entry) => !(SHOWCASE_LOCALES as readonly string[]).includes(entry))) {
           throw new Error(`--locale/--locales must be ${SHOWCASE_LOCALES.join(', ')} or all`);
+        }
         locales = [...new Set(requested)] as ShowcaseLocale[];
         index++;
         break;
@@ -308,8 +329,9 @@ export function parseRecordArgs(argv: readonly string[]): ShowcaseRecordArgs {
         break;
       case '--backend': {
         const chosen = expectValue(flag, value);
-        if (chosen !== 'prod' && chosen !== 'local')
+        if (chosen !== 'prod' && chosen !== 'local') {
           throw new Error(`--backend must be prod or local (got "${chosen}")`);
+        }
         backend = chosen;
         index++;
         break;
@@ -327,7 +349,9 @@ export function parseRecordArgs(argv: readonly string[]): ShowcaseRecordArgs {
         break;
       case '--end-session': {
         const sessionId = parseSessionIdFromInviteUrl(`/join/${expectValue(flag, value)}`);
-        if (!sessionId) throw new Error('--end-session takes a session id (a UUID)');
+        if (!sessionId) {
+          throw new Error('--end-session takes a session id (a UUID)');
+        }
         endSession = sessionId;
         index++;
         break;
@@ -336,8 +360,12 @@ export function parseRecordArgs(argv: readonly string[]): ShowcaseRecordArgs {
         throw new Error(`Unknown argument: ${flag}`);
     }
   }
-  if (only && only.length === 0) throw new Error('--only needs at least one take');
-  if ((hold || endSession) && locales.length > 1) throw new Error('--hold and --end-session require one locale');
+  if (only && only.length === 0) {
+    throw new Error('--only needs at least one take');
+  }
+  if ((hold || endSession) && locales.length > 1) {
+    throw new Error('--hold and --end-session require one locale');
+  }
   if (diagnoseProfileFilter) {
     if (
       platform !== 'ios' ||
@@ -389,7 +417,9 @@ export function recordLocaleArgs(argv: readonly string[], locale: ShowcaseLocale
       index++;
       continue;
     }
-    if (argv[index] !== '--') forwarded.push(argv[index]);
+    if (argv[index] !== '--') {
+      forwarded.push(argv[index]);
+    }
   }
   return [...forwarded, '--locale', locale];
 }
@@ -403,9 +433,13 @@ export function parseEnvFile(text: string): Record<string, string> {
   const parsed: Record<string, string> = {};
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
     const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     let fileValue = match[2].trim();
     if (
       fileValue.length >= 2 &&
@@ -503,7 +537,9 @@ export const FLOW_START_MARK = 'flow-start';
 export function resolveTrimSeconds(
   options: Readonly<{ recordStartMs: number; flowStartMs: number | null; fallbackSeconds: number }>,
 ): number {
-  if (options.flowStartMs === null || options.flowStartMs < options.recordStartMs) return options.fallbackSeconds;
+  if (options.flowStartMs === null || options.flowStartMs < options.recordStartMs) {
+    return options.fallbackSeconds;
+  }
   return Math.round(options.flowStartMs - options.recordStartMs) / 1000;
 }
 
@@ -525,9 +561,13 @@ export type SignalRequest =
 
 export function parseSignalRequest(url: string): SignalRequest {
   const readiness = /^\/ready\/(primary|secondary)\/?$/.exec(url.split('?')[0]);
-  if (readiness) return { kind: 'ready', role: readiness[1] as ShowcasePhoneRole };
+  if (readiness) {
+    return { kind: 'ready', role: readiness[1] as ShowcasePhoneRole };
+  }
   const match = /^\/(mark|set|signal|value)\/([a-z0-9-]{1,64})\/?$/.exec(url.split('?')[0]);
-  if (!match) return { kind: 'unknown' };
+  if (!match) {
+    return { kind: 'unknown' };
+  }
   return { kind: match[1] as 'mark' | 'set' | 'signal' | 'value', name: match[2] };
 }
 
@@ -568,8 +608,12 @@ export async function startSignalServer(): Promise<SignalServer> {
       response.end('ok');
       return;
     }
-    if (parsed.kind === 'mark') marks.set(parsed.name, Date.now());
-    if (parsed.kind === 'set') raised.add(parsed.name);
+    if (parsed.kind === 'mark') {
+      marks.set(parsed.name, Date.now());
+    }
+    if (parsed.kind === 'set') {
+      raised.add(parsed.name);
+    }
     if (parsed.kind === 'value') {
       response.end(values.get(parsed.name) ?? '');
       return;
@@ -610,7 +654,9 @@ export function countHomeReady(logText: string): number {
 export function splitCompleteLines(pending: Buffer, chunk: Buffer): { lines: string[]; rest: Buffer } {
   const bytes = pending.length === 0 ? chunk : Buffer.concat([pending, chunk]);
   const lastNewline = bytes.lastIndexOf(0x0a);
-  if (lastNewline === -1) return { lines: [], rest: bytes };
+  if (lastNewline === -1) {
+    return { lines: [], rest: bytes };
+  }
   const lines = bytes
     .subarray(0, lastNewline)
     .toString('utf8')
@@ -626,7 +672,9 @@ export function anchorArrivalsFromChunk(chunk: string, atMs: number): AnchorArri
   const arrivals: AnchorArrival[] = [];
   for (const line of chunk.split('\n')) {
     const parsed = parseShowcaseAnchorLine(line);
-    if (parsed) arrivals.push({ line: parsed, atMs });
+    if (parsed) {
+      arrivals.push({ line: parsed, atMs });
+    }
   }
   return arrivals;
 }
@@ -656,11 +704,15 @@ export function buildAnchorsFile(
   const ordered = [...options.arrivals].sort((left, right) => left.atMs - right.atMs);
   for (const name of SHOWCASE_ANCHOR_NAMES) {
     const own = ordered.filter((arrival) => arrival.line.name === name);
-    if (own.length === 0) continue;
+    if (own.length === 0) {
+      continue;
+    }
     const samples: ShowcaseAnchorSample[] = [];
     for (const arrival of own) {
       const rawT = (arrival.atMs - options.recordStartMs) / 1000 - options.trimSeconds;
-      if (rawT > options.durationSeconds) break;
+      if (rawT > options.durationSeconds) {
+        break;
+      }
       const { x, y, width, height } = arrival.line;
       const sample: ShowcaseAnchorSample = { t: Math.max(0, Math.round(rawT * 1000) / 1000), x, y, width, height };
       const previous = samples[samples.length - 1];
@@ -668,14 +720,20 @@ export function buildAnchorsFile(
         samples[samples.length - 1] = sample;
         continue;
       }
-      if (previous && sameRect(previous, sample)) continue;
+      if (previous && sameRect(previous, sample)) {
+        continue;
+      }
       samples.push(sample);
     }
-    if (samples.length > 0) anchors[name] = sortAnchorSamples(samples);
+    if (samples.length > 0) {
+      anchors[name] = sortAnchorSamples(samples);
+    }
   }
   for (const staticAnchor of options.staticAnchors ?? []) {
     const rawT = (staticAnchor.markMs - options.recordStartMs) / 1000 - options.trimSeconds;
-    if (rawT > options.durationSeconds) continue;
+    if (rawT > options.durationSeconds) {
+      continue;
+    }
     const sample: ShowcaseAnchorSample = { t: Math.max(0, Math.round(rawT * 1000) / 1000), ...staticAnchor.rect };
     // A name listed twice (a button that moves on a tap) keeps both, in time order.
     anchors[staticAnchor.name] = sortAnchorSamples([...(anchors[staticAnchor.name] ?? []), sample]);
@@ -719,11 +777,15 @@ export function findKeychainTeamProblem(
   entitlementsXml: string,
   entitlementsPath: string,
 ): string | null {
-  if (!appKeychainGroup) return null;
+  if (!appKeychainGroup) {
+    return null;
+  }
   const listed = [...entitlementsXml.matchAll(/<string>([A-Z0-9]{10}\.group\.com\.boardsesh\.app)<\/string>/g)].map(
     (match) => match[1],
   );
-  if (listed.includes(appKeychainGroup)) return null;
+  if (listed.includes(appKeychainGroup)) {
+    return null;
+  }
   return (
     `The dev-client's keychain group is ${appKeychainGroup} (its BoardseshKeychainAccessGroup), but ` +
     `${entitlementsPath} lists ${listed.join(', ') || 'no team-prefixed group'}. The team ID changed: put ` +
@@ -757,14 +819,18 @@ export function buildMarksFile(
     Math.round(((atMs - options.recordStartMs) / 1000 - options.trimSeconds) * 1000) / 1000;
   const entries: [string, number][] = [];
   for (const [name, atMs] of options.marks) {
-    if (!PLUMBING_MARKS.has(name)) entries.push([name, toSeconds(atMs)]);
+    if (!PLUMBING_MARKS.has(name)) {
+      entries.push([name, toSeconds(atMs)]);
+    }
   }
   const trimmedStartMs = options.recordStartMs + options.trimSeconds * 1000;
   for (const [markName, anchorName] of Object.entries(options.anchorMarks)) {
     const first = options.arrivals
       .filter((arrival) => arrival.line.name === anchorName && arrival.atMs >= trimmedStartMs)
       .sort((left, right) => left.atMs - right.atMs)[0];
-    if (first) entries.push([markName, toSeconds(first.atMs)]);
+    if (first) {
+      entries.push([markName, toSeconds(first.atMs)]);
+    }
   }
   const marks = Object.fromEntries(
     entries
@@ -782,7 +848,9 @@ export function buildMarksFile(
 export function findBoardHandoffProblem(logText: string, link: string): string | null {
   const handoffs = logText.split('\n').filter((line) => line.includes('Board Route Handoff'));
   const last = handoffs[handoffs.length - 1];
-  if (!last) return `the app never handled the board link ${link}; check the link in SHOWCASE_BOARD_CONFIG_LINKS`;
+  if (!last) {
+    return `the app never handled the board link ${link}; check the link in SHOWCASE_BOARD_CONFIG_LINKS`;
+  }
   if (!/"status":\s*"resolved"/.test(last)) {
     return `the board link ${link} did not resolve (${last.slice(last.indexOf('{')).trim()}); the account or the config is wrong`;
   }
@@ -814,7 +882,9 @@ export function findBoardSlotProblem(logText: string, slot: number, kind: Showca
     return `slot ${slot} matched no wall (${rosterText}); pass --boards with a name from that list`;
   }
   const resolved = [...lines].reverse().find((line) => line.includes(`[screenshot] board[${slot}] `));
-  if (!resolved) return `the app never resolved board slot ${slot}; is the account signed in and are its walls loaded?`;
+  if (!resolved) {
+    return `the app never resolved board slot ${slot}; is the account signed in and are its walls loaded?`;
+  }
   const detail = resolved.slice(resolved.indexOf(`board[${slot}]`));
   const boardType = loggedBoardType(detail);
   if (boardType === null) {
@@ -830,7 +900,9 @@ export function findBoardSlotProblem(logText: string, slot: number, kind: Showca
 /** Match a localized peer attribution label in a queue row's accessibility text. */
 export function crewPeerRowPattern(addedByLabel: string, positionLabel: string): string {
   const fragments = addedByLabel.split('{{name}}');
-  if (fragments.length !== 2) throw new Error('Queue attribution label must contain one {{name}} placeholder');
+  if (fragments.length !== 2) {
+    throw new Error('Queue attribution label must contain one {{name}} placeholder');
+  }
   const escapeFragment = (fragment: string): string => fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return `^.*[,] ${escapeFragment(positionLabel)}, ${escapeFragment(fragments[0])}.+${escapeFragment(fragments[1])}.*$`;
 }
@@ -843,7 +915,9 @@ export function crewPeerRowFallbackPoint(
 ): string {
   // Both iOS targets are independently measured. Queue verification retains
   // Tension's layout 10/slot 1 gate; other families have no observed peer row.
-  if (kind !== 'default' && kind !== 'kilter' && kind !== 'tension') return '';
+  if (kind !== 'default' && kind !== 'kilter' && kind !== 'tension') {
+    return '';
+  }
   return crewQueueFallbackPoint(kind, platform, logText) ? '50%,78%' : '';
 }
 
@@ -861,24 +935,32 @@ export function showcaseQueuePattern(actionBar: Readonly<Record<string, string>>
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join('.*'),
     );
-  if (labels.length === 0) throw new Error('No Queue button label in the session catalog');
+  if (labels.length === 0) {
+    throw new Error('No Queue button label in the session catalog');
+  }
   return labels.length === 1 ? labels[0] : `(${labels.join('|')})`;
 }
 
 export function crewQueueFallbackPoint(kind: ShowcaseVariantKind, platform: ShowcasePlatform, logText: string): string {
-  if (platform !== 'ios') return '';
+  if (platform !== 'ios') {
+    return '';
+  }
   // Tension mirrors: its genuine Queue button is in the lower-right utility
   // row, away from the first-slot Mirror control. Only layout 10 was measured;
   // layout 11 cannot mirror and puts Queue in a different slot.
   if (kind === 'tension') {
-    if (findBoardSlotProblem(logText, 1, 'tension') !== null) return '';
+    if (findBoardSlotProblem(logText, 1, 'tension') !== null) {
+      return '';
+    }
     const lastTensionSlotResolution = logText
       .split('\n')
       .reverse()
       .find((line) => line.includes('[screenshot] board[1] '));
     return /\bL10 S\d+ @-?[\d.]+°, tension\)\s*$/.test(lastTensionSlotResolution ?? '') ? '91%,90%' : '';
   }
-  if (kind !== 'default' && kind !== 'kilter') return '';
+  if (kind !== 'default' && kind !== 'kilter') {
+    return '';
+  }
   // The default action bar ends Favorite, Previous, Tick, Next, Queue; Queue is the last slot.
   return findBoardSlotProblem(logText, 0, 'kilter') === null ? '87%,84%' : '';
 }
@@ -914,7 +996,9 @@ export function collapseCaptureNotificationShade(
   serial: string,
   executeAdb: (args: string[]) => { status: number; stderr: string },
 ): void {
-  if (platform !== 'android') return;
+  if (platform !== 'android') {
+    return;
+  }
   const collapse = executeAdb(['-s', serial, 'shell', 'cmd', 'statusbar', 'collapse']);
   if (collapse.status !== 0) {
     throw new Error(
@@ -928,7 +1012,9 @@ export async function ensureCaptureSessionClosed(
   session: { open: boolean },
   closeSession: () => Promise<void>,
 ): Promise<void> {
-  if (!session.open) return;
+  if (!session.open) {
+    return;
+  }
   await closeSession();
   if (session.open) {
     throw new Error('The live capture session did not end; preserving its app state instead of relaunching.');
@@ -1060,7 +1146,9 @@ export async function recordTakeWithRetry<Result extends { problems: readonly st
   for (let attemptNumber = 1; ; attemptNumber++) {
     const result = await attempt();
     const cleanupProblem = await cleanup();
-    if (cleanupProblem || result.problems.length === 0 || attemptNumber >= attempts) return { result, cleanupProblem };
+    if (cleanupProblem || result.problems.length === 0 || attemptNumber >= attempts) {
+      return { result, cleanupProblem };
+    }
     onRetry(result, attemptNumber);
   }
 }

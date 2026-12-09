@@ -74,7 +74,9 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale,
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
 
     // Torn down in the cleanup and read by the async import continuation, so a
     // StrictMode double-invoke cannot leave a second map attached to a
@@ -84,11 +86,15 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale,
     let disposeBasemap: (() => void) | undefined;
 
     const initialise = () => {
-      if (initialising || mapRef.current) return;
+      if (initialising || mapRef.current) {
+        return;
+      }
       initialising = true;
 
       void Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([leaflet]) => {
-        if (disposed || !containerRef.current || mapRef.current) return;
+        if (disposed || !containerRef.current || mapRef.current) {
+          return;
+        }
 
         const map = leaflet
           .map(containerRef.current, {
@@ -119,7 +125,9 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale,
 
     const observer = new ResizeObserver((entries) => {
       const hasSize = entries.some((entry) => entry.contentRect.width > 0 && entry.contentRect.height > 0);
-      if (!hasSize) return;
+      if (!hasSize) {
+        return;
+      }
       if (mapRef.current) {
         // Covers the toggle reveal, the breakpoint crossing and a plain window
         // resize with one line, and with no guessed delay.
@@ -148,7 +156,9 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale,
     const leaflet = leafletRef.current;
     const map = mapRef.current;
     const layer = markerLayerRef.current;
-    if (!ready || !leaflet || !map || !layer) return;
+    if (!ready || !leaflet || !map || !layer) {
+      return;
+    }
 
     layer.clearLayers();
 

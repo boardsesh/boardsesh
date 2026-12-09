@@ -39,7 +39,9 @@ import { createAuditAccessToken, parseExpectedVersionCode } from './mobile-store
 
 /** JSON with sorted keys, so two releases compare by content rather than key order. */
 function stableJson(input: unknown): string {
-  if (Array.isArray(input)) return `[${input.map(stableJson).join(',')}]`;
+  if (Array.isArray(input)) {
+    return `[${input.map(stableJson).join(',')}]`;
+  }
   if (typeof input === 'object' && input !== null) {
     const entries = Object.entries(input as JsonRecord).sort(([left], [right]) => left.localeCompare(right));
     return `{${entries.map(([key, value]) => `${JSON.stringify(key)}:${stableJson(value)}`).join(',')}}`;
@@ -55,7 +57,9 @@ export function productionDraftTrack(internalEdit: unknown, productionEdit: unkn
     throw new Error('Production edit contains a newer versionCode; refusing to draft over it');
   }
   const matches = current.filter((entry) => releaseVersionCodes(entry).includes(String(versionCode)));
-  if (matches.length > 1) throw new Error('Production edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  if (matches.length > 1) {
+    throw new Error('Production edit contains ambiguous releases for ANDROID_VERSION_CODE');
+  }
   const match = matches[0];
   if (match && match['status'] !== 'draft') {
     throw new Error(
@@ -97,13 +101,19 @@ export async function draftAndroidProduction(options: { accessToken: string; ver
 
 async function main() {
   try {
-    if (process.argv.slice(2).length > 0) throw new Error('No arguments are supported');
+    if (process.argv.slice(2).length > 0) {
+      throw new Error('No arguments are supported');
+    }
     const versionCode = parseExpectedVersionCode(process.env['ANDROID_VERSION_CODE'] ?? '');
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const report = await draftAndroidProduction({ accessToken: await createAuditAccessToken(secret), versionCode });
     const output = `${JSON.stringify(report, null, 2)}\n`;
-    if (process.env['STORE_DRAFT_OUTPUT']) writeFileSync(process.env['STORE_DRAFT_OUTPUT'], output);
+    if (process.env['STORE_DRAFT_OUTPUT']) {
+      writeFileSync(process.env['STORE_DRAFT_OUTPUT'], output);
+    }
     console.log(output);
     return 0;
   } catch (error) {

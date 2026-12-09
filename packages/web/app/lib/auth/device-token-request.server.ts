@@ -22,7 +22,9 @@ export function appendDeviceTokenCookie(response: Response, token: string): Resp
     }
     response.headers.append('Set-Cookie', originalCookie);
   }
-  if (!inserted) response.headers.append('Set-Cookie', cookie);
+  if (!inserted) {
+    response.headers.append('Set-Cookie', cookie);
+  }
   return response;
 }
 
@@ -33,7 +35,9 @@ export function createDeviceTokenAuthRequest(
 ) {
   const secret = readDeviceTokenSecret(process.env);
   let deviceToken: string | undefined;
-  if (!('secret' in secret)) return { options: base, decorate: (response: Response) => response };
+  if (!('secret' in secret)) {
+    return { options: base, decorate: (response: Response) => response };
+  }
   const options: WebAuthOptions = {
     ...base,
     callbacks: {

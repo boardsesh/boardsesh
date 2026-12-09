@@ -71,12 +71,15 @@ function malformed(message: string): never {
   throw new QaFailure(`Invalid fixture QA evidence: ${message}`, 'infrastructure');
 }
 function integer(candidate: unknown, label: string, maximum = Number.MAX_SAFE_INTEGER): number {
-  if (typeof candidate !== 'number' || !Number.isSafeInteger(candidate) || candidate < 0 || candidate > maximum)
+  if (typeof candidate !== 'number' || !Number.isSafeInteger(candidate) || candidate < 0 || candidate > maximum) {
     return malformed(label);
+  }
   return candidate;
 }
 function textField(candidate: unknown, label: string, maximum: number): string {
-  if (typeof candidate !== 'string' || candidate.length === 0 || candidate.length > maximum) return malformed(label);
+  if (typeof candidate !== 'string' || candidate.length === 0 || candidate.length > maximum) {
+    return malformed(label);
+  }
   return candidate;
 }
 function object(candidate: unknown, label: string): Record<string, unknown> {
@@ -96,19 +99,28 @@ function decodedCommand(candidate: unknown): Led {
   };
 }
 function connectionPolicy(candidate: unknown, label: string): ConnectionPolicy {
-  if (candidate !== 'concurrent' && candidate !== 'last-connection-wins') return malformed(label);
+  if (candidate !== 'concurrent' && candidate !== 'last-connection-wins') {
+    return malformed(label);
+  }
   return candidate;
 }
 function parseBoard(candidate: unknown): FixtureBoard {
   const board = object(candidate, 'board');
   const uuid = textField(board.uuid, 'board UUID', 36);
-  if (!UUID.test(uuid)) malformed('board UUID');
-  if (!Array.isArray(board.handles) || board.handles.length > 3) malformed('connection handles');
+  if (!UUID.test(uuid)) {
+    malformed('board UUID');
+  }
+  if (!Array.isArray(board.handles) || board.handles.length > 3) {
+    malformed('connection handles');
+  }
   const handles = board.handles.map((handle: unknown) => integer(handle, 'connection handle', 65534));
   const connections = integer(board.connections, 'connection count', 3);
-  if (handles.length !== connections || new Set(handles).size !== handles.length)
+  if (handles.length !== connections || new Set(handles).size !== handles.length) {
     malformed('connection/handle mismatch');
-  if (!Array.isArray(board.commands) || board.commands.length > 1024) malformed('decoded command count');
+  }
+  if (!Array.isArray(board.commands) || board.commands.length > 1024) {
+    malformed('decoded command count');
+  }
   const parsed: FixtureBoard = {
     uuid,
     handles,
@@ -122,22 +134,28 @@ function parseBoard(candidate: unknown): FixtureBoard {
     angle: integer(board.angle, 'board angle', 90),
     commands: board.commands.map(decodedCommand),
   };
-  if (board.policy !== undefined) parsed.policy = connectionPolicy(board.policy, 'board connection policy');
+  if (board.policy !== undefined) {
+    parsed.policy = connectionPolicy(board.policy, 'board connection policy');
+  }
   if (board.activeConnections !== undefined) {
-    if (!Array.isArray(board.activeConnections) || board.activeConnections.length !== handles.length)
+    if (!Array.isArray(board.activeConnections) || board.activeConnections.length !== handles.length) {
       malformed('active connection count');
+    }
     const activeConnections = board.activeConnections.map((candidate: unknown) => {
       const connection = object(candidate, 'active connection');
       const handle = integer(connection.handle, 'active connection handle', 65534);
       const generation = integer(connection.generation, 'active connection generation');
-      if (generation === 0) malformed('active connection generation');
+      if (generation === 0) {
+        malformed('active connection generation');
+      }
       return { handle, generation };
     });
     if (
       new Set(activeConnections.map((connection) => connection.handle)).size !== handles.length ||
       activeConnections.some((connection) => !handles.includes(connection.handle))
-    )
+    ) {
       malformed('active connection/handle mismatch');
+    }
     parsed.activeConnections = activeConnections;
   }
   if (parsed.updates === 0) {
@@ -146,8 +164,9 @@ function parseBoard(candidate: unknown): FixtureBoard {
       parsed.connectionGeneration !== 0 ||
       parsed.connectionHandle !== 65535 ||
       parsed.commands.length
-    )
+    ) {
       malformed('payload without a completed update');
+    }
   } else if (
     parsed.sequence < parsed.updates ||
     parsed.connectionGeneration === 0 ||
@@ -161,61 +180,97 @@ function parseBoard(candidate: unknown): FixtureBoard {
 /** No cast can turn incomplete USB telemetry into passing physical evidence. */
 export function parseStatus(candidate: unknown, expected: ExpectedReply): FixtureStatus {
   const reply = object(candidate, 'reply');
-  if (reply.schemaVersion !== 1 || reply.requestId !== expected.request.requestId) malformed('schema or request ID');
-  if (reply.ok === false)
+  if (reply.schemaVersion !== 1 || reply.requestId !== expected.request.requestId) {
+    malformed('schema or request ID');
+  }
+  if (reply.ok === false) {
     throw new QaFailure(`Fixture QA request rejected: ${textField(reply.error, 'rejection reason', 256)}`, 'blocked');
-  if (reply.ok !== true) malformed('success flag');
-  if (reply.firmware !== 'waveshare-amoled-gym') malformed('unexpected firmware target');
+  }
+  if (reply.ok !== true) {
+    malformed('success flag');
+  }
+  if (reply.firmware !== 'waveshare-amoled-gym') {
+    malformed('unexpected firmware target');
+  }
   const bootId = textField(reply.bootId, 'boot identity', 16);
-  if (!/^[0-9a-f]{16}$/i.test(bootId)) malformed('boot identity');
-  if (expected.bootId && bootId !== expected.bootId)
+  if (!/^[0-9a-f]{16}$/i.test(bootId)) {
+    malformed('boot identity');
+  }
+  if (expected.bootId && bootId !== expected.bootId) {
     throw new QaFailure('ESP32 rebooted during the test', 'infrastructure');
+  }
   const firmwareBuild = textField(reply.firmwareBuild, 'firmware build identity', 128);
-  if (typeof reply.runId !== 'string' || (reply.runId !== '' && !RUN_ID.test(reply.runId))) malformed('run ID');
+  if (typeof reply.runId !== 'string' || (reply.runId !== '' && !RUN_ID.test(reply.runId))) {
+    malformed('run ID');
+  }
   const runId = reply.runId;
-  if (typeof reply.ready !== 'boolean') malformed('ready flag');
+  if (typeof reply.ready !== 'boolean') {
+    malformed('ready flag');
+  }
   const leaseRemainingMs = integer(reply.leaseRemainingMs, 'lease duration', 30_000);
   const policy = connectionPolicy(reply.policy, 'connection policy');
-  if (policy !== (runId ? 'last-connection-wins' : 'concurrent') || Boolean(runId) !== leaseRemainingMs > 0)
+  if (policy !== (runId ? 'last-connection-wins' : 'concurrent') || Boolean(runId) !== leaseRemainingMs > 0) {
     malformed('ownership/policy/lease mismatch');
+  }
   const { request } = expected;
   if (request.action === 'end') {
-    if (runId || policy !== 'concurrent') malformed('QA ownership was not released');
+    if (runId || policy !== 'concurrent') {
+      malformed('QA ownership was not released');
+    }
   } else if (request.runId && (runId !== request.runId || policy !== 'last-connection-wins')) {
     throw new QaFailure('Fixture QA ownership changed or expired', 'infrastructure');
   }
-  if (!reply.ready && request.action !== 'end') throw new QaFailure('Fixture radio is not ready', 'blocked');
-  if (!Array.isArray(reply.boards) || reply.boards.length < 1 || reply.boards.length > 3) malformed('board inventory');
+  if (!reply.ready && request.action !== 'end') {
+    throw new QaFailure('Fixture radio is not ready', 'blocked');
+  }
+  if (!Array.isArray(reply.boards) || reply.boards.length < 1 || reply.boards.length > 3) {
+    malformed('board inventory');
+  }
   const boards = reply.boards.map(parseBoard);
-  if (runId && boards.some((board) => board.policy === 'concurrent')) malformed('concurrent board during a QA run');
-  if (new Set(boards.map((board) => board.uuid)).size !== boards.length) malformed('duplicate board UUID');
+  if (runId && boards.some((board) => board.policy === 'concurrent')) {
+    malformed('concurrent board during a QA run');
+  }
+  if (new Set(boards.map((board) => board.uuid)).size !== boards.length) {
+    malformed('duplicate board UUID');
+  }
   const handles = boards.flatMap((board) => board.handles);
-  if (new Set(handles).size !== handles.length || handles.length > 3) malformed('shared or excessive radio handles');
+  if (new Set(handles).size !== handles.length || handles.length > 3) {
+    malformed('shared or excessive radio handles');
+  }
   if (expected.previous) {
     const previous = expected.previous;
-    if (previous.firmwareBuild !== firmwareBuild) malformed('firmware build changed without a new boot ID');
-    if (boards.length !== previous.boards.length) malformed('board inventory changed');
+    if (previous.firmwareBuild !== firmwareBuild) {
+      malformed('firmware build changed without a new boot ID');
+    }
+    if (boards.length !== previous.boards.length) {
+      malformed('board inventory changed');
+    }
     for (const board of boards) {
       const earlier = previous.boards.find((entry) => entry.uuid === board.uuid);
-      if (!earlier) malformed('board inventory changed');
+      if (!earlier) {
+        malformed('board inventory changed');
+      }
       if (
         board.writes < earlier.writes ||
         board.updates < earlier.updates ||
         board.rejected < earlier.rejected ||
         board.sequence < earlier.sequence ||
         board.connectionGeneration < earlier.connectionGeneration
-      )
+      ) {
         malformed('counter or writer generation went backwards');
+      }
       if (
         board.updates === earlier.updates &&
         (board.sequence !== earlier.sequence ||
           board.connectionGeneration !== earlier.connectionGeneration ||
           board.connectionHandle !== earlier.connectionHandle ||
           JSON.stringify(board.commands) !== JSON.stringify(earlier.commands))
-      )
+      ) {
         malformed('completed payload changed without a completed-update increment');
-      if (board.updates > earlier.updates && board.sequence <= earlier.sequence)
+      }
+      if (board.updates > earlier.updates && board.sequence <= earlier.sequence) {
         malformed('completed sequence did not advance');
+      }
     }
   }
   const snapshot: FixtureStatus = {
@@ -240,8 +295,9 @@ export function parseStatus(candidate: unknown, expected: ExpectedReply): Fixtur
       result.attempted !== true ||
       result.gapReturnCode !== 0 ||
       result.commandAccepted !== true
-    )
+    ) {
       malformed('auth-drop acceptance or target identity');
+    }
     snapshot.authDrop = {
       connectionHandle: request.connectionHandle,
       connectionGeneration: request.connectionGeneration,
@@ -270,7 +326,9 @@ export class SerialTransport implements FixtureTransport {
     this.child = child;
     await new Promise<void>((resolveReady, reject) => {
       const fail = (message: string) => {
-        if (this.closing) return;
+        if (this.closing) {
+          return;
+        }
         clearTimeout(timer);
         const error = new QaFailure(message, 'infrastructure');
         failed(error);
@@ -307,14 +365,17 @@ export class SerialTransport implements FixtureTransport {
       this.child.stdin.destroyed ||
       this.child.exitCode !== null ||
       this.child.signalCode !== null
-    )
+    ) {
       throw new QaFailure('USB transport is not writable', 'infrastructure');
+    }
     this.child.stdin.write(JSON.stringify(request) + '\n');
   }
   async close(): Promise<void> {
     this.closing = true;
     const child = this.child;
-    if (!child) return;
+    if (!child) {
+      return;
+    }
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => child.kill('SIGKILL'), 2000);
       child.once('close', () => {
@@ -365,13 +426,17 @@ export class Fixture {
     private evidence: Evidence,
     options: { transport?: FixtureTransport; replyTimeoutMs?: number; heartbeatIntervalMs?: number } = {},
   ) {
-    if (!RUN_ID.test(runId)) throw new Error('Invalid fixture QA run ID');
+    if (!RUN_ID.test(runId)) {
+      throw new Error('Invalid fixture QA run ID');
+    }
     this.transport = options.transport ?? new SerialTransport(port, evidence);
     this.replyTimeoutMs = options.replyTimeoutMs ?? 20_000;
     this.heartbeatIntervalMs = options.heartbeatIntervalMs ?? 5000;
   }
   async open(): Promise<void> {
-    if (this.opened || this.closing) throw new Error('USB transport already opened or closed');
+    if (this.opened || this.closing) {
+      throw new Error('USB transport already opened or closed');
+    }
     await this.transport.open(
       (line) => this.receive(line),
       (error) => this.fail(error),
@@ -399,12 +464,16 @@ export class Fixture {
       return;
     }
     const waiting = this.pending.get(reply.requestId);
-    if (!waiting) return; // Late responses cannot satisfy another request.
+    if (!waiting) {
+      return;
+    } // Late responses cannot satisfy another request.
     this.pending.delete(reply.requestId);
     clearTimeout(waiting.timer);
     // Keep GAP rejection/acceptance evidence even when ok:false prevents parsing
     // a successful snapshot. This is a command result, never a phone verdict.
-    if (waiting.request.action === 'auth-drop') this.evidence.event('auth-drop-reply', reply);
+    if (waiting.request.action === 'auth-drop') {
+      this.evidence.event('auth-drop-reply', reply);
+    }
     try {
       const snapshot = parseStatus(reply, {
         request: waiting.request,
@@ -412,8 +481,12 @@ export class Fixture {
         previous: this.latest,
       });
       this.latest = snapshot;
-      if (waiting.request.action === 'start') this.owned = true;
-      if (waiting.request.action === 'end') this.owned = false;
+      if (waiting.request.action === 'start') {
+        this.owned = true;
+      }
+      if (waiting.request.action === 'end') {
+        this.owned = false;
+      }
       this.evidence.event('fixture', snapshot);
       waiting.resolve(snapshot);
     } catch (error) {
@@ -425,22 +498,33 @@ export class Fixture {
   }
   /** Read a fresh target identity and send at most one auth-drop per lease. */
   async authDrop(boardUuid: string): Promise<AuthDropResult> {
-    if (!UUID.test(boardUuid)) throw new Error('Auth-drop requires a board UUID');
-    if (!this.owned) throw new QaFailure('Auth-drop requires an owned fixture lease', 'blocked');
+    if (!UUID.test(boardUuid)) {
+      throw new Error('Auth-drop requires a board UUID');
+    }
+    if (!this.owned) {
+      throw new QaFailure('Auth-drop requires an owned fixture lease', 'blocked');
+    }
     // Do not reuse an in-flight heartbeat that began before the operator's
     // confirmation. This read is queued after every earlier USB request.
     const snapshot = await this.enqueueRequest('status', undefined, false, undefined, true);
     const board = snapshot.boards.find((entry) => entry.uuid === boardUuid);
-    if (!board) throw new QaFailure('Fixture is missing the selected board', 'blocked');
-    if (!board.activeConnections)
+    if (!board) {
+      throw new QaFailure('Fixture is missing the selected board', 'blocked');
+    }
+    if (!board.activeConnections) {
       throw new QaFailure('Auth-drop requires active connection generations; update fixture firmware', 'blocked');
-    if (board.activeConnections.length !== 1)
+    }
+    if (board.activeConnections.length !== 1) {
       throw new QaFailure('Auth-drop requires exactly one active connection on the selected board', 'blocked');
-    if (this.authDropRequested)
+    }
+    if (this.authDropRequested) {
       throw new QaFailure('Auth-drop already requested; automatic retries are disabled', 'blocked');
+    }
     this.authDropRequested = true;
     const reply = await this.enqueueRequest('auth-drop', boardUuid, false, board.activeConnections[0]);
-    if (!reply.authDrop) return malformed('missing auth-drop result');
+    if (!reply.authDrop) {
+      return malformed('missing auth-drop result');
+    }
     return reply.authDrop;
   }
   private enqueueRequest(
@@ -450,11 +534,16 @@ export class Fixture {
     connection?: ActiveConnection,
     freshStatus = false,
   ): Promise<FixtureStatus> {
-    if (observeOnly && action !== 'status') return Promise.reject(new Error('Only status may be observe-only'));
-    if (action === 'drop' && (!boardUuid || !UUID.test(boardUuid)))
+    if (observeOnly && action !== 'status') {
+      return Promise.reject(new Error('Only status may be observe-only'));
+    }
+    if (action === 'drop' && (!boardUuid || !UUID.test(boardUuid))) {
       return Promise.reject(new Error('Drop requires a board UUID'));
+    }
     const requireSafeRequest = () => {
-      if (!(action === 'status' && observeOnly) && !(action === 'end' && this.owned)) requireRunning();
+      if (!(action === 'status' && observeOnly) && !(action === 'end' && this.owned)) {
+        requireRunning();
+      }
     };
     try {
       requireSafeRequest();
@@ -463,16 +552,22 @@ export class Fixture {
     }
     const key = observeOnly ? 'observe' : 'owner';
     const existing = action === 'status' && !freshStatus ? this.statusRequests.get(key) : undefined;
-    if (existing) return existing;
+    if (existing) {
+      return existing;
+    }
     const response = this.tail.then(async () => {
       requireSafeRequest();
-      if (!this.opened || (this.closing && action !== 'end'))
+      if (!this.opened || (this.closing && action !== 'end')) {
         throw new QaFailure('USB transport is not open', 'infrastructure');
-      if (this.failure && action !== 'end') throw this.failure;
+      }
+      if (this.failure && action !== 'end') {
+        throw this.failure;
+      }
       let request: FixtureRequest;
       if (action === 'auth-drop') {
-        if (!this.owned || !boardUuid || !connection)
+        if (!this.owned || !boardUuid || !connection) {
           throw new QaFailure('Auth-drop requires an owned, identified connection', 'blocked');
+        }
         request = {
           action,
           requestId: randomUUID(),
@@ -516,36 +611,50 @@ export class Fixture {
       () => undefined,
       () => undefined,
     );
-    if (action !== 'status' || freshStatus) return response;
+    if (action !== 'status' || freshStatus) {
+      return response;
+    }
     const coalesced = response.finally(() => this.statusRequests.delete(key));
     this.statusRequests.set(key, coalesced);
     return coalesced;
   }
   async start(): Promise<FixtureStatus> {
-    if (this.owned || this.heartbeat) throw new Error('Fixture QA run already started');
+    if (this.owned || this.heartbeat) {
+      throw new Error('Fixture QA run already started');
+    }
     const snapshot = await this.request('start');
     this.scheduleHeartbeat();
     return snapshot;
   }
   private scheduleHeartbeat(): void {
-    if (this.closing || !this.owned) return;
+    if (this.closing || !this.owned) {
+      return;
+    }
     this.heartbeat = setTimeout(() => {
       this.heartbeat = undefined;
       void this.request('status').then(
         () => this.scheduleHeartbeat(),
         (error: unknown) => {
-          if (error === runFailure()) return;
+          if (error === runFailure()) {
+            return;
+          }
           this.fail(error instanceof Error ? error : new QaFailure('Fixture heartbeat failed', 'infrastructure'));
         },
       );
     }, this.heartbeatIntervalMs);
   }
   async close(): Promise<void> {
-    if (this.closing) return;
+    if (this.closing) {
+      return;
+    }
     this.closing = true;
-    if (this.heartbeat) clearTimeout(this.heartbeat);
+    if (this.heartbeat) {
+      clearTimeout(this.heartbeat);
+    }
     try {
-      if (this.owned) await this.request('end');
+      if (this.owned) {
+        await this.request('end');
+      }
     } finally {
       await this.transport.close();
       this.opened = false;

@@ -90,7 +90,7 @@ const RULES: readonly Rule[] = [
  * remote href here would also leak a private photo into a cache nothing
  * clears. Read with comments stripped, the file must:
  *
- * - carry the exact runtime guard `if (!isLocalFileUri(photoUri)) return null;`
+ * - carry the exact runtime guard `if (!isLocalFileUri(photoUri)) { return null; }`
  *   as a statement of its own (text in a comment does not count);
  * - give every `href=` exactly `{photoUri}`, the value that guard checks;
  * - contain no http(s) literal.
@@ -98,7 +98,8 @@ const RULES: readonly Rule[] = [
 const SVG_IMAGE_LOCAL_FILE_EXEMPTIONS: ReadonlySet<string> = new Set([
   'packages/mobile/src/components/spray-wall/FlattenedSprayPhoto.tsx',
 ]);
-const LOCAL_FILE_GUARD_STATEMENT = /^[ \t]*if \(!isLocalFileUri\(photoUri\)\) return null;[ \t]*$/m;
+const LOCAL_FILE_GUARD_STATEMENT =
+  /^[ \t]*if \(!isLocalFileUri\(photoUri\)\)(?: return null;|\s*\{\s*return null;\s*\})[ \t]*$/m;
 
 /**
  * The one place `Image.prefetch` is allowed: decoding board art that is already
@@ -122,10 +123,16 @@ const LOCAL_URI_FILTER_STATEMENT = /^[ \t]*const localUris = uris\.filter\(isLoc
 const LOCAL_URI_PREDICATE_STATEMENT = /^[ \t]*return uri\.startsWith\('file:\/\/'\);[ \t]*$/m;
 
 function isExemptLocalImagePrefetchFile(sourceFile: SourceFile): boolean {
-  if (!IMAGE_PREFETCH_LOCAL_FILE_EXEMPTIONS.has(sourceFile.path)) return false;
+  if (!IMAGE_PREFETCH_LOCAL_FILE_EXEMPTIONS.has(sourceFile.path)) {
+    return false;
+  }
   const code = stripComments(sourceFile.text);
-  if (!LOCAL_URI_FILTER_STATEMENT.test(code) || !LOCAL_URI_PREDICATE_STATEMENT.test(code)) return false;
-  if (/https?:\/\//.test(code)) return false;
+  if (!LOCAL_URI_FILTER_STATEMENT.test(code) || !LOCAL_URI_PREDICATE_STATEMENT.test(code)) {
+    return false;
+  }
+  if (/https?:\/\//.test(code)) {
+    return false;
+  }
   if (
     /\blocalUris\s*(\.\s*(push|unshift|splice|fill|copyWithin)\b|\[|=(?!=))/.test(
       code.replace(LOCAL_URI_FILTER_STATEMENT, ''),
@@ -143,17 +150,25 @@ function stripComments(text: string): string {
 }
 
 function isExemptLocalSvgImageFile(sourceFile: SourceFile): boolean {
-  if (!SVG_IMAGE_LOCAL_FILE_EXEMPTIONS.has(sourceFile.path)) return false;
+  if (!SVG_IMAGE_LOCAL_FILE_EXEMPTIONS.has(sourceFile.path)) {
+    return false;
+  }
   const code = stripComments(sourceFile.text);
-  if (!LOCAL_FILE_GUARD_STATEMENT.test(code)) return false;
-  if (/https?:\/\//.test(code)) return false;
+  if (!LOCAL_FILE_GUARD_STATEMENT.test(code)) {
+    return false;
+  }
+  if (/https?:\/\//.test(code)) {
+    return false;
+  }
   const hrefs = code.match(/\bhref=\S*/g) ?? [];
   return hrefs.length > 0 && hrefs.every((href) => href === 'href={photoUri}');
 }
 
 function shouldScanPath(filePath: string): boolean {
   const normalized = filePath.replaceAll('\\', '/');
-  if (IGNORED_PATH_PARTS.some((part) => normalized.includes(part))) return false;
+  if (IGNORED_PATH_PARTS.some((part) => normalized.includes(part))) {
+    return false;
+  }
   return SOURCE_EXTENSIONS.has(normalized.slice(normalized.lastIndexOf('.')));
 }
 
@@ -173,16 +188,22 @@ function readSourceFiles(rootDir: string): SourceFile[] {
       // package's `node_modules/.bin`, where a stale symlink to a binary a
       // dependency no longer ships (typescript 7 dropped `bin/tsserver`) makes
       // the statSync below throw ENOENT and takes the whole guard down.
-      if (entry === 'node_modules') continue;
+      if (entry === 'node_modules') {
+        continue;
+      }
       const absolutePath = join(directory, entry);
       const stats = statSync(absolutePath);
       if (stats.isDirectory()) {
         walk(absolutePath);
         continue;
       }
-      if (!stats.isFile()) continue;
+      if (!stats.isFile()) {
+        continue;
+      }
       const repoRelativePath = relative(rootDir, absolutePath).replaceAll('\\', '/');
-      if (!shouldScanPath(repoRelativePath)) continue;
+      if (!shouldScanPath(repoRelativePath)) {
+        continue;
+      }
       sourceFiles.push({
         path: repoRelativePath,
         text: readFileSync(absolutePath, 'utf8'),
@@ -190,7 +211,9 @@ function readSourceFiles(rootDir: string): SourceFile[] {
     }
   }
 
-  for (const sourceRoot of SOURCE_ROOTS) walk(resolve(rootDir, sourceRoot));
+  for (const sourceRoot of SOURCE_ROOTS) {
+    walk(resolve(rootDir, sourceRoot));
+  }
   return sourceFiles;
 }
 
@@ -203,9 +226,15 @@ export function findMobileBoardArtNetworkViolations(sourceFiles: readonly Source
     const localImagePrefetchFile = isExemptLocalImagePrefetchFile(sourceFile);
     lines.forEach((lineText, lineIndex) => {
       for (const rule of RULES) {
-        if (!rule.test(lineText)) continue;
-        if (rule.name === 'svg-image-background' && localSvgImageFile) continue;
-        if (rule.name === 'image-prefetch' && localImagePrefetchFile) continue;
+        if (!rule.test(lineText)) {
+          continue;
+        }
+        if (rule.name === 'svg-image-background' && localSvgImageFile) {
+          continue;
+        }
+        if (rule.name === 'image-prefetch' && localImagePrefetchFile) {
+          continue;
+        }
         violations.push({
           path: sourceFile.path,
           line: lineIndex + 1,

@@ -29,7 +29,9 @@ vi.mock('@/app/lib/seo/metadata', () => ({ createNoIndexMetadata: (metadata: unk
 vi.mock('@/app/components/providers/i18n-provider', () => ({ default: 'test-i18n' }));
 vi.mock('../build-plans-page', () => ({
   requireCncPacksFlag: async () => {
-    if (!(await control.flag())) throw new Error('NOT_FOUND');
+    if (!(await control.flag())) {
+      throw new Error('NOT_FOUND');
+    }
   },
   fetchCncCatalog: async () => ({ entries: [] }),
   isCncPacksEnabled: control.flag,

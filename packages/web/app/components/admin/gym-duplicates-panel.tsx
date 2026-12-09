@@ -88,7 +88,9 @@ function DuplicatesQueue() {
 
   const fetchClusters = useCallback(
     async (offset = 0) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -128,7 +130,9 @@ function DuplicatesQueue() {
   }, []);
 
   const confirmMerge = useCallback(async () => {
-    if (!token || !mergeTarget) return;
+    if (!token || !mergeTarget) {
+      return;
+    }
     const canonicalGymUuid = selection[mergeTarget.signature] ?? mergeTarget.suggestedCanonicalGymUuid;
     const duplicates = mergeTarget.members.filter((member) => member.gymUuid !== canonicalGymUuid);
     const duplicateGymUuids = duplicates.map((member) => member.gymUuid);
@@ -145,7 +149,9 @@ function DuplicatesQueue() {
         input: { canonicalGymUuid, duplicateGymUuids, allowSystemCanonicalOverride },
       });
       const warnings = result.mergeGyms.results.flatMap((duplicate) => duplicate.warnings);
-      if (warnings.length > 0) setKioskWarnings((prev) => [...prev, ...warnings]);
+      if (warnings.length > 0) {
+        setKioskWarnings((prev) => [...prev, ...warnings]);
+      }
       setClusters((prev) => prev.filter((cluster) => cluster.signature !== mergeTarget.signature));
       setSnackbar(t('gymDuplicates.snackbar.merged'));
       setMergeTarget(null);
@@ -158,7 +164,9 @@ function DuplicatesQueue() {
 
   const dismissCluster = useCallback(
     async (cluster: DuplicateGymCluster) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       const canonicalGymUuid = selection[cluster.signature] ?? cluster.suggestedCanonicalGymUuid;
       setPendingSignature(cluster.signature);
       try {
@@ -431,7 +439,9 @@ function OrphanAudit() {
 
   const fetchOrphans = useCallback(
     async (offset = 0) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       setError(null);
       try {

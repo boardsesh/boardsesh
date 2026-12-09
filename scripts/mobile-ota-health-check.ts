@@ -139,7 +139,9 @@ export function parseHealthCheckArgs(argv: string[]): HealthCheckArgs {
 
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--update-id' || argument === '-u') {
       updateId = argv[++index] ?? null;
@@ -192,7 +194,9 @@ export function sanitizeUpdateId(raw: string): string {
 
 /** Sanitize an update id from an untrusted source (the PostHog response); null if it doesn't fit the shape. */
 export function safeSanitizeUpdateId(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string') {
+    return null;
+  }
   try {
     return sanitizeUpdateId(raw);
   } catch {
@@ -358,7 +362,9 @@ export async function runHealthCheck(args: HealthCheckArgs): Promise<number> {
     if (args.json) {
       console.log(JSON.stringify({ metrics, verdict }, null, 2));
     } else {
-      for (const line of lines) console.log(`[ota-health] ${line}`);
+      for (const line of lines) {
+        console.log(`[ota-health] ${line}`);
+      }
     }
 
     if (args.outFile) {

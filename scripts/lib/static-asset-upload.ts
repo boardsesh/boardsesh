@@ -47,7 +47,9 @@ export function createRequestStartLimiter(
   return async () => {
     const currentTime = now();
     const waitMilliseconds = Math.max(0, nextStartAt - currentTime);
-    if (waitMilliseconds > 0) await sleep(waitMilliseconds);
+    if (waitMilliseconds > 0) {
+      await sleep(waitMilliseconds);
+    }
     const actualStartTime = waitMilliseconds > 0 ? now() : currentTime;
     nextStartAt = actualStartTime + intervalMilliseconds;
   };
@@ -77,7 +79,9 @@ export async function readResponseBodyWithinLimit(
 
   signal?.throwIfAborted();
   const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array();
+  if (!reader) {
+    return new Uint8Array();
+  }
 
   const cancelOnAbort = (): void => {
     void reader.cancel(signal?.reason).catch(() => {});
@@ -92,7 +96,9 @@ export async function readResponseBodyWithinLimit(
       // Cancelling a stalled reader resolves its pending read as done. Check
       // abort first so cancellation cannot masquerade as a complete download.
       signal?.throwIfAborted();
-      if (done) break;
+      if (done) {
+        break;
+      }
       receivedBytes += chunk.byteLength;
       if (receivedBytes > maximumBytes) {
         await reader.cancel();
@@ -127,7 +133,9 @@ export async function putImmutableObjectIfMissing(putObject: () => Promise<void>
       error && typeof error === 'object' && '$metadata' in error
         ? (error as { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode
         : undefined;
-    if (statusCode === 412) return false;
+    if (statusCode === 412) {
+      return false;
+    }
     throw error;
   }
 }
@@ -145,7 +153,9 @@ export function summarizeStaticAssetManifest(manifest: StaticAssetManifest): Sta
 export function uniqueStaticAssets(manifest: StaticAssetManifest): readonly StaticAssetRecord[] {
   const assetsByObjectKey = new Map<string, StaticAssetRecord>();
   for (const asset of Object.values(manifest)) {
-    if (!assetsByObjectKey.has(asset.objectKey)) assetsByObjectKey.set(asset.objectKey, asset);
+    if (!assetsByObjectKey.has(asset.objectKey)) {
+      assetsByObjectKey.set(asset.objectKey, asset);
+    }
   }
   return [...assetsByObjectKey.values()];
 }
@@ -233,7 +243,9 @@ export function planStaticAssetUploads(
       }
       continue;
     }
-    if (remote.bytes !== asset.bytes) corrupt.push({ asset, remoteBytes: remote.bytes });
+    if (remote.bytes !== asset.bytes) {
+      corrupt.push({ asset, remoteBytes: remote.bytes });
+    }
   }
   return { missing, corrupt };
 }

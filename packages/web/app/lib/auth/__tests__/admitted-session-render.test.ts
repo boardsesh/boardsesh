@@ -14,7 +14,9 @@ vi.mock('react', async (importOriginal) => ({
   cache:
     <Result>(compute: () => Result) =>
     () => {
-      if (!controls.renderMemo.has(compute)) controls.renderMemo.set(compute, compute());
+      if (!controls.renderMemo.has(compute)) {
+        controls.renderMemo.set(compute, compute());
+      }
       return controls.renderMemo.get(compute) as Result;
     },
 }));

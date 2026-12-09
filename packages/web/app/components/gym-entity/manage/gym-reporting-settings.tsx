@@ -49,7 +49,9 @@ export function GymReportingSettings({ stats, saveZone, saveAlias }: Props) {
   }
 
   async function updateAlias() {
-    if (!source || !canConfirm) return;
+    if (!source || !canConfirm) {
+      return;
+    }
     setPending(true);
     setAliasError(false);
     try {

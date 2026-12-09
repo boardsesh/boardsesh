@@ -64,12 +64,19 @@ function harness(responses, extra = {}) {
       log: () => {},
       fetchImpl: async (url, init) => {
         calls.push({ url, init });
-        if (url.endsWith('/actions/runs/15')) return json(callerFixture.run);
-        if (url.includes('/actions/runs/15/attempts/1/jobs?'))
+        if (url.endsWith('/actions/runs/15')) {
+          return json(callerFixture.run);
+        }
+        if (url.includes('/actions/runs/15/attempts/1/jobs?')) {
           return json({ total_count: callerJobs.length, jobs: callerJobs });
+        }
         const next = responses.shift();
-        if (next instanceof Error) throw next;
-        if (next === undefined) throw new Error('Unexpected fetch');
+        if (next instanceof Error) {
+          throw next;
+        }
+        if (next === undefined) {
+          throw new Error('Unexpected fetch');
+        }
         return next;
       },
       ...extra,
@@ -145,8 +152,9 @@ void test('fails closed on wrong main ref, source, event, workflow, attempt or p
     { run_attempt: 2 },
     { head_sha: 'short' },
     { display_title: 'Manual OTA unlock' },
-  ])
+  ]) {
     assert.throws(() => validateUnlockRun({ ...completedRun, ...change }, identity), /trusted main dispatch/);
+  }
   assert.throws(() => validateUnlockRun(completedRun, { ...identity, expectedRunId: 123 }), /trusted main dispatch/);
   assert.throws(
     () => validateUnlockRun(completedRun, { ...identity, expectedHeadSha: 'b'.repeat(40) }),
@@ -213,8 +221,12 @@ void test('an accepted-but-stalled dispatch request times out and is never repea
   const { dependencies } = harness([], {
     requestTimeoutMs: 5,
     fetchImpl: async (url) => {
-      if (url.endsWith('/actions/runs/15')) return json(callerFixture.run);
-      if (url.includes('/actions/runs/15/attempts/1/jobs?')) return json({ total_count: 1, jobs: [callerFixture.job] });
+      if (url.endsWith('/actions/runs/15')) {
+        return json(callerFixture.run);
+      }
+      if (url.includes('/actions/runs/15/attempts/1/jobs?')) {
+        return json({ total_count: 1, jobs: [callerFixture.job] });
+      }
       calls += 1;
       return calls === 1 ? json(workflow) : new Promise(() => {});
     },
@@ -226,8 +238,11 @@ void test('an accepted-but-stalled dispatch request times out and is never repea
 void test('missing or ambiguous callers never dispatch an automatic unlock', async () => {
   for (const ambiguous of [false, true]) {
     const { calls, callerJobs, dependencies } = harness([json(workflow)]);
-    if (ambiguous) callerJobs.push({ ...callerJobs[0], id: 52 });
-    else callerJobs.length = 0;
+    if (ambiguous) {
+      callerJobs.push({ ...callerJobs[0], id: 52 });
+    } else {
+      callerJobs.length = 0;
+    }
     await assert.rejects(dispatchAndWaitForUnlock(options, dependencies), /caller|Multiple active/);
     assert.equal(calls.filter((call) => call.init.method === 'POST').length, 0);
   }
@@ -241,8 +256,9 @@ void test('requires full runtime fingerprints and rejects empty or unsafe dispat
     { iosRuntime: '', androidRuntime: '' },
     { iosRuntime: 'a'.repeat(12) },
     { branch: 'production\nunsafe' },
-  ])
+  ]) {
     assert.throws(() => validateUnlockInputs({ ...options, ...change }));
+  }
   assert.throws(() => unlockRunTitle('untrusted\nname'));
 });
 

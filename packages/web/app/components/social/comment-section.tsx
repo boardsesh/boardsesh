@@ -50,10 +50,14 @@ export default function CommentSection({ entityType, entityId, title, headingCom
   // of a climb page held a backend connection: the last eager socket on the
   // board front doors (#4433).
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      return;
+    }
 
     const wsUrl = getBackendWsUrl();
-    if (!wsUrl) return;
+    if (!wsUrl) {
+      return;
+    }
 
     // The tab's shared socket: the privacy bridge is already subscribed on it.
     const { client: wsClient, release } = acquireRealtimeClient({ url: wsUrl, authToken: socketToken });
@@ -88,7 +92,9 @@ export default function CommentSection({ entityType, entityId, title, headingCom
 
   const handleAddComment = useCallback(
     async (body: string) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         await client.request<AddCommentMutationResponse, AddCommentMutationVariables>(ADD_COMMENT, {

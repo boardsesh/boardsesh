@@ -21,7 +21,9 @@ describe('anonymous spray directory transport', () => {
     expect(url.href).toBe('https://backend.example/graphql');
     expect(options).toMatchObject({ credentials: 'omit', cache: 'no-store' });
     expect(new Headers(options.headers).has('authorization')).toBe(false);
-    if (typeof options.body !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof options.body !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     expect(JSON.parse(options.body).variables.input).toEqual({ boardType: 'spray', angles: [40], limit: 24 });
     expect(JSON.parse(options.body).query).toContain('searchBoards: publicSprayWalls');
     expect(options.signal).toBeDefined();

@@ -110,7 +110,9 @@ export default function ManageGymContent({
   // re-running the effect against the same tab) must not count a second view.
   const lastTrackedTab = useRef<ManageTab | null>(null);
   useEffect(() => {
-    if (lastTrackedTab.current === activeTab) return;
+    if (lastTrackedTab.current === activeTab) {
+      return;
+    }
     lastTrackedTab.current = activeTab;
     trackGymFunnelEvent(gymManageTabViewed({ tab: activeTab }));
   }, [activeTab]);
@@ -248,7 +250,9 @@ export default function ManageGymContent({
           const confirmedNavigation = pendingNavigation;
           setPendingNavigation(null);
           setIsActiveTabDirty(false);
-          if (confirmedNavigation) performNavigation(confirmedNavigation);
+          if (confirmedNavigation) {
+            performNavigation(confirmedNavigation);
+          }
         }}
         onClose={() => setPendingNavigation(null)}
       />

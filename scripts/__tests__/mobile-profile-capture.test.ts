@@ -20,10 +20,11 @@ describe('profiling measurement validity', () => {
     expect(usefulStartup(artifact, 'current')).toBe(false);
     expect(usefulStartup({ ...artifact, marks: [{ name: 'root.commit', timestampMs: 1 }] }, null)).toBe(false);
     expect(usefulStartup(null, null)).toBe(false);
-    for (const outcome of ['empty', 'offline', 'error'])
+    for (const outcome of ['empty', 'offline', 'error']) {
       expect(
         usefulStartup({ ...artifact, marks: [{ name: 'home.useful.commit', timestampMs: 12, outcome }] }, null),
       ).toBe(true);
+    }
   });
   it('distinguishes physical footprint from RSS and peak footprint', () => {
     expect(physicalFootprintMiB('Physical footprint:         195.7M\nPhysical footprint (peak): 294.3M')).toBe(195.7);

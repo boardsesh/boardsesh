@@ -18,7 +18,9 @@ export function attachDirectoryBasemap(
   let detachError: (() => void) | undefined;
 
   const useRaster = () => {
-    if (disposed || fellBack) return;
+    if (disposed || fellBack) {
+      return;
+    }
     fellBack = true;
     detachError?.();
     layer?.remove();
@@ -37,7 +39,9 @@ export function attachDirectoryBasemap(
     import('@maplibre/maplibre-gl-leaflet'),
   ])
     .then(([maplibre, , adapter]) => {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       maplibre.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       const vector = adapter.maplibreGL({
         style: DARK_MAP_STYLE,
@@ -59,7 +63,9 @@ export function attachDirectoryBasemap(
       }
       const renderer = vector.getMaplibreMap();
       const handleError = () => {
-        if (!renderer.isStyleLoaded()) useRaster();
+        if (!renderer.isStyleLoaded()) {
+          useRaster();
+        }
       };
       renderer.on('error', handleError);
       renderer.on('webglcontextlost', useRaster);

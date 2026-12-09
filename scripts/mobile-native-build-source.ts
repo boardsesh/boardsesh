@@ -26,8 +26,9 @@ export type NativeSourceRuntime = {
 };
 
 function fields(input: unknown): Record<string, unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input))
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new Error('Invalid native source object.');
+  }
   return input as Record<string, unknown>;
 }
 
@@ -36,7 +37,9 @@ export function resolveNativeBuildSource(
   runId: string,
   repository: string,
 ): NativeBuildSource | null {
-  if (!/^[1-9]\d*$/.test(runId)) throw new Error('A native source requires a positive run ID.');
+  if (!/^[1-9]\d*$/.test(runId)) {
+    throw new Error('A native source requires a positive run ID.');
+  }
   const run = fields(runtime.readRun(runId));
   const workflowPlatform =
     run.path === '.github/workflows/ios-testflight-rn.yml'
@@ -56,10 +59,13 @@ export function resolveNativeBuildSource(
     String(run.id) !== runId ||
     !Number.isSafeInteger(run.run_attempt) ||
     Number(run.run_attempt) < 1
-  )
+  ) {
     throw new Error('Native source must come from a successful trusted main native workflow.');
+  }
   const artifact = runtime.readArtifact(runId, Number(run.run_attempt));
-  if (artifact === null) return null;
+  if (artifact === null) {
+    return null;
+  }
   const receipt = fields(artifact);
   if (
     receipt.schemaVersion !== 1 ||
@@ -72,27 +78,35 @@ export function resolveNativeBuildSource(
     typeof receipt.buildNumber !== 'string' ||
     !/^[1-9]\d*$/.test(receipt.buildNumber) ||
     typeof receipt.buildTag !== 'string'
-  )
+  ) {
     throw new Error('Native source receipt does not match the triggering run.');
+  }
   const tag = parseBuildTag(receipt.buildTag);
   if (
     tag?.platform !== workflowPlatform ||
     tag.version !== receipt.version ||
     String(tag.buildNumber) !== receipt.buildNumber
-  )
+  ) {
     throw new Error('Native source receipt does not match its exact immutable build tag.');
-  if (run.event === 'push' && receipt.sourceSha !== run.head_sha)
+  }
+  if (run.event === 'push' && receipt.sourceSha !== run.head_sha) {
     throw new Error('A push build must use the pushed source commit.');
-  if (runtime.tagCommit(receipt.buildTag) !== receipt.sourceSha || !runtime.isAncestor(String(receipt.sourceSha)))
+  }
+  if (runtime.tagCommit(receipt.buildTag) !== receipt.sourceSha || !runtime.isAncestor(String(receipt.sourceSha))) {
     throw new Error('Native build tag must identify the source in main history.');
+  }
   return receipt as NativeBuildSource;
 }
 
 function main(): void {
   const [flag, runId] = process.argv.slice(2);
-  if (flag !== '--run-id' || !runId || process.argv.length !== 4) throw new Error('Usage: --run-id <native run ID>');
+  if (flag !== '--run-id' || !runId || process.argv.length !== 4) {
+    throw new Error('Usage: --run-id <native run ID>');
+  }
   const repository = process.env.GITHUB_REPOSITORY;
-  if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Missing repository identity.');
+  if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error('Missing repository identity.');
+  }
   const execute = (binary: string, argumentsList: string[]) =>
     execFileSync(binary, argumentsList, {
       encoding: 'utf8',
@@ -115,8 +129,12 @@ function main(): void {
       const artifacts = listing
         .flatMap((page) => page.artifacts)
         .filter((artifact) => artifact.name === artifactName && !artifact.expired);
-      if (!artifacts.length) return null;
-      if (artifacts.length !== 1) throw new Error('Ambiguous native source artifacts.');
+      if (!artifacts.length) {
+        return null;
+      }
+      if (artifacts.length !== 1) {
+        throw new Error('Ambiguous native source artifacts.');
+      }
       const directory = mkdtempSync(join(tmpdir(), 'native-build-source-'));
       try {
         execute('gh', ['run', 'download', id, '--repo', repository, '--name', artifactName, '--dir', directory]);
@@ -134,7 +152,9 @@ function main(): void {
         execute('git', ['merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main']);
         return true;
       } catch (error) {
-        if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) return false;
+        if (typeof error === 'object' && error !== null && 'status' in error && error.status === 1) {
+          return false;
+        }
         throw error;
       }
     },
@@ -154,7 +174,9 @@ function main(): void {
     .map(([key, entry]) => `${key}=${entry}`)
     .join('\n');
   console.log(output);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

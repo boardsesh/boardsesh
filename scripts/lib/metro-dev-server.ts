@@ -68,7 +68,9 @@ export function metroDevClientUrl(metroPort = METRO_PORT, scheme = DEV_CLIENT_UR
 /** Unique pids from `ss -p` output (`users:(("node",pid=1234,fd=23))`). */
 export function parseSsListenerPids(output: string): number[] {
   const pids = new Set<number>();
-  for (const match of output.matchAll(/pid=(\d+)/g)) pids.add(Number.parseInt(match[1], 10));
+  for (const match of output.matchAll(/pid=(\d+)/g)) {
+    pids.add(Number.parseInt(match[1], 10));
+  }
   return [...pids];
 }
 
@@ -88,7 +90,9 @@ export function listeningPids(port: number): number[] {
 /** True if anything is already listening on the port (a foreign Metro). */
 export function portInUse(port: number): boolean {
   const lsof = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t']);
-  if (!lsof.error) return lsof.status === 0;
+  if (!lsof.error) {
+    return lsof.status === 0;
+  }
   // Without -p, so another user's listener still counts.
   const ss = spawnSync('ss', ['-Hltn', 'sport', '=', `:${port}`], { encoding: 'utf8' });
   return !ss.error && (ss.stdout ?? '').trim().length > 0;
@@ -135,8 +139,9 @@ export function buildReadinessServerScript(cppCountBackendPort?: number): string
   if (
     cppCountBackendPort !== undefined &&
     (!Number.isSafeInteger(cppCountBackendPort) || cppCountBackendPort < 1 || cppCountBackendPort > 65535)
-  )
+  ) {
     throw new Error('CPP count backend requires a real local port');
+  }
   return [
     `const http = require('http');`,
     `const fs = require('fs');`,
@@ -226,7 +231,9 @@ export function startReadinessServer(cppCountBackendPort?: number): ChildProcess
 }
 
 export function stopReadinessServer(server: ChildProcess): void {
-  if (server.pid === undefined) return;
+  if (server.pid === undefined) {
+    return;
+  }
   try {
     process.kill(-server.pid, 'SIGTERM');
   } catch {
@@ -256,7 +263,9 @@ export interface StartMetroOptions {
  * running Tailscale, and console lines stop reaching the log.
  */
 export function metroProcessEnv(env: NodeJS.ProcessEnv, watch = false): NodeJS.ProcessEnv {
-  if (!watch) return { ...env, CI: '1' };
+  if (!watch) {
+    return { ...env, CI: '1' };
+  }
   const watchEnv: NodeJS.ProcessEnv = { ...env, TAILSCALE_HOSTNAME: env.TAILSCALE_HOSTNAME ?? 'localhost' };
   delete watchEnv.CI;
   return watchEnv;
@@ -386,14 +395,18 @@ export function waitForMetro(): boolean {
  */
 export function waitForPortToClose(port: number): boolean {
   for (let attempt = 0; attempt < 60; attempt++) {
-    if (!portInUse(port)) return true;
+    if (!portInUse(port)) {
+      return true;
+    }
     sleepSeconds(1);
   }
   return false;
 }
 
 export function stopMetro(metro: ChildProcess | null): void {
-  if (!metro || metro.pid === undefined) return;
+  if (!metro || metro.pid === undefined) {
+    return;
+  }
   console.log(`${LOG} Stopping Metro...`);
   try {
     // Negative PID targets the detached process group, so Metro's node children
@@ -444,9 +457,15 @@ export function waitForHomeReady(
 ): boolean {
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
-    if (homeReadyMarkerCount(metroLogPath) > markerBaseline) return true;
-    if (screenshotReadinessCount() > readyBaseline) return true;
-    if (giveUpWhen?.()) return false;
+    if (homeReadyMarkerCount(metroLogPath) > markerBaseline) {
+      return true;
+    }
+    if (screenshotReadinessCount() > readyBaseline) {
+      return true;
+    }
+    if (giveUpWhen?.()) {
+      return false;
+    }
     sleepSeconds(2);
   }
   return false;
@@ -463,10 +482,14 @@ export function metroLogOffset(logPath: string = METRO_LOG_PATH): number {
  * was truncated by a Metro restart; read it from the start.
  */
 export function readMetroLogSince(offset: number, logPath: string = METRO_LOG_PATH): string {
-  if (!existsSync(logPath)) return '';
+  if (!existsSync(logPath)) {
+    return '';
+  }
   const size = statSync(logPath).size;
   const start = size < offset ? 0 : offset;
-  if (size === start) return '';
+  if (size === start) {
+    return '';
+  }
   const buffer = Buffer.alloc(size - start);
   const descriptor = openSync(logPath, 'r');
   try {
@@ -498,8 +521,12 @@ export function waitForMetroLogLine(
     const found = readMetroLogSince(offset, logPath)
       .split('\n')
       .find((line) => matches(line));
-    if (found !== undefined) return found;
-    if (Date.now() >= deadline) return null;
+    if (found !== undefined) {
+      return found;
+    }
+    if (Date.now() >= deadline) {
+      return null;
+    }
     sleepSeconds(pollSeconds);
   }
 }

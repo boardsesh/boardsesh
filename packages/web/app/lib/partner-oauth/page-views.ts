@@ -72,7 +72,9 @@ export function signOutPathFor(returnPath: string): string {
 }
 
 function signInReason(session: PartnerPageSessionSummary | null, nowMs: number): PartnerSignInReason {
-  if (!session) return 'signed-out';
+  if (!session) {
+    return 'signed-out';
+  }
   const justSignedIn =
     session.recentGuardedSignIn &&
     session.signedInAtMs !== null &&
@@ -89,9 +91,13 @@ function signInReason(session: PartnerPageSessionSummary | null, nowMs: number):
  * of bouncing between the two hosts.
  */
 export function decidePartnerSignIn({ mode, search, session, nowMs }: PageInput): PartnerSignInDecision {
-  if (mode === 'off') return { kind: 'unavailable' };
+  if (mode === 'off') {
+    return { kind: 'unavailable' };
+  }
   const request = readPartnerOAuthRequest(search);
-  if (!request) return { kind: 'invalid' };
+  if (!request) {
+    return { kind: 'invalid' };
+  }
   if (session && search.get(SIGNED_IN_PARAMETER) === '1') {
     return { kind: 'forward', url: partnerAuthorizeUrl(request) };
   }
@@ -113,12 +119,20 @@ export function decidePartnerSignIn({ mode, search, session, nowMs }: PageInput)
  * only rules out the cases where that call cannot succeed.
  */
 export function decidePartnerConsent({ mode, search, session, nowMs }: PageInput): PartnerConsentView {
-  if (mode === 'off') return { kind: 'unavailable' };
+  if (mode === 'off') {
+    return { kind: 'unavailable' };
+  }
   const request = readPartnerOAuthRequest(search);
-  if (!request) return { kind: 'invalid' };
-  if (isPartnerRequestExpired(request, nowMs)) return { kind: 'expired' };
+  if (!request) {
+    return { kind: 'invalid' };
+  }
+  if (isPartnerRequestExpired(request, nowMs)) {
+    return { kind: 'expired' };
+  }
   const signInPath = partnerSignInPath(request);
-  if (!session) return { kind: 'sign-in-again', signInPath };
+  if (!session) {
+    return { kind: 'sign-in-again', signInPath };
+  }
   return {
     kind: 'consent',
     signedQuery: request.signedQuery,

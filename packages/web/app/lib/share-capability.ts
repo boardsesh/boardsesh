@@ -78,13 +78,17 @@ function decodeParamName(rawName: string): string {
  * SDK put in a property, relative or malformed included, and this never throws.
  */
 export function scrubShareCapabilityParams(url: string): string {
-  if (!carriesShareCapability(url)) return url;
+  if (!carriesShareCapability(url)) {
+    return url;
+  }
 
   const hashStart = url.indexOf('#');
   const beforeHash = hashStart === -1 ? url : url.slice(0, hashStart);
   const hash = hashStart === -1 ? '' : url.slice(hashStart);
   const queryStart = beforeHash.indexOf('?');
-  if (queryStart === -1) return redactShareCapabilities(url);
+  if (queryStart === -1) {
+    return redactShareCapabilities(url);
+  }
 
   const keptPairs = beforeHash
     .slice(queryStart + 1)
@@ -97,7 +101,9 @@ export function scrubShareCapabilityParams(url: string): string {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
@@ -107,27 +113,37 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * `ancestors` guards against a circular reference: an object already on the path is returned as is.
  */
 function scrubDeep(value: unknown, ancestors: WeakSet<object> = new WeakSet()): unknown {
-  if (typeof value === 'string') return scrubShareCapabilityParams(value);
-  if (typeof value !== 'object' || value === null || ancestors.has(value)) return value;
+  if (typeof value === 'string') {
+    return scrubShareCapabilityParams(value);
+  }
+  if (typeof value !== 'object' || value === null || ancestors.has(value)) {
+    return value;
+  }
   if (Array.isArray(value)) {
     ancestors.add(value);
     let changed = false;
     const scrubbed = value.map((item) => {
       const next = scrubDeep(item, ancestors);
-      if (next !== item) changed = true;
+      if (next !== item) {
+        changed = true;
+      }
       return next;
     });
     ancestors.delete(value);
     return changed ? scrubbed : value;
   }
   // Dates (the event timestamp) and anything else that is not plain JSON pass through.
-  if (!isPlainObject(value)) return value;
+  if (!isPlainObject(value)) {
+    return value;
+  }
   ancestors.add(value);
   let changed = false;
   const scrubbed: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     const next = scrubDeep(item, ancestors);
-    if (next !== item) changed = true;
+    if (next !== item) {
+      changed = true;
+    }
     scrubbed[key] = next;
   }
   ancestors.delete(value);
@@ -147,6 +163,8 @@ function scrubDeep(value: unknown, ancestors: WeakSet<object> = new WeakSet()): 
  * comes back as the same object.
  */
 export function scrubShareCapabilitiesFromEvent<TEvent extends object>(event: TEvent | null): TEvent | null {
-  if (!event) return event;
+  if (!event) {
+    return event;
+  }
   return scrubPasswordRecoveryEvent(scrubDeep(event)) as TEvent;
 }

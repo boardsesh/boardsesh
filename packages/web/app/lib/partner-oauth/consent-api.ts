@@ -106,7 +106,9 @@ const UNSAFE_SCHEMES: ReadonlySet<string> = new Set(['javascript:', 'data:', 'vb
 async function readErrorCode(response: Response): Promise<string | undefined> {
   try {
     const body: unknown = await response.json();
-    if (typeof body !== 'object' || body === null) return undefined;
+    if (typeof body !== 'object' || body === null) {
+      return undefined;
+    }
     const { error } = body as Record<string, unknown>;
     return typeof error === 'string' ? error : undefined;
   } catch {
@@ -119,19 +121,33 @@ async function readErrorCode(response: Response): Promise<string | undefined> {
  * code (PARTNER_CONSENT_ERRORS), never by the English text beside it.
  */
 export async function classifyConsentRefusal(response: Response): Promise<ConsentProblem> {
-  if (response.status === 401) return 'sign-in-again';
-  if (response.status === 404) return 'unavailable';
-  if (response.status === 429 || response.status === 408 || response.status >= 500) return 'busy';
+  if (response.status === 401) {
+    return 'sign-in-again';
+  }
+  if (response.status === 404) {
+    return 'unavailable';
+  }
+  if (response.status === 429 || response.status === 408 || response.status >= 500) {
+    return 'busy';
+  }
   const error = await readErrorCode(response);
   if (response.status === 400) {
-    if (error === PARTNER_CONSENT_ERRORS.linkSpent || error === BETTER_AUTH_INVALID_SIGNATURE) return 'expired';
+    if (error === PARTNER_CONSENT_ERRORS.linkSpent || error === BETTER_AUTH_INVALID_SIGNATURE) {
+      return 'expired';
+    }
   }
   if (response.status === 403) {
     // Suspended or deleted. Checked first, and the link is not spent.
-    if (error === PARTNER_CONSENT_ERRORS.appSuspended) return 'app-unavailable';
+    if (error === PARTNER_CONSENT_ERRORS.appSuspended) {
+      return 'app-unavailable';
+    }
     // The cap refusal when the app's redirect could not carry it (fence.ts).
-    if (error === 'temporarily_unavailable') return 'app-full';
-    if (error === 'access_denied') return 'app-unavailable';
+    if (error === 'temporarily_unavailable') {
+      return 'app-full';
+    }
+    if (error === 'access_denied') {
+      return 'app-unavailable';
+    }
   }
   // Includes the cross-site `invalid_request`, which the page itself never causes.
   return 'failed';
@@ -161,7 +177,9 @@ export async function fetchConsentDetails(
   } catch {
     return { kind: 'problem', problem: 'failed' };
   }
-  if (!response.ok) return { kind: 'problem', problem: await classifyConsentRefusal(response) };
+  if (!response.ok) {
+    return { kind: 'problem', problem: await classifyConsentRefusal(response) };
+  }
   try {
     const parsed = consentDetailsSchema.safeParse(await response.json());
     return parsed.success ? { kind: 'ready', details: parsed.data } : { kind: 'problem', problem: 'failed' };
@@ -178,12 +196,22 @@ export function readConsentRedirect(url: string, accepted: boolean): ConsentRedi
   } catch {
     return null;
   }
-  if (UNSAFE_SCHEMES.has(target.protocol.toLowerCase())) return null;
+  if (UNSAFE_SCHEMES.has(target.protocol.toLowerCase())) {
+    return null;
+  }
   const error = target.searchParams.get('error');
-  if (!accepted) return { kind: 'declined', url: target.href };
-  if (error === null) return target.searchParams.has('code') ? { kind: 'connected', url: target.href } : null;
-  if (error === 'temporarily_unavailable') return { kind: 'app-full', url: target.href };
-  if (error === 'access_denied') return { kind: 'app-not-ready', url: target.href };
+  if (!accepted) {
+    return { kind: 'declined', url: target.href };
+  }
+  if (error === null) {
+    return target.searchParams.has('code') ? { kind: 'connected', url: target.href } : null;
+  }
+  if (error === 'temporarily_unavailable') {
+    return { kind: 'app-full', url: target.href };
+  }
+  if (error === 'access_denied') {
+    return { kind: 'app-not-ready', url: target.href };
+  }
   return { kind: 'app-error', url: target.href };
 }
 
@@ -203,7 +231,9 @@ export async function sendConsentDecision(
   } catch {
     return { kind: 'problem', problem: 'failed' };
   }
-  if (!response.ok) return { kind: 'problem', problem: await classifyConsentRefusal(response) };
+  if (!response.ok) {
+    return { kind: 'problem', problem: await classifyConsentRefusal(response) };
+  }
   try {
     const parsed = consentDecisionSchema.safeParse(await response.json());
     const redirect = parsed.success ? readConsentRedirect(parsed.data.url, accept) : null;
@@ -215,7 +245,9 @@ export async function sendConsentDecision(
 
 /** A link from the app's registration, shown only when it is an ordinary web address. */
 export function safeAppLink(candidate: string | null): string | null {
-  if (!candidate) return null;
+  if (!candidate) {
+    return null;
+  }
   try {
     const url = new URL(candidate);
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;

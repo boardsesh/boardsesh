@@ -20,7 +20,9 @@ function projectConfig(name: string): string {
 function reader(map: Record<string, string>): ConfigReader {
   return (relativePath) => {
     const source = map[relativePath];
-    if (source === undefined) throw new Error(`unexpected read of ${relativePath}`);
+    if (source === undefined) {
+      throw new Error(`unexpected read of ${relativePath}`);
+    }
     return source;
   };
 }
@@ -156,7 +158,9 @@ describe('which backend tests must run in backend-serial', () => {
   function testFiles(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : testFiles(path);
+      if (entry.isDirectory()) {
+        return entry.name === 'node_modules' ? [] : testFiles(path);
+      }
       return entry.name.endsWith('.test.ts') ? [path] : [];
     });
   }
@@ -202,6 +206,8 @@ describe('which backend tests must run in backend-serial', () => {
   });
 
   it('lists only files that exist', () => {
-    for (const file of SERIAL_TEST_FILES) expect(() => readFileSync(join(backendRoot, file))).not.toThrow();
+    for (const file of SERIAL_TEST_FILES) {
+      expect(() => readFileSync(join(backendRoot, file))).not.toThrow();
+    }
   });
 });

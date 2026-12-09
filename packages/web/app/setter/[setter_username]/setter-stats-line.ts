@@ -50,7 +50,9 @@ export function buildSetterStatsLine({
   );
   const climbs = t('setter.stats.climbs', { count: climbCount, climbs: numberFormat.format(climbCount), boards });
 
-  if (!(totalAscents > 0)) return climbs;
+  if (!(totalAscents > 0)) {
+    return climbs;
+  }
 
   const sends = t('setter.stats.sends', { count: totalAscents, sends: numberFormat.format(totalAscents) });
   return t('setter.stats.joined', { climbs, sends });

@@ -89,7 +89,9 @@ const ClimbThumbnail: React.FC<ClimbThumbnailProps> = React.memo(
   },
   (prev, next) => {
     // Compare boardDetails by reference
-    if (prev.boardDetails !== next.boardDetails) return false;
+    if (prev.boardDetails !== next.boardDetails) {
+      return false;
+    }
 
     // Compare currentClimb by display-relevant fields
     const prevClimb = prev.currentClimb;

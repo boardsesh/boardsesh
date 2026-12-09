@@ -146,7 +146,11 @@ const CRAWLER_FALSE_POSITIVE_PATTERN = /YandexSearch/i;
  * know we had lost them.
  */
 export function isAutomatedCrawlerUserAgent(userAgentHeader: string | null | undefined): boolean {
-  if (!userAgentHeader) return false;
-  if (CRAWLER_FALSE_POSITIVE_PATTERN.test(userAgentHeader)) return false;
+  if (!userAgentHeader) {
+    return false;
+  }
+  if (CRAWLER_FALSE_POSITIVE_PATTERN.test(userAgentHeader)) {
+    return false;
+  }
   return CRAWLER_USER_AGENT_PATTERN.test(userAgentHeader);
 }

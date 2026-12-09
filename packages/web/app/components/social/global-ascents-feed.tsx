@@ -32,7 +32,9 @@ export default function GlobalAscentsFeed() {
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return lastPageParam + lastPage.items.length;
     },
     staleTime: 60 * 1000,

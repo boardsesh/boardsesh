@@ -108,7 +108,9 @@ vi.mock('@/app/lib/seo/dynamic-og-data', () => ({
     readOrder.events.push('og:start');
     await Promise.resolve();
     readOrder.events.push('og:end');
-    if (ogSummary.failure) throw ogSummary.failure;
+    if (ogSummary.failure) {
+      throw ogSummary.failure;
+    }
     return ogSummary.value;
   },
 }));

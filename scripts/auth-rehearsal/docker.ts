@@ -34,12 +34,15 @@ export const executeDocker: DockerCommand = async (arguments_, additions = {}) =
 };
 
 function object(candidate: unknown): Record<string, unknown> {
-  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
     throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  }
   return candidate as Record<string, unknown>;
 }
 function text(candidate: unknown): string {
-  if (typeof candidate !== 'string') throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  if (typeof candidate !== 'string') {
+    throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  }
   return candidate;
 }
 function oneRecord(serialized: string): Record<string, unknown> {
@@ -49,7 +52,9 @@ function oneRecord(serialized: string): Record<string, unknown> {
   } catch {
     throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
   }
-  if (!Array.isArray(parsed) || parsed.length !== 1) throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  if (!Array.isArray(parsed) || parsed.length !== 1) {
+    throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  }
   return object(parsed[0]);
 }
 function jsonString(serialized: string): string {
@@ -70,10 +75,13 @@ export async function localDockerIdentity(
     environment.DOCKER_CONFIG ||
     environment.DOCKER_TLS_VERIFY ||
     environment.DOCKER_CERT_PATH
-  )
+  ) {
     throw new RehearsalSafetyError('LOCAL_DOCKER_REQUIRED');
+  }
   const context = environment.DOCKER_CONTEXT ?? (await docker(['context', 'show']));
-  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(context)) throw new RehearsalSafetyError('LOCAL_DOCKER_REQUIRED');
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(context)) {
+    throw new RehearsalSafetyError('LOCAL_DOCKER_REQUIRED');
+  }
   const metadata = oneRecord(await docker(['context', 'inspect', context]));
   const endpoint = text(object(object(metadata.Endpoints).docker).Host);
   // Use a provisional non-sensitive ID only to validate the endpoint before info.
@@ -106,17 +114,23 @@ export async function inspectOwnedContainer(
   const servicePort = expected.service === 'postgres' ? '5432/tcp' : '6379/tcp';
   const ports = object(networkSettings.Ports);
   const publishedPorts = Object.entries(ports).filter(([, bindings]) => bindings !== null);
-  if (publishedPorts.length !== 1 || publishedPorts[0][0] !== servicePort)
+  if (publishedPorts.length !== 1 || publishedPorts[0][0] !== servicePort) {
     throw new RehearsalSafetyError('OWNED_LOOPBACK_BINDING_REQUIRED');
+  }
   const bindings = ports[servicePort];
-  if (!Array.isArray(bindings)) throw new RehearsalSafetyError('OWNED_LOOPBACK_BINDING_REQUIRED');
+  if (!Array.isArray(bindings)) {
+    throw new RehearsalSafetyError('OWNED_LOOPBACK_BINDING_REQUIRED');
+  }
   const binding = bindings.length === 1 ? object(bindings[0]) : {};
   const labels = object(configuration.Labels);
   const networkLabels = object(network.Labels);
-  if (networkLabels[REHEARSAL_CONTAINER_LABEL] !== expected.runNonce || network.Id !== expected.networkId)
+  if (networkLabels[REHEARSAL_CONTAINER_LABEL] !== expected.runNonce || network.Id !== expected.networkId) {
     throw new RehearsalSafetyError('OWNED_INTERNAL_NETWORK_REQUIRED');
+  }
   const mounts = container.Mounts;
-  if (!Array.isArray(mounts)) throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  if (!Array.isArray(mounts)) {
+    throw new RehearsalSafetyError('DOCKER_METADATA_REFUSED');
+  }
   const proof: OwnedContainerProof = {
     containerId: text(container.Id),
     imageId: text(container.Image),

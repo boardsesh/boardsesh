@@ -129,8 +129,12 @@ describe('bounded genuine CPP thumbnail downloads', () => {
             ? new Uint8Array()
             : Uint8Array.from(failure === 'truncated' ? bytes.subarray(0, 20) : bytes);
       const headers: Record<string, string> = { 'content-type': failure === 'wrong MIME' ? 'image/jpeg' : 'image/png' };
-      if (failure === 'declared oversize') headers['content-length'] = String(2 * 1024 * 1024 + 1);
-      if (failure === 'declared mismatch') headers['content-length'] = String(bytes.length + 1);
+      if (failure === 'declared oversize') {
+        headers['content-length'] = String(2 * 1024 * 1024 + 1);
+      }
+      if (failure === 'declared mismatch') {
+        headers['content-length'] = String(bytes.length + 1);
+      }
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 200, headers }));
       const recording = createCppThumbnailRecording(upstream, new Set([request]));
       await expect(recording.download(path, 'size=280')).rejects.toThrow('genuine image download failed');

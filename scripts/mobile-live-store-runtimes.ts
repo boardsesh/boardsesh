@@ -26,7 +26,9 @@ function compareVersionStrings(left: string, right: string): number {
   const rightParts = right.split('.').map(Number);
   for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
     const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }
@@ -48,10 +50,14 @@ export function mapPublicIosBuilds(response: JsonApiCollectionResponse<AppStoreV
     if (typeof versionString !== 'string' || !/^\d+(\.\d+)*$/.test(versionString)) {
       throw new Error(`Public iOS version ${version.id} has no comparable version string`);
     }
-    if (current === undefined) return version;
+    if (current === undefined) {
+      return version;
+    }
     // Every earlier version passed the check above, so the current pick has a string.
     const order = compareVersionStrings(versionString, current.attributes!.versionString!);
-    if (order === 0) throw new Error(`Public iOS versions ${current.id} and ${version.id} share a version string`);
+    if (order === 0) {
+      throw new Error(`Public iOS versions ${current.id} and ${version.id} share a version string`);
+    }
     return order > 0 ? version : current;
   }, undefined);
   return (newest ? [newest] : []).map((version) => {
@@ -80,10 +86,14 @@ export function resolveLiveStoreRuntimes(
   const platformRuntime = (platform: MobilePlatform) => {
     const publishedState = platform === 'ios' ? PUBLIC_IOS_STATE : PUBLIC_ANDROID_STATE;
     const builds = publicBuilds.filter((build) => build.platform === platform && build.state === publishedState);
-    if (builds.length === 0) throw new Error(`No publicly released ${platform} build; refusing OTA routing`);
+    if (builds.length === 0) {
+      throw new Error(`No publicly released ${platform} build; refusing OTA routing`);
+    }
     const resolved = builds.map((build) => {
       const tag = pickExactBuildTag(tags, platform, build.buildNumber, build.versionString ?? undefined);
-      if (!tag) throw new Error(`No unique immutable ${platform} build tag for store build ${build.buildNumber}`);
+      if (!tag) {
+        throw new Error(`No unique immutable ${platform} build tag for store build ${build.buildNumber}`);
+      }
       const fullFingerprints = tags.filter((name) =>
         new RegExp(`^fingerprint-${platform}-${tag.shortFp}[0-9a-f]{28}$`).test(name),
       );
@@ -106,7 +116,9 @@ export function resolveLiveStoreRuntimes(
         const rightVersion = right.version.split('.').map(Number);
         for (let index = 0; index < 3; index += 1) {
           const difference = rightVersion[index]! - leftVersion[index]!;
-          if (difference !== 0) return difference;
+          if (difference !== 0) {
+            return difference;
+          }
         }
       }
       return right.buildNumber - left.buildNumber;
@@ -126,7 +138,9 @@ export function resolveLiveStoreRuntimes(
 
 function requiredEnv(name: string): string {
   const configured = process.env[name];
-  if (!configured?.trim()) throw new Error(`Missing required env var: ${name}`);
+  if (!configured?.trim()) {
+    throw new Error(`Missing required env var: ${name}`);
+  }
   return configured;
 }
 
@@ -161,8 +175,12 @@ export async function readStoreWithRetries<T>(
     try {
       return await read();
     } catch (error: unknown) {
-      if (error instanceof AppStoreAgreementRequiredError) throw error;
-      if (attempt >= attempts) throw new Error(STORE_READ_FAILURE);
+      if (error instanceof AppStoreAgreementRequiredError) {
+        throw error;
+      }
+      if (attempt >= attempts) {
+        throw new Error(STORE_READ_FAILURE);
+      }
       const delayMs = delaysMs[attempt - 1]!;
       log(`Public store read attempt ${attempt} of ${attempts} failed; retrying in ${delayMs / 1000}s.`);
       await sleep(delayMs);
@@ -202,7 +220,9 @@ async function main(): Promise<void> {
   const outputIndex = process.argv.indexOf('--out');
   if (outputIndex >= 0) {
     const outputPath = process.argv[outputIndex + 1];
-    if (!outputPath || outputPath.startsWith('--')) throw new Error('--out needs a filename');
+    if (!outputPath || outputPath.startsWith('--')) {
+      throw new Error('--out needs a filename');
+    }
     writeFileSync(outputPath, `${json}\n`);
   }
   console.log(json);

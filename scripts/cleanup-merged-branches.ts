@@ -80,7 +80,9 @@ function git(args: string[]): string {
 function describeError(error: unknown): string {
   if (error && typeof error === 'object' && 'stderr' in error) {
     const stderr = (error as { stderr?: unknown }).stderr;
-    if (typeof stderr === 'string' && stderr.trim()) return stderr.trim();
+    if (typeof stderr === 'string' && stderr.trim()) {
+      return stderr.trim();
+    }
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -169,9 +171,13 @@ function fetchRemoteBranches(): Record<string, string> {
   const prefix = 'refs/heads/';
   for (const line of raw.split('\n')) {
     const trimmed = line.trim();
-    if (!trimmed) continue;
+    if (!trimmed) {
+      continue;
+    }
     const [sha, ref] = trimmed.split(/\s+/);
-    if (!sha || !ref || !ref.startsWith(prefix)) continue;
+    if (!sha || !ref || !ref.startsWith(prefix)) {
+      continue;
+    }
     branches[ref.slice(prefix.length)] = sha;
   }
   return branches;

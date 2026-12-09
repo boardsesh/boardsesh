@@ -46,13 +46,16 @@ export function webPasswordMode(environment: AuthEnvironment = process.env) {
 export function registrationMailOrigin(requestOrigin: string, environment: AuthEnvironment = process.env): string {
   try {
     const configured = environment.BASE_URL?.trim() || environment.NEXTAUTH_URL?.trim();
-    if (configured) return trustedAuthOrigin(configured, environment);
+    if (configured) {
+      return trustedAuthOrigin(configured, environment);
+    }
     const local = new URL(requestOrigin);
     if (
       !['development', 'test'].includes(environment.NODE_ENV ?? '') ||
       !['localhost', '127.0.0.1', '[::1]'].includes(local.hostname)
-    )
+    ) {
       throw new AuthBackendUnavailableError();
+    }
     return trustedAuthOrigin(requestOrigin, environment);
   } catch {
     throw new AuthBackendUnavailableError();
@@ -128,9 +131,13 @@ export function createPasswordCommandClient(
   } = {},
 ): PasswordCommandClient & EmailVerificationCommandClient & PasswordRecoveryCommandClient & SetPasswordCommandClient {
   const environment = options.environment ?? process.env;
-  if (webCredentialProofMode(environment) === 'compatible') throw new AuthBackendUnavailableError();
+  if (webCredentialProofMode(environment) === 'compatible') {
+    throw new AuthBackendUnavailableError();
+  }
   try {
-    if (webPasswordMode(environment) !== 'backend-staging') throw new AuthBackendUnavailableError();
+    if (webPasswordMode(environment) !== 'backend-staging') {
+      throw new AuthBackendUnavailableError();
+    }
   } catch {
     throw new AuthBackendUnavailableError();
   }
@@ -142,8 +149,9 @@ export function createPasswordCommandClient(
     // so a newly seeded backend must retain their original strict reply.
     fetch: (input, init) => {
       const send = options.fetch ?? fetch;
-      if (typeof input !== 'string' || new URL(input).pathname !== AUTH_COMMAND_PATHS['reset-password'])
+      if (typeof input !== 'string' || new URL(input).pathname !== AUTH_COMMAND_PATHS['reset-password']) {
         return send(input, init);
+      }
       const headers = new Headers(init?.headers);
       headers.set(PASSWORD_RESET_DEVICE_TOKEN_CAPABILITY_HEADER, '1');
       return send(input, { ...init, headers });
@@ -157,16 +165,18 @@ export function createPasswordCommandClient(
         reply.requestId !== command.requestId ||
         reply.operation !== command.operation ||
         authCommandReplyStatus(reply) !== response.status
-      )
+      ) {
         throw new AuthBackendUnavailableError();
+      }
       if (
         command.operation === 'password' &&
         command.credentialProofVersion &&
         reply.operation === 'password' &&
         reply.outcome === 'authenticated' &&
         !reply.credentialProof
-      )
+      ) {
         throw new AuthBackendUnavailableError();
+      }
       return reply;
     } catch {
       throw new AuthBackendUnavailableError();

@@ -34,7 +34,9 @@ export class CatalogCommandFailure extends Error {
 }
 
 export function requireCatalog(condition: unknown): asserts condition {
-  if (!condition) throw new Error('Owned catalog proof rejected.');
+  if (!condition) {
+    throw new Error('Owned catalog proof rejected.');
+  }
 }
 
 const EMPTY_IMAGE_COUNTS = [
@@ -122,7 +124,9 @@ export async function runCatalogCommand(
   const errors: Buffer[] = [];
   let escalation: ReturnType<typeof setTimeout> | undefined;
   const signalGroup = (signal: NodeJS.Signals) => {
-    if (!child.pid) return;
+    if (!child.pid) {
+      return;
+    }
     try {
       process.kill(-child.pid, signal);
     } catch {
@@ -130,16 +134,23 @@ export async function runCatalogCommand(
     }
   };
   const stop = () => {
-    if (failed) return;
+    if (failed) {
+      return;
+    }
     failed = true;
     signalGroup('SIGTERM');
     escalation = setTimeout(() => signalGroup('SIGKILL'), 2000);
   };
   const capture = (chunk: Buffer, stdout: boolean) => {
     received += chunk.length;
-    if (received > maximumOutput) return stop();
-    if (stdout) output.push(chunk);
-    else errors.push(chunk);
+    if (received > maximumOutput) {
+      return stop();
+    }
+    if (stdout) {
+      output.push(chunk);
+    } else {
+      errors.push(chunk);
+    }
   };
   child.stdout.on('data', (chunk: Buffer) => capture(chunk, true));
   child.stderr.on('data', (chunk: Buffer) => capture(chunk, false));
@@ -147,7 +158,9 @@ export async function runCatalogCommand(
   child.once('error', stop);
   options.signal?.addEventListener('abort', stop);
   const timeout = setTimeout(stop, options.timeoutMs ?? 60_000);
-  if (options.signal?.aborted) stop();
+  if (options.signal?.aborted) {
+    stop();
+  }
   child.stdin.end(options.input);
   const outcome = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((settle) => {
     child.once('close', (code, signal) => settle({ code, signal }));
@@ -155,7 +168,9 @@ export async function runCatalogCommand(
   clearTimeout(timeout);
   // A closed leader alone does not establish that its detached process group drained.
   const groupAlive = () => {
-    if (!child.pid) return false;
+    if (!child.pid) {
+      return false;
+    }
     const processes = execFileSync('ps', ['-eo', 'pgid=,stat='], {
       env: { PATH: process.env.PATH, LANG: 'C' },
       encoding: 'utf8',
@@ -172,16 +187,21 @@ export async function runCatalogCommand(
     if (groupAlive()) {
       stop();
       const drainDeadline = performance.now() + 4000;
-      while (groupAlive() && performance.now() < drainDeadline) await new Promise((settle) => setTimeout(settle, 50));
+      while (groupAlive() && performance.now() < drainDeadline) {
+        await new Promise((settle) => setTimeout(settle, 50));
+      }
     }
     drained = !groupAlive();
   } finally {
-    if (!drained) signalGroup('SIGKILL');
+    if (!drained) {
+      signalGroup('SIGKILL');
+    }
     clearTimeout(escalation);
     options.signal?.removeEventListener('abort', stop);
   }
-  if (!drained || failed || outcome.code !== 0 || outcome.signal !== null)
+  if (!drained || failed || outcome.code !== 0 || outcome.signal !== null) {
     throw new CatalogCommandFailure(outcome.code, drained, Buffer.concat(errors).toString());
+  }
   return Buffer.concat(output).toString('utf8').trim();
 }
 
@@ -240,10 +260,16 @@ export async function snapshotCatalogSource(rootInput: string, expectedHead: str
     const [mode, kind, blob] = entry.slice(0, separator).split(' ');
     const name = entry.slice(separator + 1);
     // Native fixtures are outside this Node proof.
-    if (name.startsWith('embedded/')) continue;
-    if (!/\.(?:[cm]?[jt]sx?|json|sql|sh|ya?ml|toml|patch)$/.test(name) && name !== 'pnpm-lock.yaml') continue;
+    if (name.startsWith('embedded/')) {
+      continue;
+    }
+    if (!/\.(?:[cm]?[jt]sx?|json|sql|sh|ya?ml|toml|patch)$/.test(name) && name !== 'pnpm-lock.yaml') {
+      continue;
+    }
     // Private environment files are never read.
-    if (name.split('/').some((part) => /^\.env(?:\.|$)/.test(part))) continue;
+    if (name.split('/').some((part) => /^\.env(?:\.|$)/.test(part))) {
+      continue;
+    }
     const path = join(root, name);
     requireCatalog(realpathSync(path) === path);
     requireCatalog(kind === 'blob' && ['100644', '100755'].includes(mode) && /^[a-f0-9]{40}$/.test(blob));
@@ -281,7 +307,9 @@ export async function waitForCatalogWork<Result>(
     finishAbort?.();
   };
   signal.addEventListener('abort', abort);
-  if (signal.aborted) abort();
+  if (signal.aborted) {
+    abort();
+  }
   const operation = Promise.resolve()
     .then(async () => {
       requireCatalog(!signal.aborted);
@@ -317,7 +345,9 @@ export async function waitForCatalogWork<Result>(
       }
       throw new Error('Owned catalog operation aborted.');
     }
-    if (!outcome.ok) throw outcome.error;
+    if (!outcome.ok) {
+      throw outcome.error;
+    }
     return outcome.result;
   } finally {
     signal.removeEventListener('abort', abort);
@@ -453,13 +483,15 @@ export class OwnedCatalogPostgres {
     );
     // The official entrypoint may chown/chmod its new socket directory. The host
     // parent stays private; after initialization the observed directory is pinned.
-    if (this.socketAfterInitialization)
+    if (this.socketAfterInitialization) {
       requireCatalog(
         socket.uid === this.socketAfterInitialization.uid &&
           socket.gid === this.socketAfterInitialization.gid &&
           socket.mode === this.socketAfterInitialization.mode,
       );
-    else requireCatalog((socket.mode & 0o001) !== 0);
+    } else {
+      requireCatalog((socket.mode & 0o001) !== 0);
+    }
     if (this.socketFileIdentity) {
       const endpoint = lstatSync(join(this.socketDirectory, '.s.PGSQL.5432'));
       requireCatalog(
@@ -660,8 +692,9 @@ export class OwnedCatalogPostgres {
         const previous = closes,
           deadline = performance.now() + 5000;
         await client.end({ timeout: 1 });
-        while (closes === previous && performance.now() < deadline)
+        while (closes === previous && performance.now() < deadline) {
           await new Promise((settle) => setTimeout(settle, 10));
+        }
         requireCatalog(closes > previous);
         this.connectionClosed = true;
       })();
@@ -695,13 +728,17 @@ export class OwnedCatalogPostgres {
       );
     } finally {
       await shutdown();
-      if (!this.signal.aborted) await this.requireOwnership();
+      if (!this.signal.aborted) {
+        await this.requireOwnership();
+      }
       requireCatalog(!this.signal.aborted);
     }
   }
 
   async stop(): Promise<void> {
-    if (!this.container || this.stopped) return;
+    if (!this.container || this.stopped) {
+      return;
+    }
     this.stopPromise ??= (async () => {
       await this.requireOwnership();
       requireCatalog(this.container);

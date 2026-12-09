@@ -75,7 +75,9 @@ describe('Duo pose capture diagnostics', () => {
   it('never toggles an unknown pose after probe failures', () => {
     vi.useFakeTimers();
     spawnSyncMock.mockImplementation((command: string) => {
-      if (command === 'sleep') vi.advanceTimersByTime(10_000);
+      if (command === 'sleep') {
+        vi.advanceTimersByTime(10_000);
+      }
       return { status: 1, stderr: 'capture failed' };
     });
     expect(() => setDuoPose('test-device', 'closed', join(diagnostics, 'hinge.log'))).toThrow(
@@ -95,7 +97,9 @@ describe('Duo startup diagnostics', () => {
   it('retains the hinge log and both cleanup attempts when installation fails', () => {
     const logPath = join(diagnostics, 'source.log');
     spawnSyncMock.mockImplementation((_command: string, args: string[]) => {
-      if (args.includes('list')) return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
+      if (args.includes('list')) {
+        return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
+      }
       if (args.includes('setenv')) {
         writeFileSync(logPath, 'installation evidence');
         return { status: 1, stderr: 'failed' };
@@ -123,8 +127,12 @@ describe('Duo startup diagnostics', () => {
       return true;
     });
     spawnSyncMock.mockImplementation((_command: string, args: string[]) => {
-      if (args.includes('list')) return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
-      if (args.includes('unsetenv')) return { status: 1, stderr: 'original cleanup failure' };
+      if (args.includes('list')) {
+        return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
+      }
+      if (args.includes('unsetenv')) {
+        return { status: 1, stderr: 'original cleanup failure' };
+      }
       return { status: 0 };
     });
     expect(() => installDuoHinge('test-device', '/private-library', logPath)).toThrow('original cleanup failure');
@@ -141,11 +149,13 @@ describe('Duo startup diagnostics', () => {
       return true;
     });
     spawnSyncMock.mockImplementation((_command: string, args: string[]) => {
-      if (args.includes('list')) return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
+      if (args.includes('list')) {
+        return { status: 0, stdout: '123 0 com.apple.SpringBoard' };
+      }
       if (args.includes('unsetenv') && args.includes('DYLD_INSERT_LIBRARIES')) {
         return { status: null, signal: 'SIGKILL', error: Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }) };
       }
-      if (args.includes('getenv'))
+      if (args.includes('getenv')) {
         return {
           status: absenceStatus,
           stdout: '',
@@ -153,6 +163,7 @@ describe('Duo startup diagnostics', () => {
             ? { signal: 'SIGKILL', error: Object.assign(new Error('readback timeout'), { code: 'ETIMEDOUT' }) }
             : {}),
         };
+      }
       return { status: 0 };
     });
     expect(() => installDuoHinge('test-device', '/private-library', logPath)).toThrow('unsetenv DYLD_INSERT_LIBRARIES');
@@ -164,7 +175,9 @@ describe('Duo startup diagnostics', () => {
       'BOARDSESH_DUO_HINGE_LOG',
       expect.stringMatching(/^BOARDSESH_DUO_NEVER_SET_[a-f0-9]{32}$/),
     ]);
-    for (const [, , options] of reads) expect(options).toMatchObject({ timeout: 15_000, killSignal: 'SIGKILL' });
+    for (const [, , options] of reads) {
+      expect(options).toMatchObject({ timeout: 15_000, killSignal: 'SIGKILL' });
+    }
     const events = readFileSync(join(diagnostics, 'duo-test-device-' + process.pid, 'startup.jsonl'), 'utf8')
       .trim()
       .split('\n')

@@ -175,7 +175,9 @@ describe('runtimes without process streams', () => {
       Object.defineProperty(process, 'stderr', { value: {}, configurable: true });
       expect(() => logger.error('edge handler failed')).not.toThrow();
     } finally {
-      if (originalStderr) Object.defineProperty(process, 'stderr', originalStderr);
+      if (originalStderr) {
+        Object.defineProperty(process, 'stderr', originalStderr);
+      }
     }
 
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);

@@ -65,8 +65,9 @@ export class ResponseHolds {
   take(request: EdgeRequestObservation): Promise<void> | undefined {
     for (const hold of this.holds.values()) {
       const { host, method, path } = hold.rule;
-      if (hold.state !== 'armed' || host !== request.host || method !== request.method || path !== request.path)
+      if (hold.state !== 'armed' || host !== request.host || method !== request.method || path !== request.path) {
         continue;
+      }
       hold.state = 'holding';
       return hold.released;
     }
@@ -79,13 +80,17 @@ export class ResponseHolds {
 
   release(id: string): boolean {
     const hold = this.holds.get(id);
-    if (!hold) return false;
+    if (!hold) {
+      return false;
+    }
     hold.release();
     return true;
   }
 
   releaseAll(): void {
-    for (const hold of this.holds.values()) hold.release();
+    for (const hold of this.holds.values()) {
+      hold.release();
+    }
   }
 }
 
@@ -93,8 +98,9 @@ function parseHoldRule(body: string): EdgeRequestObservation {
   const parsed: unknown = body ? JSON.parse(body) : {};
   const fields = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
   const { host, method, path } = fields;
-  if (typeof host !== 'string' || typeof method !== 'string' || typeof path !== 'string' || !path.startsWith('/'))
+  if (typeof host !== 'string' || typeof method !== 'string' || typeof path !== 'string' || !path.startsWith('/')) {
     throw new Error('a hold needs host, method and a path');
+  }
   return { host, method: method.toUpperCase(), path };
 }
 
@@ -130,11 +136,17 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 }
 
 function parseEnvironment(field: string, env: unknown): EnvironmentOverrides {
-  if (env === undefined) return {};
-  if (typeof env !== 'object' || env === null || Array.isArray(env)) throw new Error(`${field} must be an object`);
+  if (env === undefined) {
+    return {};
+  }
+  if (typeof env !== 'object' || env === null || Array.isArray(env)) {
+    throw new Error(`${field} must be an object`);
+  }
   const overrides: EnvironmentOverrides = {};
   for (const [name, value] of Object.entries(env)) {
-    if (typeof value !== 'string' && value !== null) throw new Error(`${field}.${name} must be a string or null`);
+    if (typeof value !== 'string' && value !== null) {
+      throw new Error(`${field}.${name} must be a string or null`);
+    }
     overrides[name] = value;
   }
   return overrides;
@@ -205,8 +217,11 @@ export async function startControlServer(
         sendJson(response, 200, { id: holds.arm(parseHoldRule(await readBody(request))) });
       } else if (request.method === 'GET' && url.pathname.startsWith('/holds/')) {
         const state = holds.state(url.pathname.slice('/holds/'.length));
-        if (state === undefined) sendJson(response, 404, { error: 'unknown hold' });
-        else sendJson(response, 200, { state });
+        if (state === undefined) {
+          sendJson(response, 404, { error: 'unknown hold' });
+        } else {
+          sendJson(response, 200, { state });
+        }
       } else if (request.method === 'POST' && /^\/holds\/[^/]+\/release$/.test(url.pathname)) {
         const released = holds.release(url.pathname.split('/')[2] ?? '');
         sendJson(response, released ? 200 : 404, released ? { released } : { error: 'unknown hold' });

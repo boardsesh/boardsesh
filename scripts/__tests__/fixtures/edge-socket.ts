@@ -22,7 +22,9 @@ function readHeaders(socket: Socket): Promise<string> {
     };
     const onData = (chunk: Buffer) => {
       headers += chunk.toString('utf8');
-      if (!headers.includes('\r\n\r\n')) return;
+      if (!headers.includes('\r\n\r\n')) {
+        return;
+      }
       cleanup();
       resolve(headers);
     };
@@ -48,8 +50,9 @@ async function approvedRequest(edge: Edge, certificate: Buffer): Promise<void> {
     await once(tunnel, 'connect');
     const connected = readHeaders(tunnel);
     tunnel.write(`CONNECT ${APPROVED_HOST}:443 HTTP/1.1\r\nHost: ${APPROVED_HOST}:443\r\n\r\n`);
-    if (!(await connected).startsWith('HTTP/1.1 200 Connection Established'))
+    if (!(await connected).startsWith('HTTP/1.1 200 Connection Established')) {
       throw new Error('The edge refused an approved CONNECT request');
+    }
     secure = connectTls({ socket: tunnel, servername: APPROVED_HOST, ca: certificate });
     await once(secure, 'secureConnect');
     const response = new Promise<string>((resolve, reject) => {
@@ -63,8 +66,9 @@ async function approvedRequest(edge: Edge, certificate: Buffer): Promise<void> {
     secure.write(`GET /healthy HTTP/1.1\r\nHost: ${APPROVED_HOST}\r\nConnection: close\r\n\r\n`);
     const contents = await response;
     const separator = contents.indexOf('\r\n\r\n');
-    if (!contents.startsWith('HTTP/1.1 200') || separator < 0 || contents.slice(separator + 4) !== 'healthy')
+    if (!contents.startsWith('HTTP/1.1 200') || separator < 0 || contents.slice(separator + 4) !== 'healthy') {
       throw new Error('The approved tunnel did not return the upstream response');
+    }
   } finally {
     secure?.destroy();
     tunnel.destroy();
@@ -78,11 +82,13 @@ async function main(): Promise<void> {
     !certificateDirectory ||
     !scenarioText ||
     !['connect-host', 'connect-port', 'upgrade-host'].includes(scenarioText)
-  )
+  ) {
     throw new Error('Expected edge module, socket scenario, reset mode and certificate directory');
+  }
   const scenario = scenarioText as Scenario;
-  if (resetMode !== (scenario === 'upgrade-host' ? 'peer-close' : 'peer-reset'))
+  if (resetMode !== (scenario === 'upgrade-host' ? 'peer-close' : 'peer-reset')) {
     throw new Error('Unknown fixture reset mode');
+  }
   const { startEdge } = (await import(pathToFileURL(edgePath).href)) as EdgeModule;
   const certificate = createCertificate(certificateDirectory);
   const upstream = createServer((_request, response) => response.end('healthy'));
@@ -115,23 +121,31 @@ async function main(): Promise<void> {
       );
       await closed;
       protocolRefused = response.length === 0;
-      if (!protocolRefused) throw new Error('The edge did not refuse the unknown upgrade host');
+      if (!protocolRefused) {
+        throw new Error('The edge did not refuse the unknown upgrade host');
+      }
     } else {
       const reply = readHeaders(client);
       const target = scenario === 'connect-port' ? `${APPROVED_HOST}:80` : 'refused.boardsesh.test:443';
       client.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`);
       protocolRefused = (await reply).startsWith('HTTP/1.1 403 Forbidden');
-      if (!protocolRefused) throw new Error('The edge did not refuse the CONNECT request');
+      if (!protocolRefused) {
+        throw new Error('The edge did not refuse the CONNECT request');
+      }
       client.resetAndDestroy();
       // Give the real loopback RST a turn to reach the server's readable half.
       await new Promise<void>((resolve) => setTimeout(resolve, 100));
     }
-    if (clientState.failure && clientState.failure.code !== 'ECONNRESET') throw clientState.failure;
+    if (clientState.failure && clientState.failure.code !== 'ECONNRESET') {
+      throw clientState.failure;
+    }
     await approvedRequest(edge, certificate.cert);
   } finally {
     client?.destroy();
     await edge.close();
-    if (upstream.listening) await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    if (upstream.listening) {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
   }
   process.stdout.write(
     `${JSON.stringify({ scenario, resetMode, protocolRefused, healthyStatus: 200, closed: true })}\n`,

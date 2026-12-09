@@ -164,7 +164,9 @@ describe('browse mode', () => {
     );
     const href = screen.getByRole('link', { name: tFromCatalog('gyms', 'claim.action') }).getAttribute('href');
     const fragment = href?.slice(href.indexOf('#'));
-    if (!fragment?.startsWith('#')) throw new Error('Missing in-page claim destination');
+    if (!fragment?.startsWith('#')) {
+      throw new Error('Missing in-page claim destination');
+    }
     const anchors = document.querySelectorAll(fragment);
     expect(anchors).toHaveLength(1);
     expect(anchors[0]?.contains(screen.getByRole('combobox'))).toBe(true);

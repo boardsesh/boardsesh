@@ -24,20 +24,28 @@ export default function GymInteractionProviders({ children }: { children: React.
   const [catalogFailure, setCatalogFailure] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (expectedViewerKey === undefined) return;
+    if (expectedViewerKey === undefined) {
+      return;
+    }
     let mounted = true;
     setCatalogFailure(false);
     void Promise.all(
       ['auth', 'feed'].map(async (namespace) => {
         const catalog = await loadCatalog(locale, namespace);
-        if (mounted) i18n.addResourceBundle(locale, namespace, catalog.default, true, true);
+        if (mounted) {
+          i18n.addResourceBundle(locale, namespace, catalog.default, true, true);
+        }
       }),
     )
       .then(() => {
-        if (mounted) setCatalogsReady(true);
+        if (mounted) {
+          setCatalogsReady(true);
+        }
       })
       .catch(() => {
-        if (mounted) setCatalogFailure(true);
+        if (mounted) {
+          setCatalogFailure(true);
+        }
       });
     return () => {
       mounted = false;
@@ -48,14 +56,23 @@ export default function GymInteractionProviders({ children }: { children: React.
     session.status !== 'loading' &&
     sessionViewerKey(sessionViewerOf(session.data)) !== expectedViewerKey;
   useEffect(() => {
-    if (mismatch) reloadGymViewerDocument();
+    if (mismatch) {
+      reloadGymViewerDocument();
+    }
   }, [mismatch]);
   // Existing application consumers already own their providers.
-  if (expectedViewerKey === undefined) return children;
-  if (mismatch) return null;
-  if (catalogFailure)
+  if (expectedViewerKey === undefined) {
+    return children;
+  }
+  if (mismatch) {
+    return null;
+  }
+  if (catalogFailure) {
     return <Button onClick={() => setAttempt((previous) => previous + 1)}>{t('actions.retry')}</Button>;
-  if (!catalogsReady || session.status === 'loading') return <span role="status">{t('actions.loading')}</span>;
+  }
+  if (!catalogsReady || session.status === 'loading') {
+    return <span role="status">{t('actions.loading')}</span>;
+  }
   return (
     <MarketingQueryProvider>
       <SnackbarProvider>

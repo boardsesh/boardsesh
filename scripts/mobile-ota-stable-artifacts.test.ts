@@ -20,7 +20,9 @@ function scratch() {
   return directory;
 }
 afterEach(() => {
-  for (const directory of scratchDirs.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of scratchDirs.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function makeZip(directory: string, members: { name: string; content: string; symlink?: boolean }[]): string {
@@ -44,7 +46,9 @@ with zipfile.ZipFile(sys.argv[1], 'w') as archive:
     ],
     { encoding: 'utf8' },
   );
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
   return zipPath;
 }
 
@@ -108,8 +112,9 @@ describe('artifact commands', () => {
       { GITHUB_REF: 'refs/heads/topic' },
       { GITHUB_EVENT_NAME: 'pull_request' },
       { GITHUB_WORKFLOW_REF: 'boardsesh/boardsesh/.github/workflows/other.yml@refs/heads/main' },
-    ])
+    ]) {
       expect(() => assertProductionLockContext({ ...environment, ...patch })).toThrow('trusted main production');
+    }
     expect(parseArtifactArgs(['state', '--out', 'out', '--production-locked'], '14').productionLocked).toBe(true);
     expect(() => parseArtifactArgs(['source', '--out', 'out', '--production-locked'])).toThrow('only to state');
   });

@@ -39,14 +39,22 @@ type MostSentInput = {
  *    next most-sent climb takes its place.
  */
 export function selectMostSentClimbs({ climbs, links, page, climbCount }: MostSentInput): MostSentPick[] {
-  if (page !== 1 || climbCount <= MOST_SENT_CARD_COUNT) return [];
+  if (page !== 1 || climbCount <= MOST_SENT_CARD_COUNT) {
+    return [];
+  }
 
   const picks: MostSentPick[] = [];
   for (const climb of climbs) {
-    if (picks.length === MOST_SENT_CARD_COUNT) break;
-    if (climb.ascensionist_count <= 0 || !climb.frames) continue;
+    if (picks.length === MOST_SENT_CARD_COUNT) {
+      break;
+    }
+    if (climb.ascensionist_count <= 0 || !climb.frames) {
+      continue;
+    }
     const boardDetails = links.boardDetailsByClimb[climb.uuid];
-    if (!boardDetails) continue;
+    if (!boardDetails) {
+      continue;
+    }
     picks.push({ climb, boardDetails, linked: !links.unlinkedClimbUuids.has(climb.uuid) });
   }
 

@@ -131,7 +131,9 @@ function timestamp(candidate: unknown): candidate is string {
 
 function controllerMatchesCapture(controller: Record<string, unknown>, boardFamily: LiveActivityBoardFamily): boolean {
   const compatibility = controller.compatibility;
-  if (compatibility === undefined) return controller.presentedBoardFamily === boardFamily;
+  if (compatibility === undefined) {
+    return controller.presentedBoardFamily === boardFamily;
+  }
   // Keep the advertised identity honest. Only the reviewed Tension capture on
   // our Kilter-presenting Aurora development controller has navigation proof.
   return (
@@ -153,7 +155,9 @@ export function validateLiveActivityFixture(
   locale: CaptionLocale,
 ): LiveActivityFixture {
   const invalid = () => new Error(`Invalid native Live Activity provenance for ${boardFamily}/${locale}`);
-  if (!record(candidate) || candidate.boardFamily !== boardFamily || candidate.appLocale !== locale) throw invalid();
+  if (!record(candidate) || candidate.boardFamily !== boardFamily || candidate.appLocale !== locale) {
+    throw invalid();
+  }
   const { nativePixels, screenPoints, cropRect, content, controller, review } = candidate;
   if (
     !text(candidate.file) ||
@@ -201,8 +205,9 @@ export function validateLiveActivityFixture(
     review.unrelatedNotificationsExcluded !== true ||
     review.appLocaleVerified !== true ||
     review.nextNavigationVerified !== true
-  )
+  ) {
     throw invalid();
+  }
   const extraction = candidate.extraction;
   const lockScreenContext = candidate.lockScreenContext;
   const notificationCenterContext = candidate.notificationCenterContext;
@@ -233,9 +238,12 @@ export function validateLiveActivityFixture(
           fullContext.deviceLocked !== undefined ||
           fullContext.entryFromAuthenticatedApp !== true ||
           fullContext.authenticationState !== 'not-established')
-    )
+    ) {
       throw invalid();
-  } else if (lockScreenContext !== undefined || notificationCenterContext !== undefined) throw invalid();
+    }
+  } else if (lockScreenContext !== undefined || notificationCenterContext !== undefined) {
+    throw invalid();
+  }
   if (
     extraction !== undefined &&
     (!record(extraction) ||
@@ -245,8 +253,9 @@ export function validateLiveActivityFixture(
       !positiveInteger(extraction.transparentPixels) ||
       !hash(extraction.nativeCropSha256) ||
       !hash(extraction.alphaSha256))
-  )
+  ) {
     throw invalid();
+  }
   // Explicit allowlist: raw accessibility snapshots and notification contents
   // supplied during local capture must never enter committed fixture metadata.
   return {
@@ -345,12 +354,15 @@ export function validateLiveActivityFixture(
 
 export function readLiveActivityManifest(root = LIVE_ACTIVITY_FIXTURE_ROOT): LiveActivityFixtureManifest {
   const parsed: unknown = JSON.parse(readFileSync(join(root, LIVE_ACTIVITY_MANIFEST), 'utf8'));
-  if (!record(parsed) || parsed.version !== 1 || !record(parsed.fixtures))
+  if (!record(parsed) || parsed.version !== 1 || !record(parsed.fixtures)) {
     throw new Error('Invalid native Live Activity fixture manifest');
+  }
   const fixtures: Record<string, LiveActivityFixture> = {};
   for (const [identity, candidate] of Object.entries(parsed.fixtures)) {
     const match = /^(kilter|tension|moonboard)\/(en-US|es|fr|de)$/.exec(identity);
-    if (!match) throw new Error(`Unsupported native Live Activity fixture identity: ${identity}`);
+    if (!match) {
+      throw new Error(`Unsupported native Live Activity fixture identity: ${identity}`);
+    }
     fixtures[identity] = validateLiveActivityFixture(
       candidate,
       match[1] as LiveActivityBoardFamily,
@@ -359,7 +371,9 @@ export function readLiveActivityManifest(root = LIVE_ACTIVITY_FIXTURE_ROOT): Liv
   }
   const footage: LiveActivityFixtureManifest['footage'] = {};
   if (parsed.footage !== undefined) {
-    if (!record(parsed.footage)) throw new Error('Invalid retained Live Activity footage');
+    if (!record(parsed.footage)) {
+      throw new Error('Invalid retained Live Activity footage');
+    }
     for (const [family, candidate] of Object.entries(parsed.footage)) {
       if (
         !['kilter', 'tension'].includes(family) ||
@@ -377,8 +391,9 @@ export function readLiveActivityManifest(root = LIVE_ACTIVITY_FIXTURE_ROOT): Liv
         !text(candidate.reviewedBy) ||
         fixtures[`${family}/${String(candidate.sourceLocale)}`]?.sourcePngSha256 !==
           candidate.nativeFixtureSourcePngSha256
-      )
+      ) {
         throw new Error(`Invalid retained Live Activity footage for ${family}`);
+      }
       footage[family as 'kilter' | 'tension'] = candidate as unknown as LiveActivityFootageSource;
     }
   }
@@ -393,27 +408,33 @@ export function loadLiveActivityFixture(
   const manifestBytes = readFileSync(join(root, LIVE_ACTIVITY_MANIFEST));
   const manifest = readLiveActivityManifest(root);
   const candidate = manifest.fixtures[`${boardFamily}/${locale}`];
-  if (!candidate)
+  if (!candidate) {
     throw new Error(
       `Missing reviewed native Live Activity fixture: ${boardFamily}/${locale}. Capture and review it locally; CI cannot capture Live Activities.`,
     );
+  }
   const provenance = validateLiveActivityFixture(candidate, boardFamily, locale);
   const pixels = readFileSync(join(root, provenance.file));
-  if (nativeCaptureSha256(pixels) !== provenance.sha256)
+  if (nativeCaptureSha256(pixels) !== provenance.sha256) {
     throw new Error(`Native Live Activity fixture hash mismatch: ${provenance.file}`);
+  }
   if (
     pixels.length < 26 ||
     !pixels.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
     pixels.readUInt32BE(16) !== provenance.cropRect.width ||
     pixels.readUInt32BE(20) !== provenance.cropRect.height
-  )
+  ) {
     throw new Error(`Native Live Activity crop dimensions mismatch: ${provenance.file}`);
-  if (provenance.captureFraming !== 'full-screen' && !provenance.extraction)
+  }
+  if (provenance.captureFraming !== 'full-screen' && !provenance.extraction) {
     throw new Error(`Native Live Activity fixture needs reviewed exterior alpha extraction: ${provenance.file}`);
-  if (provenance.captureFraming !== 'full-screen' && (pixels[24] !== 8 || pixels[25] !== 6))
+  }
+  if (provenance.captureFraming !== 'full-screen' && (pixels[24] !== 8 || pixels[25] !== 6)) {
     throw new Error(`Native Live Activity fixture is missing its reviewed exterior alpha: ${provenance.file}`);
-  if (provenance.captureFraming === 'full-screen' && (pixels[24] !== 8 || ![2, 6].includes(pixels[25])))
+  }
+  if (provenance.captureFraming === 'full-screen' && (pixels[24] !== 8 || ![2, 6].includes(pixels[25]))) {
     throw new Error(`Native Lock Screen fixture has an unsupported native PNG format: ${provenance.file}`);
+  }
   return {
     pixels,
     provenance,
@@ -429,9 +450,10 @@ export function loadFullScreenLiveActivityFixture(
   root = LIVE_ACTIVITY_FIXTURE_ROOT,
 ): LoadedLiveActivityFixture {
   const fixture = loadLiveActivityFixture(boardFamily, locale, root);
-  if (fixture.provenance.captureFraming !== 'full-screen')
+  if (fixture.provenance.captureFraming !== 'full-screen') {
     throw new Error(
       `Whole-phone Live Activity recipe requires a reviewed complete native system screen: ${boardFamily}/${locale}. Regenerate the physical capture locally; cropped cards are not supported.`,
     );
+  }
   return fixture;
 }

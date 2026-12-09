@@ -38,7 +38,9 @@ export function createGraphQLHttpClient(authToken?: string | null): GraphQLClien
   // Server renders already forward their own admitted lease. Browser clients
   // go through the session guard: a response that lands after the account
   // changed rejects with SessionSupersededError instead of reaching the caller.
-  if (typeof window === 'undefined') return new GraphQLClient(url, { headers });
+  if (typeof window === 'undefined') {
+    return new GraphQLClient(url, { headers });
+  }
   return new GraphQLClient(url, { headers, fetch: guardedFetch });
 }
 

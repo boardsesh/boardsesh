@@ -4,7 +4,9 @@ import type { SitemapItem } from './entries';
 
 /** Publish directory routes and eligible canonical venues in one rollout. */
 export async function buildGymEntries(): Promise<SitemapItem[]> {
-  if (!gymDirectoryIndexingEnabled()) return [];
+  if (!gymDirectoryIndexingEnabled()) {
+    return [];
+  }
 
   // Load the transport only when enabled; a disabled rollout makes no request.
   const { fetchGymSitemapRows } = await import('./gym-query');

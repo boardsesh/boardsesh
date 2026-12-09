@@ -8,7 +8,9 @@ export async function getGymMcpAvailability(): Promise<{ enabled: boolean; invit
       cache: 'no-store',
       signal: AbortSignal.timeout(1500),
     });
-    if (!response.ok) return { enabled: false, invitationRequired: false };
+    if (!response.ok) {
+      return { enabled: false, invitationRequired: false };
+    }
     const status: unknown = await response.json();
     const enabled = typeof status === 'object' && status !== null && 'enabled' in status && status.enabled === true;
     return {

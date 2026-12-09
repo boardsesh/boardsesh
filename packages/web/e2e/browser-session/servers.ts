@@ -53,8 +53,11 @@ export function webReadiness() {
 function withOverrides(base: Environment, overrides: EnvironmentOverrides): Environment {
   const merged: Environment = { ...base };
   for (const [name, value] of Object.entries(overrides)) {
-    if (value === null) delete merged[name];
-    else merged[name] = value;
+    if (value === null) {
+      delete merged[name];
+    } else {
+      merged[name] = value;
+    }
   }
   return merged;
 }
@@ -79,8 +82,9 @@ export class ServerSet {
       // Next 16) and writes it while it runs. A dev server stopped by a restart can leave it half
       // written, and the next one then answered 404 for routes that exist (/auth/login,
       // /api/auth/session) after its first recompile (run 44314377751). Each dev start begins cold.
-      if (spec.name === 'web' && spec.args.includes('dev'))
+      if (spec.name === 'web' && spec.args.includes('dev')) {
         rmSync(join(spec.cwd, '.next', 'dev'), { recursive: true, force: true });
+      }
     }
     this.running = this.specs.map((spec) => {
       const environment = withOverrides(
@@ -101,7 +105,11 @@ export class ServerSet {
       );
     }
     const web = this.specs.find((spec) => spec.name === 'web');
-    if (web) for (const path of WARM_PATHS) await probe(web.port, path, WWW_HOST);
+    if (web) {
+      for (const path of WARM_PATHS) {
+        await probe(web.port, path, WWW_HOST);
+      }
+    }
   }
 
   async stop(): Promise<void> {
@@ -124,7 +132,9 @@ export class ServerSet {
         await this.start(overrides);
       } catch (error) {
         // One named infrastructure retry: www not answering in time. Counted; the run fails past two.
-        if (!(error instanceof Error) || !/Timed out after \d+ ms waiting for www/.test(error.message)) throw error;
+        if (!(error instanceof Error) || !/Timed out after \d+ ms waiting for www/.test(error.message)) {
+          throw error;
+        }
         recordHarnessRetry('restart-www-timeout');
         await this.stop();
         await this.start(overrides);

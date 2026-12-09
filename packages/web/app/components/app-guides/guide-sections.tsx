@@ -369,7 +369,9 @@ export function OnlyTray({ guide, t }: { guide: ComparisonGuide; t: T }) {
 const BRAND_FACTS = ['layouts', 'sizes', 'angles', 'benchmarks', 'officialApp'] as const;
 
 export function BrandCards({ guide, t }: { guide: ComparisonGuide; t: T }) {
-  if (guide.brands.length === 0) return null;
+  if (guide.brands.length === 0) {
+    return null;
+  }
   return (
     <Box component="section" id="brands" className={styles.section} aria-labelledby="brands-title">
       <SectionHead
@@ -423,7 +425,9 @@ export function BrandCards({ guide, t }: { guide: ComparisonGuide; t: T }) {
 // ---------- Other spray wall apps ----------
 
 export function OtherApps({ guide, t }: { guide: ComparisonGuide; t: T }) {
-  if (guide.otherApps.length === 0) return null;
+  if (guide.otherApps.length === 0) {
+    return null;
+  }
   return (
     <Box component="section" id="other-apps" className={styles.section} aria-labelledby="other-apps-title">
       <SectionHead
@@ -460,8 +464,12 @@ function stepImage(
   t: T,
   art: StepArt,
 ): (GuideImage & { alt: string; drawing: boolean }) | null {
-  if (art === null) return null;
-  if (art === 'board') return guide.boardType ? { ...pageArt(guide, t), drawing: true } : null;
+  if (art === null) {
+    return null;
+  }
+  if (art === 'board') {
+    return guide.boardType ? { ...pageArt(guide, t), drawing: true } : null;
+  }
   return { ...guideShot(art), alt: shotAlt(t, art), drawing: art === 'spray-photo' };
 }
 
@@ -755,7 +763,9 @@ export function SourcesDisclosure({ guide, t, groups }: { guide: AppGuidePage; t
   for (const group of allGroups) {
     for (const sourceId of group.sourceIds) {
       const url = byId.get(sourceId)?.url;
-      if (url && !linkedAt.has(url)) linkedAt.set(url, `${group.id}:${sourceId}`);
+      if (url && !linkedAt.has(url)) {
+        linkedAt.set(url, `${group.id}:${sourceId}`);
+      }
     }
   }
   const dates = guide.sources.map((source) => source.checkedAt).sort();
@@ -795,7 +805,9 @@ export function SourcesDisclosure({ guide, t, groups }: { guide: AppGuidePage; t
             <Box component="ul" className={styles.sourceList}>
               {group.sourceIds.map((sourceId) => {
                 const source = byId.get(sourceId);
-                if (!source) return null;
+                if (!source) {
+                  return null;
+                }
                 const label = t(`appGuides:pages.${guide.id}.sources.${sourceId}`);
                 return (
                   <li key={sourceId}>

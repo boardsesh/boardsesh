@@ -25,7 +25,9 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 const scratchRoots: string[] = [];
 afterAll(() => {
-  for (const scratchRoot of scratchRoots) rmSync(scratchRoot, { recursive: true, force: true });
+  for (const scratchRoot of scratchRoots) {
+    rmSync(scratchRoot, { recursive: true, force: true });
+  }
 });
 
 /** The badge manifest and the badge files it lists, repo-relative. */

@@ -24,14 +24,18 @@ import { SHORT_FP_LENGTH } from './lib/release-tags.ts';
 export function fingerprintPrefixMatches(resolved: string, expected: string): boolean {
   const left = normalizeFingerprint(resolved);
   const right = normalizeFingerprint(expected);
-  if (left === null || right === null) return false;
+  if (left === null || right === null) {
+    return false;
+  }
   return left === right;
 }
 
 /** Lowercased {@link SHORT_FP_LENGTH}-char prefix, or null when it isn't a usable fingerprint. */
 export function normalizeFingerprint(value: string): string | null {
   const trimmed = value.trim().toLowerCase();
-  if (!new RegExp(`^[0-9a-f]{${SHORT_FP_LENGTH},}$`).test(trimmed)) return null;
+  if (!new RegExp(`^[0-9a-f]{${SHORT_FP_LENGTH},}$`).test(trimmed)) {
+    return null;
+  }
   return trimmed.slice(0, SHORT_FP_LENGTH);
 }
 
@@ -53,4 +57,6 @@ function main(): void {
 
 // Only run the CLI when executed directly, so the pure exports stay importable
 // from tests without side effects.
-if (process.argv[1]?.endsWith('mobile-fingerprint-match.ts')) main();
+if (process.argv[1]?.endsWith('mobile-fingerprint-match.ts')) {
+  main();
+}

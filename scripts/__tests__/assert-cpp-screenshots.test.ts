@@ -81,10 +81,14 @@ beforeAll(async () => {
   }
 });
 afterEach(() => {
-  for (const directory of ownedDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of ownedDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 afterAll(() => {
-  if (seedDirectory) rmSync(seedDirectory, { recursive: true, force: true });
+  if (seedDirectory) {
+    rmSync(seedDirectory, { recursive: true, force: true });
+  }
 });
 
 function createTree(targets: readonly CppTarget[] = ['kilter']): string {
@@ -95,7 +99,9 @@ function createTree(targets: readonly CppTarget[] = ['kilter']): string {
   const manifestHash = digest(readFileSync(CPP_MANIFEST_PATH));
   for (const target of targets) {
     const page = readCppPage(target);
-    if (!page.fixtureReference) throw new Error(`Test target ${target} needs a fixture reference path`);
+    if (!page.fixtureReference) {
+      throw new Error(`Test target ${target} needs a fixture reference path`);
+    }
     // Unit-test pins are isolated under this temporary root, never published or
     // substituted for the repository's unrecorded CPP snapshots.
     const fixtureHash = digest(Buffer.from(`unit-test-snapshot-${target}`));
@@ -217,14 +223,30 @@ describe('versioned CPP source compatibility', () => {
     const context = source();
     const prior = manifest();
     const page = prior.targets.tension;
-    if (kind === 'target') page.referenceName = 'Different page';
-    if (kind === 'promotional text') page.localizations = { 'en-US': { promotionalText: 'Different promise' } };
-    if (kind === 'fixture') page.fixtureReference = 'other.json';
-    if (kind === 'order') page.recipes.phone.reverse();
-    if (kind === 'layout') page.recipes.phone[0].layout = 'screen';
-    if (kind === 'sources') page.recipes.phone[0].sources = ['other.png'];
-    if (kind === 'board labels') page.recipes.phone[0].boardLabels = ['Wrong board'];
-    if (kind === 'globals') prior.devices = {};
+    if (kind === 'target') {
+      page.referenceName = 'Different page';
+    }
+    if (kind === 'promotional text') {
+      page.localizations = { 'en-US': { promotionalText: 'Different promise' } };
+    }
+    if (kind === 'fixture') {
+      page.fixtureReference = 'other.json';
+    }
+    if (kind === 'order') {
+      page.recipes.phone.reverse();
+    }
+    if (kind === 'layout') {
+      page.recipes.phone[0].layout = 'screen';
+    }
+    if (kind === 'sources') {
+      page.recipes.phone[0].sources = ['other.png'];
+    }
+    if (kind === 'board labels') {
+      page.recipes.phone[0].boardLabels = ['Wrong board'];
+    }
+    if (kind === 'globals') {
+      prior.devices = {};
+    }
     if (kind === 'caption') {
       const catalog = JSON.parse(context.captions.es) as Record<string, { headline: string }>;
       catalog.cppTensionLayouts.headline = 'Unsupported promise';
@@ -238,12 +260,24 @@ describe('versioned CPP source compatibility', () => {
     'rejects malformed source context: %s',
     (kind) => {
       const context = source();
-      if (kind === 'version') Object.assign(context, { version: 2 });
-      if (kind === 'extra') Object.assign(context, { manifestSha256: 'b'.repeat(64) });
-      if (kind === 'target') context.target = 'kilter';
-      if (kind === 'sha') context.sourceSha = 'main';
-      if (kind === 'missing catalog') delete context.captions.de;
-      if (kind === 'malformed manifest') context.manifest = '{}';
+      if (kind === 'version') {
+        Object.assign(context, { version: 2 });
+      }
+      if (kind === 'extra') {
+        Object.assign(context, { manifestSha256: 'b'.repeat(64) });
+      }
+      if (kind === 'target') {
+        context.target = 'kilter';
+      }
+      if (kind === 'sha') {
+        context.sourceSha = 'main';
+      }
+      if (kind === 'missing catalog') {
+        delete context.captions.de;
+      }
+      if (kind === 'malformed manifest') {
+        context.manifest = '{}';
+      }
       expect(() => verifyCppCaptureCompatibility('tension', context)).toThrow();
     },
   );
@@ -254,13 +288,14 @@ describe('versioned CPP source compatibility', () => {
     const prior = manifest();
     prior.targets.kilter.referenceName = 'Prior unrelated target';
     context.manifest = JSON.stringify(prior);
-    for (const locale of cppStoreLocales)
+    for (const locale of cppStoreLocales) {
       for (const device of EXPECTED_APP_STORE_DEVICE_SLUGS) {
         const path = join(root, 'app-stores/apple/cpp/tension/screenshots', locale, device, 'presentation.json');
         const presentation = JSON.parse(readFileSync(path, 'utf8')) as TestPresentation;
         presentation.cpp.manifestSha256 = digest(Buffer.from(context.manifest));
         writeFileSync(path, JSON.stringify(presentation));
       }
+    }
     expect(() => assertCppScreenshots('tension', root)).toThrow('provenance');
     expect(assertCppScreenshots('tension', root, { captureSource: context })).toBe(180);
     const raw = readCppPage('tension').recipes.phone[0].sources[0];
@@ -287,7 +322,7 @@ describe('CPP screenshot upload integrity', () => {
   it('accepts explicit story provenance and rejects missing sidecars or mixed recording claims', () => {
     const root = createTree();
     const sourceSha256 = cppStorySourceSha256();
-    for (const locale of cppStoreLocales)
+    for (const locale of cppStoreLocales) {
       for (const device of EXPECTED_APP_STORE_DEVICE_SLUGS) {
         const base = join(root, 'app-stores/apple/cpp/kilter');
         const raw = join(base, 'raw-screenshots', locale, device);
@@ -310,6 +345,7 @@ describe('CPP screenshot upload integrity', () => {
         writeFileSync(join(raw, 'cpp-capture.json'), JSON.stringify(storyCapture));
         writeFileSync(path, JSON.stringify(presentation));
       }
+    }
     expect(assertCppScreenshots('kilter', root)).toBe(180);
     mutatePresentation(root, (presentation) => {
       presentation.cpp.fixtureSha256 = 'a'.repeat(64);
@@ -388,12 +424,24 @@ describe('CPP screenshot upload integrity', () => {
       mutatePresentation(root, (presentation) => {
         const output = readCppPage('kilter').recipes.phone.find((recipe) => recipe.liveActivity)!.output;
         const entry = presentation.files[output];
-        if (field === 'hash') entry.rawSha256 = '0'.repeat(64);
-        if (field === 'bytes') entry.rawBytes++;
-        if (field === 'manifest') entry.liveActivity!.manifestSha256 = '0'.repeat(64);
-        if (field === 'canvas') entry.liveActivity!.outputCanvas.width++;
-        if (field === 'identity') entry.liveActivity!.fixture.content.climbName = 'Different climb';
-        if (field === 'missing') delete entry.liveActivity;
+        if (field === 'hash') {
+          entry.rawSha256 = '0'.repeat(64);
+        }
+        if (field === 'bytes') {
+          entry.rawBytes++;
+        }
+        if (field === 'manifest') {
+          entry.liveActivity!.manifestSha256 = '0'.repeat(64);
+        }
+        if (field === 'canvas') {
+          entry.liveActivity!.outputCanvas.width++;
+        }
+        if (field === 'identity') {
+          entry.liveActivity!.fixture.content.climbName = 'Different climb';
+        }
+        if (field === 'missing') {
+          delete entry.liveActivity;
+        }
       });
       expect(() => assertCppScreenshots('kilter', root)).toThrow(/native Live Activity/);
     },

@@ -71,7 +71,9 @@ function githubFixture(responses: Record<string, unknown>) {
       const endpoint = pullEndpoint(Number(pullNumber));
       requests.push(endpoint);
       const snapshot = responses[endpoint] as ReturnType<typeof pull> | undefined;
-      if (!snapshot) throw new Error(`Unexpected pull request query: ${query}`);
+      if (!snapshot) {
+        throw new Error(`Unexpected pull request query: ${query}`);
+      }
       return {
         data: {
           repository: {
@@ -87,8 +89,12 @@ function githubFixture(responses: Record<string, unknown>) {
     },
     github: async (endpoint: string) => {
       requests.push(endpoint);
-      if (Object.hasOwn(responses, endpoint)) return responses[endpoint];
-      if (/\/commits\/[a-f0-9]{40}\/pulls\?per_page=100&page=1$/.test(endpoint)) return [];
+      if (Object.hasOwn(responses, endpoint)) {
+        return responses[endpoint];
+      }
+      if (/\/commits\/[a-f0-9]{40}\/pulls\?per_page=100&page=1$/.test(endpoint)) {
+        return [];
+      }
       throw new Error(`Unexpected GitHub request: ${endpoint}`);
     },
   };
@@ -99,7 +105,9 @@ const associatedEndpoint = (commitSha: string, page = 1) =>
 const pullEndpoint = (number: number) => `repos/${repository}/pulls/${number}`;
 
 afterEach(() => {
-  for (const directory of scratchDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of scratchDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('critical OTA deployment detection', () => {

@@ -45,13 +45,17 @@ const clipIndexAt = (frame) => {
 };
 
 export function renderAt(frame) {
-  if (!data) throw new Error('showcaseInit(data) must run before renderAt');
+  if (!data) {
+    throw new Error('showcaseInit(data) must run before renderAt');
+  }
   const index = clipIndexAt(frame);
   const clip = data.clips[index];
   const local = frame - clip.startFrame;
   const length = clip.endFrame - clip.startFrame;
   const src = frameUrl(clip.take, footageAt(clip.take.segments, local, clip.take.frameCount));
-  if (ui.footage.getAttribute('src') !== src) ui.footage.src = src;
+  if (ui.footage.getAttribute('src') !== src) {
+    ui.footage.src = src;
+  }
 
   if (ui.caption.dataset.clip !== String(index)) {
     ui.caption.dataset.clip = String(index);
@@ -71,7 +75,9 @@ export function visibleImages() {
 /** The caption bar's rect when it is showing, for the renderer's text checks. */
 export function textBoxes() {
   const opacity = Number.parseFloat(getComputedStyle(ui.caption).opacity);
-  if (opacity < 0.05) return [];
+  if (opacity < 0.05) {
+    return [];
+  }
   const rect = ui.caption.getBoundingClientRect();
   return [{ label: ui.caption.textContent ?? '', x: rect.x, y: rect.y, width: rect.width, height: rect.height }];
 }

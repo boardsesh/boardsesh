@@ -134,9 +134,13 @@ export function setupFieldsBoard(
   reason: ReportReason | null,
   setupSuggestionsEnabled: boolean,
 ): ReportBoardSetup | null {
-  if (!setupSuggestionsEnabled || target.kind !== 'board' || reason === null) return null;
+  if (!setupSuggestionsEnabled || target.kind !== 'board' || reason === null) {
+    return null;
+  }
   const setup = target.board.setup;
-  if (!setup || !isSetupSuggestionAllowed(reason, setup.boardType)) return null;
+  if (!setup || !isSetupSuggestionAllowed(reason, setup.boardType)) {
+    return null;
+  }
   return initialSetupSelection(setup) === null ? null : setup;
 }
 
@@ -158,13 +162,17 @@ function hasSetupChange(draft: ReportDraft, setupBoard: ReportBoardSetup): boole
  * has now.
  */
 export function canSendReport(draft: ReportDraft, setupBoard: ReportBoardSetup | null = null): boolean {
-  if (draft.reason === null || reportNoteProblem(draft.reason, draft.note) !== null) return false;
+  if (draft.reason === null || reportNoteProblem(draft.reason, draft.note) !== null) {
+    return false;
+  }
   return setupBoard === null || hasSetupChange(draft, setupBoard);
 }
 
 /** A new reason clears what belonged to the old one, but keeps the note the climber typed. */
 export function chooseReason(draft: ReportDraft, reason: ReportReason): ReportDraft {
-  if (draft.reason === reason) return draft;
+  if (draft.reason === reason) {
+    return draft;
+  }
   return { ...draft, reason, duplicateBoardPick: null, duplicateGymUuid: null };
 }
 
@@ -174,7 +182,9 @@ export function buildReportBoardInput(
   draft: ReportDraft,
   setupBoard: ReportBoardSetup | null = null,
 ): ReportBoardInput | null {
-  if (!canSendReport(draft, setupBoard) || draft.reason === null) return null;
+  if (!canSendReport(draft, setupBoard) || draft.reason === null) {
+    return null;
+  }
   const reason = draft.reason as BoardReportReason;
   const pick = draft.duplicateBoardPick;
   const selection = setupBoard ? draftSetupSelection(draft, setupBoard) : null;
@@ -190,7 +200,9 @@ export function buildReportBoardInput(
 }
 
 export function buildReportGymInput(gymUuid: string, draft: ReportDraft): ReportGymInput | null {
-  if (!canSendReport(draft) || draft.reason === null) return null;
+  if (!canSendReport(draft) || draft.reason === null) {
+    return null;
+  }
   const reason = draft.reason as GymReportReason;
   const other = draft.duplicateGymUuid;
   return {
@@ -244,7 +256,9 @@ export function reportAudienceFor(
 /** The gym whose claim the dialog offers: one the viewer can claim and nobody runs yet. */
 export function claimNudgeGym(target: ReportProblemTarget): ReportGymSubject | null {
   const gym = target.gym;
-  if (!gym || !gym.canClaim || gym.listingState === 'RUN_BY_GYM') return null;
+  if (!gym || !gym.canClaim || gym.listingState === 'RUN_BY_GYM') {
+    return null;
+  }
   return gym;
 }
 
@@ -259,7 +273,9 @@ export function claimNudgeGym(target: ReportProblemTarget): ReportGymSubject | n
  * and say the creator checks it first, while the server may apply it.
  */
 export function setupPreviewFor(target: ReportProblemTarget): SetupSuggestionPreview | null {
-  if (target.gym !== null && target.gym.listingState === null) return null;
+  if (target.gym !== null && target.gym.listingState === null) {
+    return null;
+  }
   return setupSuggestionPreview({ hasGym: target.gym !== null, gymListingState: target.gym?.listingState ?? null });
 }
 
@@ -281,11 +297,15 @@ export type ReportSentMessage =
 export function sentMessageFor(
   result: Pick<DirectoryReportSubmitResult, 'status' | 'otherReporterCount' | 'setupOutcome' | 'setupReviewReason'>,
 ): ReportSentMessage {
-  if (result.setupOutcome === 'APPLIED') return { kind: 'setup_applied' };
+  if (result.setupOutcome === 'APPLIED') {
+    return { kind: 'setup_applied' };
+  }
   if (result.setupOutcome === 'SENT_FOR_REVIEW' && result.setupReviewReason) {
     return { kind: 'setup_review', reason: result.setupReviewReason };
   }
-  if (result.status === 'already_reported') return { kind: 'already' };
+  if (result.status === 'already_reported') {
+    return { kind: 'already' };
+  }
   if (result.status === 'added' && result.otherReporterCount > 0) {
     return { kind: 'joined', count: result.otherReporterCount };
   }
@@ -318,7 +338,11 @@ export function shouldResetReportDialog(
   previous: { open: boolean; targetKey: string | null },
   next: { open: boolean; targetKey: string | null },
 ): boolean {
-  if (!next.open) return false;
-  if (!previous.open) return true;
+  if (!next.open) {
+    return false;
+  }
+  if (!previous.open) {
+    return true;
+  }
   return previous.targetKey !== null && next.targetKey !== null && previous.targetKey !== next.targetKey;
 }

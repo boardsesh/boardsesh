@@ -76,7 +76,9 @@ export function hostOnlyNonceCookie(cookie: CookieOption): CookieOption {
  * `auth_time`. Apple is unchanged (its sign-ins are always `carried`).
  */
 export function sessionSignInOptions(options: NextAuthOptions, provider: WebOAuthProvider): NextAuthOptions {
-  if (provider !== 'google') return options;
+  if (provider !== 'google') {
+    return options;
+  }
   const authorizationParams = googleSessionAuthorizationParams();
   const nonceCookie = options.cookies?.nonce;
   return {
@@ -86,7 +88,9 @@ export function sessionSignInOptions(options: NextAuthOptions, provider: WebOAut
       ...(nonceCookie ? { nonce: hostOnlyNonceCookie(nonceCookie) } : {}),
     },
     providers: options.providers.map((configured) => {
-      if (configured.type !== 'oauth' || (configured.options?.id ?? configured.id) !== 'google') return configured;
+      if (configured.type !== 'oauth' || (configured.options?.id ?? configured.id) !== 'google') {
+        return configured;
+      }
       const authorization: AuthorizationEndpointHandler =
         typeof configured.authorization === 'object' && configured.authorization !== null
           ? configured.authorization
@@ -126,14 +130,18 @@ export async function readGoogleSignInNonce(
 ): Promise<string | undefined> {
   const name = options.cookies?.nonce?.name;
   const secret = options.secret ?? process.env.NEXTAUTH_SECRET;
-  if (!name || !secret) return undefined;
+  if (!name || !secret) {
+    return undefined;
+  }
   // The raw header, so two copies of the name (which a parsed cookie store would merge) refuse.
   const sealed = (request.headers.get('cookie') ?? '')
     .split(';')
     .map((pair) => pair.trim())
     .filter((pair) => pair.slice(0, pair.indexOf('=')) === name)
     .map((pair) => pair.slice(pair.indexOf('=') + 1));
-  if (sealed.length !== 1 || !sealed[0]) return undefined;
+  if (sealed.length !== 1 || !sealed[0]) {
+    return undefined;
+  }
   try {
     const claims = await (options.jwt?.decode ?? decode)({ token: sealed[0], secret, salt: name });
     const value = claims?.value;
@@ -172,7 +180,8 @@ export function publishProviderSignIn(
   appendLegacyHostOnlySessionCookieClear(response);
   const carried = request.cookies.getAll().map((requestCookie) => requestCookie.name);
   appendStaleLegacySessionCookieClears(response, carried);
-  for (const setCookie of loginSessionCookies(cookies, issued.token, issued.sessionId, carried))
+  for (const setCookie of loginSessionCookies(cookies, issued.token, issued.sessionId, carried)) {
     response.headers.append('Set-Cookie', setCookie);
+  }
   return response;
 }

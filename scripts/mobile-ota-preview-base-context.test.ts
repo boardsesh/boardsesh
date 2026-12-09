@@ -50,7 +50,9 @@ async function executeStep(
 ) {
   const step = workflow.jobs[job].steps.find((step) => step.name === name);
   const script = step?.with?.script;
-  if (!script) throw new Error(`Missing executable workflow step: ${name}`);
+  if (!script) {
+    throw new Error(`Missing executable workflow step: ${name}`);
+  }
   const outputs = new Map<string, unknown>();
   const core = {
     setOutput: (key: string, output: unknown) => outputs.set(key, output),
@@ -120,8 +122,9 @@ function fixture(
     })),
     compareCommitsWithBasehead: vi.fn(async () => ({ data: { status: options.ancestry ?? 'ahead' } })),
     getBranch: vi.fn(async ({ branch: ref }: { branch: string }) => {
-      if (ref === 'release/next' && selectedTrain === '')
+      if (ref === 'release/next' && selectedTrain === '') {
         throw Object.assign(new Error('Train absent'), { status: 404 });
+      }
       return { data: { commit: { sha: ref === 'main' ? selectedMain : selectedTrain } } };
     }),
     listDeployments: vi.fn(async () => ({ data: latest === null ? [] : [latest] })),

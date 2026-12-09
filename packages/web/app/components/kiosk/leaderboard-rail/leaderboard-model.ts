@@ -83,7 +83,9 @@ export function mergePeriodLeaderboards(
 
   return Array.from(rowsByUserId.values())
     .sort((first, second) => {
-      if (second.sendCount !== first.sendCount) return second.sendCount - first.sendCount;
+      if (second.sendCount !== first.sendCount) {
+        return second.sendCount - first.sendCount;
+      }
       // Deterministic tie-break so rows don't shuffle between refetches.
       return first.key.localeCompare(second.key);
     })

@@ -22,22 +22,29 @@ function documentAssets(html: string, page: URL, release: string) {
   let releaseCount = 0;
   for (const match of html.matchAll(tags)) {
     const tag = (match[1] ?? match[3])?.toLowerCase();
-    if (!['script', 'link', 'meta', 'base'].includes(tag)) continue;
+    if (!['script', 'link', 'meta', 'base'].includes(tag)) {
+      continue;
+    }
     const attributes = new Map<string, string>();
     for (const attribute of (match[2] ?? match[4]).matchAll(
       /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
     )) {
       const name = attribute[1].toLowerCase();
-      if (!attributes.has(name))
+      if (!attributes.has(name)) {
         attributes.set(name, (attribute[2] ?? attribute[3] ?? attribute[4] ?? '').replace(/&amp;/gi, '&'));
+      }
     }
     if (tag === 'meta' && attributes.get('name') === 'boardsesh-release') {
       assert(attributes.get('content') === release, page.pathname + ' has the wrong build release');
       releaseCount++;
     }
     const address = attributes.get(tag === 'script' ? 'src' : 'href');
-    if (address === undefined) continue;
-    if (tag === 'base' && !base) base = new URL(address, page);
+    if (address === undefined) {
+      continue;
+    }
+    if (tag === 'base' && !base) {
+      base = new URL(address, page);
+    }
     if (tag === 'script' || tag === 'link') {
       references.push({
         tag,
@@ -51,13 +58,17 @@ function documentAssets(html: string, page: URL, release: string) {
   assert(releaseCount === 1, page.pathname + ' must declare one build release');
   for (const { tag, address, legacyScript, rel, as } of references) {
     const url = new URL(address, base ?? page);
-    if (!url.pathname.startsWith('/_next/static/')) continue;
+    if (!url.pathname.startsWith('/_next/static/')) {
+      continue;
+    }
     assert(
       url.origin === page.origin && !url.username && !url.password,
       page.pathname + ' references a Next asset outside its origin',
     );
     if (tag === 'script') {
-      if (!legacyScript) assets.script.add(url.href);
+      if (!legacyScript) {
+        assets.script.add(url.href);
+      }
     } else if (
       url.pathname.endsWith('.css') ||
       rel?.toLowerCase().split(/\s+/).includes('stylesheet') ||
@@ -134,7 +145,9 @@ export async function checkCurrentNextAssets(
         }
       } catch (error) {
         // Fetch and interrupted body reads surface network errors as TypeError.
-        if (!(error instanceof TypeError) || attempt === 3 || signal.aborted) throw error;
+        if (!(error instanceof TypeError) || attempt === 3 || signal.aborted) {
+          throw error;
+        }
       } finally {
         // An interrupted stream also rejects cancel(); preserve the original read outcome.
         await response?.body?.cancel().catch(() => undefined);
@@ -153,7 +166,9 @@ export async function checkCurrentNextAssets(
       const address = choices.find((choice) => !advertised.has(choice)) ?? choices[0];
       if (address) {
         await get(new URL(address), kind, route);
-        for (const choice of choices) advertised.add(choice);
+        for (const choice of choices) {
+          advertised.add(choice);
+        }
       }
     }
   }

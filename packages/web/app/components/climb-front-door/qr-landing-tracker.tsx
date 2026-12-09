@@ -118,7 +118,9 @@ export default function QrLandingTracker({ kind, boardType }: QrLandingTrackerPr
 
   useEffect(() => {
     // Read before the strip below runs, so the landing is remembered for this page.
-    if (!captureQrLanding(kind)) return;
+    if (!captureQrLanding(kind)) {
+      return;
+    }
 
     const stripTimer = setTimeout(() => {
       const cleanedSearch = stripGymQrParams(window.location.search);
@@ -130,12 +132,18 @@ export default function QrLandingTracker({ kind, boardType }: QrLandingTrackerPr
   }, [kind]);
 
   useEffect(() => {
-    if (!granted) return;
+    if (!granted) {
+      return;
+    }
     const landing = captureQrLanding(kind);
-    if (!landing) return;
+    if (!landing) {
+      return;
+    }
 
     const landingKey = window.location.pathname;
-    if (reportedLandings.has(landingKey)) return;
+    if (reportedLandings.has(landingKey)) {
+      return;
+    }
     reportedLandings.add(landingKey);
 
     const { name, properties } = scanEvent(landing, boardTypeRef.current);

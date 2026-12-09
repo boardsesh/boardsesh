@@ -28,7 +28,9 @@ function writeRootPackageJson(repoRoot, overrides = {}) {
 
 function writeWorkspaceYaml(repoRoot, { packages = ['packages/*', 'packages/shared/*'], patchedDependencies } = {}) {
   const lines = ['packages:'];
-  for (const workspacePattern of packages) lines.push(`  - '${workspacePattern}'`);
+  for (const workspacePattern of packages) {
+    lines.push(`  - '${workspacePattern}'`);
+  }
   lines.push('', 'nodeLinker: isolated');
   if (patchedDependencies) {
     lines.push('', 'patchedDependencies:');

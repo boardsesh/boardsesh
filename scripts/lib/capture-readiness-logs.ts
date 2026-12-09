@@ -20,7 +20,9 @@ export function readCaptureLogs(boundaries: readonly CaptureLogBoundary[]): stri
   return boundaries
     .map(({ path, offset, nativeSince }) => {
       const text = readMetroLogSince(offset, path);
-      if (!nativeSince) return text;
+      if (!nativeSince) {
+        return text;
+      }
       // Offset alone is insufficient: log stream may deliver an old process's
       // buffered event after termination. Require its original event time too.
       return text
@@ -43,8 +45,12 @@ export function waitForCaptureLogLine(
   const deadline = Date.now() + timeoutSeconds * 1000;
   for (;;) {
     const found = readCaptureLogs(boundaries).split('\n').find(matches);
-    if (found !== undefined) return found;
-    if (Date.now() >= deadline) return null;
+    if (found !== undefined) {
+      return found;
+    }
+    if (Date.now() >= deadline) {
+      return null;
+    }
     sleepSeconds(0.25);
   }
 }

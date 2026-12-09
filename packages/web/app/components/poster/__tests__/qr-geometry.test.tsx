@@ -8,7 +8,9 @@ import { qrModuleCount, qrQuietZoneMm } from '../qr-geometry';
 function drawnModuleCount(text: string): number {
   const markup = renderToStaticMarkup(<QRCodeSVG value={text} level="Q" marginSize={0} />);
   const match = /viewBox="0 0 (\d+) \d+"/.exec(markup);
-  if (!match) throw new Error('qrcode.react drew no viewBox');
+  if (!match) {
+    throw new Error('qrcode.react drew no viewBox');
+  }
   return Number(match[1]);
 }
 

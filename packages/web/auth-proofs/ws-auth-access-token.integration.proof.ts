@@ -56,7 +56,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -155,7 +157,9 @@ async function legacyLogin(claims: Partial<JWT> = {}) {
 
 describe('ws-auth with the mode unset or legacy', () => {
   it.each([undefined, '', 'legacy'])('answers as on main (mode %j)', async (mode) => {
-    if (mode !== undefined) vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode !== undefined) {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     const climber = await createClimber(environment.database);
     const jar = new CookieJar();
     await login(jar, climber.email);
@@ -354,8 +358,9 @@ describe('ws-auth under better-auth', () => {
   it('counts its bridges in its own bucket: over its limit it answers 503, and the session read still bridges', async () => {
     const { credential } = await legacyLogin();
     const clientAddress = randomClientAddress();
-    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1) {
       expect((await wsAuth(`${LEGACY}=${credential}`, clientAddress)).status).toBe(200);
+    }
     const limited = await wsAuth(`${LEGACY}=${credential}`, clientAddress);
     expect(limited.status).toBe(503);
     expect(setCookies(limited)).toEqual([]);

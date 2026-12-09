@@ -27,14 +27,22 @@ export function onTransformSettled(el: HTMLElement, fallbackMs: number, cb: () =
   let done = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   function finish(invoke: boolean) {
-    if (done) return;
+    if (done) {
+      return;
+    }
     done = true;
     el.removeEventListener('transitionend', onEnd);
-    if (timer) clearTimeout(timer);
-    if (invoke) cb();
+    if (timer) {
+      clearTimeout(timer);
+    }
+    if (invoke) {
+      cb();
+    }
   }
   const onEnd = (event: Event) => {
-    if ((event as TransitionEvent).propertyName === 'transform') finish(true);
+    if ((event as TransitionEvent).propertyName === 'transform') {
+      finish(true);
+    }
   };
   el.addEventListener('transitionend', onEnd);
   timer = setTimeout(() => finish(true), fallbackMs);
@@ -155,14 +163,18 @@ export function usePullToClose({
 
   const setTransform = useCallback((translateY: number) => {
     const el = paperElRef.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
     el.style.transform = `translateY(${translateY}px)`;
     el.style.transition = 'none';
   }, []);
 
   const clearTransform = useCallback(() => {
     const el = paperElRef.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
     el.style.transform = '';
     el.style.transition = '';
   }, []);

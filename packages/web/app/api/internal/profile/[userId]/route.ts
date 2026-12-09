@@ -21,7 +21,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       route: '/api/internal/profile/[userId]',
       missing: 'allow',
     });
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
     const viewerUserId = session?.user?.id;
 
     const profileData = await getProfileData(userId, viewerUserId);
@@ -32,7 +34,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json(profileData);
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Failed to get profile:', error);
     return NextResponse.json({ error: 'Failed to get profile' }, { status: 500 });
   }

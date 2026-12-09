@@ -16,22 +16,29 @@ export function stageIosUiDriver(
   teamId: string,
   runnerId = IOS_UI_RUNNER_ID,
 ) {
-  if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(runnerId)) throw new Error('Invalid owned UI-driver bundle ID');
-  if (existsSync(stageDirectory)) throw new Error('Use a fresh owned UI-driver staging directory');
+  if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(runnerId)) {
+    throw new Error('Invalid owned UI-driver bundle ID');
+  }
+  if (existsSync(stageDirectory)) {
+    throw new Error('Use a fresh owned UI-driver staging directory');
+  }
   const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: sourceDirectory,
     encoding: 'utf8',
     timeout: 10_000,
   }).trim();
-  if (sourceCommit !== IOS_UI_SOURCE_COMMIT) throw new Error('UI-driver source is not the reviewed pinned commit');
+  if (sourceCommit !== IOS_UI_SOURCE_COMMIT) {
+    throw new Error('UI-driver source is not the reviewed pinned commit');
+  }
   if (
     execFileSync('git', ['status', '--porcelain', '--', 'drivers/ios/WebDriverAgent'], {
       cwd: sourceDirectory,
       encoding: 'utf8',
       timeout: 10_000,
     }).trim()
-  )
+  ) {
     throw new Error('Pinned vendored WDA source is dirty');
+  }
   const source = join(sourceDirectory, 'drivers/ios/WebDriverAgent');
   const staged = join(stageDirectory, 'WebDriverAgent');
   mkdirSync(stageDirectory, { recursive: true });
@@ -41,7 +48,9 @@ export function stageIosUiDriver(
   const statusPath = join(staged, 'WebDriverAgentLib/Commands/FBSessionCommands.m');
   const statusSource = readFileSync(statusPath, 'utf8');
   const insertion = '@"productBundleIdentifier" : productBundleIdentifier,';
-  if (!statusSource.includes(insertion)) throw new Error('Pinned driver status source differs');
+  if (!statusSource.includes(insertion)) {
+    throw new Error('Pinned driver status source differs');
+  }
   writeFileSync(
     statusPath,
     statusSource.replace(
@@ -82,9 +91,10 @@ export function stageIosUiDriver(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [source, stage, device, teamId] = process.argv.slice(2);
-  if (!source || !stage || !device || !teamId)
+  if (!source || !stage || !device || !teamId) {
     throw new Error(
       'Usage: vp exec tsx scripts/mobile-profile-ios-driver.ts <pinned-source> <fresh-stage> <physical-udid> <team-id>',
     );
+  }
   console.log(JSON.stringify(stageIosUiDriver(resolve(source), resolve(stage), device, teamId), null, 2));
 }

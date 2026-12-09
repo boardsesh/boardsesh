@@ -91,7 +91,9 @@ export function validateFingerprintSources(platform: Platform, sources: readonly
   // ignored silently), the hashed Expo config would carry these fields again
   // and every release bump would cut installed binaries off from OTAs.
   for (const source of sources) {
-    if (source.type !== 'contents' || source.id !== 'expoConfig' || typeof source.contents !== 'string') continue;
+    if (source.type !== 'contents' || source.id !== 'expoConfig' || typeof source.contents !== 'string') {
+      continue;
+    }
     const hashedConfig = parseHashedExpoConfig(source.contents);
     if (hashedConfig === null) {
       errors.push(`${platform}: expoConfig contents source is not a JSON object`);
@@ -188,7 +190,9 @@ export function validateFingerprintSources(platform: Platform, sources: readonly
 
 function resolveFingerprintSources(mobileRoot: string, platform: Platform): FingerprintSource[] {
   const childEnv = { ...process.env };
-  if (platform === 'ios') delete childEnv.GOOGLE_MAPS_API_KEY;
+  if (platform === 'ios') {
+    delete childEnv.GOOGLE_MAPS_API_KEY;
+  }
   const stdout = execFileSync('vp', ['exec', 'expo-updates', 'runtimeversion:resolve', '--platform', platform], {
     cwd: mobileRoot,
     encoding: 'utf8',
@@ -228,7 +232,9 @@ export function main(): number {
 
   if (errors.length > 0) {
     console.error('[mobile-fingerprint-inputs] FAILED:');
-    for (const error of errors) console.error(`  ✗ ${error}`);
+    for (const error of errors) {
+      console.error(`  ✗ ${error}`);
+    }
     return 1;
   }
   console.log('[mobile-fingerprint-inputs] OK — fingerprint inputs are complete on both platforms.');

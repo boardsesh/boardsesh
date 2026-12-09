@@ -67,10 +67,14 @@ export function isLegacyCookieName(name: string): boolean {
 
 /** Pairs of the `Cookie` header as received, split as a browser sends them; only space and tab are stripped. */
 function cookiePairs(cookieHeader: string | null): { name: string; value: string }[] {
-  if (!cookieHeader) return [];
+  if (!cookieHeader) {
+    return [];
+  }
   return cookieHeader.split(';').flatMap((pair) => {
     const separator = pair.indexOf('=');
-    if (separator === -1) return [];
+    if (separator === -1) {
+      return [];
+    }
     return [
       {
         name: pair.slice(0, separator).replace(/^[ \t]+|[ \t]+$/g, ''),
@@ -93,18 +97,27 @@ function legacyCookieConflicted(cookieHeader: string | null): boolean {
   const families = new Map<string, Map<string, string>>();
   for (const { name, value } of cookiePairs(cookieHeader)) {
     const base = LEGACY_BASE_NAMES.find((candidate) => name === candidate || name.startsWith(`${candidate}.`));
-    if (!base || !isLegacyCookieName(name)) continue;
+    if (!base || !isLegacyCookieName(name)) {
+      continue;
+    }
     const family = families.get(base) ?? new Map<string, string>();
     families.set(base, family);
     const earlier = family.get(name);
-    if (earlier !== undefined && earlier !== value) return true;
+    if (earlier !== undefined && earlier !== value) {
+      return true;
+    }
     family.set(name, value);
   }
-  for (const [base, family] of families)
-    if (family.has(base) && [...family.keys()].some((name) => name !== base)) return true;
+  for (const [base, family] of families) {
+    if (family.has(base) && [...family.keys()].some((name) => name !== base)) {
+      return true;
+    }
+  }
   if (families.size > 1) {
     const [first, second] = [...families.values()].map((family) => JSON.stringify([...family.values()]));
-    if (first !== second) return true;
+    if (first !== second) {
+      return true;
+    }
   }
   return false;
 }
@@ -125,8 +138,12 @@ async function readLegacyCookie(request: NextRequest): Promise<LegacyRead | { ki
     return { kind: 'conflicted', legacy: undefined };
   }
   const legacy = await capturePresentedWebCredential(request);
-  if (!legacy) return { kind: 'none' };
-  if (legacy.credential.length > LEGACY_WEB_SESSION_CREDENTIAL_MAX_LENGTH) return { kind: 'oversized-legacy' };
+  if (!legacy) {
+    return { kind: 'none' };
+  }
+  if (legacy.credential.length > LEGACY_WEB_SESSION_CREDENTIAL_MAX_LENGTH) {
+    return { kind: 'oversized-legacy' };
+  }
   return {
     kind: 'legacy',
     presented: { kind: 'legacy-jwe', credential: legacy.credential },
@@ -151,10 +168,12 @@ export async function readRequestBrowserSession(
     const legacy = await readLegacyCookie(request);
     return { kind: 'conflicted', legacy: legacy.kind === 'legacy' ? legacy.presented : undefined };
   }
-  if (read.login !== undefined)
+  if (read.login !== undefined) {
     return { kind: 'canonical', cookieKind: 'login', presented: { kind: 'canonical-token', token: read.login } };
-  if (read.bridged !== undefined)
+  }
+  if (read.bridged !== undefined) {
     return { kind: 'canonical', cookieKind: 'bridged', presented: { kind: 'canonical-token', token: read.bridged } };
+  }
   return readLegacyCookie(request);
 }
 
@@ -163,7 +182,9 @@ export const readRequestLegacyCookie = readLegacyCookie;
 
 /** What a login presents for revocation, or undefined for nothing. */
 export function presentedForLogin(session: RequestBrowserSession): PresentedWebSession | undefined {
-  if (session.kind === 'canonical' || session.kind === 'legacy') return session.presented;
+  if (session.kind === 'canonical' || session.kind === 'legacy') {
+    return session.presented;
+  }
   return session.kind === 'conflicted' ? session.legacy : undefined;
 }
 
@@ -277,7 +298,9 @@ const SESSION_COOKIE_NAMES = new Set([
 ]);
 
 function isSessionCookieName(name: string): boolean {
-  if (SESSION_COOKIE_NAMES.has(name)) return true;
+  if (SESSION_COOKIE_NAMES.has(name)) {
+    return true;
+  }
   // NextAuth's chunks: `<name>.0`, `<name>.1`, ...
   return [SECURE_SESSION_COOKIE_NAME, PLAIN_SESSION_COOKIE_NAME].some((legacy) => name.startsWith(`${legacy}.`));
 }
@@ -290,7 +313,9 @@ function isSessionCookieName(name: string): boolean {
 export function withoutSessionSetCookies(response: Response): Response {
   const kept = response.headers.getSetCookie().filter((header) => !isSessionCookieName(setCookieName(header)));
   response.headers.delete('Set-Cookie');
-  for (const header of kept) response.headers.append('Set-Cookie', header);
+  for (const header of kept) {
+    response.headers.append('Set-Cookie', header);
+  }
   return response;
 }
 
@@ -308,11 +333,15 @@ export function withoutSessionSetCookies(response: Response): Response {
  * byte for byte. Session reads and csrf are never touched.
  */
 export function withLegacyModeFirstPartyClears(request: NextRequest, action: string, response: Response): Response {
-  if (action === 'session' || action === 'csrf' || !carriesFirstPartyCookie(request)) return response;
+  if (action === 'session' || action === 'csrf' || !carriesFirstPartyCookie(request)) {
+    return response;
+  }
   const writesLegacyCookie = response.headers
     .getSetCookie()
     .some((header) => isLegacyCookieName(setCookieName(header)));
-  if (!writesLegacyCookie) return response;
+  if (!writesLegacyCookie) {
+    return response;
+  }
   let clears: string[];
   try {
     clears = browserSessionCookieClears({
@@ -323,7 +352,9 @@ export function withLegacyModeFirstPartyClears(request: NextRequest, action: str
   } catch {
     return response;
   }
-  for (const clear of clears) response.headers.append('Set-Cookie', clear);
+  for (const clear of clears) {
+    response.headers.append('Set-Cookie', clear);
+  }
   return response;
 }
 

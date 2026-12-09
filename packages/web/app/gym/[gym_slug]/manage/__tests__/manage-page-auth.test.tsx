@@ -114,7 +114,9 @@ describe('the lock state for a climber who can claim the gym', () => {
     expect((await ManageGymPage(props())).props.children.props.children.props.pendingClaim).toBeNull();
 
     control.query.mockImplementation(async (document: unknown) => {
-      if (document === GET_GYM_PENDING_CLAIM) throw new Error('Cannot query field myPendingClaim');
+      if (document === GET_GYM_PENDING_CLAIM) {
+        throw new Error('Cannot query field myPendingClaim');
+      }
       return { gymBySlug: publicGym };
     });
     expect((await ManageGymPage(props())).props.children.props.children.props.pendingClaim).toBeNull();

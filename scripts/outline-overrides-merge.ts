@@ -77,9 +77,13 @@ const PLACEMENT_KEY = /^\d+$/;
  * was drawn against.
  */
 function assertRingCoversCentre(context: string, ring: number[]): void {
-  if (pointInRing(ring, 0, 0)) return;
+  if (pointInRing(ring, 0, 0)) {
+    return;
+  }
   const distance = distanceToRing(ring, 0, 0);
-  if (distance <= CENTRE_TOLERANCE_RADII) return;
+  if (distance <= CENTRE_TOLERANCE_RADII) {
+    return;
+  }
   throw new Error(
     `${context}: the ring does not cover its placement centre — it misses by ${distance.toFixed(3)} radii, ` +
       `over the ${CENTRE_TOLERANCE_RADII} allowed. A ring this far off is drawn around a different hold.`,
@@ -92,7 +96,9 @@ function parseRingMap(
   knownPlacementIds: ReadonlySet<number>,
 ): Map<number, number[]> {
   const parsed = new Map<number, number[]>();
-  if (raw === undefined) return parsed;
+  if (raw === undefined) {
+    return parsed;
+  }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Error(`${context}: expected an object of placementId -> ring`);
   }
@@ -162,11 +168,17 @@ export function adoptSameImageOverrides(
 ): void {
   for (const [placementId, ring] of sibling.overrides.outlines) {
     const ownImage = ownImageByPlacement.get(placementId);
-    if (ownImage === undefined) continue;
-    if (ownImage !== sibling.imageByPlacement.get(placementId)) continue;
+    if (ownImage === undefined) {
+      continue;
+    }
+    if (ownImage !== sibling.imageByPlacement.get(placementId)) {
+      continue;
+    }
     const existing = own.outlines.get(placementId);
     if (existing !== undefined) {
-      if (existing.length === ring.length && existing.every((value, index) => value === ring[index])) continue;
+      if (existing.length === ring.length && existing.every((value, index) => value === ring[index])) {
+        continue;
+      }
       throw new Error(
         `${ownKey} placement ${placementId}: a different silhouette override for the same art also exists on ` +
           `${sibling.key}. The two configs draw this placement from the same image, so one of the rows is wrong — ` +
@@ -183,7 +195,9 @@ export function loadOverridesFor(
   overridesDir: string = OVERRIDES_DIR,
 ): ShardOverrides {
   const filePath = path.join(overridesDir, `${shardKey}.json`);
-  if (!existsSync(filePath)) return { outlines: new Map(), ledInner: new Map() };
+  if (!existsSync(filePath)) {
+    return { outlines: new Map(), ledInner: new Map() };
+  }
 
   let raw: unknown;
   try {

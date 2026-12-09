@@ -10,7 +10,9 @@ function languageForRange(languageRange: string): DocsLanguage | undefined {
   const exactLocale = Object.entries(DOCS_LOCALE_SEGMENTS).find(
     ([locale, segment]) => locale.toLowerCase() === normalized || segment.toLowerCase() === normalized,
   );
-  if (exactLocale) return exactLocale[1];
+  if (exactLocale) {
+    return exactLocale[1];
+  }
 
   const primaryLanguage = normalized.split('-')[0];
   return DOCS_LANGUAGES.find((language) => language.toLowerCase().split('-')[0] === primaryLanguage);
@@ -46,10 +48,14 @@ export function negotiateDocsLanguage(request: Request): DocsLanguage {
     ),
   );
   for (const { range, quality } of languageRanges) {
-    if (quality === 0) continue;
+    if (quality === 0) {
+      continue;
+    }
     const matchedLanguage =
       range === '*' ? DOCS_LANGUAGES.find((language) => !excludedLanguages.has(language)) : languageForRange(range);
-    if (matchedLanguage && !excludedLanguages.has(matchedLanguage)) return matchedLanguage;
+    if (matchedLanguage && !excludedLanguages.has(matchedLanguage)) {
+      return matchedLanguage;
+    }
   }
   return 'en';
 }
@@ -58,7 +64,9 @@ type RootRequestContext = { request: Request; next: () => Promise<Response> };
 
 export function onRequest({ request, next }: RootRequestContext): Response | Promise<Response> {
   const requestUrl = new URL(request.url);
-  if (requestUrl.pathname !== '/') return next();
+  if (requestUrl.pathname !== '/') {
+    return next();
+  }
   requestUrl.pathname = `/${negotiateDocsLanguage(request)}`;
   return new Response(null, {
     status: 302,

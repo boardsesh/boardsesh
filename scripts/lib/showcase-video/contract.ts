@@ -225,13 +225,21 @@ export function sortAnchorSamples(samples: readonly ShowcaseAnchorSample[]): Sho
 
 export function parseShowcaseAnchorLine(line: string): ShowcaseAnchorLogLine | null {
   const at = line.indexOf(SHOWCASE_ANCHOR_LOG_PREFIX);
-  if (at === -1) return null;
+  if (at === -1) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(line.slice(at + SHOWCASE_ANCHOR_LOG_PREFIX.length).trim());
-    if (typeof parsed !== 'object' || parsed === null) return null;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null;
+    }
     const { name, x, y, width, height } = parsed as Record<string, unknown>;
-    if (!(SHOWCASE_ANCHOR_NAMES as readonly unknown[]).includes(name)) return null;
-    if (![x, y, width, height].every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
+    if (!(SHOWCASE_ANCHOR_NAMES as readonly unknown[]).includes(name)) {
+      return null;
+    }
+    if (![x, y, width, height].every((value) => typeof value === 'number' && Number.isFinite(value))) {
+      return null;
+    }
     return {
       name: name as ShowcaseAnchorName,
       x: x as number,
@@ -255,11 +263,16 @@ export function parseShowcaseAnchorLine(line: string): ShowcaseAnchorLogLine | n
  * a take logs tens of samples), not per frame.
  */
 export function anchorAt(samples: readonly ShowcaseAnchorSample[], t: number): ShowcaseAnchorRect | null {
-  if (samples.length === 0) return null;
+  if (samples.length === 0) {
+    return null;
+  }
   let current = samples[0];
   for (const sample of samples) {
-    if (sample.t <= t) current = sample;
-    else break;
+    if (sample.t <= t) {
+      current = sample;
+    } else {
+      break;
+    }
   }
   return current;
 }

@@ -11,11 +11,18 @@ function fixture() {
   let corrupt: 'both' | 'redis' | undefined;
   const docker = vi.fn<DockerCommand>(async (original) => {
     const arguments_ = original[0] === '--host' ? original.slice(2) : original;
-    if (arguments_[0] === 'context' && arguments_[1] === 'show') return 'local-test';
-    if (arguments_[0] === 'context')
+    if (arguments_[0] === 'context' && arguments_[1] === 'show') {
+      return 'local-test';
+    }
+    if (arguments_[0] === 'context') {
       return JSON.stringify([{ Endpoints: { docker: { Host: 'unix:///var/run/docker.sock' } } }]);
-    if (arguments_[0] === 'info') return JSON.stringify('daemon-owned-6975');
-    if (arguments_[0] === 'image') return imageId;
+    }
+    if (arguments_[0] === 'info') {
+      return JSON.stringify('daemon-owned-6975');
+    }
+    if (arguments_[0] === 'image') {
+      return imageId;
+    }
     if (arguments_[0] === 'network' && arguments_[1] === 'create') {
       nonce = arguments_[arguments_.indexOf('--label') + 1].split('=')[1];
       return networkId;
@@ -52,9 +59,12 @@ function fixture() {
         },
       ]);
     }
-    if (arguments_[0] === 'network' && arguments_[1] === 'inspect')
+    if (arguments_[0] === 'network' && arguments_[1] === 'inspect') {
       return JSON.stringify([{ Id: networkId, Internal: true, Labels: { [REHEARSAL_CONTAINER_LABEL]: nonce } }]);
-    if (arguments_[0] === 'rm' || (arguments_[0] === 'network' && arguments_[1] === 'rm')) return '';
+    }
+    if (arguments_[0] === 'rm' || (arguments_[0] === 'network' && arguments_[1] === 'rm')) {
+      return '';
+    }
     throw new Error('UNEXPECTED_FIXTURE_COMMAND');
   });
   return {
@@ -96,7 +106,9 @@ it('refuses changed ownership before deleting any resource', async () => {
 it('missing pinned local images refuses before creating any Docker resource', async () => {
   const { docker } = fixture();
   const guarded: DockerCommand = (arguments_, additions) => {
-    if (arguments_.includes('image')) throw new Error('FIXTURE_MISSING_IMAGE');
+    if (arguments_.includes('image')) {
+      throw new Error('FIXTURE_MISSING_IMAGE');
+    }
     return docker(arguments_, additions);
   };
   await expect(createOwnedTarget(guarded)).rejects.toThrow('PINNED_LOCAL_IMAGE_REQUIRED');
@@ -116,7 +128,9 @@ it('checks the second container before deleting the first', async () => {
 it('qualifies Redis as well as PostgreSQL before creating the network', async () => {
   const { docker } = fixture();
   const guarded: DockerCommand = (arguments_, additions) => {
-    if (arguments_.includes(REHEARSAL_REDIS_IMAGE)) throw new Error('FIXTURE_MISSING_REDIS_IMAGE');
+    if (arguments_.includes(REHEARSAL_REDIS_IMAGE)) {
+      throw new Error('FIXTURE_MISSING_REDIS_IMAGE');
+    }
     return docker(arguments_, additions);
   };
   await expect(createOwnedTarget(guarded)).rejects.toThrow('PINNED_LOCAL_IMAGE_REQUIRED');

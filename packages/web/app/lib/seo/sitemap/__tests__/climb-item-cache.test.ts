@@ -65,8 +65,12 @@ vi.mock('@boardsesh/db/queries', () => ({
       // A real await point, so a Promise.all over the groups would actually
       // overlap here and be visible in maxInFlight.
       await Promise.resolve();
-      if (reads.gate) await reads.gate;
-      if (reads.summaryRow) return [reads.summaryRow];
+      if (reads.gate) {
+        await reads.gate;
+      }
+      if (reads.summaryRow) {
+        return [reads.summaryRow];
+      }
       return [
         {
           uuid: 'abcdef1234567890abcdef1234567890',

@@ -16,7 +16,9 @@ const statusScriptSource = readFileSync(STATUS_SCRIPT_PATH, 'utf8');
 function stepNamed(source: string, name: string): string {
   const lines = source.split('\n');
   const startIndex = lines.findIndex((line) => line.trimStart() === `- name: ${name}`);
-  if (startIndex < 0) throw new Error(`missing step "${name}"`);
+  if (startIndex < 0) {
+    throw new Error(`missing step "${name}"`);
+  }
 
   const endIndex = lines.findIndex((line, index) => index > startIndex && /^ {4}- name: /.test(line));
   return lines.slice(startIndex, endIndex < 0 ? lines.length : endIndex).join('\n');
@@ -25,7 +27,9 @@ function stepNamed(source: string, name: string): string {
 function runBlock(stepSource: string): string {
   const lines = stepSource.split('\n');
   const runIndex = lines.findIndex((line) => line.trim() === 'run: |');
-  if (runIndex < 0) throw new Error('step has no multiline run block');
+  if (runIndex < 0) {
+    throw new Error('step has no multiline run block');
+  }
   return lines.slice(runIndex + 1).join('\n');
 }
 
@@ -131,8 +135,12 @@ describe('railway-redeploy recovery contract', () => {
         });
         expect(result.status, result.stderr).toBe(changed ? 1 : 0);
         expect(existsSync(called)).toBe(!changed);
-        if (!changed) expect(readFileSync(called, 'utf8').trim()).toBe(capturedId);
-        if (changed) expect(result.stdout).toContain('no redeploy was triggered');
+        if (!changed) {
+          expect(readFileSync(called, 'utf8').trim()).toBe(capturedId);
+        }
+        if (changed) {
+          expect(result.stdout).toContain('no redeploy was triggered');
+        }
       });
     },
   );

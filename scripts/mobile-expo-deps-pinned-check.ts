@@ -66,7 +66,9 @@ export function main(): number {
   const unpinned = findUnpinnedExpoDeps(mobileDeps);
   if (unpinned.length > 0) {
     console.error('[mobile-expo-deps-pinned] FAILED — these Expo packages must be exact-pinned (no ^ ~ * / range):');
-    for (const dep of unpinned) console.error(`  ✗ ${dep}`);
+    for (const dep of unpinned) {
+      console.error(`  ✗ ${dep}`);
+    }
     console.error(
       '  An Expo native module ships a JS + native pair; a range lets the JS drift ahead of a shipped\n' +
         "  binary's native layer (the ModalBottomSheetView.partialExpand crash). Pin to the exact version.",

@@ -46,22 +46,34 @@ const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const MAX_RECEIPT_BYTES = 65_536;
 
 export function unlockArtifactName(requestId: string): string {
-  if (!REQUEST_ID.test(requestId)) throw new Error('Invalid unlock receipt request id.');
+  if (!REQUEST_ID.test(requestId)) {
+    throw new Error('Invalid unlock receipt request id.');
+  }
   return `ota-unlock-${requestId}`;
 }
 export function validateUnlockExpectations(expected: UnlockExpectations): void {
-  if (!UUID.test(expected.appId)) throw new Error('Invalid staged unlock app ID.');
+  if (!UUID.test(expected.appId)) {
+    throw new Error('Invalid staged unlock app ID.');
+  }
   for (const platform of ['ios', 'android'] as const) {
-    if (!FINGERPRINT.test(expected.runtimes[platform])) throw new Error(`Invalid ${platform} unlock runtime.`);
+    if (!FINGERPRINT.test(expected.runtimes[platform])) {
+      throw new Error(`Invalid ${platform} unlock runtime.`);
+    }
     const baseline = expected.baselines[platform];
-    if (baseline !== null && !UPDATE_ID.test(baseline)) throw new Error(`Invalid ${platform} unlock baseline.`);
+    if (baseline !== null && !UPDATE_ID.test(baseline)) {
+      throw new Error(`Invalid ${platform} unlock baseline.`);
+    }
   }
 }
 export function validateUnlockProof(proof: UnlockProof): void {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(proof.repository)) throw new Error('Invalid unlock repository.');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(proof.repository)) {
+    throw new Error('Invalid unlock repository.');
+  }
   githubId(proof.runId, 'Unlock run ID');
   unlockArtifactName(proof.requestId);
-  if (!FINGERPRINT.test(proof.headSha)) throw new Error('Invalid unlock head SHA.');
+  if (!FINGERPRINT.test(proof.headSha)) {
+    throw new Error('Invalid unlock head SHA.');
+  }
 }
 
 /** Also rechecked by the publisher; neither caller may reinterpret a no-op as a replacement. */
@@ -78,23 +90,34 @@ export function validateUnlockReceipt(input: unknown, proof: UnlockProof, expect
     receipt.runId !== proof.runId ||
     receipt.headSha !== proof.headSha ||
     receipt.appId !== expected.appId
-  )
+  ) {
     throw new Error('Unlock receipt does not match the trusted main run and staged app.');
+  }
   const platforms = object(receipt.platforms, 'Unlock platforms');
   const parsed = {} as Record<OtaPlatform, UnlockPlatformReceipt>;
   for (const platform of ['ios', 'android'] as const) {
     const entry = object(platforms[platform], `${platform} unlock receipt`);
-    if (entry.runtimeVersion !== expected.runtimes[platform] || entry.originalUpdateId !== expected.baselines[platform])
+    if (
+      entry.runtimeVersion !== expected.runtimes[platform] ||
+      entry.originalUpdateId !== expected.baselines[platform]
+    ) {
       throw new Error(`${platform} unlock receipt does not match the staged runtime and baseline.`);
+    }
     const restored = entry.restoredUpdateId;
     const digest = entry.contentSha256;
-    if (restored !== null && (typeof restored !== 'string' || !UPDATE_ID.test(restored)))
+    if (restored !== null && (typeof restored !== 'string' || !UPDATE_ID.test(restored))) {
       throw new Error(`${platform} restored update ID is invalid.`);
-    if (digest !== null && (typeof digest !== 'string' || !SHA256.test(digest)))
+    }
+    if (digest !== null && (typeof digest !== 'string' || !SHA256.test(digest))) {
       throw new Error(`${platform} control content digest is invalid.`);
-    if ((restored === null) !== (digest === null)) throw new Error(`${platform} control content is missing.`);
+    }
+    if ((restored === null) !== (digest === null)) {
+      throw new Error(`${platform} control content is missing.`);
+    }
     if (entry.mode === 'unchanged') {
-      if (restored !== entry.originalUpdateId) throw new Error(`${platform} no-op cannot authorize a changed update.`);
+      if (restored !== entry.originalUpdateId) {
+        throw new Error(`${platform} no-op cannot authorize a changed update.`);
+      }
     } else if (
       entry.mode !== 'reverted' ||
       entry.originalUpdateId === null ||
@@ -115,13 +138,16 @@ export function validateUnlockReceipt(input: unknown, proof: UnlockProof, expect
 }
 
 function canonicalJson(input: unknown): unknown {
-  if (Array.isArray(input)) return input.map(canonicalJson);
-  if (input !== null && typeof input === 'object')
+  if (Array.isArray(input)) {
+    return input.map(canonicalJson);
+  }
+  if (input !== null && typeof input === 'object') {
     return Object.fromEntries(
       Object.entries(input)
         .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
         .map(([key, content]) => [key, canonicalJson(content)]),
     );
+  }
   return input;
 }
 export interface ControlHead {
@@ -138,7 +164,9 @@ export async function readControlHead(options: {
   const response = await requestManifest({ ...options, branch: 'production', fetchImpl: options.fetchImpl ?? fetch });
   await requireSuccess(response, `${options.platform} control manifest`);
   const manifest = parseServedManifest(await response.text(), 'production');
-  if (manifest === null) return { updateId: null, contentSha256: null };
+  if (manifest === null) {
+    return { updateId: null, contentSha256: null };
+  }
   const updateId = string(manifest.id, 'Control update ID');
   const extra = object(manifest.extra, 'Control manifest extra');
   const expoClient = object(extra.expoClient, 'Control Expo config');
@@ -149,10 +177,13 @@ export async function readControlHead(options: {
     extra.branch !== 'production' ||
     headers['expo-app-id'] !== options.appId ||
     headers['expo-channel-name'] !== 'production'
-  )
+  ) {
     throw new Error(`${options.platform} control manifest has a different identity.`);
+  }
   const bundleHash = string(object(manifest.launchAsset, 'Control launch asset').hash, 'Control bundle hash');
-  if (!Array.isArray(manifest.assets)) throw new Error('Control manifest has no assets.');
+  if (!Array.isArray(manifest.assets)) {
+    throw new Error('Control manifest has no assets.');
+  }
   const assetHashes = manifest.assets
     .map((asset: unknown) => string(object(asset, 'Control asset').hash, 'Control asset hash'))
     .sort();
@@ -164,7 +195,9 @@ export async function readControlHead(options: {
 
 // Read one bounded JSON member without extracting paths or running artifact code.
 export function readUnlockReceiptZip(bytes: Uint8Array): unknown {
-  if (bytes.length < 1 || bytes.length > MAX_RECEIPT_BYTES) throw new Error('Unlock receipt ZIP is oversized.');
+  if (bytes.length < 1 || bytes.length > MAX_RECEIPT_BYTES) {
+    throw new Error('Unlock receipt ZIP is oversized.');
+  }
   const result = spawnSync(
     'python3',
     [
@@ -180,7 +213,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
     ],
     { input: bytes, maxBuffer: MAX_RECEIPT_BYTES, timeout: 10_000 },
   );
-  if (result.status !== 0) throw new Error('Unlock receipt ZIP is invalid.');
+  if (result.status !== 0) {
+    throw new Error('Unlock receipt ZIP is invalid.');
+  }
   return JSON.parse(result.stdout.toString('utf8')) as unknown;
 }
 
@@ -206,20 +241,26 @@ export async function downloadUnlockReceipt(
     signal: AbortSignal.timeout(30_000),
     redirect: 'error',
   });
-  if (!response.ok) throw new Error('Could not read trusted unlock artifacts.');
+  if (!response.ok) {
+    throw new Error('Could not read trusted unlock artifacts.');
+  }
   const listing = object((await response.json()) as unknown, 'Unlock artifact listing');
   if (
     !Array.isArray(listing.artifacts) ||
     listing.artifacts.length > 100 ||
     listing.total_count !== listing.artifacts.length
-  )
+  ) {
     throw new Error('Ambiguous unlock artifact listing.');
+  }
   const name = unlockArtifactName(options.proof.requestId);
   const matches = listing.artifacts.filter((entry: unknown) => object(entry, 'Unlock artifact').name === name);
-  if (matches.length !== 1) throw new Error('Expected exactly one trusted unlock receipt artifact.');
+  if (matches.length !== 1) {
+    throw new Error('Expected exactly one trusted unlock receipt artifact.');
+  }
   const artifact = object(matches[0], 'Unlock artifact');
-  if (typeof artifact.size_in_bytes !== 'number' || artifact.size_in_bytes > MAX_RECEIPT_BYTES)
+  if (typeof artifact.size_in_bytes !== 'number' || artifact.size_in_bytes > MAX_RECEIPT_BYTES) {
     throw new Error('Unlock receipt artifact is oversized.');
+  }
   const trusted = parseTrustedArtifact(
     artifact,
     {

@@ -38,7 +38,9 @@ export function distribution(samples: number[]) {
 }
 export function physicalFootprintMiB(report: string): number | null {
   const match = report.match(/^Physical footprint:\s+([\d.]+)([KMG])(?:B)?/m);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return Number(match[1]) * (match[2] === 'G' ? 1024 : match[2] === 'K' ? 1 / 1024 : 1);
 }
 export function usefulStartup(artifact: unknown, previousRunId: string | null): artifact is StartupArtifact {
@@ -87,14 +89,18 @@ function previousStartupRunId(options: CaptureOptions): string | null {
 function launch(options: CaptureOptions): number {
   const output = simctl(options, ['launch', options.udid, options.appId]);
   const pid = Number(output.match(/:\s*(\d+)\s*$/)?.[1]);
-  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`Could not identify launched app PID: ${output}`);
+  if (!Number.isInteger(pid) || pid <= 0) {
+    throw new Error(`Could not identify launched app PID: ${output}`);
+  }
   return pid;
 }
 function terminate(options: CaptureOptions) {
   try {
     simctl(options, ['terminate', options.udid, options.appId]);
   } catch (error) {
-    if (!String(error).includes('not running') && !String(error).includes('found nothing to terminate')) throw error;
+    if (!String(error).includes('not running') && !String(error).includes('found nothing to terminate')) {
+      throw error;
+    }
   }
 }
 function navigate(options: CaptureOptions, route: string) {
@@ -114,7 +120,9 @@ function navigate(options: CaptureOptions, route: string) {
     join(options.runDir, `navigate-${route}.log`),
     Buffer.concat([navigation.stdout ?? Buffer.alloc(0), navigation.stderr ?? Buffer.alloc(0)]),
   );
-  if (navigation.status !== 0) throw new Error(`Navigation to ${route} was not confirmed; capture is incomplete.`);
+  if (navigation.status !== 0) {
+    throw new Error(`Navigation to ${route} was not confirmed; capture is incomplete.`);
+  }
 }
 
 function screenshot(options: CaptureOptions, name: string) {
@@ -127,7 +135,9 @@ async function waitForStartup(options: CaptureOptions, previousRunId: string | n
   while (performance.now() < deadline) {
     try {
       const artifact: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      if (usefulStartup(artifact, previousRunId)) return artifact;
+      if (usefulStartup(artifact, previousRunId)) {
+        return artifact;
+      }
     } catch {
       /* File may not exist yet, or writer may be replacing it. */
     }
@@ -141,7 +151,9 @@ export interface DebuggerTarget {
   webSocketDebuggerUrl: string;
 }
 export function selectDebuggerTarget(candidates: unknown, appId: string): DebuggerTarget | undefined {
-  if (!Array.isArray(candidates)) throw new Error('Invalid Metro debugger target list.');
+  if (!Array.isArray(candidates)) {
+    throw new Error('Invalid Metro debugger target list.');
+  }
   const matching = candidates.filter(
     (target): target is DebuggerTarget =>
       target !== null &&
@@ -149,7 +161,9 @@ export function selectDebuggerTarget(candidates: unknown, appId: string): Debugg
       target.appId === appId &&
       typeof target.webSocketDebuggerUrl === 'string',
   );
-  if (matching.length > 1) throw new Error(`Multiple runtimes for ${appId}; refusing an ambiguous capture.`);
+  if (matching.length > 1) {
+    throw new Error(`Multiple runtimes for ${appId}; refusing an ambiguous capture.`);
+  }
   return matching[0];
 }
 
@@ -173,13 +187,19 @@ export class CdpClient {
       };
       if (response.id !== undefined) {
         const request = this.pending.get(response.id);
-        if (!request) return;
+        if (!request) {
+          return;
+        }
         clearTimeout(request.timer);
         this.pending.delete(response.id);
-        if (response.error) request.reject(new CdpProtocolError(JSON.stringify(response.error)));
-        else request.resolve(response.result);
-      } else if (response.method && this.events.length < 100_000)
+        if (response.error) {
+          request.reject(new CdpProtocolError(JSON.stringify(response.error)));
+        } else {
+          request.resolve(response.result);
+        }
+      } else if (response.method && this.events.length < 100_000) {
         this.events.push({ method: response.method, params: response.params });
+      }
     });
   }
   static async connect(port: number, appId = 'com.boardsesh.app') {
@@ -190,12 +210,17 @@ export class CdpClient {
         await fetch(`http://localhost:${port}/json/list`, { signal: AbortSignal.timeout(5000) })
       ).json();
       runtime = selectDebuggerTarget(targets, appId);
-      if (!runtime) await pause(250);
+      if (!runtime) {
+        await pause(250);
+      }
     }
-    if (!runtime) throw new Error(`No registered debugger runtime for ${appId}.`);
+    if (!runtime) {
+      throw new Error(`No registered debugger runtime for ${appId}.`);
+    }
     const socketUrl = new URL(runtime.webSocketDebuggerUrl);
-    if (!['localhost', '127.0.0.1'].includes(socketUrl.hostname) || Number(socketUrl.port) !== port)
+    if (!['localhost', '127.0.0.1'].includes(socketUrl.hostname) || Number(socketUrl.port) !== port) {
       throw new Error('Debugger target points outside the selected local Metro.');
+    }
     const socket = new InspectorWebSocket(runtime.webSocketDebuggerUrl, { origin: `http://localhost:${port}` });
     await new Promise<void>((resolveOpen, reject) => {
       const timer = setTimeout(() => reject(new Error('CDP connection timeout.')), 5000);
@@ -234,7 +259,9 @@ export class CdpClient {
       result?: { value?: unknown };
       exceptionDetails?: unknown;
     };
-    if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
+    if (response.exceptionDetails) {
+      throw new Error(JSON.stringify(response.exceptionDetails));
+    }
     return response.result?.value;
   }
   close() {
@@ -258,14 +285,17 @@ async function initializeDebugNavigation(cdp: CdpClient) {
     }
     return !!globalThis.__boardseshCaptureRouter && !!globalThis.__boardseshCaptureRouterStore;
   })()`);
-  if (!ready) throw new Error('Initialized Expo Router navigation/state APIs unavailable.');
+  if (!ready) {
+    throw new Error('Initialized Expo Router navigation/state APIs unavailable.');
+  }
 }
 async function navigateDebug(cdp: CdpClient, route: string, settleMs: number) {
   await cdp.evaluate(`__boardseshCaptureRouter.navigate(${JSON.stringify('/' + route)}); true`);
   await pause(settleMs);
   const pathname = await cdp.evaluate('__boardseshCaptureRouterStore.getRouteInfo().pathname');
-  if (pathname !== '/' + route)
+  if (pathname !== '/' + route) {
     throw new Error(`Expected /${route}, observed ${String(pathname)}; navigation capture invalid.`);
+  }
 }
 
 async function captureDebug(options: CaptureOptions) {
@@ -285,13 +315,16 @@ async function captureDebug(options: CaptureOptions) {
       await pause(250);
       await cdp.call('Tracing.end');
       const deadline = Date.now() + 10_000;
-      while (!cdp.events.some((event) => event.method === 'Tracing.tracingComplete') && Date.now() < deadline)
+      while (!cdp.events.some((event) => event.method === 'Tracing.tracingComplete') && Date.now() < deadline) {
         await pause(50);
+      }
       const complete = cdp.events.some((event) => event.method === 'Tracing.tracingComplete');
       const chunks = cdp.events.filter((event) => event.method === 'Tracing.dataCollected');
       capability.tracing = { complete, chunks: chunks.length };
       save(options.runDir, 'tracing-probe.json', cdp.events);
-      if (!complete) throw new Error('Tracing did not finish; refusing measurements with uncertain tracing overhead.');
+      if (!complete) {
+        throw new Error('Tracing did not finish; refusing measurements with uncertain tracing overhead.');
+      }
       tracingStarted = false;
     } catch (error) {
       capability.tracing = { complete: false, reason: String(error) };
@@ -302,18 +335,20 @@ async function captureDebug(options: CaptureOptions) {
     }
     await initializeDebugNavigation(cdp);
     const routes = ['home', 'climbs', 'discover', 'profile'];
-    for (let loop = 0; loop < 2; loop++)
+    for (let loop = 0; loop < 2; loop++) {
       for (const route of routes) {
         await navigateDebug(cdp, route, 2000);
       }
+    }
     const rendererId = await cdp.evaluate(
       `(() => { const hook = globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__; return hook?.rendererInterfaces ? [...hook.rendererInterfaces.keys()].find(id => hook.rendererInterfaces.get(id).startProfiling) ?? null : null; })()`,
     );
     capability.react = { available: typeof rendererId === 'number', complete: false };
-    if (typeof rendererId === 'number')
+    if (typeof rendererId === 'number') {
       await cdp.evaluate(
         `__REACT_DEVTOOLS_GLOBAL_HOOK__.rendererInterfaces.get(${rendererId}).startProfiling(true); true`,
       );
+    }
     for (let loop = 1; loop <= 5; loop++) {
       for (const route of routes) {
         await cdp.evaluate(
@@ -363,7 +398,9 @@ async function captureDebug(options: CaptureOptions) {
       const reactProfile = profile as { dataForRoots?: { commitData?: unknown[] }[] };
       const complete = reactProfile.dataForRoots?.some((root) => (root.commitData?.length ?? 0) > 0) ?? false;
       capability.react = { available: true, complete };
-      if (!complete) throw new Error('React profiling returned no commits.');
+      if (!complete) {
+        throw new Error('React profiling returned no commits.');
+      }
       const names = await cdp.evaluate(
         `(() => { const renderer=__REACT_DEVTOOLS_GLOBAL_HOOK__.rendererInterfaces.get(${rendererId}); const profile=renderer.getProfilingData(); const ids=new Set(profile.dataForRoots.flatMap(root=>root.commitData.flatMap(commit=>commit.fiberActualDurations.map(pair=>pair[0])))); return [...ids].map(id=>[id,renderer.getDisplayNameForElementID(id)]); })()`,
       );
@@ -377,8 +414,9 @@ async function captureDebug(options: CaptureOptions) {
     if (
       typeof rendererId !== 'number' &&
       !navigation.every((entry) => (entry as { nativeSampleComplete: boolean }).nativeSampleComplete)
-    )
+    ) {
       throw new Error('Neither React attribution nor complete in-scenario native samples are available.');
+    }
     return {
       configuration: 'Debug',
       warmupLoops: 2,
@@ -453,18 +491,25 @@ async function captureRelease(options: CaptureOptions) {
       join(options.runDir, `browse-${cycle}.log`),
       Buffer.concat([browsing.stdout ?? Buffer.alloc(0), browsing.stderr ?? Buffer.alloc(0)]),
     );
-    if (browsing.status !== 0) throw new Error(`Browsing cycle ${cycle} failed; incomplete memory run.`);
+    if (browsing.status !== 0) {
+      throw new Error(`Browsing cycle ${cycle} failed; incomplete memory run.`);
+    }
     simctl(options, ['launch', options.udid, 'com.apple.Preferences']);
     await pause(2000);
-    if (launch(options) !== pid) throw new Error('Memory run app process changed; samples cannot be compared.');
+    if (launch(options) !== pid) {
+      throw new Error('Memory run app process changed; samples cannot be compared.');
+    }
     navigate(options, 'home');
     await pause(3000);
     const samplePath = join(options.runDir, `memory-${cycle}.sample.txt`);
     const sampled = spawnSync('sample', [String(pid), '1', '-file', samplePath], { timeout: 15_000, stdio: 'pipe' });
-    if (sampled.status !== 0 || !existsSync(samplePath)) throw new Error(`Native memory sample ${cycle} failed.`);
+    if (sampled.status !== 0 || !existsSync(samplePath)) {
+      throw new Error(`Native memory sample ${cycle} failed.`);
+    }
     const footprintMiB = physicalFootprintMiB(readFileSync(samplePath, 'utf8'));
-    if (footprintMiB === null || !Number.isFinite(footprintMiB))
+    if (footprintMiB === null || !Number.isFinite(footprintMiB)) {
       throw new Error(`Physical footprint missing in sample ${cycle}.`);
+    }
     memory.push({ cycle, pid, footprintMiB, renderKeys: readRenderKeys(appContainer) });
     save(options.runDir, 'memory.json', memory);
     console.log(`[mobile:profile] Release memory cycle ${cycle}/20: ${memory.at(-1)?.footprintMiB} MiB`);
@@ -484,7 +529,9 @@ async function captureRelease(options: CaptureOptions) {
 
 export async function main(argv = process.argv.slice(2)) {
   const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 2) flags.set(argv[index], argv[index + 1]);
+  for (let index = 0; index < argv.length; index += 2) {
+    flags.set(argv[index], argv[index + 1]);
+  }
   const options: CaptureOptions = {
     runDir: resolve(flags.get('--run-dir') ?? '.boardsesh/ios-profile-capture'),
     udid: flags.get('--udid') ?? '',
@@ -515,7 +562,8 @@ export async function main(argv = process.argv.slice(2)) {
     return 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().then((status) => {
     process.exitCode = status;
   });
+}

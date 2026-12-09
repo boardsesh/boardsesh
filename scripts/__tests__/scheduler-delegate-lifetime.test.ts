@@ -11,12 +11,18 @@ const mobileRequire = createRequire(new URL('../../packages/mobile/package.json'
 
 function nativeMethod(source: string, declaration: string): string {
   const start = source.indexOf(declaration);
-  if (start < 0) throw new Error(`Missing installed scheduler method: ${declaration}`);
+  if (start < 0) {
+    throw new Error(`Missing installed scheduler method: ${declaration}`);
+  }
   const opening = source.indexOf('{', start);
   let depth = 1;
   for (let position = opening + 1; position < source.length; position++) {
-    if (source[position] === '{') depth++;
-    if (source[position] === '}' && --depth === 0) return source.slice(start, position + 1);
+    if (source[position] === '{') {
+      depth++;
+    }
+    if (source[position] === '}' && --depth === 0) {
+      return source.slice(start, position + 1);
+    }
   }
   throw new Error(`Unclosed installed scheduler method: ${declaration}`);
 }
@@ -37,7 +43,9 @@ describe('installed Scheduler delegate lifetime', () => {
     ]);
     const destructor = nativeMethod(schedulerSource, 'Scheduler::~Scheduler()');
     const invalidation = destructor.match(/\*delegateInvalidated_\s*=\s*true;/)?.[0];
-    if (!invalidation) throw new Error('Installed Scheduler destructor no longer invalidates queued callbacks.');
+    if (!invalidation) {
+      throw new Error('Installed Scheduler destructor no longer invalidates queued callbacks.');
+    }
     const harness = fixture
       .replace('/* INSERT_DESTRUCTOR_INVALIDATION */', invalidation)
       .replace(
@@ -58,7 +66,9 @@ describe('installed Scheduler delegate lifetime', () => {
   }, 40_000);
 
   afterAll(async () => {
-    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
   });
 
   it.each(['replacement', 'null', 'destruction', 'same-delegate', 'synchronous'])(

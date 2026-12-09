@@ -351,7 +351,9 @@ describe('what climbers say', () => {
         const caption = card.querySelector('figcaption')?.textContent ?? '';
         expect(caption).toContain(quote.author);
         expect(caption).toContain(quote.store === 'appStore' ? 'App Store' : 'Google Play');
-        if (quote.country) expect(caption).toContain(quote.country);
+        if (quote.country) {
+          expect(caption).toContain(quote.country);
+        }
         expect(caption).toMatch(/[A-Z][a-z]{2} 2026/);
       });
       expect(markup.querySelector('#quotes')?.textContent).not.toMatch(/[★☆]/);
@@ -379,7 +381,9 @@ describe('what climbers say', () => {
 describe('page-level claims from the registry', () => {
   it('offers "Bring your logbook" only where an import exists, and browser lighting only where it is backed', async () => {
     for (const { id, markup } of await renderAll()) {
-      if (id === 'hub') continue;
+      if (id === 'hub') {
+        continue;
+      }
       const cta = markup.querySelector(
         '#logbook a[href="/bring-your-logbook"], #logbook a[href="https://docs.boardsesh.com/en/help/logbook"]',
       );
@@ -403,7 +407,9 @@ describe('page-level claims from the registry', () => {
     // The queue and workout tiles show real screens, so they say what is on them.
     const everyBoardShots = Array.from(pages.hub.querySelectorAll('#every-board img'));
     expect(everyBoardShots.length).toBeGreaterThan(0);
-    for (const image of everyBoardShots) expect(image.getAttribute('alt')?.length).toBeGreaterThan(10);
+    for (const image of everyBoardShots) {
+      expect(image.getAttribute('alt')?.length).toBeGreaterThan(10);
+    }
     expect(pages.hub.querySelector('#every-board .lead, #every-board h2 + p')?.textContent).toMatch(
       /Learn the app once/,
     );
@@ -435,7 +441,9 @@ describe('the "unlisted" verdict', () => {
   it('reads as a neutral fact naming the app, or "Others" when there are several', async () => {
     const { t } = await getServerTranslationForLocale('en-US', 'appGuides');
     const kilter = getAppGuide('kilter');
-    if (!kilter) throw new Error('kilter guide missing');
+    if (!kilter) {
+      throw new Error('kilter guide missing');
+    }
     expect(verdictLabel(t, kilter, { verdict: 'unlisted', winners: [] })).toBe("Kilter Board app doesn't list it");
     expect(verdictLabel(t, APP_GUIDE_COMPARISON, { verdict: 'unlisted', winners: [] })).toBe("Others don't list it");
   });
@@ -445,13 +453,21 @@ describe('session steps', () => {
   it("shows only this page's own board or a board-neutral screen, and reads cleanly as text", async () => {
     for (const { id, markup } of await renderAll()) {
       const steps = Array.from(markup.querySelectorAll('#session ol > li'));
-      if (id === 'hub') continue;
+      if (id === 'hub') {
+        continue;
+      }
       expect(steps, id).toHaveLength(4);
       for (const step of steps) {
         const src = decodeURIComponent(step.querySelector('img')?.getAttribute('src') ?? '');
-        if (id !== 'kilter') expect(src, id).not.toMatch(/\/app\/ios\/(kilter|queue|wall-status)\.webp/);
-        if (id !== 'aurora') expect(src, id).not.toContain('/app/ios/tension.webp');
-        if (id !== 'moonboard') expect(src, id).not.toContain('/app/ios/moonboard.webp');
+        if (id !== 'kilter') {
+          expect(src, id).not.toMatch(/\/app\/ios\/(kilter|queue|wall-status)\.webp/);
+        }
+        if (id !== 'aurora') {
+          expect(src, id).not.toContain('/app/ios/tension.webp');
+        }
+        if (id !== 'moonboard') {
+          expect(src, id).not.toContain('/app/ios/moonboard.webp');
+        }
         // The step number is decoration: the heading text is the title alone.
         expect(step.querySelector('h3')?.textContent).not.toMatch(/^\d/);
       }
@@ -463,7 +479,9 @@ describe('verdict chips as source links', () => {
   it('points every chip at a source group that exists in the server HTML', async () => {
     for (const { id, markup } of await renderAll()) {
       const chips = Array.from(markup.querySelectorAll<HTMLAnchorElement>('table a[href^="#"]'));
-      if (id !== 'hub') expect(chips.length, id).toBeGreaterThanOrEqual(7);
+      if (id !== 'hub') {
+        expect(chips.length, id).toBeGreaterThanOrEqual(7);
+      }
       for (const chip of chips) {
         const target = markup.querySelector(chip.getAttribute('href') ?? '#missing');
         expect(target, `${id} ${chip.getAttribute('href')}`).toBeTruthy();
@@ -493,23 +511,37 @@ describe('claims that need evidence', () => {
 
   it('hides the contrast when its source is not registered, and falls back to a plain Boardsesh verdict', () => {
     const moonboard = getAppGuide('moonboard');
-    if (!moonboard) throw new Error('moonboard guide missing');
+    if (!moonboard) {
+      throw new Error('moonboard guide missing');
+    }
     const gated = moonboard.claims.filter((entry) => entry.claim === 'googleCertified').map((entry) => entry.path);
     expect(gated).toContain('comparison.rows.android');
-    for (const path of gated) expect(isClaimVisible(moonboard, path)).toBe(true);
+    for (const path of gated) {
+      expect(isClaimVisible(moonboard, path)).toBe(true);
+    }
     const unsourced = { ...moonboard, sources: moonboard.sources.filter((source) => source.id !== 'grapheneos') };
-    for (const path of gated) expect(isClaimVisible(unsourced, path)).toBe(false);
+    for (const path of gated) {
+      expect(isClaimVisible(unsourced, path)).toBe(false);
+    }
     // The hub's Android answer makes the same claim; the hub is not an allowed page.
-    for (const entry of APP_GUIDE_HUB.claims) expect(isClaimVisible(APP_GUIDE_HUB, entry.path)).toBe(false);
+    for (const entry of APP_GUIDE_HUB.claims) {
+      expect(isClaimVisible(APP_GUIDE_HUB, entry.path)).toBe(false);
+    }
   });
 
   it('cites at least one registered source on every "only in Boardsesh" row', () => {
     for (const page of ALL_APP_GUIDE_PAGES) {
-      if (page.kind === 'hub') continue;
+      if (page.kind === 'hub') {
+        continue;
+      }
       const known = new Set(page.sources.map((source) => source.id));
       for (const row of page.rows) {
-        for (const id of row.sourceIds) expect(known.has(id), `${page.id}.${row.id} cites ${id}`).toBe(true);
-        if (row.verdict === 'only') expect(row.sourceIds.length, `${page.id}.${row.id}`).toBeGreaterThan(0);
+        for (const id of row.sourceIds) {
+          expect(known.has(id), `${page.id}.${row.id} cites ${id}`).toBe(true);
+        }
+        if (row.verdict === 'only') {
+          expect(row.sourceIds.length, `${page.id}.${row.id}`).toBeGreaterThan(0);
+        }
         expect(row.pendingCells, `${page.id}.${row.id}`).toEqual([]);
         expect(row.pending, `${page.id}.${row.id}`).toBeUndefined();
       }

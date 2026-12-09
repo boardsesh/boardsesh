@@ -63,10 +63,18 @@ export function parseRedditPixelId(raw: string | undefined | null): string | nul
  * is when the browser module withdraws and clears the pixel cookies.
  */
 export function isAdMeasurementPermitted(record: ConsentRecord | null, globalPrivacyControl: boolean): boolean {
-  if (globalPrivacyControl) return false;
-  if (record === null || !isAnalyticsGranted(record)) return false;
-  if (isRegionDefaultConsent(record)) return true;
-  if (record.source !== 'web') return false;
+  if (globalPrivacyControl) {
+    return false;
+  }
+  if (record === null || !isAnalyticsGranted(record)) {
+    return false;
+  }
+  if (isRegionDefaultConsent(record)) {
+    return true;
+  }
+  if (record.source !== 'web') {
+    return false;
+  }
   const decidedAtMs = Date.parse(record.decidedAt);
   return Number.isFinite(decidedAtMs) && decidedAtMs >= AD_MEASUREMENT_COPY_SINCE_MS;
 }
@@ -108,10 +116,20 @@ export function resolveAdPixels(input: AdPixelInput): AdPixelIds {
     meta: parseMetaPixelId(input.metaPixelId),
     reddit: parseRedditPixelId(input.redditPixelId),
   };
-  if (ids.meta === null && ids.reddit === null) return NO_PIXELS;
-  if (!isProductionHost(input.hostname)) return NO_PIXELS;
-  if (!input.analyticsAuthorized) return NO_PIXELS;
-  if (!isAdMeasurementPermitted(input.record, input.globalPrivacyControl)) return NO_PIXELS;
-  if (!isAdPixelPath(input.pathname)) return NO_PIXELS;
+  if (ids.meta === null && ids.reddit === null) {
+    return NO_PIXELS;
+  }
+  if (!isProductionHost(input.hostname)) {
+    return NO_PIXELS;
+  }
+  if (!input.analyticsAuthorized) {
+    return NO_PIXELS;
+  }
+  if (!isAdMeasurementPermitted(input.record, input.globalPrivacyControl)) {
+    return NO_PIXELS;
+  }
+  if (!isAdPixelPath(input.pathname)) {
+    return NO_PIXELS;
+  }
   return ids;
 }

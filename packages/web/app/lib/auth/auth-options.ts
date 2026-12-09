@@ -152,7 +152,9 @@ providers.push(
       // Under AUTH_BROWSER_SESSION_MODE=better-auth (or any value but legacy) www
       // refuses this provider (#7596 B4c-web): nothing has called it since
       // 2026-08-15, and a transfer token would otherwise mint a second session.
-      if (browserSessionModeRequiresProof()) return null;
+      if (browserSessionModeRequiresProof()) {
+        return null;
+      }
       if (!credentials?.transferToken) {
         return null;
       }
@@ -299,14 +301,21 @@ function withAccountEmailRule(adapter: AccountAdapter): AccountAdapter {
     ...adapter,
     async getUserByEmail(email) {
       const account = soleAccount(await findAccountsByEmail(getDb(), email));
-      if (!account) return null;
-      if (!adapter.getUser) throw new Error('The account adapter cannot read users');
+      if (!account) {
+        return null;
+      }
+      if (!adapter.getUser) {
+        throw new Error('The account adapter cannot read users');
+      }
       return adapter.getUser(account.id);
     },
     async createUser(user) {
-      if ((await findAccountsByEmail(getDb(), user.email)).kind !== 'none')
+      if ((await findAccountsByEmail(getDb(), user.email)).kind !== 'none') {
         throw new Error('An account already holds this email address');
-      if (!adapter.createUser) throw new Error('The account adapter cannot create users');
+      }
+      if (!adapter.createUser) {
+        throw new Error('The account adapter cannot create users');
+      }
       return adapter.createUser({ ...user, email: normalizeAccountEmail(user.email) });
     },
   };
@@ -403,7 +412,9 @@ export const authOptions: NextAuthOptions = {
       // its own app-origin callback) would then mismatch and throw. Restricted
       // to the same anchored app allow-list the CORS layer uses, so every other
       // cross-origin URL still collapses to baseUrl (open-redirect guard).
-      if (url.startsWith('/')) return `${baseUrl}${url}`;
+      if (url.startsWith('/')) {
+        return `${baseUrl}${url}`;
+      }
       try {
         // Compare origins, not the raw baseUrl string. baseUrl mirrors
         // NEXTAUTH_URL verbatim and may carry a trailing slash or path, so a
@@ -412,8 +423,12 @@ export const authOptions: NextAuthOptions = {
         // scheme+host only, matching what `new URL(url).origin` returns.
         const baseOrigin = new URL(baseUrl).origin;
         const targetOrigin = new URL(url).origin;
-        if (targetOrigin === baseOrigin) return url;
-        if (isAllowedAppOrigin(targetOrigin)) return url;
+        if (targetOrigin === baseOrigin) {
+          return url;
+        }
+        if (isAllowedAppOrigin(targetOrigin)) {
+          return url;
+        }
       } catch {
         // Unparseable URL falls through to the safe baseUrl default.
       }
@@ -421,7 +436,9 @@ export const authOptions: NextAuthOptions = {
     },
     async signIn({ user, account, profile }) {
       // Retain stored identities and sessions, but accept no new Facebook login or link.
-      if (account?.provider === 'facebook') return false;
+      if (account?.provider === 'facebook') {
+        return false;
+      }
       // OAuth providers - allow sign in (emails are pre-verified by provider)
       // Skip native-oauth (transfer token flow) — email is already verified
       if (account?.provider !== 'credentials' && account?.provider !== 'native-oauth') {
@@ -448,7 +465,9 @@ export const authOptions: NextAuthOptions = {
         // Require stable proof even if the address is currently free: a
         // registration can commit before NextAuth's later adapter lookup.
         if (!verifiedEmailClaim) {
-          if (!account?.providerAccountId) return false;
+          if (!account?.providerAccountId) {
+            return false;
+          }
           const [linkedAccount] = await getDb()
             .select({ userId: schema.accounts.userId })
             .from(schema.accounts)
@@ -459,7 +478,9 @@ export const authOptions: NextAuthOptions = {
               ),
             )
             .limit(1);
-          if (!linkedAccount || linkedAccount.userId !== user.id) return false;
+          if (!linkedAccount || linkedAccount.userId !== user.id) {
+            return false;
+          }
         }
 
         // Mark email as verified if not already (provider already verified it)
@@ -530,7 +551,9 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
     async jwt({ token, user, trigger, account, isNewUser }) {
-      if (user && account?.provider === 'facebook') throw new Error('Unsupported OAuth provider');
+      if (user && account?.provider === 'facebook') {
+        throw new Error('Unsupported OAuth provider');
+      }
       // Stable for one NextAuth login across cookie rotations and tabs, but new
       // for a later login even when it belongs to the same user. A historical
       // jti identifies this rolling copy only, so retain that unknown ancestry
@@ -542,39 +565,52 @@ export const authOptions: NextAuthOptions = {
       // Persist the OAuth access_token and user id to the token right after signin
       if (user) {
         token.id = user.id;
-        if (webCredentialProofMode(process.env) === 'compatible')
+        if (webCredentialProofMode(process.env) === 'compatible') {
           throw new Error('Web proof compatibility mode is backend-only');
+        }
         const proved = user.webCredentialProof ? webCredentialProofSchema.parse(user.webCredentialProof) : undefined;
-        if (proved && proved.userId !== user.id) throw new Error('Web proof identity mismatch');
+        if (proved && proved.userId !== user.id) {
+          throw new Error('Web proof identity mismatch');
+        }
         if (
           !proved &&
           webCredentialProofMode(process.env) === 'required' &&
           ['credentials', 'google', 'apple', 'native-oauth'].includes(account?.provider ?? '')
-        )
+        ) {
           throw new Error('Backend web credential proof required');
+        }
         // Under AUTH_BROWSER_SESSION_MODE=better-auth only a backend proof names the
         // generation; www never stamps a sign-in from its own read (#7596 B2c,
         // STAGED_WEB_PROOF_GENERATION_STAMP). Legacy reads nothing more.
-        if (!proved && browserSessionModeRequiresProof()) throw new Error('Backend web credential proof required');
+        if (!proved && browserSessionModeRequiresProof()) {
+          throw new Error('Backend web credential proof required');
+        }
         token.authSessionId = proved?.authSessionId ?? randomUUID();
-        if (proved?.requiresAccountCutoff) token.legacy_no_sid = true;
-        else delete token.legacy_no_sid;
+        if (proved?.requiresAccountCutoff) {
+          token.legacy_no_sid = true;
+        } else {
+          delete token.legacy_no_sid;
+        }
         delete token.nativeOAuthCreationProof;
         const nativeSourceGeneration =
           account?.provider === 'native-oauth' ? (user.nativeOAuthSourceGeneration ?? 0) : undefined;
         if (
           nativeSourceGeneration !== undefined &&
           (!Number.isSafeInteger(nativeSourceGeneration) || nativeSourceGeneration < 0)
-        )
+        ) {
           throw new Error('Invalid native OAuth source generation');
+        }
         token.gen = proved ? proved.generation : (nativeSourceGeneration ?? (await signInGeneration(user.id)));
         // Epoch seconds of the sign-in. Only this branch sees a completed sign-in, so
         // a cookie rotation neither sets nor moves it and a cookie from before this
         // claim stays without one, which readers must treat as "age unknown". A native
         // transfer hands over a login made elsewhere, so it never claims a fresh one.
         if (proved) {
-          if (proved.authenticatedAt !== null) token.auth_time = Math.floor(Date.parse(proved.authenticatedAt) / 1000);
-          else delete token.auth_time;
+          if (proved.authenticatedAt !== null) {
+            token.auth_time = Math.floor(Date.parse(proved.authenticatedAt) / 1000);
+          } else {
+            delete token.auth_time;
+          }
         } else if (account && account.provider !== 'native-oauth') {
           token.auth_time = Math.floor(Date.now() / 1000);
         } else {

@@ -34,13 +34,17 @@ export function mergeVideoManifest(
   if (
     JSON.stringify(current.storage) !== JSON.stringify(rendered.storage) ||
     JSON.stringify(current.locales) !== JSON.stringify(rendered.locales)
-  )
+  ) {
     throw new Error('Creative storage or locale contract changed during recording');
-  if (!recorded.length || recorded.some((variant) => !VARIANTS.includes(variant)))
+  }
+  if (!recorded.length || recorded.some((variant) => !VARIANTS.includes(variant))) {
     throw new Error('Recorded variants must be a non-empty subset of the store page variants');
+  }
   const variants: CreativeManifest['variants'] = {};
   for (const variant of VARIANTS) {
-    if (!current.variants[variant]) throw new Error(`Missing ${variant} configuration on main`);
+    if (!current.variants[variant]) {
+      throw new Error(`Missing ${variant} configuration on main`);
+    }
     if (!recorded.includes(variant)) {
       variants[variant] = current.variants[variant];
       continue;
@@ -50,8 +54,9 @@ export function mergeVideoManifest(
       entries.length !== LOCALES.length ||
       LOCALES.some((locale) => entries.filter((asset) => asset.locale === locale).length !== 1) ||
       entries.some((asset) => !asset.poster || !asset.posterSha256)
-    )
+    ) {
       throw new Error(`Incomplete video/poster matrix for ${variant}`);
+    }
     variants[variant] = {
       ...current.variants[variant],
       assets: [...current.variants[variant].assets.filter((asset) => asset.placement === 'header'), ...entries],
@@ -72,8 +77,11 @@ export function videoSourceTrailers(sources: Readonly<Record<string, string>>): 
 }
 export function parseVideoSourceTrailers(message: string): Record<string, string> {
   const sources: Record<string, string> = {};
-  for (const match of message.matchAll(/^Store-Video-Source: ([a-z]+) ([a-f0-9]{40})$/gm))
-    if (VARIANTS.includes(match[1])) sources[match[1]] = match[2];
+  for (const match of message.matchAll(/^Store-Video-Source: ([a-z]+) ([a-f0-9]{40})$/gm)) {
+    if (VARIANTS.includes(match[1])) {
+      sources[match[1]] = match[2];
+    }
+  }
   return sources;
 }
 
@@ -90,13 +98,19 @@ export function carryOpenReview(
   version: string,
   recorded: readonly string[],
 ): { manifest: CreativeManifest; carried: string[] } {
-  if (!review || review.marketingVersion !== version) return { manifest: current, carried: [] };
+  if (!review || review.marketingVersion !== version) {
+    return { manifest: current, carried: [] };
+  }
   const variants: CreativeManifest['variants'] = { ...current.variants };
   const carried: string[] = [];
   for (const variant of VARIANTS) {
-    if (recorded.includes(variant) || !current.variants[variant]) continue;
+    if (recorded.includes(variant) || !current.variants[variant]) {
+      continue;
+    }
     const entries = searchEntries(review, variant);
-    if (!entries.length || JSON.stringify(entries) === JSON.stringify(searchEntries(reviewBase, variant))) continue;
+    if (!entries.length || JSON.stringify(entries) === JSON.stringify(searchEntries(reviewBase, variant))) {
+      continue;
+    }
     variants[variant] = {
       ...current.variants[variant],
       assets: [...current.variants[variant].assets.filter((asset) => asset.placement === 'header'), ...entries],
@@ -112,14 +126,20 @@ export async function missingCarriedCandidates(
   carried: readonly string[],
   store: Pick<CreativeStore, 'head'>,
 ): Promise<string[]> {
-  if (!carried.length) return [];
+  if (!carried.length) {
+    return [];
+  }
   const keys = new Set(
     creativeObjects(manifest, carried.join(','), 'search').map((object) =>
       creativeObjectKey('candidates', object.sha256, object.extension),
     ),
   );
   const missing: string[] = [];
-  for (const key of keys) if (!(await store.head(key))) missing.push(key);
+  for (const key of keys) {
+    if (!(await store.head(key))) {
+      missing.push(key);
+    }
+  }
   return missing;
 }
 
@@ -171,7 +191,9 @@ export function videoReviewBody(
   ];
   for (const variant of reviewed) {
     for (const asset of searchEntries(manifest, variant)) {
-      if (!asset.posterSha256) throw new Error('Missing review poster');
+      if (!asset.posterSha256) {
+        throw new Error('Missing review poster');
+      }
       const url = (sha: string, extension: string) =>
         `${manifest.storage.baseUrl}/${creativeObjectKey('candidates', sha, extension)}`;
       lines.push(
@@ -207,10 +229,14 @@ export async function publishVideos(
 ): Promise<void> {
   parseSemver(version);
   const recorded = parseVariantSelection(variants, VARIANTS);
-  if (!/^[a-f0-9]{40}$/.test(sourceSha)) throw new Error('Expected a full recording source commit');
+  if (!/^[a-f0-9]{40}$/.test(sourceSha)) {
+    throw new Error('Expected a full recording source commit');
+  }
   const repository = process.env.GITHUB_REPOSITORY;
   const runId = process.env.GITHUB_RUN_ID;
-  if (!repository || !runId) throw new Error('Publishing requires a GitHub Actions run');
+  if (!repository || !runId) {
+    throw new Error('Publishing requires a GitHub Actions run');
+  }
   const git = (...args: string[]) =>
     execFileSync('git', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] }).trim();
   const gh = (...args: string[]) =>
@@ -237,8 +263,9 @@ export async function publishVideos(
     console.log(`Train v${version} already has approved videos; keeping its single review PR.`);
     return;
   }
-  if (existing.some((pullRequest) => pullRequest.state === 'CLOSED'))
+  if (existing.some((pullRequest) => pullRequest.state === 'CLOSED')) {
     throw new Error('This release review PR was closed; reopen it before regenerating');
+  }
   git('fetch', '--no-tags', 'origin', 'main');
   // Ordinary release syncs may advance HEAD without shipping a newer build.
   const mainSha = git('rev-parse', 'origin/main');
@@ -247,8 +274,9 @@ export async function publishVideos(
     sourceSha === mainSha
       ? 'identical'
       : gh('api', `repos/${repository}/compare/${sourceSha}...${mainSha}`, '--jq', '.status');
-  if (!sourceStillOnMain(version, mainVersion, comparison))
+  if (!sourceStillOnMain(version, mainVersion, comparison)) {
     throw new Error('Recording source no longer belongs to the open release');
+  }
   const main = parseCreativeManifest(JSON.parse(git('show', `origin/main:${MANIFEST_PATH}`)));
   const previous = git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`).split(/\s+/)[0] ?? '';
   let review: CreativeManifest | undefined;
@@ -271,14 +299,18 @@ export async function publishVideos(
         store ?? createCreativeStore(createStoreCreativesClient(), merged.storage.bucket),
       )
     : [];
-  if (missing.length)
+  if (missing.length) {
     throw new Error(
       `Carried ${carried.join(', ')} candidates expired or are missing (${missing.length} objects, e.g. ${missing[0]}); re-record ${carried.join(', ')} with this run before review.`,
     );
+  }
   const sources: Record<string, string | undefined> = {};
   for (const variant of VARIANTS) {
-    if (recorded.includes(variant)) sources[variant] = sourceSha;
-    else if (carried.includes(variant)) sources[variant] = previousSources[variant];
+    if (recorded.includes(variant)) {
+      sources[variant] = sourceSha;
+    } else if (carried.includes(variant)) {
+      sources[variant] = previousSources[variant];
+    }
   }
   const carriedFrom = Object.fromEntries(carried.map((variant) => [variant, previous]));
   const places = changedSearchVariants(main, merged);
@@ -329,7 +361,9 @@ export async function publishVideos(
     const pullRequests = JSON.parse(
       gh('pr', 'list', '--repo', repository, '--head', branch, '--base', 'main', '--state', 'open', '--json', 'number'),
     ) as { number: number }[];
-    if (pullRequests.length > 1) throw new Error('Multiple review PRs for one release');
+    if (pullRequests.length > 1) {
+      throw new Error('Multiple review PRs for one release');
+    }
     if (pullRequests[0]) {
       gh('pr', 'edit', String(pullRequests[0].number), '--repo', repository, '--body-file', bodyPath);
     } else {

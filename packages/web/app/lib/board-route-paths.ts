@@ -19,10 +19,14 @@ function getPathSegments(pathname: string): string[] {
 }
 
 export function isBoardRoutePath(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
+  if (!pathname) {
+    return false;
+  }
 
   const [firstSegment] = getPathSegments(pathname);
-  if (firstSegment === 'b') return true;
+  if (firstSegment === 'b') {
+    return true;
+  }
   return firstSegment !== undefined && BOARD_NAMES.has(firstSegment as (typeof SUPPORTED_BOARDS)[number]);
 }
 

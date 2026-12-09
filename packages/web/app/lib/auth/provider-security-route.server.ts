@@ -69,13 +69,17 @@ export function flowOfSession(
   session: LiveSession,
 ): ProviderFlowRecord | Response {
   const read = readProviderFlowCookie(request.headers.get('cookie'), cookies);
-  if (read.kind === 'none') return localRefusal('denied', 'invalid_intent');
-  if (read.kind === 'invalid')
+  if (read.kind === 'none') {
+    return localRefusal('denied', 'invalid_intent');
+  }
+  if (read.kind === 'invalid') {
     return localRefusal('denied', 'invalid_intent', [clearProviderFlowCookie(cookies, 'lax')]);
+  }
   const { record } = read;
   // Another account or another session than the one that started the flow.
-  if (record.userId !== session.userId || record.authSessionId !== session.authSessionId)
+  if (record.userId !== session.userId || record.authSessionId !== session.authSessionId) {
     return localRefusal('identity_changed', 'invalid_proof', [clearProviderFlowCookie(cookies, record.sameSite)]);
+  }
   return record;
 }
 
@@ -107,7 +111,9 @@ async function stepAnswer(
       ]);
     case 'refused':
       // A flow that ends here gives its intent's slot back, so closed flows never pile up to `too_many_pending`.
-      if (!result.keep) await abortQuietly(context.client, session.actor, record.intentToken);
+      if (!result.keep) {
+        await abortQuietly(context.client, session.actor, record.intentToken);
+      }
       return refusalAnswer(result.reply, result.keep ? [] : clear);
     case 'unavailable':
       // A lost reply may have committed: the record stays so `recover` can ask.
@@ -135,7 +141,9 @@ async function methods(context: RouteContext, session: LiveSession): Promise<Res
   } catch {
     return unavailableAnswer();
   }
-  if (reply.outcome !== 'available') return 'code' in reply ? refusalAnswer(reply) : unavailableAnswer();
+  if (reply.outcome !== 'available') {
+    return 'code' in reply ? refusalAnswer(reply) : unavailableAnswer();
+  }
   return answer(200, {
     status: 'methods',
     userId: session.userId,
@@ -159,12 +167,16 @@ async function methods(context: RouteContext, session: LiveSession): Promise<Res
 
 async function start(request: NextRequest, context: RouteContext, session: LiveSession): Promise<Response> {
   const parsed = startSchema.safeParse(await jsonBody(request));
-  if (!parsed.success) return localRefusal('denied', 'invalid_intent');
+  if (!parsed.success) {
+    return localRefusal('denied', 'invalid_intent');
+  }
   const { action, provider } = parsed.data;
-  if ((action === 'unlink') !== Boolean(parsed.data.methodId)) return localRefusal('denied', 'invalid_intent');
+  if ((action === 'unlink') !== Boolean(parsed.data.methodId)) {
+    return localRefusal('denied', 'invalid_intent');
+  }
   // A flow still open in this browser gives its slot back before a new one starts.
   const earlier = readProviderFlowCookie(request.headers.get('cookie'), context.cookies);
-  if (earlier.kind === 'open' && earlier.record.authSessionId === session.authSessionId)
+  if (earlier.kind === 'open' && earlier.record.authSessionId === session.authSessionId) {
     await context.client
       .send('abort', {
         actor: session.actor,
@@ -173,6 +185,7 @@ async function start(request: NextRequest, context: RouteContext, session: LiveS
         flowHash: null,
       })
       .catch(() => undefined);
+  }
   let reply;
   try {
     reply = await context.client.send('intent', {
@@ -184,7 +197,9 @@ async function start(request: NextRequest, context: RouteContext, session: LiveS
   } catch {
     return unavailableAnswer();
   }
-  if (reply.outcome !== 'recorded') return 'code' in reply ? refusalAnswer(reply) : unavailableAnswer();
+  if (reply.outcome !== 'recorded') {
+    return 'code' in reply ? refusalAnswer(reply) : unavailableAnswer();
+  }
   const record: ProviderFlowRecord = {
     version: 1,
     action,
@@ -202,7 +217,9 @@ async function start(request: NextRequest, context: RouteContext, session: LiveS
   try {
     sealed = sealProviderFlowCookie(context.cookies, record);
   } catch (error) {
-    if (!(error instanceof SealedCookieTooLarge)) throw error;
+    if (!(error instanceof SealedCookieTooLarge)) {
+      throw error;
+    }
     // The flow could not be carried: give the intent back rather than leave it pending.
     await abortQuietly(context.client, session.actor, reply.intentToken);
     return unavailableAnswer();
@@ -218,8 +235,9 @@ async function reauthenticateWithPassword(
 ): Promise<Response> {
   const body = await jsonBody(request);
   const password = body?.password;
-  if (typeof password !== 'string' || !password || password.length > 1024)
+  if (typeof password !== 'string' || !password || password.length > 1024) {
     return localRefusal('denied', 'invalid_proof');
+  }
   let reply;
   try {
     reply = await context.client.send('reauthenticate-password', {
@@ -230,7 +248,9 @@ async function reauthenticateWithPassword(
   } catch {
     return unavailableAnswer();
   }
-  if (reply.outcome !== 'proved') return stepAnswer(context, record, refusedStep(reply), session);
+  if (reply.outcome !== 'proved') {
+    return stepAnswer(context, record, refusedStep(reply), session);
+  }
   const proved = { ...record, reauthenticationToken: reply.reauthenticationToken };
   const result = await continueAfterReauthentication(
     context.client,
@@ -240,7 +260,9 @@ async function reauthenticateWithPassword(
     context.publicOrigin,
   );
   // Keep the proof in the flow even when the next step failed, so `recover` and a retry can use it.
-  if (result.kind === 'unavailable') return unavailableAnswer([sealProviderFlowCookie(context.cookies, proved)]);
+  if (result.kind === 'unavailable') {
+    return unavailableAnswer([sealProviderFlowCookie(context.cookies, proved)]);
+  }
   return stepAnswer(context, proved, result, session);
 }
 
@@ -250,7 +272,9 @@ async function startGoogleReauthentication(
   record: ProviderFlowRecord,
 ): Promise<Response> {
   const google = providerClient(authOptions, 'google');
-  if (!google) return localRefusal('reauthentication_unavailable', 'provider_unavailable');
+  if (!google) {
+    return localRefusal('reauthentication_unavailable', 'provider_unavailable');
+  }
   const reauthentication = newRoundTrip();
   let reply;
   try {
@@ -263,7 +287,9 @@ async function startGoogleReauthentication(
   } catch {
     return unavailableAnswer();
   }
-  if (reply.outcome !== 'bound') return stepAnswer(context, record, refusedStep(reply), session);
+  if (reply.outcome !== 'bound') {
+    return stepAnswer(context, record, refusedStep(reply), session);
+  }
   let url: string;
   try {
     url = await authorizationUrl(
@@ -293,12 +319,16 @@ async function abort(context: RouteContext, session: LiveSession, record: Provid
   } catch {
     return unavailableAnswer();
   }
-  if (reply.outcome !== 'aborted') return 'code' in reply ? refusalAnswer(reply, clear) : unavailableAnswer();
+  if (reply.outcome !== 'aborted') {
+    return 'code' in reply ? refusalAnswer(reply, clear) : unavailableAnswer();
+  }
   return answer(200, { status: 'aborted' }, clear);
 }
 
 async function recover(context: RouteContext, session: LiveSession, record: ProviderFlowRecord): Promise<Response> {
-  if (!record.reauthenticationToken) return localRefusal('denied', 'invalid_intent');
+  if (!record.reauthenticationToken) {
+    return localRefusal('denied', 'invalid_intent');
+  }
   return stepAnswer(
     context,
     record,
@@ -310,8 +340,12 @@ async function recover(context: RouteContext, session: LiveSession, record: Prov
 /** `/api/auth/provider-security/<step...>`. */
 export async function routeProviderSecurity(request: NextRequest, step: readonly string[]): Promise<Response> {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'legacy') return answer(404, { error: 'not_found' });
-  if (mode.kind === 'unavailable' || !wwwProviderSecurityStaged()) return unavailableAnswer();
+  if (mode.kind === 'legacy') {
+    return answer(404, { error: 'not_found' });
+  }
+  if (mode.kind === 'unavailable' || !wwwProviderSecurityStaged()) {
+    return unavailableAnswer();
+  }
   let client: ProviderSecurityCommandClient;
   try {
     client = createProviderSecurityCommandClient();
@@ -322,10 +356,13 @@ export async function routeProviderSecurity(request: NextRequest, step: readonly
   const context: RouteContext = { cookies: mode.cookies, client, publicOrigin };
   const path = step.join('/');
 
-  if (path === 'callback/google' || path === 'callback/apple')
+  if (path === 'callback/google' || path === 'callback/apple') {
     return handleProviderSecurityCallback(request, context, path === 'callback/google' ? 'google' : 'apple');
+  }
   if (path === 'methods') {
-    if (request.method !== 'GET') return answer(405, { error: 'method_not_allowed' });
+    if (request.method !== 'GET') {
+      return answer(405, { error: 'method_not_allowed' });
+    }
     const session = await liveSession(request, context.cookies);
     return session instanceof Response ? session : methods(context, session);
   }
@@ -337,20 +374,32 @@ export async function routeProviderSecurity(request: NextRequest, step: readonly
     'abort',
     'recover',
   ]);
-  if (!steps.has(path)) return answer(404, { error: 'not_found' });
-  if (!sameOriginPost(request, publicOrigin)) return answer(403, { error: 'origin_refused' });
+  if (!steps.has(path)) {
+    return answer(404, { error: 'not_found' });
+  }
+  if (!sameOriginPost(request, publicOrigin)) {
+    return answer(403, { error: 'origin_refused' });
+  }
   const session = await liveSession(request, context.cookies);
-  if (session instanceof Response) return session;
+  if (session instanceof Response) {
+    return session;
+  }
   // A tab that shows another account than the cookie names now writes nothing.
   const viewerChanged = requireExpectedViewer(
     request,
     { user: { id: session.userId }, authSessionId: session.authSessionId },
     { route: '/api/auth/provider-security', missing: 'reject' },
   );
-  if (viewerChanged) return viewerChanged;
-  if (path === 'start') return start(request, context, session);
+  if (viewerChanged) {
+    return viewerChanged;
+  }
+  if (path === 'start') {
+    return start(request, context, session);
+  }
   const record = flowOfSession(request, context.cookies, session);
-  if (record instanceof Response) return record;
+  if (record instanceof Response) {
+    return record;
+  }
   try {
     switch (path) {
       case 'reauthenticate/password':
@@ -366,7 +415,9 @@ export async function routeProviderSecurity(request: NextRequest, step: readonly
         return await recover(context, session, record);
     }
   } catch (error) {
-    if (!(error instanceof SealedCookieTooLarge)) throw error;
+    if (!(error instanceof SealedCookieTooLarge)) {
+      throw error;
+    }
     await abortQuietly(context.client, session.actor, record.intentToken);
     return unavailableAnswer([clearProviderFlowCookie(context.cookies, record.sameSite)]);
   }

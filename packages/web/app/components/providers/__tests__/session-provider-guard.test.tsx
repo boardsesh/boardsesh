@@ -60,8 +60,9 @@ const calls = (path: string) =>
   fetchMock.mock.calls.filter(([input]) => String(input instanceof Request ? input.url : input).endsWith(path)).length;
 
 beforeEach(async () => {
-  for (const key of [GUARD_KEY, LOCK_INSTALLATION_KEY])
+  for (const key of [GUARD_KEY, LOCK_INSTALLATION_KEY]) {
     delete (globalThis as typeof globalThis & { [key: symbol]: unknown })[key];
+  }
   reload.mockReset();
   published.length = 0;
   queryClient = undefined;
@@ -74,7 +75,9 @@ beforeEach(async () => {
   namedViewers.length = 0;
   const persistedCache = await openDB('boardsesh-react-query', 1, {
     upgrade(upgradeDb) {
-      if (!upgradeDb.objectStoreNames.contains('cache')) upgradeDb.createObjectStore('cache');
+      if (!upgradeDb.objectStoreNames.contains('cache')) {
+        upgradeDb.createObjectStore('cache');
+      }
     },
   });
   await persistedCache.clear('cache');
@@ -83,7 +86,9 @@ beforeEach(async () => {
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const endpoint = String(input instanceof Request ? input.url : input);
     const authReply = authRoute?.(endpoint);
-    if (authReply) return authReply;
+    if (authReply) {
+      return authReply;
+    }
     if (endpoint.endsWith('/api/internal/ws-auth')) {
       const probe = serverSession
         ? {
@@ -375,7 +380,9 @@ const origin = () => window.location.origin;
 
 /** NextAuth's sign-out endpoints. The POST clears the cookie. */
 function signOutRoutes(endpoint: string): Response | undefined {
-  if (endpoint.endsWith('/api/auth/csrf')) return Response.json({ csrfToken: 'fixture-csrf' });
+  if (endpoint.endsWith('/api/auth/csrf')) {
+    return Response.json({ csrfToken: 'fixture-csrf' });
+  }
   if (endpoint.endsWith('/api/auth/signout')) {
     serverSession = null;
     return Response.json({ url: `${origin()}/` });
@@ -386,13 +393,20 @@ function signOutRoutes(endpoint: string): Response | undefined {
 /** NextAuth's credentials sign-in endpoints. A good password signs in `next`. */
 function signInRoutes(next: Session, accepted: boolean) {
   return (endpoint: string): Response | undefined => {
-    if (endpoint.endsWith('/api/auth/providers'))
+    if (endpoint.endsWith('/api/auth/providers')) {
       return Response.json({
         credentials: { id: 'credentials', type: 'credentials', name: 'Credentials', signinUrl: '', callbackUrl: '' },
       });
-    if (endpoint.endsWith('/api/auth/csrf')) return Response.json({ csrfToken: 'fixture-csrf' });
-    if (!endpoint.endsWith('/api/auth/callback/credentials')) return undefined;
-    if (!accepted) return Response.json({ url: `${origin()}/api/auth/error?error=CredentialsSignin` }, { status: 401 });
+    }
+    if (endpoint.endsWith('/api/auth/csrf')) {
+      return Response.json({ csrfToken: 'fixture-csrf' });
+    }
+    if (!endpoint.endsWith('/api/auth/callback/credentials')) {
+      return undefined;
+    }
+    if (!accepted) {
+      return Response.json({ url: `${origin()}/api/auth/error?error=CredentialsSignin` }, { status: 401 });
+    }
     serverSession = next;
     return Response.json({ url: `${origin()}/` });
   };

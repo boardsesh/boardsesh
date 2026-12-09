@@ -27,7 +27,9 @@ vi.mock('@/app/lib/db/db', async () => {
         from: (table: unknown) => ({
           where: () => ({
             limit: async () => {
-              if (table === schema.boardSessions) return [{ id: SESSION_ID, boardPath: mocks.storedPath }];
+              if (table === schema.boardSessions) {
+                return [{ id: SESSION_ID, boardPath: mocks.storedPath }];
+              }
               return mocks.board ? [mocks.board] : [];
             },
           }),

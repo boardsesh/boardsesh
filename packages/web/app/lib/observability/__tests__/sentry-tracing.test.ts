@@ -154,13 +154,17 @@ describe('resolveWebTracesSampleRate: named-board climb view', () => {
  * object pattern needs every given field to match.
  */
 function matchesSdkPattern(value: string | undefined, pattern: string | RegExp): boolean {
-  if (value === undefined) return false;
+  if (value === undefined) {
+    return false;
+  }
   return typeof pattern === 'string' ? value.includes(pattern) : pattern.test(value);
 }
 
 function isIgnoredBySdk(span: { name: string; op?: string }, patterns: WebIgnoredSpanPattern[]): boolean {
   return patterns.some((pattern) => {
-    if (typeof pattern === 'string' || pattern instanceof RegExp) return matchesSdkPattern(span.name, pattern);
+    if (typeof pattern === 'string' || pattern instanceof RegExp) {
+      return matchesSdkPattern(span.name, pattern);
+    }
     const nameMatches = pattern.name ? matchesSdkPattern(span.name, pattern.name) : true;
     return nameMatches && matchesSdkPattern(span.op, pattern.op);
   });
@@ -227,7 +231,9 @@ describe('WEB_IGNORED_SPANS', () => {
     // Bare strings match as substrings in the SDK, which would silently drop
     // any future span that happens to contain the text.
     for (const pattern of WEB_IGNORED_SPANS) {
-      if (typeof pattern === 'string') throw new Error(`bare string pattern: ${pattern}`);
+      if (typeof pattern === 'string') {
+        throw new Error(`bare string pattern: ${pattern}`);
+      }
       if (pattern instanceof RegExp) {
         expect(pattern.source.startsWith('^'), pattern.source).toBe(true);
       } else {

@@ -27,14 +27,19 @@ if (existsSync(join(work, 'metal-registration.json'))) {
       registration.controlsSha256 === fileSha256(join(work, 'controls.json')),
     'Prepared source changed',
   );
-  for (const [name, hash] of Object.entries(registration.files))
+  for (const [name, hash] of Object.entries(registration.files)) {
     check(fileSha256(join(work, name)) === hash, 'Compiled harness file changed');
-  for (const name of sourceNames)
+  }
+  for (const name of sourceNames) {
     check(fileSha256(join(here, name)) === registration.files[name], 'Current Swift harness changed');
-  for (const [name, hash] of Object.entries(registration.hostHelpers))
+  }
+  for (const [name, hash] of Object.entries(registration.hostHelpers)) {
     check(fileSha256(join(here, name)) === hash, 'Host helper changed');
+  }
 } else {
-  for (const name of sourceNames) copyFileSync(join(here, name), join(work, name));
+  for (const name of sourceNames) {
+    copyFileSync(join(here, name), join(work, name));
+  }
   const compiler = run('xcrun', [
     'swiftc',
     '-O',
@@ -80,17 +85,21 @@ console.log(
     registrationSha256: fileSha256(join(work, 'metal-registration.json')),
   }),
 );
-if (options.get('--execute') !== 'yes') process.exit(0);
+if (options.get('--execute') !== 'yes') {
+  process.exit(0);
+}
 const registrationSha256 = fileSha256(join(work, 'metal-registration.json'));
 try {
   check(!existsSync(join(work, 'metal-renders')), 'Preserve existing render outputs');
   const result = run(executable, [join(work, 'inputs/inputs.json'), join(work, 'metal-renders')], { timeout: 180_000 });
   writeFileSync(join(work, 'metal-run.stdout'), result.stdout);
   writeFileSync(join(work, 'metal-run.stderr'), result.stderr);
-  for (const [name, hash] of Object.entries(files))
+  for (const [name, hash] of Object.entries(files)) {
     check(fileSha256(join(work, name)) === hash, 'Harness/native input changed');
-  for (const [name, hash] of Object.entries(registration.hostHelpers))
+  }
+  for (const [name, hash] of Object.entries(registration.hostHelpers)) {
     check(fileSha256(join(here, name)) === hash, 'Host acceptance helper changed');
+  }
   check(fileSha256(join(work, 'metal-registration.json')) === registrationSha256, 'Registration changed');
   const native = load(join(work, 'metal-renders/result.json'));
   check(
@@ -106,8 +115,12 @@ try {
     }),
   );
 } catch (error) {
-  if (error.stdout) writeFileSync(join(work, 'metal-run.stdout'), error.stdout);
-  if (error.stderr) writeFileSync(join(work, 'metal-run.stderr'), error.stderr);
+  if (error.stdout) {
+    writeFileSync(join(work, 'metal-run.stdout'), error.stdout);
+  }
+  if (error.stderr) {
+    writeFileSync(join(work, 'metal-run.stderr'), error.stderr);
+  }
   save(join(work, 'metal-invalid.json'), { registrationSha256, error: error.message });
   throw error;
 }

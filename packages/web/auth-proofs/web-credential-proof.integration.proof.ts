@@ -77,15 +77,21 @@ vi.mock('../app/lib/auth/admitted-session.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/admitted-session.server')>()),
   getAdmittedRawServerToken: async () => {
     const raw = holder.routeCredential;
-    if (!raw) return null;
+    if (!raw) {
+      return null;
+    }
     const admitted = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential: raw, secret });
     return admitted.status === 'admitted' ? raw : null;
   },
   getAdmittedServerSession: async () => {
     const raw = holder.routeCredential;
-    if (!raw) return null;
+    if (!raw) {
+      return null;
+    }
     const admitted = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential: raw, secret });
-    if (admitted.status !== 'admitted') return null;
+    if (admitted.status !== 'admitted') {
+      return null;
+    }
     return {
       user: { id: admitted.session.userId },
       authSessionId: admitted.session.authSessionId,
@@ -108,7 +114,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -126,12 +134,16 @@ const authority = {
 type JwtParameters = Parameters<NonNullable<NonNullable<NextAuthOptions['callbacks']>['jwt']>>[0];
 function callback(parameters: Partial<JwtParameters>) {
   const jwt = authOptions.callbacks?.jwt;
-  if (!jwt) throw new Error('Missing real JWT callback');
+  if (!jwt) {
+    throw new Error('Missing real JWT callback');
+  }
   return jwt(parameters as JwtParameters);
 }
 function credentialsProvider(options: NextAuthOptions) {
   const configured = options.providers.find((entry) => (entry.options?.id ?? entry.id) === 'credentials');
-  if (!configured || configured.type !== 'credentials') throw new Error('Missing credentials provider');
+  if (!configured || configured.type !== 'credentials') {
+    throw new Error('Missing credentials provider');
+  }
   return { ...configured, ...configured.options };
 }
 async function signIn(existing?: { id: string; email: string }) {
@@ -157,7 +169,9 @@ async function signIn(existing?: { id: string; email: string }) {
     { email, password: ' exact-password ' },
     { headers: {} },
   );
-  if (!user?.webCredentialProof) throw new Error('Missing real backend proof');
+  if (!user?.webCredentialProof) {
+    throw new Error('Missing real backend proof');
+  }
   return { id, email, user, proof: user.webCredentialProof };
 }
 
@@ -186,7 +200,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing owned server address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Missing owned server address');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -209,7 +225,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     vi.unstubAllGlobals();
   });
   afterAll(async () => {
-    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
     await environment?.close();
   });
 
@@ -301,8 +319,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     expect(claims).toMatchObject({ sub: id, authSessionId: sid, gen: 1, auth_time: authTime, link_guarded: true });
     const sourceExpiry = original?.exp;
     const replacementExpiry = claims?.exp;
-    if (typeof sourceExpiry !== 'number' || typeof replacementExpiry !== 'number')
+    if (typeof sourceExpiry !== 'number' || typeof replacementExpiry !== 'number') {
       throw new Error('Missing signed expiry');
+    }
     expect(replacementExpiry).toBeLessThanOrEqual(sourceExpiry);
     expect((await environment.database.select().from(users).where(eq(users.id, id)))[0].emailVerified).toBeNull();
   });
@@ -435,7 +454,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     const client = createWebOAuthCommandClient();
     const raw = await encode({ token: { sub: accepted.id }, secret, maxAge: 3600 });
     const decoded = await decode({ token: raw, secret });
-    if (!decoded) throw new Error('Historical fixture refused');
+    if (!decoded) {
+      throw new Error('Historical fixture refused');
+    }
     const historical = await callback({ token: decoded });
     const actorCookie = await encode({ token: historical, secret, maxAge: 3600 });
     async function resolve(actor: string | null) {
@@ -450,7 +471,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
         name: null,
         image: null,
       });
-      if (reply.outcome !== 'resolved' || !reply.credentialProof) throw new Error('Mounted OAuth resolution refused');
+      if (reply.outcome !== 'resolved' || !reply.credentialProof) {
+        throw new Error('Mounted OAuth resolution refused');
+      }
       return reply;
     }
     const linked = await resolve(actorCookie);
@@ -477,7 +500,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     expect(updated.auth_time).toBeUndefined();
     const linkedCookie = await encode({ token: updated, secret, maxAge: 3600 });
     const nativeProvider = authOptions.providers.find((entry) => (entry.options?.id ?? entry.id) === 'native-oauth');
-    if (!nativeProvider || nativeProvider.type !== 'credentials') throw new Error('Missing actual transfer provider');
+    if (!nativeProvider || nativeProvider.type !== 'credentials') {
+      throw new Error('Missing actual transfer provider');
+    }
     const native = { ...nativeProvider, ...nativeProvider.options };
     holder.routeCredential = linkedCookie;
     const nativeRedirect = await mountedNativeCallback(
@@ -485,11 +510,17 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     );
     holder.routeCredential = undefined;
     const redirectMatch = (await nativeRedirect.text()).match(/window\.location\.href=(".*?")/);
-    if (!redirectMatch) throw new Error('Actual mounted native callback did not redirect');
+    if (!redirectMatch) {
+      throw new Error('Actual mounted native callback did not redirect');
+    }
     const transferToken = new URL(JSON.parse(redirectMatch[1]) as string).searchParams.get('transferToken');
-    if (!transferToken) throw new Error('Actual mounted native callback did not issue a transfer');
+    if (!transferToken) {
+      throw new Error('Actual mounted native callback did not issue a transfer');
+    }
     const nativeUser = await native.authorize({ transferToken }, { headers: {} });
-    if (!nativeUser) throw new Error('Actual transfer verifier refused synthetic proof');
+    if (!nativeUser) {
+      throw new Error('Actual transfer verifier refused synthetic proof');
+    }
     const transferred = await callback({
       token: { sub: accepted.id },
       user: nativeUser,
@@ -499,10 +530,11 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
     expect(transferred.auth_time).toBeUndefined();
     const transferCookie = await encode({ token: transferred, secret, maxAge: 3600 });
     await forwardWebSignOut(transferCookie);
-    for (const credential of [raw, actorCookie, linkedCookie, transferCookie])
+    for (const credential of [raw, actorCookie, linkedCookie, transferCookie]) {
       expect(
         (await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret })).status,
       ).toBe('denied');
+    }
     const fresh = await resolve(null);
     expect(fresh.credentialProof?.requiresAccountCutoff).toBeUndefined();
     const freshClaims = await callback({
@@ -533,7 +565,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
       async function bridge(credential: string) {
         const outcome = await bridgeLegacyCredential(environment.database, credential, secret, bridgeKey, 'on');
         expect(outcome.status).toBe('bridged');
-        if (outcome.status !== 'bridged') throw new Error('Synthetic alias was refused');
+        if (outcome.status !== 'bridged') {
+          throw new Error('Synthetic alias was refused');
+        }
         bridgedSessionIds.add(outcome.session.id);
         canonicalAliases.push(outcome.token);
         return outcome.session;
@@ -541,7 +575,9 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
       await Promise.all(raw.map(bridge));
       const children = await Promise.all(
         decodedRaw.map(async (claims) => {
-          if (!claims) throw new Error('Actual decoder refused historical fixture');
+          if (!claims) {
+            throw new Error('Actual decoder refused historical fixture');
+          }
           const renewed = await callback({ token: claims });
           expect(renewed.legacy_no_sid).toBe(true);
           expect(renewed.auth_time).toBeUndefined();
@@ -551,12 +587,15 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
       const childAliases = await Promise.all(children.map(bridge));
       expect(childAliases[0].id).not.toBe(childAliases[1].id);
       expect(canonicalAliases).toHaveLength(bridgedSessionIds.size);
-      if (removeOptionalLineage)
+      if (removeOptionalLineage) {
         await environment.database.delete(authCredentialLineage).where(eq(authCredentialLineage.userId, accepted.id));
+      }
       for (const token of canonicalAliases) {
         const admitted = await readFirstPartySession(environment.database, { kind: 'canonical-token', token });
         expect(admitted.status).toBe('admitted');
-        if (admitted.status !== 'admitted') throw new Error('Synthetic canonical alias was refused');
+        if (admitted.status !== 'admitted') {
+          throw new Error('Synthetic canonical alias was refused');
+        }
         expect(admitted.session.requiresAccountCutoff).toBe(true);
         expect(admitted.session.authenticatedAt).toBeNull();
       }
@@ -573,13 +612,18 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
       await Promise.all([
         forwardWebSignOut(children[0]),
         ...decodedRaw.map(async (claims) => {
-          if (!claims) throw new Error('Missing historical fixture');
+          if (!claims) {
+            throw new Error('Missing historical fixture');
+          }
           const renewal = await callback({ token: { ...claims } });
           const credential = await encode({ token: renewal, secret, maxAge: 3600 });
           concurrentChildren.push(credential);
           const outcome = await bridgeLegacyCredential(environment.database, credential, secret, bridgeKey, 'on');
-          if (outcome.status === 'bridged') canonicalAliases.push(outcome.token);
-          else expect(outcome.status).toBe('denied');
+          if (outcome.status === 'bridged') {
+            canonicalAliases.push(outcome.token);
+          } else {
+            expect(outcome.status).toBe('denied');
+          }
         }),
       ]);
       children.push(...concurrentChildren);
@@ -591,10 +635,11 @@ describe('real backend RPC → real web JWT callback → encrypted cookie admiss
           'denied',
         );
       }
-      for (const token of canonicalAliases)
+      for (const token of canonicalAliases) {
         expect((await readFirstPartySession(environment.database, { kind: 'canonical-token', token })).status).toBe(
           'denied',
         );
+      }
 
       // Exact unchanged password bytes still authenticate under the new generation.
       const later = await signIn(accepted);

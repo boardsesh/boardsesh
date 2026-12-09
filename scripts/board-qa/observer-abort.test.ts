@@ -151,21 +151,28 @@ describe('first-cause observer abort', () => {
         const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
         const route = `${options?.method ?? 'GET'} ${url.pathname}`;
         requests.push(route);
-        if (url.pathname === '/status')
+        if (url.pathname === '/status') {
           return response({
             ready: true,
             build: { profileRunnerBundleId: phone.runnerBundleId, profileRunnerPid: 41 },
             ios: { sdkVersion: '27' },
           });
-        if (url.pathname === '/session') return response({ sessionId: 'owned-session' });
+        }
+        if (url.pathname === '/session') {
+          return response({ sessionId: 'owned-session' });
+        }
         if (url.pathname.endsWith('/elements')) {
           lookupSignal = options?.signal ?? undefined;
           return await new Promise<Response>((resolveResponse) => {
             deliverLookup = () => resolveResponse(response([{ ELEMENT: 'owned-element' }]));
           });
         }
-        if (url.pathname.endsWith('/source')) return response('<source/>');
-        if (options?.method === 'DELETE') return response(null);
+        if (url.pathname.endsWith('/source')) {
+          return response('<source/>');
+        }
+        if (options?.method === 'DELETE') {
+          return response(null);
+        }
         throw new Error(`Unexpected WDA action ${route}`);
       }),
     );

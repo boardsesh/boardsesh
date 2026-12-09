@@ -33,7 +33,9 @@ const REPOSITORY = 'boardsesh/boardsesh';
 
 function readManifest(files: ReadonlyMap<string, Buffer>) {
   const validated = validateScreenshotFixtureManifest(JSON.parse(files.get('manifest.json')!.toString()));
-  if (!validated.ok) throw new Error('Invalid recording manifest');
+  if (!validated.ok) {
+    throw new Error('Invalid recording manifest');
+  }
   return validated.manifest;
 }
 function readFixture(files: ReadonlyMap<string, Buffer>, entry: GraphqlManifestEntry): GraphqlFixtureFile {
@@ -50,8 +52,9 @@ function readFixture(files: ReadonlyMap<string, Buffer>, entry: GraphqlManifestE
     fixture.variablesHash !== entry.variablesHash ||
     entry.file !== `graphql/${entry.operationName}/${key.variablesHash.slice(0, 16)}.json` ||
     !Number.isFinite(Date.parse(fixture.recordedAt))
-  )
+  ) {
     throw new Error('Recorded fixture identity or hashes differ');
+  }
   return fixture;
 }
 
@@ -95,24 +98,29 @@ export function importMobileSmokeQaFixtures(options: ImportSmokeQaOptions) {
     source.accountEmail !== base.accountEmail ||
     !base.accountUserId ||
     source.accountUserId !== base.accountUserId
-  )
+  ) {
     throw new Error('Smoke recording account, upstream or flow differs');
+  }
 
   // The existing snapshot proves this is the default Kilter wall, not a new Quantum identity.
   const resolveEntry = base.graphql.find((entry) => entry.operationName === 'ResolveBoardForUuid');
-  if (!resolveEntry) throw new Error('Missing original smoke wall identity');
+  if (!resolveEntry) {
+    throw new Error('Missing original smoke wall identity');
+  }
   const resolved = readFixture(previous, resolveEntry);
   if (
     canonicalJson(resolved.variables) !== canonicalJson({ boardUuid: BOARD_UUID }) ||
     !resolved.response ||
     typeof resolved.response !== 'object' ||
     !('data' in resolved.response)
-  )
+  ) {
     throw new Error('Original smoke wall differs');
+  }
   const resolvedBoard = (resolved.response as { data: { resolveBoardForUuid: { boardId: number; boardType: string } } })
     .data.resolveBoardForUuid;
-  if (resolvedBoard?.boardId !== 4 || resolvedBoard.boardType !== 'kilter')
+  if (resolvedBoard?.boardId !== 4 || resolvedBoard.boardType !== 'kilter') {
     throw new Error('Original smoke wall differs');
+  }
 
   const requests = requiredSmokeQaRequests(base.accountUserId);
   const additions = requests.map((request) => {
@@ -121,12 +129,15 @@ export function importMobileSmokeQaFixtures(options: ImportSmokeQaOptions) {
       base.graphql.some(
         (entry) => entry.operationName === request.operationName && entry.variablesHash === key.variablesHash,
       )
-    )
+    ) {
       throw new Error('Target request already recorded; never replace an existing fixture');
+    }
     const matches = source.graphql.filter(
       (entry) => entry.operationName === request.operationName && entry.variablesHash === key.variablesHash,
     );
-    if (matches.length !== 1) throw new Error(`Missing exact ${request.operationName} recording`);
+    if (matches.length !== 1) {
+      throw new Error(`Missing exact ${request.operationName} recording`);
+    }
     const entry = matches[0]!;
     const fixture = readFixture(options.recordedFiles, entry);
     if (
@@ -134,8 +145,9 @@ export function importMobileSmokeQaFixtures(options: ImportSmokeQaOptions) {
       canonicalJson(fixture.variables) !== canonicalJson(request.variables) ||
       canonicalJson(fixture.response) !== canonicalJson(request.response) ||
       previous.has(entry.file)
-    )
+    ) {
       throw new Error(`Unexpected ${request.operationName} response or request`);
+    }
     return { entry, fixture, bytes: options.recordedFiles.get(entry.file)! };
   });
   const latestRecordedAt = additions
@@ -151,7 +163,9 @@ export function importMobileSmokeQaFixtures(options: ImportSmokeQaOptions) {
     graphql: [...base.graphql, ...additions.map(({ entry }) => entry)],
   });
   const candidate = new Map(previous);
-  for (const { entry, bytes } of additions) candidate.set(entry.file, bytes);
+  for (const { entry, bytes } of additions) {
+    candidate.set(entry.file, bytes);
+  }
   candidate.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
   const compressed = gzipSync(
     JSON.stringify({
@@ -173,9 +187,11 @@ export function importMobileSmokeQaFixtures(options: ImportSmokeQaOptions) {
     files: candidate.size,
   };
   const applied = applyFixtureOverlay(baseline, options.reference.sha256, compressed, overlay);
-  for (const [path, bytes] of previous)
-    if (path !== 'manifest.json' && !applied.get(path)?.equals(bytes))
+  for (const [path, bytes] of previous) {
+    if (path !== 'manifest.json' && !applied.get(path)?.equals(bytes)) {
       throw new Error('Existing recording bytes changed');
+    }
+  }
   return {
     compressed,
     reference: { ...options.reference, overlay },
@@ -233,16 +249,18 @@ function recordingRun(runId: string): RecordingRun {
             step.conclusion === 'success',
         ),
     )
-  )
+  ) {
     throw new Error('A successful dispatched Android smoke recording is required');
+  }
   execFileSync('git', ['merge-base', '--is-ancestor', run.headSha, 'HEAD']);
   return run;
 }
 
 export async function main(args = process.argv.slice(2)) {
   const [runId, outputDirectory] = args;
-  if (args.length !== 2 || !runId || !/^[1-9][0-9]*$/.test(runId) || !outputDirectory)
+  if (args.length !== 2 || !runId || !/^[1-9][0-9]*$/.test(runId) || !outputDirectory) {
     throw new Error('Usage: import-mobile-smoke-qa-fixtures.ts <successful-recording-run-id> <output-directory>');
+  }
   const before = recordingRun(runId);
   const recordedDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-smoke-recording-'));
   execFileSync('gh', [
@@ -258,7 +276,9 @@ export async function main(args = process.argv.slice(2)) {
   ]);
   const recordedFiles = new Map<string, Buffer>();
   for (const entry of readdirSync(recordedDirectory, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
+    if (!entry.isFile()) {
+      continue;
+    }
     const absolute = join(entry.parentPath, entry.name);
     recordedFiles.set(absolute.slice(recordedDirectory.length + 1), readFileSync(absolute));
   }
@@ -270,8 +290,9 @@ export async function main(args = process.argv.slice(2)) {
     overlayBytes: reference.overlay ? readFileSync(resolve(reference.overlay.path)) : undefined,
     recordedFiles,
   });
-  if (canonicalJson(recordingRun(runId)) !== canonicalJson(before))
+  if (canonicalJson(recordingRun(runId)) !== canonicalJson(before)) {
     throw new Error('Recording run changed during import');
+  }
   mkdirSync(outputDirectory, { recursive: true });
   writeFileSync(join(outputDirectory, `${result.reference.overlay.sha256}.json.gz`), result.compressed, { flag: 'wx' });
   writeFileSync(join(outputDirectory, 'shared.reference.json'), `${JSON.stringify(result.reference, null, 2)}\n`, {
@@ -284,8 +305,9 @@ export async function main(args = process.argv.slice(2)) {
   );
   console.log(JSON.stringify({ sourceRunUrl: before.url, ...result.proof }));
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch(() => {
     console.error('Native smoke fixture import failed; no candidate was approved.');
     process.exitCode = 1;
   });
+}

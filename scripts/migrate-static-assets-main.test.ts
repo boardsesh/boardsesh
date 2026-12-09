@@ -20,28 +20,39 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
       async send(command: GetObjectCommand | ListObjectsV2Command | PutObjectCommand) {
         const endpoint = this.config.endpoint;
         const bucket = storage.buckets.get(endpoint);
-        if (!bucket) throw new Error('Unexpected endpoint');
+        if (!bucket) {
+          throw new Error('Unexpected endpoint');
+        }
         storage.calls.push({
           endpoint,
           operation: command.constructor.name,
           key: 'Key' in command.input ? command.input.Key : undefined,
         });
-        if (command instanceof original.ListObjectsV2Command)
+        if (command instanceof original.ListObjectsV2Command) {
           return {
             Contents: [...bucket]
               .filter(([key]) => key.startsWith(command.input.Prefix ?? ''))
               .map(([Key, object]) => ({ Key, Size: object.body.length })),
           };
+        }
         const key = command.input.Key;
-        if (!key) throw new Error('Missing key');
+        if (!key) {
+          throw new Error('Missing key');
+        }
         if (command instanceof original.GetObjectCommand) {
           const object = bucket.get(key);
-          if (!object) throw { $metadata: { httpStatusCode: 404 } };
+          if (!object) {
+            throw { $metadata: { httpStatusCode: 404 } };
+          }
           return { ...object.metadata, ContentLength: object.body.length, Body: Readable.from([object.body]) };
         }
-        if (bucket.has(key) && command.input.IfNoneMatch === '*') throw { $metadata: { httpStatusCode: 412 } };
+        if (bucket.has(key) && command.input.IfNoneMatch === '*') {
+          throw { $metadata: { httpStatusCode: 412 } };
+        }
         const { Body, Bucket: _bucket, Key: _key, ...metadata } = command.input;
-        if (!(Body instanceof Uint8Array)) throw new Error('Expected binary asset');
+        if (!(Body instanceof Uint8Array)) {
+          throw new Error('Expected binary asset');
+        }
         bucket.set(key, { body: Buffer.from(Body), metadata });
         return {};
       }
@@ -81,8 +92,9 @@ beforeEach(() => {
     STATIC_ASSETS_LEGACY_AWS_SECRET_ACCESS_KEY: 'legacy-secret',
     STATIC_ASSETS_R2_AWS_ACCESS_KEY_ID: 'r2-key',
     STATIC_ASSETS_R2_AWS_SECRET_ACCESS_KEY: 'r2-secret',
-  }))
+  })) {
     vi.stubEnv(name, configured);
+  }
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -113,7 +125,9 @@ describe('static migration main rollback', () => {
   });
   it.each([{ flags: [] }, { flags: ['--verify-only'] }])('reverse $flags is read-only', async ({ flags }) => {
     const current = asset('shared');
-    for (const bucket of storage.buckets.values()) bucket.set(current.key, current.object);
+    for (const bucket of storage.buckets.values()) {
+      bucket.set(current.key, current.object);
+    }
     await main(['--reverse', ...flags]);
     expect(writes()).toEqual([]);
   });

@@ -117,8 +117,9 @@ describe('recorded replay overlays', () => {
       expect(recording.upstream).toBe('https://ws.boardsesh.com');
       expect(recording.response.errors).toBeUndefined();
     }
-    for (const recording of recordings.filter((recording) => recording.operationName === 'GetCrewFeed'))
+    for (const recording of recordings.filter((recording) => recording.operationName === 'GetCrewFeed')) {
       expect(recording.response.data.crewFeed.items).toHaveLength(20);
+    }
     expect(recordings.some((recording) => recording.operationName === 'GetSessionWorkoutHeadlines')).toBe(true);
   });
 });

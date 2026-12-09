@@ -40,8 +40,9 @@ export function parseMigrationOptions(arguments_: readonly string[]): { mode: Mi
     throw new Error('Supported flags: --dry-run, --apply, --verify-only, --reverse');
   }
   const modes = flags.filter((flag) => flag !== '--reverse');
-  if (modes.length > 1 || flags.filter((flag) => flag === '--reverse').length > 1)
+  if (modes.length > 1 || flags.filter((flag) => flag === '--reverse').length > 1) {
     throw new Error('Choose exactly one migration mode and at most one --reverse flag');
+  }
   return {
     mode: modes[0] === '--apply' ? 'apply' : modes[0] === '--verify-only' ? 'verify-only' : 'dry-run',
     reverse: flags.includes('--reverse'),
@@ -55,12 +56,20 @@ export async function inventoryAssets(store: AssetStore): Promise<string[]> {
   while (true) {
     const page = await store.list(token);
     for (const key of page.keys) {
-      if (key === 'static/v1/manifest.json') continue;
-      if (!IMMUTABLE_KEY.test(key)) throw new Error(`Unknown immutable asset key: ${key}`);
-      if (keys.has(key)) throw new Error(`Duplicate asset in listing: ${key}`);
+      if (key === 'static/v1/manifest.json') {
+        continue;
+      }
+      if (!IMMUTABLE_KEY.test(key)) {
+        throw new Error(`Unknown immutable asset key: ${key}`);
+      }
+      if (keys.has(key)) {
+        throw new Error(`Duplicate asset in listing: ${key}`);
+      }
       keys.add(key);
     }
-    if (!page.truncated) break;
+    if (!page.truncated) {
+      break;
+    }
     if (!page.nextToken || seenTokens.has(page.nextToken)) {
       throw new Error('Incomplete asset listing: missing or repeated continuation token');
     }
@@ -93,13 +102,21 @@ async function inspectAsset(key: string, asset: StoredAsset, retainBody: boolean
   let bytes = 0;
   for await (const chunk of asset.body) {
     bytes += chunk.byteLength;
-    if (bytes > asset.bytes) throw new Error(`Asset body exceeds ContentLength: ${key}`);
+    if (bytes > asset.bytes) {
+      throw new Error(`Asset body exceeds ContentLength: ${key}`);
+    }
     digest.update(chunk);
-    if (retainBody) chunks.push(chunk);
+    if (retainBody) {
+      chunks.push(chunk);
+    }
   }
-  if (bytes !== asset.bytes) throw new Error(`Asset body differs from ContentLength: ${key}`);
+  if (bytes !== asset.bytes) {
+    throw new Error(`Asset body differs from ContentLength: ${key}`);
+  }
   const hash = digest.digest();
-  if (hash.toString('hex') !== IMMUTABLE_KEY.exec(key)?.[1]) throw new Error(`Corrupt immutable asset: ${key}`);
+  if (hash.toString('hex') !== IMMUTABLE_KEY.exec(key)?.[1]) {
+    throw new Error(`Corrupt immutable asset: ${key}`);
+  }
   return { contents: retainBody ? Buffer.concat(chunks) : undefined, checksum: hash.toString('base64') };
 }
 
@@ -115,17 +132,24 @@ function isPreconditionFailed(error: unknown): boolean {
 export async function migrateStaticAssets(source: AssetStore, destination: AssetStore, mode: MigrationMode) {
   // Complete both inventories before allowing any write, including keys outside today's catalog.
   const sourceKeys = await inventoryAssets(source);
-  if (mode !== 'dry-run' && !sourceKeys.length) throw new Error('Empty historical source inventory');
+  if (mode !== 'dry-run' && !sourceKeys.length) {
+    throw new Error('Empty historical source inventory');
+  }
   const destinationKeys = new Set(await inventoryAssets(destination));
   const missingKeys = sourceKeys.filter((key) => !destinationKeys.has(key));
-  if (mode === 'dry-run')
+  if (mode === 'dry-run') {
     return { sourceObjects: sourceKeys.length, missingObjects: missingKeys.length, copiedObjects: 0 };
-  if (mode === 'verify-only' && missingKeys.length) throw new Error(`Missing historical assets: ${missingKeys.length}`);
+  }
+  if (mode === 'verify-only' && missingKeys.length) {
+    throw new Error(`Missing historical assets: ${missingKeys.length}`);
+  }
   let copiedObjects = 0;
   let provedConditionalWrite = false;
   for (const key of sourceKeys) {
     const sourceAsset = await source.get(key);
-    if (!sourceAsset) throw new Error(`Source asset disappeared: ${key}`);
+    if (!sourceAsset) {
+      throw new Error(`Source asset disappeared: ${key}`);
+    }
     let destinationAsset = await destination.get(key);
     const inspectedSource = await inspectAsset(
       key,
@@ -133,17 +157,25 @@ export async function migrateStaticAssets(source: AssetStore, destination: Asset
       !destinationAsset || (mode === 'apply' && !provedConditionalWrite),
     );
     if (!destinationAsset) {
-      if (mode !== 'apply') throw new Error(`Missing historical asset: ${key}`);
+      if (mode !== 'apply') {
+        throw new Error(`Missing historical asset: ${key}`);
+      }
       try {
-        if (!inspectedSource.contents) throw new Error(`Missing buffered source asset: ${key}`);
+        if (!inspectedSource.contents) {
+          throw new Error(`Missing buffered source asset: ${key}`);
+        }
         await destination.put(key, inspectedSource.contents, portableMetadata(sourceAsset), inspectedSource.checksum);
         copiedObjects += 1;
       } catch (error) {
-        if (!isPreconditionFailed(error)) throw error;
+        if (!isPreconditionFailed(error)) {
+          throw error;
+        }
       }
       // Verify both successful writes and a concurrent writer's 412 response.
       destinationAsset = await destination.get(key);
-      if (!destinationAsset) throw new Error(`Destination asset missing after upload: ${key}`);
+      if (!destinationAsset) {
+        throw new Error(`Destination asset missing after upload: ${key}`);
+      }
     }
     await inspectAsset(key, destinationAsset, false);
     if (
@@ -153,16 +185,22 @@ export async function migrateStaticAssets(source: AssetStore, destination: Asset
       throw new Error(`Historical asset metadata mismatch: ${key}`);
     }
     if (mode === 'apply' && !provedConditionalWrite) {
-      if (!inspectedSource.contents) throw new Error(`Missing buffered source asset: ${key}`);
+      if (!inspectedSource.contents) {
+        throw new Error(`Missing buffered source asset: ${key}`);
+      }
       let rejectedDuplicate = false;
       try {
         // Identical bytes/metadata are safe even if a provider ignores IfNoneMatch.
         await destination.put(key, inspectedSource.contents, portableMetadata(sourceAsset), inspectedSource.checksum);
       } catch (error) {
-        if (!isPreconditionFailed(error)) throw error;
+        if (!isPreconditionFailed(error)) {
+          throw error;
+        }
         rejectedDuplicate = true;
       }
-      if (!rejectedDuplicate) throw new Error(`Conditional-write protection was ignored: ${key}`);
+      if (!rejectedDuplicate) {
+        throw new Error(`Conditional-write protection was ignored: ${key}`);
+      }
       provedConditionalWrite = true;
     }
   }

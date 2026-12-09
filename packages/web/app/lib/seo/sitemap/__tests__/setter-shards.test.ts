@@ -76,7 +76,9 @@ const setters = vi.hoisted(() => ({ itemCount: 25_000, buildCalls: 0, summaryThr
 
 vi.mock('../setter-query', () => ({
   fetchSetterSitemapSummary: async () => {
-    if (setters.summaryThrows) throw new Error('setters summary unavailable');
+    if (setters.summaryThrows) {
+      throw new Error('setters summary unavailable');
+    }
     return {
       itemCount: setters.itemCount,
       lastModified: new Date('2026-05-04T11:22:33.000Z'),

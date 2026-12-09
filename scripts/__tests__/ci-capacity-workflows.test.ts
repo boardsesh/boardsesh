@@ -11,12 +11,16 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   const lines = source.split('\n');
   const prefix = `${' '.repeat(indentation)}${key}:`;
   const startIndex = lines.findIndex((line) => line.startsWith(prefix));
-  if (startIndex < 0) throw new Error(`missing ${key} mapping`);
+  if (startIndex < 0) {
+    throw new Error(`missing ${key} mapping`);
+  }
 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     if (line.length - line.trimStart().length <= indentation) {
       endIndex = lineIndex;
       break;

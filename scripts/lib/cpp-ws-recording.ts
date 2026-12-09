@@ -126,8 +126,9 @@ function sameSets(first: string, second: readonly number[]): boolean {
 }
 function pathMatches(path: string, board: NonNullable<OwnerResponse['board']>, nativeZero = false): boolean {
   const parts = path.split('/').filter(Boolean);
-  if (parts[0] === 'b')
+  if (parts[0] === 'b') {
     return !nativeZero && parts.length === 3 && parts[1] === board.slug && Number(parts[2]) === board.angle;
+  }
   return (
     parts.length === 5 &&
     parts[0] === board.boardType &&
@@ -187,8 +188,12 @@ export function createCppWsRecording(options: Options) {
 
   async function verify(token: string): Promise<OwnerResponse> {
     const scope = options.scope();
-    if (!scope) throw fail('owner', 'scope');
-    if (!options.authorizeToken(token)) throw fail('owner', 'token-subject');
+    if (!scope) {
+      throw fail('owner', 'scope');
+    }
+    if (!options.authorizeToken(token)) {
+      throw fail('owner', 'token-subject');
+    }
     const startedAt = Date.now();
     let response: Response;
     try {
@@ -222,34 +227,72 @@ export function createCppWsRecording(options: Options) {
       throw fail('owner', 'response-shape');
     }
     const board = owner?.board;
-    if (!response.ok) throw fail('owner', 'http-status');
-    if (body.errors?.length) throw fail('owner', 'graphql-errors');
-    if (!owner) throw fail('owner', 'owner-data');
-    if (owner.profile?.id !== scope.accountUserId) throw fail('owner', 'profile-owner');
-    if (!session) throw fail('owner', 'session-present');
-    if (session.createdByUserId !== scope.accountUserId) throw fail('owner', 'session-owner');
-    if (session.isPublic !== false) throw fail('owner', 'session-private');
-    if (owner.sessionStatus !== 'active') throw fail('owner', 'session-active');
-    if (!board) throw fail('owner', 'board-present');
-    if (board.uuid !== scope.boardUuid) throw fail('owner', 'board-id');
-    if (board.ownerId !== scope.accountUserId) throw fail('owner', 'board-owner');
-    if (board.boardType !== scope.primary.boardType) throw fail('owner', 'board-family');
-    if (!pathMatches(session.boardPath, board)) throw fail('owner', 'board-path');
+    if (!response.ok) {
+      throw fail('owner', 'http-status');
+    }
+    if (body.errors?.length) {
+      throw fail('owner', 'graphql-errors');
+    }
+    if (!owner) {
+      throw fail('owner', 'owner-data');
+    }
+    if (owner.profile?.id !== scope.accountUserId) {
+      throw fail('owner', 'profile-owner');
+    }
+    if (!session) {
+      throw fail('owner', 'session-present');
+    }
+    if (session.createdByUserId !== scope.accountUserId) {
+      throw fail('owner', 'session-owner');
+    }
+    if (session.isPublic !== false) {
+      throw fail('owner', 'session-private');
+    }
+    if (owner.sessionStatus !== 'active') {
+      throw fail('owner', 'session-active');
+    }
+    if (!board) {
+      throw fail('owner', 'board-present');
+    }
+    if (board.uuid !== scope.boardUuid) {
+      throw fail('owner', 'board-id');
+    }
+    if (board.ownerId !== scope.accountUserId) {
+      throw fail('owner', 'board-owner');
+    }
+    if (board.boardType !== scope.primary.boardType) {
+      throw fail('owner', 'board-family');
+    }
+    if (!pathMatches(session.boardPath, board)) {
+      throw fail('owner', 'board-path');
+    }
     if (board.boardType !== 'spray') {
-      if (board.layoutId !== scope.primary.layoutId) throw fail('owner', 'board-layout');
-      if (board.sizeId !== scope.primary.sizeId) throw fail('owner', 'board-size');
-      if (board.angle !== scope.primary.angle) throw fail('owner', 'board-angle');
-      if (!sameSets(board.setIds, scope.primary.setIds ?? [])) throw fail('owner', 'board-sets');
+      if (board.layoutId !== scope.primary.layoutId) {
+        throw fail('owner', 'board-layout');
+      }
+      if (board.sizeId !== scope.primary.sizeId) {
+        throw fail('owner', 'board-size');
+      }
+      if (board.angle !== scope.primary.angle) {
+        throw fail('owner', 'board-angle');
+      }
+      if (!sameSets(board.setIds, scope.primary.setIds ?? [])) {
+        throw fail('owner', 'board-sets');
+      }
     }
     return owner;
   }
 
   async function ensure(token: string): Promise<void> {
-    if (closed) throw fail('lifecycle', 'closed');
+    if (closed) {
+      throw fail('lifecycle', 'closed');
+    }
     const owner = await verify(token).catch(() => {
       throw fail('owner', 'verification-rejected');
     });
-    if (closed) throw fail('lifecycle', 'closed');
+    if (closed) {
+      throw fail('lifecycle', 'closed');
+    }
     verified = owner;
     if (!ready) {
       ready = new Promise<void>((resolve, reject) => {
@@ -280,7 +323,9 @@ export function createCppWsRecording(options: Options) {
           clearTimeout(timer);
           reject(fail(closed ? 'lifecycle' : 'presence', closed ? 'closed' : 'socket-closed'));
           for (const listener of listeners.values()) {
-            if (listener.timer) clearTimeout(listener.timer);
+            if (listener.timer) {
+              clearTimeout(listener.timer);
+            }
             listener.sink({
               id: listener.localId,
               type: 'error',
@@ -291,7 +336,9 @@ export function createCppWsRecording(options: Options) {
         });
         let presenceReceived = false;
         socket.on('message', (raw) => {
-          if (closed) return;
+          if (closed) {
+            return;
+          }
           let frame: WireFrame;
           try {
             const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
@@ -372,7 +419,9 @@ export function createCppWsRecording(options: Options) {
             return;
           }
           const listener = frame.id ? listeners.get(frame.id) : undefined;
-          if (!listener) return;
+          if (!listener) {
+            return;
+          }
           const data = payload?.data as
             | Record<string, { __typename?: string; id?: string; isPublic?: boolean; boardPath?: string }>
             | undefined;
@@ -400,7 +449,9 @@ export function createCppWsRecording(options: Options) {
                 type: 'error',
                 payload: [{ message: 'CPP upstream join scope did not match' }],
               });
-              if (listener.timer) clearTimeout(listener.timer);
+              if (listener.timer) {
+                clearTimeout(listener.timer);
+              }
               listeners.delete(frame.id!);
               socket.send(JSON.stringify({ id: frame.id, type: 'complete' }));
               return;
@@ -420,28 +471,41 @@ export function createCppWsRecording(options: Options) {
             listener.recorded = true;
           }
           listener.sink({ ...frame, id: listener.localId });
-          if (frame.type === 'error' || payload?.errors) diagnostic('operation', 'upstream-errors');
+          if (frame.type === 'error' || payload?.errors) {
+            diagnostic('operation', 'upstream-errors');
+          }
           if (frame.type === 'complete' || frame.type === 'error') {
-            if (listener.timer) clearTimeout(listener.timer);
+            if (listener.timer) {
+              clearTimeout(listener.timer);
+            }
             listeners.delete(frame.id!);
           }
         });
       });
     }
     await ready;
-    if (closed) throw fail('lifecycle', 'closed');
-    if (upstream?.readyState !== WebSocket.OPEN) throw fail('lifecycle', 'ready-state');
+    if (closed) {
+      throw fail('lifecycle', 'closed');
+    }
+    if (upstream?.readyState !== WebSocket.OPEN) {
+      throw fail('lifecycle', 'ready-state');
+    }
   }
 
   return {
     async preparePreview(operation: CppWsOperation, token: string): Promise<void> {
-      if (canonicalCampaignDocument(operation.query) !== canonicalCampaignDocument(GET_SESSION)) return;
-      if (operation.variables?.sessionId !== options.scope()?.sessionId) return;
+      if (canonicalCampaignDocument(operation.query) !== canonicalCampaignDocument(GET_SESSION)) {
+        return;
+      }
+      if (operation.variables?.sessionId !== options.scope()?.sessionId) {
+        return;
+      }
       if (
         Object.keys(operation.variables ?? {}).join(',') !== 'sessionId' ||
         (operation.operationName && operation.operationName !== 'GetSession')
-      )
+      ) {
         throw fail('preview', 'variable-keys');
+      }
       await ensure(token);
     },
     async subscribe(
@@ -452,7 +516,9 @@ export function createCppWsRecording(options: Options) {
       current: () => boolean = () => true,
     ): Promise<(() => void) | null> {
       const declared = getOperationAST(parse(operation.query))?.name?.value;
-      if (!['JoinSession', 'QueueUpdates', 'SessionUpdates'].includes(declared ?? '')) return null;
+      if (!['JoinSession', 'QueueUpdates', 'SessionUpdates'].includes(declared ?? '')) {
+        return null;
+      }
       const name = documents.get(canonicalCampaignDocument(operation.query));
       const minimalJoin =
         canonicalCampaignDocument(operation.query) === canonicalCampaignDocument(NATIVE_CAMPAIGN_JOIN_QUERY);
@@ -466,22 +532,44 @@ export function createCppWsRecording(options: Options) {
             ? ['sessionId', 'boardPath']
             : ['sessionId', 'boardPath', 'username', 'avatarUrl']
           : ['sessionId'];
-      if (!scope) throw fail('operation', 'scope');
-      if (!name) throw fail('operation', 'document');
-      if (operation.operationName && operation.operationName !== name) throw fail('operation', 'declared-name');
-      if (variables.sessionId !== scope.sessionId) throw fail('operation', 'session-id');
-      if (Object.keys(variables).some((key) => !allowedKeys.includes(key))) throw fail('operation', 'variable-keys');
-      if (listeners.size >= 32) throw fail('operation', 'listener-cap');
-      if (!current()) return null;
+      if (!scope) {
+        throw fail('operation', 'scope');
+      }
+      if (!name) {
+        throw fail('operation', 'document');
+      }
+      if (operation.operationName && operation.operationName !== name) {
+        throw fail('operation', 'declared-name');
+      }
+      if (variables.sessionId !== scope.sessionId) {
+        throw fail('operation', 'session-id');
+      }
+      if (Object.keys(variables).some((key) => !allowedKeys.includes(key))) {
+        throw fail('operation', 'variable-keys');
+      }
+      if (listeners.size >= 32) {
+        throw fail('operation', 'listener-cap');
+      }
+      if (!current()) {
+        return null;
+      }
       await ensure(token);
-      if (!current()) return null;
+      if (!current()) {
+        return null;
+      }
       if (name === 'JoinSession') {
-        if (typeof variables.boardPath !== 'string' || !pathMatches(variables.boardPath, verified!.board!, minimalJoin))
+        if (
+          typeof variables.boardPath !== 'string' ||
+          !pathMatches(variables.boardPath, verified!.board!, minimalJoin)
+        ) {
           throw fail('operation', 'join-board-path');
-        if (variables.username != null && variables.username !== verified!.profile!.displayName)
+        }
+        if (variables.username != null && variables.username !== verified!.profile!.displayName) {
           throw fail('operation', 'join-username');
-        if (variables.avatarUrl != null && variables.avatarUrl !== verified!.profile!.avatarUrl)
+        }
+        if (variables.avatarUrl != null && variables.avatarUrl !== verified!.profile!.avatarUrl) {
           throw fail('operation', 'join-avatar');
+        }
       }
       const id = `cpp-${++sequence}`;
       const listener = {
@@ -493,24 +581,33 @@ export function createCppWsRecording(options: Options) {
         minimalJoin,
         timer: undefined as ReturnType<typeof setTimeout> | undefined,
       };
-      if (name === 'JoinSession')
+      if (name === 'JoinSession') {
         listener.timer = setTimeout(() => {
           diagnostic('operation', 'timeout');
           listeners.delete(id);
           sink({ id: localId, type: 'error', payload: [{ message: 'CPP upstream join timed out' }] });
           upstream?.send(JSON.stringify({ id, type: 'complete' }));
         }, 30_000);
+      }
       listeners.set(id, listener);
       upstream!.send(JSON.stringify({ id, type: 'subscribe', payload: operation }));
       return () => {
-        if (listener.timer) clearTimeout(listener.timer);
+        if (listener.timer) {
+          clearTimeout(listener.timer);
+        }
         listeners.delete(id);
-        if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify({ id, type: 'complete' }));
+        if (upstream?.readyState === WebSocket.OPEN) {
+          upstream.send(JSON.stringify({ id, type: 'complete' }));
+        }
       };
     },
     close(): void {
       closed = true;
-      for (const listener of listeners.values()) if (listener.timer) clearTimeout(listener.timer);
+      for (const listener of listeners.values()) {
+        if (listener.timer) {
+          clearTimeout(listener.timer);
+        }
+      }
       listeners.clear();
       upstream?.terminate();
     },

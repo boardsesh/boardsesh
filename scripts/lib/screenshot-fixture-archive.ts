@@ -16,7 +16,9 @@ import {
 export function createFixtureSnapshotArchive(directory: string) {
   const manifestBytes = readFileSync(join(directory, 'manifest.json'));
   const validation = validateScreenshotFixtureManifest(JSON.parse(manifestBytes.toString('utf8')));
-  if (!validation.ok) throw new Error(`Invalid fixture manifest: ${validation.reason}`);
+  if (!validation.ok) {
+    throw new Error(`Invalid fixture manifest: ${validation.reason}`);
+  }
   const manifest = validation.manifest;
   assertCppNegativeFixtureFiles(manifest, (file) => readCppBackgroundFile(directory, file));
   const files: Record<string, string> = { 'manifest.json': manifestBytes.toString('base64') };

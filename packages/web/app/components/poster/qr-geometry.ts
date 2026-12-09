@@ -31,7 +31,9 @@ export const QR_QUIET_ZONE_MODULES = 4;
 export function qrModuleCount(text: string): number | null {
   const byteLength = new TextEncoder().encode(text).length;
   const versionIndex = BYTE_CAPACITY_AT_Q.findIndex((capacity) => byteLength <= capacity);
-  if (versionIndex === -1) return null;
+  if (versionIndex === -1) {
+    return null;
+  }
   const version = versionIndex + 1;
   return 17 + 4 * version;
 }
@@ -43,6 +45,8 @@ export function qrModuleCount(text: string): number | null {
  */
 export function qrQuietZoneMm(text: string, boxMm: number): number {
   const modules = qrModuleCount(text);
-  if (modules === null) return 0;
+  if (modules === null) {
+    return 0;
+  }
   return (boxMm * QR_QUIET_ZONE_MODULES) / (modules + 2 * QR_QUIET_ZONE_MODULES);
 }

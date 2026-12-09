@@ -35,6 +35,8 @@ export function resolveAnyFeetLabel(
   characteristics: string[] | null | undefined,
   t: TFunction<'climbs'>,
 ): string | null {
-  if (isCampus(characteristics) || !isAnyFeet(characteristics)) return null;
+  if (isCampus(characteristics) || !isAnyFeet(characteristics)) {
+    return null;
+  }
   return t('card.anyFeet');
 }

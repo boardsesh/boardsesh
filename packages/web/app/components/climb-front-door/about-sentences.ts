@@ -44,7 +44,9 @@ function rankedAngles(angleStats: AboutClimbInput['angleStats']): RankedAngle[] 
     .flatMap((stats) => {
       const rawRank = stats.display_difficulty ?? stats.difficulty_average;
       const rank = rawRank === null || rawRank === undefined ? Number.NaN : Number(rawRank);
-      if (!stats.difficulty || !Number.isFinite(rank) || sendCount(stats.ascensionist_count) === 0) return [];
+      if (!stats.difficulty || !Number.isFinite(rank) || sendCount(stats.ascensionist_count) === 0) {
+        return [];
+      }
       return [{ angle: stats.angle, grade: climbGradeForSearch(stats.difficulty), rank }];
     })
     .sort((first, second) => first.rank - second.rank || first.angle - second.angle);

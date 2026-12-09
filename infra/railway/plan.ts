@@ -188,10 +188,16 @@ export function varKey(serviceName: string, varName: string): string {
  * failure this classification exists to prevent.
  */
 export function classifyVar(rawValue: string | undefined): VarState {
-  if (rawValue === undefined) return 'absent';
+  if (rawValue === undefined) {
+    return 'absent';
+  }
   const trimmed = rawValue.trim();
-  if (trimmed === '') return 'absent';
-  if (PLACEHOLDER_PATTERN.test(trimmed)) return 'placeholder';
+  if (trimmed === '') {
+    return 'absent';
+  }
+  if (PLACEHOLDER_PATTERN.test(trimmed)) {
+    return 'placeholder';
+  }
   return 'set';
 }
 
@@ -233,27 +239,41 @@ export function compareVersions(left: string, right: string): number {
 
   for (let index = 0; index < 3; index += 1) {
     const difference = (a.numbers[index] ?? 0) - (b.numbers[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
 
   // A release outranks any prerelease of the same core version.
-  if (a.prerelease === undefined && b.prerelease === undefined) return 0;
-  if (a.prerelease === undefined) return 1;
-  if (b.prerelease === undefined) return -1;
+  if (a.prerelease === undefined && b.prerelease === undefined) {
+    return 0;
+  }
+  if (a.prerelease === undefined) {
+    return 1;
+  }
+  if (b.prerelease === undefined) {
+    return -1;
+  }
 
   const aParts = a.prerelease.split('.');
   const bParts = b.prerelease.split('.');
   for (let index = 0; index < Math.max(aParts.length, bParts.length); index += 1) {
     const aPart = aParts[index];
     const bPart = bParts[index];
-    if (aPart === undefined) return -1;
-    if (bPart === undefined) return 1;
+    if (aPart === undefined) {
+      return -1;
+    }
+    if (bPart === undefined) {
+      return 1;
+    }
     const aNumeric = /^\d+$/.test(aPart);
     const bNumeric = /^\d+$/.test(bPart);
     // Numeric identifiers always have lower precedence than alphanumeric ones.
     if (aNumeric && bNumeric) {
       const difference = Number.parseInt(aPart, 10) - Number.parseInt(bPart, 10);
-      if (difference !== 0) return difference;
+      if (difference !== 0) {
+        return difference;
+      }
     } else if (aNumeric !== bNumeric) {
       return aNumeric ? -1 : 1;
     } else if (aPart !== bPart) {
@@ -288,8 +308,12 @@ export function imageVersion(image: string): string | null {
  * either way a human question, so it is blocked rather than created.
  */
 export function diffService(desired: ServiceDesired, live: LiveState): PlannedChange | null {
-  if (!isAsserted(desired)) return null;
-  if (findService(live, desired.name)) return null;
+  if (!isAsserted(desired)) {
+    return null;
+  }
+  if (findService(live, desired.name)) {
+    return null;
+  }
 
   if (desired.image || desired.volume) {
     return {
@@ -323,9 +347,13 @@ export function diffService(desired: ServiceDesired, live: LiveState): PlannedCh
  * the CLI this repo publishes with. Unrelated services have independent versions.
  */
 export function diffServiceImage(desired: ServiceDesired, live: LiveState, options: PlanOptions): PlannedChange | null {
-  if (desired.management !== 'managed' || !desired.image) return null;
+  if (desired.management !== 'managed' || !desired.image) {
+    return null;
+  }
   const instance = live.instances[desired.name];
-  if (!instance) return null;
+  if (!instance) {
+    return null;
+  }
   if (instance.runningImage === null) {
     return {
       resource: 'service-image',
@@ -366,7 +394,9 @@ export function diffServiceImage(desired: ServiceDesired, live: LiveState, optio
       blocked: true,
     };
   }
-  if (instance.image === desired.image) return null;
+  if (instance.image === desired.image) {
+    return null;
+  }
 
   const declaredVersion = imageVersion(desired.image);
   const cliVersion = desired.name === OTA_SERVICE_NAME ? options.eoasVersion : undefined;
@@ -448,9 +478,13 @@ const DEPLOY_FIELD_LABELS: Record<keyof DeploySettings, string> = {
  * exactly what moves instead of saying "settings differ".
  */
 export function diffDeploySettings(desired: ServiceDesired, live: LiveState): PlannedChange[] {
-  if (desired.management !== 'managed' || !desired.deploy) return [];
+  if (desired.management !== 'managed' || !desired.deploy) {
+    return [];
+  }
   const instance = live.instances[desired.name];
-  if (!instance) return [];
+  if (!instance) {
+    return [];
+  }
 
   const changes: PlannedChange[] = [];
   const fields = Object.keys(desired.deploy) as (keyof DeploySettings)[];
@@ -461,10 +495,16 @@ export function diffDeploySettings(desired: ServiceDesired, live: LiveState): Pl
     // nothing, and what Railway stores for it then is not documented. Comparing it
     // would report drift nobody can act on, and writing it would be a guess, so it
     // is neither compared nor written. It still counts under ON_FAILURE.
-    if (field === 'restartPolicyMaxRetries' && desired.deploy.restartPolicyType === 'ALWAYS') continue;
-    if (declared === undefined) continue;
+    if (field === 'restartPolicyMaxRetries' && desired.deploy.restartPolicyType === 'ALWAYS') {
+      continue;
+    }
+    if (declared === undefined) {
+      continue;
+    }
     const liveValue = instance[field];
-    if (liveValue === declared) continue;
+    if (liveValue === declared) {
+      continue;
+    }
 
     changes.push({
       resource: 'deploy-setting',
@@ -493,9 +533,13 @@ export function diffDeploySettings(desired: ServiceDesired, live: LiveState): Pl
  * to is likewise not an unattended action. Extra live domains are never removed.
  */
 export function diffCustomDomains(desired: ServiceDesired, live: LiveState): PlannedChange[] {
-  if (desired.management !== 'managed' || !desired.domains) return [];
+  if (desired.management !== 'managed' || !desired.domains) {
+    return [];
+  }
   const instance = live.instances[desired.name];
-  if (!instance) return [];
+  if (!instance) {
+    return [];
+  }
 
   const changes: PlannedChange[] = [];
 
@@ -527,7 +571,9 @@ export function diffCustomDomains(desired: ServiceDesired, live: LiveState): Pla
 
   const declaredNames = new Set(desired.domains.map((domain) => domain.domain));
   for (const liveDomain of instance.customDomains) {
-    if (declaredNames.has(liveDomain.domain)) continue;
+    if (declaredNames.has(liveDomain.domain)) {
+      continue;
+    }
     changes.push({
       resource: 'domain',
       summary: `${desired.name}: custom domain ${liveDomain.domain} is live but not declared`,
@@ -548,10 +594,16 @@ export function diffCustomDomains(desired: ServiceDesired, live: LiveState): Pla
  * so reporting is not conservatism here, it is the whole of what is possible.
  */
 export function diffVolumeMount(desired: ServiceDesired, live: LiveState): PlannedChange | null {
-  if (!isAsserted(desired) || !desired.volume) return null;
+  if (!isAsserted(desired) || !desired.volume) {
+    return null;
+  }
   const instance = live.instances[desired.name];
-  if (!instance) return null;
-  if (instance.volumeMountPaths.includes(desired.volume.mountPath)) return null;
+  if (!instance) {
+    return null;
+  }
+  if (instance.volumeMountPaths.includes(desired.volume.mountPath)) {
+    return null;
+  }
 
   return {
     resource: 'volume',
@@ -574,9 +626,13 @@ export function diffVolumeMount(desired: ServiceDesired, live: LiveState): Plann
  * reliably move. Worth noticing; not worth a script changing.
  */
 export function diffScale(desired: ServiceDesired, live: LiveState): PlannedChange[] {
-  if (desired.management !== 'managed' || !desired.expectedScale) return [];
+  if (desired.management !== 'managed' || !desired.expectedScale) {
+    return [];
+  }
   const instance = live.instances[desired.name];
-  if (!instance) return [];
+  if (!instance) {
+    return [];
+  }
 
   const changes: PlannedChange[] = [];
 
@@ -620,8 +676,12 @@ export function diffScale(desired: ServiceDesired, live: LiveState): PlannedChan
  * that, and repeating it once per variable buries the real message.
  */
 export function diffServiceVars(desired: ServiceDesired, live: LiveState, options: PlanOptions): PlannedChange[] {
-  if (!isAsserted(desired)) return [];
-  if (!findService(live, desired.name)) return [];
+  if (!isAsserted(desired)) {
+    return [];
+  }
+  if (!findService(live, desired.name)) {
+    return [];
+  }
 
   const serviceVars = live.variables[desired.name] ?? {};
   const changes: PlannedChange[] = [];
@@ -631,7 +691,9 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
     const state = classifyVar(rawValue);
 
     if (required.value !== undefined) {
-      if (rawValue === required.value) continue;
+      if (rawValue === required.value) {
+        continue;
+      }
       changes.push({
         resource: 'env-var',
         summary:
@@ -645,7 +707,9 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
       continue;
     }
 
-    if (state === 'set') continue;
+    if (state === 'set') {
+      continue;
+    }
 
     const supplied = options.suppliedVars.has(varKey(desired.name, required.name));
 
@@ -671,7 +735,9 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
 
   for (const optional of desired.optionalVars ?? []) {
     // Absent or set are both fine; only a never-filled placeholder fails at boot.
-    if (classifyVar(serviceVars[optional.name]) !== 'placeholder') continue;
+    if (classifyVar(serviceVars[optional.name]) !== 'placeholder') {
+      continue;
+    }
     changes.push({
       resource: 'env-var',
       summary: `${desired.name}: ${optional.name} is placeholder`,
@@ -687,10 +753,14 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
   for (const constrained of desired.optionalConstrainedVars ?? []) {
     const rawValue = serviceVars[constrained.name];
     const state = classifyVar(rawValue);
-    if (state === 'absent') continue;
+    if (state === 'absent') {
+      continue;
+    }
 
     const normalizedValue = rawValue?.trim();
-    if (normalizedValue && constrained.allowedValues.includes(normalizedValue)) continue;
+    if (normalizedValue && constrained.allowedValues.includes(normalizedValue)) {
+      continue;
+    }
 
     const allowedValues = constrained.allowedValues.map((allowedValue) => `"${allowedValue}"`).join(' or ');
     changes.push({
@@ -708,7 +778,9 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
   for (const constrained of desired.requiredConstrainedVars ?? []) {
     const rawValue = serviceVars[constrained.name];
     const normalizedValue = rawValue?.trim();
-    if (normalizedValue && constrained.allowedValues.includes(normalizedValue)) continue;
+    if (normalizedValue && constrained.allowedValues.includes(normalizedValue)) {
+      continue;
+    }
 
     const state = classifyVar(rawValue);
     const allowedValues = constrained.allowedValues.map((allowedValue) => `"${allowedValue}"`).join(' or ');
@@ -731,7 +803,9 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
     const matchesExpectedValue = requirement.names.some(
       (name) => serviceVars[name]?.trim() === requirement.expectedValue,
     );
-    if (matchesExpectedValue) continue;
+    if (matchesExpectedValue) {
+      continue;
+    }
 
     changes.push({
       resource: 'env-var',
@@ -755,8 +829,12 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
  * only copy in existence.
  */
 export function diffForbiddenVars(desired: ServiceDesired, live: LiveState): PlannedChange[] {
-  if (!isAsserted(desired) || !desired.forbiddenVars) return [];
-  if (!findService(live, desired.name)) return [];
+  if (!isAsserted(desired) || !desired.forbiddenVars) {
+    return [];
+  }
+  if (!findService(live, desired.name)) {
+    return [];
+  }
 
   const serviceVars = live.variables[desired.name] ?? {};
 
@@ -802,7 +880,9 @@ export function diffTableRetention(
   const normalized = liveExpression.replace(/\s+/g, '');
   const mentionsColumn = normalized.includes(desired.column);
   const mentionsDays = new RegExp(`toIntervalDay\\(${desired.ttlDays}\\)`).test(normalized);
-  if (mentionsColumn && mentionsDays) return null;
+  if (mentionsColumn && mentionsDays) {
+    return null;
+  }
 
   return {
     resource: 'clickhouse-ttl',
@@ -828,10 +908,14 @@ export function diffVolumeUsage(
   limitPercent: number,
   live: { usedMb: number; capacityMb: number } | null,
 ): PlannedChange | null {
-  if (live === null || live.capacityMb <= 0) return null;
+  if (live === null || live.capacityMb <= 0) {
+    return null;
+  }
 
   const usedPercent = (live.usedMb / live.capacityMb) * 100;
-  if (usedPercent < limitPercent) return null;
+  if (usedPercent < limitPercent) {
+    return null;
+  }
 
   const gb = (mb: number) => (mb / 1024).toFixed(1);
   return {
@@ -849,10 +933,14 @@ export function diffVolumeUsage(
 /** Whether a planned change would write to the OTA service if applied (or opted in). */
 function writesOtaService(change: PlannedChange): boolean {
   const serviceName = change.service ?? change.target?.serviceName;
-  if (serviceName !== OTA_SERVICE_NAME) return false;
+  if (serviceName !== OTA_SERVICE_NAME) {
+    return false;
+  }
   // An image move counts even while it waits for --allow-image-change: the
   // refusal must read the same in the nightly dry run as in the apply job.
-  if (change.resource === 'service-image') return change.image !== undefined;
+  if (change.resource === 'service-image') {
+    return change.image !== undefined;
+  }
   return !change.blocked && (change.resource === 'deploy-setting' || change.resource === 'env-var');
 }
 
@@ -875,7 +963,9 @@ export function refuseClickHouseImageWithOtaWrites(changes: PlannedChange[]): Pl
   const changesClickHouseImage = changes.some(
     (change) => change.resource === 'service-image' && change.service === CLICKHOUSE_SERVICE_NAME && change.image,
   );
-  if (!changesClickHouseImage || !changes.some(writesOtaService)) return changes;
+  if (!changesClickHouseImage || !changes.some(writesOtaService)) {
+    return changes;
+  }
 
   const refusal =
     `Refusing to change the ${CLICKHOUSE_SERVICE_NAME} image in the same run as a write to ` +
@@ -886,7 +976,9 @@ export function refuseClickHouseImageWithOtaWrites(changes: PlannedChange[]): Pl
     const involved =
       writesOtaService(change) ||
       (change.resource === 'service-image' && change.service === CLICKHOUSE_SERVICE_NAME && change.image);
-    if (!involved) return change;
+    if (!involved) {
+      return change;
+    }
     return {
       ...change,
       summary: `${change.summary} (refused: converge the OTA service first, then the ClickHouse image in a separate PR)`,
@@ -929,18 +1021,26 @@ export function buildPlan(desired: RailwayDesiredState, live: LiveState, options
   }
 
   for (const service of desired.services) {
-    if (missingInstances.has(service.name)) continue;
+    if (missingInstances.has(service.name)) {
+      continue;
+    }
     const imageChange = diffServiceImage(service, live, options);
-    if (imageChange) changes.push(imageChange);
+    if (imageChange) {
+      changes.push(imageChange);
+    }
     changes.push(...diffDeploySettings(service, live));
     changes.push(...diffCustomDomains(service, live));
     const volumeChange = diffVolumeMount(service, live);
-    if (volumeChange) changes.push(volumeChange);
+    if (volumeChange) {
+      changes.push(volumeChange);
+    }
     changes.push(...diffScale(service, live));
   }
 
   for (const service of desired.services) {
-    if (missingInstances.has(service.name)) continue;
+    if (missingInstances.has(service.name)) {
+      continue;
+    }
     changes.push(...diffServiceVars(service, live, options));
     changes.push(...diffForbiddenVars(service, live));
   }
@@ -950,12 +1050,16 @@ export function buildPlan(desired: RailwayDesiredState, live: LiveState, options
   if (live.clickhouseTtl !== null) {
     for (const table of desired.clickhouseRetention) {
       const change = diffTableRetention(table, live.clickhouseTtl[table.table]);
-      if (change) changes.push(change);
+      if (change) {
+        changes.push(change);
+      }
     }
   }
 
   const volumeUsageChange = diffVolumeUsage(desired.clickhouseVolumeUsageLimitPercent, live.clickhouseVolume);
-  if (volumeUsageChange) changes.push(volumeUsageChange);
+  if (volumeUsageChange) {
+    changes.push(volumeUsageChange);
+  }
 
   return refuseClickHouseImageWithOtaWrites(changes);
 }

@@ -89,7 +89,9 @@ class FakeIntersectionObserver {
 function observerOf(selector: string): { observer: FakeIntersectionObserver; target: Element } {
   for (const observer of FakeIntersectionObserver.instances) {
     const target = observer.targets.find((candidate) => candidate.matches(selector));
-    if (target) return { observer, target };
+    if (target) {
+      return { observer, target };
+    }
   }
   throw new Error(`nothing observes ${selector}`);
 }

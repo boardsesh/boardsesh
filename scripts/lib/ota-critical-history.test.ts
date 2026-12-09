@@ -40,7 +40,9 @@ const workflowPath = 'production-deploy.yml/runs?per_page=100&page=1';
 function fixture(responses: Record<string, unknown>) {
   const github = vi.fn(async (endpoint: string) => {
     const response = Object.entries(responses).find(([suffix]) => endpoint.endsWith(suffix));
-    if (!response) throw new Error(`Unexpected history request: ${endpoint}`);
+    if (!response) {
+      throw new Error(`Unexpected history request: ${endpoint}`);
+    }
     return response[1];
   });
   const git = vi.fn((argumentsList: string[]) => {

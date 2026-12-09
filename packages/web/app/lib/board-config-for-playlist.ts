@@ -14,9 +14,13 @@ export function getBoardDetailsForPlaylist(
   boardType: string,
   layoutId: number | null | undefined,
 ): BoardDetails | null {
-  if (boardType === 'quantum') return null;
+  if (boardType === 'quantum') {
+    return null;
+  }
   const imageDetails = getBoardImageDetailsForPlaylist(boardType, layoutId);
-  if (!imageDetails) return null;
+  if (!imageDetails) {
+    return null;
+  }
   try {
     return imageDetails.board_name === 'moonboard'
       ? getMoonBoardDetails({ layout_id: imageDetails.layout_id, set_ids: imageDetails.set_ids })
@@ -36,7 +40,9 @@ export function getDefaultLayoutForBoard(boardType: string): number | null {
   }
 
   const boardLayouts = LAYOUTS[boardType as BoardName];
-  if (!boardLayouts) return null;
+  if (!boardLayouts) {
+    return null;
+  }
 
   const ids = Object.keys(boardLayouts).map(Number);
   return ids.length > 0 ? ids[0] : null;
@@ -187,7 +193,9 @@ export function resolveBoardDetailsForClimb(
 
     for (const { size } of candidates) {
       const availableSets = getSetsForLayoutAndSize(sessionBoard.boardType, sessionBoard.layoutId, size.id);
-      if (availableSets.length === 0) continue;
+      if (availableSets.length === 0) {
+        continue;
+      }
 
       const availableSetIds = new Set(availableSets.map((s) => s.id));
       const preferredSetIds = sessionBoard.setIds.filter((id) => availableSetIds.has(id));
@@ -196,7 +204,9 @@ export function resolveBoardDetailsForClimb(
       const setIdsToTry = preferredSetIds.length > 0 ? preferredSetIds : availableSets.map((s) => s.id);
 
       const candidateDetails = buildDetailsSafely(sessionBoard.boardType, sessionBoard.layoutId, size.id, setIdsToTry);
-      if (!candidateDetails) continue;
+      if (!candidateDetails) {
+        continue;
+      }
 
       const fit = canAddClimbToBoard(climb, candidateDetails);
       if (fit.ok) {

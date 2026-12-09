@@ -22,7 +22,9 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getAdmittedServerSession();
     const viewerChanged = requireExpectedViewer(request, session, { route: '/api/internal/profile', missing: 'allow' });
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -68,7 +70,9 @@ export async function GET(request: NextRequest) {
         : null,
     });
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Failed to get profile:', error);
     return NextResponse.json({ error: 'Failed to get profile' }, { status: 500 });
   }

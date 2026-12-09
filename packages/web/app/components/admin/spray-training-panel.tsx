@@ -52,8 +52,12 @@ const MAX_TIMER_MS = 2_147_483_647;
 const EMPTY_TOTALS: SprayTrainingTotalsData = { unreviewed: 0, approved: 0, rejected: 0 };
 
 function totalsKey(status: SprayTrainingReviewStatus): keyof SprayTrainingTotalsData {
-  if (status === 'APPROVED') return 'approved';
-  if (status === 'REJECTED') return 'rejected';
+  if (status === 'APPROVED') {
+    return 'approved';
+  }
+  if (status === 'REJECTED') {
+    return 'rejected';
+  }
   return 'unreviewed';
 }
 
@@ -77,7 +81,9 @@ async function sendVerdict(
     });
     return { kind: 'saved', review: result.setSprayTrainingReview.review };
   } catch (err) {
-    if (isSprayTrainingNotEligibleError(err)) return { kind: 'refused' };
+    if (isSprayTrainingNotEligibleError(err)) {
+      return { kind: 'refused' };
+    }
     console.error('[SprayTrainingPanel] Failed to save review:', err);
     return { kind: 'failed' };
   }
@@ -123,7 +129,9 @@ export default function SprayTrainingPanel() {
 
   const fetchPage = useCallback(
     async (offset: number, forStatus: SprayTrainingReviewStatus) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       const requestId = ++requestCounter.current;
       pageReadInFlight.current = true;
       setLoading(true);
@@ -134,10 +142,14 @@ export default function SprayTrainingPanel() {
           GET_SPRAY_TRAINING_QUEUE,
           { status: forStatus, limit: PAGE_SIZE, offset },
         );
-        if (requestId !== requestCounter.current) return;
+        if (requestId !== requestCounter.current) {
+          return;
+        }
         const page = result.sprayTrainingQueue;
         setItems((previous) => {
-          if (offset === 0) return page.items;
+          if (offset === 0) {
+            return page.items;
+          }
           const known = new Set(previous.map((entry) => entry.versionId));
           return [...previous, ...page.items.filter((entry) => !known.has(entry.versionId))];
         });
@@ -146,7 +158,9 @@ export default function SprayTrainingPanel() {
         setHasMore(page.hasMore && page.items.length > 0);
         setTotals(page.totals);
       } catch (err) {
-        if (requestId !== requestCounter.current) return;
+        if (requestId !== requestCounter.current) {
+          return;
+        }
         console.error('[SprayTrainingPanel] Failed to fetch queue:', err);
         setFailedOffset(offset);
       } finally {
@@ -164,7 +178,9 @@ export default function SprayTrainingPanel() {
   // runs, and the caller asks again once the list has settled.
   const dropReadsInFlight = useCallback(() => {
     requestCounter.current += 1;
-    if (!pageReadInFlight.current) return false;
+    if (!pageReadInFlight.current) {
+      return false;
+    }
     pageReadInFlight.current = false;
     setLoading(false);
     return true;
@@ -181,12 +197,16 @@ export default function SprayTrainingPanel() {
   const itemCount = items.length;
   const earliestExpiry = items.reduce<string | null>((earliest, item) => {
     const expiresAt = item.photo?.expiresAt ?? null;
-    if (!expiresAt) return earliest;
+    if (!expiresAt) {
+      return earliest;
+    }
     return earliest === null || Date.parse(expiresAt) < Date.parse(earliest) ? expiresAt : earliest;
   }, null);
 
   useEffect(() => {
-    if (!token || earliestExpiry === null) return undefined;
+    if (!token || earliestExpiry === null) {
+      return undefined;
+    }
     const retryDelay = Math.min(REFRESH_RETRY_MAX_MS, REFRESH_RETRY_BASE_MS * 2 ** Math.max(0, refreshAttempt - 1));
     const expiryDelay = (msUntilExpiry(earliestExpiry, Date.now()) ?? 0) - REFRESH_LEAD_MS;
     const delay = Math.min(MAX_TIMER_MS, Math.max(MIN_REFRESH_DELAY_MS, refreshAttempt > 0 ? retryDelay : expiryDelay));
@@ -208,7 +228,9 @@ export default function SprayTrainingPanel() {
           pages.push(...result.sprayTrainingQueue.items);
           latestTotals = result.sprayTrainingQueue.totals;
           latestHasMore = result.sprayTrainingQueue.hasMore;
-          if (!result.sprayTrainingQueue.hasMore) break;
+          if (!result.sprayTrainingQueue.hasMore) {
+            break;
+          }
         }
         if (startedAt !== requestCounter.current) {
           // Overtaken, so this answer may predate what is on screen. The links
@@ -219,13 +241,17 @@ export default function SprayTrainingPanel() {
         const seen = new Set<string>();
         setItems(
           pages.filter((entry) => {
-            if (seen.has(entry.versionId)) return false;
+            if (seen.has(entry.versionId)) {
+              return false;
+            }
             seen.add(entry.versionId);
             return true;
           }),
         );
         setHasMore(latestHasMore);
-        if (latestTotals) setTotals(latestTotals);
+        if (latestTotals) {
+          setTotals(latestTotals);
+        }
         setRefreshAttempt(0);
       } catch (err) {
         console.error('[SprayTrainingPanel] Failed to refresh photo links:', err);
@@ -242,15 +268,23 @@ export default function SprayTrainingPanel() {
   // list is left to Retry, or this would ask again forever.
   const topReadFailed = failedOffset === 0;
   useEffect(() => {
-    if (itemCount === 0 && hasMore && !loading && !topReadFailed) void fetchPage(0, status);
+    if (itemCount === 0 && hasMore && !loading && !topReadFailed) {
+      void fetchPage(0, status);
+    }
   }, [itemCount, hasMore, loading, topReadFailed, fetchPage, status]);
 
   // The page the dialog was held open for has landed, or is not coming.
   const firstVersionId = items[0]?.versionId ?? null;
   useEffect(() => {
-    if (!resumeReview) return;
-    if (firstVersionId !== null) setSelectedId(firstVersionId);
-    if (firstVersionId !== null || !hasMore || topReadFailed) setResumeReview(false);
+    if (!resumeReview) {
+      return;
+    }
+    if (firstVersionId !== null) {
+      setSelectedId(firstVersionId);
+    }
+    if (firstVersionId !== null || !hasMore || topReadFailed) {
+      setResumeReview(false);
+    }
   }, [resumeReview, firstVersionId, hasMore, topReadFailed]);
 
   const selectedIndex = items.findIndex((item) => item.versionId === selectedId);
@@ -261,15 +295,21 @@ export default function SprayTrainingPanel() {
     setResumeReview(false);
   }, []);
   const goPrevious = useCallback(() => {
-    if (selectedIndex > 0) setSelectedId(items[selectedIndex - 1].versionId);
+    if (selectedIndex > 0) {
+      setSelectedId(items[selectedIndex - 1].versionId);
+    }
   }, [items, selectedIndex]);
   const goNext = useCallback(() => {
-    if (selectedIndex >= 0 && selectedIndex < items.length - 1) setSelectedId(items[selectedIndex + 1].versionId);
+    if (selectedIndex >= 0 && selectedIndex < items.length - 1) {
+      setSelectedId(items[selectedIndex + 1].versionId);
+    }
   }, [items, selectedIndex]);
 
   const decide = useCallback(
     async (item: SprayTrainingQueueItemData, decision: SprayTrainingDecision) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       const epochAtSend = listEpoch.current;
       // A page read on its way was aimed at an offset this verdict is about to
       // shift, and the server may answer it from either side of the commit.
@@ -290,14 +330,21 @@ export default function SprayTrainingPanel() {
         if (outcome.kind === 'failed') {
           setSnackbar(t('sprayTraining.snackbar.failed'));
           // Nothing moved on the server, so the read that was dropped goes out again as it was.
-          if (readDroppedAtSend && !listReplaced) void fetchPage(shownItems.length, shownStatus);
+          if (readDroppedAtSend && !listReplaced) {
+            void fetchPage(shownItems.length, shownStatus);
+          }
           return;
         }
 
-        if (outcome.kind === 'refused') setSnackbar(t('sprayTraining.snackbar.notEligible'));
-        else if (decision.status === 'APPROVED') setSnackbar(t('sprayTraining.snackbar.approved'));
-        else if (decision.status === 'REJECTED') setSnackbar(t('sprayTraining.snackbar.rejected'));
-        else setSnackbar(t('sprayTraining.snackbar.reset'));
+        if (outcome.kind === 'refused') {
+          setSnackbar(t('sprayTraining.snackbar.notEligible'));
+        } else if (decision.status === 'APPROVED') {
+          setSnackbar(t('sprayTraining.snackbar.approved'));
+        } else if (decision.status === 'REJECTED') {
+          setSnackbar(t('sprayTraining.snackbar.rejected'));
+        } else {
+          setSnackbar(t('sprayTraining.snackbar.reset'));
+        }
 
         if (listReplaced) {
           // The reviewer moved to another tab while this saved. That tab was
@@ -316,7 +363,9 @@ export default function SprayTrainingPanel() {
           setItems((previous) =>
             previous.map((entry) => (entry.versionId === item.versionId ? { ...entry, review } : entry)),
           );
-          if (readDropped) void fetchPage(shownItems.length, shownStatus);
+          if (readDropped) {
+            void fetchPage(shownItems.length, shownStatus);
+          }
           return;
         }
 
@@ -329,10 +378,14 @@ export default function SprayTrainingPanel() {
           // dialog the reviewer closed or moved to another wall stays as it is.
           const successor = remaining[Math.min(index, remaining.length - 1)];
           setSelectedId(successor ? successor.versionId : null);
-          if (!successor && shownHasMore) setResumeReview(true);
+          if (!successor && shownHasMore) {
+            setResumeReview(true);
+          }
         }
         // An emptied list reads its next page by itself.
-        if (readDropped && remaining.length > 0) void fetchPage(remaining.length, shownStatus);
+        if (readDropped && remaining.length > 0) {
+          void fetchPage(remaining.length, shownStatus);
+        }
 
         if (outcome.kind === 'saved') {
           setTotals((previous) => ({
@@ -375,7 +428,9 @@ export default function SprayTrainingPanel() {
         size="small"
         value={status}
         onChange={(_event, next: SprayTrainingReviewStatus | null) => {
-          if (next) setStatus(next);
+          if (next) {
+            setStatus(next);
+          }
         }}
         aria-label={t('sprayTraining.statusLabel')}
         sx={{ mb: 2, flexWrap: 'wrap' }}

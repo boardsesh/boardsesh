@@ -20,7 +20,9 @@ function simulatedFetch(state: WledSimulatorState, clock: { now: number }): type
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const path = new URL(url).pathname;
     if (init?.method === 'POST') {
-      if (typeof init.body !== 'string') throw new Error('Expected a JSON body');
+      if (typeof init.body !== 'string') {
+        throw new Error('Expected a JSON body');
+      }
       applyWledCommand(state, JSON.parse(init.body));
       return new Response(JSON.stringify({ success: true }));
     }

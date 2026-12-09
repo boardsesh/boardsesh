@@ -14,7 +14,9 @@ export type LocaleDetection = {
  */
 export function detectLocale(pathname: string): LocaleDetection {
   for (const locale of SUPPORTED_LOCALES) {
-    if (locale === DEFAULT_LOCALE) continue;
+    if (locale === DEFAULT_LOCALE) {
+      continue;
+    }
     const prefix = `/${locale}`;
     if (pathname === prefix) {
       return { locale, strippedPath: '/', needsRewrite: true };

@@ -9,7 +9,9 @@ import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 
 /** True when the viewer may link boards to this gym (gym owner or gym admin). */
 export function canManageGymBoards(gym: Pick<Gym, 'ownerId' | 'myRole'>, viewerUserId: string | null): boolean {
-  if (!viewerUserId) return false;
+  if (!viewerUserId) {
+    return false;
+  }
   return gym.ownerId === viewerUserId || gym.myRole === 'admin';
 }
 
@@ -24,7 +26,9 @@ export function linkableBoards<BoardShape extends Pick<UserBoard, 'uuid' | 'owne
   linkedBoardUuids: ReadonlySet<string>,
   viewerUserId: string | null,
 ): BoardShape[] {
-  if (!viewerUserId) return [];
+  if (!viewerUserId) {
+    return [];
+  }
   return myBoards.filter(
     (board) => board.ownerId === viewerUserId && board.gymUuid !== gymUuid && !linkedBoardUuids.has(board.uuid),
   );
