@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import * as oauth from 'oauth4webapi';
 import { CREATE_OAUTH_CLIENT, DELETE_OAUTH_CLIENT } from '@boardsesh/graphql/operations';
 import { edgeFetch } from './edge';
+import { withNativeHttpErrorObservation } from './native-http-error-observer';
 import {
   firstPartyToken,
   graphqlFromWww,
@@ -516,7 +517,9 @@ test('a native private scheme gets the exact browser consent handoff and HTTP si
     // proxy, but stops at the HTTP redirect. Unsupported private schemes are
     // not consistently exposed as navigation responses by WebKit automation.
     const silent = await authorization(fixture, redirectUri, { prompt: 'none' });
-    const refused = await fixture.climber.context().request.get(silent.url.toString(), { maxRedirects: 0 });
+    const refused = await withNativeHttpErrorObservation(silent.url.toString(), () =>
+      fixture.climber.context().request.get(silent.url.toString(), { maxRedirects: 0 }),
+    );
     expect(refused.url()).toBe(silent.url.toString());
     expect(refused.status()).toBe(302);
     const location = new URL(refused.headers().location ?? '');
