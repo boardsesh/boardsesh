@@ -4,7 +4,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { resolveDisplayGrade } from '../../lib/boardsesh-grade-display';
 import { StorySprayBoard } from './StorySprayBoard';
 import type { StoryBoardFixture } from '../fixtures/boards';
-import { boardSupportsMirroring, formatBoardDisplayName } from '@boardsesh/board-config';
+import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { useTranslation } from 'react-i18next';
 import { PlayListContext } from '../../components/play-drawer/PlayListContext';
 import { resolveTopListContextFrame } from '../../components/play-drawer/top-list-context-frame';
@@ -38,6 +38,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { STORY_BOARD, STORY_CLIMBS } from '../fixtures/climbs';
 import { spacing } from '../../theme/tokens';
 import { StoryBoard } from './StoryBoard';
+import { formatBoardKindLabel } from '../../lib/boards/climb-render-board';
 import type { StoryRenderControls } from './types';
 
 const noop = () => {};
@@ -106,7 +107,9 @@ export function PlayerScene({
   // scene reads as that board's own state.
   const [switched, setSwitched] = useState(false);
   const onOtherBoard = state === 'otherBoard' && !switched;
-  const otherBoardName = formatBoardDisplayName(board.boardName);
+  const { t: tBoards } = useTranslation('boards');
+  // The player's own naming, so a spray fixture reads "Spraywall" as in the app.
+  const otherBoardName = formatBoardKindLabel(board.boardName, tBoards('mobile.boardDetail.spray.kind'));
   const wallControl = resolveWallControl({
     switchBoard: onOtherBoard
       ? {
