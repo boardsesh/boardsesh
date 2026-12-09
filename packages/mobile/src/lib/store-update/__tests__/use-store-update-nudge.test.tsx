@@ -171,7 +171,8 @@ describe('store update hook lifecycle', () => {
   it.each(['preview', 'web', 'screenshot', 'unknown-native'] as const)('suppresses %s runs', async (run) => {
     if (run === 'preview') controls.productionBuild = false;
     if (run === 'web') controls.platform = 'web';
-    if (run === 'screenshot') vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
+    // Screenshot capture runs a dev build; native build classification suppresses it.
+    if (run === 'screenshot') controls.productionBuild = false;
     if (run === 'unknown-native') controls.nativeVersion = null;
     const hook = mount();
     await act(async () => {});

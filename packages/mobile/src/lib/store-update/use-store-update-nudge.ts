@@ -36,9 +36,7 @@ export function useStoreUpdateNudge(enabled: boolean) {
   const qaStage = readStoreUpdateQaStage();
   const nativeVersion = qaStage ? '2.6.0' : build.nativeVersion;
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-  const allowedBuild =
-    Platform.OS !== 'web' &&
-    (qaStage !== null || (build.productionBuild && process.env.EXPO_PUBLIC_SCREENSHOT_MODE !== '1'));
+  const allowedBuild = Platform.OS !== 'web' && (qaStage !== null || build.productionBuild);
   // Strict `active` gates the first appearance only. Once shown, the card rides
   // out iOS `inactive` (Control Center, Face ID, a call) and leaves on background.
   const [shown, setShown] = useState(false);
