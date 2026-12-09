@@ -113,6 +113,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
+  // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow
+  // focuses Discover (see DiscoverPlaylistsWithCover).
+  'GetSetterAvatars',
   // Spray-only detail; the recorded capture flows use catalogue boards.
   'GetSprayClimb',
   'GetSprayWallDraftRenderData',
