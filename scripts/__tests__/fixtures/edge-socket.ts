@@ -6,7 +6,7 @@ import { connect, type AddressInfo, type Socket } from 'node:net';
 import { connect as connectTls, type TLSSocket } from 'node:tls';
 import { pathToFileURL } from 'node:url';
 import { createCertificate } from '../../../packages/web/e2e/browser-session/certificate';
-import type { Edge, EdgeOptions } from '../../../packages/web/partner-oauth-e2e/edge';
+import type { Edge, EdgeOptions, EdgeTransportObservation } from '../../../packages/web/partner-oauth-e2e/edge';
 
 const APPROVED_HOST = 'www.boardsesh.test';
 type Scenario = 'connect-host' | 'connect-port' | 'upgrade-host';
@@ -43,7 +43,7 @@ function readHeaders(socket: Socket): Promise<string> {
 }
 
 /** Use the browser's real CONNECT -> TLS -> upstream route, not the direct app TLS port. */
-async function approvedRequest(edge: Edge, certificate: Buffer): Promise<void> {
+async function approvedRequest(edge: Edge, certificate: Buffer, target = '/healthy'): Promise<void> {
   const tunnel = connect({ host: '127.0.0.1', port: Number(new URL(edge.proxyServer).port) });
   let secure: TLSSocket | undefined;
   try {
@@ -63,7 +63,9 @@ async function approvedRequest(edge: Edge, certificate: Buffer): Promise<void> {
       secure!.once('error', reject);
       secure!.once('end', () => resolve(contents));
     });
-    secure.write(`GET /healthy HTTP/1.1\r\nHost: ${APPROVED_HOST}\r\nConnection: close\r\n\r\n`);
+    const privateHeaders =
+      target === '/healthy' ? '' : 'Cookie: fixture-cookie-secret\r\nAuthorization: Bearer fixture-header-secret\r\n';
+    secure.write(`GET ${target} HTTP/1.1\r\nHost: ${APPROVED_HOST}\r\n${privateHeaders}Connection: close\r\n\r\n`);
     const contents = await response;
     const separator = contents.indexOf('\r\n\r\n');
     if (!contents.startsWith('HTTP/1.1 200') || separator < 0 || contents.slice(separator + 4) !== 'healthy') {
@@ -76,7 +78,7 @@ async function approvedRequest(edge: Edge, certificate: Buffer): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const [edgePath, scenarioText, resetMode, certificateDirectory] = process.argv.slice(2);
+  const [edgePath, scenarioText, resetMode, certificateDirectory, observationMode] = process.argv.slice(2);
   if (
     !edgePath ||
     !certificateDirectory ||
@@ -95,7 +97,21 @@ async function main(): Promise<void> {
   upstream.listen(0, '127.0.0.1');
   await once(upstream, 'listening');
   const upstreamPort = (upstream.address() as AddressInfo).port;
-  const edge = await startEdge({ ...certificate, upstreams: { [APPROVED_HOST]: upstreamPort } });
+  const observations: EdgeTransportObservation[] = [];
+  const edge = await startEdge({
+    ...certificate,
+    upstreams: { [APPROVED_HOST]: upstreamPort },
+    ...(observationMode
+      ? {
+          onTransport: (observation: EdgeTransportObservation) => {
+            observations.push(observation);
+            if (observationMode === 'throw') {
+              throw new Error('fixture-observer-secret');
+            }
+          },
+        }
+      : {}),
+  });
   let client: Socket | undefined;
   let protocolRefused = false;
   const clientState: { failure?: NodeJS.ErrnoException } = {};
@@ -140,6 +156,10 @@ async function main(): Promise<void> {
       throw clientState.failure;
     }
     await approvedRequest(edge, certificate.cert);
+    if (observationMode) {
+      await approvedRequest(edge, certificate.cert, '/api/auth/oauth2/authorize?code=fixture-query-secret');
+      await approvedRequest(edge, certificate.cert, '/fixture-path-secret?access_token=fixture-query-secret');
+    }
   } finally {
     client?.destroy();
     await edge.close();
@@ -148,7 +168,14 @@ async function main(): Promise<void> {
     }
   }
   process.stdout.write(
-    `${JSON.stringify({ scenario, resetMode, protocolRefused, healthyStatus: 200, closed: true })}\n`,
+    `${JSON.stringify({
+      scenario,
+      resetMode,
+      protocolRefused,
+      healthyStatus: 200,
+      closed: true,
+      ...(observationMode ? { observations } : {}),
+    })}\n`,
   );
 }
 
