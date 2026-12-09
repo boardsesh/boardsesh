@@ -3,7 +3,6 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
-import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { FullConfig } from '@playwright/test';
@@ -17,6 +16,7 @@ import { startEdge, type Edge } from './edge';
 import { startCallbackServer } from './callback-server';
 import { betterAuthEnvironments, type BetterAuthDatabase } from '../e2e/browser-session/better-auth-environment';
 import { startMailSink, type MailSink } from './mail-sink';
+import { reserveLoopbackPort } from './port-reservation';
 import {
   assertLocalOnly,
   inheritedEnvironment,
@@ -91,15 +91,6 @@ function readEnvironmentFile(path: string): Record<string, string> {
     values[trimmed.slice(0, separator)] = trimmed.slice(separator + 1);
   }
   return values;
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>((done) => server.close(() => done()));
-  return port;
 }
 
 function createCertificate(directory: string): { key: Buffer; cert: Buffer } {
@@ -284,8 +275,11 @@ export async function startPartnerStack(
   let edge: Edge | undefined;
   let callbacks: Awaited<ReturnType<typeof startCallbackServer>> | undefined;
   let mailSink: MailSink | undefined;
+  let backendReservation: Awaited<ReturnType<typeof reserveLoopbackPort>> | undefined;
+  let webReservation: Awaited<ReturnType<typeof reserveLoopbackPort>> | undefined;
   let seededAny = false;
   const teardown = async () => {
+    await Promise.all([backendReservation?.release(), webReservation?.release()]);
     await Promise.all(processes.map(stopProcess));
     await edge?.close();
     await callbacks?.close();
@@ -318,7 +312,10 @@ export async function startPartnerStack(
     }
 
     const certificate = createCertificate(workDirectory);
-    const [backendPort, webPort] = [await freePort(), await freePort()];
+    backendReservation = await reserveLoopbackPort();
+    webReservation = await reserveLoopbackPort();
+    const backendPort = backendReservation.port;
+    const webPort = webReservation.port;
     // Project the already-seeded accounts. This fixture changes cluster-wide
     // LOGINs and grants and may run only on the new Compose project's database.
     let canonical: ReturnType<typeof betterAuthEnvironments> | undefined;
@@ -496,25 +493,6 @@ export async function startPartnerStack(
       throw new Error('The open pass backend would send mail somewhere other than the local sink.');
     }
 
-    processes.push(
-      startProcess(
-        'backend',
-        'vp',
-        ['exec', 'tsx', 'src/index.ts'],
-        BACKEND_DIRECTORY,
-        backendEnvironment.environment,
-        logDirectory,
-      ),
-      startProcess(
-        'web',
-        'vp',
-        ['exec', 'next', 'dev', '--hostname', '127.0.0.1', '--port', String(webPort), '--turbopack'],
-        WEB_DIRECTORY,
-        webEnvironment.environment,
-        logDirectory,
-      ),
-    );
-
     const callbackServer = await startCallbackServer();
     callbacks = callbackServer;
     edge = await startEdge({
@@ -529,6 +507,31 @@ export async function startPartnerStack(
       // www's Sentry tunnel and the backend's PostHog proxy forward to the real services.
       refusedPathPrefixes: { [WWW_HOST]: ['/monitoring'], [API_HOST]: ['/api/posthog'], [WS_HOST]: ['/api/posthog'] },
     });
+
+    // Set up every fixture listener while both child ports are reserved.
+    // These CLIs bind their own sockets, so release each at its process handoff.
+    await backendReservation.release();
+    processes.push(
+      startProcess(
+        'backend',
+        'vp',
+        ['exec', 'tsx', 'src/index.ts'],
+        BACKEND_DIRECTORY,
+        backendEnvironment.environment,
+        logDirectory,
+      ),
+    );
+    await webReservation.release();
+    processes.push(
+      startProcess(
+        'web',
+        'vp',
+        ['exec', 'next', 'dev', '--hostname', '127.0.0.1', '--port', String(webPort), '--turbopack'],
+        WEB_DIRECTORY,
+        webEnvironment.environment,
+        logDirectory,
+      ),
+    );
 
     await waitUntil(
       'the backend',
