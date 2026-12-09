@@ -48,6 +48,7 @@ describe('browser-session-e2e.yml', () => {
   it('runs on a pull request only for the harness and the auth it exercises', () => {
     expect(workflow.on.pull_request?.paths).toEqual([
       'packages/web/e2e/browser-session/**',
+      'packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql',
       'scripts/browser-session-e2e.ts',
       'packages/web/partner-oauth-e2e/edge.ts',
       'packages/web/partner-oauth-e2e/server-environment.ts',

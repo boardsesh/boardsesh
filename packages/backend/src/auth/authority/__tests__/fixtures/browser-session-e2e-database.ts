@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { authEmailProjection } from '@boardsesh/db/schema';
 import { createDbOnPool, createDedicatedPoolFromUrl, type PoolInstance } from '@boardsesh/db/client';
 import { isPrivateHostname } from '@boardsesh/db/client/config';
-import type { CredentialWriterContract } from '@boardsesh/db/credential-writer-acl';
+import { qualifyCredentialWriter, type CredentialWriterContract } from '@boardsesh/db/credential-writer-acl';
 import { prepareProjectionUnderUsersTableLock } from '../../../current-store/email-reservations';
 import type { CurrentStoreTransaction } from '../../../current-store/foundation-context';
 import { ensureOwnedCredentialLogins, grantOwnedCredentialWriterCapabilities } from './credential-writer-environment';
@@ -81,10 +81,20 @@ async function main(): Promise<void> {
   try {
     const { writerPassword } = await ensureOwnedCredentialLogins(owner);
     await grantOwnedCredentialWriterCapabilities(owner, CREDENTIAL_WRITER_CONTRACT);
-    const manifest = await enforcedManifest(owner);
     const identityDatabaseUrl = new URL(databaseUrl);
     identityDatabaseUrl.username = 'boardsesh_identity_writer';
     identityDatabaseUrl.password = writerPassword;
+    const writer = createDedicatedPoolFromUrl(identityDatabaseUrl.toString(), 1);
+    try {
+      await qualifyCredentialWriter(writer, {
+        expectedRole: identityDatabaseUrl.username,
+        expectedDatabase: decodeURIComponent(identityDatabaseUrl.pathname.slice(1)),
+        contract: CREDENTIAL_WRITER_CONTRACT,
+      });
+    } finally {
+      await writer.end({ timeout: 5 });
+    }
+    const manifest = await enforcedManifest(owner);
     process.stdout.write(
       `${SEED_OUTPUT_PREFIX}${JSON.stringify({
         ...manifest,
