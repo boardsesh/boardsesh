@@ -71,7 +71,9 @@ describe('the section', () => {
       t: echo,
       formatters,
     });
-    if (section.kind !== 'list') throw new Error(`expected a list, got ${section.kind}`);
+    if (section.kind !== 'list') {
+      throw new Error(`expected a list, got ${section.kind}`);
+    }
     expect(section.rows.map((row) => row.connectionId)).toEqual(['newer', 'older']);
   });
 });
@@ -271,7 +273,9 @@ describe('the detail', () => {
 
   it('shows the app the row named, with what it can see and what Disconnect does', () => {
     const detail = buildConnectedAppDetail({ signedIn: true, data, connectionId: 'b', t: echo, formatters });
-    if (detail.kind !== 'app') throw new Error(`expected the app, got ${detail.kind}`);
+    if (detail.kind !== 'app') {
+      throw new Error(`expected the app, got ${detail.kind}`);
+    }
     expect(detail.row.name).toBe('DivePeaks');
     expect(detail.scopesHeading).toBe('settings:integrations.partnerApps.scopesHeading {"app":"DivePeaks"}');
     expect(detail.footer).toBe('settings:integrations.partnerApps.footer');

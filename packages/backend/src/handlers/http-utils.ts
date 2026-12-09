@@ -162,7 +162,9 @@ export async function pipeStreamToResponse(
   // is only tearing the read down behind them.
   let upstreamFailed = false;
   source.on('error', () => {
-    if (!res.destroyed && !res.writableEnded) upstreamFailed = true;
+    if (!res.destroyed && !res.writableEnded) {
+      upstreamFailed = true;
+    }
   });
 
   try {

@@ -117,7 +117,9 @@ describe.skipIf(!redisAvailable)('kiosk heartbeat roundtrip (real Redis)', () =>
 
   beforeEach(async () => {
     const keys = await redis.keys('boardsesh:kiosk:*');
-    if (keys.length > 0) await redis.del(...keys);
+    if (keys.length > 0) {
+      await redis.del(...keys);
+    }
     await resetAndSeed();
   });
 

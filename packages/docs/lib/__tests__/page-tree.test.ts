@@ -23,13 +23,21 @@ function contentFiles(directory: string): ContentFile[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry): ContentFile[] => {
     const absolutePath = join(directory, entry.name);
     // Operation pages are generated and gitignored; stand-ins below take their place.
-    if (entry.isDirectory()) return entry.name === 'operations' ? [] : contentFiles(absolutePath);
+    if (entry.isDirectory()) {
+      return entry.name === 'operations' ? [] : contentFiles(absolutePath);
+    }
     const path = relative(CONTENT_ROOT, absolutePath).split(sep).join('/');
     const text = readFileSync(absolutePath, 'utf8');
-    if (entry.name.endsWith('.json')) return [{ type: 'meta', path, data: JSON.parse(text) }];
-    if (!entry.name.endsWith('.mdx')) return [];
+    if (entry.name.endsWith('.json')) {
+      return [{ type: 'meta', path, data: JSON.parse(text) }];
+    }
+    if (!entry.name.endsWith('.mdx')) {
+      return [];
+    }
     const title = /^title: (".*")$/m.exec(text)?.[1];
-    if (!title) throw new Error(`${path} has no title`);
+    if (!title) {
+      throw new Error(`${path} has no title`);
+    }
     return [{ type: 'page', path, data: { title: JSON.parse(title) } }];
   });
 }
@@ -93,23 +101,33 @@ function localPath(url: string, language: string): string {
 
 function pageUrls(nodes: Node[]): string[] {
   return nodes.flatMap((node) => {
-    if (node.type === 'page') return [node.url];
-    if (node.type === 'folder') return [...(node.index ? [node.index.url] : []), ...pageUrls(node.children)];
+    if (node.type === 'page') {
+      return [node.url];
+    }
+    if (node.type === 'folder') {
+      return [...(node.index ? [node.index.url] : []), ...pageUrls(node.children)];
+    }
     return [];
   });
 }
 
 function folder(nodes: Node[], path: string): Folder {
   const found = nodes.find((node): node is Folder => node.type === 'folder' && node.$ref?.folder === path);
-  if (!found) throw new Error(`No ${path} folder`);
+  if (!found) {
+    throw new Error(`No ${path} folder`);
+  }
   return found;
 }
 
 /** Pages by path, separators as '---', folders as [path]. */
 function outline(nodes: Node[], language: string): string[] {
   return nodes.map((node) => {
-    if (node.type === 'page') return localPath(node.url, language);
-    if (node.type === 'separator') return '---';
+    if (node.type === 'page') {
+      return localPath(node.url, language);
+    }
+    if (node.type === 'separator') {
+      return '---';
+    }
     return `[${node.$ref?.folder}]`;
   });
 }
@@ -167,7 +185,9 @@ describe('docs sidebar tabs', () => {
         expect(node.index, group).toBeUndefined();
         expect(pageUrls(node.children).map((url) => localPath(url, language))).toEqual(pages);
         expect(typeof node.name === 'string' && node.name.length > 0).toBe(true);
-        if (language !== 'en') expect(node.name).not.toBe(folder(english.children, group).name);
+        if (language !== 'en') {
+          expect(node.name).not.toBe(folder(english.children, group).name);
+        }
       }
     },
   );
@@ -229,7 +249,9 @@ describe('docs sidebar tabs', () => {
     for (const path of CURRENT_PATHS) {
       const url = path ? `/${language}/${path}` : `/${language}`;
       expect(source.getPage(path ? path.split('/') : [], language)?.url).toBe(url);
-      if (path) expect(sidebar).toContain(url);
+      if (path) {
+        expect(sidebar).toContain(url);
+      }
     }
     expect(new Set([...sidebar, `/${language}`])).toEqual(new Set(source.getPages(language).map((page) => page.url)));
   });

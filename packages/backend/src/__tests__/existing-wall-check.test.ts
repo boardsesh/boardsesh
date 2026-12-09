@@ -144,7 +144,9 @@ async function captureExistingWalls(promise: Promise<unknown>): Promise<Record<s
     return null;
   } catch (error) {
     const extensions = (error as { extensions?: Record<string, unknown> }).extensions;
-    if (extensions?.code === 'BOARD_EXISTING_WALLS') return extensions;
+    if (extensions?.code === 'BOARD_EXISTING_WALLS') {
+      return extensions;
+    }
     throw error;
   }
 }

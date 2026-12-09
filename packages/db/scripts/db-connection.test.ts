@@ -27,7 +27,9 @@ void test('auth seeds accept the actual Docker image target and supported develo
     'postgresql://user@localhost/main?sslmode=verify-full&sslrootcert=system',
     'postgresql://user@localhost/main?application_name=dev-seed:local',
   ];
-  for (const target of targets) assert.doesNotThrow(() => assertDevelopmentAuthSeedTarget(target, {}));
+  for (const target of targets) {
+    assert.doesNotThrow(() => assertDevelopmentAuthSeedTarget(target, {}));
+  }
 });
 
 void test('auth seeds reject remote, ambiguous and startup-overridden targets with one safe error', () => {
@@ -316,7 +318,9 @@ void test('resolveScriptDatabaseUrl and its env-var precedence / Vercel guard', 
   t.after(() => {
     clearDbEnv();
     for (const [key, value] of Object.entries(savedEnv)) {
-      if (value !== undefined) process.env[key] = value;
+      if (value !== undefined) {
+        process.env[key] = value;
+      }
     }
   });
 

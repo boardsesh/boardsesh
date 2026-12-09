@@ -121,7 +121,9 @@ function limitRedis(client: Redis, lateMs = 0): PasswordLoginRedis {
     // A late reply still runs the script at once; only the answer is held back.
     eval: (script, numberOfKeys, ...args) =>
       client.eval(script, numberOfKeys, ...args).then(async (reply) => {
-        if (lateMs) await new Promise((resolve) => setTimeout(resolve, lateMs));
+        if (lateMs) {
+          await new Promise((resolve) => setTimeout(resolve, lateMs));
+        }
         return reply;
       }),
     hdel: (key, field) => client.hdel(key, field),
@@ -147,7 +149,9 @@ async function resetAuthTables() {
 async function startInstance(current: () => StagedSignInGuards | undefined): Promise<string> {
   const server = createServer((request, response) => {
     void handleCurrentStoreWebAuth(request, response, db, current()).catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });
@@ -161,7 +165,9 @@ async function startInstance(current: () => StagedSignInGuards | undefined): Pro
   });
   httpServers.push(server);
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned auth server failed to bind');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned auth server failed to bind');
+  }
   return `http://127.0.0.1:${address.port}`;
 }
 
@@ -225,7 +231,9 @@ async function limitKeys(): Promise<string[]> {
 async function waitFor(condition: () => boolean | Promise<boolean>, what: string): Promise<void> {
   const deadline = Date.now() + 4000;
   while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -241,7 +249,9 @@ function holdCompare(password: string) {
     release = resolve;
   });
   comparison.beforeCompare = async (submitted) => {
-    if (submitted !== password) return;
+    if (submitted !== password) {
+      return;
+    }
     enter();
     await released;
   };
@@ -255,8 +265,9 @@ describe('staged web sign-in limits', () => {
     if (
       !['localhost', '127.0.0.1', '[::1]'].includes(ownedUrl.hostname) ||
       !ownedUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Limit fixture requires its owned local worker database');
+    }
     rightHash = await hash(RIGHT_PASSWORD, 4);
     redisA = tracked(new Redis(REDIS_URL));
     redisB = tracked(new Redis(REDIS_URL));
@@ -270,7 +281,9 @@ describe('staged web sign-in limits', () => {
     });
     await new Promise<void>((resolve) => blackhole!.listen(0, '127.0.0.1', resolve));
     const blackholeAddress = blackhole.address();
-    if (!blackholeAddress || typeof blackholeAddress === 'string') throw new Error('Black hole failed to bind');
+    if (!blackholeAddress || typeof blackholeAddress === 'string') {
+      throw new Error('Black hole failed to bind');
+    }
     hungRedis = tracked(new Redis({ host: '127.0.0.1', port: blackholeAddress.port, maxRetriesPerRequest: null }));
     instanceA = await startInstance(() => guards.a);
     instanceB = await startInstance(() => guards.b);
@@ -285,7 +298,9 @@ describe('staged web sign-in limits', () => {
     guards.a = guardsOn(limitRedis(redisA));
     guards.b = guardsOn(limitRedis(redisB));
     const stale = await limitKeys();
-    if (stale.length) await redisA.del(...stale);
+    if (stale.length) {
+      await redisA.del(...stale);
+    }
     await resetAuthTables();
     const projectionId = randomUUID();
     await db.transaction(async (transaction) => {
@@ -308,11 +323,19 @@ describe('staged web sign-in limits', () => {
     comparison.beforeCompare = undefined;
     vi.unstubAllEnvs();
     const stale = redisA ? await limitKeys().catch(() => []) : [];
-    if (stale.length) await redisA.del(...stale).catch(() => 0);
-    for (const client of redisClients) client.disconnect();
-    for (const socket of blackholeSockets) socket.destroy();
+    if (stale.length) {
+      await redisA.del(...stale).catch(() => 0);
+    }
+    for (const client of redisClients) {
+      client.disconnect();
+    }
+    for (const socket of blackholeSockets) {
+      socket.destroy();
+    }
     await new Promise<void>((resolve) => (blackhole ? blackhole.close(() => resolve()) : resolve()));
-    for (const socket of httpSockets) socket.destroy();
+    for (const socket of httpSockets) {
+      socket.destroy();
+    }
     await Promise.all(httpServers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
     await resetAuthTables();
   });
@@ -622,8 +645,9 @@ describe('staged web sign-in limits', () => {
       const unknown = `${randomUUID()}@example.test`;
       for (const email of [owner.email, unknown]) {
         const results = [];
-        for (let attempt = 0; attempt < 12; attempt += 1)
+        for (let attempt = 0; attempt < 12; attempt += 1) {
           results.push(await signInWithDevice(email, WRONG_PASSWORD, nextClient()));
+        }
         expect(results.slice(0, 10).map(({ result }) => result)).toEqual(Array(10).fill('invalid_credentials'));
         expect(results.slice(10)).toEqual([
           { status: 429, retryAfter: expect.any(String), result: 'rate_limited' },
@@ -649,8 +673,9 @@ describe('staged web sign-in limits', () => {
         }),
       );
       const owner = await seed();
-      for (let attempt = 0; attempt < 12; attempt += 1)
+      for (let attempt = 0; attempt < 12; attempt += 1) {
         expect((await signInWithDevice(owner.email, WRONG_PASSWORD, nextClient())).result).toBe('invalid_credentials');
+      }
       expect((await signInWithDevice(owner.email, RIGHT_PASSWORD, nextClient())).result).toBe('authenticated');
     });
   });

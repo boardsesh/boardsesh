@@ -30,15 +30,18 @@ async function authenticate(
     await transactionSettings(transaction);
     const manifest = await lockIdentityManifest(transaction);
     if (!manifest || manifest.phase !== 'enforced') {
-      if (manifest?.writerAuthority === 'better-auth') throw new Error('IDENTITY_AUTHORITY_NOT_ENFORCED');
+      if (manifest?.writerAuthority === 'better-auth') {
+        throw new Error('IDENTITY_AUTHORITY_NOT_ENFORCED');
+      }
       return { candidates: await readCurrentStorePasswordCandidates(transaction, email), authorityReceipt: undefined };
     }
     const authorityReceipt = await captureIdentityAuthority(transaction, {
       expectedProjectionId: manifest.projectionId,
       expectedNormalizerVersion: CURRENT_EMAIL_NORMALIZER_VERSION,
     });
-    if (authorityReceipt.authority === 'current-store')
+    if (authorityReceipt.authority === 'current-store') {
       return { candidates: await readCurrentStorePasswordCandidates(transaction, email), authorityReceipt };
+    }
     const identity = bindIdentityAuthority(transaction, authorityReceipt);
     const owners = await transaction
       .select({ userId: users.id, email: users.email, createdAt: users.createdAt })
@@ -47,9 +50,13 @@ async function authenticate(
       .limit(MAX_CURRENT_STORE_PASSWORD_CANDIDATES + 1);
     const candidates: Array<{ userId: string; passwordHash: string; createdAt: Date; generation: number }> = [];
     for (const owner of owners) {
-      if (owner.email !== normalizeAccountEmail(owner.email)) throw new Error('IDENTITY_NORMALIZED_EMAIL_REQUIRED');
+      if (owner.email !== normalizeAccountEmail(owner.email)) {
+        throw new Error('IDENTITY_NORMALIZED_EMAIL_REQUIRED');
+      }
       const credential = await identity.readPassword(owner.userId);
-      if (credential) candidates.push({ ...credential, createdAt: owner.createdAt });
+      if (credential) {
+        candidates.push({ ...credential, createdAt: owner.createdAt });
+      }
     }
     return { candidates, authorityReceipt };
   });
@@ -60,7 +67,9 @@ async function authenticate(
       : undefined;
   const matched = await matchCurrentStorePasswordCandidate(snapshot.candidates, password, verifier);
   const proved = matched ? snapshot.candidates.find((candidate) => candidate.userId === matched.userId) : undefined;
-  if (!matched || !proved) return null;
+  if (!matched || !proved) {
+    return null;
+  }
   return {
     userId: matched.userId,
     createdAt: matched.createdAt,
@@ -77,7 +86,9 @@ export async function authenticateIdentityPassword(
   password: string,
 ): Promise<VerifiedIdentityPasswordSnapshot | null> {
   try {
-    if (process.env.DEBUG_SQL === 'true') throw new Error('Unsafe identity SQL logging');
+    if (process.env.DEBUG_SQL === 'true') {
+      throw new Error('Unsafe identity SQL logging');
+    }
     return await authenticate(database, email, password);
   } catch {
     throw new AuthAdmissionUnavailableError();

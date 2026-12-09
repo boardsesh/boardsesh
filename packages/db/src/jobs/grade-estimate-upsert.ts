@@ -94,13 +94,17 @@ export async function upsertGradeEstimates(
  * its own rather than being split.
  */
 export function chunkRowsByClimb<Row extends { climbUuid: string }>(rows: readonly Row[], maxRows: number): Row[][] {
-  if (!Number.isInteger(maxRows) || maxRows < 1)
+  if (!Number.isInteger(maxRows) || maxRows < 1) {
     throw new Error(`chunkRowsByClimb: maxRows must be >= 1, got ${maxRows}`);
+  }
   const byClimb = new Map<string, Row[]>();
   for (const row of rows) {
     const climbRows = byClimb.get(row.climbUuid);
-    if (climbRows) climbRows.push(row);
-    else byClimb.set(row.climbUuid, [row]);
+    if (climbRows) {
+      climbRows.push(row);
+    } else {
+      byClimb.set(row.climbUuid, [row]);
+    }
   }
   const chunks: Row[][] = [];
   let current: Row[] = [];
@@ -111,6 +115,8 @@ export function chunkRowsByClimb<Row extends { climbUuid: string }>(rows: readon
     }
     current.push(...climbRows);
   }
-  if (current.length > 0) chunks.push(current);
+  if (current.length > 0) {
+    chunks.push(current);
+  }
   return chunks;
 }

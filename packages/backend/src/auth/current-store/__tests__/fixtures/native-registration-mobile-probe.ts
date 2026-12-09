@@ -42,8 +42,9 @@ function complete(report: object, status: number) {
 process.once('message', (message: unknown) => {
   let phase = 'input';
   void (async () => {
-    if (!message || typeof message !== 'object' || Array.isArray(message))
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
       throw new Error('Invalid owned mobile probe');
+    }
     const input = message as Record<string, unknown>;
     const operation = input.operation ?? 'register';
     if (
@@ -53,8 +54,9 @@ process.once('message', (message: unknown) => {
       (operation === 'register' && (typeof input.email !== 'string' || typeof input.password !== 'string')) ||
       (operation === 'oauth' &&
         ((input.provider !== 'apple' && input.provider !== 'google') || typeof input.identityToken !== 'string'))
-    )
+    ) {
       throw new Error('Invalid owned mobile probe');
+    }
     const endpoint = operation === 'oauth' ? '/auth/native/oauth' : '/auth/native/register';
     const expectedStatus = operation === 'oauth' ? 200 : 201;
     const nonce = typeof input.nonce === 'string' ? input.nonce : undefined;
@@ -72,8 +74,9 @@ process.once('message', (message: unknown) => {
       origin.pathname !== '/' ||
       origin.search ||
       origin.hash
-    )
+    ) {
       throw new Error('Probe requires exact owned loopback origin');
+    }
     Object.assign(process.env, {
       NODE_ENV: 'test',
       EXPO_OS: 'ios',
@@ -84,8 +87,9 @@ process.once('message', (message: unknown) => {
     });
     // The product client never receives server-side credentials. Only this test
     // oracle receives its synthetic verification key through IPC.
-    for (const key of ['NEXTAUTH_SECRET', 'AUTH_SECRET', 'CRON_SECRET', 'CURRENT_STORE_AUTH_RPC_SECRET'])
+    for (const key of ['NEXTAUTH_SECRET', 'AUTH_SECRET', 'CRON_SECRET', 'CURRENT_STORE_AUTH_RPC_SECRET']) {
       delete process.env[key];
+    }
     Object.assign(globalThis, { __DEV__: false });
     const host = installNativeMobileHostBindings();
     const { secureValues, secureWrites } = host;
@@ -116,7 +120,9 @@ process.once('message', (message: unknown) => {
       }
       requests += 1;
       requestHeaders = new Headers(options?.headers);
-      if (typeof options?.body !== 'string') throw new Error('Expected installed JSON request');
+      if (typeof options?.body !== 'string') {
+        throw new Error('Expected installed JSON request');
+      }
       observedRequest = JSON.parse(options.body) as Record<string, unknown>;
       requestStartedAt = Date.now();
       const response = await realFetch(url, { ...options, redirect: 'error' });
@@ -129,8 +135,9 @@ process.once('message', (message: unknown) => {
           .clone()
           .json()
           .then((body: unknown) => {
-            if (body && typeof body === 'object' && !Array.isArray(body))
+            if (body && typeof body === 'object' && !Array.isArray(body)) {
               observedBody = body as Record<string, unknown>;
+            }
           })
           .catch(() => undefined),
       );

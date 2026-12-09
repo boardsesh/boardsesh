@@ -51,8 +51,9 @@ export const refreshMoonboardWideAngleEstimatesFamily: BackgroundJobFamilyModule
         dryRun: dryRun ?? false,
       });
     } catch (error) {
-      if (error instanceof MoonboardFitUnusableError)
+      if (error instanceof MoonboardFitUnusableError) {
         throw new BackgroundJobError('FIT_UNUSABLE', { retryable: false });
+      }
       throw error;
     }
   },

@@ -76,7 +76,9 @@ export function applySavedTickToLogbook(
 
   let replaced = false;
   const next = existing.map((entry) => {
-    if (entry.uuid !== tempUuid) return entry;
+    if (entry.uuid !== tempUuid) {
+      return entry;
+    }
     replaced = true;
     return savedEntry;
   });
@@ -84,7 +86,9 @@ export function applySavedTickToLogbook(
   if (replaced) {
     const seen = new Set<string>();
     return next.filter((entry) => {
-      if (seen.has(entry.uuid)) return false;
+      if (seen.has(entry.uuid)) {
+        return false;
+      }
       seen.add(entry.uuid);
       return true;
     });

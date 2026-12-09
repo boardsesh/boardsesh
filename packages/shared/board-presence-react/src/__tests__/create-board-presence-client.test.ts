@@ -42,7 +42,9 @@ function makeTransport() {
     return () => {
       onConnectedUnsubscribe();
       const listenerIndex = connectedListeners.indexOf(callback);
-      if (listenerIndex !== -1) connectedListeners.splice(listenerIndex, 1);
+      if (listenerIndex !== -1) {
+        connectedListeners.splice(listenerIndex, 1);
+      }
     };
   });
 

@@ -28,8 +28,12 @@ function keyOf(key: ClimbStatsKey): string {
 }
 
 function compareKeys(left: ClimbStatsKey, right: ClimbStatsKey): number {
-  if (left.boardType !== right.boardType) return left.boardType < right.boardType ? -1 : 1;
-  if (left.climbUuid !== right.climbUuid) return left.climbUuid < right.climbUuid ? -1 : 1;
+  if (left.boardType !== right.boardType) {
+    return left.boardType < right.boardType ? -1 : 1;
+  }
+  if (left.climbUuid !== right.climbUuid) {
+    return left.climbUuid < right.climbUuid ? -1 : 1;
+  }
   return left.angle - right.angle;
 }
 
@@ -154,7 +158,9 @@ export async function recomputeClimbStatsInBatches(
   batchKeys: number = CLIMB_STATS_RECOMPUTE_BATCH_KEYS,
   onBatchCommitted?: (batch: readonly ClimbStatsKey[]) => void,
 ): Promise<number> {
-  if (!Number.isInteger(batchKeys) || batchKeys <= 0) throw new Error('Invalid recompute batch size');
+  if (!Number.isInteger(batchKeys) || batchKeys <= 0) {
+    throw new Error('Invalid recompute batch size');
+  }
   const distinct = sortedDistinct(keys);
   for (let start = 0; start < distinct.length; start += batchKeys) {
     const batch = distinct.slice(start, start + batchKeys);
@@ -211,7 +217,9 @@ export async function drainPendingClimbStatsRecomputes(
            LIMIT ${batchKeys}
         `),
       );
-      if (picked.length === 0) return { oldest: picked, recomputed: 0 };
+      if (picked.length === 0) {
+        return { oldest: picked, recomputed: 0 };
+      }
       // 2. Lock them in key order, skipping any a live flush holds. A row that
       //    went away since step 1 is simply not returned.
       const markers = rowsOf<ObservedMarker>(
@@ -234,7 +242,9 @@ export async function drainPendingClimbStatsRecomputes(
     });
     drained += recomputed;
     // A short pick means the backlog past the last key is exhausted.
-    if (oldest.length < batchKeys) break;
+    if (oldest.length < batchKeys) {
+      break;
+    }
     after = oldest[oldest.length - 1];
   }
   return drained;
@@ -263,8 +273,12 @@ export class DeferredClimbStatsRecompute {
    * to an attempt that rolled back, and a later `commit()` would keep them.
    */
   readonly collect: ClimbStatsRecompute = async (transaction, keys) => {
-    if (!this.open) throw new Error('DeferredClimbStatsRecompute.collect() outside begin()/commit()');
-    if (keys.length === 0) return;
+    if (!this.open) {
+      throw new Error('DeferredClimbStatsRecompute.collect() outside begin()/commit()');
+    }
+    if (keys.length === 0) {
+      return;
+    }
     await markClimbStatsRecomputePending(transaction, keys);
     this.staged.push(...keys);
   };
@@ -277,8 +291,12 @@ export class DeferredClimbStatsRecompute {
 
   /** The write transaction committed: its keys are now owed a recompute. */
   commit(): void {
-    if (!this.open) throw new Error('DeferredClimbStatsRecompute.commit() without begin()');
-    for (const key of this.staged) this.committed.set(keyOf(key), key);
+    if (!this.open) {
+      throw new Error('DeferredClimbStatsRecompute.commit() without begin()');
+    }
+    for (const key of this.staged) {
+      this.committed.set(keyOf(key), key);
+    }
     this.staged = [];
     this.open = false;
   }
@@ -300,7 +318,9 @@ export class DeferredClimbStatsRecompute {
    */
   async flush(runBatch: RecomputeBatchRunner, batchKeys?: number): Promise<number> {
     return recomputeClimbStatsInBatches(runBatch, [...this.committed.values()], batchKeys, (batch) => {
-      for (const key of batch) this.committed.delete(keyOf(key));
+      for (const key of batch) {
+        this.committed.delete(keyOf(key));
+      }
     });
   }
 }

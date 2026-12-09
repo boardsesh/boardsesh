@@ -68,12 +68,16 @@ export async function resolveNotificationActor(
   commentUuid?: string,
 ): Promise<NotificationActorDecision> {
   // Guard: don't notify yourself
-  if (recipientId === actorId) return { send: false };
+  if (recipientId === actorId) {
+    return { send: false };
+  }
 
   // A follower is telling the recipient about themselves, so the recipient
   // seeing their name is the point, whatever the actor's own activity privacy
   // says. Follow requests are written by handleFollowRequested, not here.
-  if (type === 'new_follower') return { send: true, storedActorId: actorId };
+  if (type === 'new_follower') {
+    return { send: true, storedActorId: actorId };
+  }
 
   // The owner of the item hears about every comment and like on it, private
   // commenters included: `canReadSocialEntity` admits the owner of a
@@ -92,10 +96,14 @@ export async function resolveNotificationActor(
   if (entityType && !(await canReadSocialEntity(entityType, entityId, recipientId, 'listed'))) {
     return { send: false };
   }
-  if (canSeeActor) return { send: true, storedActorId: actorId };
+  if (canSeeActor) {
+    return { send: true, storedActorId: actorId };
+  }
   // A report on the recipient's own climb goes out unnamed. Anything else
   // about a hidden actor is not sent.
-  if (!notifiesWithoutActor(type)) return { send: false };
+  if (!notifiesWithoutActor(type)) {
+    return { send: false };
+  }
   return { send: true, storedActorId: null };
 }
 
@@ -108,7 +116,9 @@ export async function resolveNotificationActor(
  * reading the row, so a stale producer can't bypass the rule.
  */
 export async function isHideProposalEvent(event: SocialEvent): Promise<boolean> {
-  if (event.metadata.proposalType) return event.metadata.proposalType === 'hide';
+  if (event.metadata.proposalType) {
+    return event.metadata.proposalType === 'hide';
+  }
 
   const [proposal] = await db
     .select({ type: dbSchema.climbProposals.type })
@@ -222,7 +232,9 @@ export class NotificationWorker {
         event.entityId,
         60,
       );
-      if (isDuplicate) continue;
+      if (isDuplicate) {
+        continue;
+      }
 
       await this.createAndPublishNotification(
         recipient.recipientId,
@@ -236,9 +248,13 @@ export class NotificationWorker {
 
   private async handleFollowCreated(event: SocialEvent): Promise<void> {
     // The owner approved this follow themselves; they need no notification of it.
-    if (event.metadata.fromFollowRequestApproval === 'true') return;
+    if (event.metadata.fromFollowRequestApproval === 'true') {
+      return;
+    }
     const recipient = resolveFollowRecipient(event.metadata);
-    if (!recipient) return;
+    if (!recipient) {
+      return;
+    }
 
     // Deduplicate follows within 24 hours
     const isDuplicate = await this.isDuplicate(
@@ -248,7 +264,9 @@ export class NotificationWorker {
       event.entityId,
       1440,
     );
-    if (isDuplicate) return;
+    if (isDuplicate) {
+      return;
+    }
 
     await this.createAndPublishNotification(
       recipient.recipientId,
@@ -274,10 +292,14 @@ export class NotificationWorker {
    */
   private async handleFollowRequested(event: SocialEvent): Promise<void> {
     const recipient = resolveFollowRequestRecipient(event.metadata);
-    if (!recipient) return;
+    if (!recipient) {
+      return;
+    }
 
     const uuid = await writeFollowRequestNotification(event.actorId, recipient.recipientId);
-    if (!uuid) return;
+    if (!uuid) {
+      return;
+    }
 
     const enriched = await this.enrichNotification(uuid, event.actorId, 'follow_request', null, event.actorId);
     pubsub.publishNotificationEvent(recipient.recipientId, { notification: enriched });
@@ -298,7 +320,9 @@ export class NotificationWorker {
         event.entityId,
         60,
       );
-      if (isDuplicate) continue;
+      if (isDuplicate) {
+        continue;
+      }
 
       await this.createAndPublishNotification(
         recipient.recipientId,
@@ -326,7 +350,9 @@ export class NotificationWorker {
     // An approved `hide` is a moderation outcome, not something to celebrate in
     // the reporter's followers' feeds. Everyone with a stake (the reporter, the
     // upvoters, the setter) already got a notification above.
-    if (await isHideProposalEvent(event)) return;
+    if (await isHideProposalEvent(event)) {
+      return;
+    }
 
     await fanoutProposalApprovedFeedItems(event);
   }
@@ -348,7 +374,9 @@ export class NotificationWorker {
   private async handleProposalCreated(event: SocialEvent): Promise<void> {
     const climbUuid = event.metadata.climbUuid;
     const boardType = event.metadata.boardType;
-    if (!climbUuid || !boardType) return;
+    if (!climbUuid || !boardType) {
+      return;
+    }
 
     // The setter hears about it first, and only once: a setter who also ticked
     // their own climb is dropped from the ticker list rather than getting both.
@@ -364,7 +392,9 @@ export class NotificationWorker {
         event.entityId,
         60,
       );
-      if (isDuplicate) continue;
+      if (isDuplicate) {
+        continue;
+      }
 
       await this.createAndPublishNotification(
         recipient.recipientId,
@@ -385,7 +415,9 @@ export class NotificationWorker {
     const layoutId = parseInt(event.metadata.layoutId || '0', 10);
     const climbName = event.metadata.climbName || '';
 
-    if (!boardType || !layoutId) return;
+    if (!boardType || !layoutId) {
+      return;
+    }
 
     const [climb] = await db
       .select({
@@ -417,7 +449,9 @@ export class NotificationWorker {
       .where(and(eq(dbSchema.boardClimbs.uuid, event.entityId), eq(dbSchema.boardClimbs.boardType, boardType)))
       .limit(1);
 
-    if (!climb || climb.isDraft === true || climb.isListed === false) return;
+    if (!climb || climb.isDraft === true || climb.isListed === false) {
+      return;
+    }
 
     const followerRecipients = await resolveClimbCreatedFollowerRecipients(event.actorId);
     const subscriberRecipients = await resolveClimbCreatedSubscriptionRecipients(boardType, layoutId, event.actorId);
@@ -509,7 +543,9 @@ export class NotificationWorker {
     commentUuid?: string,
   ): Promise<void> {
     const actorDecision = await resolveNotificationActor(recipientId, actorId, type, entityType, entityId, commentUuid);
-    if (!actorDecision.send) return;
+    if (!actorDecision.send) {
+      return;
+    }
     const { storedActorId } = actorDecision;
 
     const uuid = crypto.randomUUID();

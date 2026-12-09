@@ -200,7 +200,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       } catch {
         // An unavailable telemetry store must not prevent the pull.
       } finally {
-        if (timeout !== undefined) clearTimeout(timeout);
+        if (timeout !== undefined) {
+          clearTimeout(timeout);
+        }
       }
     }
     await pullSync(db, queryClient, graphqlFetch, {
@@ -233,10 +235,14 @@ async function runSync(request: SyncRunRequest): Promise<void> {
       // run (for example after a React effect replacement), so resolve it at
       // callback time and require the same database before handing it a wake.
       onBootstrapRetryDue: (info) => {
-        if (activeRetryWakeCoordinator?.db === db) activeRetryWakeCoordinator.schedule(info);
+        if (activeRetryWakeCoordinator?.db === db) {
+          activeRetryWakeCoordinator.schedule(info);
+        }
       },
       onBootstrapRetryCleared: (scopeKey) => {
-        if (activeRetryWakeCoordinator?.db === db) activeRetryWakeCoordinator.clear(scopeKey);
+        if (activeRetryWakeCoordinator?.db === db) {
+          activeRetryWakeCoordinator.clear(scopeKey);
+        }
       },
     });
     if (activeRetryWakeCoordinator?.db === db) {
@@ -268,7 +274,9 @@ async function runSync(request: SyncRunRequest): Promise<void> {
     // re-run once. (runSync is async, so it can't throw synchronously here.)
     const nextRequest = pendingRunRequest;
     pendingRunRequest = null;
-    if (nextRequest) void runSync(nextRequest);
+    if (nextRequest) {
+      void runSync(nextRequest);
+    }
   }
 }
 
@@ -315,7 +323,9 @@ export function startSyncScheduler(
     schedulerOwner,
   });
   const runScheduledSync = (): void => {
-    if (!stopped) void runSync(schedulerRequest());
+    if (!stopped) {
+      void runSync(schedulerRequest());
+    }
   };
 
   // Snapshot cooldowns are persisted, but persistence alone does not wake an
@@ -328,15 +338,21 @@ export function startSyncScheduler(
       clearTimeout(retryTimeout);
       retryTimeout = null;
     }
-    if (stopped || retryDeadlines.size === 0) return;
+    if (stopped || retryDeadlines.size === 0) {
+      return;
+    }
     let earliestDeadline = Number.POSITIVE_INFINITY;
-    for (const deadline of retryDeadlines.values()) earliestDeadline = Math.min(earliestDeadline, deadline);
+    for (const deadline of retryDeadlines.values()) {
+      earliestDeadline = Math.min(earliestDeadline, deadline);
+    }
     retryTimeout = setTimeout(
       () => {
         retryTimeout = null;
         const firedAt = Date.now();
         for (const [scopeKey, deadline] of retryDeadlines) {
-          if (deadline <= firedAt) retryDeadlines.delete(scopeKey);
+          if (deadline <= firedAt) {
+            retryDeadlines.delete(scopeKey);
+          }
         }
         // Preserve later scopes before starting a cycle; that cycle may replace
         // or clear any deadline it observes from SQLite.
@@ -350,16 +366,22 @@ export function startSyncScheduler(
     db,
     owner: schedulerOwner,
     schedule({ scopeKey, retryAt }) {
-      if (stopped || !Number.isFinite(retryAt)) return;
+      if (stopped || !Number.isFinite(retryAt)) {
+        return;
+      }
       retryDeadlines.set(scopeKey, retryAt);
       armNextRetryWake();
     },
     clear(scopeKey) {
-      if (!retryDeadlines.delete(scopeKey)) return;
+      if (!retryDeadlines.delete(scopeKey)) {
+        return;
+      }
       armNextRetryWake();
     },
     dispose() {
-      if (retryTimeout !== null) clearTimeout(retryTimeout);
+      if (retryTimeout !== null) {
+        clearTimeout(retryTimeout);
+      }
       retryTimeout = null;
       retryDeadlines.clear();
     },
@@ -368,7 +390,9 @@ export function startSyncScheduler(
   activeRetryWakeCoordinator = retryCoordinator;
 
   const unsubscribeForeground = triggers.subscribeForeground(() => {
-    if (foregroundTimeout) clearTimeout(foregroundTimeout);
+    if (foregroundTimeout) {
+      clearTimeout(foregroundTimeout);
+    }
     foregroundTimeout = setTimeout(() => {
       foregroundTimeout = null;
       runScheduledSync();
@@ -401,7 +425,9 @@ export function startSyncScheduler(
     const isNamespaceStillWanted = getEnabledBoards().some(
       (scopeKey) => purgeNamespaceForScopeKey(scopeKey) === namespace,
     );
-    if (!isNamespaceStillWanted) return;
+    if (!isNamespaceStillWanted) {
+      return;
+    }
     runScheduledSync();
   });
 
@@ -410,9 +436,13 @@ export function startSyncScheduler(
 
   return () => {
     stopped = true;
-    if (foregroundTimeout) clearTimeout(foregroundTimeout);
+    if (foregroundTimeout) {
+      clearTimeout(foregroundTimeout);
+    }
     retryCoordinator.dispose();
-    if (activeRetryWakeCoordinator === retryCoordinator) activeRetryWakeCoordinator = null;
+    if (activeRetryWakeCoordinator === retryCoordinator) {
+      activeRetryWakeCoordinator = null;
+    }
     unsubscribeForeground();
     unsubscribeConnectivity();
     unsubscribePurge();
@@ -420,6 +450,8 @@ export function startSyncScheduler(
     // cycle's finally-block re-run AFTER this scheduler stopped (sign-out,
     // flag flip). React runs this cleanup before any replacement scheduler's
     // effect, so a remounting bridge can't lose its own trigger here.
-    if (pendingRunRequest?.schedulerOwner === schedulerOwner) pendingRunRequest = null;
+    if (pendingRunRequest?.schedulerOwner === schedulerOwner) {
+      pendingRunRequest = null;
+    }
   };
 }

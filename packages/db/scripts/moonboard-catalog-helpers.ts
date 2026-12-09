@@ -153,7 +153,9 @@ export function terminalCanonicalUuid(uuid: string, canonicalByAlias: ReadonlyMa
   while (!visited.has(currentUuid)) {
     visited.add(currentUuid);
     const nextUuid = canonicalByAlias.get(currentUuid);
-    if (!nextUuid || nextUuid === currentUuid) return currentUuid;
+    if (!nextUuid || nextUuid === currentUuid) {
+      return currentUuid;
+    }
     currentUuid = nextUuid;
   }
   return undefined;
@@ -169,16 +171,25 @@ export function buildExistingCatalogMatchIndex(
   // `null` is not affirmative catalog visibility, so it is treated as unlisted.
   const listedUuids = new Set(climbRows.filter((row) => row.isListed === true).map((row) => row.uuid));
   for (const row of climbRows) {
-    if (row.isListed !== true) continue;
+    if (row.isListed !== true) {
+      continue;
+    }
     const fingerprint = fingerprintByUuid.get(row.uuid);
-    if (!fingerprint) continue;
+    if (!fingerprint) {
+      continue;
+    }
     const canonicalUuid = terminalCanonicalUuid(row.uuid, canonicalByAlias);
-    if (!canonicalUuid || !listedUuids.has(canonicalUuid)) continue;
+    if (!canonicalUuid || !listedUuids.has(canonicalUuid)) {
+      continue;
+    }
     const key = catalogFingerprintKey(row.layoutId, fingerprint);
     const candidate = { uuid: canonicalUuid, name: row.name };
     const bucket = index.get(key);
-    if (bucket) bucket.push(candidate);
-    else index.set(key, [candidate]);
+    if (bucket) {
+      bucket.push(candidate);
+    } else {
+      index.set(key, [candidate]);
+    }
   }
   return index;
 }
@@ -207,9 +218,13 @@ export function resolveCatalogClimbUuid(
   index: Map<string, ExistingCatalogClimb[]>,
 ): { uuid: string; matched: boolean; ambiguous: boolean } {
   const candidates = index.get(catalogFingerprintKey(mapped.layoutId, mapped.holdFingerprint));
-  if (!candidates || candidates.length === 0) return { uuid: mapped.uuid, matched: false, ambiguous: false };
+  if (!candidates || candidates.length === 0) {
+    return { uuid: mapped.uuid, matched: false, ambiguous: false };
+  }
   const candidateUuids = new Set(candidates.map((candidate) => candidate.uuid));
-  if (candidateUuids.size === 1) return { uuid: candidates[0].uuid, matched: true, ambiguous: false };
+  if (candidateUuids.size === 1) {
+    return { uuid: candidates[0].uuid, matched: true, ambiguous: false };
+  }
   const target = mapped.name.trim().toLowerCase();
   const named = candidates.find((candidate) => (candidate.name ?? '').trim().toLowerCase() === target);
   return named
@@ -230,8 +245,12 @@ const STATE_TO_ROLE: Record<string, number> = {
  * STARTING/HAND/FINISH, so everything that isn't a start or end is a HAND.
  */
 export function roleLetterToHoldState(role: string): string {
-  if (role === 's') return 'STARTING';
-  if (role === 'e') return 'FINISH';
+  if (role === 's') {
+    return 'STARTING';
+  }
+  if (role === 'e') {
+    return 'FINISH';
+  }
   return 'HAND';
 }
 
@@ -248,7 +267,9 @@ export function parseMovesString(moves: string): MoonBoardCatalogHold[] {
     .filter((token) => token.length > 0)
     .map((token) => {
       const [role, cell] = token.split('~').filter((part) => part.length > 0);
-      if (!cell) throw new Error(`Malformed move token: "${token}"`);
+      if (!cell) {
+        throw new Error(`Malformed move token: "${token}"`);
+      }
       return { holdId: coordinateToHoldId(cell), holdState: roleLetterToHoldState(role) };
     });
 }
@@ -409,10 +430,18 @@ export function hijackedClimbUuidsForProblem(args: {
 export type ProblemSkipReason = 'withdrawn' | 'no-holds' | 'no-configurations';
 
 export function problemSkipReason(problem: MoonBoardCatalogProblem): ProblemSkipReason | null {
-  if (problem.dateDeleted) return 'withdrawn';
-  if (problem.Active === false) return 'withdrawn';
-  if (!problem.moves || problem.moves.trim().length === 0) return 'no-holds';
-  if (!problem.configurations || problem.configurations.length === 0) return 'no-configurations';
+  if (problem.dateDeleted) {
+    return 'withdrawn';
+  }
+  if (problem.Active === false) {
+    return 'withdrawn';
+  }
+  if (!problem.moves || problem.moves.trim().length === 0) {
+    return 'no-holds';
+  }
+  if (!problem.configurations || problem.configurations.length === 0) {
+    return 'no-configurations';
+  }
   return null;
 }
 
@@ -461,15 +490,21 @@ export function withdrawnCanonicalUuids(args: {
     // A cyclic alias chain resolves to undefined. Same stance as the hijack
     // guard: refuse to act on a redirect we cannot follow.
     const canonicalUuid = terminalCanonicalUuid(uuid, canonicalByAlias);
-    if (canonicalUuid && existingClimbUuids.has(canonicalUuid)) resolved.add(canonicalUuid);
+    if (canonicalUuid && existingClimbUuids.has(canonicalUuid)) {
+      resolved.add(canonicalUuid);
+    }
   }
   return [...resolved];
 }
 
 /** A configuration is importable if it isn't soft-deleted and the setter graded it. */
 export function isImportableConfig(config: MoonBoardCatalogConfiguration): boolean {
-  if (config.dateDeleted) return false;
-  if (!config.grade || config.grade.trim().length === 0) return false;
+  if (config.dateDeleted) {
+    return false;
+  }
+  if (!config.grade || config.grade.trim().length === 0) {
+    return false;
+  }
   return true;
 }
 
@@ -521,15 +556,23 @@ export function mapCatalogConfigStats(config: MoonBoardCatalogConfiguration, ang
  * problem we skip entirely (unimportable, or every configuration ungraded).
  */
 export function catalogProblemToClimbs(problem: MoonBoardCatalogProblem, layoutId: number): MappedCatalogClimb | null {
-  if (!isImportableProblem(problem)) return null;
+  if (!isImportableProblem(problem)) {
+    return null;
+  }
   const stats: MappedCatalogClimbStats[] = [];
   for (const config of problem.configurations ?? []) {
-    if (!isImportableConfig(config)) continue;
+    if (!isImportableConfig(config)) {
+      continue;
+    }
     const angle = angleFromConfiguration(config.configuration);
-    if (angle === undefined) continue;
+    if (angle === undefined) {
+      continue;
+    }
     stats.push(mapCatalogConfigStats(config, angle));
   }
-  if (stats.length === 0) return null;
+  if (stats.length === 0) {
+    return null;
+  }
   return { ...mapCatalogProblemStructural(problem, layoutId), stats };
 }
 

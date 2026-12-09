@@ -28,8 +28,12 @@ export const gymReportingQueryOptions = {
 } as const;
 
 export function isGymReportingAccessError(error: unknown) {
-  if (error instanceof GymReportingViewerChangedError || error instanceof GymReportingAccessDeniedError) return true;
-  if (hasGraphqlErrorCode(error, 'FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED')) return true;
+  if (error instanceof GymReportingViewerChangedError || error instanceof GymReportingAccessDeniedError) {
+    return true;
+  }
+  if (hasGraphqlErrorCode(error, 'FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED')) {
+    return true;
+  }
   const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status;
   return status === 401 || status === 403;
 }
@@ -95,7 +99,9 @@ export function scheduleGymReportingReceiptExpiry(
   queryKey: readonly unknown[],
   receivedAt: number,
 ) {
-  if (!receivedAt) return;
+  if (!receivedAt) {
+    return;
+  }
   const timeout = setTimeout(
     () => {
       if (cache.getQueryState(queryKey)?.dataUpdatedAt === receivedAt) {
@@ -128,15 +134,23 @@ export function gymReportingReadState({
   dataUpdatedAt: number;
   now?: number;
 }): GymReportingReadState {
-  if (isGymReportingAccessError(error)) return 'denied';
+  if (isGymReportingAccessError(error)) {
+    return 'denied';
+  }
   const hasVerifiedData =
     data != null &&
     isFetchedAfterMount &&
     dataUpdatedAt >= verifiedAfter &&
     now < dataUpdatedAt + GYM_REPORTING_RECEIPT_MS;
-  if (offline || fetchStatus === 'paused') return hasVerifiedData && !error ? 'stale' : 'offline';
-  if (fetchStatus === 'fetching') return 'loading';
-  if (error) return 'error';
+  if (offline || fetchStatus === 'paused') {
+    return hasVerifiedData && !error ? 'stale' : 'offline';
+  }
+  if (fetchStatus === 'fetching') {
+    return 'loading';
+  }
+  if (error) {
+    return 'error';
+  }
   return hasVerifiedData ? 'ready' : 'loading';
 }
 

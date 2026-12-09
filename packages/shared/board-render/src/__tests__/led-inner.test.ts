@@ -15,7 +15,9 @@ import { distanceOutsidePolygon, overridesForKey, shardBoardForKey, toTracerPixe
 /** {@link isSimpleRing} against a flat `[x0, y0, x1, y1, ...]` shard ring. */
 function isSimpleFlatRing(flat: number[]): boolean {
   const points: Array<[number, number]> = [];
-  for (let index = 0; index < flat.length; index += 2) points.push([flat[index], flat[index + 1]]);
+  for (let index = 0; index < flat.length; index += 2) {
+    points.push([flat[index], flat[index + 1]]);
+  }
   return isSimpleRing(points);
 }
 
@@ -126,7 +128,9 @@ function shippedRings(): ShippedRing[] {
   const rings: ShippedRing[] = [];
   for (const key of SHARD_KEYS) {
     const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-    if (geometry === null) throw new Error(`${key}: shard did not load`);
+    if (geometry === null) {
+      throw new Error(`${key}: shard did not load`);
+    }
     for (const [placementText, ring] of Object.entries(geometry.ledInner ?? {})) {
       rings.push({ key, placementId: Number(placementText), ring });
     }
@@ -146,7 +150,9 @@ describe('shipped ledInner rings', () => {
 
   it('match the committed per-config count', () => {
     const measured: Record<string, number> = {};
-    for (const entry of SHIPPED) measured[entry.key] = (measured[entry.key] ?? 0) + 1;
+    for (const entry of SHIPPED) {
+      measured[entry.key] = (measured[entry.key] ?? 0) + 1;
+    }
     expect(measured).toEqual(PINNED_LED_INNER_COUNTS);
   });
 
@@ -173,7 +179,9 @@ describe('shipped ledInner rings', () => {
     const orphaned: string[] = [];
     for (const key of Object.keys(PINNED_LED_INNER_COUNTS)) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of SHIPPED.filter((candidate) => candidate.key === key)) {
         if (geometry.outlines[entry.placementId] === undefined) {
           orphaned.push(`${key} ${entry.placementId}`);
@@ -191,7 +199,9 @@ describe('shipped ledInner rings', () => {
     for (const key of Object.keys(PINNED_LED_INNER_COUNTS)) {
       const board = shardBoardForKey(key);
       const geometry = loadBoardArtGeometry(board);
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of SHIPPED.filter((candidate) => candidate.key === key)) {
         const placement = board.placementById.get(entry.placementId);
         if (placement === undefined) {
@@ -233,9 +243,13 @@ describe('shipped ledInner rings', () => {
     const crossing: string[] = [];
     for (const key of SHARD_KEYS) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const [placementText, ring] of Object.entries(geometry.outlines)) {
-        if (!isSimpleFlatRing(ring)) crossing.push(`${key} ${placementText}`);
+        if (!isSimpleFlatRing(ring)) {
+          crossing.push(`${key} ${placementText}`);
+        }
       }
     }
     expect(crossing).toEqual([]);
@@ -249,7 +263,9 @@ describe('shipped ledInner rings', () => {
     const degenerate: string[] = [];
     for (const key of Object.keys(PINNED_LED_INNER_COUNTS)) {
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const entry of SHIPPED.filter((candidate) => candidate.key === key)) {
         const share = polygonArea(entry.ring) / polygonArea(geometry.outlines[entry.placementId]);
         if (share < MIN_SHIPPED_AREA_SHARE || share > MAX_SHIPPED_AREA_SHARE) {
@@ -274,9 +290,13 @@ describe('ledInner overrides against the extractor', () => {
     const mismatched: string[] = [];
     for (const key of SHARD_KEYS) {
       const committed = overridesForKey(key)?.ledInner;
-      if (committed === undefined) continue;
+      if (committed === undefined) {
+        continue;
+      }
       const geometry = loadBoardArtGeometry(shardBoardForKey(key));
-      if (geometry === null) throw new Error(`${key}: shard did not load`);
+      if (geometry === null) {
+        throw new Error(`${key}: shard did not load`);
+      }
       for (const [placementText, ring] of Object.entries(committed)) {
         const shipped = geometry.ledInner?.[Number(placementText)];
         if (JSON.stringify(shipped) !== JSON.stringify(ring)) {

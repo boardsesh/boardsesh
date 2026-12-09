@@ -63,7 +63,9 @@ export function encodeMoonboardPacket(
   options: MoonboardEncodingOptions = {},
 ): Uint8Array {
   const numRows = options.numRows ?? MOONBOARD_GRID.numRows;
-  if (!Number.isInteger(numRows) || numRows <= 0) throw new BleError('invalid-input', 'Invalid MoonBoard row count');
+  if (!Number.isInteger(numRows) || numRows <= 0) {
+    throw new BleError('invalid-input', 'Invalid MoonBoard row count');
+  }
   const snapshot = snapshotLights(lights, MOONBOARD_CAPABILITIES, MOONBOARD_GRID.numColumns * numRows - 1);
   const holds = snapshot.map((light) => `${WIRE_ROLES[light.role!]}${light.index}`).join(',');
   const packet = `${options.lightAdjacentHolds ? '~D' : ''}l#${holds}#`;

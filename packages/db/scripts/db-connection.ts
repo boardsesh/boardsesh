@@ -106,9 +106,13 @@ const DECIMAL_OCTET = /^\d{1,3}$/;
 // as a valid octet" can't drift between them.
 function parseIpv4Octets(hostname: string): [number, number, number, number] | null {
   const segments = hostname.split('.');
-  if (segments.length !== 4 || !segments.every((segment) => DECIMAL_OCTET.test(segment))) return null;
+  if (segments.length !== 4 || !segments.every((segment) => DECIMAL_OCTET.test(segment))) {
+    return null;
+  }
   const octets = segments.map(Number);
-  if (octets.some((octet) => octet > 255)) return null;
+  if (octets.some((octet) => octet > 255)) {
+    return null;
+  }
   return octets as [number, number, number, number];
 }
 
@@ -124,7 +128,9 @@ function isLoopbackIpv4Address(hostname: string): boolean {
 // 100.64.0.0/10, i.e. first octet 100 and second octet 64-127 inclusive.
 function isTailscaleCgnatAddress(hostname: string): boolean {
   const octets = parseIpv4Octets(hostname);
-  if (octets === null) return false;
+  if (octets === null) {
+    return false;
+  }
   const [first, second] = octets;
   return first === 100 && second >= 64 && second <= 127;
 }
@@ -164,7 +170,9 @@ export function isLocalDatabaseUrl(databaseUrl: string): boolean {
   }
   // Strip IPv6 brackets (URL#hostname keeps them, e.g. "[::1]").
   const normalizedHost = hostname.replace(/^\[|\]$/g, '');
-  if (!normalizedHost) return false;
+  if (!normalizedHost) {
+    return false;
+  }
 
   return (
     LOOPBACK_OR_COMPOSE_HOSTNAMES.has(normalizedHost) ||
@@ -191,7 +199,9 @@ export function assertDevelopmentAuthSeedTarget(
     const containsControlCharacters = (contents: string): boolean => {
       for (let index = 0; index < contents.length; index++) {
         const code = contents.charCodeAt(index);
-        if (code < 32 || code === 127) return true;
+        if (code < 32 || code === 127) {
+          return true;
+        }
       }
       return false;
     };
@@ -210,35 +220,59 @@ export function assertDevelopmentAuthSeedTarget(
       !parsed.hostname ||
       !/^\/[^/]+$/.test(parsed.pathname) ||
       databaseUrl.includes('#')
-    )
+    ) {
       throw new Error();
+    }
     const authority = /^postgres(?:ql)?:\/\/([^/?#]+)/i.exec(databaseUrl)?.[1];
-    if (!authority || authority.split('@').length > 2) throw new Error();
+    if (!authority || authority.split('@').length > 2) {
+      throw new Error();
+    }
     const hostAndPort = authority.slice(authority.indexOf('@') + 1);
-    if (!/^[a-z\d.-]+(?::[1-9]\d{0,4})?$/i.test(hostAndPort) || hostAndPort.toLowerCase() !== parsed.host.toLowerCase())
+    if (
+      !/^[a-z\d.-]+(?::[1-9]\d{0,4})?$/i.test(hostAndPort) ||
+      hostAndPort.toLowerCase() !== parsed.host.toLowerCase()
+    ) {
       throw new Error();
-    if (/^[\d.]+$/.test(parsed.hostname) && parsed.hostname.split('.').some((octet) => String(Number(octet)) !== octet))
+    }
+    if (
+      /^[\d.]+$/.test(parsed.hostname) &&
+      parsed.hostname.split('.').some((octet) => String(Number(octet)) !== octet)
+    ) {
       throw new Error();
+    }
     // Keep the shared ::1 classifier intact. This installed driver splits its
     // bracketed URL hostname at ':', producing '[' rather than an IPv6 route;
     // the narrowly scoped seeds must reject that unsupported representation.
     const port = parsed.port || environment.PGPORT || '5432';
-    if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw new Error();
+    if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
+      throw new Error();
+    }
     for (const encoded of [parsed.username, parsed.password, parsed.pathname]) {
-      if (containsControlCharacters(decodeURIComponent(encoded))) throw new Error();
+      if (containsControlCharacters(decodeURIComponent(encoded))) {
+        throw new Error();
+      }
     }
     const seen = new Set<string>();
     for (const [name, contents] of parsed.searchParams) {
-      if (seen.has(name)) throw new Error();
+      if (seen.has(name)) {
+        throw new Error();
+      }
       seen.add(name);
       if (name === 'sslmode') {
-        if (!['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'].includes(contents))
+        if (!['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'].includes(contents)) {
           throw new Error();
+        }
       } else if (name === 'sslrootcert') {
-        if (contents !== 'system') throw new Error();
+        if (contents !== 'system') {
+          throw new Error();
+        }
       } else if (name === 'application_name') {
-        if (!/^[a-z\d_.:-]{1,128}$/i.test(contents)) throw new Error();
-      } else throw new Error();
+        if (!/^[a-z\d_.:-]{1,128}$/i.test(contents)) {
+          throw new Error();
+        }
+      } else {
+        throw new Error();
+      }
     }
   } catch {
     // Parsing and driver errors may retain URL input or credentials. Never
@@ -262,7 +296,9 @@ export function scriptDatabaseConnectionOptions(databaseUrl: string) {
     return { ...options, ssl: 'require' as const };
   }
   const sslModes = parsedDatabaseUrl.searchParams.getAll('sslmode');
-  if (sslModes.length > 1) throw new Error('Database URL must not repeat sslmode');
+  if (sslModes.length > 1) {
+    throw new Error('Database URL must not repeat sslmode');
+  }
   const sslMode = sslModes[0];
   const sslRootCertificate = parsedDatabaseUrl.searchParams.getAll('sslrootcert').at(-1);
   // Match the current primary/replica contract even for localhost: an explicit
@@ -270,7 +306,9 @@ export function scriptDatabaseConnectionOptions(databaseUrl: string) {
   if (sslMode === 'verify-full' || sslRootCertificate === 'system') {
     return { ...options, ssl: { rejectUnauthorized: true } };
   }
-  if (isLocalDatabaseUrl(databaseUrl)) return options;
+  if (isLocalDatabaseUrl(databaseUrl)) {
+    return options;
+  }
   const driverRequiresTls = sslMode !== undefined && !['', 'disable', 'false', 'allow', 'prefer'].includes(sslMode);
   return driverRequiresTls ? options : { ...options, ssl: 'require' as const };
 }

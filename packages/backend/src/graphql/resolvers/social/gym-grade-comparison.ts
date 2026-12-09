@@ -69,7 +69,9 @@ function boundedSectionError(error: unknown): never {
 }
 
 async function assertSendsBounded(tx: GymReportingTransaction, scope: GymReportingScope): Promise<void> {
-  if (scope.boardIds.length === 0) return;
+  if (scope.boardIds.length === 0) {
+    return;
+  }
   const padding = sql`make_interval(hours => ${REPORTING_AUTHOR_OVERHANG_HOURS}::int)`;
   const [row] = rowsFromResult<{ count: number }>(
     await tx.execute(sql`
@@ -85,7 +87,9 @@ async function assertSendsBounded(tx: GymReportingTransaction, scope: GymReporti
     ) bounded
   `),
   );
-  if (row.count > MAX_CANDIDATE_TICKS) throw inventoryScopeTooLarge();
+  if (row.count > MAX_CANDIDATE_TICKS) {
+    throw inventoryScopeTooLarge();
+  }
 }
 
 type ComparisonCounts = {
@@ -297,19 +301,25 @@ export const gymGradeComparisonMutations = {
             new GraphQLError('Comparison collection is unavailable', {
               extensions: { code: 'COLLECTION_UNAVAILABLE' },
             });
-          if (!collection || !validCollectionHeader(collection, board)) throw invalid();
+          if (!collection || !validCollectionHeader(collection, board)) {
+            throw invalid();
+          }
           const rawCount = await countRawInventoryRows(
             tx,
             sql`SELECT 1 FROM playlist_climbs WHERE playlist_id = ${collection.id}::bigint`,
           );
-          if (rawCount > GYM_INVENTORY_MAX_REFS) throw inventoryScopeTooLarge();
+          if (rawCount > GYM_INVENTORY_MAX_REFS) {
+            throw inventoryScopeTooLarge();
+          }
           if (rawCount > 0) {
             const fitting = rowsFromResult(
               await tx.execute(sql`
             SELECT 1 FROM (${ledInventoryVariantsSql(board, collection)}) compatible LIMIT 1
           `),
             );
-            if (fitting.length === 0) throw invalid();
+            if (fitting.length === 0) {
+              throw invalid();
+            }
           }
           const playlistId = BigInt(collection.id);
           await tx

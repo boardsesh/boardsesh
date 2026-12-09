@@ -55,7 +55,9 @@ export function useBoardConnectionHolder({
   const [snapshot, setSnapshot] = useState<HolderSnapshot>({ scope: null, ...UNCONFIRMED });
 
   useEffect(() => {
-    if (!enabled || boardId === null || client === null) return;
+    if (!enabled || boardId === null || client === null) {
+      return;
+    }
     let active = true;
     let retired = false;
     let generation = 0;
@@ -71,7 +73,9 @@ export function useBoardConnectionHolder({
     const isCurrent = () => active && !retired && scopeRef.current === scope;
     const isCurrentCycle = (cycle: number) => isCurrent() && generation === cycle;
     const clearRetry = () => {
-      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
       retryTimer = null;
     };
     const disposeStream = () => {
@@ -94,7 +98,9 @@ export function useBoardConnectionHolder({
       disposeStream();
     };
     const scheduleRetry = () => {
-      if (!isCurrent() || retryTimer !== null) return;
+      if (!isCurrent() || retryTimer !== null) {
+        return;
+      }
       const delay = Math.min(1_000 * 2 ** Math.min(retryAttempt, 5), 30_000);
       retryAttempt += 1;
       retryTimer = setTimeout(() => {
@@ -103,17 +109,24 @@ export function useBoardConnectionHolder({
       }, delay);
     };
     const failCycle = (cycle: number, retry: boolean) => {
-      if (!isCurrentCycle(cycle)) return;
-      if (!retry) retired = true;
+      if (!isCurrentCycle(cycle)) {
+        return;
+      }
+      if (!retry) {
+        retired = true;
+      }
       invalidate();
-      if (retry) scheduleRetry();
-      else {
+      if (retry) {
+        scheduleRetry();
+      } else {
         clearRetry();
         disposeLifecycle();
       }
     };
     const startReader = () => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       clearRetry();
       invalidate();
       const cycle = generation;
@@ -123,7 +136,9 @@ export function useBoardConnectionHolder({
       let readRequested = false;
       let readGeneration = 0;
       const readHolder = () => {
-        if (!isCurrentCycle(cycle) || !client.fetchConnection) return;
+        if (!isCurrentCycle(cycle) || !client.fetchConnection) {
+          return;
+        }
         if (readInFlight) {
           readRequested = true;
           return;
@@ -136,16 +151,22 @@ export function useBoardConnectionHolder({
         const readStillCurrent = () =>
           isCurrentCycle(cycle) && highestHolderSeq === holderSeqAtStart && readGeneration === readGenerationAtStart;
         const finishRead = () => {
-          if (!isCurrentCycle(cycle)) return;
+          if (!isCurrentCycle(cycle)) {
+            return;
+          }
           readInFlight = false;
-          if (readRequested) readHolder();
+          if (readRequested) {
+            readHolder();
+          }
         };
         try {
           void client
             .fetchConnection(boardId, ...capabilityArgs)
             .then(
               (holder) => {
-                if (!readStillCurrent()) return;
+                if (!readStillCurrent()) {
+                  return;
+                }
                 retryAttempt = 0;
                 // Only general events observed BEFORE this query establish its
                 // floor. Events arriving during it never version its answer.
@@ -155,12 +176,16 @@ export function useBoardConnectionHolder({
               },
               (error: unknown) => {
                 // A newer live holder/release supersedes errors as well as results.
-                if (readStillCurrent()) failCycle(cycle, !isBoardReadDenied(error));
+                if (readStillCurrent()) {
+                  failCycle(cycle, !isBoardReadDenied(error));
+                }
               },
             )
             .finally(finishRead);
         } catch (error) {
-          if (readStillCurrent()) failCycle(cycle, !isBoardReadDenied(error));
+          if (readStillCurrent()) {
+            failCycle(cycle, !isBoardReadDenied(error));
+          }
           finishRead();
         }
       };
@@ -168,7 +193,9 @@ export function useBoardConnectionHolder({
         const release = client.subscribeNowPlaying(
           boardId,
           (event) => {
-            if (!isCurrentCycle(cycle)) return;
+            if (!isCurrentCycle(cycle)) {
+              return;
+            }
             const eventSeq =
               event.__typename === 'BoardClimbSet'
                 ? event.climb.seq
@@ -181,8 +208,9 @@ export function useBoardConnectionHolder({
               if (
                 event.seq <= Math.max(highestHolderSeq, holderSnapshotFloor) ||
                 (pendingGapFloor !== null && event.seq < pendingGapFloor)
-              )
+              ) {
                 return;
+              }
               highestHolderSeq = event.seq;
               pendingGapFloor = null;
               readRequested = false;
@@ -213,18 +241,28 @@ export function useBoardConnectionHolder({
         failCycle(cycle, !isBoardReadDenied(error));
         return;
       }
-      if (!readInFlight && highestHolderSeq === holderSeqAtCycleStart) readHolder();
+      if (!readInFlight && highestHolderSeq === holderSeqAtCycleStart) {
+        readHolder();
+      }
     };
     const releaseInvalidation = subscribeInvalidation?.(() => {
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       invalidate();
       scheduleRetry();
     });
-    if (isCurrent()) unsubscribeInvalidation = releaseInvalidation ?? null;
-    else releaseInvalidation?.();
+    if (isCurrent()) {
+      unsubscribeInvalidation = releaseInvalidation ?? null;
+    } else {
+      releaseInvalidation?.();
+    }
     const releaseReconnect = client.onReconnect?.(() => startReader());
-    if (isCurrent()) unsubscribeReconnect = releaseReconnect ?? null;
-    else releaseReconnect?.();
+    if (isCurrent()) {
+      unsubscribeReconnect = releaseReconnect ?? null;
+    } else {
+      releaseReconnect?.();
+    }
     startReader();
     return () => {
       active = false;

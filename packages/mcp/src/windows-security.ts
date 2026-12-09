@@ -87,14 +87,20 @@ async function runPrivateAcl(
 }
 
 export async function secureWindowsDirectory(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'secure-directory');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'secure-directory');
+  }
 }
 
 export async function assertPrivateWindowsFile(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'check-file');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'check-file');
+  }
 }
 
 /** Exclusive empty-file creation with an explicit current-user owner and DACL. */
 export async function createPrivateWindowsFile(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'create-file');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'create-file');
+  }
 }

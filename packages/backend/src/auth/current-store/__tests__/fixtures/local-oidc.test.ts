@@ -41,7 +41,9 @@ describe('real loopback OIDC fixture protocol guarantees', () => {
     expect(callback.searchParams.get('state')).toBe(pending.state);
     expect(response.headers.getSetCookie()).toEqual([]);
     const code = callback.searchParams.get('code');
-    if (!code) throw new Error('Missing synthetic OIDC code');
+    if (!code) {
+      throw new Error('Missing synthetic OIDC code');
+    }
     return { ...pending, code };
   }
   function token(code: string, verifier: string, options: { redirectUri?: string; clientSecret?: string } = {}) {
@@ -64,8 +66,9 @@ describe('real loopback OIDC fixture protocol guarantees', () => {
   async function idToken(response: Response) {
     expect(response.status).toBe(200);
     const body: unknown = await response.json();
-    if (typeof body !== 'object' || body === null || !('id_token' in body) || typeof body.id_token !== 'string')
+    if (typeof body !== 'object' || body === null || !('id_token' in body) || typeof body.id_token !== 'string') {
       throw new Error('Missing synthetic signed IDtoken');
+    }
     return body.id_token;
   }
 

@@ -68,7 +68,9 @@ vi.mock('../storage/s3', () => ({
   copyObjectBetweenBuckets: vi.fn(
     async (source: string, sourceKey: string, destination: string, destinationKey: string) => {
       const body = bucket(source).get(sourceKey);
-      if (!body) return null;
+      if (!body) {
+        return null;
+      }
       bucket(destination).set(destinationKey, body);
       return { key: destinationKey };
     },
@@ -336,7 +338,9 @@ function storedExportIds(): string[] {
 
 function readJson<T>(key: string): T {
   const body = bucket('private').get(key);
-  if (!body) throw new Error(`no object at ${key}`);
+  if (!body) {
+    throw new Error(`no object at ${key}`);
+  }
   return JSON.parse(body.toString('utf8')) as T;
 }
 
@@ -1083,7 +1087,9 @@ describe('the export', () => {
       .map((key) => key.slice(prefix.length))
       .filter((path) => path !== 'manifest.json');
     expect(Object.keys(manifest.files).sort()).toEqual(written.sort());
-    for (const sha of Object.values(manifest.files)) expect(sha).toMatch(/^[0-9a-f]{64}$/);
+    for (const sha of Object.values(manifest.files)) {
+      expect(sha).toMatch(/^[0-9a-f]{64}$/);
+    }
     // Every split carries an annotations file, even an empty one.
     expect(written).toEqual(
       expect.arrayContaining([
@@ -1102,7 +1108,9 @@ describe('the export', () => {
     // one keeps its own ring and carries no tag.
     const circles = coco.annotations.filter((annotation) => annotation.attributes.mask_from_circle === true);
     expect(circles).toHaveLength(2);
-    for (const circle of circles) expect(circle.segmentation[0]).toHaveLength(48);
+    for (const circle of circles) {
+      expect(circle.segmentation[0]).toHaveLength(48);
+    }
     const traced = coco.annotations.find((annotation) => annotation.attributes.mask_from_circle === undefined)!;
     expect(traced.segmentation[0]).toHaveLength(8);
 
@@ -1144,7 +1152,9 @@ describe('the export', () => {
     const clone = await startReset(source.wall);
     const cloneVersionId = await publishFirstVersion(clone);
     const staying = await createPublishedWall();
-    for (const versionId of [source.versionId, cloneVersionId, staying.versionId]) await review(versionId, 'APPROVED');
+    for (const versionId of [source.versionId, cloneVersionId, staying.versionId]) {
+      await review(versionId, 'APPROVED');
+    }
 
     const first = await exportSprayTrainingDataset({ now: RUN_1 });
     // The archived source's old photo is in the stored export, beside the clone's.
@@ -1185,7 +1195,9 @@ describe('the export', () => {
     const deleteMock = vi.mocked(deleteFromS3);
     const workingDelete = deleteMock.getMockImplementation()!;
     deleteMock.mockImplementation(async (bucketName, key) => {
-      if (!key.endsWith('/manifest.json')) throw new Error('storage unavailable');
+      if (!key.endsWith('/manifest.json')) {
+        throw new Error('storage unavailable');
+      }
       await workingDelete(bucketName, key);
     });
     try {
@@ -1338,7 +1350,9 @@ describe('the export', () => {
     let parentWallId: number | null = null;
     for (let generation = 0; generation < ANCESTOR_COUNT; generation++) {
       const ancestor = await createWall();
-      if (generation === 0) rootUuid = ancestor.uuid;
+      if (generation === 0) {
+        rootUuid = ancestor.uuid;
+      }
       await db.execute(sql`
         UPDATE spray_walls SET archived_at = now(), reset_from_wall_id = ${parentWallId}
         WHERE board_uuid = ${ancestor.uuid}

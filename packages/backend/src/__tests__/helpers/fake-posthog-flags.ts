@@ -32,7 +32,9 @@ const PROJECT_KEY = 'phc_fake_posthog_for_tests';
 
 async function readBody(incoming: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
-  for await (const chunk of incoming) chunks.push(chunk as Buffer);
+  for await (const chunk of incoming) {
+    chunks.push(chunk as Buffer);
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -106,14 +108,21 @@ export async function startFakePosthogFlags(): Promise<FakePosthogFlags> {
   return {
     environment: { POSTHOG_PROJECT_KEY: PROJECT_KEY, POSTHOG_HOST: `http://127.0.0.1:${port}` },
     invite: (...userIds) => {
-      for (const userId of userIds) invited.add(userId);
+      for (const userId of userIds) {
+        invited.add(userId);
+      }
     },
     uninvite: (...userIds) => {
-      for (const userId of userIds) invited.delete(userId);
+      for (const userId of userIds) {
+        invited.delete(userId);
+      }
     },
     setSystemFlag: (flagKey, enabled) => {
-      if (enabled === null) systemFlags.delete(flagKey);
-      else systemFlags.set(flagKey, enabled);
+      if (enabled === null) {
+        systemFlags.delete(flagKey);
+      } else {
+        systemFlags.set(flagKey, enabled);
+      }
     },
     setOutage: (on) => {
       outage = on;

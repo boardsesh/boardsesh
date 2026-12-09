@@ -86,7 +86,9 @@ export function createDownloadFunnelGuard(options: DownloadFunnelGuardOptions): 
     aborted: boolean;
     expected: boolean;
   }): void => {
-    if (!attempt) return;
+    if (!attempt) {
+      return;
+    }
     attempt.settled = true;
     options.report?.({
       scopeKey: attempt.scopeKey,
@@ -106,15 +108,21 @@ export function createDownloadFunnelGuard(options: DownloadFunnelGuardOptions): 
       attempt = { scopeKey, stage, settled: false };
     },
     enterStage(stage) {
-      if (attempt) attempt.stage = stage;
+      if (attempt) {
+        attempt.stage = stage;
+      }
     },
     settle(scopeKey) {
       // Scope-checked: a report for a DIFFERENT scope (the retrofit grades path
       // runs for scopes this attempt never armed) must not close this one.
-      if (attempt?.scopeKey === scopeKey) attempt.settled = true;
+      if (attempt?.scopeKey === scopeKey) {
+        attempt.settled = true;
+      }
     },
     settleUncaught(error) {
-      if (!attempt || attempt.settled) return;
+      if (!attempt || attempt.settled) {
+        return;
+      }
       const classified = classifySnapshotBootstrapFailure(error);
       // A SnapshotWipedError classifies itself; anything else is only an abort if
       // the cycle is being torn down right now.
@@ -135,7 +143,9 @@ export function createDownloadFunnelGuard(options: DownloadFunnelGuardOptions): 
     },
     close() {
       const closing = attempt;
-      if (!closing) return;
+      if (!closing) {
+        return;
+      }
       if (closing.settled) {
         attempt = null;
         return;

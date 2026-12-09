@@ -9,8 +9,9 @@ import {
 } from '../../../services/user-data-export';
 
 function exportBoard(boardType: string) {
-  if (!isExportBoardType(boardType))
+  if (!isExportBoardType(boardType)) {
     throw new GraphQLError('Invalid boardType', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
   return boardType;
 }
 
@@ -40,7 +41,9 @@ export const userDataExportQueries = {
     try {
       return await getUserDataExportDownloadLink(context.userId!, exportBoard(boardType), period, format);
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
       throw new GraphQLError('Export service is temporarily unavailable.', {
         extensions: { code: 'SERVICE_UNAVAILABLE' },
       });

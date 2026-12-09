@@ -40,9 +40,11 @@ export async function resolveReservedNativeOAuthIdentity(
     forwardedName,
     receipt,
   );
-  if (result.outcome === 'linked' || result.outcome === 'created')
+  if (result.outcome === 'linked' || result.outcome === 'created') {
     return { outcome: result.outcome, userId: result.user.id, createdAt: new Date(result.user.createdAt.getTime()) };
-  if (result.outcome === 'actor_conflict' || result.outcome === 'sensitive_link_unavailable')
+  }
+  if (result.outcome === 'actor_conflict' || result.outcome === 'sensitive_link_unavailable') {
     throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   return result;
 }

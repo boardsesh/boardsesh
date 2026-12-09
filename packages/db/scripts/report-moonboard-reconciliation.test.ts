@@ -20,8 +20,9 @@ void test('CLI rejects mistyped, missing, repeated and extra arguments', () => {
     [...valid, 'extra'],
     [...valid, '--previous', 'other'],
     [...valid, '--out', 'other'],
-  ])
+  ]) {
     assert.throws(() => parseReconciliationArgs(invalid));
+  }
 });
 
 void test('reader ignores sidecars, validates counts and board ids, and refuses duplicate problems', () => {

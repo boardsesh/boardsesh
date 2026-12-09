@@ -77,8 +77,9 @@ async function seedConnection(
   const clientId = await createApp(developerId);
   const climberId = await createUser('sweep-climber');
   // Before the connection: a first password write would otherwise end it at once.
-  if (overrides.withPassword)
+  if (overrides.withPassword) {
     await db.insert(userCredentials).values({ userId: climberId, passwordHash: PASSWORD_HASH });
+  }
   const connectionId = randomUUID();
   await db.insert(oauthConnections).values({
     id: connectionId,
@@ -221,7 +222,9 @@ async function sweepUntilDone(now: Date): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const result = await sweepAt(now);
     expect(result.busySteps).toEqual([]);
-    if (result.complete && Object.values(result.counts).every((count) => count === 0)) return;
+    if (result.complete && Object.values(result.counts).every((count) => count === 0)) {
+      return;
+    }
   }
   throw new Error('The sweep kept finding rows to delete.');
 }
@@ -1049,7 +1052,9 @@ describe('partner OAuth retention sweep', () => {
     };
     await sweepPartnerOAuth(recording, { now: new Date() });
     expect(seen.length).toBeGreaterThanOrEqual(6);
-    for (const limits of seen) expect(limits).toEqual(['100ms', '250ms', '5s']);
+    for (const limits of seen) {
+      expect(limits).toEqual(['100ms', '250ms', '5s']);
+    }
     const [outside] = await db.execute<{ statement_timeout: string }>(
       sql`select current_setting('statement_timeout') as statement_timeout`,
     );

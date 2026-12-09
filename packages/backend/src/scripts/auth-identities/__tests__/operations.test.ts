@@ -61,8 +61,9 @@ describe('identity import and reconcile', () => {
       ['--batch', '0'],
       ['--pause-ms', '-1'],
       ['--last-user-id', randomUUID()],
-    ])
+    ]) {
       expect(() => identityArguments(['import', ...arguments_, ...invalid], true)).toThrow();
+    }
     expect(() =>
       identityArguments(
         ['--confirm-host', 'localhost', '--key-file', '/private/key', '--checkpoint', '/private/cursor'],
@@ -71,8 +72,8 @@ describe('identity import and reconcile', () => {
     ).toThrow();
   });
   it('never falls back to DATABASE_URL or the operator login, and prints only fixed codes', async () => {
-    for (const command of ['plan', 'import'])
-      for (const variable of ['DATABASE_URL', 'AUTH_OPERATOR_DATABASE_URL'])
+    for (const command of ['plan', 'import']) {
+      for (const variable of ['DATABASE_URL', 'AUTH_OPERATOR_DATABASE_URL']) {
         await expect(
           runImportIdentities(
             [
@@ -87,6 +88,8 @@ describe('identity import and reconcile', () => {
             { [variable]: 'postgresql://postgres:postgres@localhost/postgres', AUTH_IDENTITY_MIRROR: 'on' },
           ).catch((error: unknown) => identityRefusalCode(error)),
         ).resolves.toBe('CONNECTION_CONFIGURATION_REJECTED');
+      }
+    }
     expect(identityRefusalCode(Object.assign(new Error('permission denied for table users'), { code: '42501' }))).toBe(
       'SQLSTATE_42501',
     );

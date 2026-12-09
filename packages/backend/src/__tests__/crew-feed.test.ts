@@ -371,7 +371,9 @@ describe('Crew feed', () => {
       // And the cursor still walks every climb exactly once.
       const seen = new Set<string>();
       let cursor = page.cursor;
-      for (const item of page.items) seen.add(item.id);
+      for (const item of page.items) {
+        seen.add(item.id);
+      }
       for (let hop = 0; hop < 12 && cursor; hop += 1) {
         const next = await crewFeedQueries.crewFeed(null, { input: { limit: 5, cursor } }, ctx);
         expect(next.items.length).toBeLessThanOrEqual(5);

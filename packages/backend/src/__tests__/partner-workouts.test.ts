@@ -110,7 +110,9 @@ async function connected(scopes = ['workouts:read', 'workouts:write', 'offline_a
     accessTokenHash: token.token,
     resource: TEST_RESOURCE,
   });
-  if (!found.principal) throw new Error('Fixture token did not authenticate');
+  if (!found.principal) {
+    throw new Error('Fixture token did not authenticate');
+  }
   return { client, principal: found.principal, accessToken: issued.access_token };
 }
 function create(principal: PartnerApiPrincipal, input = spec(), key = randomUUID(), now = new Date()) {
@@ -193,8 +195,11 @@ describe('partner workouts', () => {
       expect(stored.sessionId).toBeNull();
       expect(stored.planSnapshot).toBeNull();
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -247,8 +252,11 @@ describe('partner workouts', () => {
       await db.update(boardSessionQueues).set({ version: 2 }).where(eq(boardSessionQueues.sessionId, first.id));
       expect((await getQueueState(first.id, null)).historyCount).toBe(0);
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -311,8 +319,11 @@ describe('partner workouts', () => {
       const winner = queue.queue[0].uuid === firstSeed.queue[0].uuid ? firstSeed : secondSeed;
       expect(recorded.plan).toEqual(winner.sessionPlan);
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -341,18 +352,22 @@ describe('partner workouts', () => {
       const wrongSnapshot = structuredClone(seed);
       wrongSnapshot.plan[0].climbUuids = [randomUUID()];
       const historyStage = { ...seed, currentClimbQueueItem: null, historyCount: 1 };
-      for (const appWorkoutSeed of [wrongStage, wrongSnapshot, historyStage])
+      for (const appWorkoutSeed of [wrongStage, wrongSnapshot, historyStage]) {
         await expect(
           sessionMutations.createSession(null, { input: { ...input, appWorkoutSeed } }, context),
         ).rejects.toThrow();
+      }
       expect(await db.$count(boardSessions, eq(boardSessions.createdByUserId, principal.userId))).toBe(0);
       const [stored] = await db.select().from(appWorkouts).where(eq(appWorkouts.id, workout.id));
       expect(stored.status).toBe('created');
       expect(stored.sessionId).toBeNull();
       expect(stored.planSnapshot).toBeNull();
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -465,8 +480,11 @@ describe('partner workouts', () => {
       const [recorded] = await db.select().from(sessionWorkouts).where(eq(sessionWorkouts.sessionId, first.id));
       expect(recorded.plan).toEqual(input.appWorkoutSeed.sessionPlan);
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -510,8 +528,11 @@ describe('partner workouts', () => {
       ).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });
       expect(capture).not.toHaveBeenCalled();
     } finally {
-      if (previousMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-      else process.env.PARTNER_OAUTH_MODE = previousMode;
+      if (previousMode === undefined) {
+        delete process.env.PARTNER_OAUTH_MODE;
+      } else {
+        process.env.PARTNER_OAUTH_MODE = previousMode;
+      }
     }
   });
 
@@ -816,7 +837,9 @@ describe('partner workouts', () => {
 
   it('enforces the unfinished cap even when two writers race for the last slot', async () => {
     const { principal } = await connected();
-    for (let index = 0; index < 19; index++) await create(principal);
+    for (let index = 0; index < 19; index++) {
+      await create(principal);
+    }
     const results = await Promise.allSettled([create(principal), create(principal)]);
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((result) => result.status === 'rejected')).toMatchObject({
@@ -1058,13 +1081,14 @@ describe('partner workout results', () => {
       await db.insert(boardClimbAliases).values({ boardType: 'kilter', aliasUuid, canonicalUuid, source: 'test' });
       // A live original catalog row identifies the board even if another board
       // happens to use the same alias. Never select that board's mapping.
-      if (originalRow)
+      if (originalRow) {
         await db.insert(boardClimbAliases).values({
           boardType: 'tension',
           aliasUuid,
           canonicalUuid: replacementUuid,
           source: 'test',
         });
+      }
       const tickUuid = await logTick(principal.userId, sessionId, canonicalUuid, new Date());
       const queueItemUuid = randomUUID();
       await db.insert(sessionWorkouts).values({
@@ -1139,9 +1163,12 @@ describe('partner workout results', () => {
       position,
     }));
     const tickUuids: string[] = [];
-    for (const item of items) tickUuids.push(await logTick(principal.userId, sessionId, item.climbUuid, new Date()));
-    for (const uuid of tickUuids.slice(0, 2))
+    for (const item of items) {
+      tickUuids.push(await logTick(principal.userId, sessionId, item.climbUuid, new Date()));
+    }
+    for (const uuid of tickUuids.slice(0, 2)) {
       await db.update(boardseshTicks).set({ status: 'attempt' }).where(eq(boardseshTicks.uuid, uuid));
+    }
     await db.insert(sessionWorkouts).values({
       sessionId,
       userId: principal.userId,
@@ -1516,7 +1543,7 @@ describe('workout resource bounds', () => {
   /** Receipts expire a day after their workout was made: these were made 23 hours ago. */
   async function seedReceipts(principal: PartnerApiPrincipal, count: number) {
     const expiresAt = new Date(Date.now() + HOUR_MS);
-    for (let offset = 0; offset < count; offset += 1000)
+    for (let offset = 0; offset < count; offset += 1000) {
       await db.insert(appWorkoutRequests).values(
         Array.from({ length: Math.min(1000, count - offset) }, () => ({
           clientId: principal.clientId,
@@ -1528,6 +1555,7 @@ describe('workout resource bounds', () => {
           expiresAt,
         })),
       );
+    }
   }
 
   async function finishedWorkout(principal: PartnerApiPrincipal) {
@@ -1699,7 +1727,9 @@ describe('workout resource bounds', () => {
       accessTokenHash: token.token,
       resource: TEST_RESOURCE,
     });
-    if (!found.principal) throw new Error('Fixture token did not authenticate');
+    if (!found.principal) {
+      throw new Error('Fixture token did not authenticate');
+    }
     const raisedLimit = 500 * WORKOUTS_PER_CONNECTION_SLOT_PER_DAY;
     expect(await appWorkoutsPerDay(environment.database, client.clientId)).toBe(raisedLimit);
     // Past the floor, inside the raised limit: still created.
@@ -1996,7 +2026,9 @@ describe('workout resource bounds', () => {
       // While it waits for its app's turn, both /v1 permits are free for other apps.
       const permits = await Promise.all([runtime.admission.acquire('api'), runtime.admission.acquire('api')]);
       expect(permits.every((permit) => permit !== null)).toBe(true);
-      for (const permit of permits) permit?.release();
+      for (const permit of permits) {
+        permit?.release();
+      }
       running?.release();
       const answered = await listing;
       expect(answered.status).toBe(200);

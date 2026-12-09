@@ -156,10 +156,15 @@ describe('actual shared-board resolver with independently staged system owner', 
         await db.delete(authEmailReservations);
         await db.delete(authEmailProjection);
       }
-      if (failure === 'unsupported-normalizer')
+      if (failure === 'unsupported-normalizer') {
         await db.update(authEmailProjection).set({ normalizerVersion: 'unsupported-normalizer' });
-      if (failure === 'bad-mode') vi.stubEnv('CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE', 'bad');
-      if (failure === 'unsafe-logging') vi.stubEnv('DEBUG_SQL', 'true');
+      }
+      if (failure === 'bad-mode') {
+        vi.stubEnv('CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE', 'bad');
+      }
+      if (failure === 'unsafe-logging') {
+        vi.stubEnv('DEBUG_SQL', 'true');
+      }
       const warning = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
       const before = await ownerState();
       await expect(resolve(requester)).rejects.toMatchObject({

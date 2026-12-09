@@ -12,7 +12,9 @@ import type { Box, Detection, RgbaImage, TileRect } from '../types';
 function greyImage(width: number, height: number, level = 128): RgbaImage {
   const rgba = new Uint8ClampedArray(width * height * 4);
   rgba.fill(level);
-  for (let index = 3; index < rgba.length; index += 4) rgba[index] = 255;
+  for (let index = 3; index < rgba.length; index += 4) {
+    rgba[index] = 255;
+  }
   return { width, height, rgba };
 }
 
@@ -122,7 +124,9 @@ describe('letterbox', () => {
     // A red image must not come back as three identical planes; getting NCHW and
     // NHWC the wrong way round is the classic way to feed a model noise.
     const image = greyImage(8, 8, 0);
-    for (let index = 0; index < image.rgba.length; index += 4) image.rgba[index] = 255;
+    for (let index = 0; index < image.rgba.length; index += 4) {
+      image.rgba[index] = 255;
+    }
     const { tensor } = letterbox(image, { x0: 0, y0: 0, x1: 8, y1: 8 }, { size: 4 });
     const plane = 4 * 4;
     expect(tensor[0]).toBeCloseTo((1 - IMAGENET_MEAN[0]) / IMAGENET_STD[0], 5);

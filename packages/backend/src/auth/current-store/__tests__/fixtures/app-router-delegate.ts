@@ -52,25 +52,39 @@ function cookie(request: NextRequest): string | null {
     const part = rawPart.trim();
     const separator = part.indexOf('=');
     const name = separator < 0 ? part : part.slice(0, separator).trim();
-    if (!names.some((reservedName) => name.startsWith(reservedName))) continue;
-    if (separator < 0) return 'invalid-bare-fixture-actor';
+    if (!names.some((reservedName) => name.startsWith(reservedName))) {
+      continue;
+    }
+    if (separator < 0) {
+      return 'invalid-bare-fixture-actor';
+    }
     entries.push({ name, content: part.slice(separator + 1).trim() });
   }
-  if (!entries.length) return null;
-  if (new Set(entries.map((entry) => entry.name)).size !== entries.length) return 'invalid-duplicate-fixture-actor';
+  if (!entries.length) {
+    return null;
+  }
+  if (new Set(entries.map((entry) => entry.name)).size !== entries.length) {
+    return 'invalid-duplicate-fixture-actor';
+  }
   const presentNames = names.filter((name) => entries.some((entry) => entry.name.startsWith(name)));
-  if (presentNames.length !== 1) return 'invalid-ambiguous-fixture-actor';
+  if (presentNames.length !== 1) {
+    return 'invalid-ambiguous-fixture-actor';
+  }
   const base = presentNames[0];
   if (
     entries.some((entry) => !entry.content || (entry.name !== base && !/^\.\d+$/.test(entry.name.slice(base.length))))
-  )
+  ) {
     return 'invalid-fixture-actor';
-  if (entries.some((entry) => entry.name === base))
+  }
+  if (entries.some((entry) => entry.name === base)) {
     return entries.length === 1 ? decodeURIComponent(entries[0].content) : 'invalid-mixed-fixture-actor';
+  }
   entries.sort(
     (first, second) => Number(first.name.slice(base.length + 1)) - Number(second.name.slice(base.length + 1)),
   );
-  if (entries.some((entry, index) => entry.name !== `${base}.${index}`)) return 'invalid-chunked-fixture-actor';
+  if (entries.some((entry, index) => entry.name !== `${base}.${index}`)) {
+    return 'invalid-chunked-fixture-actor';
+  }
   return decodeURIComponent(entries.map((entry) => entry.content).join(''));
 }
 
@@ -93,8 +107,9 @@ export function installAppRouterFixtureDelegate(options: {
     backend.hash ||
     backend.username ||
     backend.password
-  )
+  ) {
     throw new Error('Unowned compound backend');
+  }
   const credential = options.backend.secret;
   const contexts = new AsyncLocalStorage<RequestContext>();
   const intents = new Map<string, Intent>();
@@ -114,11 +129,15 @@ export function installAppRouterFixtureDelegate(options: {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
-      if (response.status >= 400 && response.status < 500) throw new AdmissionRejected('Owned admission rejected');
+      if (response.status >= 400 && response.status < 500) {
+        throw new AdmissionRejected('Owned admission rejected');
+      }
       throw new Error('Owned compound unavailable');
     }
     const body = await response.text();
-    if (body.length > 32768) throw new Error('Owned compound reply limit');
+    if (body.length > 32768) {
+      throw new Error('Owned compound reply limit');
+    }
     return JSON.parse(body) as unknown;
   }
   async function validateIssued(context: RequestContext, encoded: string) {
@@ -132,8 +151,9 @@ export function installAppRouterFixtureDelegate(options: {
       result.valid !== true ||
       result.userId !== context.outcome.user.id ||
       result.sourceSid !== context.outcome.sourceSid
-    )
+    ) {
       throw new Error('Owned issuance no longer valid');
+    }
   }
   async function abort(context: RequestContext) {
     try {
@@ -155,7 +175,9 @@ export function installAppRouterFixtureDelegate(options: {
   }
   const originalJwt = options.authOptions.callbacks?.jwt;
   const originalAdapter = options.authOptions.adapter;
-  if (!originalAdapter) throw new Error('Missing actual configured adapter');
+  if (!originalAdapter) {
+    throw new Error('Missing actual configured adapter');
+  }
   const deny = (name: string): never => {
     facts.deniedMutations.push(name);
     throw new Error('Fixture adapter mutations denied');
@@ -204,8 +226,9 @@ export function installAppRouterFixtureDelegate(options: {
         !account ||
         account.provider !== current.intent.provider ||
         typeof account.providerAccountId !== 'string'
-      )
+      ) {
         return false;
+      }
       const profile = parameters.profile as Record<string, unknown> | undefined;
       current.attempted = true;
       try {
@@ -228,8 +251,9 @@ export function installAppRouterFixtureDelegate(options: {
           received.flow !== current.intent.flow ||
           received.attemptId !== current.attemptId ||
           typeof received.createdUser !== 'boolean'
-        )
+        ) {
           throw new Error('Malformed fixture compound');
+        }
         current.outcome = received;
         return true;
       } catch (error) {
@@ -241,7 +265,9 @@ export function installAppRouterFixtureDelegate(options: {
     async jwt(parameters) {
       const token = originalJwt ? await originalJwt(parameters) : parameters.token;
       const current = contexts.getStore();
-      if (!current?.outcome || !parameters.user) return token;
+      if (!current?.outcome || !parameters.user) {
+        return token;
+      }
       const outcome = current.outcome;
       if (parameters.user.id !== outcome.user.id) {
         current.failed = true;
@@ -252,7 +278,7 @@ export function installAppRouterFixtureDelegate(options: {
       token.sourceProof = outcome.sourceProof;
       token.originalAuthenticatedAt = outcome.originalAuthenticatedAt;
       token.accountCreated = outcome.createdUser;
-      if (parameters.account?.provider === 'google' || parameters.account?.provider === 'apple')
+      if (parameters.account?.provider === 'google' || parameters.account?.provider === 'apple') {
         token.nativeOAuthCreationProof = {
           authSessionId: outcome.sourceSid,
           provider: parameters.account.provider,
@@ -264,6 +290,7 @@ export function installAppRouterFixtureDelegate(options: {
             createdAt: outcome.user.createdAt,
           },
         };
+      }
       return token;
     },
   };
@@ -277,7 +304,9 @@ export function installAppRouterFixtureDelegate(options: {
     async signIn() {
       if (options.faults?.failEvent) {
         const current = contexts.getStore();
-        if (current) current.failed = true;
+        if (current) {
+          current.failed = true;
+        }
         throw new Error('Owned late event failure');
       }
     },
@@ -287,7 +316,9 @@ export function installAppRouterFixtureDelegate(options: {
     async encode(parameters) {
       const current = contexts.getStore();
       try {
-        if (current?.outcome) await options.beforeEncode?.();
+        if (current?.outcome) {
+          await options.beforeEncode?.();
+        }
         if (current?.outcome && options.faults?.failEncode) {
           const cyclic: Record<string, unknown> = {};
           cyclic.self = cyclic;
@@ -300,7 +331,9 @@ export function installAppRouterFixtureDelegate(options: {
         }
         return encoded;
       } catch {
-        if (current) current.failed = true;
+        if (current) {
+          current.failed = true;
+        }
         throw new Error('Owned encoder failure');
       }
     },
@@ -311,14 +344,18 @@ export function installAppRouterFixtureDelegate(options: {
       if (request.nextUrl.pathname.startsWith('/__proof/continue/')) {
         const key = request.nextUrl.pathname.slice('/__proof/continue/'.length);
         const held = continuations.get(key);
-        if (request.method !== 'GET' || !held || held.expires <= Date.now()) return unavailable();
+        if (request.method !== 'GET' || !held || held.expires <= Date.now()) {
+          return unavailable();
+        }
         continuations.delete(key);
         return new construct(held.url, { method: 'GET', headers: request.headers });
       }
       if (request.method === 'POST' && request.nextUrl.pathname === '/api/auth/callback/apple') {
         const form = new URLSearchParams(await request.clone().text());
         const states = form.getAll('state');
-        if (states.length !== 1 || !intents.has(digest(`apple\0${states[0]}`))) return unavailable();
+        if (states.length !== 1 || !intents.has(digest(`apple\0${states[0]}`))) {
+          return unavailable();
+        }
         const heldUrl = new URL('/api/auth/callback/apple', request.url);
         heldUrl.search = form.toString();
         const key = randomUUID();
@@ -340,7 +377,9 @@ export function installAppRouterFixtureDelegate(options: {
         const response = await operation();
         const location = response.headers.get('Location');
         const state = location ? new URL(location).searchParams.get('state') : null;
-        if (!state) return response;
+        if (!state) {
+          return response;
+        }
         const intent: Intent = {
           provider,
           flow: digest(`${provider}\0${state}`),
@@ -355,11 +394,17 @@ export function installAppRouterFixtureDelegate(options: {
           return unavailable();
         }
       }
-      if (action !== 'callback' || !provider) return operation();
+      if (action !== 'callback' || !provider) {
+        return operation();
+      }
       const states = request.nextUrl.searchParams.getAll('state');
-      if (states.length !== 1) return unavailable();
+      if (states.length !== 1) {
+        return unavailable();
+      }
       const intent = intents.get(digest(`${provider}\0${states[0]}`));
-      if (!intent || intent.expires <= Date.now()) return unavailable();
+      if (!intent || intent.expires <= Date.now()) {
+        return unavailable();
+      }
       const context: RequestContext = {
         attemptId: randomUUID(),
         intent,
@@ -382,10 +427,13 @@ export function installAppRouterFixtureDelegate(options: {
           (!response.headers.getSetCookie().some((header) => header.startsWith('__Secure-next-auth.session-token')) ||
             response.status >= 400 ||
             (location && new URL(location, request.url).searchParams.has('error')))
-        )
+        ) {
           context.failed = true;
+        }
         if (context.failed) {
-          if (context.outcome || (context.attempted && context.abortNeeded)) await abort(context);
+          if (context.outcome || (context.attempted && context.abortNeeded)) {
+            await abort(context);
+          }
           return unavailable();
         }
         if (context.outcome && context.encodedCookie) {

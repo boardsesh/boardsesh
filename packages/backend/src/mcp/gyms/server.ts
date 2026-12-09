@@ -68,8 +68,12 @@ export async function createGymMcpServer(principal: GymMcpPrincipal, selectedToo
     },
   );
   for (const tool of gymMcpTools) {
-    if (!principal.scopes.includes(tool.scope)) continue;
-    if (tool.category === 'admin' && !canUseAdminTools) continue;
+    if (!principal.scopes.includes(tool.scope)) {
+      continue;
+    }
+    if (tool.category === 'admin' && !canUseAdminTools) {
+      continue;
+    }
     server.registerTool(
       tool.name,
       {

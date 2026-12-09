@@ -173,7 +173,9 @@ function isIsoUtcTimestamp(value: unknown): value is string {
 }
 
 function isTableStats(value: unknown): value is SnapshotTableStats {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value)) {
+    return false;
+  }
   return (
     isIsoUtcTimestamp(value.watermarkUpdatedAt) && isDecimalString(value.watermarkSyncSeq) && isInteger(value.rowCount)
   );
@@ -184,7 +186,9 @@ function isTableStats(value: unknown): value is SnapshotTableStats {
 // is rejected, because a half-written grades block would otherwise be trusted
 // far enough to stamp a grades checkpoint over rows that never arrived.
 function isGradesArtifact(value: unknown): value is SnapshotGradesArtifact {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value)) {
+    return false;
+  }
   if (
     typeof value.key !== 'string' ||
     typeof value.url !== 'string' ||
@@ -195,9 +199,13 @@ function isGradesArtifact(value: unknown): value is SnapshotGradesArtifact {
   ) {
     return false;
   }
-  if (!isOptionalByteCount(value.uncompressedBytes)) return false;
+  if (!isOptionalByteCount(value.uncompressedBytes)) {
+    return false;
+  }
   const tables = value.tables;
-  if (!isRecord(tables)) return false;
+  if (!isRecord(tables)) {
+    return false;
+  }
   return SNAPSHOT_GRADES_TABLE_NAMES.every((tableName) => isTableStats(tables[tableName]));
 }
 
@@ -221,7 +229,9 @@ function isOptionalArtifactShape(value: unknown): boolean {
 }
 
 function isManifestEntry(value: unknown): value is SnapshotManifestEntry {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value)) {
+    return false;
+  }
   if (
     typeof value.boardType !== 'string' ||
     !isInteger(value.layoutId) ||
@@ -234,11 +244,19 @@ function isManifestEntry(value: unknown): value is SnapshotManifestEntry {
   ) {
     return false;
   }
-  if (!isOptionalByteCount(value.uncompressedBytes)) return false;
-  if (!isOptionalArtifactShape(value.artifactShape)) return false;
-  if (value.grades !== undefined && !isGradesArtifact(value.grades)) return false;
+  if (!isOptionalByteCount(value.uncompressedBytes)) {
+    return false;
+  }
+  if (!isOptionalArtifactShape(value.artifactShape)) {
+    return false;
+  }
+  if (value.grades !== undefined && !isGradesArtifact(value.grades)) {
+    return false;
+  }
   const tables = value.tables;
-  if (!isRecord(tables)) return false;
+  if (!isRecord(tables)) {
+    return false;
+  }
   return SNAPSHOT_TABLE_NAMES.every((tableName) => isTableStats(tables[tableName]));
 }
 
@@ -248,10 +266,20 @@ function isManifestEntry(value: unknown): value is SnapshotManifestEntry {
  * back to a from-scratch incremental pull rather than throwing.
  */
 export function parseSnapshotManifest(value: unknown): SnapshotManifest | null {
-  if (!isRecord(value)) return null;
-  if (value.formatVersion !== SNAPSHOT_MANIFEST_FORMAT_VERSION) return null;
-  if (!isIsoUtcTimestamp(value.generatedAt)) return null;
-  if (!Array.isArray(value.entries)) return null;
-  if (!value.entries.every(isManifestEntry)) return null;
+  if (!isRecord(value)) {
+    return null;
+  }
+  if (value.formatVersion !== SNAPSHOT_MANIFEST_FORMAT_VERSION) {
+    return null;
+  }
+  if (!isIsoUtcTimestamp(value.generatedAt)) {
+    return null;
+  }
+  if (!Array.isArray(value.entries)) {
+    return null;
+  }
+  if (!value.entries.every(isManifestEntry)) {
+    return null;
+  }
   return value as SnapshotManifest;
 }

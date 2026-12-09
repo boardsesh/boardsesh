@@ -25,7 +25,9 @@ export async function deleteAccountSprayWalls(tx: Transaction, userId: string): 
     .from(dbSchema.users)
     .where(eq(dbSchema.users.id, userId))
     .limit(1);
-  if (!account) return { wallIds: [], previewBoardIds: [] };
+  if (!account) {
+    return { wallIds: [], previewBoardIds: [] };
+  }
   const walls = await tx
     .select({
       id: dbSchema.sprayWalls.id,
@@ -40,15 +42,18 @@ export async function deleteAccountSprayWalls(tx: Transaction, userId: string): 
     // clone's first publish holds the clone (always the higher id) and then takes
     // the wall it replaces. Ascending here would deadlock against that publish.
     .orderBy(desc(dbSchema.sprayWalls.id));
-  if (walls.length === 0) return { wallIds: [], previewBoardIds: [] };
+  if (walls.length === 0) {
+    return { wallIds: [], previewBoardIds: [] };
+  }
 
   const [systemOwner] = await tx
     .select({ id: dbSchema.users.id })
     .from(dbSchema.users)
     .where(eq(dbSchema.users.id, SYSTEM_BOARD_OWNER_ID))
     .limit(1);
-  if (!systemOwner || userId === SYSTEM_BOARD_OWNER_ID)
+  if (!systemOwner || userId === SYSTEM_BOARD_OWNER_ID) {
     throw new Error('Spray wall deletion requires the existing system owner');
+  }
 
   const deletedAt = new Date();
   const previewBoardIds: number[] = [];
@@ -65,7 +70,9 @@ export async function deleteAccountSprayWalls(tx: Transaction, userId: string): 
       .from(dbSchema.userBoards)
       .where(and(eq(dbSchema.userBoards.uuid, wall.boardUuid), eq(dbSchema.userBoards.ownerId, userId)))
       .for('update');
-    if (!ownedBoard) continue;
+    if (!ownedBoard) {
+      continue;
+    }
     const [policy] = await tx
       .select({ audience: dbSchema.resourcePrivacy.audience })
       .from(dbSchema.resourcePrivacy)

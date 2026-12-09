@@ -229,7 +229,9 @@ describe('the icon and wordmark corner', () => {
       expect(overlaps(rect, brand), JSON.stringify(rect)).toBe(false);
     }
     const art = ogFamilyArtBounds(content.slot);
-    if (art) expect(brand.left).toBeGreaterThanOrEqual(art.right);
+    if (art) {
+      expect(brand.left).toBeGreaterThanOrEqual(art.right);
+    }
     expect(brand.top + brand.height).toBeLessThanOrEqual(630);
   });
 });

@@ -126,13 +126,17 @@ export const feedbackConversationQueries = {
   },
   appBugReport: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext) => {
     const report = await authorizedReport(id, ctx);
-    if (report?.githubIssueNumber) await requestFeedbackGithubIssueRefresh(String(report.id));
+    if (report?.githubIssueNumber) {
+      await requestFeedbackGithubIssueRefresh(String(report.id));
+    }
     return report ? mapReport(report) : null;
   },
   appBugReportMessages: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     const validated = validateInput(AppBugReportMessagesInputSchema, input, 'input');
-    if (!(await authorizedReport(validated.reportId, ctx))) throw notFound();
+    if (!(await authorizedReport(validated.reportId, ctx))) {
+      throw notFound();
+    }
     const limit = validated.limit ?? 20;
     const rows = await db
       .select(messageColumns)
@@ -202,15 +206,20 @@ export const feedbackConversationMutations = {
         )
         .for('update')
         .limit(1);
-      if (!message) throw notFound();
+      if (!message) {
+        throw notFound();
+      }
       const [report] = await transaction
         .select()
         .from(appFeedback)
         .where(and(eq(appFeedback.id, message.reportId), eq(appFeedback.userId, ctx.userId!)))
         .limit(1);
-      if (!report?.githubIssueNumber || !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber))
+      if (!report?.githubIssueNumber || !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber)) {
         throw notFound();
-      if (message.deliveryStatus !== 'failed') return mapMessage(message);
+      }
+      if (message.deliveryStatus !== 'failed') {
+        return mapMessage(message);
+      }
       await transaction
         .update(appFeedbackMessages)
         .set({ deliveryStatus: 'pending' })
@@ -223,7 +232,9 @@ export const feedbackConversationMutations = {
           db: enqueueOn(transaction),
         },
       );
-      if (!jobId) throw new Error('GITHUB_COMMENT_ENQUEUE_FAILED');
+      if (!jobId) {
+        throw new Error('GITHUB_COMMENT_ENQUEUE_FAILED');
+      }
       return mapMessage({ ...message, deliveryStatus: 'pending' });
     });
     pubsub.publishAppBugReportChanged(ctx.userId!, { reportId: result.reportId });
@@ -246,7 +257,9 @@ export const feedbackConversationMutations = {
         .where(eq(users.id, userId))
         .for('key share')
         .limit(1);
-      if (!account) throw notFound();
+      if (!account) {
+        throw notFound();
+      }
       // Serialize writes to one conversation so its latest-message summary is accurate.
       const [report] = await transaction
         .select()
@@ -260,9 +273,12 @@ export const feedbackConversationMutations = {
         )
         .for('update')
         .limit(1);
-      if (!report || !report.userId) throw notFound();
-      if (!report.githubIssueNumber || !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber))
+      if (!report || !report.userId) {
+        throw notFound();
+      }
+      if (!report.githubIssueNumber || !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber)) {
         throw new Error('The GitHub issue is not linked yet');
+      }
       const authorRole = 'reporter' as const;
       const [inserted] = await transaction
         .insert(appFeedbackMessages)
@@ -305,7 +321,9 @@ export const feedbackConversationMutations = {
           db: enqueueOn(transaction),
         },
       );
-      if (!jobId) throw new Error('GITHUB_COMMENT_ENQUEUE_FAILED');
+      if (!jobId) {
+        throw new Error('GITHUB_COMMENT_ENQUEUE_FAILED');
+      }
       return mapMessage(inserted);
     });
     pubsub.publishAppBugReportChanged(userId, { reportId: result.reportId });

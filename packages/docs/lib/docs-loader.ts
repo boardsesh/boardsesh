@@ -29,7 +29,9 @@ const API_HUB_PAGE = /^api\/index(\.[\w-]+)?\.mdx?$/;
 const OPERATION_SUFFIX = /\s*\((GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE) [^)]+\)$/;
 
 function sidebarLabel(this: { locale?: string }, node: Item, filePath?: string): Item {
-  if (!filePath) return node;
+  if (!filePath) {
+    return node;
+  }
   if (OVERVIEW_PAGE.test(filePath)) {
     return { ...node, name: OVERVIEW_LABELS[this.locale ?? 'en'] ?? OVERVIEW_LABELS.en };
   }
@@ -37,7 +39,9 @@ function sidebarLabel(this: { locale?: string }, node: Item, filePath?: string):
     return { ...node, name: API_HUB_LABELS[this.locale ?? 'en'] ?? API_HUB_LABELS.en };
   }
   const method = typeof node.name === 'string' ? OPERATION_SUFFIX.exec(node.name)?.[1] : undefined;
-  if (!method || typeof node.name !== 'string') return node;
+  if (!method || typeof node.name !== 'string') {
+    return node;
+  }
   return {
     ...node,
     name: createElement(

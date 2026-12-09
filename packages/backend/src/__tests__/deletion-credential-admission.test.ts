@@ -138,7 +138,9 @@ async function bounded<Result>(operation: Promise<Result>, milliseconds = 7000):
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 function barrier() {
@@ -151,7 +153,9 @@ function barrier() {
 async function until(predicate: () => boolean | Promise<boolean>, milliseconds = 4000) {
   const deadline = performance.now() + milliseconds;
   while (!(await predicate())) {
-    if (performance.now() >= deadline) throw new Error('Owned admission observation deadline');
+    if (performance.now() >= deadline) {
+      throw new Error('Owned admission observation deadline');
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -192,22 +196,31 @@ async function startOwnedChild() {
   child.once('error', fail);
   child.once('close', fail);
   child.on('message', (message: unknown) => {
-    if (!message || typeof message !== 'object') return;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
     const result = message as Record<string, unknown>;
-    if (result.type === 'failure') fail();
-    if (result.type === 'closed') owned.receipt = result;
+    if (result.type === 'failure') {
+      fail();
+    }
+    if (result.type === 'closed') {
+      owned.receipt = result;
+    }
     if (
       result.type === 'ready' &&
       typeof result.url === 'string' &&
       /^ws:\/\/127\.0\.0\.1:\d+\/graphql$/.test(result.url)
-    )
+    ) {
       complete(result.url);
+    }
   });
   return { ...owned, url: await bounded(ready, 20000) };
 }
 async function stopOwnedChild(owned: OwnedChild) {
   try {
-    if (owned.process.connected) owned.process.send({ type: 'stop' });
+    if (owned.process.connected) {
+      owned.process.send({ type: 'stop' });
+    }
     const closed = await bounded(owned.closed, 10000);
     if (
       closed.code !== 0 ||
@@ -217,10 +230,13 @@ async function stopOwnedChild(owned: OwnedChild) {
       owned.receipt.listenersClosed !== true ||
       owned.receipt.poolsClosed !== true ||
       owned.receipt.redisClosed !== true
-    )
+    ) {
       throw new Error('Owned WS child shutdown was not clean');
+    }
   } catch {
-    if (owned.process.exitCode === null && owned.process.signalCode === null) owned.process.kill('SIGKILL');
+    if (owned.process.exitCode === null && owned.process.signalCode === null) {
+      owned.process.kill('SIGKILL');
+    }
     await bounded(owned.closed, 3000);
     throw new Error('Owned WS child required forced cleanup; fixture retained');
   }
@@ -235,7 +251,9 @@ async function listen(server: Server): Promise<string> {
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned admission fixture has no TCP port');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned admission fixture has no TCP port');
+  }
   return `http://127.0.0.1:${address.port}`;
 }
 async function native(path: string, body: unknown = {}, token?: string): Promise<Response> {
@@ -306,7 +324,9 @@ async function hideAuthority() {
   schemaHidden = true;
 }
 async function restoreAuthority() {
-  if (!schemaHidden) return;
+  if (!schemaHidden) {
+    return;
+  }
   await db.execute(sql`ALTER TABLE ${sql.identifier(hiddenCutoffTable)} RENAME TO auth_subject_cutoffs`);
   schemaHidden = false;
 }
@@ -362,7 +382,9 @@ async function stagedReset(newPassword: string) {
     issuedAt: Date.now(),
     payload: { email: ownerEmail() },
   });
-  if (forgot.outcome !== 'accepted' || !forgot.mailPlan) throw new Error('Owned reset fixture issued no link');
+  if (forgot.outcome !== 'accepted' || !forgot.mailPlan) {
+    throw new Error('Owned reset fixture issued no link');
+  }
   const reset = await consumePasswordRecovery(db, authority, {
     protocolVersion: AUTH_PROTOCOL_VERSION,
     operation: 'reset-password',
@@ -399,7 +421,9 @@ async function waitForLock(blockingPid: number, operation: Promise<unknown>) {
       const [state] = await observer<
         { waiting: boolean }[]
       >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ${blockingPid}=ANY(pg_blocking_pids(pid)) AND wait_event_type='Lock') AS waiting`;
-      if (state.waiting) return;
+      if (state.waiting) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   })();
@@ -466,8 +490,9 @@ describe('mounted deletion admission against the owned primary database', () => 
       !(['15478'].includes(address.port) || (address.port === '5433' && canonical)) ||
       address.pathname !== `/${getWorkerDatabaseName()}` ||
       process.env.DATABASE_URL !== getWorkerDatabaseUrl()
-    )
+    ) {
       throw new Error('Admission proof requires the exact owned backend worker database');
+    }
     const options = {
       max: 1,
       connect_timeout: 3,
@@ -490,7 +515,9 @@ describe('mounted deletion admission against the owned primary database', () => 
     expect(await redisClientManager.connect()).toBe(true);
   });
   beforeEach(async () => {
-    if (cleanupFailed || pending.size || schemaHidden) throw new Error('Previous admission fixture did not settle');
+    if (cleanupFailed || pending.size || schemaHidden) {
+      throw new Error('Previous admission fixture did not settle');
+    }
     vi.stubEnv('NEXTAUTH_SECRET', secret);
     vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', '');
     vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', '');
@@ -517,11 +544,15 @@ describe('mounted deletion admission against the owned primary database', () => 
     let failed = false;
     try {
       await restoreAuthority();
-      for (const socket of sockets) socket.terminate();
+      for (const socket of sockets) {
+        socket.terminate();
+      }
       sockets.clear();
       for (const server of servers.splice(0)) {
         clearInterval(server.pingInterval);
-        for (const socket of server.wss.clients) socket.terminate();
+        for (const socket of server.wss.clients) {
+          socket.terminate();
+        }
         await bounded(
           new Promise<void>((resolve, reject) => server.wss.close((error) => (error ? reject(error) : resolve()))),
           4000,
@@ -540,12 +571,16 @@ describe('mounted deletion admission against the owned primary database', () => 
       );
       await bounded(Promise.allSettled(pending));
       await clearIssuerBarrier();
-      if (redisKeys.size) await redisClientManager.getClients().publisher.del(...redisKeys);
+      if (redisKeys.size) {
+        await redisClientManager.getClients().publisher.del(...redisKeys);
+      }
       redisKeys.clear();
     } catch {
       failed = true;
     }
-    if ((await childDrain).some((result) => result.status === 'rejected')) failed = true;
+    if ((await childDrain).some((result) => result.status === 'rejected')) {
+      failed = true;
+    }
     stopClientUsageReporter();
     __resetSessionUserRateLimitForTests();
     vi.useRealTimers();
@@ -558,8 +593,9 @@ describe('mounted deletion admission against the owned primary database', () => 
   afterAll(async () => {
     await blocker?.end({ timeout: 3 });
     await observer?.end({ timeout: 3 });
-    if (httpServer)
+    if (httpServer) {
       await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
+    }
     await redisClientManager.disconnect();
   });
 
@@ -767,7 +803,9 @@ describe('mounted deletion admission against the owned primary database', () => 
       connect(first.url, web.jwe),
       connect(second.url, pair.jwt),
     ]);
-    for (const client of clients) await acknowledged(client);
+    for (const client of clients) {
+      await acknowledged(client);
+    }
     await stagedReset('owned-cutoff-two-process-after');
     expect(await bounded(Promise.all(clients.map((client) => client.closed)), 4000)).toEqual([4401, 4401, 4401, 4401]);
   }, 45000);
@@ -1176,8 +1214,9 @@ describe('mounted deletion admission against the owned primary database', () => 
     'prevents %s issuance when deletion commits while the issuer waits for its user lock',
     async (path) => {
       let body: { transferToken: string } | { code: string };
-      if (path === '/exchange') body = { transferToken: transferToken() };
-      else {
+      if (path === '/exchange') {
+        body = { transferToken: transferToken() };
+      } else {
         const credentials = await tokens();
         const response = await native('/watch-code', {}, credentials.jwe);
         expect(response.status).toBe(200);
@@ -1225,8 +1264,9 @@ describe('mounted deletion admission against the owned primary database', () => 
     // Both processes admit the exact same bytes twice before deletion. Their
     // crypto caches, bounded runners and human-binding maps are independent.
     for (const id of ['warm-first', 'warm-cached']) {
-      for (const client of clients)
+      for (const client of clients) {
         client.socket.send(JSON.stringify({ type: 'subscribe', id, payload: { query: '{ authenticatedUserId }' } }));
+      }
       await until(() =>
         clients.every((client) =>
           client.frames.some(
@@ -1243,15 +1283,17 @@ describe('mounted deletion admission against the owned primary database', () => 
       (await graphql(credentials.jwe, 'mutation { deleteAccount(input: { removeSetterName: false }) }')).body.data
         ?.deleteAccount,
     ).toBe(true);
-    for (const [index, client] of clients.entries())
+    for (const [index, client] of clients.entries()) {
       client.socket.send(
         JSON.stringify({ id: `after-${index}`, type: 'subscribe', payload: { query: '{ authenticatedUserId }' } }),
       );
+    }
     expect(await bounded(Promise.all(clients.map((client) => client.closed)), 4000)).toEqual([4401, 4401]);
-    for (const client of clients)
+    for (const client of clients) {
       expect(
         JSON.stringify(client.frames.filter((frame) => frame.type === 'next' && frame.id?.startsWith('after-'))),
       ).not.toContain(ownerId);
+    }
   }, 45000);
 
   it('closes an idle authenticated socket by the admission sweep and gives unavailable handshakes no ACK', async () => {
@@ -1323,7 +1365,9 @@ describe('mounted deletion admission against the owned primary database', () => 
     const poll = async (predicate: () => boolean) => {
       const deadline = Date.now() + 3000;
       while (!predicate()) {
-        if (Date.now() >= deadline) throw new Error('Owned notification fixture deadline');
+        if (Date.now() >= deadline) {
+          throw new Error('Owned notification fixture deadline');
+        }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     };
@@ -1370,7 +1414,9 @@ describe('mounted deletion admission against the owned primary database', () => 
       .values(burstUserIds.map((id) => ({ id, email: `${id}@example.test`, name: 'Admission burst' })));
     try {
       const credentials = await Promise.all(burstUserIds.map((id) => tokens(id)));
-      for (const credential of credentials) await validateMobileJwt(credential.jws);
+      for (const credential of credentials) {
+        await validateMobileJwt(credential.jws);
+      }
       const mainPoolSelect = vi.spyOn(db, 'select');
       const admissionStatement = vi.spyOn(getAdmissionPool(), 'unsafe');
       const results = await Promise.all(credentials.map((credential) => validateMobileJwt(credential.jws)));
@@ -1404,7 +1450,9 @@ describe('mounted deletion admission against the owned primary database', () => 
         burstUserIds.map((id) => tokens(id, { gen: resetUserIds.includes(id) ? 1 : 0, ngen: 0 })),
       );
       // Warm the crypto cache, so only admission is left to measure.
-      for (const credential of unstamped) await validateNextAuthToken(credential.jwe);
+      for (const credential of unstamped) {
+        await validateNextAuthToken(credential.jwe);
+      }
       for (const credential of current) {
         await validateMobileJwt(credential.jws);
         await validateNextAuthToken(credential.jwe);

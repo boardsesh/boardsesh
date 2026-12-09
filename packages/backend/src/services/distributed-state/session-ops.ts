@@ -295,7 +295,9 @@ async function getSessionParticipants(
       const [err, data] = results[i] as [Error | null, Record<string, string>];
       const participantId = participantIds[i];
       if (err || !data || !data.participantId) {
-        if (!err) staleParticipantIds.push(participantId);
+        if (!err) {
+          staleParticipantIds.push(participantId);
+        }
         continue;
       }
 
@@ -418,9 +420,13 @@ function getLiveConnectionsForParticipant(
 
 async function getLeaderParticipantId(redis: Redis, sessionId: string): Promise<string | null> {
   const leaderConnectionId = await getSessionLeader(redis, sessionId);
-  if (!leaderConnectionId) return null;
+  if (!leaderConnectionId) {
+    return null;
+  }
   const leaderData = await redis.hgetall(KEYS.connection(leaderConnectionId));
-  if (!leaderData?.connectionId) return null;
+  if (!leaderData?.connectionId) {
+    return null;
+  }
   return hashToConnection(leaderData).participantId;
 }
 
@@ -711,7 +717,9 @@ export async function casSessionRestCadence(
  */
 export async function pushRecentClimb(redis: Redis, sessionId: string, climbUuid: string): Promise<void> {
   validateSessionId(sessionId);
-  if (!climbUuid) return;
+  if (!climbUuid) {
+    return;
+  }
   const key = KEYS.sessionRecentClimbs(sessionId);
   await redis
     .multi()
@@ -728,7 +736,9 @@ export async function pushRecentClimb(redis: Redis, sessionId: string, climbUuid
  */
 export async function isRecentClimb(redis: Redis, sessionId: string, climbUuid: string): Promise<boolean> {
   validateSessionId(sessionId);
-  if (!climbUuid) return false;
+  if (!climbUuid) {
+    return false;
+  }
   const recent = await redis.lrange(KEYS.sessionRecentClimbs(sessionId), 0, -1);
   return recent.includes(climbUuid);
 }

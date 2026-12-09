@@ -37,7 +37,9 @@ function deferred() {
 
 function freshReservation(): ReservedPasswordGuess {
   const subject = passwordGuessEmailSubject(`${randomUUID()}@lifetime.test`, environment);
-  if (!subject) throw new Error('Expected a configured counter subject');
+  if (!subject) {
+    throw new Error('Expected a configured counter subject');
+  }
   return {
     subject,
     windows: [
@@ -89,7 +91,9 @@ describe('password counter transaction lifetime (#7656)', () => {
     vi.spyOn(logger, 'warn').mockImplementation(() => logger);
   });
   afterEach(async () => {
-    for (const release of cleanup.splice(0).reverse()) await release();
+    for (const release of cleanup.splice(0).reverse()) {
+      await release();
+    }
     await vi.waitFor(() => expect(__passwordGuessTransactionLifetimesForTests()).toBe(0), { timeout: 5_000 });
     vi.restoreAllMocks();
   });
@@ -150,10 +154,14 @@ describe('password counter transaction lifetime (#7656)', () => {
 
     await releaseConnection();
     await vi.waitFor(() => expect(__passwordGuessTransactionLifetimesForTests()).toBe(0), { timeout: 5_000 });
-    for (const reservation of reservations) expect(await countedFailures(reservation)).toEqual([]);
+    for (const reservation of reservations) {
+      expect(await countedFailures(reservation)).toEqual([]);
+    }
     const recovered = await reservePasswordGuess(counter, reservations[0].subject, { now, deadlineMs: 5_000 });
     expect(recovered.outcome).toBe('reserved');
-    if (recovered.outcome !== 'reserved') throw new Error('Expected recovered counter');
+    if (recovered.outcome !== 'reserved') {
+      throw new Error('Expected recovered counter');
+    }
     expect(await giveBackPasswordGuess(counter, recovered.reservation, { deadlineMs: 5_000 })).toBe('done');
     expect(await countedFailures(reservations[0])).toEqual([0, 0]);
   });
@@ -223,7 +231,9 @@ describe('password counter transaction lifetime (#7656)', () => {
     const reservation = freshReservation();
     const first = await reservePasswordGuess(counter, reservation.subject, { now, deadlineMs: 5_000 });
     expect(first.outcome).toBe('reserved');
-    if (first.outcome !== 'reserved') throw new Error('Expected a counted reservation');
+    if (first.outcome !== 'reserved') {
+      throw new Error('Expected a counted reservation');
+    }
     expect((await reservePasswordGuess(counter, reservation.subject, { now, deadlineMs: 5_000 })).outcome).toBe(
       'reserved',
     );

@@ -31,15 +31,21 @@ export async function resolveGymReportingTimeZone(
   executor?: ReportingTimeZoneExecutor,
   addressLocation?: GymAddressLocation | null,
 ): Promise<string | null> {
-  if (gym.reportingTimeZone !== null) return gym.reportingTimeZone;
+  if (gym.reportingTimeZone !== null) {
+    return gym.reportingTimeZone;
+  }
   const location = hasMappedGymCoordinates(gym)
     ? gym
     : gym.isPublic && gym.isListed && addressLocation && gym.address === addressLocation.address
       ? addressLocation
       : null;
-  if (!location || !hasMappedGymCoordinates(location)) return null;
+  if (!location || !hasMappedGymCoordinates(location)) {
+    return null;
+  }
   const candidates = find(location.latitude, location.longitude);
   // Border/disputed locations and at-sea defaults need a staff choice.
-  if (candidates.length !== 1 || candidates[0].startsWith('Etc/')) return null;
+  if (candidates.length !== 1 || candidates[0].startsWith('Etc/')) {
+    return null;
+  }
   return validatedReportingTimeZone(candidates[0], executor);
 }

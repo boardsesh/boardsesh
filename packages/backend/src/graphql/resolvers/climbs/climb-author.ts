@@ -61,7 +61,9 @@ async function resolveClaims(claims: AuthorClaim[], viewerId: string | null): Pr
           ),
         ),
       );
-    for (const climb of publicClimbs) publicAuthors.set(climb.uuid, climb.userId);
+    for (const climb of publicClimbs) {
+      publicAuthors.set(climb.uuid, climb.userId);
+    }
   }
 
   const fallbackAuthorIds = [
@@ -81,7 +83,9 @@ async function resolveClaims(claims: AuthorClaim[], viewerId: string | null): Pr
       .where(
         and(inArray(schema.users.id, fallbackAuthorIds), userActivityVisibilityCondition(schema.users.id, viewerId)),
       );
-    for (const row of visibleRows) visibleAuthors.add(row.id);
+    for (const row of visibleRows) {
+      visibleAuthors.add(row.id);
+    }
   }
   return { publicAuthors, visibleAuthors };
 }
@@ -128,11 +132,19 @@ export async function resolveClimbAuthorId(
 ): Promise<string | null> {
   const climbUuid = climb.uuid ?? null;
   const claimedAuthorId = climb.userId ?? null;
-  if (!climbUuid && !claimedAuthorId) return null;
+  if (!climbUuid && !claimedAuthorId) {
+    return null;
+  }
   const viewerId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
   const { publicAuthors, visibleAuthors } = await resolvedClaims({ climbUuid, claimedAuthorId }, viewerId);
-  if (climbUuid && publicAuthors.has(climbUuid)) return publicAuthors.get(climbUuid) ?? null;
-  if (!claimedAuthorId) return null;
-  if (claimedAuthorId === viewerId) return claimedAuthorId;
+  if (climbUuid && publicAuthors.has(climbUuid)) {
+    return publicAuthors.get(climbUuid) ?? null;
+  }
+  if (!claimedAuthorId) {
+    return null;
+  }
+  if (claimedAuthorId === viewerId) {
+    return claimedAuthorId;
+  }
   return visibleAuthors.has(claimedAuthorId) ? claimedAuthorId : null;
 }

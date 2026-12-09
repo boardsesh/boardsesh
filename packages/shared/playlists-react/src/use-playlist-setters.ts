@@ -129,8 +129,12 @@ export function usePlaylistSetters({
   // filtered by the same rule, so the list never shows setters the search drops.
   const serverAnswerIsCurrent = searchedSetters.data !== undefined;
   const setters = useMemo(() => {
-    if (searchesServer && serverAnswerIsCurrent) return searchedSetters.data;
-    if (!everySetter.data || trimmedSearch.length === 0) return everySetter.data;
+    if (searchesServer && serverAnswerIsCurrent) {
+      return searchedSetters.data;
+    }
+    if (!everySetter.data || trimmedSearch.length === 0) {
+      return everySetter.data;
+    }
     return everySetter.data.filter((setter) => setterNameStartsWith(setter, trimmedSearch));
   }, [searchesServer, serverAnswerIsCurrent, searchedSetters.data, everySetter.data, trimmedSearch]);
 

@@ -86,7 +86,9 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
 }
 
 function parseNonnegativeInteger(value: string | null): number | null {
-  if (value === null || !/^\d+$/.test(value)) return null;
+  if (value === null || !/^\d+$/.test(value)) {
+    return null;
+  }
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
@@ -183,7 +185,9 @@ export async function handleBoardGeometry(req: IncomingMessage, res: ServerRespo
       pending = encodeGeometry(cacheKey, geometry, wallLightness);
       encodedCache.set(cacheKey, pending);
       pending.catch(() => {
-        if (encodedCache.get(cacheKey) === pending) encodedCache.delete(cacheKey);
+        if (encodedCache.get(cacheKey) === pending) {
+          encodedCache.delete(cacheKey);
+        }
       });
     }
   }

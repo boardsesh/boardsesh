@@ -47,7 +47,9 @@ export const controllerBoardQueries = {
     if (!controller) {
       throw new GraphQLError('Controller authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
     }
-    if (!controller.userId) return [];
+    if (!controller.userId) {
+      return [];
+    }
 
     const rows = await db
       .select({

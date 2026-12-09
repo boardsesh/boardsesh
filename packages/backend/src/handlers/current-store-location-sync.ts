@@ -33,7 +33,9 @@ export async function handleCurrentStoreLocationSync(
 ): Promise<void> {
   const deadlineAt = performance.now() + LOCATION_SYNC_COMMAND_TIMEOUT_MS;
   const rejectBeforeCommand = (status: number, error: string) => {
-    if (!response.destroyed) sendJson(response, status, { error }, privateHeaders);
+    if (!response.destroyed) {
+      sendJson(response, status, { error }, privateHeaders);
+    }
   };
   let configuration: ReturnType<typeof currentStoreLocationSyncConfiguration>;
   try {
@@ -93,5 +95,7 @@ export async function handleCurrentStoreLocationSync(
       reply = { ...metadata, outcome: 'rejected', code: 'unavailable' };
     }
   }
-  if (!response.destroyed) sendJson(response, locationSyncReplyStatus(reply), reply, privateHeaders);
+  if (!response.destroyed) {
+    sendJson(response, locationSyncReplyStatus(reply), reply, privateHeaders);
+  }
 }

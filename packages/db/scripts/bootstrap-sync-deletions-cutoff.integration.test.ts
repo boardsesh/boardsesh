@@ -78,7 +78,9 @@ void test(
       await scratch.end();
       await admin.unsafe(`DROP DATABASE "${databaseName}"`);
       await admin.unsafe(`DROP ROLE IF EXISTS "${runtimeRole}"`);
-      if (!ownerBefore.exists) await admin.unsafe('DROP ROLE boardsesh_sync_cutoff_owner');
+      if (!ownerBefore.exists) {
+        await admin.unsafe('DROP ROLE boardsesh_sync_cutoff_owner');
+      }
       await admin.end();
     }
   },

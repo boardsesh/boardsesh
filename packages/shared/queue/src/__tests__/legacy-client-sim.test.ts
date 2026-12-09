@@ -269,12 +269,18 @@ class LegacyJsClient implements SimClient {
   receive(event: SimEvent) {
     if (event.type !== 'FullSync') {
       const decision = legacyEvaluateQueueEventSequence(this.lastSequence, event.sequence);
-      if (decision === 'ignore-stale') return;
-      if (decision === 'gap') throw new Error(`${this.clientId}: unexpected sequence gap at ${event.sequence}`);
+      if (decision === 'ignore-stale') {
+        return;
+      }
+      if (decision === 'gap') {
+        throw new Error(`${this.clientId}: unexpected sequence gap at ${event.sequence}`);
+      }
     }
     this.lastSequence = event.sequence;
     const mapping = legacyMapQueueEventToAction(toLegacyEvent(event), { myClientId: this.clientId });
-    if (mapping.kind === 'dispatch') this.state = legacyQueueReducer(this.state, mapping.action);
+    if (mapping.kind === 'dispatch') {
+      this.state = legacyQueueReducer(this.state, mapping.action);
+    }
   }
 
   /** The watchdog / failed-write resync: apply the server's state as a FullSync. */
@@ -302,10 +308,14 @@ class SwiftClient implements SimClient {
   receive(event: SimEvent) {
     const swiftEvent = toSwiftEvent(event);
     const decision = swiftSequenceDecision(swiftEvent, this.lastKnown);
-    if (decision.kind === 'resync') throw new Error(`${this.clientId}: unexpected resync at ${event.sequence}`);
+    if (decision.kind === 'resync') {
+      throw new Error(`${this.clientId}: unexpected resync at ${event.sequence}`);
+    }
     this.lastKnown = decision.newLastSequence;
     this.state = swiftApply(swiftEvent, this.state);
-    if (swiftShouldRepaintBoard(swiftEvent)) this.checkRepaint(swiftEvent);
+    if (swiftShouldRepaintBoard(swiftEvent)) {
+      this.checkRepaint(swiftEvent);
+    }
     if (swiftEvent.kind === 'fullSync') {
       this.namedCurrent = swiftEvent.currentItem?.uuid ?? null;
       this.lastFullSyncSequence = swiftEvent.sequence;
@@ -319,7 +329,9 @@ class SwiftClient implements SimClient {
     const { items, currentIndex } = this.state;
     const painted = items[currentIndex]?.uuid ?? null;
     this.paints.push(painted);
-    if (event.kind !== 'currentClimbChanged') return;
+    if (event.kind !== 'currentClimbChanged') {
+      return;
+    }
     if (event.item) {
       if (painted !== event.item.uuid) {
         throw new Error(`${this.clientId}: repaint lit ${painted}, the event named ${event.item.uuid}`);
@@ -389,7 +401,9 @@ class NowSlotClient implements SimClient {
       this.lastSequence = event.sequence;
       return;
     }
-    if (this.lastSequence !== null && event.sequence <= this.lastSequence) return;
+    if (this.lastSequence !== null && event.sequence <= this.lastSequence) {
+      return;
+    }
     if (this.lastSequence !== null && event.sequence > this.lastSequence + 1) {
       throw new Error(`${this.clientId}: unexpected sequence gap at ${event.sequence}`);
     }
@@ -399,7 +413,9 @@ class NowSlotClient implements SimClient {
     switch (event.type) {
       case 'CurrentClimbChanged': {
         // Own echo: the local placement already ran.
-        if (event.clientId === this.clientId) return;
+        if (event.clientId === this.clientId) {
+          return;
+        }
         if (event.item === null) {
           this.state = {
             queue,
@@ -424,7 +440,9 @@ class NowSlotClient implements SimClient {
         return;
       }
       case 'QueueItemAdded': {
-        if (queue.some(({ uuid }) => uuid === event.item.uuid)) return;
+        if (queue.some(({ uuid }) => uuid === event.item.uuid)) {
+          return;
+        }
         const insertIndex = Math.min(Math.max(event.position, 0), queue.length);
         this.state = {
           queue: [...queue.slice(0, insertIndex), event.item, ...queue.slice(insertIndex)],
@@ -434,7 +452,9 @@ class NowSlotClient implements SimClient {
         return;
       }
       case 'QueueItemRemoved': {
-        if (!queue.some(({ uuid }) => uuid === event.uuid)) return;
+        if (!queue.some(({ uuid }) => uuid === event.uuid)) {
+          return;
+        }
         this.state = {
           queue: queue.filter(({ uuid }) => uuid !== event.uuid),
           currentClimbQueueItem: currentClimbQueueItem?.uuid === event.uuid ? null : currentClimbQueueItem,
@@ -444,8 +464,12 @@ class NowSlotClient implements SimClient {
       }
       case 'QueueReordered': {
         const { oldIndex, newIndex } = event;
-        if (oldIndex < 0 || oldIndex >= queue.length || newIndex < 0 || newIndex >= queue.length) return;
-        if (queue[oldIndex].uuid !== event.uuid) return;
+        if (oldIndex < 0 || oldIndex >= queue.length || newIndex < 0 || newIndex >= queue.length) {
+          return;
+        }
+        if (queue[oldIndex].uuid !== event.uuid) {
+          return;
+        }
         const reordered = [...queue];
         const [moved] = reordered.splice(oldIndex, 1);
         reordered.splice(newIndex, 0, moved);
@@ -525,8 +549,12 @@ class SimServer {
    * because its write 2 (the trim `FullSync`) comes straight after it.
    */
   private commit(next: ServerState, trimFollows = false): ServerView {
-    if (hasOrphan(next)) throw new Error(`${this.context}: the server stored an orphan current climb`);
-    if (next.historyCount === null) throw new Error(`${this.context}: a write left historyCount to a default`);
+    if (hasOrphan(next)) {
+      throw new Error(`${this.context}: the server stored an orphan current climb`);
+    }
+    if (next.historyCount === null) {
+      throw new Error(`${this.context}: a write left historyCount to a default`);
+    }
     const resolvedLine = historyLine(next);
     if (next.historyCount !== resolvedLine) {
       throw new Error(`${this.context}: stored historyCount ${next.historyCount}, line is ${resolvedLine}`);
@@ -544,7 +572,9 @@ class SimServer {
       }
     }
     this.sequence += 1;
-    if (!trimFollows) this.stats.maxQueueLength = Math.max(this.stats.maxQueueLength, next.queue.length);
+    if (!trimFollows) {
+      this.stats.maxQueueLength = Math.max(this.stats.maxQueueLength, next.queue.length);
+    }
     return this.view();
   }
 
@@ -556,8 +586,12 @@ class SimServer {
   private publish(publications: Publication[], originId: string | null) {
     let observed: NowSlotState<ClimbQueueItem> = this.stateBefore;
     publications.forEach(({ event, stored }, index) => {
-      if (event.type === 'CurrentClimbChanged') this.assertLegacyPredicts(observed, event, stored);
-      for (const client of this.clients) client.receive(event);
+      if (event.type === 'CurrentClimbChanged') {
+        this.assertLegacyPredicts(observed, event, stored);
+      }
+      for (const client of this.clients) {
+        client.receive(event);
+      }
       const isLast = index === publications.length - 1;
       for (const client of this.clients) {
         if (isLast || client.clientId !== originId) {
@@ -586,7 +620,9 @@ class SimServer {
     stored: ServerView,
   ) {
     const mapping = legacyMapQueueEventToAction(toLegacyEvent(event), { myClientId: 'legacy-observer' });
-    if (mapping.kind !== 'dispatch') throw new Error(`${this.context}: CurrentClimbChanged was not dispatched`);
+    if (mapping.kind !== 'dispatch') {
+      throw new Error(`${this.context}: CurrentClimbChanged was not dispatched`);
+    }
     const predicted = legacyQueueReducer(
       {
         queue: [...observed.queue],
@@ -641,7 +677,9 @@ class SimServer {
    * a pre-PR-2 orphan is normalised by its first write, with a `FullSync`.
    */
   private normaliseStoredOrphan() {
-    if (!hasOrphan(this.state)) return;
+    if (!hasOrphan(this.state)) {
+      return;
+    }
     this.stats.orphansNormalised += 1;
     const normalised = normaliseOrphanCurrent(this.begin());
     const stored = this.commit(normalised);
@@ -650,14 +688,20 @@ class SimServer {
 
   setCurrentClimb(request: SetCurrentClimbRequest) {
     const before = this.begin();
-    if (hasOrphan(before)) this.stats.orphansNormalised += 1;
+    if (hasOrphan(before)) {
+      this.stats.orphansNormalised += 1;
+    }
 
     if (request.placement != null || this.percent === 100) {
       const placed = placeOnWall(before, request.item, request.placement, request.shouldAddToQueue);
       const capped = capHistory(placed);
       bump(this.stats.rewrites, placed.rewrite);
-      if (capped.trimmedCount > 0) this.stats.trims += 1;
-      if (historyLine(capped) >= HISTORY_TRIM_AT) throw new Error(`${this.context}: History not trimmed`);
+      if (capped.trimmedCount > 0) {
+        this.stats.trims += 1;
+      }
+      if (historyLine(capped) >= HISTORY_TRIM_AT) {
+        throw new Error(`${this.context}: History not trimmed`);
+      }
       const eventKind = chooseQueueEvent(before, request, capped);
       this.publishFor(eventKind, this.commit(capped), request);
       return;
@@ -715,7 +759,9 @@ class SimServer {
       const placed = placeOnWall(before, item);
       const capped = capHistory(placed);
       bump(this.stats.rewrites, placed.rewrite);
-      if (capped.trimmedCount > 0) this.stats.trims += 1;
+      if (capped.trimmedCount > 0) {
+        this.stats.trims += 1;
+      }
       next = capped;
     } else {
       const { queue, currentClimbQueueItem: current } = normaliseOrphanCurrent(before);
@@ -755,7 +801,9 @@ class SimServer {
                 : before.queue.length,
             clamped: false,
           };
-    if (clamped) this.stats.clampedAdds += 1;
+    if (clamped) {
+      this.stats.clampedAdds += 1;
+    }
     const added = this.commit(
       {
         queue: [...before.queue.slice(0, index), item, ...before.queue.slice(index)],
@@ -770,7 +818,9 @@ class SimServer {
     if (this.percent === 100) {
       const capped = capHistory(added);
       if (clamped || capped.trimmedCount > 0) {
-        if (capped.trimmedCount > 0) this.stats.trims += 1;
+        if (capped.trimmedCount > 0) {
+          this.stats.trims += 1;
+        }
         const trimmed = this.commit(capped);
         publications.push({ event: fullSyncOf(trimmed), stored: trimmed });
       }
@@ -782,7 +832,9 @@ class SimServer {
   removeQueueItem(uuid: string, originId: string) {
     this.normaliseStoredOrphan();
     const before = this.begin();
-    if (!before.queue.some((queued) => queued.uuid === uuid)) return;
+    if (!before.queue.some((queued) => queued.uuid === uuid)) {
+      return;
+    }
     const stored = this.commit({
       queue: before.queue.filter((queued) => queued.uuid !== uuid),
       currentClimbQueueItem: before.currentClimbQueueItem?.uuid === uuid ? null : before.currentClimbQueueItem,
@@ -794,13 +846,19 @@ class SimServer {
   reorderQueueItem(uuid: string, oldIndex: number, newIndex: number, originId: string) {
     this.normaliseStoredOrphan();
     const before = this.begin();
-    if (before.queue[oldIndex]?.uuid !== uuid) return;
+    if (before.queue[oldIndex]?.uuid !== uuid) {
+      return;
+    }
     const reordered =
       this.percent === 100
         ? reorderAcrossLine(before, oldIndex, newIndex)
         : applyReorderAsGiven(before, oldIndex, newIndex);
-    if (!reordered) return;
-    if (reordered.clamped) this.stats.clampedReorders += 1;
+    if (!reordered) {
+      return;
+    }
+    if (reordered.clamped) {
+      this.stats.clampedReorders += 1;
+    }
     const stored = this.commit(reordered);
     const event: SimEvent = reordered.clamped
       ? fullSyncOf(stored)
@@ -832,15 +890,21 @@ class SimServer {
     if (historyCount !== undefined || this.percent === 100) {
       const capped = capHistory(normalised);
       // History goes first; Up next is never trimmed, current climb or not.
-      if (isUpNextFull(capped, 0)) return false;
+      if (isUpNextFull(capped, 0)) {
+        return false;
+      }
       next = capped;
-      if (capped.trimmedCount > 0) this.stats.trims += 1;
+      if (capped.trimmedCount > 0) {
+        this.stats.trims += 1;
+      }
     } else {
       // Outside the caps the raw guard is 501 entries when the payload's
       // current climb is in it, else 500 (the climb on the wall is extra). An
       // orphan inserted into a full payload becomes that extra entry.
       const currentInPayload = queue.some(({ uuid }) => uuid === current?.uuid);
-      if (queue.length > MAX_SYNCED_QUEUE_ITEMS + (currentInPayload ? 1 : 0)) return false;
+      if (queue.length > MAX_SYNCED_QUEUE_ITEMS + (currentInPayload ? 1 : 0)) {
+        return false;
+      }
       const overflow = Math.min(
         Math.max(historyAndUpNextCount(normalised) - MAX_SYNCED_QUEUE_ITEMS, 0),
         historyLine(normalised),
@@ -861,14 +925,18 @@ class SimServer {
     this.normaliseStoredOrphan();
     const before = this.begin();
     const { queue } = before;
-    if (queue.length === 0) return;
+    if (queue.length === 0) {
+      return;
+    }
     const current = before.currentClimbQueueItem;
     const currentIndex = current ? queue.findIndex(({ uuid }) => uuid === current.uuid) : -1;
     let targetIndex: number;
     if (this.percent === 100) {
       const line = historyLine(before);
       targetIndex = currentIndex >= 0 ? currentIndex + direction : direction === 1 ? line : line - 1;
-      if (targetIndex < 0 || targetIndex >= queue.length) return; // out_of_bounds
+      if (targetIndex < 0 || targetIndex >= queue.length) {
+        return;
+      } // out_of_bounds
     } else {
       const baseIndex = currentIndex >= 0 ? currentIndex : 0;
       targetIndex = (baseIndex + direction + queue.length) % queue.length;
@@ -894,7 +962,9 @@ class SimServer {
 
 /** A reorder applied at the indexes sent, as the resolver does outside the percent. */
 function applyReorderAsGiven(state: ServerState, oldIndex: number, newIndex: number) {
-  if (newIndex < 0 || newIndex >= state.queue.length) return null;
+  if (newIndex < 0 || newIndex >= state.queue.length) {
+    return null;
+  }
   const queue = [...state.queue];
   const [moved] = queue.splice(oldIndex, 1);
   queue.splice(newIndex, 0, moved);
@@ -999,7 +1069,9 @@ function legacyCurrentIndex(phone: LegacyJsClient): number {
 /** `findNextQueueItem` / `findPreviousQueueItem`: with nothing current (or an orphan) Next is queue[0], Previous nothing. */
 function oldPhoneNeighbour(phone: LegacyJsClient, offset: 1 | -1): ClimbQueueItem | null {
   const { queue, currentClimbQueueItem } = phone.state;
-  if (!currentClimbQueueItem) return offset === 1 ? (queue[0] ?? null) : null;
+  if (!currentClimbQueueItem) {
+    return offset === 1 ? (queue[0] ?? null) : null;
+  }
   return queue[legacyCurrentIndex(phone) + offset] ?? null;
 }
 
@@ -1017,7 +1089,9 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     8,
     (crew, phone) => {
       const climb = queuedClimb(crew);
-      if (!climb) return null;
+      if (!climb) {
+        return null;
+      }
       oldPhoneSetCurrent(crew, phone, freshItem(crew, climb), true);
       return 're-tap a queued climb from session history';
     },
@@ -1026,7 +1100,9 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     6,
     (crew, phone) => {
       const { queue, currentClimbQueueItem } = phone.state;
-      if (queue.length === 0) return null;
+      if (queue.length === 0) {
+        return null;
+      }
       // Mostly Up next rows, sometimes History. The board history sheet reuses
       // the queue-item uuid the same way.
       const upNext = queue.slice(upNextStart(queue, currentClimbQueueItem, 0));
@@ -1039,7 +1115,9 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     7,
     (crew, phone) => {
       const next = oldPhoneNeighbour(phone, 1);
-      if (!next) return null;
+      if (!next) {
+        return null;
+      }
       oldPhoneSetCurrent(crew, phone, next, false);
       return 'Next';
     },
@@ -1049,7 +1127,9 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     (crew, phone) => {
       // Previous, or a track back-swipe onto a queued neighbour (findQueuedListNeighbour).
       const previous = oldPhoneNeighbour(phone, -1);
-      if (!previous) return null;
+      if (!previous) {
+        return null;
+      }
       oldPhoneSetCurrent(crew, phone, previous, false);
       return 'Previous';
     },
@@ -1063,14 +1143,18 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
       const currentIndex = legacyCurrentIndex(phone);
       const position = crew.random.next() < 0.5 ? undefined : currentIndex === -1 ? 0 : currentIndex + 1;
       phone.dispatchLocal({ type: 'DELTA_ADD_QUEUE_ITEM', payload: { item, position } });
-      if (!crew.server.addQueueItem(item, position, phone.clientId)) phone.resync(crew.server.view());
+      if (!crew.server.addQueueItem(item, position, phone.clientId)) {
+        phone.resync(crew.server.view());
+      }
       return position === undefined ? 'add to queue' : 'play next';
     },
   ],
   [
     4,
     (crew, phone) => {
-      if (phone.state.queue.length === 0) return null;
+      if (phone.state.queue.length === 0) {
+        return null;
+      }
       // Removing the current climb (S11) is what leaves the room with nothing current.
       const { currentClimbQueueItem } = phone.state;
       const removed =
@@ -1085,7 +1169,9 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     2,
     (crew, phone) => {
       const { queue } = phone.state;
-      if (queue.length === 0) return null;
+      if (queue.length === 0) {
+        return null;
+      }
       // Remove, then Undo (restoreQueueItems): a setQueue composed from the
       // live state with the entry back at its index, no historyCount.
       const removedIndex = crew.random.int(queue.length);
@@ -1104,10 +1190,14 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
     4,
     (crew, phone) => {
       const { queue } = phone.state;
-      if (queue.length < 2) return null;
+      if (queue.length < 2) {
+        return null;
+      }
       const oldIndex = crew.random.int(queue.length);
       const newIndex = crew.random.int(queue.length);
-      if (oldIndex === newIndex) return null;
+      if (oldIndex === newIndex) {
+        return null;
+      }
       const { uuid } = queue[oldIndex];
       phone.dispatchLocal({ type: 'DELTA_REORDER_QUEUE_ITEM', payload: { uuid, oldIndex, newIndex } });
       crew.server.reorderQueueItem(uuid, oldIndex, newIndex, phone.clientId);
@@ -1167,7 +1257,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     8,
     (crew, phone) => {
       const climb = queuedClimb(crew);
-      if (!climb) return null;
+      if (!climb) {
+        return null;
+      }
       newPhonePlace(crew, phone, freshItem(crew, climb), 'NOW');
       return 'open a queued climb from the logbook (NOW)';
     },
@@ -1176,7 +1268,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     2,
     (crew, phone) => {
       const current = phone.state.currentClimbQueueItem;
-      if (!current) return null;
+      if (!current) {
+        return null;
+      }
       newPhonePlace(crew, phone, freshItem(crew, current.climb), 'NOW');
       return 'open the climb on the wall again from the logbook (NOW)';
     },
@@ -1184,7 +1278,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
   [
     6,
     (crew, phone) => {
-      if (phone.state.queue.length === 0) return null;
+      if (phone.state.queue.length === 0) {
+        return null;
+      }
       newPhonePlace(crew, phone, crew.random.pick(phone.state.queue), 'NOW');
       return 'tap a queue or History row (NOW)';
     },
@@ -1193,7 +1289,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     6,
     (crew, phone) => {
       const next = phone.state.queue[newPhoneUpNextStart(phone)];
-      if (!next) return null;
+      if (!next) {
+        return null;
+      }
       newPhonePlace(crew, phone, next, 'NOW');
       return 'Next';
     },
@@ -1202,7 +1300,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     2,
     (crew, phone) => {
       const line = historyLine(phone.state);
-      if (line === 0) return null;
+      if (line === 0) {
+        return null;
+      }
       newPhonePlace(crew, phone, phone.state.queue[line - 1], 'STEP');
       return 'Previous (STEP)';
     },
@@ -1210,7 +1310,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
   [
     2,
     (crew, phone) => {
-      if (!phone.state.currentClimbQueueItem) return null;
+      if (!phone.state.currentClimbQueueItem) {
+        return null;
+      }
       newPhonePlace(crew, phone, null, 'NOW');
       return 'take the climb off the wall';
     },
@@ -1218,7 +1320,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
   [
     4,
     (crew, phone) => {
-      if (isUpNextFull(phone.state)) return null; // "Up next is full (500)"
+      if (isUpNextFull(phone.state)) {
+        return null;
+      } // "Up next is full (500)"
       const item = freshItem(crew, crew.randomClimb());
       const { queue, currentClimbQueueItem } = phone.state;
       const index = crew.random.next() < 0.5 ? queue.length : newPhoneUpNextStart(phone);
@@ -1228,14 +1332,18 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
         historyCount: lineAfterDelta(phone.state, { kind: 'add', index }),
       };
       const position = index === queue.length ? undefined : index;
-      if (!crew.server.addQueueItem(item, position, phone.clientId)) phone.resync(crew.server.view());
+      if (!crew.server.addQueueItem(item, position, phone.clientId)) {
+        phone.resync(crew.server.view());
+      }
       return position === undefined ? 'add to queue' : 'play next';
     },
   ],
   [
     3,
     (crew, phone) => {
-      if (phone.state.queue.length === 0) return null;
+      if (phone.state.queue.length === 0) {
+        return null;
+      }
       const removed = crew.random.pick(phone.state.queue);
       crew.removedItems.push(removed);
       phone.state = {
@@ -1252,7 +1360,9 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     2,
     (crew, phone) => {
       const { queue } = phone.state;
-      if (queue.length === 0) return null;
+      if (queue.length === 0) {
+        return null;
+      }
       // Remove, then Undo with historyCount: the line goes back with the entry.
       const removedIndex = crew.random.int(queue.length);
       const removed = queue[removedIndex];
@@ -1276,10 +1386,14 @@ const newPhoneOperations: Operation<NowSlotClient>[] = [
     3,
     (crew, phone) => {
       const { queue } = phone.state;
-      if (queue.length < 2) return null;
+      if (queue.length < 2) {
+        return null;
+      }
       const oldIndex = crew.random.int(queue.length);
       const reordered = reorderAcrossLine(phone.state, oldIndex, crew.random.int(queue.length));
-      if (!reordered || oldIndex === reordered.newIndex) return null;
+      if (!reordered || oldIndex === reordered.newIndex) {
+        return null;
+      }
       const { uuid } = queue[oldIndex];
       phone.state = {
         queue: reordered.queue,
@@ -1300,11 +1414,15 @@ const deviceOperations: Operation<null>[] = [
     (crew) => {
       const { items, currentIndex } = crew.swift.state;
       const target = crew.random.next() < 0.6 ? currentIndex + 1 : currentIndex - 1;
-      if (target < 0 || target >= items.length) return null;
+      if (target < 0 || target >= items.length) {
+        return null;
+      }
       // ClimbNavigationIntent: step the native index, send the item without shouldAddToQueue.
       crew.swift.state = { items, currentIndex: target };
       const item = crew.server.state.queue.find(({ uuid }) => uuid === items[target].uuid);
-      if (!item) throw new Error('swift list out of step with the server');
+      if (!item) {
+        throw new Error('swift list out of step with the server');
+      }
       crew.server.setCurrentClimb({ item, clientId: crew.swift.clientId, correlationId: 'swift-navigation' });
       // A lock-screen press lights the climb it named, never Up next[0] in its
       // place (the native socket sends no shouldAddToQueue).
@@ -1322,7 +1440,9 @@ const deviceOperations: Operation<null>[] = [
       const stale = crew.removedItems.filter(
         ({ uuid }) => !crew.server.state.queue.some((queued) => queued.uuid === uuid),
       );
-      if (stale.length === 0) return null;
+      if (stale.length === 0) {
+        return null;
+      }
       crew.server.setCurrentClimb({
         item: crew.random.pick(stale),
         clientId: crew.swift.clientId,
@@ -1342,7 +1462,9 @@ const deviceOperations: Operation<null>[] = [
     2,
     (crew) => {
       const climb = crew.random.next() < 0.5 ? queuedClimb(crew) : crew.randomClimb();
-      if (!climb) return null;
+      if (!climb) {
+        return null;
+      }
       crew.server.ledDetect(freshItem(crew, climb));
       return 'ESP32 reads a climb off the LEDs';
     },
@@ -1368,7 +1490,9 @@ function pickActor(actors: Actor[], random: Random): Actor {
   let roll = random.next() * totalWeight;
   for (const actor of actors) {
     roll -= actor.weight;
-    if (roll < 0) return actor;
+    if (roll < 0) {
+      return actor;
+    }
   }
   return actors[actors.length - 1];
 }
@@ -1380,10 +1504,14 @@ function runSimulation(seed: number, percent: 0 | 100, start: RoomStart, operati
   let attempts = 0;
   while (performed < operationCount) {
     attempts += 1;
-    if (attempts > operationCount * 20) throw new Error(`seed ${seed}: the simulation stopped making progress`);
+    if (attempts > operationCount * 20) {
+      throw new Error(`seed ${seed}: the simulation stopped making progress`);
+    }
     const actor = pickActor(actors, crew.random);
     crew.server.context = `seed ${seed} percent ${percent} op ${performed + 1}`;
-    if (actor.run(crew) !== null) performed += 1;
+    if (actor.run(crew) !== null) {
+      performed += 1;
+    }
   }
 }
 
@@ -1440,7 +1568,9 @@ describe.each(PERCENTS)('legacy client simulation at QUEUE_NOW_SLOT_PERCENT=%i',
             'clear',
           ]
         : ['none', 'next', 'step', 'move-history', 'move-up-next', 'insert', 'clear'];
-    for (const rewrite of serverRewrites) expect(stats.rewrites.get(rewrite) ?? 0, rewrite).toBeGreaterThan(0);
+    for (const rewrite of serverRewrites) {
+      expect(stats.rewrites.get(rewrite) ?? 0, rewrite).toBeGreaterThan(0);
+    }
     for (const rewrite of ['dedupe-current', 'dedupe-up-next', 'dedupe-history'] as const) {
       expect(stats.localRewrites.get(rewrite) ?? 0, `local ${rewrite}`).toBeGreaterThan(0);
     }
@@ -1540,7 +1670,9 @@ describe('the simulation’s own guard', () => {
     expect(chooseQueueEvent(before, { item: freshC, shouldAddToQueue: true }, placed)).toBe('fullsync+trailing');
 
     const mapping = legacyMapQueueEventToAction({ __typename: 'CurrentClimbChanged', currentItem: freshC });
-    if (mapping.kind !== 'dispatch') throw new Error('expected a dispatch');
+    if (mapping.kind !== 'dispatch') {
+      throw new Error('expected a dispatch');
+    }
     const legacy = legacyQueueReducer(
       { queue: [itemA, itemB, itemC], currentClimbQueueItem: itemB, pendingCurrentClimbUpdates: [] },
       mapping.action,

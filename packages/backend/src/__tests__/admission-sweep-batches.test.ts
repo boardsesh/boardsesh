@@ -22,7 +22,9 @@ describe('selectSweepBatches', () => {
     let offset = 0;
     for (let round = 0; round < batches.length; round += 1) {
       const { roundBatches, nextOffset } = selectSweepBatches(batches, offset);
-      for (const batch of roundBatches) seen.add(batch);
+      for (const batch of roundBatches) {
+        seen.add(batch);
+      }
       offset = nextOffset;
     }
     expect([...seen].sort((first, second) => first - second)).toEqual(batches);

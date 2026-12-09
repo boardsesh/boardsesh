@@ -47,7 +47,9 @@ describe('Aurora wall source identity', () => {
   it.each(AURORA_LOCATION_BOARDS)('keeps %s provenance in its own board namespace', (board) => {
     const config = resolveDefaultAuroraLocationConfig(board);
     expect(config).not.toBeNull();
-    if (!config) throw new Error('Missing supported board config');
+    if (!config) {
+      throw new Error('Missing supported board config');
+    }
     const pins = [
       gym([
         wall('first', {

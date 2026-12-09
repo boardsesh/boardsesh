@@ -91,7 +91,9 @@ describe('tick mutations reconcile mounted logbooks', () => {
         deleted = true;
         return { deleteTick: true };
       }
-      if (document === GET_TICKS) return { ticks: deleted ? [] : [serverTick()] };
+      if (document === GET_TICKS) {
+        return { ticks: deleted ? [] : [serverTick()] };
+      }
       throw new Error('Unexpected operation');
     });
     const { wrapper, queryClient } = createWrapper({ executeHttp: executeHttp as unknown as ExecuteHttp });
@@ -204,7 +206,9 @@ describe('tick mutations reconcile mounted logbooks', () => {
         return kind === 'edit' ? { updateTick: updatedTick() } : { deleteTick: true };
       }
       reads += 1;
-      if (reads === 2) return oldRead;
+      if (reads === 2) {
+        return oldRead;
+      }
       return {
         ticks: !mutated
           ? [serverTick()]
@@ -232,8 +236,11 @@ describe('tick mutations reconcile mounted logbooks', () => {
     });
 
     await waitFor(() => {
-      if (kind === 'delete') expect(view.result.current.history.logbook).toEqual([]);
-      else expect(view.result.current.history.logbook[0]?.comment).toBe('Updated');
+      if (kind === 'delete') {
+        expect(view.result.current.history.logbook).toEqual([]);
+      } else {
+        expect(view.result.current.history.logbook[0]?.comment).toBe('Updated');
+      }
     });
     view.unmount();
     queryClient.clear();
@@ -250,7 +257,9 @@ describe('tick mutations reconcile mounted logbooks', () => {
         return kind === 'edit' ? { updateTick: updatedTick() } : { deleteTick: true };
       }
       reads += 1;
-      if (reads === 1) return oldRead;
+      if (reads === 1) {
+        return oldRead;
+      }
       return {
         ticks: kind === 'delete' ? [] : [serverTick({ ...updatedTick(), status: 'attempt', effectiveQuality: 4 })],
       };
@@ -271,8 +280,11 @@ describe('tick mutations reconcile mounted logbooks', () => {
     });
 
     await waitFor(() => {
-      if (kind === 'delete') expect(view.result.current.history.logbook).toEqual([]);
-      else expect(view.result.current.history.logbook[0]?.comment).toBe('Updated');
+      if (kind === 'delete') {
+        expect(view.result.current.history.logbook).toEqual([]);
+      } else {
+        expect(view.result.current.history.logbook[0]?.comment).toBe('Updated');
+      }
     });
     expect(reads).toBe(2);
     view.unmount();

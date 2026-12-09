@@ -113,7 +113,9 @@ async function seed(
     name: 'Owned synthetic user',
     emailVerified: verified ? new Date('2025-01-02T03:04:05Z') : null,
   });
-  if (passwordHash) await db.insert(userCredentials).values({ userId: id, passwordHash });
+  if (passwordHash) {
+    await db.insert(userCredentials).values({ userId: id, passwordHash });
+  }
   return { id, email };
 }
 function deferred() {
@@ -140,7 +142,9 @@ async function bounded(signal: Promise<unknown>, active?: Promise<unknown>) {
         : []),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function duringComparison(command: PasswordCommand, mutation: () => Promise<void>) {
@@ -205,8 +209,9 @@ async function actualWebClientProbe(email: string, password: string): Promise<un
       result = message;
     });
     child.once('exit', (code) => {
-      if (code === 0) resolve();
-      else {
+      if (code === 0) {
+        resolve();
+      } else {
         const phase =
           result &&
           typeof result === 'object' &&
@@ -229,8 +234,12 @@ async function actualWebClientProbe(email: string, password: string): Promise<un
     ]);
     return result;
   } finally {
-    if (timer) clearTimeout(timer);
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    if (timer) {
+      clearTimeout(timer);
+    }
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+    }
     await Promise.allSettled([completion]);
   }
 }
@@ -244,8 +253,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     if (
       !['localhost', '127.0.0.1', '[::1]'].includes(ownedUrl.hostname) ||
       !ownedUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Password fixture requires its owned local worker database');
+    }
     originalHash = await hash('original-password', 4);
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
@@ -271,7 +281,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     writer = drizzle(writerPool);
     server = createServer((request, response) => {
       void handleCurrentStoreWebAuth(request, response, writer).catch(() => {
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) {
+          response.writeHead(500);
+        }
         response.end();
       });
     });
@@ -286,7 +298,9 @@ describe('default-off staged web password commands against the current PostgreSQ
       server!.listen(0, '127.0.0.1', resolve);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned auth server failed to bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned auth server failed to bind');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(async () => {
@@ -347,31 +361,41 @@ describe('default-off staged web password commands against the current PostgreSQ
     vi.restoreAllMocks();
     const failures: Error[] = [];
     try {
-      if (server)
+      if (server) {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned auth HTTP close deadline'));
           }, 3000);
           server!.close((error) => {
             clearTimeout(timer);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server!.closeIdleConnections();
         });
+      }
     } catch {
       failures.push(new Error('Owned HTTP cleanup failed'));
     }
     try {
-      if (writerPool) await writerPool.end({ timeout: 3 });
+      if (writerPool) {
+        await writerPool.end({ timeout: 3 });
+      }
     } catch {
       failures.push(new Error('Owned writer pool cleanup failed'));
     }
     for (const role of trackedRoles) {
       try {
         const records = await admin(sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`);
-        if (records[0]?.present === false) continue;
+        if (records[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned role catalog cleanup failed'));
       }
@@ -394,7 +418,9 @@ describe('default-off staged web password commands against the current PostgreSQ
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned staged web password cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned staged web password cleanup failed');
+    }
   });
 
   it('creates web identity/profile with native bcrypt12, the normalized address and its reservation over real authenticated HTTP', async () => {
@@ -405,7 +431,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     const reply = registerReplySchema.parse(await response.json());
     expect(response.status).toBe(201);
     expect(reply.outcome).toBe('created');
-    if (reply.outcome !== 'created') throw new Error('Registration fixture failed');
+    if (reply.outcome !== 'created') {
+      throw new Error('Registration fixture failed');
+    }
     expect(reply.requiresVerification).toBe(false);
     expect('mailPlan' in reply).toBe(false);
     const [user] = await db.select().from(users);
@@ -445,7 +473,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     const before = Date.now();
     const reply = await registerWebPassword(writer, authority, command);
     expect(reply.outcome).toBe('created');
-    if (reply.outcome !== 'created' || !reply.requiresVerification) throw new Error('Missing private mail fixture');
+    if (reply.outcome !== 'created' || !reply.requiresVerification) {
+      throw new Error('Missing private mail fixture');
+    }
     expect(reply.mailPlan).toMatchObject({ kind: 'uid-email-verification-v1', recipient: email.toLowerCase() });
     const [receipt] = await db.select().from(authEmailVerificationTokens);
     expect(receipt.deliveredEmail).toBe(email.toLowerCase());
@@ -536,7 +566,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     };
     const reply = await registerWebPassword(writer, context, { ...registerCommand(), payload });
     expect(reply.outcome).toBe('created');
-    if (reply.outcome !== 'created' || !reply.requiresVerification) throw new Error('Missing verification fixture');
+    if (reply.outcome !== 'created' || !reply.requiresVerification) {
+      throw new Error('Missing verification fixture');
+    }
     expect(reply.userId === victim.id).toBe(false);
     expect(reply.mailPlan.token === payload.token).toBe(false);
     const [original] = await db.select().from(userCredentials).where(eq(userCredentials.userId, victim.id));
@@ -706,8 +738,9 @@ describe('default-off staged web password commands against the current PostgreSQ
       authEmailReservations,
       authEmailReservationMembers,
       verificationTokens,
-    ])
+    ]) {
       expect(await db.select().from(table)).toEqual([]);
+    }
   });
 
   it('rejects original issuedAt after expired replay-history cleanup without claiming unbounded idempotency', async () => {
@@ -753,11 +786,12 @@ describe('default-off staged web password commands against the current PostgreSQ
   describe('any capitalisation (BA-02)', () => {
     it('signs in a mixed-case stored address typed exactly as stored and typed in lowercase', async () => {
       const stored = await seed(`Mixed.Case.${randomUUID()}@Example.TEST`);
-      for (const typed of [stored.email, stored.email.toLowerCase(), stored.email.toUpperCase()])
+      for (const typed of [stored.email, stored.email.toLowerCase(), stored.email.toUpperCase()]) {
         expect(await authenticateWebPassword(writer, authority, passwordCommand(typed))).toMatchObject({
           outcome: 'authenticated',
           user: { id: stored.id, email: stored.email },
         });
+      }
     });
 
     it('signs in the group member typed exactly and refuses a form no member stores', async () => {
@@ -807,7 +841,9 @@ describe('default-off staged web password commands against the current PostgreSQ
     expect((await authenticateWebPassword(writer, authority, passwordCommand(oauth.email))).outcome).toBe(
       'invalid_credentials',
     );
-    for (let index = 0; index < 8; index += 1) await seed(short.email, null);
+    for (let index = 0; index < 8; index += 1) {
+      await seed(short.email, null);
+    }
     expect((await authenticateWebPassword(writer, authority, passwordCommand(short.email, 'test'))).outcome).toBe(
       'invalid_credentials',
     );
@@ -952,7 +988,9 @@ describe('default-off staged web password commands against the current PostgreSQ
           const waiting = await db.execute(
             sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename = ${writerRole} AND wait_event_type = 'Lock') AS waiting`,
           );
-          if (waiting[0]?.waiting === true) return;
+          if (waiting[0]?.waiting === true) {
+            return;
+          }
           await new Promise<void>((resolve) => setTimeout(resolve, 10));
         }
         throw new Error('Owned writer did not enter a PostgreSQL lock wait');
@@ -1012,7 +1050,9 @@ describe('default-off staged web password commands against the current PostgreSQ
   it('keeps exact-reset-boundary rate limits valid for the strict protocol and Retry-After header', async () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-    for (let count = 0; count < 60; count += 1) checkRateLimit('current-store-web-auth:register', 60, 60_000);
+    for (let count = 0; count < 60; count += 1) {
+      checkRateLimit('current-store-web-auth:register', 60, 60_000);
+    }
     clock.mockReturnValue(now + 60_000);
     try {
       const response = await rpc(registerCommand());

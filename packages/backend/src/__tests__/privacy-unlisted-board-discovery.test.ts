@@ -172,7 +172,9 @@ describe('unlisted boards on discovery surfaces', () => {
       const feed = await globalFeed(outsider);
       const ids = feed.comments.map((comment) => comment.uuid);
       expect(ids).toContain(PUBLIC_COMMENT);
-      for (const hidden of [LEGACY_COMMENT, POLICY_COMMENT, REFERENCE_COMMENT]) expect(ids).not.toContain(hidden);
+      for (const hidden of [LEGACY_COMMENT, POLICY_COMMENT, REFERENCE_COMMENT]) {
+        expect(ids).not.toContain(hidden);
+      }
       const serialized = JSON.stringify(feed);
       expect(serialized).not.toContain(LEGACY_BOARD);
       expect(serialized).not.toContain(POLICY_BOARD);

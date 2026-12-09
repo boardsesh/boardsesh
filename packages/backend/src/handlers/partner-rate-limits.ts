@@ -47,7 +47,9 @@ export async function peekPartnerLimit(
     await peekRateLimitRedis(identity, operation, maxRequests, PARTNER_LIMIT_WINDOW_MS);
     return null;
   } catch (error) {
-    if (error instanceof RateLimitError) return new PartnerRateLimited(maxRequests, error.retryAfterSeconds);
+    if (error instanceof RateLimitError) {
+      return new PartnerRateLimited(maxRequests, error.retryAfterSeconds);
+    }
     throw error;
   }
 }
@@ -74,7 +76,9 @@ export class RateLimitLedger {
     try {
       this.usages.push(await pendingUsage);
     } catch (error) {
-      if (error instanceof RateLimitError) throw new PartnerRateLimited(maxRequests, error.retryAfterSeconds);
+      if (error instanceof RateLimitError) {
+        throw new PartnerRateLimited(maxRequests, error.retryAfterSeconds);
+      }
       throw error;
     }
   }
@@ -84,7 +88,9 @@ export class RateLimitLedger {
       (lowest, usage) => (!lowest || usage.remaining < lowest.remaining ? usage : lowest),
       undefined,
     );
-    if (!tightest) return {};
+    if (!tightest) {
+      return {};
+    }
     return {
       'ratelimit-limit': String(tightest.limit),
       'ratelimit-remaining': String(tightest.remaining),

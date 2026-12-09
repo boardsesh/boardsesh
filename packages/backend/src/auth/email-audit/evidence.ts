@@ -58,9 +58,12 @@ export function assertEvidenceSession(
   observed: { readonly isolation: string; readonly readOnly: string; readonly inRecovery: boolean },
   allowPrimary: boolean,
 ): void {
-  if (observed.isolation !== 'repeatable read' || observed.readOnly !== 'on')
+  if (observed.isolation !== 'repeatable read' || observed.readOnly !== 'on') {
     throw new AccountEmailEvidenceError('NOT_READ_ONLY');
-  if (observed.inRecovery !== true && !allowPrimary) throw new AccountEmailEvidenceError('PRIMARY_NOT_ALLOWED');
+  }
+  if (observed.inRecovery !== true && !allowPrimary) {
+    throw new AccountEmailEvidenceError('PRIMARY_NOT_ALLOWED');
+  }
 }
 
 /** Any code point above U+007F. Only these can lowercase differently in SQL and JS. */
@@ -156,11 +159,15 @@ export function referencingColumnRole(
   if (
     rules.housekeepingTables.includes(column.table) ||
     rules.housekeepingTablePrefixes.some((prefix) => column.table.startsWith(prefix))
-  )
+  ) {
     return 'housekeeping';
-  if (rules.derivedTables.includes(column.table)) return 'derived';
-  if (rules.causedByOthers.some((rule) => rule.table === column.table && rule.column === column.column))
+  }
+  if (rules.derivedTables.includes(column.table)) {
+    return 'derived';
+  }
+  if (rules.causedByOthers.some((rule) => rule.table === column.table && rule.column === column.column)) {
     return 'caused-by-others';
+  }
   return 'own-data';
 }
 
@@ -176,7 +183,9 @@ export function causedByOthersRowRule(
   const matching = rules.causedByOthersRows.filter(
     (rule) => rule.table === column.table && rule.column === column.column,
   );
-  if (matching.length > 1) throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+  if (matching.length > 1) {
+    throw new AccountEmailEvidenceError('CATALOG_MISMATCH');
+  }
   return matching[0];
 }
 
@@ -195,11 +204,12 @@ export function referencingRowKeyRoles(
     const role = referencingColumnRole(column, rules);
     roles.set(key, { column, role });
     const split = causedByOthersRowRule(column, OWN_DATA_RULES);
-    if (split)
+    if (split) {
       roles.set(`${key}:${split.label}`, {
         column,
         role: causedByOthersRowRule(column, rules)?.label === split.label ? 'caused-by-others' : role,
       });
+    }
   }
   return roles;
 }
@@ -225,12 +235,20 @@ export interface ClassifiableMember {
 /** Same order and tests as the audit's q2 kind query. */
 export function classifyGroup(members: readonly ClassifiableMember[]): GroupKind {
   const dataHolders = members.filter((member) => member.hasOwnData);
-  if (dataHolders.length >= 2) return 'A';
+  if (dataHolders.length >= 2) {
+    return 'A';
+  }
   const [dataHolder] = dataHolders;
-  if (!dataHolder) return 'E';
+  if (!dataHolder) {
+    return 'E';
+  }
   const emptyMembers = members.filter((member) => !member.hasOwnData);
-  if (!dataHolder.stamped && emptyMembers.some((member) => member.stamped)) return 'B';
-  if (emptyMembers.some((member) => member.hasLiveProvider || member.hasLiveRefreshToken)) return 'D';
+  if (!dataHolder.stamped && emptyMembers.some((member) => member.stamped)) {
+    return 'B';
+  }
+  if (emptyMembers.some((member) => member.hasLiveProvider || member.hasLiveRefreshToken)) {
+    return 'D';
+  }
   return 'C';
 }
 
@@ -309,8 +327,11 @@ export function groupUsersByNormalizedEmail(users: readonly EvidenceUserRow[]): 
   for (const user of users) {
     const address = normalizeAccountEmail(user.email);
     const existing = byAddress.get(address);
-    if (existing) existing.push(user);
-    else byAddress.set(address, [user]);
+    if (existing) {
+      existing.push(user);
+    } else {
+      byAddress.set(address, [user]);
+    }
   }
   return [...byAddress]
     .filter(([, members]) => members.length > 1)
@@ -504,23 +525,25 @@ interface LabelledMember extends ClassifiableMember {
 function proposeFor(kind: GroupKind, members: readonly LabelledMember[]): GroupProposal {
   const retireAllBut = (keeper: LabelledMember) =>
     members.filter((member) => member !== keeper).map((member) => member.label);
-  if (kind === 'A')
+  if (kind === 'A') {
     return {
       contact: true,
       keep: null,
       retireAddress: [],
       reason: 'Two or more members have their own data. Email the address; the mailbox holder picks the keeper.',
     };
+  }
   if (kind === 'E') {
     const keeper =
       members.find((member) => member.hasPassword) ?? members.find((member) => member.hasLoginMethod) ?? null;
-    if (!keeper)
+    if (!keeper) {
       return {
         contact: false,
         keep: null,
         retireAddress: [],
         reason: 'No member has data or a login method. The owner decides.',
       };
+    }
     return {
       contact: false,
       keep: keeper.label,
@@ -531,7 +554,9 @@ function proposeFor(kind: GroupKind, members: readonly LabelledMember[]): GroupP
     };
   }
   const dataHolder = members.find((member) => member.hasOwnData);
-  if (!dataHolder) throw new AccountEmailEvidenceError('INVALID_ROW');
+  if (!dataHolder) {
+    throw new AccountEmailEvidenceError('INVALID_ROW');
+  }
   const reasons: Record<'B' | 'C' | 'D', string> = {
     B: 'Only this member has data. The empty member only has a verified stamp, which is not proof, so no email.',
     C: 'Only this member has data. The rest have no data, no live provider link and no live token.',
@@ -572,7 +597,9 @@ export function buildAccountEmailEvidence(
     const ordered = sharedGroup.users
       .map((user) => {
         const facts = collected.members.get(user.userId);
-        if (!facts) throw new AccountEmailEvidenceError('INVALID_ROW');
+        if (!facts) {
+          throw new AccountEmailEvidenceError('INVALID_ROW');
+        }
         return { user, facts };
       })
       .sort(
@@ -585,9 +612,13 @@ export function buildAccountEmailEvidence(
       const excludedRows: Record<string, number> = {};
       for (const [key, rows] of Object.entries(facts.rowsByColumn)) {
         const rowKey = rowKeys.get(key);
-        if (!rowKey || !Number.isSafeInteger(rows) || rows < 0) throw new AccountEmailEvidenceError('INVALID_ROW');
+        if (!rowKey || !Number.isSafeInteger(rows) || rows < 0) {
+          throw new AccountEmailEvidenceError('INVALID_ROW');
+        }
         const { column, role } = rowKey;
-        if (rows === 0) continue;
+        if (rows === 0) {
+          continue;
+        }
         if (role !== 'own-data') {
           addCount(excludedRows, key, rows);
           continue;
@@ -687,17 +718,28 @@ export function buildAccountEmailEvidence(
     const normalized = normalizeAccountEmail(user.email);
     if (user.email !== normalized) {
       nonNormalized += 1;
-      if (groupedAddresses.has(normalized)) nonNormalizedInGroups += 1;
+      if (groupedAddresses.has(normalized)) {
+        nonNormalizedInGroups += 1;
+      }
     }
-    if (user.email !== user.email.trim()) edgeWhitespace += 1;
-    if (normalized === '') empty += 1;
-    if (hasNonAscii(user.email)) nonAscii += 1;
+    if (user.email !== user.email.trim()) {
+      edgeWhitespace += 1;
+    }
+    if (normalized === '') {
+      empty += 1;
+    }
+    if (hasNonAscii(user.email)) {
+      nonAscii += 1;
+    }
     // Lowercasing never adds or removes whitespace, so this isolates case folding.
-    if (user.sqlLower !== user.email.toLowerCase()) sqlLowerDiffersFromJs += 1;
+    if (user.sqlLower !== user.email.toLowerCase()) {
+      sqlLowerDiffersFromJs += 1;
+    }
     // When SQL and JS agree and SQL lowercasing is stable, lower(normalized) = normalized
     // (trimming never meets case), so the stored-form check passes.
-    if (user.sqlLower !== user.email.toLowerCase() || user.sqlLowerTwice !== user.sqlLower)
+    if (user.sqlLower !== user.email.toLowerCase() || user.sqlLowerTwice !== user.sqlLower) {
       normalizedFormsAtRiskInSqlCheck += 1;
+    }
   }
   const kindTotal = GROUP_KINDS.reduce((total, kind) => total + groupsByKind[kind], 0);
   const ownDataColumns = collected.referencingColumns.filter(

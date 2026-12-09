@@ -43,7 +43,9 @@ export async function scrubExpiredFirstPasswordPreparations(
       .limit(FIRST_PASSWORD_SCRUB_BATCH_SIZE);
     let scrubbed = 0;
     for (const candidate of candidates) {
-      if (!(await withinBudget())) break;
+      if (!(await withinBudget())) {
+        break;
+      }
       // The account's users row first, as every first-password command takes
       // it (#7596 B5c2: no browser binding or intent row is involved any more).
       const [lockedUser] = await transaction
@@ -51,15 +53,21 @@ export async function scrubExpiredFirstPasswordPreparations(
         .from(users)
         .where(eq(users.id, candidate.userId))
         .for('update', { skipLocked: true });
-      if (!lockedUser) continue;
-      if (!(await withinBudget())) break;
+      if (!lockedUser) {
+        continue;
+      }
+      if (!(await withinBudget())) {
+        break;
+      }
       const [challenge] = await transaction
         .select()
         .from(authFirstPasswordChallenges)
         .where(eq(authFirstPasswordChallenges.challengeHash, candidate.hash))
         .for('update', { skipLocked: true });
       const now = await providerDatabaseNow(transaction);
-      if (now.getTime() >= deadline) break;
+      if (now.getTime() >= deadline) {
+        break;
+      }
       if (
         !challenge ||
         challenge.userId !== candidate.userId ||
@@ -67,8 +75,9 @@ export async function scrubExpiredFirstPasswordPreparations(
         challenge.consumedAt !== null ||
         challenge.pendingPasswordHash === null ||
         challenge.expiresAt.getTime() > now.getTime()
-      )
+      ) {
         continue;
+      }
       await transaction
         .update(authFirstPasswordChallenges)
         .set({
@@ -107,8 +116,9 @@ export async function runFirstPasswordPreparationMaintenance(
     environment.AUTH_IDENTITY_DATABASE_CONTRACT !== 'private-first-password-v1' &&
     environment.AUTH_IDENTITY_DATABASE_CONTRACT !== 'private-native-handoff-v1' &&
     environment.AUTH_IDENTITY_DATABASE_CONTRACT !== 'private-browser-renewal-v1'
-  )
+  ) {
     return { observed: 0, scrubbed: 0 };
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const database = await getCredentialDatabase('private-first-password-v1');
   return scrubExpiredFirstPasswordPreparations(database, {

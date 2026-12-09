@@ -34,7 +34,9 @@ export type IdentityAuditFinding = {
 
 /** These checks flag import prerequisites; a clean report never authorizes cutover. */
 export function auditIdentitySnapshot(snapshot: IdentityAuditSnapshot, referenceKey: Uint8Array) {
-  if (referenceKey.byteLength < 32) throw new Error('Audit references require at least 32 random key bytes');
+  if (referenceKey.byteLength < 32) {
+    throw new Error('Audit references require at least 32 random key bytes');
+  }
 
   const reference = (purpose: string, ...parts: string[]) =>
     createHmac('sha256', referenceKey)
@@ -53,7 +55,9 @@ export function auditIdentitySnapshot(snapshot: IdentityAuditSnapshot, reference
   for (const user of snapshot.users) {
     // This is the proposed identity rule, not a write or a production lookup.
     const normalizedEmail = normalizeAccountEmail(user.email);
-    if (normalizedEmail !== user.email) nonNormalizedEmails += 1;
+    if (normalizedEmail !== user.email) {
+      nonNormalizedEmails += 1;
+    }
     const group = emailGroups.get(normalizedEmail) ?? [];
     group.push(user);
     emailGroups.set(normalizedEmail, group);
@@ -80,7 +84,9 @@ export function auditIdentitySnapshot(snapshot: IdentityAuditSnapshot, reference
   }
 
   for (const [normalizedEmail, group] of emailGroups) {
-    if (group.length < 2) continue;
+    if (group.length < 2) {
+      continue;
+    }
     findings.push({
       kind: 'normalized-email-collision',
       reference: reference('email-group', normalizedEmail),
@@ -144,7 +150,9 @@ export function auditIdentitySnapshot(snapshot: IdentityAuditSnapshot, reference
 
   for (const group of providerGroups.values()) {
     const ownerIds = [...new Set(group.map((account) => account.userId))];
-    if (ownerIds.length < 2) continue;
+    if (ownerIds.length < 2) {
+      continue;
+    }
     findings.push({
       kind: 'provider-subject-conflicting-owners',
       reference: reference('provider-subject', group[0].provider, group[0].providerAccountId),

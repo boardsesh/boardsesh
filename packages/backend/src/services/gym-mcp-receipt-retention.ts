@@ -8,7 +8,9 @@ const activeSweeps = new WeakMap<Database, Promise<number>>();
 /** Keep retry identities permanently, draining expired payloads in short transactions. */
 export function sweepGymMcpReceiptPayloads(database: Database = db, now = new Date()): Promise<number> {
   const activeSweep = activeSweeps.get(database);
-  if (activeSweep) return activeSweep;
+  if (activeSweep) {
+    return activeSweep;
+  }
   const sweep = drainReceiptPayloads(database, now).finally(() => activeSweeps.delete(database));
   activeSweeps.set(database, sweep);
   return sweep;
@@ -41,7 +43,9 @@ async function clearReceiptPayloadBatch(database: Database, now: Date): Promise<
       .orderBy(gymMcpWriteReceipts.expiresAt)
       .limit(BATCH_SIZE)
       .for('update', { skipLocked: true });
-    if (expired.length === 0) return 0;
+    if (expired.length === 0) {
+      return 0;
+    }
     const keys = expired.map((receipt) =>
       and(
         eq(gymMcpWriteReceipts.userId, receipt.userId),

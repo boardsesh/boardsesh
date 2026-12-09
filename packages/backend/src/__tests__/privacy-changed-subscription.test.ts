@@ -7,7 +7,9 @@ vi.mock('../pubsub', () => ({
     {},
     {
       get(_target, key) {
-        if (typeof key === 'symbol' || key === 'then') return undefined;
+        if (typeof key === 'symbol' || key === 'then') {
+          return undefined;
+        }
         throw new Error(`pubsub.${key} used`);
       },
     },

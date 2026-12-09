@@ -55,9 +55,13 @@ function maxAlphaAround(img: RawImage, px: number, py: number): number {
     for (let dx = -SAMPLE_RADIUS; dx <= SAMPLE_RADIUS; dx++) {
       const x = px + dx;
       const y = py + dy;
-      if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+      if (x < 0 || y < 0 || x >= img.width || y >= img.height) {
+        continue;
+      }
       const alpha = img.data[(y * img.width + x) * img.channels + 3];
-      if (alpha > max) max = alpha;
+      if (alpha > max) {
+        max = alpha;
+      }
     }
   }
   return max;
@@ -85,7 +89,9 @@ export async function sampleMoonBoardCellSets(): Promise<Record<number, Record<n
     for (let holdId = 1; holdId <= cellCount; holdId++) {
       const { px, py } = cellCenterPixel(holdId, geometry);
       for (const { set, img } of images) {
-        if (maxAlphaAround(img, px, py) < ALPHA_THRESHOLD) continue;
+        if (maxAlphaAround(img, px, py) < ALPHA_THRESHOLD) {
+          continue;
+        }
         const existing = cellToSet[holdId];
         if (existing !== undefined && existing !== set.id) {
           throw new Error(
@@ -138,15 +144,21 @@ function mapsEqual(a: Record<number, Record<number, number>>, b: Record<number, 
       .sort((x, y) => x - y);
   const layoutsA = numericKeys(a);
   const layoutsB = numericKeys(b);
-  if (layoutsA.length !== layoutsB.length || layoutsA.some((k, i) => k !== layoutsB[i])) return false;
+  if (layoutsA.length !== layoutsB.length || layoutsA.some((k, i) => k !== layoutsB[i])) {
+    return false;
+  }
   for (const layoutId of layoutsA) {
     const cellsA = a[layoutId];
     const cellsB = b[layoutId];
     const holdsA = numericKeys(cellsA);
     const holdsB = numericKeys(cellsB);
-    if (holdsA.length !== holdsB.length || holdsA.some((k, i) => k !== holdsB[i])) return false;
+    if (holdsA.length !== holdsB.length || holdsA.some((k, i) => k !== holdsB[i])) {
+      return false;
+    }
     for (const holdId of holdsA) {
-      if (cellsA[holdId] !== cellsB[holdId]) return false;
+      if (cellsA[holdId] !== cellsB[holdId]) {
+        return false;
+      }
     }
   }
   return true;

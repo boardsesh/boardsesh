@@ -121,7 +121,9 @@ export function inferencePlan(manifest: Manifest) {
 export function pickWeights(manifest: Manifest): ManifestFile {
   const int8 = manifest.files.find((file) => file.dtype === 'int8');
   const chosen = int8 ?? manifest.files[0];
-  if (!chosen) throw new Error(`manifest ${manifest.version} lists no files`);
+  if (!chosen) {
+    throw new Error(`manifest ${manifest.version} lists no files`);
+  }
   return chosen;
 }
 

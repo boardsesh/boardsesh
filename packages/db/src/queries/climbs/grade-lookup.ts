@@ -28,14 +28,18 @@ const warnedIds = new Set<number>();
  * Returns empty string if the ID is not found (e.g., null display_difficulty).
  */
 export function getGradeLabel(difficultyId: number | null, boardName?: string | null): string {
-  if (difficultyId === null || difficultyId === undefined) return '';
+  if (difficultyId === null || difficultyId === undefined) {
+    return '';
+  }
   // Callers selecting ROUND(...::numeric) are typed `number` but postgres.js
   // hands numerics back as strings ("16"). Map keys don't coerce the way the
   // old object lookup did, so normalise before the lookup.
   const numericId = Number(difficultyId);
   // Older Aurora stats can retain these missing-grade sentinels until their
   // next sync. They mean ungraded, like NULL, rather than an unknown grade.
-  if (numericId === 0 || numericId === 1) return '';
+  if (numericId === 0 || numericId === 1) {
+    return '';
+  }
   const label = GRADE_MAP_BY_TABLE.get(getBoulderGradesForBoard(boardName))?.get(numericId);
   if (label === undefined && !warnedIds.has(numericId)) {
     warnedIds.add(numericId);

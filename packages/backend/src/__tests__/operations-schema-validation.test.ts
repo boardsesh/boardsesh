@@ -91,9 +91,13 @@ function climbFieldNames(operationSource: string): Set<string> {
   const fields = new Set<string>();
   visit(parse(operationSource), {
     Field(node) {
-      if (node.name.value !== 'climb' || !node.selectionSet) return;
+      if (node.name.value !== 'climb' || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.name.value);
+        }
       }
     },
   });
@@ -136,8 +140,12 @@ describe('shared-schema operations validate against the executable schema', () =
 
   for (const [moduleName, moduleOperations] of operationModules) {
     for (const [name, value] of Object.entries(moduleOperations)) {
-      if (typeof value !== 'string') continue;
-      if (!/^\s*(query|mutation|subscription)\b/i.test(value)) continue;
+      if (typeof value !== 'string') {
+        continue;
+      }
+      if (!/^\s*(query|mutation|subscription)\b/i.test(value)) {
+        continue;
+      }
       operationEntries.push([`${moduleName}.${name}`, value]);
     }
   }
@@ -166,7 +174,9 @@ describe('shared-schema operations validate against the executable schema', () =
 
 describe('generated web documents satisfy the shared transport limits', () => {
   for (const [name, document] of Object.entries(generatedOperations)) {
-    if (!document.definitions.some((definition) => definition.kind === 'OperationDefinition')) continue;
+    if (!document.definitions.some((definition) => definition.kind === 'OperationDefinition')) {
+      continue;
+    }
     it(`${name} validates with depth and cost limits`, () => {
       expect(validate(schema, document).map((error) => error.message)).toEqual([]);
     });
@@ -186,7 +196,9 @@ describe('all mobile operation strings satisfy the shared transport limits', () 
   function resolveTemplate(template: string, resolving: Set<string> = new Set()): string {
     return template.replace(/\$\{(\w+)\}/g, (_placeholder, name: string) => {
       const replacement = templates.get(name);
-      if (!replacement || resolving.has(name)) throw new Error(`Unresolved mobile operation template: ${name}`);
+      if (!replacement || resolving.has(name)) {
+        throw new Error(`Unresolved mobile operation template: ${name}`);
+      }
       return resolveTemplate(replacement, new Set([...resolving, name]));
     });
   }
@@ -205,10 +217,16 @@ describe('all mobile operation strings satisfy the shared transport limits', () 
 describe('raw web and mobile fetch documents satisfy the shared transport limits', () => {
   function readOperationStrings(directory: URL): Array<[string, string]> {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry): Array<[string, string]> => {
-      if (entry.name === '__tests__' || entry.name.includes('.test.')) return [];
+      if (entry.name === '__tests__' || entry.name.includes('.test.')) {
+        return [];
+      }
       const sourceUrl = new URL(entry.name, directory);
-      if (entry.isDirectory()) return readOperationStrings(new URL(`${entry.name}/`, directory));
-      if (!/\.tsx?$/.test(entry.name)) return [];
+      if (entry.isDirectory()) {
+        return readOperationStrings(new URL(`${entry.name}/`, directory));
+      }
+      if (!/\.tsx?$/.test(entry.name)) {
+        return [];
+      }
       const source = readFileSync(sourceUrl, 'utf-8');
       return [...source.matchAll(/(['`])\s*((?:query|mutation|subscription)\s+[A-Z][\s\S]*?)\1/g)].map((match) => {
         const operation = match[2].replace(/\$\{(\w+)\}/g, (_placeholder, name: string) =>
@@ -366,9 +384,13 @@ describe('CLIMB_SEARCH_FIELDS carries the fields the play drawer renders', () =>
     const fields = new Set<string>();
     visit(parse(operationSource), {
       Field(node) {
-        if (node.name.value !== 'climbs' || !node.selectionSet) return;
+        if (node.name.value !== 'climbs' || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });
@@ -409,9 +431,13 @@ describe('climb-list documents select the rule fields the play drawer renders', 
     const fields = new Set<string>();
     visit(parse(operationSource), {
       Field(node) {
-        if (node.name.value !== 'climbs' || !node.selectionSet) return;
+        if (node.name.value !== 'climbs' || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });
@@ -442,9 +468,13 @@ describe('climb-list documents select the rule fields the play drawer renders', 
     const fields = new Set<string>();
     visit(parse(publicOperations.SIMILAR_CLIMBS_QUERY), {
       Field(node) {
-        if (node.name.value !== 'similarClimbs' || !node.selectionSet) return;
+        if (node.name.value !== 'similarClimbs' || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });
@@ -531,9 +561,13 @@ describe('mobile QUEUE_UPDATES_SUBSCRIPTION selects the same PlaybackStateChange
     const fields = new Set<string>();
     visit(parse(operationSource), {
       InlineFragment(node) {
-        if (node.typeCondition?.name.value !== typeName || !node.selectionSet) return;
+        if (node.typeCondition?.name.value !== typeName || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });

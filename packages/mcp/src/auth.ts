@@ -35,14 +35,18 @@ function record(candidate: unknown): candidate is Record<string, unknown> {
 
 /** Cap even chunked responses; malformed response bodies never enter errors/logs. */
 async function readJson(response: Response, maxBytes = 4 * 1024 * 1024): Promise<unknown> {
-  if (!response.body) throw new McpError('invalid_response', 'Boardsesh returned an empty response.');
+  if (!response.body) {
+    throw new McpError('invalid_response', 'Boardsesh returned an empty response.');
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
   try {
     for (;;) {
       const chunk = await reader.read();
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       length += chunk.value.length;
       if (length > maxBytes) {
         await reader.cancel();
@@ -52,7 +56,9 @@ async function readJson(response: Response, maxBytes = 4 * 1024 * 1024): Promise
     }
     return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
   } catch (error) {
-    if (error instanceof McpError) throw error;
+    if (error instanceof McpError) {
+      throw error;
+    }
     throw new McpError('invalid_response', 'Boardsesh returned an unreadable response.');
   } finally {
     reader.releaseLock();
@@ -61,9 +67,13 @@ async function readJson(response: Response, maxBytes = 4 * 1024 * 1024): Promise
 
 function retryAfter(response: Response): number | undefined {
   const header = response.headers.get('retry-after');
-  if (!header) return undefined;
+  if (!header) {
+    return undefined;
+  }
   const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(Math.min(seconds, 86400));
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.ceil(Math.min(seconds, 86400));
+  }
   const date = Date.parse(header);
   return Number.isFinite(date) ? Math.ceil(Math.max(0, Math.min((date - Date.now()) / 1000, 86400))) : undefined;
 }
@@ -97,13 +107,21 @@ async function fetchBounded(fetcher: typeof fetch, url: string, options: Request
 
 /** Only connection establishment failures prove the refresh request was never sent. */
 function failedBeforeSend(error: unknown, depth = 0): boolean {
-  if (!record(error) || depth > 5) return false;
+  if (!record(error) || depth > 5) {
+    return false;
+  }
   if (Array.isArray(error.errors)) {
     return error.errors.length > 0 && error.errors.every((entry) => failedBeforeSend(entry, depth + 1));
   }
-  if (error.code === 'ENOTFOUND' || error.code === 'EAI_AGAIN' || error.code === 'UND_ERR_CONNECT_TIMEOUT') return true;
-  if ((error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') && error.syscall === 'connect') return true;
-  if (typeof error.code === 'string' && error.code !== 'network_unavailable') return false;
+  if (error.code === 'ENOTFOUND' || error.code === 'EAI_AGAIN' || error.code === 'UND_ERR_CONNECT_TIMEOUT') {
+    return true;
+  }
+  if ((error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') && error.syscall === 'connect') {
+    return true;
+  }
+  if (typeof error.code === 'string' && error.code !== 'network_unavailable') {
+    return false;
+  }
   return failedBeforeSend(error.cause, depth + 1);
 }
 
@@ -132,7 +150,9 @@ function reconnect(options: AuthOptions, profile: Profile): never {
 export async function recoverCredentialState(options: AuthOptions): Promise<void> {
   options.guard.assertHeld();
   const profile = options.store.getProfile();
-  if (!profile || profile.authStatus !== 'connected') return;
+  if (!profile || profile.authStatus !== 'connected') {
+    return;
+  }
   const credentials = await readCredentials(options.dataDir).catch(() => undefined);
   options.guard.assertHeld();
   if (options.store.getProfile()?.generation !== profile.generation) {
@@ -173,7 +193,9 @@ export async function assertCachedCredentials(options: Pick<AuthOptions, 'dataDi
   const fail = (): never => {
     throw new McpError('reconnect_required', 'Run boardsesh-mcp login to reconnect this profile.');
   };
-  if (!profile || profile.authStatus !== 'connected') return fail();
+  if (!profile || profile.authStatus !== 'connected') {
+    return fail();
+  }
   const credentials = await readCredentials(options.dataDir).catch(() => undefined);
   if (
     credentials?.refreshPending &&
@@ -252,7 +274,9 @@ export class ApiClient implements PartnerClient {
           }),
         });
       } catch (error) {
-        if (!failedBeforeSend(error)) return reconnect(this.options, profile);
+        if (!failedBeforeSend(error)) {
+          return reconnect(this.options, profile);
+        }
         this.current(profile);
         await writeCredentials(
           this.options.dataDir,
@@ -265,7 +289,9 @@ export class ApiClient implements PartnerClient {
       this.current(profile);
       if (!response.ok) {
         const error = await refusal(response);
-        if (error.code === 'invalid_grant') return reconnect(this.options, profile);
+        if (error.code === 'invalid_grant') {
+          return reconnect(this.options, profile);
+        }
         // A server error can follow committed issuance. Only a known protocol
         // rejection or rate limit proves that retrying this family is safe.
         const rejectedWithoutIssuance =
@@ -279,7 +305,9 @@ export class ApiClient implements PartnerClient {
               'unauthorized_client',
               'unsupported_grant_type',
             ].includes(error.code));
-        if (!rejectedWithoutIssuance) return reconnect(this.options, profile);
+        if (!rejectedWithoutIssuance) {
+          return reconnect(this.options, profile);
+        }
         await writeCredentials(
           this.options.dataDir,
           { ...credentials, refreshOwnerPid: undefined },
@@ -297,7 +325,9 @@ export class ApiClient implements PartnerClient {
       this.current(profile);
       if (tokens.scope !== undefined) {
         const scopes = tokens.scope.split(' ').filter(Boolean);
-        if (scopes.some((scope) => !profile.scopes.includes(scope))) return reconnect(this.options, profile);
+        if (scopes.some((scope) => !profile.scopes.includes(scope))) {
+          return reconnect(this.options, profile);
+        }
         this.options.store.setProfile({ ...profile, scopes });
       }
       const replacement = {
@@ -364,12 +394,18 @@ export class ApiClient implements PartnerClient {
       this.current(profile);
       if (response.status === 401) {
         await response.body?.cancel();
-        if (attempt === 1) return reconnect(this.options, profile);
+        if (attempt === 1) {
+          return reconnect(this.options, profile);
+        }
         credentials = await this.refresh(profile, credentials);
         continue;
       }
-      if (!response.ok) throw await refusal(response);
-      if (response.status === 204) return undefined;
+      if (!response.ok) {
+        throw await refusal(response);
+      }
+      if (response.status === 204) {
+        return undefined;
+      }
       const payload = await readJson(response);
       this.current(profile);
       return payload;
@@ -387,8 +423,9 @@ export interface LoginOptions extends AuthOptions {
 
 export async function login(options: LoginOptions): Promise<Profile> {
   options.guard.assertHeld();
-  if (!options.clientId.trim())
+  if (!options.clientId.trim()) {
     throw new McpError('client_id_required', 'Configure the registered public app client ID before login.');
+  }
   const previousGeneration = options.store.getProfile()?.generation;
   const assertUnchanged = () => {
     options.guard.assertHeld();
@@ -398,7 +435,9 @@ export async function login(options: LoginOptions): Promise<Profile> {
   };
   const fetcher = options.fetch ?? fetch;
   const discovery = await fetchBounded(fetcher, `${API_ORIGIN}/.well-known/oauth-authorization-server/api/auth`);
-  if (!discovery.ok) throw await refusal(discovery);
+  if (!discovery.ok) {
+    throw await refusal(discovery);
+  }
   const metadata = await readJson(discovery, 65_536);
   if (
     !record(metadata) ||
@@ -473,8 +512,9 @@ export async function login(options: LoginOptions): Promise<Profile> {
       });
     });
     const address = server.address();
-    if (!address || typeof address === 'string')
+    if (!address || typeof address === 'string') {
       throw new McpError('callback_unavailable', 'OAuth callback address is unavailable.');
+    }
     redirectUri = `http://127.0.0.1:${address.port}/oauth/boardsesh`;
     const authorization = new URL(`${ISSUER}/oauth2/authorize`);
     authorization.search = new URLSearchParams({
@@ -494,9 +534,13 @@ export async function login(options: LoginOptions): Promise<Profile> {
     await options.onAuthorizationUrl?.(authorization.toString());
     code = await codePromise;
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
     server.closeAllConnections();
-    if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server.listening) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   }
   assertUnchanged();
   // Authorization codes are single-use. A lost response requires a new login.
@@ -511,15 +555,20 @@ export async function login(options: LoginOptions): Promise<Profile> {
       resource: RESOURCE,
     }),
   });
-  if (!exchange.ok) throw await refusal(exchange);
+  if (!exchange.ok) {
+    throw await refusal(exchange);
+  }
   const tokens = TokenResponseSchema.safeParse(await readJson(exchange, 65_536));
-  if (!tokens.success)
+  if (!tokens.success) {
     throw new McpError('invalid_response', 'OAuth did not return usable access and refresh tokens. Restart login.');
+  }
   try {
     const identity = await fetchBounded(fetcher, `${API_ORIGIN}/v1/me`, {
       headers: { Authorization: `Bearer ${tokens.data.access_token}` },
     });
-    if (!identity.ok) throw await refusal(identity);
+    if (!identity.ok) {
+      throw await refusal(identity);
+    }
     const climber = await readJson(identity, 65_536);
     if (!record(climber) || typeof climber.id !== 'string' || !climber.id) {
       throw new McpError('invalid_response', 'Boardsesh did not return a partner account identity.');
@@ -566,7 +615,9 @@ export async function logout(options: AuthOptions): Promise<{ remoteRevoked: boo
   options.guard.assertHeld();
   const profile = options.store.getProfile();
   const credentials = await readCredentials(options.dataDir).catch(() => undefined);
-  if (profile) options.store.setProfile({ ...profile, authStatus: 'logged_out' });
+  if (profile) {
+    options.store.setProfile({ ...profile, authStatus: 'logged_out' });
+  }
   let remoteRevoked = false;
   if (credentials && !credentials.refreshPending && credentials.generation === profile?.generation) {
     try {

@@ -64,20 +64,32 @@ export function sessionBoardTypeFromPath(boardPath: string | null | undefined): 
 }
 
 function attemptUnits(status: string, attemptCount: number): number {
-  if (status === 'flash') return 1;
-  if (status === 'send') return Math.max(attemptCount, 1);
-  if (status === 'attempt') return Math.max(attemptCount, 0);
+  if (status === 'flash') {
+    return 1;
+  }
+  if (status === 'send') {
+    return Math.max(attemptCount, 1);
+  }
+  if (status === 'attempt') {
+    return Math.max(attemptCount, 0);
+  }
   return 0;
 }
 
 function dateToIso(value: Date | string | null | undefined): string | null {
-  if (!value) return null;
-  if (value instanceof Date) return value.toISOString();
+  if (!value) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
   return new Date(value).toISOString();
 }
 
 function gradeForDifficulty(difficulty: number | null, boardType: string): string | null {
-  if (difficulty === null) return null;
+  if (difficulty === null) {
+    return null;
+  }
   return getGradeLabel(difficulty, boardType) ?? `V${difficulty}`;
 }
 
@@ -139,7 +151,9 @@ export async function getSessionHealthExport(
   ]);
 
   const session = sessionRows[0];
-  if (!session) return null;
+  if (!session) {
+    return null;
+  }
 
   const laps: SessionHealthExportLapRecord[] = tickRows.map((tick) => ({
     tickUuid: tick.tickUuid,

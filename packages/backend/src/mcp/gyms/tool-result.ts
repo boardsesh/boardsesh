@@ -49,6 +49,8 @@ export function gymMcpToolFailure(error: unknown, tool?: string, startedAt?: num
       : error instanceof Error && !isDatabaseLeakError(error) && code !== 'INTERNAL_SERVER_ERROR'
         ? error.message
         : 'The gym action could not be completed. Try again.';
-  if (tool !== undefined && startedAt !== undefined) recordGymMcpToolResult(tool, 'error', startedAt, code);
+  if (tool !== undefined && startedAt !== undefined) {
+    recordGymMcpToolResult(tool, 'error', startedAt, code);
+  }
   return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify({ error: { code, message } }) }] };
 }

@@ -122,7 +122,9 @@ function makeSingleTableFetch(options: {
 /** Pulls the resolver field name (e.g. `syncFavorites`) out of a built query string. */
 function extractQueryName(query: string): string {
   const match = query.match(/\{\s*\n?\s*(sync[A-Za-z]+)\(/);
-  if (!match) throw new Error(`Could not extract query name from: ${query}`);
+  if (!match) {
+    throw new Error(`Could not extract query name from: ${query}`);
+  }
   return match[1];
 }
 
@@ -389,12 +391,24 @@ describe('sync layer — real-DDL integration', () => {
       const documents = Array.from({ length: 100 }, (_, index) =>
         Object.fromEntries(
           climbsColumns.map((column) => {
-            if (column === 'uuid') return [column, `climb-batch-${index}`];
-            if (column === 'board_type') return [column, 'kilter'];
-            if (column === 'layout_id') return [column, 1];
-            if (column === 'angle') return [column, 40];
-            if (column === 'is_draft' || column === 'is_listed') return [column, index % 2 === 0];
-            if (column === 'frames') return [column, { p: index }];
+            if (column === 'uuid') {
+              return [column, `climb-batch-${index}`];
+            }
+            if (column === 'board_type') {
+              return [column, 'kilter'];
+            }
+            if (column === 'layout_id') {
+              return [column, 1];
+            }
+            if (column === 'angle') {
+              return [column, 40];
+            }
+            if (column === 'is_draft' || column === 'is_listed') {
+              return [column, index % 2 === 0];
+            }
+            if (column === 'frames') {
+              return [column, { p: index }];
+            }
             return [column, `${column}-${index}`];
           }),
         ),
@@ -878,7 +892,9 @@ describe('sync layer — real-DDL integration', () => {
       // Capture the variables buildDispatch produces for the SaveTick mutation.
       let capturedVariables: Record<string, unknown> | undefined;
       const captureFetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (query.includes('saveTick')) capturedVariables = variables;
+        if (query.includes('saveTick')) {
+          capturedVariables = variables;
+        }
         return {} as T;
       }) as unknown as GraphQLFetch;
 
@@ -931,7 +947,9 @@ describe('sync layer — real-DDL integration', () => {
 
       let capturedInput: Record<string, unknown> | undefined;
       const captureFetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (query.includes('saveTick')) capturedInput = variables?.input as Record<string, unknown>;
+        if (query.includes('saveTick')) {
+          capturedInput = variables?.input as Record<string, unknown>;
+        }
         return {} as T;
       }) as unknown as GraphQLFetch;
 
@@ -1092,7 +1110,9 @@ describe('sync layer — real-DDL integration', () => {
       const onCoverageReset = vi.fn();
       const { fetch } = makeCoverageFetch([{ uuid: 'fresh-tick', status: 'send' }]);
       const purgingFetch = (async (query: string, variables?: Record<string, unknown>) => {
-        if (variables?.limit === 1) beginGlobalPurge();
+        if (variables?.limit === 1) {
+          beginGlobalPurge();
+        }
         return fetch(query, variables);
       }) as unknown as GraphQLFetch;
 
@@ -1114,7 +1134,9 @@ describe('sync layer — real-DDL integration', () => {
       const onCoverageReset = vi.fn();
       const { fetch } = makeCoverageFetch([{ uuid: 'fresh-tick', status: 'send' }]);
       const purgingFetch = (async (query: string, variables?: Record<string, unknown>) => {
-        if (variables?.limit === 1) beginScopePurge('kilter:1')();
+        if (variables?.limit === 1) {
+          beginScopePurge('kilter:1')();
+        }
         return fetch(query, variables);
       }) as unknown as GraphQLFetch;
 
@@ -1534,7 +1556,9 @@ describe('query invalidation over one pull cycle', () => {
     const completedScopes = new Set<string>();
     const completedWhenInvalidated: boolean[] = [];
     invalidateQueries.mockImplementation((filters) => {
-      if (filters.queryKey[0] !== 'infiniteSearchClimbs' || !filters.predicate) return;
+      if (filters.queryKey[0] !== 'infiniteSearchClimbs' || !filters.predicate) {
+        return;
+      }
       const scopeKey = filters.predicate(kilterList) ? KILTER : TENSION;
       completedWhenInvalidated.push(completedScopes.has(scopeKey));
     });
@@ -1583,11 +1607,15 @@ describe('query invalidation over one pull cycle', () => {
     const events: string[] = [];
     const runAsync = db.runAsync.bind(db);
     vi.spyOn(db, 'runAsync').mockImplementation(async (sql, params) => {
-      if (Array.isArray(params) && params[0] === 'checkpoint:user_data_complete') events.push('marker');
+      if (Array.isArray(params) && params[0] === 'checkpoint:user_data_complete') {
+        events.push('marker');
+      }
       return runAsync(sql, params);
     });
     invalidateQueries.mockImplementation((filters) => {
-      if (filters.queryKey[0] === 'logbook') events.push('logbook refreshed');
+      if (filters.queryKey[0] === 'logbook') {
+        events.push('logbook refreshed');
+      }
     });
 
     await pullSync(
@@ -1597,7 +1625,9 @@ describe('query invalidation over one pull cycle', () => {
         { syncTicks: [tickDocument], 'syncClimbs@kilter:1': [climbDocument('kilter-climb', 'kilter', 1, 5)] },
         [],
         (resolver) => {
-          if (resolver === 'syncClimbs@kilter:1') events.push('board pull');
+          if (resolver === 'syncClimbs@kilter:1') {
+            events.push('board pull');
+          }
         },
       ),
       { enabledBoards: [KILTER] },

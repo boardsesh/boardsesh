@@ -80,8 +80,9 @@ async function assertNoAuthenticationArtifacts(transaction: CurrentStoreTransact
     .from(authSession)
     .where(eq(authSession.userId, userId))
     .limit(1);
-  if (credential || providerAccount || session || refresh || canonicalAccount || canonicalSession)
+  if (credential || providerAccount || session || refresh || canonicalAccount || canonicalSession) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
 }
 
 /**
@@ -97,9 +98,14 @@ export async function ensureReservedSystemIdentity(
 ): Promise<void> {
   const authority = captureExpectedAuthority(authorityInput);
   const receipt = selectedAuthority ? Object.freeze({ ...selectedAuthority }) : undefined;
-  if (receipt) await revalidateIdentityAuthority(transaction, receipt);
-  else await assertLegacyIdentityWriterAllowed(transaction);
-  if (!Object.hasOwn(identities, kind)) throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  if (receipt) {
+    await revalidateIdentityAuthority(transaction, receipt);
+  } else {
+    await assertLegacyIdentityWriterAllowed(transaction);
+  }
+  if (!Object.hasOwn(identities, kind)) {
+    throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   const { id: userId, email, name } = identities[kind];
   const key = normalizeAccountEmail(email);
   const manifest = await lockEnforcedProjection(transaction, authority);
@@ -123,7 +129,9 @@ export async function ensureReservedSystemIdentity(
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, userId))
     .for('update');
-  if (cutoff?.deletedAt) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  if (cutoff?.deletedAt) {
+    throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  }
   const reservation = await lockKeyReservation(transaction, key);
   const [otherReservation] = await transaction
     .select({ normalizedEmail: authEmailReservations.normalizedEmail })
@@ -136,7 +144,9 @@ export async function ensureReservedSystemIdentity(
     .from(authEmailReservationMembers)
     .where(and(eq(authEmailReservationMembers.userId, userId), ne(authEmailReservationMembers.normalizedEmail, key)))
     .limit(1);
-  if (otherReservation || otherMembership) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (otherReservation || otherMembership) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   await assertNoAuthenticationArtifacts(transaction, userId);
 
   if (user) {
@@ -146,27 +156,35 @@ export async function ensureReservedSystemIdentity(
       reservation.basisProjectionId !== manifest.projectionId ||
       reservation.state !== 'owned' ||
       reservation.ownerUserId !== userId
-    )
+    ) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     const members = await transaction
       .select({ userId: authEmailReservationMembers.userId })
       .from(authEmailReservationMembers)
       .where(eq(authEmailReservationMembers.normalizedEmail, key))
       .limit(2);
-    if (members.length !== 1 || members[0].userId !== userId)
+    if (members.length !== 1 || members[0].userId !== userId) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-    if (receipt) await revalidateIdentityAuthority(transaction, receipt);
+    }
+    if (receipt) {
+      await revalidateIdentityAuthority(transaction, receipt);
+    }
     return;
   }
 
   // Neither a retained reservation nor subject history permits resurrection.
-  if (reservation || cutoff) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (reservation || cutoff) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   const [existingEmail] = await transaction
     .select({ userId: users.id })
     .from(users)
     .where(accountEmailCandidates(email))
     .limit(1);
-  if (existingEmail) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (existingEmail) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   await reserveEnforcedEmail(transaction, {
     ...authority,
     rawEmail: email,
@@ -174,17 +192,26 @@ export async function ensureReservedSystemIdentity(
   });
   if (receipt) {
     const created = await bindIdentityAuthority(transaction, receipt).createUser({ id: userId, email, name });
-    if (created.id !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (created.id !== userId) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
   } else {
     const [created] = await transaction
       .insert(users)
       .values({ id: userId, email, name })
       .returning({ userId: users.id });
-    if (created?.userId !== userId) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (created?.userId !== userId) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
   }
-  if (receipt?.authority === 'better-auth') await mirrorAuthorityToCurrentStore(transaction, userId);
-  else await mirrorIdentityIfEnabled(transaction, userId);
-  if (receipt) await revalidateIdentityAuthority(transaction, receipt);
+  if (receipt?.authority === 'better-auth') {
+    await mirrorAuthorityToCurrentStore(transaction, userId);
+  } else {
+    await mirrorIdentityIfEnabled(transaction, userId);
+  }
+  if (receipt) {
+    await revalidateIdentityAuthority(transaction, receipt);
+  }
 }
 
 /** Actual staged commands select a fresh writer receipt inside their existing transaction. */

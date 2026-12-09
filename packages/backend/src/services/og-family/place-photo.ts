@@ -54,7 +54,9 @@ export function resetPlacePhotoCache(): void {
  * only shape read here; the media CDN is the object it redirects to.
  */
 export function resolveGymPhotoFetchUrl(imageUrl: string, mediaBaseUrl: string | null): string | null {
-  if (!mediaBaseUrl || !imageUrl.startsWith(STATIC_GYM_PHOTO_PREFIX)) return null;
+  if (!mediaBaseUrl || !imageUrl.startsWith(STATIC_GYM_PHOTO_PREFIX)) {
+    return null;
+  }
   let parsed: URL;
   try {
     parsed = new URL(imageUrl, ANY_ORIGIN);
@@ -63,7 +65,9 @@ export function resolveGymPhotoFetchUrl(imageUrl: string, mediaBaseUrl: string |
   }
   const search = new URLSearchParams();
   const version = parsed.searchParams.get(VERSION_QUERY_PARAM);
-  if (version) search.set(VERSION_QUERY_PARAM, version);
+  if (version) {
+    search.set(VERSION_QUERY_PARAM, version);
+  }
   return staticPathToMediaRedirect(parsed.pathname, search, mediaBaseUrl);
 }
 
@@ -94,7 +98,9 @@ async function fetchPhotoBytes(fetchUrl: string, timeoutMs: number): Promise<Buf
       reason: isTransientFetchFailure(error) ? 'transient' : 'refused',
       host: new URL(fetchUrl).hostname,
     });
-    if (isTransientFetchFailure(error)) throw new PlacePhotoTemporarilyUnavailableError();
+    if (isTransientFetchFailure(error)) {
+      throw new PlacePhotoTemporarilyUnavailableError();
+    }
     return null;
   }
 }
@@ -115,7 +121,9 @@ function digestImage(image: Buffer): string {
  * @throws when sharp cannot decode the bytes or they break the pixel or time limit.
  */
 export async function decodeGymPhoto(bytes: Buffer): Promise<OgFamilyPhotoArt | null> {
-  if (!isDecodableAvatarBytes(bytes)) return null;
+  if (!isDecodableAvatarBytes(bytes)) {
+    return null;
+  }
   const { width, height } = ogFamilyBoardBox();
   const image = await openPhoto(bytes)
     .rotate()
@@ -127,9 +135,13 @@ export async function decodeGymPhoto(bytes: Buffer): Promise<OgFamilyPhotoArt | 
 
 async function readGymPhoto(imageUrl: string): Promise<OgFamilyPhotoArt | null> {
   const fetchUrl = resolveGymPhotoFetchUrl(imageUrl, getMediaPublicBaseUrl());
-  if (!fetchUrl) return null;
+  if (!fetchUrl) {
+    return null;
+  }
   const bytes = await fetchPhotoBytes(fetchUrl, GYM_PHOTO_FETCH_TIMEOUT_MS);
-  if (!bytes) return null;
+  if (!bytes) {
+    return null;
+  }
   try {
     return await decodeGymPhoto(bytes);
   } catch {
@@ -145,11 +157,15 @@ async function readGymPhoto(imageUrl: string): Promise<OgFamilyPhotoArt | null> 
  * full photo queue is not, so the gym gets its photo back on the next request.
  */
 export async function loadGymPhoto(imageUrl: string | null | undefined): Promise<OgFamilyPhotoArt | null> {
-  if (!imageUrl) return null;
+  if (!imageUrl) {
+    return null;
+  }
   try {
     return await gymPhotoCache.read(imageUrl, () => runPhotoRead(() => readGymPhoto(imageUrl)));
   } catch (error) {
-    if (error instanceof PlacePhotoTemporarilyUnavailableError || error instanceof CardReadsSaturatedError) return null;
+    if (error instanceof PlacePhotoTemporarilyUnavailableError || error instanceof CardReadsSaturatedError) {
+      return null;
+    }
     throw error;
   }
 }
@@ -183,7 +199,9 @@ export async function renderSprayWallPhoto(params: {
   const { photoUrl, version, holds, frames } = params;
   const box = ogFamilyBoardBox();
   const bytes = await fetchPhotoBytes(photoUrl, WALL_PHOTO_FETCH_TIMEOUT_MS);
-  if (!bytes || !isDecodableAvatarBytes(bytes)) return null;
+  if (!bytes || !isDecodableAvatarBytes(bytes)) {
+    return null;
+  }
   try {
     const source = openPhoto(bytes);
     const [metadata, placed] = await Promise.all([

@@ -27,8 +27,9 @@ export function getIntegrationWorkerAvailability(userId: string, provider: Provi
     !process.env.STRAVA_CLIENT_ID ||
     !process.env.STRAVA_CLIENT_SECRET ||
     !hasStravaCredentialsSecret()
-  )
+  ) {
     return { available: false, unavailableReason: 'not_configured' };
+  }
   if (process.env.STRAVA_INTEGRATION_ENABLED !== 'true') {
     return { available: false, unavailableReason: 'not_enabled' };
   }
@@ -47,7 +48,9 @@ export function getIntegrationWorkerAvailability(userId: string, provider: Provi
  */
 export function getIntegrationAvailability(userId: string, provider: ProviderName): IntegrationAvailability {
   const worker = getIntegrationWorkerAvailability(userId, provider);
-  if (worker.unavailableReason === 'not_configured') return worker;
+  if (worker.unavailableReason === 'not_configured') {
+    return worker;
+  }
   if (!process.env.BACKEND_PUBLIC_URL || !process.env.NEXTAUTH_SECRET) {
     return { available: false, unavailableReason: 'not_configured' };
   }
@@ -55,11 +58,15 @@ export function getIntegrationAvailability(userId: string, provider: ProviderNam
 }
 
 export function assertIntegrationAvailable(userId: string, provider: ProviderName): void {
-  if (!getIntegrationAvailability(userId, provider).available) throw new Error('Integration is not available');
+  if (!getIntegrationAvailability(userId, provider).available) {
+    throw new Error('Integration is not available');
+  }
 }
 
 export function assertIntegrationWorkerAvailable(userId: string, provider: ProviderName): void {
-  if (!getIntegrationWorkerAvailability(userId, provider).available) throw new Error('Integration is not available');
+  if (!getIntegrationWorkerAvailability(userId, provider).available) {
+    throw new Error('Integration is not available');
+  }
 }
 
 /** Independent stop switch; disconnect and webhook processing always remain available. */

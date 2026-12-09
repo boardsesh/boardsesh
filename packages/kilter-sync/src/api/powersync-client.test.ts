@@ -44,7 +44,9 @@ function mockFetchHonouringSignal(lines: string[]): void {
       const stream = new ReadableStream<Uint8Array>({
         start(streamController) {
           controller = streamController;
-          for (const line of lines) streamController.enqueue(encoder.encode(line));
+          for (const line of lines) {
+            streamController.enqueue(encoder.encode(line));
+          }
         },
       });
       init?.signal?.addEventListener('abort', () => {

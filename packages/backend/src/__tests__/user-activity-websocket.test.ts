@@ -48,7 +48,9 @@ describe('authenticated WebSocket activity across UTC midnight', () => {
       httpServer.listen(0, '127.0.0.1', resolve);
     });
     const address = httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Test server has no TCP port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Test server has no TCP port');
+    }
     webSocketUrl = `ws://127.0.0.1:${address.port}/graphql`;
   });
 
@@ -62,7 +64,9 @@ describe('authenticated WebSocket activity across UTC midnight', () => {
 
   afterAll(async () => {
     clearInterval(pingInterval);
-    for (const client of webSocketServer.clients) client.terminate();
+    for (const client of webSocketServer.clients) {
+      client.terminate();
+    }
     await new Promise<void>((resolve, reject) => webSocketServer.close((error) => (error ? reject(error) : resolve())));
     await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
   });
@@ -97,7 +101,9 @@ describe('authenticated WebSocket activity across UTC midnight', () => {
     });
 
     vi.setSystemTime(new Date('2026-10-09T00:00:01.000Z'));
-    if (!graphqlClient) throw new Error('GraphQL client did not connect');
+    if (!graphqlClient) {
+      throw new Error('GraphQL client did not connect');
+    }
     for await (const result of graphqlClient.iterate({ query: 'query { myAnalyticsConsent { analytics } }' })) {
       expect(result.errors).toBeUndefined();
       expect(result.data).toEqual({ myAnalyticsConsent: null });

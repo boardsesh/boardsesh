@@ -43,13 +43,14 @@ async function fixture() {
 async function switchTo(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 function command(email: string, submittedPassword = password): PasswordCommand {
@@ -80,14 +81,16 @@ describe('selected authority web password proof', () => {
     vi.unstubAllEnvs();
   });
   afterAll(async () => environment?.close());
-  for (const selected of ['current-store', 'better-auth'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected} preserves proof/reply/name/verification and exact password bytes`, async () => {
       const owner = await fixture();
       await switchTo(selected);
       const startedAt = Date.now();
       const reply = await authenticateWebPassword(environment.database, authority, command(owner.email.toUpperCase()));
       expect(reply.outcome).toBe('authenticated');
-      if (reply.outcome !== 'authenticated') throw new Error('Missing web password proof');
+      if (reply.outcome !== 'authenticated') {
+        throw new Error('Missing web password proof');
+      }
       expect(reply.user).toEqual({ id: owner.userId, email: owner.email, name: null, image: null });
       expect(reply.verification).toEqual({ userId: owner.userId, required: true, verified: false });
       expect(reply.credentialProof).toMatchObject({ userId: owner.userId, generation: 0, linkGuarded: true });
@@ -100,6 +103,7 @@ describe('selected authority web password proof', () => {
         owner.createdAt,
       );
     });
+  }
   it('uses the actual configured canonical verifier outside transactions and ignores stale legacy password', async () => {
     const owner = await fixture();
     await switchTo('better-auth');
@@ -179,7 +183,9 @@ describe('selected authority web password proof', () => {
     );
     const fresh = await authenticateWebPassword(environment.database, authority, command(owner.email));
     expect(fresh.outcome).toBe('authenticated');
-    if (fresh.outcome !== 'authenticated') throw new Error('Missing fresh web proof');
+    if (fresh.outcome !== 'authenticated') {
+      throw new Error('Missing fresh web proof');
+    }
     expect(fresh.credentialProof?.generation).toBe(1);
   });
   it('refuses SQL debug logging before touching any database method', async () => {
@@ -220,7 +226,9 @@ describe('selected authority web password proof', () => {
       await ready;
       const deadline = Date.now() + 2000;
       while (!(await environment.hasWaitingUserKeyShare())) {
-        if (Date.now() > deadline) throw new Error('Expected owned user lock wait');
+        if (Date.now() > deadline) {
+          throw new Error('Expected owned user lock wait');
+        }
         await new Promise((resolve) => setTimeout(resolve, 2));
       }
       releaseWriter();

@@ -29,10 +29,13 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /** Unset or empty is the default. Anything but a whole number from 1 to 4 is a startup error. */
 export function passwordGuessPoolMax(environment: Environment = process.env): number {
   const raw = environment[PASSWORD_GUESS_POOL_MAX_ENV];
-  if (raw === undefined || raw === '') return PASSWORD_GUESS_POOL_DEFAULT_MAX;
+  if (raw === undefined || raw === '') {
+    return PASSWORD_GUESS_POOL_DEFAULT_MAX;
+  }
   const max = Number(raw);
-  if (!/^\d+$/.test(raw) || max < 1 || max > PASSWORD_GUESS_POOL_LARGEST_MAX)
+  if (!/^\d+$/.test(raw) || max < 1 || max > PASSWORD_GUESS_POOL_LARGEST_MAX) {
     throw new Error(`Invalid ${PASSWORD_GUESS_POOL_MAX_ENV}`);
+  }
   return max;
 }
 
@@ -40,7 +43,9 @@ let connections: { readonly pool: PoolInstance; readonly database: DbInstance } 
 
 /** Opened on first use, so a backend with the limit off never connects. Primary only. */
 export function passwordGuessDatabase(): DbInstance {
-  if (connections) return connections.database;
+  if (connections) {
+    return connections.database;
+  }
   const pool = createDedicatedPool(passwordGuessPoolMax(), {
     connect_timeout: CONNECT_TIMEOUT_S,
     connection: { statement_timeout: STATEMENT_TIMEOUT_MS, application_name: PASSWORD_GUESS_APPLICATION_NAME },

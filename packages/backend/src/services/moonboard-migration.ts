@@ -53,8 +53,9 @@ export function createMoonBoardMigrationService(dependencies: {
         typeof verified.username !== 'string' ||
         !verified.username.trim() ||
         verified.username.length > 254
-      )
+      ) {
         throw new MoonBoardVerificationRejected();
+      }
       return linkMoonBoardMigrationAccount(dependencies.client(), userId, {
         accountId: verified.accountId,
         username: verified.username,

@@ -8,7 +8,9 @@ export function mergeCatalogCharacteristicsSql(
   keepEmpty = false,
 ): SQL {
   let retained: SQL = sql`coalesce(${current}, '{}'::text[])`;
-  for (const token of managedTokens) retained = sql`array_remove(${retained}, ${token})`;
+  for (const token of managedTokens) {
+    retained = sql`array_remove(${retained}, ${token})`;
+  }
   const merged = sql`${retained} || coalesce(${incoming}, '{}'::text[])`;
   return keepEmpty ? merged : sql`nullif(${merged}, '{}'::text[])`;
 }

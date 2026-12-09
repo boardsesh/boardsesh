@@ -136,8 +136,12 @@ export function sprayWallIsListable(
   board: { ownerId: string },
   viewerId: string | null | undefined,
 ): boolean {
-  if (wall.archivedAt != null) return false;
-  if (viewerId != null && board.ownerId === viewerId) return true;
+  if (wall.archivedAt != null) {
+    return false;
+  }
+  if (viewerId != null && board.ownerId === viewerId) {
+    return true;
+  }
   return wall.currentVersionId != null && wall.hiddenAt == null;
 }
 

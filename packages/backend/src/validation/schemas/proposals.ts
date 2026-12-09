@@ -177,7 +177,9 @@ export const ReportClimbInputSchema = z
       .max(500, 'Keep the reason under 500 characters'),
   })
   .superRefine((input, ctx) => {
-    if (input.kind !== 'grade') return;
+    if (input.kind !== 'grade') {
+      return;
+    }
 
     if (input.angle == null) {
       ctx.addIssue({

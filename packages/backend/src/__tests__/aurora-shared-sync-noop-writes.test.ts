@@ -66,7 +66,9 @@ async function statsRow(climbUuid: string): Promise<StatsRowState> {
         FROM board_climb_stats
        WHERE board_type = ${BOARD} AND climb_uuid = ${climbUuid} AND angle = 40`),
   );
-  if (!row) throw new Error(`no stats row for ${climbUuid}`);
+  if (!row) {
+    throw new Error(`no stats row for ${climbUuid}`);
+  }
   return row;
 }
 
@@ -246,7 +248,9 @@ describeWithDatabase('Aurora beta_links upsert skips unchanged rows (real DB)', 
             SELECT xmin::text AS xmin, thumbnail FROM board_beta_links
              WHERE board_type = ${BOARD} AND climb_uuid = ${link.climb_uuid}`),
         );
-        if (!row) throw new Error(`no beta link for ${link.climb_uuid}`);
+        if (!row) {
+          throw new Error(`no beta link for ${link.climb_uuid}`);
+        }
         return row;
       };
       mockSharedSync.mockReset();
@@ -302,7 +306,9 @@ describeWithDatabase('Aurora climbs upsert skips unchanged rows (real DB)', () =
           SELECT uuid, xmin::text AS xmin, name FROM board_climbs
            WHERE uuid IN (${climbUuids[0]}, ${climbUuids[1]}) ORDER BY uuid`),
       );
-      if (rows.length !== 2) throw new Error(`expected 2 climbs, found ${rows.length}`);
+      if (rows.length !== 2) {
+        throw new Error(`expected 2 climbs, found ${rows.length}`);
+      }
       return rows;
     };
     try {
@@ -466,7 +472,9 @@ describeWithDatabase('syncSharedData: setter notifications commit with their pag
       let batches = 0;
       const losesAfterPageOne = ((callback) => {
         batches += 1;
-        if (batches > 1) return Promise.reject(new BackgroundJobAttemptLostError());
+        if (batches > 1) {
+          return Promise.reject(new BackgroundJobAttemptLostError());
+        }
         return db.transaction(callback);
       }) as NonNullable<Parameters<typeof syncSharedData>[4]>['transaction'];
 

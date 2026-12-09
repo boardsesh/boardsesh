@@ -17,19 +17,29 @@ if (dotenvConfigPath) {
 function applyGeneratedDevDbEnv(): void {
   const sourceFile = fileURLToPath(import.meta.url);
   const generatedEnvFile = resolve(dirname(sourceFile), '../../..', '.boardsesh', 'dev-db.env');
-  if (!existsSync(generatedEnvFile)) return;
+  if (!existsSync(generatedEnvFile)) {
+    return;
+  }
 
   const lines = readFileSync(generatedEnvFile, 'utf8').split(/\r?\n/);
   for (const line of lines) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.startsWith('#')) continue;
+    if (!trimmedLine || trimmedLine.startsWith('#')) {
+      continue;
+    }
 
     const separatorIndex = trimmedLine.indexOf('=');
-    if (separatorIndex <= 0) continue;
+    if (separatorIndex <= 0) {
+      continue;
+    }
 
     const key = trimmedLine.slice(0, separatorIndex);
-    if (!/^[A-Z0-9_]+$/.test(key)) continue;
-    if (inheritedEnvKeys.has(key)) continue;
+    if (!/^[A-Z0-9_]+$/.test(key)) {
+      continue;
+    }
+    if (inheritedEnvKeys.has(key)) {
+      continue;
+    }
 
     process.env[key] = trimmedLine.slice(separatorIndex + 1);
   }

@@ -58,9 +58,13 @@ async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
   try {
     for await (const chunk of request as AsyncIterable<unknown>) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : typeof chunk === 'string' ? Buffer.from(chunk) : undefined;
-      if (!buffer) throw new Error('Unsupported fixture body chunk');
+      if (!buffer) {
+        throw new Error('Unsupported fixture body chunk');
+      }
       bytes += buffer.length;
-      if (bytes > 8192) throw new Error('Fixture body exceeds limit');
+      if (bytes > 8192) {
+        throw new Error('Fixture body exceeds limit');
+      }
       chunks.push(buffer);
     }
     return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
@@ -82,8 +86,9 @@ export async function startLocalOidcFixture(
   const clientSecret = options.clientSecret ?? randomBytes(32).toString('base64url');
   const requireNonce = options.requireNonce ?? true;
   const codeLifetimeMs = options.codeLifetimeMs ?? 60_000;
-  if (!Number.isSafeInteger(codeLifetimeMs) || codeLifetimeMs <= 0 || codeLifetimeMs > 60_000)
+  if (!Number.isSafeInteger(codeLifetimeMs) || codeLifetimeMs <= 0 || codeLifetimeMs > 60_000) {
     throw new Error('Invalid local OIDC code lifetime');
+  }
   const signingKeys = await generateKeyPair('RS256');
   const signingKeyId = `local-oidc-key-${randomUUID()}`;
   const publicKey = { ...(await exportJWK(signingKeys.publicKey)), kid: signingKeyId, alg: 'RS256', use: 'sig' };
@@ -98,7 +103,9 @@ export async function startLocalOidcFixture(
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', issuer);
-    if (requestRecords.length < 512) requestRecords.push({ method: request.method ?? 'UNKNOWN', path: url.pathname });
+    if (requestRecords.length < 512) {
+      requestRecords.push({ method: request.method ?? 'UNKNOWN', path: url.pathname });
+    }
     if (request.method === 'GET' && url.pathname === '/.well-known/openid-configuration') {
       json(response, 200, {
         issuer,
@@ -182,7 +189,9 @@ export async function startLocalOidcFixture(
       const grant = singleParameter(form, 'grant_type');
       const redirectUri = singleParameter(form, 'redirect_uri');
       const issued = code ? codes.get(code) : undefined;
-      if (code && issued && issued.expiresAt <= Date.now()) codes.delete(code);
+      if (code && issued && issued.expiresAt <= Date.now()) {
+        codes.delete(code);
+      }
       if (
         !issued ||
         !code ||
@@ -233,8 +242,11 @@ export async function startLocalOidcFixture(
 
   const server = createServer((request, response) => {
     void handle(request, response).catch(() => {
-      if (!response.headersSent && !response.destroyed) json(response, 500, { error: 'fixture_transport_error' });
-      else response.destroy();
+      if (!response.headersSent && !response.destroyed) {
+        json(response, 500, { error: 'fixture_transport_error' });
+      } else {
+        response.destroy();
+      }
     });
   });
   server.headersTimeout = 5000;
@@ -252,7 +264,9 @@ export async function startLocalOidcFixture(
     });
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Local OIDC fixture did not bind TCP');
+  if (!address || typeof address === 'string') {
+    throw new Error('Local OIDC fixture did not bind TCP');
+  }
   issuer = `http://127.0.0.1:${address.port}`;
 
   return {
@@ -262,8 +276,9 @@ export async function startLocalOidcFixture(
     discoveryUrl: `${issuer}/.well-known/openid-configuration`,
     registerRedirectUri(redirectUri: string) {
       const parsed = new URL(redirectUri);
-      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.hash)
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.hash) {
         throw new Error('Invalid owned OIDC callback');
+      }
       redirectUris.add(parsed.toString());
     },
     async authorize(
@@ -271,10 +286,13 @@ export async function startLocalOidcFixture(
       identity: LocalOidcIdentity,
       controls: LocalOidcControls = {},
     ): Promise<Response> {
-      if (closed || plans.size >= 128 || !identity.subject) throw new Error('Local OIDC fixture unavailable');
+      if (closed || plans.size >= 128 || !identity.subject) {
+        throw new Error('Local OIDC fixture unavailable');
+      }
       const url = new URL(authorizationUrl);
-      if (url.origin !== issuer || url.pathname !== '/authorize')
+      if (url.origin !== issuer || url.pathname !== '/authorize') {
         throw new Error('Unexpected OIDC authorization target');
+      }
       const planId = randomUUID();
       plans.set(planId, {
         identity: {
@@ -301,19 +319,26 @@ export async function startLocalOidcFixture(
       return { ...counters, pendingCodes: codes.size };
     },
     async close() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       plans.clear();
       codes.clear();
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
-          for (const socket of sockets) socket.destroy();
+          for (const socket of sockets) {
+            socket.destroy();
+          }
           reject(new Error('Local OIDC fixture close deadline exceeded'));
         }, 3000);
         server.close((error) => {
           clearTimeout(timer);
-          if (error) reject(error);
-          else resolve();
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
         });
         server.closeIdleConnections();
       });

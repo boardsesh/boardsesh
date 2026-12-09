@@ -52,10 +52,14 @@ async function signIn(address: string, email: string, password: string, deviceTo
   const response = {
     writeHead(code: number, extra?: Record<string, unknown>) {
       status = code;
-      if (extra) Object.assign(headers, extra);
+      if (extra) {
+        Object.assign(headers, extra);
+      }
     },
     end(text?: string) {
-      if (text !== undefined) body = text;
+      if (text !== undefined) {
+        body = text;
+      }
     },
     setHeader(name: string, value: unknown) {
       headers[name] = value;
@@ -90,7 +94,9 @@ const ATTACKER_ADDRESSES = Array.from({ length: 25 }, (_, index) => `203.0.113.$
 
 async function attack(email: string) {
   const replies: Reply[] = [];
-  for (const address of ATTACKER_ADDRESSES) replies.push(await signIn(address, email, 'wrong-guess'));
+  for (const address of ATTACKER_ADDRESSES) {
+    replies.push(await signIn(address, email, 'wrong-guess'));
+  }
   return replies;
 }
 
@@ -104,7 +110,9 @@ describe('native credentials and the per-account guess limit (#7656)', () => {
     vi.restoreAllMocks();
   });
   afterAll(async () => {
-    if (createdUserIds.length) await db.delete(users).where(inArray(users.id, createdUserIds));
+    if (createdUserIds.length) {
+      await db.delete(users).where(inArray(users.id, createdUserIds));
+    }
   });
 
   it('enforce: holds an attacker on 25 addresses at the cap while the owner with a device token signs in', async () => {
@@ -114,7 +122,9 @@ describe('native credentials and the per-account guess limit (#7656)', () => {
     const earlier = await signIn('198.51.100.7', email, PASSWORD);
     expect(earlier.status).toBe(200);
     const deviceToken = earlier.body.deviceToken;
-    if (typeof deviceToken !== 'string') throw new Error('Expected a device token');
+    if (typeof deviceToken !== 'string') {
+      throw new Error('Expected a device token');
+    }
 
     const replies = await attack(email);
     expect(replies.slice(0, 10).map(({ status }) => status)).toEqual(Array(10).fill(401));
@@ -171,8 +181,9 @@ describe('native credentials and the per-account guess limit (#7656)', () => {
       transaction: () => Promise.reject(new Error('connection refused')),
     } as unknown as PasswordGuessStore);
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 12; attempt += 1)
+    for (let attempt = 0; attempt < 12; attempt += 1) {
       expect((await signIn(`192.0.2.${attempt + 1}`, email, 'wrong-guess')).status).toBe(401);
+    }
     expect((await signIn('192.0.2.100', email, PASSWORD)).status).toBe(200);
     expect(passwordGuessLimitMetrics().failOpen).toBe(13);
   });

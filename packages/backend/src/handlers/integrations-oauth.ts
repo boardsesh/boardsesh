@@ -74,7 +74,9 @@ function redirectError(res: ServerResponse, provider: ProviderName, reason: stri
 /** Public backend origin used to build provider redirect URIs (no trailing slash). */
 function getBackendPublicUrl(): string | null {
   const raw = process.env.BACKEND_PUBLIC_URL;
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   return raw.replace(/\/+$/, '');
 }
 

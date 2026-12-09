@@ -47,7 +47,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     const calls: SetCurrentClimbArgs[] = [];
     const sendArgs = vi.fn(async (args: SetCurrentClimbArgs) => {
       calls.push(args);
-      if (calls.length === 1) await first.promise;
+      if (calls.length === 1) {
+        await first.promise;
+      }
     });
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs });
 
@@ -73,7 +75,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     const calls: SetCurrentClimbArgs[] = [];
     const sendArgs = vi.fn(async (args: SetCurrentClimbArgs) => {
       calls.push(args);
-      if (calls.length === 1) await first.promise;
+      if (calls.length === 1) {
+        await first.promise;
+      }
     });
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs });
 
@@ -94,7 +98,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     const calls: SetCurrentClimbArgs[] = [];
     const sendArgs = vi.fn(async (args: SetCurrentClimbArgs) => {
       calls.push(args);
-      if (calls.length === 1) await first.promise;
+      if (calls.length === 1) {
+        await first.promise;
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, sendDeferredQueueAdd });
@@ -118,7 +124,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     let sendCount = 0;
     const sendArgs = vi.fn(async (_args: SetCurrentClimbArgs) => {
       sendCount += 1;
-      if (sendCount === 1) await first.promise;
+      if (sendCount === 1) {
+        await first.promise;
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, sendDeferredQueueAdd });
@@ -162,8 +170,12 @@ describe('createSetCurrentClimbCoalescer', () => {
     let sendCount = 0;
     const sendArgs = vi.fn(async (_args: SetCurrentClimbArgs) => {
       sendCount += 1;
-      if (sendCount === 1) await first.promise;
-      if (sendCount === 2) throw new Error('drain failed');
+      if (sendCount === 1) {
+        await first.promise;
+      }
+      if (sendCount === 2) {
+        throw new Error('drain failed');
+      }
     });
     const onDrainError = vi.fn();
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, onDrainError });
@@ -186,8 +198,12 @@ describe('createSetCurrentClimbCoalescer', () => {
     let sendCount = 0;
     const sendArgs = vi.fn(async (_args: SetCurrentClimbArgs) => {
       sendCount += 1;
-      if (sendCount === 1) await first.promise;
-      if (sendCount === 2) throw new Error('drain failed');
+      if (sendCount === 1) {
+        await first.promise;
+      }
+      if (sendCount === 2) {
+        throw new Error('drain failed');
+      }
     });
     const onDrainError = vi.fn();
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, onDrainError });
@@ -210,8 +226,12 @@ describe('createSetCurrentClimbCoalescer', () => {
     let sendCount = 0;
     const sendArgs = vi.fn(async (_args: SetCurrentClimbArgs) => {
       sendCount += 1;
-      if (sendCount === 1) await first.promise;
-      if (sendCount === 2) throw new Error('drain failed');
+      if (sendCount === 1) {
+        await first.promise;
+      }
+      if (sendCount === 2) {
+        throw new Error('drain failed');
+      }
     });
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const coalescer = createSetCurrentClimbCoalescer({
@@ -248,7 +268,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     const sendCalls: Array<{ uuid: string; ctx: string }> = [];
     const sendArgs = vi.fn(async (args: SetCurrentClimbArgs, ctx: string) => {
       sendCalls.push({ uuid: args.item?.uuid ?? '', ctx });
-      if (sendCalls.length === 1) await first.promise;
+      if (sendCalls.length === 1) {
+        await first.promise;
+      }
     });
     const coalescer = createSetCurrentClimbCoalescer<string>({
       getContext: () => currentSession,
@@ -280,7 +302,9 @@ describe('createSetCurrentClimbCoalescer', () => {
     const first = deferred();
     let currentSession = 'sess-A';
     const sendArgs = vi.fn(async (_args: SetCurrentClimbArgs, _ctx: string) => {
-      if (sendArgs.mock.calls.length === 1) await first.promise;
+      if (sendArgs.mock.calls.length === 1) {
+        await first.promise;
+      }
     });
     const supersedeCalls: Array<{ uuid: string; ctx: string }> = [];
     const sendDeferredQueueAdd = vi.fn(async (item: ClimbQueueItem, ctx: string) => {
@@ -336,7 +360,9 @@ describe('createSetCurrentClimbCoalescer — drained-then-rejected recovery', ()
         await first.promise;
         return;
       }
-      if (drainOutcome === 'reject') throw new Error('RATE_LIMITED');
+      if (drainOutcome === 'reject') {
+        throw new Error('RATE_LIMITED');
+      }
     });
     const sendDeferredQueueAdd = vi.fn(deferredAdd ?? (async (_item: ClimbQueueItem) => {}));
     const onDrainError = vi.fn();
@@ -461,7 +487,9 @@ describe('createSetCurrentClimbCoalescer — drained-then-rejected recovery', ()
         await first.promise;
         return;
       }
-      if (sendCount === 2) throw new Error('RATE_LIMITED');
+      if (sendCount === 2) {
+        throw new Error('RATE_LIMITED');
+      }
     });
     // Not `async`: the option type promises a Promise but nothing enforces it.
     // Unguarded, this throw escapes the drain's enclosing `finally` and leaves
@@ -586,7 +614,9 @@ describe('createSetCurrentClimbCoalescer — F3 placement', () => {
     const calls: SetCurrentClimbArgs[] = [];
     const sendArgs = vi.fn(async (args: SetCurrentClimbArgs) => {
       calls.push(args);
-      if (calls.length === 1) await first.promise;
+      if (calls.length === 1) {
+        await first.promise;
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, sendDeferredQueueAdd });
@@ -607,8 +637,11 @@ describe('createSetCurrentClimbCoalescer — F3 placement', () => {
     let callCount = 0;
     const sendArgs = vi.fn(async () => {
       callCount += 1;
-      if (callCount === 1) await first.promise;
-      else throw new Error('RATE_LIMITED');
+      if (callCount === 1) {
+        await first.promise;
+      } else {
+        throw new Error('RATE_LIMITED');
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const onDrainError = vi.fn();
@@ -629,7 +662,9 @@ describe('createSetCurrentClimbCoalescer — F3 placement', () => {
     let callCount = 0;
     const sendArgs = vi.fn(async () => {
       callCount += 1;
-      if (callCount === 1) await first.promise;
+      if (callCount === 1) {
+        await first.promise;
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, sendDeferredQueueAdd });
@@ -649,7 +684,9 @@ describe('createSetCurrentClimbCoalescer — F3 placement', () => {
     let callCount = 0;
     const sendArgs = vi.fn(async () => {
       callCount += 1;
-      if (callCount === 1) await first.promise;
+      if (callCount === 1) {
+        await first.promise;
+      }
     });
     const sendDeferredQueueAdd = vi.fn(async (_item: ClimbQueueItem) => {});
     const coalescer = createSetCurrentClimbCoalescer({ sendArgs, sendDeferredQueueAdd });

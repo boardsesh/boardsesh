@@ -24,7 +24,9 @@ function gridFrom(rows: string[]): MaskGrid {
 /** Ring points are `[x, y]` in units of r about the centre; this reads them back. */
 function points(ring: number[]): Array<[number, number]> {
   const out: Array<[number, number]> = [];
-  for (let index = 0; index < ring.length; index += 2) out.push([ring[index], ring[index + 1]]);
+  for (let index = 0; index < ring.length; index += 2) {
+    out.push([ring[index], ring[index + 1]]);
+  }
   return out;
 }
 
@@ -269,7 +271,9 @@ describe('maskToOutline', () => {
       for (const shape of shapes) {
         for (const tolerance of [0, 0.25, 0.5, 1.5]) {
           const ring = maskToOutline(shape, [0.15, 0.15, 0.85, 0.85], { tolerance });
-          if (ring === undefined) continue;
+          if (ring === undefined) {
+            continue;
+          }
           expect(isValidOutlineRing(ring)).toBe(true);
           expect(ring.length).toBeGreaterThanOrEqual(MIN_RING_NUMBERS);
           expect(ring.length).toBeLessThanOrEqual(MAX_RING_NUMBERS);

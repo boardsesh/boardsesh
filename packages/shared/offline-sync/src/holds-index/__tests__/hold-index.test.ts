@@ -137,7 +137,9 @@ describe('ensureHoldIndex — first build', () => {
       [9, HOLD_ROLE_OTHER],
     ]);
     expect(await holdSetOf(db, 'legacy-null-hidden')).toEqual([[1, HOLD_ROLE.FINISH]]);
-    for (const uuid of ['draft', 'unlisted', 'hidden']) expect(await holdSetOf(db, uuid)).toBeNull();
+    for (const uuid of ['draft', 'unlisted', 'hidden']) {
+      expect(await holdSetOf(db, uuid)).toBeNull();
+    }
     expect(await postingsOf(db, 'kilter', 1)).toEqual(
       new Map([
         [1, ['legacy-null-hidden', 'listed']],
@@ -169,7 +171,9 @@ describe('ensureHoldIndex — first build', () => {
     await ensureHoldIndex(db, KILTER_12, { parseHoldRows });
 
     expect(await holdSetOf(db, 'in-scope')).not.toBeNull();
-    for (const uuid of ['other-size', 'other-layout', 'other-board']) expect(await holdSetOf(db, uuid)).toBeNull();
+    for (const uuid of ['other-size', 'other-layout', 'other-board']) {
+      expect(await holdSetOf(db, uuid)).toBeNull();
+    }
   });
 
   it('ignores climbs with no holds or a NULL sync_seq', async () => {
@@ -234,7 +238,9 @@ describe('ensureHoldIndex — first build', () => {
   });
 
   it('stops without writing once the scope is torn down mid-build', async () => {
-    for (let seq = 1; seq <= 4; seq += 1) await insertClimb({ uuid: `climb-${seq}`, seq });
+    for (let seq = 1; seq <= 4; seq += 1) {
+      await insertClimb({ uuid: `climb-${seq}`, seq });
+    }
     let checks = 0;
 
     const result = await ensureHoldIndex(db, KILTER_12, {
@@ -256,7 +262,9 @@ describe('ensureHoldIndex — first build', () => {
   });
 
   it('hands over to the incremental phase, which picks up climbs that changed during the first build', async () => {
-    for (let index = 1; index <= 4; index += 1) await insertClimb({ uuid: `m-${index}`, seq: index, frames: 'p1r12' });
+    for (let index = 1; index <= 4; index += 1) {
+      await insertClimb({ uuid: `m-${index}`, seq: index, frames: 'p1r12' });
+    }
     let checks = 0;
 
     const result = await ensureHoldIndex(db, KILTER_12, {
@@ -350,7 +358,9 @@ describe('ensureHoldIndex — incremental', () => {
   });
 
   it('resumes an interrupted incremental phase from its sync_seq', async () => {
-    for (let seq = 2; seq <= 5; seq += 1) await insertClimb({ uuid: `later-${seq}`, seq, frames: `p${seq}r13` });
+    for (let seq = 2; seq <= 5; seq += 1) {
+      await insertClimb({ uuid: `later-${seq}`, seq, frames: `p${seq}r13` });
+    }
 
     // Pre-read, pre-write, under-lock: chunk one commits, chunk two never reads.
     const stopped = await ensureHoldIndex(db, KILTER_12, {
@@ -498,7 +508,9 @@ describe('an incremental chunk racing a tombstone', () => {
       shouldContinue: () => {
         checks += 1;
         // After the chunk's read, before its write: the climb is tombstoned.
-        if (checks === 2) void db.runAsync("DELETE FROM board_climbs WHERE uuid = 'racer'");
+        if (checks === 2) {
+          void db.runAsync("DELETE FROM board_climbs WHERE uuid = 'racer'");
+        }
         return true;
       },
     });
@@ -575,7 +587,9 @@ describe('removeClimbFromHoldIndex', () => {
 
 describe('single flight', () => {
   it('runs one build when two callers ask for the same scope at once', async () => {
-    for (let seq = 1; seq <= 3; seq += 1) await insertClimb({ uuid: `climb-${seq}`, seq });
+    for (let seq = 1; seq <= 3; seq += 1) {
+      await insertClimb({ uuid: `climb-${seq}`, seq });
+    }
     const parser = vi.fn(parseHoldRows);
 
     const [first, second] = await Promise.all([

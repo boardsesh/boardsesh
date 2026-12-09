@@ -47,12 +47,16 @@ function clamp(value: number, low: number, high: number): number {
 
 /** Evenly spaced picks, left to right, so a long climb keeps its spread. */
 function thin<T extends { x: number }>(items: readonly T[], max: number): T[] {
-  if (items.length <= max) return [...items];
+  if (items.length <= max) {
+    return [...items];
+  }
   const sorted = [...items].sort((first, second) => first.x - second.x);
   const picks: T[] = [];
   for (let index = 0; index < max; index += 1) {
     const pick = sorted[Math.round((index * (sorted.length - 1)) / (max - 1))];
-    if (pick) picks.push(pick);
+    if (pick) {
+      picks.push(pick);
+    }
   }
   return picks;
 }
@@ -85,8 +89,9 @@ export function buildBokehBlobs({
     ![source.w, source.h, target.w, target.h, effectScale].every(
       (dimension) => Number.isFinite(dimension) && dimension > 0,
     )
-  )
+  ) {
     return [];
+  }
   const rotated = rotation === 'clockwise';
   const sourceAlong = rotated ? source.h : source.w;
   const sourceAcross = rotated ? source.w : source.h;
@@ -111,7 +116,9 @@ export function buildBokehBlobs({
   const nearest = placed.map((point, index) => {
     let best = Infinity;
     placed.forEach((other, otherIndex) => {
-      if (otherIndex !== index) best = Math.min(best, Math.hypot(point.x - other.x, point.y - other.y));
+      if (otherIndex !== index) {
+        best = Math.min(best, Math.hypot(point.x - other.x, point.y - other.y));
+      }
     });
     return best;
   });
@@ -130,7 +137,9 @@ function toRgb(hex: string): Rgb {
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.replace(/./g, (digit) => digit + digit) : clean.slice(0, 6);
   const value = Number.parseInt(full, 16);
-  if (!Number.isFinite(value)) return [0, 0, 0];
+  if (!Number.isFinite(value)) {
+    return [0, 0, 0];
+  }
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
@@ -166,12 +175,15 @@ export function blobGradient(blob: Pick<BokehBlob, 'color' | 'peak'>, scale = 1)
 /** A blob's alpha at a distance, matching `blobGradient` (and the shader, which clamps the same way). */
 function blobAlphaAt(blob: BokehBlob, distance: number, scale: number): number {
   const t = distance / blob.r;
-  if (t >= 1) return 0;
+  if (t >= 1) {
+    return 0;
+  }
   for (let index = 1; index < BOKEH_FALLOFF.length; index += 1) {
     const [at, share] = BOKEH_FALLOFF[index] ?? [1, 0];
     const [prevAt, prevShare] = BOKEH_FALLOFF[index - 1] ?? [0, 1];
-    if (t <= at)
+    if (t <= at) {
       return Math.min(1, blob.peak * scale * (prevShare + ((t - prevAt) / (at - prevAt)) * (share - prevShare)));
+    }
   }
   return 0;
 }
@@ -205,7 +217,9 @@ export function bokehPixel(
   const scale = motion ? opacityScale * (1 + BOKEH_SWELL) : opacityScale;
   for (const blob of blobs) {
     const alpha = blobAlphaAt(blob, Math.max(0, Math.hypot(point.x - blob.x, point.y - blob.y) - reach), scale);
-    if (alpha <= 0) continue;
+    if (alpha <= 0) {
+      continue;
+    }
     const colour = toRgb(blob.color);
     for (let channel = 0; channel < 3; channel += 1) {
       const dst = value[channel] ?? 0;
@@ -219,7 +233,9 @@ export function bokehPixel(
     let channelValue = (value[channel] ?? 0) * (1 - fade) + (base[channel] ?? 0) * fade;
     // The frost (dark scheme only), then the grain at its worst: towards the
     // label's opposite, so the check never flatters.
-    if (surface.frost) channelValue = channelValue * (1 - FROST_ALPHA) + FROST_ALPHA;
+    if (surface.frost) {
+      channelValue = channelValue * (1 - FROST_ALPHA) + FROST_ALPHA;
+    }
     const grainTowards = surface.frost ? 1 : 0;
     channelValue = channelValue * (1 - GRAIN_ALPHA) + grainTowards * GRAIN_ALPHA;
     value[channel] = channelValue;

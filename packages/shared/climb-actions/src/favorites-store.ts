@@ -82,7 +82,9 @@ export class FavoritesStore {
       // answer in hand: the server read the pre-toggle state, so applying it
       // would undo a heart the user just set (and the caller's fetched-uuid
       // dedupe means nothing would correct it).
-      if (startedAtStamp !== undefined && (this.toggleStamps.get(uuid) ?? 0) > startedAtStamp) continue;
+      if (startedAtStamp !== undefined && (this.toggleStamps.get(uuid) ?? 0) > startedAtStamp) {
+        continue;
+      }
       if (favoritedSet.has(uuid)) {
         if (!next.has(uuid)) {
           next.add(uuid);
@@ -92,7 +94,9 @@ export class FavoritesStore {
         changed = true;
       }
     }
-    if (!changed) return;
+    if (!changed) {
+      return;
+    }
     this.favorites = next;
     this.notify();
   }
@@ -103,10 +107,15 @@ export class FavoritesStore {
     // toggle still recognises the climb as newer than its own answer.
     this.writeClock += 1;
     this.toggleStamps.set(uuid, this.writeClock);
-    if (this.favorites.has(uuid) === favorited) return;
+    if (this.favorites.has(uuid) === favorited) {
+      return;
+    }
     const next = new Set(this.favorites);
-    if (favorited) next.add(uuid);
-    else next.delete(uuid);
+    if (favorited) {
+      next.add(uuid);
+    } else {
+      next.delete(uuid);
+    }
     this.favorites = next;
     this.notify();
   }
@@ -124,7 +133,9 @@ export class FavoritesStore {
    * a board or angle change that happened while it was unmounted.
    */
   applyContext(contextKey: string): boolean {
-    if (this.contextKeyValue === contextKey) return false;
+    if (this.contextKeyValue === contextKey) {
+      return false;
+    }
     this.reset();
     this.contextKeyValue = contextKey;
     return true;
@@ -135,7 +146,9 @@ export class FavoritesStore {
     this.contextKeyValue = null;
     this.contextEpochValue += 1;
     this.toggleStamps.clear();
-    if (this.favorites.size === 0) return;
+    if (this.favorites.size === 0) {
+      return;
+    }
     this.favorites = new Set();
     this.notify();
   }
@@ -144,14 +157,18 @@ export class FavoritesStore {
   setFavorites(next: Set<string>): void {
     // React Query creates new Set instances on each fetch, so reference equality
     // almost never fires. Compare contents instead to avoid spurious notifications.
-    if (next.size === this.favorites.size && [...next].every((id) => this.favorites.has(id))) return;
+    if (next.size === this.favorites.size && [...next].every((id) => this.favorites.has(id))) {
+      return;
+    }
     this.favorites = next;
     this.notify();
   }
 
   /** Update loading and auth state. Only notifies if values actually changed. */
   setMeta(isLoading: boolean, isAuthenticated: boolean): void {
-    if (this.isLoadingValue === isLoading && this.isAuthenticatedValue === isAuthenticated) return;
+    if (this.isLoadingValue === isLoading && this.isAuthenticatedValue === isAuthenticated) {
+      return;
+    }
     this.isLoadingValue = isLoading;
     this.isAuthenticatedValue = isAuthenticated;
     this.notify();

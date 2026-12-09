@@ -51,7 +51,7 @@ async function applyMerge(
       .from(dbSchema.comments)
       .where(and(eq(dbSchema.comments.entityType, 'session'), eq(dbSchema.comments.entityId, merge.loserId)))
       .for('update');
-    for (const comment of comments)
+    for (const comment of comments) {
       await tx
         .insert(dbSchema.contentPrivacy)
         .values({ entityType: 'comment', entityId: comment.uuid, ownerId: comment.userId, audience: 'only_me' })
@@ -59,6 +59,7 @@ async function applyMerge(
           target: [dbSchema.contentPrivacy.entityType, dbSchema.contentPrivacy.entityId],
           set: { audience: 'only_me', publicConsentRevision: null, updatedAt: new Date() },
         });
+    }
   }
   // Re-point BEFORE deleting. v1 deleted emptied sessions outright, orphaning their
   // votes and comments — `entity_id` is untyped text with no foreign key, so nothing
@@ -92,16 +93,22 @@ export async function planReconciliation(
   touchedAt: Date,
   options: { ignoreFeatureFlag?: boolean; rejectTruncatedWindow?: boolean } = {},
 ): Promise<PlannedReconciliation | null> {
-  if (!options.ignoreFeatureFlag && !inferredSessionsEnabled()) return null;
+  if (!options.ignoreFeatureFlag && !inferredSessionsEnabled()) {
+    return null;
+  }
 
   const { ticks, truncated } = await loadReconciliationWindow(tx, userId, touchedAt);
   if (truncated) {
     const message = `Reconciliation window for ${userId} around ${touchedAt.toISOString()} is truncated`;
-    if (options.rejectTruncatedWindow) throw new Error(message);
+    if (options.rejectTruncatedWindow) {
+      throw new Error(message);
+    }
     logger.warn(`[inferredSessions] ${message}; leaving assignments unchanged`);
     return null;
   }
-  if (ticks.length === 0) return null;
+  if (ticks.length === 0) {
+    return null;
+  }
 
   const tickIds = ticks.map((tick) => tick.id);
   const assignedIds = [...new Set(ticks.map((tick) => tick.sessionId).filter((id): id is string => id !== null))];
@@ -173,7 +180,9 @@ export async function reconcileInferredSessions(
   const planned = await planReconciliation(tx, userId, touchedAt, {
     rejectTruncatedWindow: options.rejectTruncatedWindow,
   });
-  if (!planned) return null;
+  if (!planned) {
+    return null;
+  }
   const { result } = planned;
 
   // Backfills must leave existing sessions and their social history for a separate,

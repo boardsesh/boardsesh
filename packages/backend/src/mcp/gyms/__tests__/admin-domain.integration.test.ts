@@ -220,10 +220,12 @@ describe('canonical URL repair after a gym merge', () => {
     });
     expect(alias).toMatchObject({ ownerId, slug: gym.slug, mergedIntoGymId: gym.id });
     expect(alias!.deletedAt).toBeInstanceOf(Date);
-    for (const slug of [gym.slug!, duplicateGym.slug!])
+    for (const slug of [gym.slug!, duplicateGym.slug!]) {
       expect((await resolveCanonicalGymBySlug(slug))?.uuid).toBe(gym.uuid);
-    for (const gymUuid of [gym.uuid, duplicateGym.uuid])
+    }
+    for (const gymUuid of [gym.uuid, duplicateGym.uuid]) {
       expect((await resolveCanonicalGymByUuid(gymUuid))?.uuid).toBe(gym.uuid);
+    }
     expect((await currentBoardState()).current).toMatchObject({ gymId: gym.id, ownerId });
     expect(await db.select().from(tables.gymMembers).where(eq(tables.gymMembers.gymId, gym.id))).toMatchObject([
       { userId: scopedAdminId, role: 'editor' },
@@ -289,8 +291,9 @@ describe('canonical URL repair after a gym merge', () => {
     await expect(repairGymCanonicalSlug(await canonicalRepairInput(), context(adminId))).resolves.toMatchObject({
       slug: duplicateGym.slug,
     });
-    for (const slug of [gym.slug!, duplicateGym.slug!])
+    for (const slug of [gym.slug!, duplicateGym.slug!]) {
       expect((await resolveCanonicalGymBySlug(slug))?.uuid).toBe(gym.uuid);
+    }
     const [unchanged] = await db.select().from(tables.gyms).where(eq(tables.gyms.id, deletedGym!.id));
     expect(unchanged).toEqual(deletedGym);
   });
@@ -612,7 +615,9 @@ describe('global-admin duplicate inspection and repair', () => {
           sql`SELECT wait_event_type AS "waitType" FROM pg_stat_activity WHERE pid=${pid}`,
         );
         waitsForRole = Array.from(rows)[0]?.waitType === 'Lock';
-        if (!waitsForRole) await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        if (!waitsForRole) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        }
       }
       expect(waitsForRole).toBe(true);
       expect(revoked).toBe(false);
@@ -673,7 +678,9 @@ describe('global-admin duplicate inspection and repair', () => {
           sql`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%users%' AND query ILIKE '%key share%') AS waiting`,
         );
         waitingForOwner = Array.from(rows)[0]?.waiting ?? false;
-        if (!waitingForOwner) await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        if (!waitingForOwner) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        }
       }
       expect(waitingForOwner).toBe(true);
       probeBoard();
@@ -909,10 +916,18 @@ describe('global-admin duplicate inspection and repair', () => {
           .select()
           .from(tables.boardFollows)
           .where(and(eq(tables.boardFollows.userId, ownerId), eq(tables.boardFollows.boardUuid, board.uuid)));
-        if (action === 'pinBoard') expect(activity?.pinnedAt).toBeInstanceOf(Date);
-        if (action === 'recordBoardOpened') expect(activity?.lastUsedAt).toBeInstanceOf(Date);
-        if (action === 'unpinBoard') expect(activity?.pinnedAt).toBeNull();
-        if (action === 'unfollowBoard') expect(follows).toHaveLength(0);
+        if (action === 'pinBoard') {
+          expect(activity?.pinnedAt).toBeInstanceOf(Date);
+        }
+        if (action === 'recordBoardOpened') {
+          expect(activity?.lastUsedAt).toBeInstanceOf(Date);
+        }
+        if (action === 'unpinBoard') {
+          expect(activity?.pinnedAt).toBeNull();
+        }
+        if (action === 'unfollowBoard') {
+          expect(follows).toHaveLength(0);
+        }
         await expect(
           socialBoardMutations[action]({}, { input: { boardUuid: duplicate!.uuid } }, context(ownerId)),
         ).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });

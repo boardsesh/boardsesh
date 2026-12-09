@@ -137,7 +137,9 @@ const timestamp = (date: Date | string): string => (typeof date === 'string' ? d
 
 function checkedRowCount(total: number, rows: readonly unknown[]): number {
   const next = total + rows.length;
-  if (next > MAX_USER_DATA_EXPORT_ROWS) throw new Error('EXPORT_TOO_LARGE');
+  if (next > MAX_USER_DATA_EXPORT_ROWS) {
+    throw new Error('EXPORT_TOO_LARGE');
+  }
   return next;
 }
 
@@ -237,8 +239,9 @@ async function checkArchiveBudget(database: DbInstance, userId: string, boardTyp
     Number(favoriteBudget[0]?.bytes ?? 0) +
     Number(playlistBudget[0]?.bytes ?? 0) +
     Number(climbBudget[0]?.bytes ?? 0);
-  if (sourceRows > MAX_USER_DATA_EXPORT_ROWS || sourceBytes > MAX_USER_DATA_EXPORT_BYTES)
+  if (sourceRows > MAX_USER_DATA_EXPORT_ROWS || sourceBytes > MAX_USER_DATA_EXPORT_BYTES) {
     throw new Error('EXPORT_TOO_LARGE');
+  }
 }
 
 /** One read of each personal collection serves both download formats. */
@@ -255,7 +258,9 @@ export async function buildUserDataArchive(
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  if (!user) throw new Error('EXPORT_USER_MISSING');
+  if (!user) {
+    throw new Error('EXPORT_USER_MISSING');
+  }
   await checkArchiveBudget(database, userId, boardType);
   signal?.throwIfAborted();
   let loadedRows = 0;

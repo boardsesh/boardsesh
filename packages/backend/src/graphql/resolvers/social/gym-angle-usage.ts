@@ -21,9 +21,13 @@ export function scopedGymAngleBoards(scope: GymReportingScope) {
   const physicalBoardUuids = new Set<string>();
   const logicalBoards: EligibleAngleBoard[] = [];
   for (const board of scope.activityBoards) {
-    if (!board.hasLeds) continue;
+    if (!board.hasLeds) {
+      continue;
+    }
     const allowedAngles = getRecordedLedBoardAngles(board.boardType);
-    if (!allowedAngles) continue;
+    if (!allowedAngles) {
+      continue;
+    }
     physicalBoardUuids.add(board.physicalBoardUuid);
     logicalBoards.push({ board_id: board.id, allowed_angles: allowedAngles });
   }
@@ -76,7 +80,9 @@ export function assembleGymAngleUsage(physicalBoardUuids: string[], buckets: Gym
   );
   for (const bucket of buckets) {
     const report = reports.get(bucket.boardUuid);
-    if (!report) continue;
+    if (!report) {
+      continue;
+    }
     const {
       angle,
       distinctClimberCount,

@@ -42,11 +42,12 @@ function layout(overrides: Partial<TnutLayout> = {}): TnutLayout {
     ledPlacement: 'center',
     ...overrides,
   };
-  if (!overrides.holes)
+  if (!overrides.holes) {
     configured.holes = generateTnutGrid({
       ...configured,
       pattern: configured.pattern === 'offset' ? 'offset' : 'grid',
     });
+  }
   return configured;
 }
 
@@ -336,8 +337,9 @@ describe('cable order and edits', () => {
   it('refuses a gap edit that would exceed the persisted total instead of producing an unsavable draft', () => {
     const manyLeds = Array.from({ length: 102 }, (_, index) => ({ id: `point-${index}`, x: index / 101, y: 0.5 }));
     let wiring = createWiring(manyLeds, 'horizontal', 'tl');
-    for (let index = 0; index < 100; index++)
+    for (let index = 0; index < 100; index++) {
       wiring = setWiringSkip(wiring, `point-${index}`, `point-${index + 1}`, 10000);
+    }
     expect(readTnutWiring(wiring, manyLeds)).not.toBeNull();
     expect(setWiringSkip(wiring, 'point-100', 'point-101', 1)).toBe(wiring);
   });

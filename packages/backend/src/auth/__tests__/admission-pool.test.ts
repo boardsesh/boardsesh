@@ -104,7 +104,9 @@ async function startPostgresProxy() {
   }
 
   function forward(clientSide: Socket) {
-    if (clientSide.destroyed) return;
+    if (clientSide.destroyed) {
+      return;
+    }
     const databaseSide = connect(Number(database.port), database.hostname);
     track(databaseSide);
     clientSide.pipe(databaseSide);
@@ -112,13 +114,19 @@ async function startPostgresProxy() {
     const pair = { clientSide, databaseSide };
     forwarded.push(pair);
     // Answers for 0.1-0.3 s, then goes silent with its sockets open.
-    if (shouldFreezeNewConnections) setTimeout(() => hang(pair), 100 + Math.random() * 200);
+    if (shouldFreezeNewConnections) {
+      setTimeout(() => hang(pair), 100 + Math.random() * 200);
+    }
   }
 
   const server = createServer((clientSide) => {
     track(clientSide);
-    if (shouldSwallowNewConnections) return;
-    if (openDelayMs === 0) return forward(clientSide);
+    if (shouldSwallowNewConnections) {
+      return;
+    }
+    if (openDelayMs === 0) {
+      return forward(clientSide);
+    }
     // Holds the startup bytes, as a primary slow to accept a session would.
     clientSide.pause();
     setTimeout(() => forward(clientSide), openDelayMs);
@@ -129,7 +137,9 @@ async function startPostgresProxy() {
   return {
     url: getWorkerDatabaseUrl().replace(/@[^/]+\//, `@127.0.0.1:${port}/`),
     hangExistingConnections() {
-      for (const pair of forwarded.splice(0)) hang(pair);
+      for (const pair of forwarded.splice(0)) {
+        hang(pair);
+      }
     },
     hangFirstConnection() {
       const [first] = forwarded.splice(0, 1);
@@ -151,7 +161,9 @@ async function startPostgresProxy() {
       openDelayMs = delayMs;
     },
     close: async () => {
-      for (const socket of openSockets) socket.destroy();
+      for (const socket of openSockets) {
+        socket.destroy();
+      }
       await new Promise((resolve) => server.close(resolve));
     },
   };
@@ -179,7 +191,9 @@ function watchForProcessPauses() {
   const ticker = setInterval(() => {
     const now = performance.now();
     const lateMs = now - lastTickAt - tickMs;
-    if (lateMs > 250) pausedMs += lateMs;
+    if (lateMs > 250) {
+      pausedMs += lateMs;
+    }
     lastTickAt = now;
   }, tickMs);
   return {
@@ -388,8 +402,12 @@ describe('auth admission pool', () => {
           () => true,
           () => false,
         );
-        if (answered) return;
-        if (stopwatch.runningMs() > maximumRunningMs) throw new Error('Admission reads never recovered');
+        if (answered) {
+          return;
+        }
+        if (stopwatch.runningMs() > maximumRunningMs) {
+          throw new Error('Admission reads never recovered');
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
     }
@@ -486,7 +504,9 @@ describe('auth admission pool', () => {
       const backoffSteps: number[] = [];
       vi.spyOn(logger, 'warn').mockImplementation((_message: unknown, fields?: unknown) => {
         const step = (fields as { replacementsInSequence?: unknown } | undefined)?.replacementsInSequence;
-        if (typeof step === 'number') backoffSteps.push(step);
+        if (typeof step === 'number') {
+          backoffSteps.push(step);
+        }
         return logger;
       });
       try {

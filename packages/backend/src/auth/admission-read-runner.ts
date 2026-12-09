@@ -51,7 +51,9 @@ export async function runAuthAdmissionRead<Result>(
   let executingSince: number | undefined;
   let isOutcomeRecorded = false;
   const recordOutcome = (outcome: Exclude<AdmissionReadOutcome, 'refused'>, errorCode?: string) => {
-    if (isOutcomeRecorded) return;
+    if (isOutcomeRecorded) {
+      return;
+    }
     isOutcomeRecorded = true;
     const recordedAt = performance.now();
     const ranAt = executingSince ?? recordedAt;
@@ -97,9 +99,13 @@ export async function runAuthAdmissionRead<Result>(
       recordOutcome('deadline_missed');
       throw new AuthAdmissionUnavailableError();
     }
-    if (answeredAt - startedAt >= AUTH_ADMISSION_SLOW_READ_MS) recordOutcome('slow');
+    if (answeredAt - startedAt >= AUTH_ADMISSION_SLOW_READ_MS) {
+      recordOutcome('slow');
+    }
     return result;
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }

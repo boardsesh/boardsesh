@@ -397,7 +397,9 @@ export const boardPresenceQueries = {
     await assertSprayBoardIsReadable(board, ctx.userId, boardUuid, db);
 
     const cached = await getCachedBoardPresenceStats(boardId);
-    if (cached) return redactBoardStats(cached, ctx.userId, boardId, boardUuid);
+    if (cached) {
+      return redactBoardStats(cached, ctx.userId, boardId, boardUuid);
+    }
 
     const stats = await computeBoardPresenceStats(boardId, board.boardType);
     // NX (only-if-absent): this fire-and-forget write races the debounced
@@ -440,7 +442,9 @@ export const boardPresenceQueries = {
   ): Promise<BoardLayersSnapshot | null> => {
     await applyRateLimit(ctx, 60, 'boardLayers');
     const { board } = await requireReadablePresenceBoard(boardId, ctx.userId, boardUuid);
-    if (!supportsLayerOverlapFiltering(board?.boardType)) return null;
+    if (!supportsLayerOverlapFiltering(board?.boardType)) {
+      return null;
+    }
     return pubsub.getBoardLayers(String(boardId));
   },
 };

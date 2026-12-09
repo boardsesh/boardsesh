@@ -30,7 +30,9 @@ vi.mock('../services/privacy', () => ({
   visibleActivityUserIds: async (userIds: readonly (string | null | undefined)[]) =>
     new Set(userIds.filter((userId): userId is string => !!userId)),
   requireResourceAccess: async () => {
-    if (!privacyAccess.allowed) throw new Error('Not found');
+    if (!privacyAccess.allowed) {
+      throw new Error('Not found');
+    }
   },
 }));
 
@@ -244,8 +246,12 @@ describe('session audience revocation', () => {
     'rejects revoked access despite %s membership',
     async (membership) => {
       privacyAccess.allowed = false;
-      if (membership === 'durable') dbMock.limit.mockResolvedValue([{ sessionId: 'session-1' }]);
-      if (membership === 'local') localContexts.set('ws-existing', { sessionId: 'session-1' });
+      if (membership === 'durable') {
+        dbMock.limit.mockResolvedValue([{ sessionId: 'session-1' }]);
+      }
+      if (membership === 'local') {
+        localContexts.set('ws-existing', { sessionId: 'session-1' });
+      }
       if (membership === 'distributed') {
         distributedState.enabled = true;
         distributedState.isConnectionInSession.mockResolvedValue(true);

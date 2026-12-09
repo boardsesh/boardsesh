@@ -202,7 +202,9 @@ describe('drainMutationQueue', () => {
       entity_key: 'climb:spray:climb-uuid',
     });
     mockPeekPending.mockResolvedValueOnce([mutation]).mockResolvedValueOnce([]);
-    if (status === 'dead_letter') mockProcessMutation.mockRejectedValueOnce(new Error('Invalid climb'));
+    if (status === 'dead_letter') {
+      mockProcessMutation.mockRejectedValueOnce(new Error('Invalid climb'));
+    }
     const onMutationStatus = vi.fn();
     await drainMutationQueue(mockDb, createMockQueryClient(), mockGraphqlFetch, { ...ONLINE, onMutationStatus });
     expect(onMutationStatus).toHaveBeenCalledWith({
@@ -220,7 +222,9 @@ describe('drainMutationQueue', () => {
     mockPeekPending.mockResolvedValueOnce([mutationA, mutationB]).mockResolvedValueOnce([]);
     const listenerError = new Error('listener failed');
     const onMutationStatus = vi.fn((event: { idempotencyKey: string }) => {
-      if (event.idempotencyKey === 'tick-a') throw listenerError;
+      if (event.idempotencyKey === 'tick-a') {
+        throw listenerError;
+      }
     });
     const onMutationStatusError = vi.fn();
 
@@ -720,17 +724,23 @@ describe('drainMutationQueue', () => {
         const failure = new Error(`late ${failureLocation} failure`);
         const queryClient = recordingQueryClient();
         const sleep = vi.fn().mockRejectedValue(failure);
-        if (failureLocation === 'peek') mockPeekPending.mockRejectedValueOnce(failure);
-        else {
+        if (failureLocation === 'peek') {
+          mockPeekPending.mockRejectedValueOnce(failure);
+        } else {
           mockProcessMutation.mockResolvedValueOnce(undefined).mockRejectedValueOnce(failure);
           mockIsNetworkError.mockReturnValue(failureLocation === 'network');
           mockIsRetryable.mockReturnValue(failureLocation === 'bookkeeping' || failureLocation === 'sleep');
-          if (failureLocation === 'bookkeeping') mockRecordFailure.mockRejectedValueOnce(failure);
+          if (failureLocation === 'bookkeeping') {
+            mockRecordFailure.mockRejectedValueOnce(failure);
+          }
         }
 
         const drain = drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, { ...ONLINE, sleep });
-        if (failureLocation === 'network') await drain;
-        else await expect(drain).rejects.toThrow(failure);
+        if (failureLocation === 'network') {
+          await drain;
+        } else {
+          await expect(drain).rejects.toThrow(failure);
+        }
 
         const heads = queryClient.invalidateQueries.mock.calls.map(([filters]) => filters.queryKey[0]);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
@@ -749,11 +759,15 @@ describe('drainMutationQueue', () => {
         const favorites = [1, 2, 3].map((id) => makeMutation({ id, table_name: 'user_favorites' }));
         mockPeekPending.mockResolvedValueOnce(favorites);
         mockProcessMutation.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
-          if (interruption === 'background') setBackgrounded(true);
-          else if (interruption === 'global-purge') beginGlobalPurge();
-          else {
+          if (interruption === 'background') {
+            setBackgrounded(true);
+          } else if (interruption === 'global-purge') {
+            beginGlobalPurge();
+          } else {
             setSigningOut(true);
-            if (interruption === 'completed-wipe') setSigningOut(false);
+            if (interruption === 'completed-wipe') {
+              setSigningOut(false);
+            }
           }
         });
         const queryClient = recordingQueryClient();
@@ -798,7 +812,9 @@ describe('drainMutationQueue', () => {
       queryClient.invalidateQueries.mockImplementation(() => {
         drainingSnapshots.push(isDraining());
         nestedDrains.push(drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, ONLINE));
-        if (queryClient.invalidateQueries.mock.calls.length === 1) throw failure;
+        if (queryClient.invalidateQueries.mock.calls.length === 1) {
+          throw failure;
+        }
       });
 
       await expect(drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, ONLINE)).rejects.toThrow(failure);

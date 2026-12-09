@@ -106,7 +106,9 @@ export async function resolveWaitingReports(
     })
     .where(and(where, inArray(dbSchema.directoryReports.status, [...WAITING_STATUSES])))
     .returning();
-  if (resolved.length === 0) return [];
+  if (resolved.length === 0) {
+    return [];
+  }
 
   // Counted once the close commits, so a rolled-back action counts nothing.
   afterCommit(executor, () => {
@@ -143,7 +145,9 @@ async function notifyReporters(
         reports.map((report) => report.id),
       ),
     );
-  if (reporters.length === 0) return;
+  if (reporters.length === 0) {
+    return;
+  }
   const [boards, gyms] = await Promise.all([
     loadBoardFacts(
       reports.flatMap((report) => (report.boardId != null ? [report.boardId] : [])),
@@ -158,10 +162,14 @@ async function notifyReporters(
   const notices: PendingDirectoryNotice[] = [];
   for (const { reportId, reporterId } of reporters) {
     const report = reportById.get(reportId);
-    if (!report || !reporterId || reporterId === resolvedBy) continue;
+    if (!report || !reporterId || reporterId === resolvedBy) {
+      continue;
+    }
     if (report.targetKind === 'board' && report.boardId != null) {
       const board = boards.get(report.boardId);
-      if (!board) continue;
+      if (!board) {
+        continue;
+      }
       notices.push({
         recipientId: reporterId,
         type: 'board_report_resolved',
@@ -171,7 +179,9 @@ async function notifyReporters(
       });
     } else if (report.gymId != null) {
       const gym = gyms.get(report.gymId);
-      if (!gym) continue;
+      if (!gym) {
+        continue;
+      }
       notices.push({
         recipientId: reporterId,
         type: 'gym_report_resolved',
@@ -194,9 +204,15 @@ async function boardActorResolverRole(
   board: { ownerId: string; gymId: number | null; boardType: string },
   knownActorRole?: BoardModerationActorRole,
 ): Promise<DirectoryReportResolverRole> {
-  if (board.ownerId === actorUserId) return 'creator';
-  if (knownActorRole) return resolverRoleForActor(knownActorRole);
-  if (board.gymId != null && (await viewerGymManagerRole(board.gymId, actorUserId, executor))) return 'gym_staff';
+  if (board.ownerId === actorUserId) {
+    return 'creator';
+  }
+  if (knownActorRole) {
+    return resolverRoleForActor(knownActorRole);
+  }
+  if (board.gymId != null && (await viewerGymManagerRole(board.gymId, actorUserId, executor))) {
+    return 'gym_staff';
+  }
   const communityRole = communityActorRole(await getUserCommunityRoles(actorUserId, executor), [board.boardType]);
   return communityRole ? resolverRoleForActor(communityRole) : 'admin';
 }
@@ -221,7 +237,9 @@ export async function onBoardEdited(
     input.fields === undefined
       ? REPORT_FIXING_MUTATIONS.has(input.mutation)
       : input.fields.some((field) => REPORT_FIXING_BOARD_FIELDS.has(field));
-  if (!fixes) return;
+  if (!fixes) {
+    return;
+  }
   const waiting = await executor
     .select({ id: dbSchema.directoryReports.id })
     .from(dbSchema.directoryReports)
@@ -233,7 +251,9 @@ export async function onBoardEdited(
       ),
     )
     .limit(1);
-  if (waiting.length === 0) return;
+  if (waiting.length === 0) {
+    return;
+  }
   await resolveWaitingReports(
     executor,
     and(eq(dbSchema.directoryReports.boardId, input.board.id), eq(dbSchema.directoryReports.reason, 'wrong_setup'))!,
@@ -262,7 +282,9 @@ export async function onGymDetailsEdited(
     changedFields: readonly string[];
   },
 ): Promise<void> {
-  if (!input.changedFields.some((field) => REPORT_FIXING_GYM_FIELDS.has(field))) return;
+  if (!input.changedFields.some((field) => REPORT_FIXING_GYM_FIELDS.has(field))) {
+    return;
+  }
   await resolveWaitingReports(
     executor,
     and(
@@ -334,10 +356,14 @@ export async function onBoardModerationEvent(
   executor: DirectoryExecutor,
   event: NewBoardModerationEvent,
 ): Promise<void> {
-  if (event.action === 'deleted') return;
+  if (event.action === 'deleted') {
+    return;
+  }
   const boards = await loadBoardFacts([event.boardId], executor);
   const board = boards.get(event.boardId);
-  if (!board) return;
+  if (!board) {
+    return;
+  }
   const actorUserId = event.actorUserId ?? null;
   const isStaff = event.actorRole !== 'board_owner';
   const creatorHears = isStaff && !isSystemOwner(board.ownerId) && actorUserId !== board.ownerId;
@@ -377,7 +403,9 @@ export async function onBoardModerationEvent(
   }
 
   if (event.action === 'relinked') {
-    if (event.gymId == null) return;
+    if (event.gymId == null) {
+      return;
+    }
     await resolveWaitingReports(
       executor,
       and(

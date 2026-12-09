@@ -426,8 +426,12 @@ const SprayWallLedControllerUrlSchema = z
   .max(2048, 'controllerUrl is too long')
   .transform((url, context) => {
     // Clearing the address is allowed; the owner may not have one yet.
-    if (url.trim() === '') return '';
-    if (/^wled-ble:wled-[a-f0-9]{12}$/i.test(url)) return url.toLowerCase();
+    if (url.trim() === '') {
+      return '';
+    }
+    if (/^wled-ble:wled-[a-f0-9]{12}$/i.test(url)) {
+      return url.toLowerCase();
+    }
     try {
       return normalizeLocalControllerUrl(url);
     } catch (urlError) {

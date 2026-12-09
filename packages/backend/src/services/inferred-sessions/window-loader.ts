@@ -94,10 +94,14 @@ export async function loadReconciliationWindow(
       .orderBy(asc(dbSchema.boardseshTicks.climbedAt), asc(dbSchema.boardseshTicks.id));
 
     const loaded = rows.map(toInferenceTick);
-    if (loaded.length === 0) return { ticks: [], truncated: false };
+    if (loaded.length === 0) {
+      return { ticks: [], truncated: false };
+    }
 
     const windowTicks = expandReconciliationWindow(loaded, centre, centre);
-    if (windowTicks.length === 0) return { ticks: [], truncated: false };
+    if (windowTicks.length === 0) {
+      return { ticks: [], truncated: false };
+    }
 
     // A safe edge needs both a >8h gap and a different UTC day. If either rule
     // could reach past the loaded block, widen before making any assignments.
@@ -108,9 +112,13 @@ export async function loadReconciliationWindow(
       windowTicks[windowTicks.length - 1].id === lastLoaded.id &&
       !isReconciliationBoundary(lastLoaded.climbedAt, to.getTime());
 
-    if (!clippedStart && !clippedEnd) return { ticks: windowTicks, truncated: false };
+    if (!clippedStart && !clippedEnd) {
+      return { ticks: windowTicks, truncated: false };
+    }
 
-    if (attempt === MAX_WIDENINGS) return { ticks: windowTicks, truncated: true };
+    if (attempt === MAX_WIDENINGS) {
+      return { ticks: windowTicks, truncated: true };
+    }
     radius *= 2;
   }
 

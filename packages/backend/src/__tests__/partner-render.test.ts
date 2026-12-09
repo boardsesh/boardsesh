@@ -180,7 +180,9 @@ describe('renderPartnerImage', () => {
 describe('partnerImageSize', () => {
   const defaultBoard = (boardName: 'tension' | 'moonboard', layoutId: number) => {
     const board = getDefaultRenderBoard(boardName, layoutId);
-    if (!board) throw new Error(`No default ${boardName} board for layout ${layoutId}`);
+    if (!board) {
+      throw new Error(`No default ${boardName} board for layout ${layoutId}`);
+    }
     return { boardName, layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds };
   };
   // Boards of different shapes, so the rounding of the height is exercised on

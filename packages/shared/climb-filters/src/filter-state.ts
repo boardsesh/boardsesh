@@ -128,44 +128,96 @@ export function hasActiveClimbFilters(
   state: AnySortClimbFilterState,
   defaults: AnySortClimbFilterState = DEFAULT_CLIMB_FILTER_STATE,
 ): boolean {
-  if (state.sortBy !== defaults.sortBy) return true;
-  if (state.sortOrder !== defaults.sortOrder) return true;
-  if (state.status !== defaults.status) return true;
-  if (state.minGrade != null) return true;
-  if (state.maxGrade != null) return true;
-  if (state.minAscents != null) return true;
-  if (state.minRating != null) return true;
-  if (state.gradeAccuracy != null) return true;
-  if (state.setter != null && state.setter.length > 0) return true;
-  if (state.onlyFollowedAuthors) return true;
-  if (state.onlyTallClimbs) return true;
-  if (state.onlyWideClimbs) return true;
-  if (state.onlyWithBetaVideos) return true;
-  if (state.includeOtherAngles) return true;
-  if (state.hideAttempted) return true;
-  if (state.hideCompleted) return true;
-  if (state.showOnlyAttempted) return true;
-  if (state.showOnlyCompleted) return true;
-  if (state.minUserRating != null) return true;
-  if (state.onlyRatedByMe) return true;
-  if (state.onlyFavorited) return true;
+  if (state.sortBy !== defaults.sortBy) {
+    return true;
+  }
+  if (state.sortOrder !== defaults.sortOrder) {
+    return true;
+  }
+  if (state.status !== defaults.status) {
+    return true;
+  }
+  if (state.minGrade != null) {
+    return true;
+  }
+  if (state.maxGrade != null) {
+    return true;
+  }
+  if (state.minAscents != null) {
+    return true;
+  }
+  if (state.minRating != null) {
+    return true;
+  }
+  if (state.gradeAccuracy != null) {
+    return true;
+  }
+  if (state.setter != null && state.setter.length > 0) {
+    return true;
+  }
+  if (state.onlyFollowedAuthors) {
+    return true;
+  }
+  if (state.onlyTallClimbs) {
+    return true;
+  }
+  if (state.onlyWideClimbs) {
+    return true;
+  }
+  if (state.onlyWithBetaVideos) {
+    return true;
+  }
+  if (state.includeOtherAngles) {
+    return true;
+  }
+  if (state.hideAttempted) {
+    return true;
+  }
+  if (state.hideCompleted) {
+    return true;
+  }
+  if (state.showOnlyAttempted) {
+    return true;
+  }
+  if (state.showOnlyCompleted) {
+    return true;
+  }
+  if (state.minUserRating != null) {
+    return true;
+  }
+  if (state.onlyRatedByMe) {
+    return true;
+  }
+  if (state.onlyFavorited) {
+    return true;
+  }
   // The Climbs list defaults to boulders-only, so there "active" means routes
   // turned on or boulders off; a list with other defaults compares to its own.
-  if (isClimbTypeFilterActive(state, defaults)) return true;
+  if (isClimbTypeFilterActive(state, defaults)) {
+    return true;
+  }
   return false;
 }
 
 export type StatusFlags = { onlyDrafts?: boolean; projectsOnly?: boolean };
 
 export function statusToFlags(status: StatusFilter): StatusFlags {
-  if (status === 'drafts') return { onlyDrafts: true };
-  if (status === 'projects') return { projectsOnly: true };
+  if (status === 'drafts') {
+    return { onlyDrafts: true };
+  }
+  if (status === 'projects') {
+    return { projectsOnly: true };
+  }
   return {};
 }
 
 export function flagsToStatus(flags: StatusFlags): StatusFilter {
-  if (flags.onlyDrafts) return 'drafts';
-  if (flags.projectsOnly) return 'projects';
+  if (flags.onlyDrafts) {
+    return 'drafts';
+  }
+  if (flags.projectsOnly) {
+    return 'projects';
+  }
   return 'any';
 }
 
@@ -210,7 +262,9 @@ export function normalizeRetiredFilters(state: ClimbFilterState): ClimbFilterSta
     holdIntegrity?: unknown;
   };
   const statusRetired = state.status === 'established';
-  if (retiredHoldIntegrity === undefined && !statusRetired) return state;
+  if (retiredHoldIntegrity === undefined && !statusRetired) {
+    return state;
+  }
   const base: ClimbFilterState = retiredHoldIntegrity === undefined ? state : withoutHoldIntegrity;
   return statusRetired ? { ...base, status: 'any' } : base;
 }
@@ -278,26 +332,62 @@ export function toSharedClimbFilterInputFields(
 ): SharedClimbFilterInputFields {
   const fields: SharedClimbFilterInputFields = {};
 
-  if (options.shuffled && state.sortSeed) fields.sortSeed = state.sortSeed;
-  if (state.minGrade != null) fields.minGrade = state.minGrade;
-  if (state.maxGrade != null) fields.maxGrade = state.maxGrade;
-  if (state.minAscents != null) fields.minAscents = state.minAscents;
-  if (state.minRating != null) fields.minRating = state.minRating;
-  if (state.gradeAccuracy != null) fields.gradeAccuracy = state.gradeAccuracy;
-  if (state.setter != null && state.setter.length > 0) fields.setter = state.setter;
-  if (state.onlyFollowedAuthors) fields.onlyFollowedAuthors = true;
-  if (state.onlyTallClimbs) fields.onlyTallClimbs = true;
-  if (state.onlyWideClimbs) fields.onlyWideClimbs = true;
-  if (state.onlyWithBetaVideos) fields.onlyWithBetaVideos = true;
-  if (state.hideAttempted) fields.hideAttempted = true;
-  if (state.hideCompleted) fields.hideCompleted = true;
-  if (state.showOnlyAttempted) fields.showOnlyAttempted = true;
-  if (state.showOnlyCompleted) fields.showOnlyCompleted = true;
-  if (state.minUserRating != null) fields.minUserRating = state.minUserRating;
-  if (state.onlyRatedByMe) fields.onlyRatedByMe = true;
+  if (options.shuffled && state.sortSeed) {
+    fields.sortSeed = state.sortSeed;
+  }
+  if (state.minGrade != null) {
+    fields.minGrade = state.minGrade;
+  }
+  if (state.maxGrade != null) {
+    fields.maxGrade = state.maxGrade;
+  }
+  if (state.minAscents != null) {
+    fields.minAscents = state.minAscents;
+  }
+  if (state.minRating != null) {
+    fields.minRating = state.minRating;
+  }
+  if (state.gradeAccuracy != null) {
+    fields.gradeAccuracy = state.gradeAccuracy;
+  }
+  if (state.setter != null && state.setter.length > 0) {
+    fields.setter = state.setter;
+  }
+  if (state.onlyFollowedAuthors) {
+    fields.onlyFollowedAuthors = true;
+  }
+  if (state.onlyTallClimbs) {
+    fields.onlyTallClimbs = true;
+  }
+  if (state.onlyWideClimbs) {
+    fields.onlyWideClimbs = true;
+  }
+  if (state.onlyWithBetaVideos) {
+    fields.onlyWithBetaVideos = true;
+  }
+  if (state.hideAttempted) {
+    fields.hideAttempted = true;
+  }
+  if (state.hideCompleted) {
+    fields.hideCompleted = true;
+  }
+  if (state.showOnlyAttempted) {
+    fields.showOnlyAttempted = true;
+  }
+  if (state.showOnlyCompleted) {
+    fields.showOnlyCompleted = true;
+  }
+  if (state.minUserRating != null) {
+    fields.minUserRating = state.minUserRating;
+  }
+  if (state.onlyRatedByMe) {
+    fields.onlyRatedByMe = true;
+  }
   // Off is omitted, not sent as false: the flag is user-specific, so sending it
   // at all would move the everyday search out of the shared cache.
-  if (state.onlyFavorited) fields.onlyFavorited = true;
+  if (state.onlyFavorited) {
+    fields.onlyFavorited = true;
+  }
   // Personal grades (#4796, #4828): the climber's own grade drives the grade
   // range and the difficulty sort, so a climb they re-graded lands in the band
   // the row already shows them.
@@ -332,11 +422,17 @@ export function toSharedClimbFilterInputFields(
     fields.boulders = true;
     fields.routes = true;
   } else if (bouldersOn !== routesOn) {
-    if (bouldersOn) fields.boulders = true;
-    if (routesOn) fields.routes = true;
+    if (bouldersOn) {
+      fields.boulders = true;
+    }
+    if (routesOn) {
+      fields.routes = true;
+    }
   }
 
-  if (statusToFlags(state.status).projectsOnly) fields.projectsOnly = true;
+  if (statusToFlags(state.status).projectsOnly) {
+    fields.projectsOnly = true;
+  }
 
   if (options.name && options.name.length > 0) {
     fields.name = options.name;
@@ -376,11 +472,15 @@ export function toClimbSearchInput(
   // Off is omitted, not sent as false: an angle-bound board already treats an
   // absent value as "browsed angle only", and omitting keeps the cache key of
   // the everyday search unchanged.
-  if (state.includeOtherAngles) input.crossAngleStats = true;
+  if (state.includeOtherAngles) {
+    input.crossAngleStats = true;
+  }
   // A playlist has no drafts view, so this status flag is the Climbs list's own.
   if (statusToFlags(state.status).onlyDrafts) {
     input.onlyDrafts = true;
-    if (board.boardName === 'spray') input.draftScope = 'WALL';
+    if (board.boardName === 'spray') {
+      input.draftScope = 'WALL';
+    }
   }
 
   return input;

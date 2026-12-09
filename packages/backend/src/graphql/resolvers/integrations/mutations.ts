@@ -24,8 +24,12 @@ const SAFE_EXPORT_ERRORS = new Set<string>(['Integration not connected', 'Export
 
 function sanitizeExportError(error: unknown): string {
   if (error instanceof Error) {
-    if (SAFE_EXPORT_ERRORS.has(error.message)) return error.message;
-    if (error.message.startsWith('Integration credential is not usable')) return error.message;
+    if (SAFE_EXPORT_ERRORS.has(error.message)) {
+      return error.message;
+    }
+    if (error.message.startsWith('Integration credential is not usable')) {
+      return error.message;
+    }
     if (error instanceof IntegrationHttpError) {
       return `The provider rejected the upload (status ${error.statusCode})`;
     }
@@ -63,7 +67,9 @@ export const integrationMutations = {
       // Spectators, removed sessions and empty personal recaps cannot become
       // exportable by retrying. Acknowledge them without revealing private data.
       // Unfinished sessions and infrastructure failures remain retryable.
-      if (error instanceof PersonalSessionExportError && !error.retryable) return false;
+      if (error instanceof PersonalSessionExportError && !error.retryable) {
+        return false;
+      }
       throw error;
     }
   },

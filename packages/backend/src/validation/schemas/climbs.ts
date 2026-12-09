@@ -351,7 +351,9 @@ export function parseQuantumClimbPlacementIds(frames: string): number[] | null {
   let consumedCharacters = 0;
   let token: RegExpExecArray | null;
   while ((token = tokenPattern.exec(frames)) !== null) {
-    if (token.index !== consumedCharacters) return null;
+    if (token.index !== consumedCharacters) {
+      return null;
+    }
     consumedCharacters = tokenPattern.lastIndex;
     const placementId = Number(token[1]);
     if (
@@ -364,7 +366,9 @@ export function parseQuantumClimbPlacementIds(frames: string): number[] | null {
     }
     seenPlacementIds.add(placementId);
     placementIds.push(placementId);
-    if (placementIds.length > MAX_DIODES_PER_LAYER) return null;
+    if (placementIds.length > MAX_DIODES_PER_LAYER) {
+      return null;
+    }
   }
   return consumedCharacters === frames.length && placementIds.length > 0 ? placementIds : null;
 }
@@ -373,7 +377,9 @@ function addQuantumFrameIssues(
   input: { boardType: string; frames?: string; framesCount?: number },
   context: z.RefinementCtx,
 ): void {
-  if (input.boardType !== 'quantum') return;
+  if (input.boardType !== 'quantum') {
+    return;
+  }
   if (input.framesCount !== undefined && input.framesCount !== 1) {
     context.addIssue({ code: 'custom', path: ['framesCount'], message: 'Quantum climbs require exactly one frame' });
   }

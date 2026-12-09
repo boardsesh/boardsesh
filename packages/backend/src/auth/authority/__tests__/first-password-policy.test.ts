@@ -105,7 +105,8 @@ describe('first-password confirmation policy', () => {
   it('compares complete canonical digests without accepting truncated or malformed tokens', () => {
     expect(equalFirstPasswordDigest('a'.repeat(64), 'a'.repeat(64))).toBe(true);
     expect(equalFirstPasswordDigest('a'.repeat(64), 'b'.repeat(64))).toBe(false);
-    for (const malformed of ['', 'a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64), 'z'.repeat(64)])
+    for (const malformed of ['', 'a'.repeat(63), 'a'.repeat(65), 'A'.repeat(64), 'z'.repeat(64)]) {
       expect(equalFirstPasswordDigest('a'.repeat(64), malformed)).toBe(false);
+    }
   });
 });

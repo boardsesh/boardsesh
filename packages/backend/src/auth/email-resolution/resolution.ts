@@ -77,8 +77,9 @@ export function parseDecisions(candidate: unknown, evidenceSha256: string): Deci
     !Array.isArray(candidate.groups) ||
     candidate.groups.length > 2000 ||
     typeof candidate.normalizeStandalone !== 'boolean'
-  )
+  ) {
     throw new EmailResolutionError('DECISION');
+  }
   const seen = new Set<string>();
   const groups: Decision[] = [];
   for (const entry of candidate.groups) {
@@ -92,8 +93,9 @@ export function parseDecisions(candidate: unknown, evidenceSha256: string): Deci
       !kinds.has(entry.evidenceKind as EvidenceKind) ||
       seen.has(entry.group) ||
       (entry.contactedAt !== undefined && typeof entry.contactedAt !== 'string')
-    )
+    ) {
       throw new EmailResolutionError('DECISION');
+    }
     seen.add(entry.group);
     groups.push({
       group: entry.group,
@@ -112,8 +114,9 @@ export function parseWorksheet(candidate: unknown): EvidenceWorksheet {
     candidate.document !== 'boardsesh-account-email-evidence' ||
     !Array.isArray(candidate.groups) ||
     candidate.groups.length > 2000
-  )
+  ) {
     throw new EmailResolutionError('DECISION');
+  }
   const references = new Set<string>();
   const identities = new Set<string>();
   for (const group of candidate.groups) {
@@ -129,8 +132,9 @@ export function parseWorksheet(candidate: unknown): EvidenceWorksheet {
       !Array.isArray(group.members) ||
       group.members.length < 2 ||
       group.members.length > 2000
-    )
+    ) {
       throw new EmailResolutionError('DECISION');
+    }
     references.add(group.group);
     const labels = new Set<string>();
     for (const member of group.members) {
@@ -143,8 +147,9 @@ export function parseWorksheet(candidate: unknown): EvidenceWorksheet {
         identities.has(member.userId) ||
         typeof member.storedEmail !== 'string' ||
         normalizeAccountEmail(member.storedEmail) !== group.address
-      )
+      ) {
         throw new EmailResolutionError('DECISION');
+      }
       labels.add(member.member);
       identities.add(member.userId);
     }
@@ -184,20 +189,25 @@ export async function buildResolutionPlan(
     const groups: ResolutionGroup[] = [];
     const now = options.now ?? new Date();
     for (const decision of decisions.groups) {
-      if (options.swapKeeper && decision.group !== options.swapKeeper) continue;
+      if (options.swapKeeper && decision.group !== options.swapKeeper) {
+        continue;
+      }
       const evidence = worksheet.groups.find((group) => group.group === decision.group);
-      if (!evidence || !evidence.members.some((member) => member.member === decision.keeper))
+      if (!evidence || !evidence.members.some((member) => member.member === decision.keeper)) {
         throw new EmailResolutionError('DECISION');
-      if (evidence.kind === 'A' && decision.evidenceKind === 'batch-approved')
+      }
+      if (evidence.kind === 'A' && decision.evidenceKind === 'batch-approved') {
         throw new EmailResolutionError('DECISION');
+      }
       if (decision.evidenceKind === 'no-reply-14-days') {
         const contacted = decision.contactedAt ? Date.parse(decision.contactedAt) : NaN;
         if (
           !Number.isFinite(contacted) ||
           contacted > now.getTime() - 14 * 86400000 ||
           decision.keeper !== evidence.mostRecentlyActive
-        )
+        ) {
           throw new EmailResolutionError('DECISION');
+        }
       }
       const reference = digest(`${options.evidenceSha256}:${evidence.group}`);
       const memberIds = evidence.members.map((member) => member.userId);
@@ -210,7 +220,9 @@ export async function buildResolutionPlan(
         .from(authEmailResolutionLog)
         .where(eq(authEmailResolutionLog.groupReference, reference));
       const hasHistory = history.length !== 0;
-      if (options.swapKeeper && !hasHistory) throw new EmailResolutionError('DECISION');
+      if (options.swapKeeper && !hasHistory) {
+        throw new EmailResolutionError('DECISION');
+      }
       const desired = evidence.members.map((member): ResolutionMember => ({
         userId: member.userId,
         before: current.find((row) => row.userId === member.userId)?.email ?? '',
@@ -234,13 +246,19 @@ export async function buildResolutionPlan(
         current.filter((row) => row.email === evidence.address).length === 1 &&
         current.every((row) => row.email === evidence.address || row.email === retiredAddress(reference, row.userId));
       let status: ResolutionGroup['status'] = 'ready';
-      if (unexpectedOwner || (!matchesEvidence && !(options.swapKeeper && validPrevious)) || (completed && hasHistory))
+      if (
+        unexpectedOwner ||
+        (!matchesEvidence && !(options.swapKeeper && validPrevious)) ||
+        (completed && hasHistory)
+      ) {
         status = 'skipped';
+      }
       if (
         status === 'ready' &&
         (await hasLiveLinks(transaction, [...current.map((row) => row.email), evidence.address]))
-      )
+      ) {
         status = 'deferred';
+      }
       groups.push({
         label: evidence.group,
         reference,
@@ -250,18 +268,23 @@ export async function buildResolutionPlan(
         status,
       });
     }
-    if (options.swapKeeper && !decisions.groups.some((decision) => decision.group === options.swapKeeper))
+    if (options.swapKeeper && !decisions.groups.some((decision) => decision.group === options.swapKeeper)) {
       throw new EmailResolutionError('DECISION');
+    }
     if (decisions.normalizeStandalone && !options.swapKeeper) {
       const candidates = await transaction
         .select({ userId: users.id, email: users.email })
         .from(users)
         .where(sql`${users.email} <> ${sqlNormalizedAccountEmail(users.email)}`)
         .limit(100001);
-      if (candidates.length > 100000) throw new EmailResolutionError('LIMIT');
+      if (candidates.length > 100000) {
+        throw new EmailResolutionError('LIMIT');
+      }
       const grouped = new Set(worksheet.groups.flatMap((group) => group.members.map((member) => member.userId)));
       for (const candidate of candidates) {
-        if (grouped.has(candidate.userId)) continue;
+        if (grouped.has(candidate.userId)) {
+          continue;
+        }
         const address = normalizeAccountEmail(candidate.email);
         const owners = await transaction
           .select({ userId: users.id })
@@ -305,7 +328,9 @@ async function reconcileReservations(
   group: ResolutionGroup,
   manifest: { readonly projectionId: string } | undefined,
 ): Promise<void> {
-  if (!manifest) return;
+  if (!manifest) {
+    return;
+  }
   // Caller holds the gate, every key, and users in that order. Reservation locks follow users.
   const keys = [
     ...new Set(group.members.flatMap((member) => [normalizeAccountEmail(member.before), member.after])),
@@ -316,16 +341,18 @@ async function reconcileReservations(
     .where(inArray(authEmailReservations.normalizedEmail, keys))
     .orderBy(authEmailReservations.normalizedEmail)
     .for('update');
-  if (reservations.some((reservation) => !['owned', 'blocked_ambiguous'].includes(reservation.state)))
+  if (reservations.some((reservation) => !['owned', 'blocked_ambiguous'].includes(reservation.state))) {
     throw new EmailResolutionError('DRIFT');
+  }
   let addedKeys = 0;
   let removedAmbiguities = 0;
   let removedKeys = 0;
   for (const key of keys) {
     const owner = group.members.find((member) => member.after === key);
     const prior = reservations.find((reservation) => reservation.normalizedEmail === key);
-    if (prior && prior.state === 'owned' && !group.members.some((member) => member.userId === prior.ownerUserId))
+    if (prior && prior.state === 'owned' && !group.members.some((member) => member.userId === prior.ownerUserId)) {
       throw new EmailResolutionError('DRIFT');
+    }
     if (!owner) {
       if (prior) {
         await transaction
@@ -333,12 +360,18 @@ async function reconcileReservations(
           .where(eq(authEmailReservationMembers.normalizedEmail, key));
         await transaction.delete(authEmailReservations).where(eq(authEmailReservations.normalizedEmail, key));
         removedKeys += 1;
-        if (prior.state === 'blocked_ambiguous') removedAmbiguities += 1;
+        if (prior.state === 'blocked_ambiguous') {
+          removedAmbiguities += 1;
+        }
       }
       continue;
     }
-    if (!prior) addedKeys += 1;
-    if (prior?.state === 'blocked_ambiguous') removedAmbiguities += 1;
+    if (!prior) {
+      addedKeys += 1;
+    }
+    if (prior?.state === 'blocked_ambiguous') {
+      removedAmbiguities += 1;
+    }
     await transaction.delete(authEmailReservationMembers).where(eq(authEmailReservationMembers.normalizedEmail, key));
     await transaction
       .insert(authEmailReservations)
@@ -354,7 +387,7 @@ async function reconcileReservations(
       });
     await transaction.insert(authEmailReservationMembers).values({ normalizedEmail: key, userId: owner.userId });
   }
-  if (addedKeys || removedKeys || removedAmbiguities)
+  if (addedKeys || removedKeys || removedAmbiguities) {
     await transaction
       .update(authEmailProjection)
       .set({
@@ -362,6 +395,7 @@ async function reconcileReservations(
         ambiguousKeyCount: sql`${authEmailProjection.ambiguousKeyCount} - ${removedAmbiguities}`,
       })
       .where(eq(authEmailProjection.projectionId, manifest.projectionId));
+  }
 }
 
 /** Each group commits atomically. Login credentials, sessions and product data are never changed. */
@@ -384,8 +418,9 @@ export async function applyResolutionPlan(database: ResolutionDatabase, plan: Re
         ...new Set(group.members.flatMap((member) => [normalizeAccountEmail(member.before), member.after])),
       ].sort();
       // Same namespace as lockEmailKeyForCreation. Multiple keys are sorted to prevent AB/BA waits.
-      for (const key of keys)
+      for (const key of keys) {
         await transaction.execute(sql`SELECT pg_advisory_xact_lock(${0x454d4b59}, hashtext(${key}))`);
+      }
       const memberIds = group.members.map((member) => member.userId);
       const current = await transaction
         .select({ userId: users.id, email: users.email })
@@ -402,7 +437,9 @@ export async function applyResolutionPlan(database: ResolutionDatabase, plan: Re
             eq(authEmailResolutionLog.groupReference, group.reference),
           ),
         );
-      if (logged.length) return 'skipped';
+      if (logged.length) {
+        return 'skipped';
+      }
       const owners = await transaction
         .select({ userId: users.id })
         .from(users)
@@ -413,9 +450,12 @@ export async function applyResolutionPlan(database: ResolutionDatabase, plan: Re
           (member) => !current.some((row) => row.userId === member.userId && row.email === member.before),
         ) ||
         owners.some((owner) => !memberIds.includes(owner.userId))
-      )
+      ) {
         return 'skipped';
-      if (await hasLiveLinks(transaction, [...current.map((row) => row.email), group.address])) return 'deferred';
+      }
+      if (await hasLiveLinks(transaction, [...current.map((row) => row.email), group.address])) {
+        return 'deferred';
+      }
       await reconcileReservations(transaction, group, manifest);
       // Retire first: swapping also works after the unique email index has shipped.
       for (const member of [...group.members].sort(

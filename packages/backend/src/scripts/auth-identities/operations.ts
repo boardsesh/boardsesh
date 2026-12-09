@@ -43,8 +43,11 @@ function indexByUser<Row extends { userId: string }>(rows: readonly Row[]): Map<
   const indexed = new Map<string, Row[]>();
   for (const row of rows) {
     const existing = indexed.get(row.userId);
-    if (existing) existing.push(row);
-    else indexed.set(row.userId, [row]);
+    if (existing) {
+      existing.push(row);
+    } else {
+      indexed.set(row.userId, [row]);
+    }
   }
   return indexed;
 }
@@ -83,8 +86,9 @@ export async function reconcileIdentities(client: postgres.Sql, key: Buffer) {
       const stored = storedByUser.get(user.id) ?? [];
       if (cutoff?.deletedAt) {
         unexpected += stored.length;
-        for (const row of stored)
+        for (const row of stored) {
           target.push(keyedDigest(key, [user.id, row.providerId, row.accountId, row.password, row.sourceGeneration]));
+        }
         continue;
       }
       const generation = cutoff?.generation ?? 0;
@@ -113,8 +117,11 @@ export async function reconcileIdentities(client: postgres.Sql, key: Buffer) {
         const matching = stored.find(
           (entry) => entry.providerId === row.providerId && entry.accountId === row.accountId,
         );
-        if (!matching) missing++;
-        else if (matching.password !== row.password || matching.sourceGeneration !== row.sourceGeneration) different++;
+        if (!matching) {
+          missing++;
+        } else if (matching.password !== row.password || matching.sourceGeneration !== row.sourceGeneration) {
+          different++;
+        }
       }
       for (const row of stored) {
         target.push(
@@ -128,8 +135,9 @@ export async function reconcileIdentities(client: postgres.Sql, key: Buffer) {
             },
           ]),
         );
-        if (!expected.some((entry) => entry.providerId === row.providerId && entry.accountId === row.accountId))
+        if (!expected.some((entry) => entry.providerId === row.providerId && entry.accountId === row.accountId)) {
           unexpected++;
+        }
       }
     }
     return {

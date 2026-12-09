@@ -36,14 +36,20 @@ export interface PartnerCorsRequest {
 export async function partnerPreflightHeaders(request: PartnerCorsRequest): Promise<Record<string, string>> {
   const { policy, origin, webOrigin, directory } = request;
   const headers: Record<string, string> = { Vary: 'Origin' };
-  if (!origin) return headers;
+  if (!origin) {
+    return headers;
+  }
   if (policy === 'first-party') {
-    if (origin !== webOrigin) return headers;
+    if (origin !== webOrigin) {
+      return headers;
+    }
     headers['Access-Control-Allow-Credentials'] = 'true';
     headers['Access-Control-Allow-Methods'] = 'POST';
     headers['Access-Control-Allow-Headers'] = 'Content-Type';
   } else {
-    if (!(await directory.isRegisteredOrigin(origin))) return headers;
+    if (!(await directory.isRegisteredOrigin(origin))) {
+      return headers;
+    }
     headers['Access-Control-Allow-Methods'] = PREFLIGHT_METHODS;
     headers['Access-Control-Allow-Headers'] = PREFLIGHT_REQUEST_HEADERS;
   }
@@ -58,9 +64,13 @@ export async function partnerResponseCorsHeaders(
 ): Promise<Record<string, string>> {
   const { policy, origin, webOrigin, directory, status, clientId } = request;
   const headers: Record<string, string> = { Vary: 'Origin' };
-  if (!origin) return headers;
+  if (!origin) {
+    return headers;
+  }
   if (policy === 'first-party') {
-    if (origin !== webOrigin) return headers;
+    if (origin !== webOrigin) {
+      return headers;
+    }
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Credentials'] = 'true';
     return headers;
@@ -69,7 +79,9 @@ export async function partnerResponseCorsHeaders(
   const eligible = succeeded
     ? clientId !== undefined && (await directory.clientOwnsOrigin(clientId, origin))
     : await directory.isRegisteredOrigin(origin);
-  if (!eligible) return headers;
+  if (!eligible) {
+    return headers;
+  }
   headers['Access-Control-Allow-Origin'] = origin;
   headers['Access-Control-Expose-Headers'] = EXPOSED_RESPONSE_HEADERS;
   return headers;

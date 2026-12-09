@@ -3,15 +3,23 @@ import { logger } from '../utils/logger';
 
 export function workerConfig(environment: Readonly<Record<string, string | undefined>> = process.env) {
   const role = environment.WORKER_ROLE;
-  if (!BACKGROUND_WORKER_ROLES.includes(role as BackgroundWorkerRole)) throw new Error('Invalid WORKER_ROLE');
-  if (environment.READ_REPLICA_URL) throw new Error('Workers must not configure READ_REPLICA_URL');
+  if (!BACKGROUND_WORKER_ROLES.includes(role as BackgroundWorkerRole)) {
+    throw new Error('Invalid WORKER_ROLE');
+  }
+  if (environment.READ_REPLICA_URL) {
+    throw new Error('Workers must not configure READ_REPLICA_URL');
+  }
   for (const [name, expected] of Object.entries({ DB_POOL_MAX: '2', PGBOSS_POOL_SIZE: '1', WORKER_CONCURRENCY: '1' })) {
-    if (environment[name] !== undefined && environment[name] !== expected) throw new Error(`Invalid ${name}`);
+    if (environment[name] !== undefined && environment[name] !== expected) {
+      throw new Error(`Invalid ${name}`);
+    }
   }
   if (environment.WORKER_PAUSED !== undefined && !['true', 'false'].includes(environment.WORKER_PAUSED)) {
     throw new Error('WORKER_PAUSED must be true or false');
   }
-  if (!environment.DATABASE_URL) throw new Error('Missing DATABASE_URL');
+  if (!environment.DATABASE_URL) {
+    throw new Error('Missing DATABASE_URL');
+  }
   const database = new URL(environment.DATABASE_URL);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(database.hostname);
   const supportedOptions = new Set(['sslmode', 'application_name']);
@@ -22,13 +30,16 @@ export function workerConfig(environment: Readonly<Record<string, string | undef
       (name) => !supportedOptions.has(name) || database.searchParams.getAll(name).length !== 1,
     ) ||
     (!local && database.searchParams.get('sslmode') !== 'verify-full')
-  )
+  ) {
     throw new Error('DATABASE_URL must unambiguously verify TLS for remote PostgreSQL');
+  }
   // Validated for every role so a typo fails at boot, not on the first run.
   routineCycleLimits(environment);
   selfHealMaxDrainBatches(environment);
   const healthPort = Number(environment.HEALTH_PORT ?? 9090);
-  if (!Number.isInteger(healthPort) || healthPort < 1 || healthPort > 65535) throw new Error('Invalid HEALTH_PORT');
+  if (!Number.isInteger(healthPort) || healthPort < 1 || healthPort > 65535) {
+    throw new Error('Invalid HEALTH_PORT');
+  }
   return {
     role: role as BackgroundWorkerRole,
     paused: environment.WORKER_PAUSED !== 'false',
@@ -107,11 +118,19 @@ export function routineCycleLimits(environment: Readonly<Record<string, string |
 } {
   const read = (name: string, fallback: number, max: number, tooHigh?: string): number => {
     const raw = environment[name];
-    if (raw === undefined || raw.trim() === '') return fallback;
-    if (!/^\d+$/.test(raw.trim())) throw new Error(`Invalid ${name}`);
+    if (raw === undefined || raw.trim() === '') {
+      return fallback;
+    }
+    if (!/^\d+$/.test(raw.trim())) {
+      throw new Error(`Invalid ${name}`);
+    }
     const value = Number(raw.trim());
-    if (value > max && tooHigh) throw new Error(`Invalid ${name}: ${tooHigh}`);
-    if (value < 1 || value > max) throw new Error(`Invalid ${name}`);
+    if (value > max && tooHigh) {
+      throw new Error(`Invalid ${name}: ${tooHigh}`);
+    }
+    if (value < 1 || value > max) {
+      throw new Error(`Invalid ${name}`);
+    }
     return value;
   };
   return {
@@ -140,10 +159,16 @@ export function selfHealMaxDrainBatches(
   // The same 20 as SELF_HEAL_DEFAULT_MAX_DRAIN_BATCHES in @boardsesh/db, spelled
   // out here because this module must not import the database packages before
   // configureWorkerPools has run.
-  if (raw === undefined || raw.trim() === '') return 20;
-  if (!/^\d+$/.test(raw.trim())) throw new Error('Invalid SELF_HEAL_MAX_DRAIN_BATCHES');
+  if (raw === undefined || raw.trim() === '') {
+    return 20;
+  }
+  if (!/^\d+$/.test(raw.trim())) {
+    throw new Error('Invalid SELF_HEAL_MAX_DRAIN_BATCHES');
+  }
   const value = Number(raw.trim());
-  if (value < 1 || value > 200) throw new Error('Invalid SELF_HEAL_MAX_DRAIN_BATCHES');
+  if (value < 1 || value > 200) {
+    throw new Error('Invalid SELF_HEAL_MAX_DRAIN_BATCHES');
+  }
   return value;
 }
 
@@ -169,13 +194,19 @@ export function requireProviderSecrets(
   const missing = new Set<string>();
   for (const family of families) {
     for (const secret of PROVIDER_FAMILY_SECRETS[family.name] ?? []) {
-      if (!environment[secret]) missing.add(secret);
+      if (!environment[secret]) {
+        missing.add(secret);
+      }
     }
   }
-  if (!missing.size) return true;
+  if (!missing.size) {
+    return true;
+  }
   const missingNames = [...missing].sort();
   const message = `Worker role ${role} needs ${missingNames.join(', ')}`;
-  if (!paused) throw new Error(message);
+  if (!paused) {
+    throw new Error(message);
+  }
   logger.warn(`[worker] starting paused without provider secrets: ${message}`, { missing: missingNames });
   return false;
 }

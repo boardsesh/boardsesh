@@ -52,7 +52,9 @@ vi.mock('../db/client', () => {
           ];
     const selection = {
       from: (table: unknown) => {
-        if (table === authSessionDenials || table === authEmailProjection) rows = [];
+        if (table === authSessionDenials || table === authEmailProjection) {
+          rows = [];
+        }
         return selection;
       },
       leftJoin: () => selection,
@@ -222,10 +224,14 @@ function makeResponse(): MockRes {
     writeHead(status, headers) {
       this.statusCode = status;
       this.headersSent = true;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;
@@ -721,9 +727,13 @@ describe('Rate limiting', () => {
     const expectedKey = `refresh:${crypto.createHash('sha256').update(refreshToken).digest('hex')}`;
     const observedKeys: string[] = [];
     const actualSet = Object.getOwnPropertyDescriptor(Map.prototype, 'set')?.value as typeof Map.prototype.set;
-    if (typeof actualSet !== 'function') throw new Error('Map intrinsic unavailable');
+    if (typeof actualSet !== 'function') {
+      throw new Error('Map intrinsic unavailable');
+    }
     const set = vi.spyOn(Map.prototype, 'set').mockImplementation(function (key, entry) {
-      if (typeof key === 'string' && key.startsWith('refresh:')) observedKeys.push(key);
+      if (typeof key === 'string' && key.startsWith('refresh:')) {
+        observedKeys.push(key);
+      }
       return actualSet.call(this, key, entry);
     });
     try {
@@ -909,7 +919,9 @@ describe('Rate limiting', () => {
         res as unknown as ServerResponse,
       );
       expect(res.statusCode).toBe(requestIndex < 10 ? 401 : 429);
-      if (requestIndex === 10) expect(Number(res.headers['Retry-After'])).toBeGreaterThan(0);
+      if (requestIndex === 10) {
+        expect(Number(res.headers['Retry-After'])).toBeGreaterThan(0);
+      }
     }
     expect(mockedDatabase.select).toHaveBeenCalledTimes(10);
     expect(mockedDatabase.transaction).not.toHaveBeenCalled();
@@ -921,7 +933,9 @@ describe('Rate limiting', () => {
     const actualIterator = Map.prototype[Symbol.iterator];
     let invalidCapacityScans = 0;
     const iterator = vi.spyOn(Map.prototype, Symbol.iterator).mockImplementation(function () {
-      if (this.has('refresh:invalid-test-0')) invalidCapacityScans++;
+      if (this.has('refresh:invalid-test-0')) {
+        invalidCapacityScans++;
+      }
       return actualIterator.call(this);
     });
     try {
@@ -1251,7 +1265,9 @@ describe('handleNativeAuthRevoke', () => {
           return {
             set: () => ({
               where: () => {
-                if (table === notificationDevices) throw new Error('device write unavailable');
+                if (table === notificationDevices) {
+                  throw new Error('device write unavailable');
+                }
                 stagedTokenRevocation = true;
                 return { returning: async () => [{ userId: 'user-rollback' }] };
               },
@@ -1289,8 +1305,12 @@ async function createTestJwt(
     .setIssuedAt()
     .setExpirationTime(options.expiresIn ?? '1h');
 
-  if (options.issuer !== undefined) builder.setIssuer(options.issuer);
-  if (options.audience !== undefined) builder.setAudience(options.audience);
+  if (options.issuer !== undefined) {
+    builder.setIssuer(options.issuer);
+  }
+  if (options.audience !== undefined) {
+    builder.setAudience(options.audience);
+  }
 
   return builder.sign(jwtSecret);
 }
@@ -1450,7 +1470,9 @@ it('preserves a consumed transfer across separate consumer clocks and independen
   const publisher = {
     exists: vi.fn(async (key: string) => ((entries.get(key) ?? 0) > redisWall ? 1 : 0)),
     set: vi.fn(async (key: string, _contents: string, _expiry: string, seconds: number) => {
-      if ((entries.get(key) ?? 0) > redisWall) return null;
+      if ((entries.get(key) ?? 0) > redisWall) {
+        return null;
+      }
       entries.set(key, redisWall + seconds * 1000);
       return 'OK';
     }),

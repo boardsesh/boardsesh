@@ -16,14 +16,18 @@ async function main() {
   const db = drizzle(connection);
   try {
     const [testUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, 'test@boardsesh.com'));
-    if (!testUser) throw new Error('The local test@boardsesh.com fixture account must exist first.');
+    if (!testUser) {
+      throw new Error('The local test@boardsesh.com fixture account must exist first.');
+    }
     const climbs = await db
       .select({ uuid: boardClimbs.uuid, name: boardClimbs.name, layoutId: boardClimbs.layoutId })
       .from(boardClimbs)
       .where(and(eq(boardClimbs.boardType, 'tension'), eq(boardClimbs.isDraft, false), eq(boardClimbs.isListed, true)))
       .orderBy(asc(boardClimbs.uuid))
       .limit(12);
-    if (climbs.length < 12) throw new Error('Load the real Tension climb catalogue before seeding.');
+    if (climbs.length < 12) {
+      throw new Error('Load the real Tension climb catalogue before seeding.');
+    }
     const communityOwnerId = 'ios-performance-community-fixture-v1';
     const fixedTimestamp = new Date('2026-09-08T00:00:00Z');
     const fixtureUuids: string[] = [];
@@ -60,7 +64,9 @@ async function main() {
             .select({ id: playlists.id })
             .from(playlists)
             .where(eq(playlists.uuid, uuid));
-          if (!playlist) throw new Error(`Fixture insert missing: ${uuid}`);
+          if (!playlist) {
+            throw new Error(`Fixture insert missing: ${uuid}`);
+          }
           await transaction
             .insert(playlistOwnership)
             .values({
@@ -87,7 +93,9 @@ async function main() {
       .select({ uuid: playlists.uuid })
       .from(playlists)
       .where(inArray(playlists.uuid, fixtureUuids));
-    if (seededPlaylists.length !== 400) throw new Error('Incomplete fixture set.');
+    if (seededPlaylists.length !== 400) {
+      throw new Error('Incomplete fixture set.');
+    }
     const identity = { version: 1, boardType: 'tension', angle: 40, owned: 200, community: 200, climbs, fixtureUuids };
     const artifact = { ...identity, sha256: createHash('sha256').update(JSON.stringify(identity)).digest('hex') };
     const outputDirectory = resolve(process.cwd(), '.boardsesh');

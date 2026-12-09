@@ -71,7 +71,9 @@ export async function publishSessionWallChanged(sessionId: string): Promise<void
       .from(dbSchema.boardSessions)
       .where(eq(dbSchema.boardSessions.id, sessionId))
       .limit(1);
-    if (!session || toBoardId(session.boardId)) return;
+    if (!session || toBoardId(session.boardId)) {
+      return;
+    }
     const event: SessionBoardPathChangedMessage = {
       __typename: 'SessionBoardPathChanged',
       boardPath: session.boardPath ?? '',
@@ -91,7 +93,9 @@ export async function publishSessionWallChanged(sessionId: string): Promise<void
  */
 export async function publishSessionWallChangedByTick(sessionId: string, tickUuid: string): Promise<void> {
   try {
-    if (await tickMovedSessionWall(sessionId, tickUuid)) await publishSessionWallChanged(sessionId);
+    if (await tickMovedSessionWall(sessionId, tickUuid)) {
+      await publishSessionWallChanged(sessionId);
+    }
   } catch (error) {
     logger.warn(`[session-wall-refresh] tick wall check for ${sessionId} failed: ${String(error)}`);
   }

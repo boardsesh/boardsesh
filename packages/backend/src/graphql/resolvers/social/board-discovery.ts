@@ -140,12 +140,18 @@ export async function loadPopularGymClimbs(
   gymUuid: string,
   boards: readonly PreviewBoard[],
 ): Promise<Map<number, BoardDiscoveryClimb>> {
-  if (boards.length === 0 || boards.length > 12) return new Map();
+  if (boards.length === 0 || boards.length > 12) {
+    return new Map();
+  }
   const boardScopes = boards.flatMap((board) => {
     const setTokens = board.setIds.split(',').map((token) => token.trim());
-    if (setTokens.length === 0 || setTokens.some((token) => !/^\d+$/.test(token))) return [];
+    if (setTokens.length === 0 || setTokens.some((token) => !/^\d+$/.test(token))) {
+      return [];
+    }
     const setIds = setTokens.map(Number);
-    if (setIds.some((setId) => !Number.isSafeInteger(setId))) return [];
+    if (setIds.some((setId) => !Number.isSafeInteger(setId))) {
+      return [];
+    }
     return [
       and(
         eq(boardseshTicks.boardId, board.boardId),
@@ -161,7 +167,9 @@ export async function loadPopularGymClimbs(
       )!,
     ];
   });
-  if (boardScopes.length === 0) return new Map();
+  if (boardScopes.length === 0) {
+    return new Map();
+  }
 
   const angleLogs = count(boardseshTicks.id);
   // Aggregate/window composition has no Drizzle builder equivalent. All SQL
@@ -246,7 +254,9 @@ export const boardDiscoveryQueries = {
       label: 'BoardDiscovery',
       load: () => rankDiscoverableBoards(gymUuid),
     });
-    if (ranking.length === 0) return [];
+    if (ranking.length === 0) {
+      return [];
+    }
 
     // The cheap half, live on every request: ~40 primary-key probes (~180
     // buffers, under 1 ms) that re-apply every visibility rule to the cached ids

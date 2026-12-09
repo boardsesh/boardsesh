@@ -46,18 +46,26 @@ export function createAnalytics(
   const { shouldSkip, onDebug, eventSampler } = options;
 
   function resolveClient(): PostHogClient | null {
-    if (shouldSkip?.()) return null;
+    if (shouldSkip?.()) {
+      return null;
+    }
     return getClient();
   }
 
   return {
     track(name, properties, options) {
-      if (shouldSkip?.()) return;
+      if (shouldSkip?.()) {
+        return;
+      }
       onDebug?.(name, properties);
       const client = getClient();
-      if (!client) return;
+      if (!client) {
+        return;
+      }
       const sampledEvent = eventSampler?.(name, properties);
-      if (sampledEvent?.included === false) return;
+      if (sampledEvent?.included === false) {
+        return;
+      }
       const eventProperties = sampledEvent ? sampledEvent.properties : properties;
       // Only forward options when there are some, so every existing call still
       // reaches the SDK as the same two-argument capture.
@@ -69,29 +77,42 @@ export function createAnalytics(
     },
     capture(name, properties, options) {
       const client = resolveClient();
-      if (!client) return false;
+      if (!client) {
+        return false;
+      }
       const sampledEvent = eventSampler?.(name, properties);
-      if (sampledEvent?.included === false) return true;
+      if (sampledEvent?.included === false) {
+        return true;
+      }
       const eventProperties = sampledEvent ? sampledEvent.properties : properties;
-      if (options) client.capture(name, sanitizeForPosthog(eventProperties), options);
-      else client.capture(name, sanitizeForPosthog(eventProperties));
+      if (options) {
+        client.capture(name, sanitizeForPosthog(eventProperties), options);
+      } else {
+        client.capture(name, sanitizeForPosthog(eventProperties));
+      }
       return true;
     },
     identify(distinctId, properties) {
       const client = resolveClient();
-      if (!client) return false;
+      if (!client) {
+        return false;
+      }
       client.identify(distinctId, sanitizeForPosthog(properties));
       return true;
     },
     setPersonProperties(set, setOnce) {
       const client = resolveClient();
-      if (!client) return false;
+      if (!client) {
+        return false;
+      }
       client.setPersonProperties(sanitizeForPosthog(set), sanitizeForPosthog(setOnce));
       return true;
     },
     reset() {
       const client = resolveClient();
-      if (!client) return false;
+      if (!client) {
+        return false;
+      }
       client.reset();
       return true;
     },

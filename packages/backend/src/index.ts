@@ -51,13 +51,15 @@ async function main() {
   // otherwise throws one fixed code and the process exits; after an authority
   // switch it boots inert instead (docs/auth/better-auth-identity-mirror.md).
   const identityMirror = await qualifyIdentityMirrorAtStartup();
-  if (identityMirror?.state === 'qualified')
+  if (identityMirror?.state === 'qualified') {
     logger.info(`[IdentityMirror] Qualified at writer epoch ${identityMirror.authority.epoch}`);
-  else if (identityMirror?.state === 'inert')
-    // An error, so Sentry records every boot in this state.
+  } else if (identityMirror?.state === 'inert')
+  // An error, so Sentry records every boot in this state.
+  {
     logger.error(
       `[IdentityMirror] Inert (${identityMirror.reason}): mirrored credential writes refuse until a redeploy with AUTH_IDENTITY_MIRROR=off or the current CURRENT_STORE_AUTH_WRITER_EPOCH`,
     );
+  }
 
   // The durable job queue (docs/integrations/partner-workouts-internal.md, "The job queue").
   //
@@ -145,7 +147,9 @@ async function main() {
   let shuttingDown = false;
 
   async function shutdown() {
-    if (shuttingDown) return;
+    if (shuttingDown) {
+      return;
+    }
     shuttingDown = true;
 
     logger.info('\nShutting down Boardsesh Daemon...');
@@ -181,8 +185,11 @@ async function main() {
         // argument rather than by throwing. Log it, but resolve either way:
         // everything after the await — Redis disconnect, DB pool close, Sentry
         // flush — has to run regardless, and rejecting would skip all of it.
-        if (closeError) logger.warn('HTTP server close reported an error:', closeError);
-        else logger.info('HTTP server closed');
+        if (closeError) {
+          logger.warn('HTTP server close reported an error:', closeError);
+        } else {
+          logger.info('HTTP server closed');
+        }
         resolve();
       });
     });
@@ -215,8 +222,11 @@ async function main() {
     await new Promise<void>((resolve) => {
       wss.close((closeError) => {
         // Same contract as the HTTP close above: surface the error, keep going.
-        if (closeError) logger.warn('WebSocket server close reported an error:', closeError);
-        else logger.info('WebSocket server closed');
+        if (closeError) {
+          logger.warn('WebSocket server close reported an error:', closeError);
+        } else {
+          logger.info('WebSocket server closed');
+        }
         resolve();
       });
     });

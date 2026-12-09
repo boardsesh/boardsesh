@@ -30,7 +30,9 @@ function whiteContrast(hex: string): number {
 
 function oklchOf(hex: string) {
   const color = hexToOklch(hex);
-  if (!color) throw new Error(`Not a hex colour: ${hex}`);
+  if (!color) {
+    throw new Error(`Not a hex colour: ${hex}`);
+  }
   return color;
 }
 
@@ -86,7 +88,9 @@ describe('white on a spine', () => {
     for (const kind of PLAYLIST_MIX_KINDS) {
       expect(whiteContrast(PLAYLIST_MIX_IDENTITIES[kind].color)).toBeGreaterThanOrEqual(6);
     }
-    for (const color of COVER_FALLBACK_PALETTE) expect(whiteContrast(color)).toBeGreaterThanOrEqual(6);
+    for (const color of COVER_FALLBACK_PALETTE) {
+      expect(whiteContrast(color)).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it('clears 3:1, the bar for a glyph, on a climber colour tamed anywhere in the window', () => {

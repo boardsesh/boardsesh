@@ -45,7 +45,9 @@ const queuedDeletion = (personsFound = 1) => ({
 });
 
 function requestUrl(input: string | URL | Request): string {
-  if (typeof input === 'string') return input;
+  if (typeof input === 'string') {
+    return input;
+  }
   return input instanceof URL ? input.href : input.url;
 }
 
@@ -59,14 +61,18 @@ function mockPosthog({
 }: { lookup?: () => Reply; deletion?: () => Reply } = {}) {
   return vi.fn<typeof fetch>(async (input) => {
     const reply = requestUrl(input).endsWith('/query/') ? lookup() : deletion();
-    if (reply instanceof Error) throw reply;
+    if (reply instanceof Error) {
+      throw reply;
+    }
     return reply;
   });
 }
 
 function callTo(fetchImpl: ReturnType<typeof mockPosthog>, pathSuffix: string) {
   const call = fetchImpl.mock.calls.find(([input]) => requestUrl(input).endsWith(pathSuffix));
-  if (!call) throw new Error(`no call to ${pathSuffix}`);
+  if (!call) {
+    throw new Error(`no call to ${pathSuffix}`);
+  }
   const [input, init] = call;
   const body = typeof init?.body === 'string' ? init.body : 'null';
   return { url: requestUrl(input), init, body: JSON.parse(body) as Record<string, unknown> };

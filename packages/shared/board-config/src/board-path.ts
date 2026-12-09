@@ -35,14 +35,18 @@ export type ParsedBoardPath = {
  * board-entity URL shape is intentionally not parsed (returns `null`).
  */
 export function parseBoardPath(path: string): ParsedBoardPath | null {
-  if (!path) return null;
+  if (!path) {
+    return null;
+  }
   const segments = path.split('/').filter((segment) => segment.length > 0);
   // Drop a leading locale segment (two lowercase letters). No board name is two
   // characters, so this can't swallow a real board segment.
   if (segments.length > 0 && /^[a-z]{2}$/.test(segments[0])) {
     segments.shift();
   }
-  if (segments.length < 4) return null;
+  if (segments.length < 4) {
+    return null;
+  }
 
   const [boardName, layoutRaw, sizeRaw, setIds, angleRaw] = segments;
   const layoutId = Number(layoutRaw);
@@ -74,7 +78,9 @@ export type ParsedNamedBoardPath = {
  * path that isn't a named-board path.
  */
 export function parseNamedBoardPath(path: string): ParsedNamedBoardPath | null {
-  if (!path) return null;
+  if (!path) {
+    return null;
+  }
   const segments = path.split('/').filter((segment) => segment.length > 0);
   // Drop a leading locale segment (two lowercase letters). The `/b/` marker is a
   // single character, so this can't swallow it.
@@ -83,9 +89,13 @@ export function parseNamedBoardPath(path: string): ParsedNamedBoardPath | null {
   }
   // Named-board shape: `b/{slug}[/{angle}][/...]`. No positional board path uses
   // `b` as its board-name segment, so this prefix is unambiguous.
-  if (segments.length < 2 || segments[0] !== 'b') return null;
+  if (segments.length < 2 || segments[0] !== 'b') {
+    return null;
+  }
   const slug = segments[1];
-  if (!slug) return null;
+  if (!slug) {
+    return null;
+  }
 
   const angleRaw = segments[2];
   const angle = angleRaw !== undefined && /^-?\d+$/.test(angleRaw) ? Number(angleRaw) : null;

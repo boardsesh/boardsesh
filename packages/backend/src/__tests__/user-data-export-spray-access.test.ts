@@ -150,7 +150,9 @@ afterEach(async () => {
     .delete(boardClimbs)
     .where(inArray(boardClimbs.uuid, [sharedAuthoredUuid, sharedOwnerClimbUuid, ownClimbUuid]));
   await db.delete(sprayWalls).where(inArray(sprayWalls.boardUuid, [sharedBoardUuid, ownBoardUuid]));
-  if (gymId !== null) await db.delete(gyms).where(eq(gyms.id, gymId));
+  if (gymId !== null) {
+    await db.delete(gyms).where(eq(gyms.id, gymId));
+  }
   await db.delete(users).where(inArray(users.id, [climberId, wallOwnerId]));
   gymId = null;
 });
@@ -168,9 +170,11 @@ describe('spray visibility when generating a personal archive', () => {
         expect.arrayContaining([sharedAuthoredUuid, ownClimbUuid]),
       );
       expect(before.ticks.find((tick) => tick.climbUuid === aliasUuid)?.climbName).toBe('Shared wall owner route');
-      if (change === 'wall becomes private')
+      if (change === 'wall becomes private') {
         await db.update(userBoards).set({ isPublic: false }).where(eq(userBoards.uuid, sharedBoardUuid));
-      else await db.delete(gymMembers).where(and(eq(gymMembers.gymId, gymId!), eq(gymMembers.userId, climberId)));
+      } else {
+        await db.delete(gymMembers).where(and(eq(gymMembers.gymId, gymId!), eq(gymMembers.userId, climberId)));
+      }
 
       const after = await buildUserDataArchive(db, climberId, 'spray', '2026-W41');
       expect(after.climbs).toEqual([

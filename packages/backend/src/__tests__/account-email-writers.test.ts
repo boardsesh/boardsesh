@@ -36,8 +36,9 @@ async function seed(email: string, options: { password?: boolean; verified?: boo
     name: 'Synthetic writer climber',
     emailVerified: options.verified === false ? null : new Date('2026-01-02T03:04:05Z'),
   });
-  if (options.password !== false)
+  if (options.password !== false) {
     await db.insert(userCredentials).values({ userId: id, passwordHash: '$2b$12$synthetic-not-a-real-hash' });
+  }
   seeded.push(id);
   return id;
 }
@@ -103,7 +104,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (seeded.length) await db.delete(users).where(inArray(users.id, seeded.splice(0)));
+  if (seeded.length) {
+    await db.delete(users).where(inArray(users.id, seeded.splice(0)));
+  }
 });
 
 describe('native registration', () => {
@@ -230,8 +233,12 @@ describe('native Google and Apple sign-in (legacy mode)', () => {
         const [waiting] = await db.execute<{ waiting: boolean }>(
           sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock') AS waiting`,
         );
-        if (waiting?.waiting) break;
-        if (Date.now() > deadline) throw new Error('The sign-in never waited on the concurrent link');
+        if (waiting?.waiting) {
+          break;
+        }
+        if (Date.now() > deadline) {
+          throw new Error('The sign-in never waited on the concurrent link');
+        }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       releaseHolder();

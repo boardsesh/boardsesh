@@ -50,7 +50,9 @@ function hasLiteralContent(query: string): boolean {
 
 export function climbNameLikePattern(query: string): string {
   const trimmedQuery = query.trim();
-  if (!hasLiteralContent(trimmedQuery)) return `%${escapeLikeMetacharacters(query)}%`;
+  if (!hasLiteralContent(trimmedQuery)) {
+    return `%${escapeLikeMetacharacters(query)}%`;
+  }
   const foldedQuery = escapeLikeMetacharacters(trimmedQuery)
     .replace(APOSTROPHE_OR_QUOTE, '_')
     .replace(HYPHEN_OR_DASH, '_');

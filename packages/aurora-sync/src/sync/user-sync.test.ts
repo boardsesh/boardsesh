@@ -881,7 +881,9 @@ describe('upsertTableData circuits — race-guard suppression + owner lookup SQL
     const arbitrationEvents = calls
       .filter((call) => call.kind === 'execute' || (call.kind === 'insert' && call.table === boardCircuits))
       .map((call) => {
-        if (call.kind === 'insert') return 'source-upsert';
+        if (call.kind === 'insert') {
+          return 'source-upsert';
+        }
         const parameters = new PgDialect().sqlToQuery(call.args[0] as never).params;
         return parameters.find((parameter) => typeof parameter === 'string');
       });

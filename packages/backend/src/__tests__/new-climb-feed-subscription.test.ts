@@ -119,7 +119,9 @@ async function firstAnnouncedClimb(
   );
   const next = iterator.next();
   await vi.waitFor(() => expect(channel.push).not.toBeNull());
-  for (const uuid of uuids) channel.push?.(eventFor(uuid));
+  for (const uuid of uuids) {
+    channel.push?.(eventFor(uuid));
+  }
   const result = await next;
   await iterator.return(undefined);
   return result.done ? null : result.value.newClimbCreated.climb;

@@ -51,7 +51,9 @@ export async function cleanupNativeRefreshRows(
         .from(users)
         .where(eq(users.id, userId))
         .for('update');
-      if (!subject) return 0;
+      if (!subject) {
+        return 0;
+      }
       const removed = await transaction
         .delete(mobileRefreshTokens)
         .where(and(eq(mobileRefreshTokens.userId, userId), expired, noLiveDescendant))

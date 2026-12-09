@@ -67,9 +67,13 @@ describe('createInvalidationBatch', () => {
     const { client, filtersFor } = recordingClient();
     const batch = createInvalidationBatch(client);
 
-    if (unscopedFirst) batch.add([['infiniteSearchClimbs']]);
+    if (unscopedFirst) {
+      batch.add([['infiniteSearchClimbs']]);
+    }
     batch.add([['infiniteSearchClimbs']], SPRAY_36);
-    if (!unscopedFirst) batch.add([['infiniteSearchClimbs']]);
+    if (!unscopedFirst) {
+      batch.add([['infiniteSearchClimbs']]);
+    }
     batch.flush();
 
     expect(filtersFor('infiniteSearchClimbs')).toEqual([{ queryKey: ['infiniteSearchClimbs'] }]);
@@ -119,7 +123,9 @@ describe('createInvalidationBatch', () => {
 
   it('tries every key of a flush that throws, reports the first failure, and does not replay it', () => {
     const invalidateQueries = vi.fn<QueryInvalidator['invalidateQueries']>((filters) => {
-      if (filters.queryKey[0] === 'logbook') throw new Error('logbook reader is gone');
+      if (filters.queryKey[0] === 'logbook') {
+        throw new Error('logbook reader is gone');
+      }
     });
     const batch = createInvalidationBatch({ invalidateQueries });
 

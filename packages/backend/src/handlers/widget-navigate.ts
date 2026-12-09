@@ -33,10 +33,16 @@ interface WidgetNavigateBody {
  * shipped iOS widget, which always sends it.
  */
 function isValidBody(body: unknown): body is WidgetNavigateBody {
-  if (typeof body !== 'object' || body === null) return false;
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
   const candidate = body as Record<string, unknown>;
-  if (typeof candidate.sessionId !== 'string' || candidate.sessionId.length === 0) return false;
-  if (candidate.action !== 'next' && candidate.action !== 'previous') return false;
+  if (typeof candidate.sessionId !== 'string' || candidate.sessionId.length === 0) {
+    return false;
+  }
+  if (candidate.action !== 'next' && candidate.action !== 'previous') {
+    return false;
+  }
   if (
     typeof candidate.currentIndex !== 'number' ||
     !Number.isInteger(candidate.currentIndex) ||
@@ -111,7 +117,9 @@ export async function handleWidgetNavigate(req: IncomingMessage, res: ServerResp
   // CORS headers (allow the widget's URLSession to call this).
   // applyCorsHeaders already replies 200 for OPTIONS preflight and returns
   // false, so we short-circuit on that path.
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': 'application/json' });

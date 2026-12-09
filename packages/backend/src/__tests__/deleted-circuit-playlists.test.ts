@@ -344,7 +344,9 @@ describe('deleted circuit playlists stay deleted (#7240)', () => {
     await insertLinkedTensionAccount(db, USER_A, TENSION_CLIMB);
     await tensionCycle(USER_A);
     await kilterCycle(USER_A);
-    for (const playlist of await ownedPlaylists(USER_A)) await deletePlaylist(USER_A, playlist.uuid);
+    for (const playlist of await ownedPlaylists(USER_A)) {
+      await deletePlaylist(USER_A, playlist.uuid);
+    }
     expect((await deletedRows(USER_A)).map((row) => row.boardType)).toEqual(['kilter', FIXTURE_BOARD]);
 
     await deleteAuroraCredential(USER_A, 'kilter');

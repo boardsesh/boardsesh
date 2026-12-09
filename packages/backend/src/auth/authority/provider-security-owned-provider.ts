@@ -46,12 +46,17 @@ export async function admitOwnedProviderForRenewal(
       observed.generation !== owner.generation ||
       owner.userId !== session.userId ||
       owner.generation !== session.generation
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'ownership_conflict');
+    }
     const [user] = await transaction.select().from(users).where(eq(users.id, session.userId));
-    if (!user) throw new ProviderSecurityRefusal('unauthenticated', 'invalid_proof');
+    if (!user) {
+      throw new ProviderSecurityRefusal('unauthenticated', 'invalid_proof');
+    }
     const now = await providerDatabaseNow(transaction);
-    if (now.getTime() >= session.expiresAt.getTime()) throw new ProviderSecurityRefusal('unauthenticated', 'expired');
+    if (now.getTime() >= session.expiresAt.getTime()) {
+      throw new ProviderSecurityRefusal('unauthenticated', 'expired');
+    }
     return {
       outcome: 'owned' as const,
       user: {

@@ -262,7 +262,9 @@ export async function assertSprayWallNotArchivedUnderLock(
     .from(dbSchema.sprayWalls)
     .where(eq(dbSchema.sprayWalls.id, wallId))
     .limit(1);
-  if (row?.archivedAt != null) throw sprayWallArchivedError();
+  if (row?.archivedAt != null) {
+    throw sprayWallArchivedError();
+  }
 }
 
 /**
@@ -323,9 +325,15 @@ async function viewerIsWallPrincipal(
   userId: string | null | undefined,
   isGymMember: GymMembershipResolver = viewerIsGymMember,
 ): Promise<boolean> {
-  if (!userId) return false;
-  if (board.ownerId === userId) return true;
-  if (board.gymId == null) return false;
+  if (!userId) {
+    return false;
+  }
+  if (board.ownerId === userId) {
+    return true;
+  }
+  if (board.gymId == null) {
+    return false;
+  }
   return isGymMember(board.gymId, userId);
 }
 
@@ -377,7 +385,9 @@ export async function viewerCanSeeSprayWall(
   board: UserBoardRow,
   userId: string | null | undefined,
 ): Promise<boolean> {
-  if (wall.hiddenAt != null) return board.ownerId === userId;
+  if (wall.hiddenAt != null) {
+    return board.ownerId === userId;
+  }
   if (userId && userId !== board.ownerId) {
     const [revoked] = await db
       .select({ userId: dbSchema.resourceGrants.userId })
@@ -391,11 +401,17 @@ export async function viewerCanSeeSprayWall(
         ),
       )
       .limit(1);
-    if (revoked) return false;
+    if (revoked) {
+      return false;
+    }
   }
   const privacy = await getResourcePrivacy('board', board.uuid);
-  if (privacy?.hasOverride) return canAccessResource('board', board.uuid, userId);
-  if (board.isPublic || board.isUnlisted) return canAccessResource('board', board.uuid, userId);
+  if (privacy?.hasOverride) {
+    return canAccessResource('board', board.uuid, userId);
+  }
+  if (board.isPublic || board.isUnlisted) {
+    return canAccessResource('board', board.uuid, userId);
+  }
   return viewerIsWallPrincipal(board, userId);
 }
 
@@ -413,7 +429,9 @@ export async function viewerCanSeeSprayWallByLayout(
   isGymMember?: GymMembershipResolver,
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<boolean> {
-  if (wall.hiddenAt != null) return board.ownerId === userId;
+  if (wall.hiddenAt != null) {
+    return board.ownerId === userId;
+  }
   if (userId && userId !== board.ownerId) {
     const [revoked] = await executor
       .select({ userId: dbSchema.resourceGrants.userId })
@@ -427,11 +445,17 @@ export async function viewerCanSeeSprayWallByLayout(
         ),
       )
       .limit(1);
-    if (revoked) return false;
+    if (revoked) {
+      return false;
+    }
   }
   const privacy = await getResourcePrivacy('board', board.uuid, executor);
-  if (privacy?.hasOverride) return canAccessResourceWithoutLink('board', board.uuid, userId, executor);
-  if (board.isPublic) return canAccessResourceWithoutLink('board', board.uuid, userId, executor);
+  if (privacy?.hasOverride) {
+    return canAccessResourceWithoutLink('board', board.uuid, userId, executor);
+  }
+  if (board.isPublic) {
+    return canAccessResourceWithoutLink('board', board.uuid, userId, executor);
+  }
   return viewerIsWallPrincipal(
     board,
     userId,
@@ -467,12 +491,18 @@ export async function viewerCanWriteSprayClimbs(
   presentedWallUuid: string | null | undefined,
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<boolean> {
-  if (await viewerCanSeeSprayWallByLayout(wall, board, userId, undefined, executor)) return true;
+  if (await viewerCanSeeSprayWallByLayout(wall, board, userId, undefined, executor)) {
+    return true;
+  }
   // A hidden wall hands out no capability: the share link an owner sent before an
   // admin acted stops working, or hiding a wall would not take it off the
   // internet. The owner is already back at the line above.
-  if (wall.hiddenAt != null) return false;
-  if (!board.isUnlisted) return false;
+  if (wall.hiddenAt != null) {
+    return false;
+  }
+  if (!board.isUnlisted) {
+    return false;
+  }
   return presentedWallUuid != null && presentedWallUuid === board.uuid;
 }
 
@@ -485,7 +515,9 @@ export async function viewerCanWriteSprayClimbs(
  */
 async function loadVisibleWall(uuid: string, userId: string | null | undefined): Promise<LoadedWall | undefined> {
   const loaded = await loadWall('uuid', uuid);
-  if (!loaded) return undefined;
+  if (!loaded) {
+    return undefined;
+  }
   return (await viewerCanSeeSprayWall(loaded.wall, loaded.board, userId)) ? loaded : undefined;
 }
 
@@ -501,7 +533,9 @@ async function loadVisibleWallForReader(
   ctx: ConnectionContext,
 ): Promise<{ loaded: LoadedWall; readerId: string | undefined } | undefined> {
   const loaded = await loadWall('uuid', uuid);
-  if (!loaded) return undefined;
+  if (!loaded) {
+    return undefined;
+  }
   const readerId = await readViewerIdForBoard(ctx, loaded.board);
   return (await viewerCanSeeSprayWall(loaded.wall, loaded.board, readerId)) ? { loaded, readerId } : undefined;
 }
@@ -509,7 +543,9 @@ async function loadVisibleWallForReader(
 /** Load a wall for a mutation and assert the caller may edit it. */
 export async function loadEditableWall(ctx: ConnectionContext, uuid: string): Promise<LoadedWall> {
   const loaded = await loadWall('uuid', uuid);
-  if (!loaded) throw notFoundError();
+  if (!loaded) {
+    throw notFoundError();
+  }
   await requireBoardEditAccess(ctx, loaded.board);
   return loaded;
 }
@@ -529,7 +565,9 @@ export async function presignVersionPhoto(version: SprayWallVersionRow): Promise
   height: number | null;
   expiresAt: string;
 } | null> {
-  if (!version.photoKey || !isS3Configured('private')) return null;
+  if (!version.photoKey || !isS3Configured('private')) {
+    return null;
+  }
 
   const [full, thumb] = await Promise.all([
     presignGetObject('private', version.photoKey),
@@ -571,14 +609,18 @@ export function resetSprayFullPhotoPresenceCache(): void {
 
 async function versionHasFullPhoto(photoKey: string): Promise<boolean> {
   const remembered = fullPhotoPresence.get(photoKey);
-  if (remembered !== undefined) return remembered;
+  if (remembered !== undefined) {
+    return remembered;
+  }
 
   // Strict, so an outage throws instead of reading as "missing" and being
   // remembered as a permanent no for this key.
   const present = (await getS3ObjectMetadataStrict('private', sprayWallFullPhotoKey(photoKey))) !== null;
   if (fullPhotoPresence.size >= FULL_PHOTO_PRESENCE_MAX_ENTRIES) {
     const oldest = fullPhotoPresence.keys().next();
-    if (!oldest.done) fullPhotoPresence.delete(oldest.value);
+    if (!oldest.done) {
+      fullPhotoPresence.delete(oldest.value);
+    }
   }
   fullPhotoPresence.set(photoKey, present);
   return present;
@@ -601,11 +643,17 @@ async function versionHasFullPhoto(photoKey: string): Promise<boolean> {
  * photo always renders, so a storage error here is a null, never a failed read.
  */
 export async function presignVersionFullPhoto(version: SprayWallVersionRow): Promise<string | null> {
-  if (!version.photoKey || !isS3Configured('private')) return null;
-  if (!sprayWallPhotoMayHaveFullCopy(version.photoWidth, version.photoHeight)) return null;
+  if (!version.photoKey || !isS3Configured('private')) {
+    return null;
+  }
+  if (!sprayWallPhotoMayHaveFullCopy(version.photoWidth, version.photoHeight)) {
+    return null;
+  }
 
   try {
-    if (!(await versionHasFullPhoto(version.photoKey))) return null;
+    if (!(await versionHasFullPhoto(version.photoKey))) {
+      return null;
+    }
     return (await presignGetObject('private', sprayWallFullPhotoKey(version.photoKey))).url;
   } catch (error) {
     logger.warn('Failed to presign a spray wall full-resolution photo', { versionId: version.id }, error);
@@ -616,8 +664,12 @@ export async function presignVersionFullPhoto(version: SprayWallVersionRow): Pro
 /** How many holds a version put on, and took off, the wall. */
 async function versionHoldDeltas(versionIds: number[]): Promise<Map<number, { added: number; removed: number }>> {
   const deltas = new Map<number, { added: number; removed: number }>();
-  for (const id of versionIds) deltas.set(id, { added: 0, removed: 0 });
-  if (versionIds.length === 0) return deltas;
+  for (const id of versionIds) {
+    deltas.set(id, { added: 0, removed: 0 });
+  }
+  if (versionIds.length === 0) {
+    return deltas;
+  }
 
   const [installed, removed] = await Promise.all([
     db
@@ -634,12 +686,18 @@ async function versionHoldDeltas(versionIds: number[]): Promise<Map<number, { ad
 
   for (const row of installed) {
     const entry = deltas.get(Number(row.versionId));
-    if (entry) entry.added = Number(row.total);
+    if (entry) {
+      entry.added = Number(row.total);
+    }
   }
   for (const row of removed) {
-    if (row.versionId == null) continue;
+    if (row.versionId == null) {
+      continue;
+    }
     const entry = deltas.get(Number(row.versionId));
-    if (entry) entry.removed = Number(row.total);
+    if (entry) {
+      entry.removed = Number(row.total);
+    }
   }
   return deltas;
 }
@@ -686,8 +744,12 @@ async function toGraphQLVersion(
 /** Every version row for these walls, in one round trip, keyed by wall id. */
 async function loadVersionRowsForWalls(wallIds: number[]): Promise<Map<number, SprayWallVersionRow[]>> {
   const byWall = new Map<number, SprayWallVersionRow[]>();
-  for (const id of wallIds) byWall.set(id, []);
-  if (wallIds.length === 0) return byWall;
+  for (const id of wallIds) {
+    byWall.set(id, []);
+  }
+  if (wallIds.length === 0) {
+    return byWall;
+  }
 
   const rows = await db
     .select()
@@ -695,7 +757,9 @@ async function loadVersionRowsForWalls(wallIds: number[]): Promise<Map<number, S
     .where(inArray(dbSchema.sprayWallVersions.wallId, wallIds))
     .orderBy(desc(dbSchema.sprayWallVersions.versionNumber));
 
-  for (const row of rows) byWall.get(Number(row.wallId))?.push(row);
+  for (const row of rows) {
+    byWall.get(Number(row.wallId))?.push(row);
+  }
   return byWall;
 }
 
@@ -802,8 +866,12 @@ function pendingVisibilityForViewer(
   { wall, board }: LoadedWall,
   userId: string | null | undefined,
 ): PendingVisibility | null {
-  if (!userId || board.ownerId !== userId || wall.currentVersionId != null) return null;
-  if (wall.pendingIsPublic == null && wall.pendingIsUnlisted == null) return null;
+  if (!userId || board.ownerId !== userId || wall.currentVersionId != null) {
+    return null;
+  }
+  if (wall.pendingIsPublic == null && wall.pendingIsUnlisted == null) {
+    return null;
+  }
   return { isPublic: wall.pendingIsPublic === true, isUnlisted: wall.pendingIsUnlisted === true };
 }
 
@@ -823,7 +891,9 @@ async function loadSprayWallArchiveFacts(walls: SprayWallRow[]): Promise<SprayWa
     sourcesById: new Map(),
     successorsBySourceId: new Map(),
   };
-  if (walls.length === 0) return facts;
+  if (walls.length === 0) {
+    return facts;
+  }
 
   const sourceIds = [...new Set(walls.map((wall) => wall.resetFromWallId).filter((sourceId) => sourceId != null))];
   const [sources, successors] = await Promise.all([
@@ -860,10 +930,14 @@ async function loadSprayWallArchiveFacts(walls: SprayWallRow[]): Promise<SprayWa
       .orderBy(asc(dbSchema.sprayWalls.id)),
   ]);
 
-  for (const row of sources) facts.sourcesById.set(row.wall.id, row);
+  for (const row of sources) {
+    facts.sourcesById.set(row.wall.id, row);
+  }
   // Ascending, so the newest successor wins if a wall somehow has two.
   for (const row of successors) {
-    if (row.wall.resetFromWallId != null) facts.successorsBySourceId.set(row.wall.resetFromWallId, row);
+    if (row.wall.resetFromWallId != null) {
+      facts.successorsBySourceId.set(row.wall.resetFromWallId, row);
+    }
   }
   return facts;
 }
@@ -889,7 +963,9 @@ async function viewerMayFollowToSuccessor(
   successor: LoadedWall,
   userId: string | null | undefined,
 ): Promise<boolean> {
-  if (await viewerCanSeeSprayWallByLayout(successor.wall, successor.board, userId)) return true;
+  if (await viewerCanSeeSprayWallByLayout(successor.wall, successor.board, userId)) {
+    return true;
+  }
   return (
     successor.wall.hiddenAt == null &&
     archived.wall.hiddenAt == null &&
@@ -901,7 +977,9 @@ async function viewerMayFollowToSuccessor(
 
 /** Whether the caller can edit, without throwing — the `viewerCanEdit` field. */
 async function computeCanEdit(ctx: ConnectionContext, board: UserBoardRow): Promise<boolean> {
-  if (!ctx.isAuthenticated || !ctx.userId) return false;
+  if (!ctx.isAuthenticated || !ctx.userId) {
+    return false;
+  }
   return canEditBoard(ctx.userId, board);
 }
 
@@ -918,7 +996,9 @@ async function resolveReadableVersion(
   canEdit: boolean,
 ): Promise<SprayWallVersionRow | undefined> {
   if (versionNumber == null) {
-    if (wall.currentVersionId == null) return undefined;
+    if (wall.currentVersionId == null) {
+      return undefined;
+    }
     const [current] = await db
       .select()
       .from(dbSchema.sprayWallVersions)
@@ -935,8 +1015,12 @@ async function resolveReadableVersion(
     )
     .limit(1);
 
-  if (!version) return undefined;
-  if (version.status === 'draft' && !canEdit) return undefined;
+  if (!version) {
+    return undefined;
+  }
+  if (version.status === 'draft' && !canEdit) {
+    return undefined;
+  }
   return version;
 }
 
@@ -962,7 +1046,9 @@ async function loadDraftVersion(
     .where(and(eq(dbSchema.sprayWallVersions.id, versionId), eq(dbSchema.sprayWallVersions.wallId, wallId)))
     .limit(1);
 
-  if (!version) throw notFoundError();
+  if (!version) {
+    throw notFoundError();
+  }
   if (version.status !== 'draft') {
     throw new GraphQLError('That wall version is already published and can no longer be edited', {
       extensions: { code: SPRAY_WALL_CODES.versionNotDraft },
@@ -1039,7 +1125,9 @@ const PUBLIC_PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 /** The private-bucket photo key of the wall's published version, if it has one. */
 async function publishedPhotoKey(wall: SprayWallRow): Promise<string | null> {
-  if (wall.currentVersionId == null) return null;
+  if (wall.currentVersionId == null) {
+    return null;
+  }
   const [version] = await db
     .select({ photoKey: dbSchema.sprayWallVersions.photoKey })
     .from(dbSchema.sprayWallVersions)
@@ -1061,7 +1149,9 @@ async function publishedPhotoKey(wall: SprayWallRow): Promise<string | null> {
  * a local backend unable to share a wall at all.
  */
 async function copyWallPhotoToPublicBucket(boardUuid: string, photoKey: string | null): Promise<string | null> {
-  if (!photoKey) return null;
+  if (!photoKey) {
+    return null;
+  }
   if (!isS3Configured('private') || !isS3Configured('media')) {
     logger.warn('Spray wall went public with no public bucket to copy its photo into', { boardUuid });
     return null;
@@ -1090,8 +1180,12 @@ async function copyWallPhotoToPublicBucket(boardUuid: string, photoKey: string |
  * "make this private" on.
  */
 async function deletePublicWallPhoto(key: string | null | undefined): Promise<void> {
-  if (!key || !isS3Configured('media')) return;
-  if (queueDatabaseEffect(() => deletePublicWallPhoto(key))) return;
+  if (!key || !isS3Configured('media')) {
+    return;
+  }
+  if (queueDatabaseEffect(() => deletePublicWallPhoto(key))) {
+    return;
+  }
   try {
     await deleteFromS3('media', key);
   } catch (error) {
@@ -1122,7 +1216,9 @@ async function deletePublicWallPhoto(key: string | null | undefined): Promise<vo
  * presigned private photo, not this.
  */
 function publicWallPhotoUrl(board: UserBoardRow, wall: SprayWallRow): string | null {
-  if (!board.isPublic || wall.hiddenAt != null || !wall.publicPhotoKey || !isS3Configured('media')) return null;
+  if (!board.isPublic || wall.hiddenAt != null || !wall.publicPhotoKey || !isS3Configured('media')) {
+    return null;
+  }
   try {
     return getPublicUrl('media', wall.publicPhotoKey);
   } catch (error) {
@@ -1189,7 +1285,9 @@ export async function refreshPublicWallPhoto(
       logger.warn('Retrying a spray wall public photo copy', { boardUuid }, firstError);
       nextKey = await copyWallPhotoToPublicBucket(boardUuid, photoKey);
     }
-    if (!nextKey) return;
+    if (!nextKey) {
+      return;
+    }
 
     const result = await db.execute(sql`
       UPDATE spray_walls
@@ -1330,7 +1428,9 @@ function pendingVisibilityColumns(input: { isPublic?: boolean; isUnlisted?: bool
 } {
   const isPublic = input.isPublic ?? false;
   const isUnlisted = input.isUnlisted ?? false;
-  if (!isPublic && !isUnlisted) return { pendingIsPublic: null, pendingIsUnlisted: null };
+  if (!isPublic && !isUnlisted) {
+    return { pendingIsPublic: null, pendingIsUnlisted: null };
+  }
   return { pendingIsPublic: isPublic, pendingIsUnlisted: isUnlisted };
 }
 
@@ -1340,7 +1440,9 @@ function pendingVisibilityColumns(input: { isPublic?: boolean; isUnlisted?: bool
  * public one.
  */
 function visibilityReach(visibility: PendingVisibility): number {
-  if (visibility.isPublic) return visibility.isUnlisted ? 2 : 3;
+  if (visibility.isPublic) {
+    return visibility.isUnlisted ? 2 : 3;
+  }
   return visibility.isUnlisted ? 1 : 0;
 }
 
@@ -1373,7 +1475,9 @@ async function narrowToResetSourceUnderLock(
     .innerJoin(dbSchema.userBoards, eq(dbSchema.userBoards.uuid, dbSchema.sprayWalls.boardUuid))
     .where(eq(dbSchema.sprayWalls.id, sourceWallId))
     .limit(1);
-  if (!source) return parked;
+  if (!source) {
+    return parked;
+  }
   // An admin-hidden wall reads as private to everybody but its owner, so a wall
   // hidden after the reset started publishes a private clone.
   const sourceVisibility: PendingVisibility =
@@ -1455,7 +1559,9 @@ async function archiveResetSourceUnderLock(
       ),
     )
     .returning({ boardUuid: dbSchema.sprayWalls.boardUuid, layoutId: dbSchema.sprayWalls.layoutId });
-  if (!archived) return;
+  if (!archived) {
+    return;
+  }
 
   const [successorBoard] = await tx
     .select({
@@ -1466,7 +1572,9 @@ async function archiveResetSourceUnderLock(
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.uuid, successorBoardUuid))
     .limit(1);
-  if (!successorBoard) return;
+  if (!successorBoard) {
+    return;
+  }
 
   const followers = await tx
     .select({ userId: dbSchema.boardFollows.userId, createdAt: dbSchema.boardFollows.createdAt })
@@ -1536,7 +1644,9 @@ async function archiveResetSourceUnderLock(
           ),
         ),
       );
-    for (const member of members) gymMemberIds.add(member.userId);
+    for (const member of members) {
+      gymMemberIds.add(member.userId);
+    }
   }
   const carriedPins = pins.filter(
     (pin) => successorBoard.isPublic || pin.userId === successorBoard.ownerId || gymMemberIds.has(pin.userId),
@@ -1617,13 +1727,17 @@ async function publishDraftUnderLock(
     .from(dbSchema.sprayWalls)
     .where(and(eq(dbSchema.sprayWalls.id, wall.id), isNull(dbSchema.sprayWalls.deletedAt)))
     .limit(1);
-  if (!wallNow) throw notFoundError();
+  if (!wallNow) {
+    throw notFoundError();
+  }
 
   const isFirstPublish = wallNow.currentVersionId == null;
   if (!isFirstPublish) {
     // A draft with a new photo on a live wall is a leftover of the retired
     // in-place reset. It can be discarded, never published.
-    if ((await draftPurpose(tx, wall.id, draft)) === 'reset') throw sprayWallResetRetiredError();
+    if ((await draftPurpose(tx, wall.id, draft)) === 'reset') {
+      throw sprayWallResetRetiredError();
+    }
   }
 
   // Publishing a version that is not NEWER than the published one would walk
@@ -1780,7 +1894,9 @@ async function publishDraftUnderLock(
     .from(dbSchema.sprayWalls)
     .where(eq(dbSchema.sprayWalls.id, wall.id))
     .limit(1);
-  if (frame) await requestSprayWallArtOn(tx, row, frame);
+  if (frame) {
+    await requestSprayWallArtOn(tx, row, frame);
+  }
 
   if (climbsChanged > 0) {
     logger.info('Spray wall publish re-materialised climb integrity', {
@@ -1821,7 +1937,9 @@ export const sprayWallQueries = {
     const validatedUuid = validateInput(UUIDSchema, uuid, 'uuid');
 
     const visible = await loadVisibleWallForReader(validatedUuid, ctx);
-    if (!visible) return null;
+    if (!visible) {
+      return null;
+    }
     const { loaded, readerId } = visible;
     // Projected for ctx.userId, never the key's owner: see loadVisibleWallForReader.
     return toGraphQLWall(
@@ -1848,11 +1966,15 @@ export const sprayWallQueries = {
     if (sprayWallUuid != null) {
       const validatedUuid = validateInput(UUIDSchema, sprayWallUuid, 'sprayWallUuid');
       const linkedWall = await loadVisibleWall(validatedUuid, ctx.userId);
-      if (!linkedWall || linkedWall.wall.layoutId !== layoutId) return null;
+      if (!linkedWall || linkedWall.wall.layoutId !== layoutId) {
+        return null;
+      }
       return toGraphQLWall(linkedWall, ctx.userId, await computeCanEdit(ctx, linkedWall.board));
     }
     const loaded = await loadWall('layoutId', layoutId);
-    if (!loaded || !(await viewerCanSeeSprayWallByLayout(loaded.wall, loaded.board, ctx.userId))) return null;
+    if (!loaded || !(await viewerCanSeeSprayWallByLayout(loaded.wall, loaded.board, ctx.userId))) {
+      return null;
+    }
     return toGraphQLWall(loaded, ctx.userId, await computeCanEdit(ctx, loaded.board));
   },
 
@@ -1868,18 +1990,24 @@ export const sprayWallQueries = {
     // watches `boardNowPlaying` on (docs/boards/wall-devices.md). canEdit below stays on
     // ctx, so a key reads published versions only.
     const visible = await loadVisibleWallForReader(validatedUuid, ctx);
-    if (!visible) return null;
+    if (!visible) {
+      return null;
+    }
     const { loaded, readerId } = visible;
 
     const canEdit = await computeCanEdit(ctx, loaded.board);
     const versionRow = await resolveReadableVersion(loaded.wall, version, canEdit);
-    if (!versionRow) return null;
+    if (!versionRow) {
+      return null;
+    }
 
     const photo = await presignVersionPhoto(versionRow);
     // A version with no readable photo is not renderable, and a payload with a
     // null photo would make every client crash on a non-null field. Null is the
     // honest answer — the same one an invisible wall gets.
-    if (!photo) return null;
+    if (!photo) {
+      return null;
+    }
 
     const [photoFullUrl, holds] = await Promise.all([
       presignVersionFullPhoto(versionRow),
@@ -1925,10 +2053,14 @@ export const sprayWallQueries = {
     // The same gate as editing the holds: this is a question only the hold
     // editor asks, and the counts include other setters' drafts.
     const { wall } = await loadEditableWall(ctx, validated.wallUuid);
-    if (wall.archivedAt != null) throw sprayWallArchivedError();
+    if (wall.archivedAt != null) {
+      throw sprayWallArchivedError();
+    }
 
     const requested = [...new Set(validated.holdIds)];
-    if (requested.length === 0) return [];
+    if (requested.length === 0) {
+      return [];
+    }
 
     const ancestorsByHold = await sprayHoldUsageAncestors(db, wall.id, requested);
     const usageIds = [...new Set([...ancestorsByHold.values()].flat())];
@@ -1959,17 +2091,26 @@ export const sprayWallQueries = {
         usage = { published: new Set(), drafts: new Set() };
         usageByHold.set(row.holdId, usage);
       }
-      if (row.isDraft === true) usage.drafts.add(row.climbUuid);
-      else if (row.isDraft === false && row.isListed === true) usage.published.add(row.climbUuid);
+      if (row.isDraft === true) {
+        usage.drafts.add(row.climbUuid);
+      } else if (row.isDraft === false && row.isListed === true) {
+        usage.published.add(row.climbUuid);
+      }
     }
     return requested.map((holdId) => {
       const published = new Set<string>();
       const drafts = new Set<string>();
       for (const ancestorId of ancestorsByHold.get(holdId) ?? [holdId]) {
         const usage = usageByHold.get(ancestorId);
-        if (!usage) continue;
-        for (const climbUuid of usage.published) published.add(climbUuid);
-        for (const climbUuid of usage.drafts) drafts.add(climbUuid);
+        if (!usage) {
+          continue;
+        }
+        for (const climbUuid of usage.published) {
+          published.add(climbUuid);
+        }
+        for (const climbUuid of usage.drafts) {
+          drafts.add(climbUuid);
+        }
       }
       return { holdId, publishedClimbCount: published.size, draftClimbCount: drafts.size };
     });
@@ -1985,10 +2126,14 @@ export const sprayWallQueries = {
     await applyRateLimit(ctx, WALL_QUERY_RATE_LIMIT, 'sprayWallHoldUsageSummary');
     const validated = validateInput(SprayWallHoldUsageSummaryArgsSchema, { wallUuid, holdIds }, 'input');
     const { wall } = await loadEditableWall(ctx, validated.wallUuid);
-    if (wall.archivedAt != null) throw sprayWallArchivedError();
+    if (wall.archivedAt != null) {
+      throw sprayWallArchivedError();
+    }
 
     const requested = [...new Set(validated.holdIds)];
-    if (requested.length === 0) return { publishedClimbCount: 0, draftClimbCount: 0 };
+    if (requested.length === 0) {
+      return { publishedClimbCount: 0, draftClimbCount: 0 };
+    }
 
     const usageIds = await expandSprayHoldUsageIds(db, wall.id, requested);
     const isPublished = and(eq(dbSchema.boardClimbs.isDraft, false), eq(dbSchema.boardClimbs.isListed, true));
@@ -2028,11 +2173,15 @@ export const sprayWallQueries = {
     const validatedUuid = validateInput(UUIDSchema, uuid, 'uuid');
 
     const loaded = await loadVisibleWall(validatedUuid, ctx.userId);
-    if (!loaded) return null;
+    if (!loaded) {
+      return null;
+    }
 
     const canEdit = await computeCanEdit(ctx, loaded.board);
     const versionRow = await resolveReadableVersion(loaded.wall, version, canEdit);
-    if (!versionRow?.photoKey) return null;
+    if (!versionRow?.photoKey) {
+      return null;
+    }
 
     const liveFail = sprayVersionQuality(versionRow, loaded.wall).verdict === 'fail';
     const state = sprayWallArtState(versionRow.art, liveFail);
@@ -2052,7 +2201,9 @@ export const sprayWallQueries = {
       (background === 'wall-crop' || background === 'hold-cutouts')
     ) {
       const outcome = await requestSprayWallArtFromRead(db, versionRow, loaded.wall);
-      if (outcome === 'queued') return sprayWallArtView(versionRow, loaded.wall, { status: 'PENDING', requeue: false });
+      if (outcome === 'queued') {
+        return sprayWallArtView(versionRow, loaded.wall, { status: 'PENDING', requeue: false });
+      }
     }
 
     return sprayWallArtView(versionRow, loaded.wall, state);
@@ -2078,7 +2229,9 @@ export const sprayWallQueries = {
     // Through the canonical gym, so a wall stays listed on the surviving page
     // after a duplicate-gym merge rather than disappearing with the merged uuid.
     const gym = await resolveCanonicalGymByUuid(validatedGymUuid);
-    if (!gym) return [];
+    if (!gym) {
+      return [];
+    }
 
     const rows = await db
       .select({ wall: dbSchema.sprayWalls, board: dbSchema.userBoards })
@@ -2103,7 +2256,9 @@ export const sprayWallQueries = {
     const isGymMember: GymMembershipResolver = (gymId, userId) => {
       // Defensive, not expected: a row from another gym would make the memo lie,
       // so it goes straight to the database rather than borrowing this answer.
-      if (gymId !== gym.id) return viewerIsGymMember(gymId, userId);
+      if (gymId !== gym.id) {
+        return viewerIsGymMember(gymId, userId);
+      }
       gymMembershipAnswer ??= viewerIsGymMember(gymId, userId);
       return gymMembershipAnswer;
     };
@@ -2115,8 +2270,12 @@ export const sprayWallQueries = {
       // no photo and no holds, so listing it offers a board nobody can climb on,
       // and only its owner sees it so they can go and finish it. The visibility
       // gate then asks who it is finished FOR.
-      if (!sprayWallIsListable(row.wall, row.board, ctx.userId)) continue;
-      if (await viewerCanSeeSprayWallByLayout(row.wall, row.board, ctx.userId, isGymMember)) visible.push(row);
+      if (!sprayWallIsListable(row.wall, row.board, ctx.userId)) {
+        continue;
+      }
+      if (await viewerCanSeeSprayWallByLayout(row.wall, row.board, ctx.userId, isGymMember)) {
+        visible.push(row);
+      }
     }
 
     const archiveFacts = await loadSprayWallArchiveFacts(visible.map((row) => row.wall));
@@ -2196,7 +2355,9 @@ function assertResetAllowed(loaded: LoadedWall, userId: string): void {
       extensions: { code: SPRAY_WALL_CODES.resetOwnerOnly },
     });
   }
-  if (loaded.wall.archivedAt != null) throw sprayWallArchivedError();
+  if (loaded.wall.archivedAt != null) {
+    throw sprayWallArchivedError();
+  }
   // A reset copies the audience and carries the followers over, so resetting a
   // wall an admin hid would put it straight back in front of them.
   if (loaded.wall.hiddenAt != null) {
@@ -2252,7 +2413,9 @@ async function insertSprayWallRows(tx: SprayWriteTransaction, settings: NewSpray
     .from(dbSchema.users)
     .where(eq(dbSchema.users.id, settings.ownerId))
     .limit(1);
-  if (!account) throw notFoundError();
+  if (!account) {
+    throw notFoundError();
+  }
   // ONE sequence value is BOTH the layout id and the size id: a wall has
   // exactly one size, itself.
   const { layoutId, sizeId } = await allocateWallIds(tx);
@@ -2358,8 +2521,12 @@ function strongerAutoReview(
   first: SprayHoldAutoReview | null | undefined,
   second: SprayHoldAutoReview | null | undefined,
 ): SprayHoldAutoReview | null {
-  if (first == null) return second ?? null;
-  if (second == null) return first;
+  if (first == null) {
+    return second ?? null;
+  }
+  if (second == null) {
+    return first;
+  }
   return AUTO_REVIEW_RANK[first] >= AUTO_REVIEW_RANK[second] ? first : second;
 }
 
@@ -2377,13 +2544,23 @@ const GEOMETRY_TOLERANCE_PX = 1;
 const OUTLINE_TOLERANCE_RADII = 0.02;
 
 function holdGeometryChanged(sent: SprayWallHoldInput, stored: SprayWallHoldRow): boolean {
-  if (Math.abs(sent.cx - stored.cx) > GEOMETRY_TOLERANCE_PX) return true;
-  if (Math.abs(sent.cy - stored.cy) > GEOMETRY_TOLERANCE_PX) return true;
-  if (Math.abs(sent.r - stored.r) > GEOMETRY_TOLERANCE_PX) return true;
+  if (Math.abs(sent.cx - stored.cx) > GEOMETRY_TOLERANCE_PX) {
+    return true;
+  }
+  if (Math.abs(sent.cy - stored.cy) > GEOMETRY_TOLERANCE_PX) {
+    return true;
+  }
+  if (Math.abs(sent.r - stored.r) > GEOMETRY_TOLERANCE_PX) {
+    return true;
+  }
   const sentOutline = sent.outline ?? null;
   const storedOutline = stored.outline ?? null;
-  if (sentOutline == null || storedOutline == null) return sentOutline !== storedOutline;
-  if (sentOutline.length !== storedOutline.length) return true;
+  if (sentOutline == null || storedOutline == null) {
+    return sentOutline !== storedOutline;
+  }
+  if (sentOutline.length !== storedOutline.length) {
+    return true;
+  }
   return sentOutline.some((coordinate, index) => Math.abs(coordinate - storedOutline[index]) > OUTLINE_TOLERANCE_RADII);
 }
 
@@ -2406,7 +2583,9 @@ async function validOriginKeys(
     ),
   ];
   // A draft with no photo has nothing a suggestion could have been found on.
-  if (detectionIds.length === 0 || photoKey == null) return new Set();
+  if (detectionIds.length === 0 || photoKey == null) {
+    return new Set();
+  }
 
   const runs = await tx
     .select({
@@ -2427,7 +2606,9 @@ async function validOriginKeys(
 
   const valid = new Set<string>();
   for (const hold of holds) {
-    if (hold.originDetectionId == null || hold.originCandidateIndex == null) continue;
+    if (hold.originDetectionId == null || hold.originCandidateIndex == null) {
+      continue;
+    }
     const candidateCount = candidateCounts.get(hold.originDetectionId);
     if (candidateCount !== undefined && hold.originCandidateIndex < candidateCount) {
       valid.add(originKey(hold.originDetectionId, hold.originCandidateIndex));
@@ -2464,7 +2645,9 @@ function resolveHoldProvenance(
   validOrigins: ReadonlySet<string>,
   wallId: number,
 ): HoldProvenance {
-  if (hold.source !== 'auto') return NO_PROVENANCE;
+  if (hold.source !== 'auto') {
+    return NO_PROVENANCE;
+  }
 
   const inherited = previous?.source === 'auto' ? previous : undefined;
   let originDetectionId = inherited?.originDetectionId ?? null;
@@ -2492,9 +2675,13 @@ function resolveHoldProvenance(
     }
   }
 
-  if (hold.autoReview === null) return { autoReview: null, originDetectionId, originCandidateIndex };
+  if (hold.autoReview === null) {
+    return { autoReview: null, originDetectionId, originCandidateIndex };
+  }
   let autoReview = strongerAutoReview(hold.autoReview, inherited?.autoReview);
-  if (inherited && holdGeometryChanged(hold, inherited)) autoReview = 'edited';
+  if (inherited && holdGeometryChanged(hold, inherited)) {
+    autoReview = 'edited';
+  }
 
   return { autoReview, originDetectionId, originCandidateIndex };
 }
@@ -2630,7 +2817,9 @@ export const sprayWallMutations = {
     // they can see but do not own is refused by name: a gym admin or a community
     // leader may edit the wall's holds, but replacing the wall is the owner's call.
     const loaded = await loadVisibleWall(validated.wallUuid, userId);
-    if (!loaded) throw notFoundError();
+    if (!loaded) {
+      throw notFoundError();
+    }
     assertResetAllowed(loaded, userId);
 
     // Outside the transaction, like `createSprayWall`. Wasted on a retry that
@@ -2660,7 +2849,9 @@ export const sprayWallMutations = {
           ),
         )
         .limit(1);
-      if (!source) throw notFoundError();
+      if (!source) {
+        throw notFoundError();
+      }
       assertResetAllowed(source, userId);
 
       // Idempotent: a retry after a lost response, or the owner coming back to
@@ -2679,7 +2870,9 @@ export const sprayWallMutations = {
         )
         .orderBy(desc(dbSchema.sprayWalls.id))
         .limit(1);
-      if (unfinished) return { clone: unfinished, created: false };
+      if (unfinished) {
+        return { clone: unfinished, created: false };
+      }
 
       // The live-wall cap is skipped: the clone archives this wall when it
       // publishes, so a reset nets to zero live walls. The archive cap counts the
@@ -2895,7 +3088,9 @@ export const sprayWallMutations = {
         .from(dbSchema.sprayWalls)
         .where(and(eq(dbSchema.sprayWalls.id, wall.id), isNull(dbSchema.sprayWalls.deletedAt)))
         .for('update');
-      if (!lockedWall) throw notFoundError();
+      if (!lockedWall) {
+        throw notFoundError();
+      }
 
       const [{ maxNumber }] = await tx
         .select({ maxNumber: sql<number | null>`MAX(${dbSchema.sprayWallVersions.versionNumber})` })
@@ -2960,7 +3155,9 @@ export const sprayWallMutations = {
       }
 
       // Validation requires exactly one source, so the upload branch has a photo.
-      if (!uploadedPhoto) throw new Error('An uploaded photo is required');
+      if (!uploadedPhoto) {
+        throw new Error('An uploaded photo is required');
+      }
       const { key: photoKey, width: photoWidth, height: photoHeight } = uploadedPhoto;
 
       const geometry = resolveVersionGeometry({
@@ -3109,7 +3306,9 @@ export const sprayWallMutations = {
     });
 
     const reloaded = await loadWall('uuid', validated.uuid);
-    if (!reloaded) throw notFoundError();
+    if (!reloaded) {
+      throw notFoundError();
+    }
     return toGraphQLWall(reloaded, ctx.userId, true);
   },
 
@@ -3165,7 +3364,9 @@ export const sprayWallMutations = {
           .where(
             and(eq(dbSchema.sprayWallHolds.wallId, wall.id), inArray(dbSchema.sprayWallHolds.holdId, movedFromIds)),
           );
-        for (const row of known) movedFromById.set(row.holdId, row);
+        for (const row of known) {
+          movedFromById.set(row.holdId, row);
+        }
         const knownIds = new Set(known.map((row) => row.holdId));
         const strayId = movedFromIds.find((holdId) => !knownIds.has(holdId));
         if (strayId != null) {
@@ -3451,7 +3652,9 @@ export const sprayWallMutations = {
       await lockWallForWrite(tx, wall.id);
       await assertSprayWallNotArchivedUnderLock(tx, wall.id);
       const version = await loadDraftVersion(tx, wall.id, validated.versionId);
-      if ((await draftPurpose(tx, wall.id, version)) === 'hold-edit') throw wrongDraftPurposeError();
+      if ((await draftPurpose(tx, wall.id, version)) === 'hold-edit') {
+        throw wrongDraftPurposeError();
+      }
       // An 'initial' draft is a wall's first publish and goes straight through. A
       // 'reset' draft (new photo on a published wall) is refused inside
       // `publishDraftUnderLock`, before anything is written. The reset decisions
@@ -3510,7 +3713,9 @@ export const sprayWallMutations = {
       )
       .limit(1);
 
-    if (!found) throw notFoundError();
+    if (!found) {
+      throw notFoundError();
+    }
     await requireBoardEditAccess(ctx, found.board);
 
     // A fast path with a nicer error. The read that DECIDES is the one inside the
@@ -3592,7 +3797,9 @@ export const sprayWallMutations = {
       )
       .limit(1);
 
-    if (!found) throw notFoundError();
+    if (!found) {
+      throw notFoundError();
+    }
     await requireBoardEditAccess(ctx, found.board);
 
     await transactionWithAfterCommit(async (tx) => {
@@ -3729,7 +3936,9 @@ export const sprayWallMutations = {
     // deleted by its creator, a global admin, or (on a SYSTEM wall) the owner or
     // an admin of its gym. Rechecked under the locks below.
     const loaded = await loadWall('uuid', validatedUuid);
-    if (!loaded) throw notFoundError();
+    if (!loaded) {
+      throw notFoundError();
+    }
     const { wall, board } = loaded;
     await requireBoardDeleteAccess(userId, board);
 
@@ -3764,9 +3973,13 @@ export const sprayWallMutations = {
         .where(and(eq(dbSchema.userBoards.id, board.id), isNull(dbSchema.userBoards.deletedAt)))
         .limit(1)
         .for('update');
-      if (!currentBoard || currentBoard.ownerId !== board.ownerId) throw notFoundError();
+      if (!currentBoard || currentBoard.ownerId !== board.ownerId) {
+        throw notFoundError();
+      }
       const actorRole = await requireBoardDeleteAccess(userId, currentBoard, tx);
-      if (beforeBoardDelete) await beforeBoardDelete(currentBoard, tx);
+      if (beforeBoardDelete) {
+        await beforeBoardDelete(currentBoard, tx);
+      }
 
       // A deleted wall stops being reachable, so its feed rows have to go too —
       // they are served straight from `feed_items` and would outlive it otherwise.
@@ -3790,7 +4003,9 @@ export const sprayWallMutations = {
         .from(dbSchema.sprayWalls)
         .where(eq(dbSchema.sprayWalls.id, wall.id))
         .limit(1);
-      if (wallNow?.publicPhotoKey) orphanedPublicKey = wallNow.publicPhotoKey;
+      if (wallNow?.publicPhotoKey) {
+        orphanedPublicKey = wallNow.publicPhotoKey;
+      }
 
       // The LIVE wall (published, not archived) is its owner's answer for the
       // physical wall, older photos included. Once it is gone nothing the owner
@@ -3870,7 +4085,9 @@ function legacySprayAudience(
   const changed =
     (input.isPublic !== undefined && input.isPublic !== board.isPublic) ||
     (input.isUnlisted !== undefined && input.isUnlisted !== board.isUnlisted);
-  if (!changed) return audience;
+  if (!changed) {
+    return audience;
+  }
   const requested =
     (input.isUnlisted ?? board.isUnlisted) ? 'unlisted' : (input.isPublic ?? board.isPublic) ? 'public' : 'invite_only';
   return legacyResourceAudience(audience, requested);
@@ -3914,7 +4131,9 @@ async function resetFamilyWallIds(tx: SprayWriteTransaction, wallId: number): Pr
  * upload.
  */
 async function clearTrainingConsent(tx: SprayWriteTransaction, wallIds: readonly number[]): Promise<void> {
-  if (wallIds.length === 0) return;
+  if (wallIds.length === 0) {
+    return;
+  }
   await tx
     .update(dbSchema.sprayWalls)
     .set({ trainingConsentAt: null })
@@ -4139,20 +4358,33 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
     }
   }
   const updates: Partial<typeof dbSchema.userBoards.$inferInsert> = {};
-  if (validated.name !== undefined) updates.name = validated.name;
-  if (validated.description !== undefined) updates.description = validated.description;
+  if (validated.name !== undefined) {
+    updates.name = validated.name;
+  }
+  if (validated.description !== undefined) {
+    updates.description = validated.description;
+  }
   // Visibility is written under the lock, where parking is decided for good.
-  if (nextGymId !== undefined) updates.gymId = nextGymId;
-  if (validated.angle !== undefined) updates.angle = validated.angle;
-  if (validated.locationName !== undefined) updates.locationName = validated.locationName;
+  if (nextGymId !== undefined) {
+    updates.gymId = nextGymId;
+  }
+  if (validated.angle !== undefined) {
+    updates.angle = validated.angle;
+  }
+  if (validated.locationName !== undefined) {
+    updates.locationName = validated.locationName;
+  }
   if (changesLocation) {
     updates.latitude = nextLatitude;
     updates.longitude = nextLongitude;
   }
   // A location policy, when the wall has one, is re-read under the lock and may
   // override this — see `legacyLocationAudience` there.
-  if (privacyUpdate) updates.hideLocation = privacyUpdate.locationAudience !== 'public';
-  else if (validated.hideLocation !== undefined) updates.hideLocation = validated.hideLocation;
+  if (privacyUpdate) {
+    updates.hideLocation = privacyUpdate.locationAudience !== 'public';
+  } else if (validated.hideLocation !== undefined) {
+    updates.hideLocation = validated.hideLocation;
+  }
 
   // Losing public status has to RETRACT what was already fanned out, not just
   // stop future fan-out — see `purgeSprayWallFeedItems`. `is_unlisted` is not a
@@ -4290,7 +4522,9 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
       let relinkActorRole: BoardModerationActorRole | null = null;
       if (nextGymId != null && nextGymId !== boardNow.gymId && (await isBoardHeldOffGym(board.id, nextGymId, tx))) {
         relinkActorRole = await viewerGymManagerRole(nextGymId, ctx.userId!, tx);
-        if (!relinkActorRole) throw boardHeldOffGymError();
+        if (!relinkActorRole) {
+          throw boardHeldOffGymError();
+        }
       }
       let hasPolicy = false;
       let effectiveVisibility: { isPublic?: boolean; isUnlisted?: boolean } = stagedVisibility;
@@ -4318,7 +4552,9 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
           const audience = legacySprayAudience(policy.audience, boardNow, validated);
           effectiveVisibility = { isPublic: audience === 'public', isUnlisted: audience === 'unlisted' };
           const policyUpdates: Partial<typeof dbSchema.resourcePrivacy.$inferInsert> = {};
-          if (audience !== policy.audience) policyUpdates.audience = audience;
+          if (audience !== policy.audience) {
+            policyUpdates.audience = audience;
+          }
           // The location half, read the way `updateBoard` reads it: hiding lands
           // as `only_me`, and an old screen's boolean cannot widen the policy.
           if (validated.hideLocation !== undefined) {
@@ -4328,9 +4564,11 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
               boardNow.hideLocation,
             );
             updates.hideLocation = locationAudience !== 'public';
-            if (locationAudience !== policy.locationAudience) policyUpdates.locationAudience = locationAudience;
+            if (locationAudience !== policy.locationAudience) {
+              policyUpdates.locationAudience = locationAudience;
+            }
           }
-          if (Object.keys(policyUpdates).length > 0)
+          if (Object.keys(policyUpdates).length > 0) {
             await tx
               .update(dbSchema.resourcePrivacy)
               .set({
@@ -4339,6 +4577,7 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
                 updatedAt: new Date(),
               })
               .where(policyCondition);
+          }
         }
       }
 
@@ -4348,11 +4587,19 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         // The board row stays private. One left public or unlisted with nothing
         // published — a backend from before #5513 could leave one — closes here,
         // now that its owner has stated a choice; that choice waits with the rest.
-        if (boardNow.isPublic) updates.isPublic = false;
-        if (boardNow.isUnlisted) updates.isUnlisted = false;
+        if (boardNow.isPublic) {
+          updates.isPublic = false;
+        }
+        if (boardNow.isUnlisted) {
+          updates.isUnlisted = false;
+        }
       } else {
-        if (effectiveVisibility.isPublic !== undefined) updates.isPublic = effectiveVisibility.isPublic;
-        if (effectiveVisibility.isUnlisted !== undefined) updates.isUnlisted = effectiveVisibility.isUnlisted;
+        if (effectiveVisibility.isPublic !== undefined) {
+          updates.isPublic = effectiveVisibility.isPublic;
+        }
+        if (effectiveVisibility.isUnlisted !== undefined) {
+          updates.isUnlisted = effectiveVisibility.isUnlisted;
+        }
         // A publish committed between the decision above and the lock: the
         // choice applies directly, as it does on any published wall, and the
         // public copy that was skipped for a parked change is made after commit.
@@ -4462,10 +4709,14 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
         wallUpdates.publicPhotoKey = promotedPhotoKey;
         // A wall promoted twice without an intervening demotion would strand the
         // first copy; the old key goes on the sweep list rather than being left.
-        if (wallNow?.publicPhotoKey) orphanedPublicKeys.push(wallNow.publicPhotoKey);
+        if (wallNow?.publicPhotoKey) {
+          orphanedPublicKeys.push(wallNow.publicPhotoKey);
+        }
       } else if (losingPublic) {
         wallUpdates.publicPhotoKey = null;
-        if (wallNow?.publicPhotoKey) orphanedPublicKeys.push(wallNow.publicPhotoKey);
+        if (wallNow?.publicPhotoKey) {
+          orphanedPublicKeys.push(wallNow.publicPhotoKey);
+        }
       }
 
       // Off covers the whole physical wall, not this one row. A reset clones a
@@ -4544,6 +4795,8 @@ async function runUpdateSprayWall(input: unknown, ctx: ConnectionContext, privac
   });
 
   const reloaded = await loadWall('uuid', validated.uuid);
-  if (!reloaded) throw notFoundError();
+  if (!reloaded) {
+    throw notFoundError();
+  }
   return toGraphQLWall(reloaded, ctx.userId, true);
 }

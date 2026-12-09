@@ -71,7 +71,9 @@ beforeAll(async () => {
       }),
     ])
     .returning({ id: schema.userBoards.id, slug: schema.userBoards.slug });
-  for (const row of rows) boardIds.set(row.slug!, Number(row.id));
+  for (const row of rows) {
+    boardIds.set(row.slug!, Number(row.id));
+  }
   // An Invite-only wall the owner shared with one friend.
   await db.insert(schema.resourcePrivacy).values({
     kind: 'board',

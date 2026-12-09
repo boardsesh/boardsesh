@@ -100,7 +100,9 @@ const LEGACY_DEFAULT_ACL: Readonly<Record<StorageBucket, ObjectCannedACL | null>
 
 function readTrimmed(env: EnvironmentSource, name: string): string | undefined {
   const raw = env[name];
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
@@ -108,16 +110,24 @@ function readTrimmed(env: EnvironmentSource, name: string): string | undefined {
 /** Parses an optional boolean env var. Anything other than a recognised literal is a hard error. */
 function readBoolean(env: EnvironmentSource, name: string, fallback: boolean): boolean {
   const raw = readTrimmed(env, name);
-  if (raw === undefined) return fallback;
+  if (raw === undefined) {
+    return fallback;
+  }
   const normalized = raw.toLowerCase();
-  if (normalized === 'true' || normalized === '1') return true;
-  if (normalized === 'false' || normalized === '0') return false;
+  if (normalized === 'true' || normalized === '1') {
+    return true;
+  }
+  if (normalized === 'false' || normalized === '0') {
+    return false;
+  }
   throw new Error(`${name} must be 'true' or 'false' (got '${raw}')`);
 }
 
 /** Strips trailing slashes so callers can always join with a single `/`. */
 function normalizeBaseUrl(value: string | undefined): string | null {
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   return value.replace(/\/+$/, '');
 }
 
@@ -139,8 +149,12 @@ function assertUsablePublicBaseUrl(name: string, value: string): void {
   } catch {
     throw new Error(`${name} must be an absolute URL (got '${value}')`);
   }
-  if (parsed.protocol === 'https:') return;
-  if (parsed.protocol === 'http:' && LOCAL_HOSTNAMES.has(parsed.hostname)) return;
+  if (parsed.protocol === 'https:') {
+    return;
+  }
+  if (parsed.protocol === 'http:' && LOCAL_HOSTNAMES.has(parsed.hostname)) {
+    return;
+  }
   throw new Error(`${name} must be https (got '${parsed.protocol}//${parsed.host}')`);
 }
 
@@ -153,7 +167,9 @@ function assertUsablePublicBaseUrl(name: string, value: string): void {
  * a flag, so the endpoint decides the default and the flag stays an override.
  */
 function isR2Endpoint(endpointUrl: string | null): boolean {
-  if (!endpointUrl) return false;
+  if (!endpointUrl) {
+    return false;
+  }
   try {
     return new URL(endpointUrl).hostname.endsWith('.r2.cloudflarestorage.com');
   } catch {
@@ -244,7 +260,9 @@ function readLegacyConfig(bucket: StorageBucket, env: EnvironmentSource): Bucket
   const bucketName = readTrimmed(env, 'AWS_S3_BUCKET_NAME');
   const accessKeyId = readTrimmed(env, 'AWS_ACCESS_KEY_ID');
   const secretAccessKey = readTrimmed(env, 'AWS_SECRET_ACCESS_KEY');
-  if (!bucketName || !accessKeyId || !secretAccessKey) return null;
+  if (!bucketName || !accessKeyId || !secretAccessKey) {
+    return null;
+  }
 
   return {
     bucketName,

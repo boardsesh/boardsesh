@@ -43,7 +43,9 @@ export function boardLimitReachedError(): GraphQLError {
  * The system catalog owner is exempt — it holds every seeded board there is.
  */
 export async function assertBoardCapNotReached(ownerId: string): Promise<void> {
-  if (ownerId === SYSTEM_BOARD_OWNER_ID) return;
+  if (ownerId === SYSTEM_BOARD_OWNER_ID) {
+    return;
+  }
 
   const [{ count: ownedBoardCount }] = await db
     .select({ count: sql<number>`count(*)::int` })

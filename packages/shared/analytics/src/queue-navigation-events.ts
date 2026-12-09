@@ -185,14 +185,22 @@ export type QueueNavigationPayload<TName extends string, TProperties> = {
 
 /** Up next in the buckets `upNextBucket` reports: none, a few, a session's worth, a long queue. */
 export function upNextBucket(upNextCount: number): QueueNavigationUpNextBucket {
-  if (!(upNextCount >= 1)) return '0';
-  if (upNextCount <= 3) return '1-3';
-  if (upNextCount <= 10) return '4-10';
+  if (!(upNextCount >= 1)) {
+    return '0';
+  }
+  if (upNextCount <= 3) {
+    return '1-3';
+  }
+  if (upNextCount <= 10) {
+    return '4-10';
+  }
   return '11+';
 }
 
 function layoutIdProperty({ boardType, layoutId }: QueueNavigationBoard): number | null {
-  if (boardType === 'spray') return null;
+  if (boardType === 'spray') {
+    return null;
+  }
   return typeof layoutId === 'number' ? layoutId : null;
 }
 

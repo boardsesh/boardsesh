@@ -48,7 +48,9 @@ async function idleInsideTransaction(pool: ReturnType<typeof createDedicatedPool
           () => 'rejected' as const,
         ),
       );
-      if ((await lateStatement) === 'rejected') throw new Error('the late statement was rejected');
+      if ((await lateStatement) === 'rejected') {
+        throw new Error('the late statement was rejected');
+      }
     });
     return { pid, error: undefined, settledAfterMs: Date.now() - startedAt, lateStatement: await lateStatement };
   } catch (error) {

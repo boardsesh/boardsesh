@@ -19,7 +19,9 @@ import { issueVerifiedWebCredentialProof } from './web-credential-proof';
 export const PASSWORD_LOGIN_COMMAND_MS = 7_000;
 export function requirePasswordLoginBudget(deadline: number): number {
   const remaining = Math.floor(deadline - performance.now());
-  if (remaining <= 0) throw new Error('Password authentication unavailable');
+  if (remaining <= 0) {
+    throw new Error('Password authentication unavailable');
+  }
   return remaining;
 }
 
@@ -65,10 +67,13 @@ export async function authenticatePasswordBeforeEnforcement(
   return database.transaction(async (transaction) => {
     await passwordLoginTransactionSettings(transaction, deadline);
     await revalidatePreEnforcementContext(transaction, prepared.context);
-    if (!(await claimCommand(transaction, { operation: 'password', requestId, issuedAt })))
+    if (!(await claimCommand(transaction, { operation: 'password', requestId, issuedAt }))) {
       return { ...base, outcome: 'error', code: 'replayed' };
+    }
     assertFresh(issuedAt);
-    if (!matched) return { ...base, outcome: 'invalid_credentials' };
+    if (!matched) {
+      return { ...base, outcome: 'invalid_credentials' };
+    }
     await boundSignInLockWaits(transaction);
     await transaction
       .select({ id: users.id })
@@ -81,8 +86,9 @@ export async function authenticatePasswordBeforeEnforcement(
     const current = await currentStoreWebPasswordSnapshot(transaction, email);
     const selected = current.find((candidate) => candidate.userId === matched.userId);
     assertFresh(issuedAt);
-    if (!selected || selected.deleted || !sameCredentialMembers(prepared.snapshot, current))
+    if (!selected || selected.deleted || !sameCredentialMembers(prepared.snapshot, current)) {
       return { ...base, outcome: 'invalid_credentials' };
+    }
     const credentialProof = await issueVerifiedWebCredentialProof(transaction, selected.userId, selected.generation);
     await revalidatePreEnforcementContext(transaction, prepared.context);
     assertFresh(issuedAt);

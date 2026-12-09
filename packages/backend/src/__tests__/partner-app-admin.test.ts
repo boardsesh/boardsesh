@@ -357,7 +357,9 @@ describe('verify-email', () => {
       'Onboarded in person',
       ...extra,
     ]);
-    if (command.command !== 'verify-email') throw new Error('Expected verify-email.');
+    if (command.command !== 'verify-email') {
+      throw new Error('Expected verify-email.');
+    }
     return verifyPartnerDeveloperEmail(db, {
       ...command,
       developerUserId: command.userId,

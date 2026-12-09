@@ -16,9 +16,13 @@ type Adapter = ReturnType<ReturnType<typeof drizzleAdapter>>;
 type Where = Parameters<Adapter['findOne']>[0]['where'][number];
 
 function storageWhere(model: string, where: Where[]): Where[] {
-  if (model !== 'user') return where;
+  if (model !== 'user') {
+    return where;
+  }
   return where.map((predicate): Where => {
-    if (predicate.field !== 'emailVerified') return predicate;
+    if (predicate.field !== 'emailVerified') {
+      return predicate;
+    }
     if (typeof predicate.value !== 'boolean' || !['eq', 'ne'].includes(predicate.operator ?? 'eq')) {
       throw new Error('AUTHORITY_VERIFICATION_PREDICATE_UNSUPPORTED');
     }
@@ -35,7 +39,9 @@ function normalizedEmail(email: unknown): void {
 
 /** This boundary is the only boolean/timestamp conversion. Never hand BA a Date as a boolean. */
 function readUser(record: unknown): unknown {
-  if (record === null || typeof record !== 'object') return record;
+  if (record === null || typeof record !== 'object') {
+    return record;
+  }
   const user = record as Record<string, unknown>;
   normalizedEmail(user.email);
   if ('emailVerified' in user && user.emailVerified !== null && !(user.emailVerified instanceof Date)) {
@@ -49,8 +55,12 @@ function readUser(record: unknown): unknown {
 }
 
 function readResult(model: string, record: unknown): unknown {
-  if (model === 'user') return readUser(record);
-  if (record === null || typeof record !== 'object') return record;
+  if (model === 'user') {
+    return readUser(record);
+  }
+  if (record === null || typeof record !== 'object') {
+    return record;
+  }
   const result = record as Record<string, unknown>;
   // Joins may carry the user nested in a session result.
   return 'user' in result ? { ...result, user: readUser(result.user) } : record;
@@ -58,8 +68,12 @@ function readResult(model: string, record: unknown): unknown {
 
 function writeUser(record: Record<string, unknown>, creating: boolean): Record<string, unknown> {
   normalizedEmail(record.email);
-  if (!('emailVerified' in record)) return record;
-  if (typeof record.emailVerified !== 'boolean') throw new Error('AUTHORITY_INVALID_VERIFICATION_BOOLEAN');
+  if (!('emailVerified' in record)) {
+    return record;
+  }
+  if (typeof record.emailVerified !== 'boolean') {
+    throw new Error('AUTHORITY_INVALID_VERIFICATION_BOOLEAN');
+  }
   return {
     ...record,
     // An already verified user's original timestamp must never be refreshed by BA.
@@ -153,7 +167,9 @@ export function createAuthorityAdapter(database: AuthorityTransaction) {
         return delegate.deleteMany({ ...parameters, where: storageWhere(parameters.model, parameters.where) });
       },
       async incrementOne(parameters) {
-        if (parameters.model === 'user') throw new Error('AUTHORITY_USER_INCREMENT_UNSUPPORTED');
+        if (parameters.model === 'user') {
+          throw new Error('AUTHORITY_USER_INCREMENT_UNSUPPORTED');
+        }
         return delegate.incrementOne(parameters);
       },
       async transaction(callback) {

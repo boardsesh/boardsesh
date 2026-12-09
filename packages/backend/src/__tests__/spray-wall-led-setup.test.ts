@@ -177,7 +177,9 @@ describe('saving a wall’s LED setup', () => {
   it('rejects an older layout writer rather than silently erasing a configured stripe wall', async () => {
     const uuid = await createWall();
     const configured = createLedStripes(layout(), 'vertical', 3);
-    if (configured === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (configured === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     await save(uuid, OWNER, { layout: configured, brightness: 51, autoOffMinutes: 30 });
     const older = { ...layout(), ledGroups: [], tnutLeds: [], holdAboveLeds: [] };
     await expect(save(uuid, OWNER, { layout: older, brightness: 127, autoOffMinutes: 60 })).rejects.toMatchObject({
@@ -200,7 +202,9 @@ describe('saving a wall’s LED setup', () => {
   it('accepts an explicit modern change away from stripes and its later legacy saves', async () => {
     const uuid = await createWall();
     const configured = createLedStripes(layout(), 'horizontal', 4);
-    if (configured === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (configured === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     await save(uuid, OWNER, { layout: configured });
     await save(uuid, OWNER, { layout: { ...layout(), ledPlacement: 'center', ledStripes: null } });
     expect((await read(uuid, OWNER))?.setup?.layout).toHaveProperty('ledPlacement', 'center');
@@ -438,7 +442,9 @@ describe('saving a wall’s LED setup', () => {
                 AND ${blocker.pid} = ANY(pg_blocking_pids(pid))) AS waiting
             `);
             waiting = rows[0]?.waiting === true;
-            if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+            if (!waiting) {
+              await new Promise((resolve) => setTimeout(resolve, 10));
+            }
           }
           expect(waiting).toBe(true);
         });

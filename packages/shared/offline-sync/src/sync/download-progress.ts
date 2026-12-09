@@ -50,7 +50,9 @@ export function createScopeDownloadProgress(options: { scopeKey: string; hasGrad
       rowsProcessed?: number;
       hasGrades?: boolean;
     }): ScopeDownloadProgress | null {
-      if (cancelled) return null;
+      if (cancelled) {
+        return null;
+      }
       // A failed snapshot can fall back to paged downloads (unknown fraction).
       // Otherwise, late transfer callbacks must not replace an import caption.
       const pagedFallback =
@@ -88,7 +90,9 @@ export function createScopeDownloadProgress(options: { scopeKey: string; hasGrad
         rowsChanged
           ? throttle.flush(frame)
           : throttle.offer(frame);
-      if (!emitted) return null;
+      if (!emitted) {
+        return null;
+      }
       lastPhase = input.phase;
       lastQueuedScopes = input.queuedScopes;
       lastPendingScopeKeys = pendingScopeKeys;

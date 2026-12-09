@@ -910,7 +910,9 @@ describe('followedLiveSessions — board privacy and ordering', () => {
     'names an unlisted board (%s) on its own sheet only for a caller holding its uuid',
     async (_shape, viaAudienceControl) => {
       const unlisted = await makeBoard({ isUnlisted: true, name: 'Link Sheet Wall' });
-      if (viaAudienceControl) await chooseBoardAudience(unlisted.uuid, 'unlisted');
+      if (viaAudienceControl) {
+        await chooseBoardAudience(unlisted.uuid, 'unlisted');
+      }
       const sessionId = await makeSession({ createdBy: FRIEND, boardId: unlisted.id });
       await goLive(sessionId, FRIEND);
 

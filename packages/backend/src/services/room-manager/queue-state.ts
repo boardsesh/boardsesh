@@ -136,7 +136,9 @@ function rememberPostgresOnlyLine(
   });
   if (postgresOnlyLines.size > MAX_POSTGRES_ONLY_LINES) {
     const oldestSessionId = postgresOnlyLines.keys().next().value;
-    if (oldestSessionId !== undefined) postgresOnlyLines.delete(oldestSessionId);
+    if (oldestSessionId !== undefined) {
+      postgresOnlyLines.delete(oldestSessionId);
+    }
   }
   return { currentChangedAt, currentChangedBy: storedActor };
 }

@@ -29,8 +29,12 @@ function inputTypeFieldNames(typeName: string): Set<string> {
   const fields = new Set<string>();
   visit(parse(typeDefs.join('\n\n')), {
     InputObjectTypeDefinition(node) {
-      if (node.name.value !== typeName) return;
-      for (const field of node.fields ?? []) fields.add(field.name.value);
+      if (node.name.value !== typeName) {
+        return;
+      }
+      for (const field of node.fields ?? []) {
+        fields.add(field.name.value);
+      }
     },
   });
   return fields;
@@ -41,9 +45,13 @@ function climbSelectionFieldNames(operationSource: string): Set<string> {
   const fields = new Set<string>();
   visit(parse(operationSource), {
     Field(node) {
-      if (node.name.value !== 'climb' || !node.selectionSet) return;
+      if (node.name.value !== 'climb' || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.name.value);
+        }
       }
     },
   });
@@ -62,9 +70,13 @@ function queueItemSelectionFieldNames(operationSource: string): Set<string> {
   const fields = new Set<string>();
   visit(parse(operationSource), {
     Field(node) {
-      if (!QUEUE_ITEM_PARENT_FIELDS.has(node.name.value) || !node.selectionSet) return;
+      if (!QUEUE_ITEM_PARENT_FIELDS.has(node.name.value) || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.alias?.value ?? selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.alias?.value ?? selection.name.value);
+        }
       }
     },
   });

@@ -16,8 +16,9 @@ export interface FirstPasswordRuntime {
 export function captureFirstPasswordRuntime(input: FirstPasswordRuntime): FirstPasswordRuntime {
   const { emailBindingKey, legacySecret } = input;
   const qualification = Object.freeze({ ...input.qualification });
-  if (typeof emailBindingKey !== 'string' || Buffer.byteLength(emailBindingKey, 'utf8') < 32)
+  if (typeof emailBindingKey !== 'string' || Buffer.byteLength(emailBindingKey, 'utf8') < 32) {
     throw new Error('FIRST_PASSWORD_AUTHORITY_UNAVAILABLE');
+  }
   return Object.freeze({ qualification, legacySecret, emailBindingKey });
 }
 
@@ -76,10 +77,13 @@ export const FIRST_PASSWORD_CHALLENGES_PER_DAY = 10;
 /** Confirmation bounds a command; it does not create an authentication age. */
 export function firstPasswordDeadline(databaseNow: Date, sourceExpiresAt: Date): Date {
   const [now, source] = [databaseNow, sourceExpiresAt].map((clock) => clock.getTime());
-  if ([now, source].some((clock) => !Number.isSafeInteger(clock) || clock <= 0))
+  if ([now, source].some((clock) => !Number.isSafeInteger(clock) || clock <= 0)) {
     throw new Error('FIRST_PASSWORD_AUTHORITY_UNAVAILABLE');
+  }
   const expiresAt = Math.min(now + FIRST_PASSWORD_CHALLENGE_LIFETIME_MS, source);
-  if (expiresAt <= now) throw new Error('FIRST_PASSWORD_EXPIRED');
+  if (expiresAt <= now) {
+    throw new Error('FIRST_PASSWORD_EXPIRED');
+  }
   return new Date(expiresAt);
 }
 

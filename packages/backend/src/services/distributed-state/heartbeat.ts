@@ -35,10 +35,14 @@ export async function discoverDeadInstances(redis: Redis, instanceId: string): P
     for (const key of keys) {
       // Extract instance ID from key: boardsesh:instance:<ID>:conns
       const match = key.match(/^boardsesh:instance:(.+):conns$/);
-      if (!match) continue;
+      if (!match) {
+        continue;
+      }
 
       const foundInstanceId = match[1];
-      if (foundInstanceId === instanceId) continue; // Skip self
+      if (foundInstanceId === instanceId) {
+        continue;
+      } // Skip self
 
       const heartbeatExists = await redis.exists(KEYS.instanceHeartbeat(foundInstanceId));
       if (!heartbeatExists) {

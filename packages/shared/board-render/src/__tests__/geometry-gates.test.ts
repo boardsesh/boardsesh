@@ -290,7 +290,9 @@ type BoardAudit = {
 function auditShard(key: string): BoardAudit {
   const board = shardBoardForKey(key);
   const geometry = loadBoardArtGeometry(board);
-  if (geometry === null) throw new Error(`${key}: shard is indexed but did not load`);
+  if (geometry === null) {
+    throw new Error(`${key}: shard is indexed but did not load`);
+  }
   // Gates 1-3 below run on every outline including these; gate 1's PIN and gate
   // 5 skip them. See `overriddenPlacementIds` for which measures a human's
   // drawing can legitimately fail and why.
@@ -313,7 +315,9 @@ function auditShard(key: string): BoardAudit {
   for (const [holdIdText, flat] of Object.entries(geometry.outlines)) {
     const holdId = Number(holdIdText);
     const placement = board.placementById.get(holdId);
-    if (placement === undefined) throw new Error(`${key}: outline ${holdId} has no placement`);
+    if (placement === undefined) {
+      throw new Error(`${key}: outline ${holdId} has no placement`);
+    }
     // Every measure below is half-pixel-sensitive, so they all run in the whole
     // board pixels the tracer cut in rather than in the shard's radius units.
     const tracerPixels = toTracerPixels(flat, placement);
@@ -334,9 +338,13 @@ function auditShard(key: string): BoardAudit {
     // reason: it is the ceiling on the pinned Woods exceptions, and a hand
     // correction is not one of them.
     if (!handCorrected.has(holdId)) {
-      if (!containsPoint(tracerPixels, 0, 0)) audit.placementOnTheEdge += 1;
+      if (!containsPoint(tracerPixels, 0, 0)) {
+        audit.placementOnTheEdge += 1;
+      }
       const outsideDistance = distanceOutsidePolygon(tracerPixels, 0, 0);
-      if (outsideDistance > SIMPLIFY_EPSILON) audit.withoutOwnPlacement.push(holdId);
+      if (outsideDistance > SIMPLIFY_EPSILON) {
+        audit.withoutOwnPlacement.push(holdId);
+      }
       audit.worstOutsideDistance = Math.max(audit.worstOutsideDistance, outsideDistance);
     }
 
@@ -357,23 +365,40 @@ function auditShard(key: string): BoardAudit {
     let coveredTwin = false;
     const ownGroup = board.canonicalPlacement.get(holdId);
     for (const other of board.placements) {
-      if (other.id === holdId) continue;
+      if (other.id === holdId) {
+        continue;
+      }
       // An empty logical mounting slot underneath a large physical hold is
       // not a second hold. Only placements the art actually draws can be
       // swallowed neighbours (also matches MoonBoard's empty-cell routing).
-      if ((board.layerOfPlacement.get(other.id) ?? -1) < 0) continue;
+      if ((board.layerOfPlacement.get(other.id) ?? -1) < 0) {
+        continue;
+      }
       const offsetX = other.cx - centreX;
       const offsetY = other.cy - centreY;
-      if (offsetX < minX || offsetX > maxX || offsetY < minY || offsetY > maxY) continue;
-      if (!containsPoint(tracerPixels, offsetX, offsetY)) continue;
-      if (board.canonicalPlacement.get(other.id) === ownGroup) coveredTwin = true;
-      else swallowedNeighbour = true;
+      if (offsetX < minX || offsetX > maxX || offsetY < minY || offsetY > maxY) {
+        continue;
+      }
+      if (!containsPoint(tracerPixels, offsetX, offsetY)) {
+        continue;
+      }
+      if (board.canonicalPlacement.get(other.id) === ownGroup) {
+        coveredTwin = true;
+      } else {
+        swallowedNeighbour = true;
+      }
     }
-    if (swallowedNeighbour) audit.withSecondPlacement.push(holdId);
-    if (coveredTwin) audit.coincidentTwins.push(holdId);
+    if (swallowedNeighbour) {
+      audit.withSecondPlacement.push(holdId);
+    }
+    if (coveredTwin) {
+      audit.coincidentTwins.push(holdId);
+    }
 
     const box = Math.round(placement.r * board.searchRadii);
-    if (boxEdgeShare(tracerPixels, box) > MAX_BOX_EDGE_SHARE) audit.onSearchBoxEdge.push(holdId);
+    if (boxEdgeShare(tracerPixels, box) > MAX_BOX_EDGE_SHARE) {
+      audit.onSearchBoxEdge.push(holdId);
+    }
     const { runs, share } = axisAlignedRuns(tracerPixels);
     if (runs >= CROP_BOX_MIN_RUNS && share > CROP_BOX_PERIMETER_SHARE && reachesSearchBox(tracerPixels, box)) {
       audit.cropBoxShaped.push(holdId);
@@ -416,7 +441,9 @@ describe('board-art-geometry gates', () => {
   });
 
   it('gate 2: no outline contains a placement from another hold', () => {
-    for (const audit of AUDITS) expect([audit.key, audit.withSecondPlacement]).toEqual([audit.key, []]);
+    for (const audit of AUDITS) {
+      expect([audit.key, audit.withSecondPlacement]).toEqual([audit.key, []]);
+    }
   });
 
   it('gate 2: the outlines covering a second placement are the pinned coincident twins', () => {
@@ -565,11 +592,15 @@ const MIN_AREA_RECOVERY = 0.8;
 const artAudits = new Map<string, Promise<ArtAudit>>();
 function artAuditFor(key: string): Promise<ArtAudit> {
   const existing = artAudits.get(key);
-  if (existing !== undefined) return existing;
+  if (existing !== undefined) {
+    return existing;
+  }
   const audit = (async (): Promise<ArtAudit> => {
     const board = shardBoardForKey(key);
     const geometry = loadBoardArtGeometry(board);
-    if (geometry === null) throw new Error(`${key}: shard is indexed but did not load`);
+    if (geometry === null) {
+      throw new Error(`${key}: shard is indexed but did not load`);
+    }
     const layers = await loadBoardArtLayers(board);
     const handCorrected = overriddenPlacementIds(key);
 
@@ -586,10 +617,14 @@ function artAuditFor(key: string): Promise<ArtAudit> {
       // the members would weight one hold by how many centres were detected on
       // it — and measuring an alias against the canonical's partition cell would
       // read the polygon as covering twice its own body.
-      if (board.canonicalPlacement.get(placement.id) !== placement) continue;
+      if (board.canonicalPlacement.get(placement.id) !== placement) {
+        continue;
+      }
       const layerIndex = board.layerOfPlacement.get(placement.id) ?? -1;
       // A placement no layer draws has no art edge to be right or wrong about.
-      if (layerIndex < 0) continue;
+      if (layerIndex < 0) {
+        continue;
+      }
       const layerArt = layers[layerIndex];
       const candidates = nearbyCandidates(board.placementsByLayer[layerIndex], placement, board.searchRadii);
       const tracerPixels = toTracerPixels(flat, placement);
@@ -604,7 +639,9 @@ function artAuditFor(key: string): Promise<ArtAudit> {
         const shares = cutShares(layerArt, candidates, placement, tracerPixels);
         neighbourSum += shares.neighbour;
         opaqueSum += shares.opaque;
-        if (shares.neighbour > 0.05) overFivePercent += 1;
+        if (shares.neighbour > 0.05) {
+          overFivePercent += 1;
+        }
         counted += 1;
       }
       recoveries.push(areaRecovery(layerArt, candidates, placement, tracerPixels, board.searchRadii));
@@ -745,7 +782,11 @@ describe('board-art-geometry gate fixtures', () => {
     const width = 40;
     const height = 20;
     const opaque = new Uint8Array(width * height);
-    for (let y = 2; y <= 17; y += 1) for (let x = 2; x <= 36; x += 1) opaque[y * width + x] = 1;
+    for (let y = 2; y <= 17; y += 1) {
+      for (let x = 2; x <= 36; x += 1) {
+        opaque[y * width + x] = 1;
+      }
+    }
     return { opaque, width, height };
   })();
   const FIXTURE_PLACEMENTS: Placement[] = [

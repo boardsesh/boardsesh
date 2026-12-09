@@ -27,14 +27,17 @@ export function currentStoreBatchSystemUsersRpcSecret(environment: Environment):
     [environment.NEXTAUTH_SECRET, environment.CRON_SECRET, environment.CURRENT_STORE_AUTH_RPC_SECRET].some(
       (otherSecret) => Boolean(otherSecret) && secret === otherSecret,
     )
-  )
+  ) {
     throw new Error('Invalid batch system-user authority configuration');
+  }
   return secret;
 }
 
 export function currentStoreBatchSystemUsersConfiguration(environment: Environment = process.env) {
   const mode = currentStoreBatchSystemUsersMode(environment);
-  if (mode === 'legacy') return { mode } as const;
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
   return {
     mode,
     authority: currentStoreAuthorityConfiguration(environment),
@@ -51,8 +54,9 @@ export function currentStoreRpcSecret(environment: Environment): string {
     [environment.NEXTAUTH_SECRET, environment.CRON_SECRET].some(
       (secret) => Boolean(secret?.trim()) && secret === rpcSecret,
     )
-  )
+  ) {
     throw new Error('Invalid current-store web auth configuration');
+  }
   return rpcSecret;
 }
 
@@ -109,10 +113,13 @@ export const STAGED_WRITER_MODE_ENV = [
  */
 export function assertCutoffEnforcementConfiguration(environment: Environment = process.env): void {
   const enforcement = parseCutoffEnforcement(environment[AUTH_CUTOFF_ENFORCEMENT_ENV]);
-  if (enforcement === 'enforce') return;
+  if (enforcement === 'enforce') {
+    return;
+  }
   const selected = STAGED_WRITER_MODE_ENV.filter((name) => ![undefined, '', 'legacy'].includes(environment[name]));
-  if (selected.length > 0)
+  if (selected.length > 0) {
     throw new Error(`${AUTH_CUTOFF_ENFORCEMENT_ENV}=observe cannot run with ${selected.join(', ')} on`);
+  }
 }
 
 /** `CURRENT_STORE_AUTH_PROJECTION_ID`: set, no surrounding spaces, at most 256 characters. */
@@ -132,14 +139,18 @@ export function isValidAuthorityWriterEpoch(epochText: string | undefined): epoc
 
 /** Invoked only after the caller explicitly selects its own staging mode. */
 export function currentStoreAuthorityConfiguration(environment: Environment): WebPasswordAuthority {
-  if (environment.DEBUG_SQL === 'true') throw new Error('Unsafe current-store auth SQL logging');
+  if (environment.DEBUG_SQL === 'true') {
+    throw new Error('Unsafe current-store auth SQL logging');
+  }
   // The startup check stops this too; repeated per command for an environment changed since.
-  if (parseCutoffEnforcement(environment[AUTH_CUTOFF_ENFORCEMENT_ENV]) !== 'enforce')
+  if (parseCutoffEnforcement(environment[AUTH_CUTOFF_ENFORCEMENT_ENV]) !== 'enforce') {
     throw new Error('Staged auth writers need cutoff enforcement');
+  }
   const projectionId = environment.CURRENT_STORE_AUTH_PROJECTION_ID;
   const epochText = environment.CURRENT_STORE_AUTH_WRITER_EPOCH;
-  if (!isValidAuthorityProjectionId(projectionId) || !isValidAuthorityWriterEpoch(epochText))
+  if (!isValidAuthorityProjectionId(projectionId) || !isValidAuthorityWriterEpoch(epochText)) {
     throw new Error('Invalid current-store authority configuration');
+  }
   // Fails every staged mode alike at configuration, never per address.
   currentStoreDeletedEmailKey(environment);
   return {
@@ -155,8 +166,12 @@ export function currentStoreNativeRegistrationConfiguration(
 ): { readonly mode: 'legacy' } | { readonly mode: 'reserved-staging'; readonly authority: WebPasswordAuthority } {
   const mode = environment.CURRENT_STORE_NATIVE_REGISTRATION_MODE;
   assertMirroredNativeWriterMode(mode === 'reserved-staging' ? mode : 'legacy', environment);
-  if (mode === undefined || mode === '' || mode === 'legacy') return { mode: 'legacy' };
-  if (mode !== 'reserved-staging') throw new Error('Invalid native registration mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return { mode: 'legacy' };
+  }
+  if (mode !== 'reserved-staging') {
+    throw new Error('Invalid native registration mode');
+  }
   return { mode, authority: currentStoreAuthorityConfiguration(environment) };
 }
 
@@ -165,8 +180,12 @@ export function currentStoreNativeOAuthConfiguration(
 ): { readonly mode: 'legacy' } | { readonly mode: 'reserved-staging'; readonly authority: WebPasswordAuthority } {
   const mode = environment.CURRENT_STORE_NATIVE_OAUTH_MODE;
   assertMirroredNativeWriterMode(mode === 'reserved-staging' ? mode : 'legacy', environment);
-  if (mode === undefined || mode === '' || mode === 'legacy') return { mode: 'legacy' };
-  if (mode !== 'reserved-staging') throw new Error('Invalid native OAuth mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return { mode: 'legacy' };
+  }
+  if (mode !== 'reserved-staging') {
+    throw new Error('Invalid native OAuth mode');
+  }
   return { mode, authority: currentStoreAuthorityConfiguration(environment) };
 }
 
@@ -176,8 +195,12 @@ export function currentStoreSystemBoardOwnerConfiguration(
   | { readonly mode: 'legacy' }
   | { readonly mode: 'reserved-staging'; readonly authority: ExpectedCurrentStoreAuthority } {
   const mode = environment.CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE;
-  if (mode === undefined || mode === '' || mode === 'legacy') return { mode: 'legacy' };
-  if (mode !== 'reserved-staging') throw new Error('Invalid system board owner mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return { mode: 'legacy' };
+  }
+  if (mode !== 'reserved-staging') {
+    throw new Error('Invalid system board owner mode');
+  }
   return { mode, authority: currentStoreAuthorityConfiguration(environment) };
 }
 
@@ -187,17 +210,24 @@ export function currentStoreAccountDeletionConfiguration(
   | { readonly mode: 'legacy' }
   | { readonly mode: 'reserved-staging'; readonly authority: ExpectedCurrentStoreAuthority } {
   const mode = environment.CURRENT_STORE_ACCOUNT_DELETION_MODE;
-  if (mode === undefined || mode === '' || mode === 'legacy') return { mode: 'legacy' };
-  if (mode !== 'reserved-staging') throw new Error('Invalid account deletion mode');
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return { mode: 'legacy' };
+  }
+  if (mode !== 'reserved-staging') {
+    throw new Error('Invalid account deletion mode');
+  }
   // Includes the digest key, so a missing key fails before content runs.
   return { mode, authority: currentStoreAuthorityConfiguration(environment) };
 }
 
 export function currentStoreLocationSyncConfiguration(environment: Environment = process.env) {
   const mode = currentStoreLocationSyncMode(environment);
-  if (mode === 'legacy') return { mode } as const;
-  if (environment.CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE !== 'cooperative-staging')
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
+  if (environment.CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE !== 'cooperative-staging') {
     throw new Error('Compound location sync requires cooperative fixed-owner ordering');
+  }
   const rpcSecret = environment[LOCATION_SYNC_COMMAND_ENV.secret];
   if (
     !rpcSecret ||
@@ -210,7 +240,8 @@ export function currentStoreLocationSyncConfiguration(environment: Environment =
       BATCH_SYSTEM_USER_COMMAND_ENV.secret,
       DELETED_EMAIL_KEY_ENV,
     ].some((key) => Boolean(environment[key]) && rpcSecret === environment[key])
-  )
+  ) {
     throw new Error('Invalid location-sync authority configuration');
+  }
   return { mode, rpcSecret, authority: currentStoreAuthorityConfiguration(environment) } as const;
 }

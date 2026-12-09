@@ -24,7 +24,9 @@ export function verifyOriginProof(
     .filter(
       (secret): secret is string => !!secret && Buffer.byteLength(secret, 'utf8') >= MIN_ORIGIN_PROOF_SECRET_BYTES,
     );
-  if (secrets.length === 0) return 'unconfigured';
+  if (secrets.length === 0) {
+    return 'unconfigured';
+  }
   const normalizedPresented = presented?.trim();
   // Digests have one length, so the comparison time says nothing about a secret.
   // Compare every usable secret, so it does not reveal which rotation matched.

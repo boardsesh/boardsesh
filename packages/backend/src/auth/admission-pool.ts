@@ -95,7 +95,9 @@ let replacementsInSequence = 0;
  * decide admission.
  */
 function admissionConnections(): AdmissionConnections {
-  if (connections) return connections;
+  if (connections) {
+    return connections;
+  }
   const pool = createDedicatedPool(AUTH_ADMISSION_POOL_MAX_CONNECTIONS, {
     connect_timeout: AUTH_ADMISSION_CONNECT_TIMEOUT_S,
     // Replaces any DB_STATEMENT_TIMEOUT_MS for this pool only.
@@ -132,7 +134,9 @@ function replacementGapMs(): number {
 
 /** A whole gap with no stalled read means the path recovered, so the schedule starts again. */
 function noteStalledRead(now: number): void {
-  if (now - lastStalledAt >= replacementGapMs()) replacementsInSequence = 0;
+  if (now - lastStalledAt >= replacementGapMs()) {
+    replacementsInSequence = 0;
+  }
   lastStalledAt = now;
 }
 
@@ -142,7 +146,9 @@ function noteStalledRead(now: number): void {
  */
 function replacePool(stalled: AdmissionConnections, graceSeconds: number): boolean {
   const now = performance.now();
-  if (now - lastRecycledAt < replacementGapMs()) return false;
+  if (now - lastRecycledAt < replacementGapMs()) {
+    return false;
+  }
   lastRecycledAt = now;
   replacementsInSequence += 1;
   connections = undefined;
@@ -157,7 +163,9 @@ function replacePool(stalled: AdmissionConnections, graceSeconds: number): boole
 function handleStalledRead(stalled: AdmissionConnections, read: ReadProgress): void {
   noteStalledRead(performance.now());
   // Another read on the same pool, or a shutdown, already dealt with it.
-  if (connections !== stalled) return;
+  if (connections !== stalled) {
+    return;
+  }
   // Nothing on this pool has answered since the read began: nothing on it reaches Postgres.
   if (stalled.lastAnsweredAt <= read.startedAt) {
     replacePool(stalled, 0);
@@ -172,10 +180,14 @@ function handleStalledRead(stalled: AdmissionConnections, read: ReadProgress): v
 function checkForDeadSocket(stalled: AdmissionConnections, read: ReadProgress, delayMs: number): void {
   setTimeout(
     () => {
-      if (read.isSettled || connections !== stalled) return;
+      if (read.isSettled || connections !== stalled) {
+        return;
+      }
       const now = performance.now();
       noteStalledRead(now);
-      if (replacePool(stalled, AUTH_ADMISSION_REPLACEMENT_GRACE_S)) return;
+      if (replacePool(stalled, AUTH_ADMISSION_REPLACEMENT_GRACE_S)) {
+        return;
+      }
       checkForDeadSocket(stalled, read, lastRecycledAt + replacementGapMs() - now);
     },
     Math.max(0, delayMs),
@@ -195,8 +207,11 @@ function acquireConnection(): Promise<void> {
 
 function releaseConnection(): void {
   const nextRead = waitingReads.shift();
-  if (nextRead) nextRead();
-  else busyConnections -= 1;
+  if (nextRead) {
+    nextRead();
+  } else {
+    busyConnections -= 1;
+  }
 }
 
 /**

@@ -22,17 +22,25 @@ export async function runAuthFence(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ) {
   const options = parseOperatorArguments(arguments_, ['plan', 'apply', 'verify'], [], ['apply']);
-  if (options.projectionId) throw new Error('INVALID_ARGUMENTS');
+  if (options.projectionId) {
+    throw new Error('INVALID_ARGUMENTS');
+  }
   // A plan hash only means something to apply; anywhere else it is a mistyped command.
-  if (options.command !== 'apply' && options.planSha256) throw new Error('INVALID_ARGUMENTS');
-  if (options.command === 'apply' && !options.planSha256) throw new Error('PLAN_SHA256_REQUIRED');
+  if (options.command !== 'apply' && options.planSha256) {
+    throw new Error('INVALID_ARGUMENTS');
+  }
+  if (options.command === 'apply' && !options.planSha256) {
+    throw new Error('PLAN_SHA256_REQUIRED');
+  }
   const write = options.command === 'apply';
   const client = operatorClient(environment, options.confirmHost, write);
   try {
     return await client.begin(
       write ? 'isolation level read committed' : 'isolation level repeatable read read only',
       async (transaction) => {
-        if (options.command === 'verify') return { mode: 'verify' as const, ...(await verifyFence(transaction)) };
+        if (options.command === 'verify') {
+          return { mode: 'verify' as const, ...(await verifyFence(transaction)) };
+        }
         if (write) {
           // Bounded wait, then hold the lock every migration's web reconcile takes,
           // so no reconcile interleaves between this catalogue read and commit.
@@ -40,8 +48,12 @@ export async function runAuthFence(
           await transaction.unsafe(WEB_FENCE_LOCK_SQL);
         }
         const { sql, rollbackSql, sha256: planSha256 } = fencePlan(await readFenceCatalog(transaction));
-        if (options.command === 'plan') return { mode: 'plan' as const, sql, rollbackSql, planSha256 };
-        if (options.planSha256 !== planSha256) throw new Error('PLAN_CHANGED');
+        if (options.command === 'plan') {
+          return { mode: 'plan' as const, sql, rollbackSql, planSha256 };
+        }
+        if (options.planSha256 !== planSha256) {
+          throw new Error('PLAN_CHANGED');
+        }
         await transaction.unsafe(sql);
         const evidence = await verifyFence(transaction);
         return { mode: 'applied' as const, planSha256, evidence };
@@ -59,10 +71,16 @@ export async function runAuthFence(
  * anything else collapses to one fixed word.
  */
 export function authFenceRefusalCode(error: unknown): string {
-  if (error instanceof ExplicitConnectionConfigurationError) return 'CONNECTION_CONFIGURATION_REJECTED';
-  if (error instanceof Error && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.message)) return error.message;
+  if (error instanceof ExplicitConnectionConfigurationError) {
+    return 'CONNECTION_CONFIGURATION_REJECTED';
+  }
+  if (error instanceof Error && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.message)) {
+    return error.message;
+  }
   const sqlState = (error as { code?: unknown } | null)?.code;
-  if (typeof sqlState === 'string' && /^[0-9A-Z]{5}$/.test(sqlState)) return `SQLSTATE_${sqlState}`;
+  if (typeof sqlState === 'string' && /^[0-9A-Z]{5}$/.test(sqlState)) {
+    return `SQLSTATE_${sqlState}`;
+  }
   return 'UNEXPECTED_ERROR';
 }
 
@@ -76,7 +94,9 @@ async function main() {
           .map((line) => `-- ROLLBACK: ${line}`)
           .join('\n')}\n`,
       );
-    } else process.stdout.write(`${JSON.stringify(result)}\n`);
+    } else {
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+    }
   } catch (error) {
     process.stderr.write(
       `Auth fence refused (${authFenceRefusalCode(error)}); inspect configuration and live catalog using plan.\n`,
@@ -84,4 +104,6 @@ async function main() {
     process.exitCode = 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

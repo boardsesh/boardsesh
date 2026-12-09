@@ -10,8 +10,12 @@ function compareStableKeys(leftKey: string, rightKey: string): number {
   const leftBoardOrder = BOARD_SORT_ORDER.get(leftKey);
   const rightBoardOrder = BOARD_SORT_ORDER.get(rightKey);
   if (leftBoardOrder !== undefined || rightBoardOrder !== undefined) {
-    if (leftBoardOrder === undefined) return 1;
-    if (rightBoardOrder === undefined) return -1;
+    if (leftBoardOrder === undefined) {
+      return 1;
+    }
+    if (rightBoardOrder === undefined) {
+      return -1;
+    }
     return leftBoardOrder - rightBoardOrder;
   }
 
@@ -26,9 +30,15 @@ function naturalCompare(leftKey: string, rightKey: string): number {
   for (let tokenIndex = 0; tokenIndex < tokenCount; tokenIndex += 1) {
     const leftToken = leftTokens[tokenIndex];
     const rightToken = rightTokens[tokenIndex];
-    if (leftToken === undefined) return -1;
-    if (rightToken === undefined) return 1;
-    if (leftToken === rightToken) continue;
+    if (leftToken === undefined) {
+      return -1;
+    }
+    if (rightToken === undefined) {
+      return 1;
+    }
+    if (leftToken === rightToken) {
+      continue;
+    }
 
     const leftIsNumeric = /^\d+$/.test(leftToken);
     const rightIsNumeric = /^\d+$/.test(rightToken);
@@ -40,8 +50,12 @@ function naturalCompare(leftKey: string, rightKey: string): number {
       }
     }
 
-    if (leftToken < rightToken) return -1;
-    if (leftToken > rightToken) return 1;
+    if (leftToken < rightToken) {
+      return -1;
+    }
+    if (leftToken > rightToken) {
+      return 1;
+    }
   }
 
   return 0;

@@ -146,7 +146,9 @@ export const MIGRATIONS: Migration[] = [
       // Only a real recovery leaves a trace. Every fresh install runs this
       // migration against an empty queue, and none of them should owe anybody a
       // notice.
-      if (requeued > 0) await setDeadLetterRecoveryNotice(txn, requeued);
+      if (requeued > 0) {
+        await setDeadLetterRecoveryNotice(txn, requeued);
+      }
     },
   },
   {
@@ -425,7 +427,9 @@ export class SchemaNewerThanAppError extends Error {
  */
 export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatibility> {
   const compatibility = await readSchemaCompatibility(db);
-  if (compatibility.status === 'newer') return compatibility;
+  if (compatibility.status === 'newer') {
+    return compatibility;
+  }
 
   await db.execAsync(SCHEMA_VERSION_TABLE);
 

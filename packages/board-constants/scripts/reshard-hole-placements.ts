@@ -83,7 +83,9 @@ function rewriteCommittedProductFile(): void {
     "import type { HoldTuple, LayoutData, ProductSizeData, SetData } from '../types';",
     "import type { LayoutData, ProductSizeData, SetData } from '../types';",
   );
-  if (metadata !== original) writeFileSync(COMMITTED_DATA_PATH, `${metadata.trimEnd()}\n`, 'utf-8');
+  if (metadata !== original) {
+    writeFileSync(COMMITTED_DATA_PATH, `${metadata.trimEnd()}\n`, 'utf-8');
+  }
 }
 
 void main();

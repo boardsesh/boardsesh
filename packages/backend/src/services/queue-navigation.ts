@@ -305,7 +305,9 @@ export async function navigateToQueueItem(
     }
   }
 
-  if (!navigation) return null;
+  if (!navigation) {
+    return null;
+  }
 
   const { item, queue, write, normalised } = navigation;
   // Record the climb in the session's recent-climbs ring buffer so a

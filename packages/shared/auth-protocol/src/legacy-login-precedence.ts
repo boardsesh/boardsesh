@@ -44,14 +44,24 @@ export function isNewerLegacyLogin(
   active: FirstPartyLogin,
   cookieKind: FirstPartyCookieKind,
 ): boolean {
-  if (cookieKind === 'login' && active.authenticatedAt === null) return false;
+  if (cookieKind === 'login' && active.authenticatedAt === null) {
+    return false;
+  }
   const legacySessionId = typeof legacy.authSessionId === 'string' ? legacy.authSessionId : undefined;
-  if (legacySessionId === active.authSessionId) return false;
-  if (cookieKind === 'bridged') return legacySessionId !== undefined;
+  if (legacySessionId === active.authSessionId) {
+    return false;
+  }
+  if (cookieKind === 'bridged') {
+    return legacySessionId !== undefined;
+  }
   const signedInAt = typeof legacy.authTime === 'number' ? legacy.authTime : legacy.issuedAt;
-  if (typeof signedInAt !== 'number' || !Number.isFinite(signedInAt) || active.authenticatedAt === null) return false;
+  if (typeof signedInAt !== 'number' || !Number.isFinite(signedInAt) || active.authenticatedAt === null) {
+    return false;
+  }
   const activeSignedInAt =
     active.authenticatedAt instanceof Date ? active.authenticatedAt.getTime() : Date.parse(active.authenticatedAt);
-  if (!Number.isFinite(activeSignedInAt)) return false;
+  if (!Number.isFinite(activeSignedInAt)) {
+    return false;
+  }
   return signedInAt * 1000 > activeSignedInAt;
 }

@@ -364,14 +364,26 @@ export function classifyBoardRenderErrorCode(message: string): BoardRenderErrorC
   const codeMatch = NATIVE_ERROR_CODE_PATTERN.exec(message);
   if (codeMatch) {
     const code = Number.parseInt(codeMatch[1], 10);
-    if (Number.isFinite(code)) return `code_${code}`;
+    if (Number.isFinite(code)) {
+      return `code_${code}`;
+    }
   }
   const prose = message.replace(OVERLAY_FILENAME_PATTERN, '');
-  if (/png/i.test(prose)) return 'png';
-  if (/CGImage/i.test(prose)) return 'cgimage';
-  if (/write|save|volume|space|ENOSPC/i.test(prose)) return 'write';
-  if (/not available|no usable render/i.test(prose)) return 'module';
-  if (/rebuilt BoardRenderer native binary/.test(prose)) return 'capability';
+  if (/png/i.test(prose)) {
+    return 'png';
+  }
+  if (/CGImage/i.test(prose)) {
+    return 'cgimage';
+  }
+  if (/write|save|volume|space|ENOSPC/i.test(prose)) {
+    return 'write';
+  }
+  if (/not available|no usable render/i.test(prose)) {
+    return 'module';
+  }
+  if (/rebuilt BoardRenderer native binary/.test(prose)) {
+    return 'capability';
+  }
   return 'other';
 }
 

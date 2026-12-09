@@ -39,7 +39,9 @@ function stringParameter(candidate: unknown): string | undefined {
 function firstRepeatedParameter(formBody: string): string | undefined {
   const seen = new Set<string>();
   for (const name of new URLSearchParams(formBody).keys()) {
-    if (seen.has(name) && !REPEATABLE_FORM_PARAMETERS.has(name)) return name;
+    if (seen.has(name) && !REPEATABLE_FORM_PARAMETERS.has(name)) {
+      return name;
+    }
     seen.add(name);
   }
   return undefined;
@@ -92,8 +94,12 @@ async function requiresConsentEveryTime(
     })
     .from(oauthClient)
     .where(eq(oauthClient.clientId, clientId));
-  if (!client || client.applicationType !== 'web') return true;
-  if (!client.tokenEndpointAuthMethod || !SECRET_AUTH_METHODS.has(client.tokenEndpointAuthMethod)) return true;
+  if (!client || client.applicationType !== 'web') {
+    return true;
+  }
+  if (!client.tokenEndpointAuthMethod || !SECRET_AUTH_METHODS.has(client.tokenEndpointAuthMethod)) {
+    return true;
+  }
   return !redirectUri || !URL.canParse(redirectUri) || new URL(redirectUri).protocol !== 'https:';
 }
 
@@ -117,13 +123,17 @@ async function isCodeLive(transaction: PartnerDatabase, authorizationCodeId: str
  * tokens are already visible to the two reads that follow.
  */
 async function isSpentCodeWithNoTokens(transaction: PartnerDatabase, authorizationCodeId: string): Promise<boolean> {
-  if (await isCodeLive(transaction, authorizationCodeId)) return false;
+  if (await isCodeLive(transaction, authorizationCodeId)) {
+    return false;
+  }
   const [accessToken] = await transaction
     .select({ id: oauthAccessToken.id })
     .from(oauthAccessToken)
     .where(eq(oauthAccessToken.authorizationCodeId, authorizationCodeId))
     .limit(1);
-  if (accessToken) return false;
+  if (accessToken) {
+    return false;
+  }
   const [refreshToken] = await transaction
     .select({ id: oauthRefreshToken.id })
     .from(oauthRefreshToken)
@@ -147,12 +157,18 @@ function parseCodeOwner(serialized: string): CodeOwner | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const record = parsed as Record<string, unknown>;
   const query = record.query;
-  if (typeof record.userId !== 'string' || typeof query !== 'object' || query === null) return null;
+  if (typeof record.userId !== 'string' || typeof query !== 'object' || query === null) {
+    return null;
+  }
   const { client_id: clientId, redirect_uri: redirectUri, state, resource } = query as Record<string, unknown>;
-  if (typeof clientId !== 'string') return null;
+  if (typeof clientId !== 'string') {
+    return null;
+  }
   const resources: unknown[] = Array.isArray(resource) ? resource : [resource];
   return {
     userId: record.userId,
@@ -203,7 +219,9 @@ function authorizeRefusal(
   const target = new URL(owner.redirectUri);
   target.searchParams.set('error', error);
   target.searchParams.set('error_description', description);
-  if (owner.state) target.searchParams.set('state', owner.state);
+  if (owner.state) {
+    target.searchParams.set('state', owner.state);
+  }
   target.searchParams.set('iss', context.context.baseURL);
   const wantsJson =
     context.headers?.get('accept')?.includes('application/json') ||
@@ -244,7 +262,9 @@ export function authorizeRedirectTarget(context: {
   const returned = context.context.returned;
   if (typeof returned === 'object' && returned !== null && 'url' in returned) {
     const url = (returned as { url: unknown }).url;
-    if (typeof url === 'string') return url;
+    if (typeof url === 'string') {
+      return url;
+    }
   }
   return context.context.responseHeaders?.get('location') ?? undefined;
 }
@@ -258,7 +278,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
       return (await lockCurrentGrant(currentPartnerTransaction().transaction, owner)) ? 'current' : 'fenced';
     },
     async lockAccessTokenOwner(owner) {
-      if (owner.userId === null) return;
+      if (owner.userId === null) {
+        return;
+      }
       await lockPartnerConnection(currentPartnerTransaction().transaction, owner.userId, owner.clientId);
     },
   });
@@ -293,7 +315,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
           matcher: (context) => context.path === '/oauth2/authorize' || context.path === '/oauth2/consent',
           handler: createAuthMiddleware(async (context) => {
             const session = context.context.session;
-            if (!session) return;
+            if (!session) {
+              return;
+            }
             const { transaction, state } = currentPartnerTransaction();
             const isConsent = context.path === '/oauth2/consent';
             // The provider reads a form POST from the body and a GET from the query.
@@ -306,7 +330,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
                 ? new URLSearchParams(context.body.oauth_query).get('client_id')
                 : null
               : stringParameter(parameters.client_id);
-            if (!clientId) return;
+            if (!clientId) {
+              return;
+            }
             if (isConsent) {
               // The consent guard checked and spent the consent link before this
               // hook runs. Without its decision, nothing here approves anything.
@@ -316,7 +342,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
                   error_description: 'This consent link is no longer valid.',
                 });
               }
-              if (state.consent.approved) state.consentApproved = true;
+              if (state.consent.approved) {
+                state.consentApproved = true;
+              }
             }
 
             // Held even with no connection yet: a password reset then waits for this
@@ -325,7 +353,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
               throw new APIError('BAD_REQUEST', { error: 'invalid_request', error_description: 'Account not found.' });
             }
             const connection = await selectConnectionForUpdate(transaction, session.user.id, clientId);
-            if (isConsent || state.consentApproved) return;
+            if (isConsent || state.consentApproved) {
+              return;
+            }
             // A reconnect always shows a new consent screen, even if the app would
             // otherwise skip it. So does every request a remembered consent must
             // not answer: any app but a confidential web app on https. Decided
@@ -334,14 +364,20 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
             const mustAsk =
               Boolean(connection?.revokedAt) ||
               (await requiresConsentEveryTime(transaction, clientId, stringParameter(parameters.redirect_uri)));
-            if (!mustAsk) return;
+            if (!mustAsk) {
+              return;
+            }
             const prompt = parameters.prompt ?? '';
-            if (typeof prompt !== 'string') return;
+            if (typeof prompt !== 'string') {
+              return;
+            }
             const prompts = new Set(promptTokens(prompt));
             // The provider refuses prompt=none combined with anything else. Alone,
             // it gets consent_required: from the provider once Disconnect removed
             // the consent, and from the code guard while a consent is remembered.
-            if (prompts.has('none')) return;
+            if (prompts.has('none')) {
+              return;
+            }
             prompts.add('consent');
             return { context: { [source]: { ...parameters, prompt: [...prompts].join(' ') } } };
           }),
@@ -351,7 +387,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
           matcher: (context) => context.path === '/oauth2/token' && context.body?.grant_type === 'authorization_code',
           handler: createAuthMiddleware(async (context) => {
             const code: unknown = context.body?.code;
-            if (typeof code !== 'string' || !code) return;
+            if (typeof code !== 'string' || !code) {
+              return;
+            }
             const provider = getOAuthProviderApi(context, oauthOptions, 'authorization_code');
             const client = await provider.authenticateClient({ requireCredentials: false });
             // The provider's own first check: with neither a code_verifier nor a
@@ -379,14 +417,20 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
                 { error: 'invalid_grant', error_description: 'The authorization code is no longer valid.' },
                 { status: 400, headers: { 'cache-control': 'no-store' } },
               );
-            if (!grant || grant.clientId !== client.clientId) return invalidGrant();
+            if (!grant || grant.clientId !== client.clientId) {
+              return invalidGrant();
+            }
             // A spent code whose tokens are already gone needs no fence: only a
             // live code can issue anything, and there is nothing left to clean
             // up. Taking `users FOR SHARE` here would let replays of it hold off
             // a password reset for as long as the replays keep coming.
-            if (await isSpentCodeWithNoTokens(transaction, authorizationCodeId)) return invalidGrant();
+            if (await isSpentCodeWithNoTokens(transaction, authorizationCodeId)) {
+              return invalidGrant();
+            }
             const owner = { userId: grant.userId, clientId: grant.clientId, authorizationCodeId };
-            if (!(await lockCurrentGrant(transaction, owner))) return invalidGrant();
+            if (!(await lockCurrentGrant(transaction, owner))) {
+              return invalidGrant();
+            }
             currentPartnerTransaction().state.redemption = { userId: grant.userId, clientId: grant.clientId };
             // RFC 6749 section 4.1.2: a code used twice takes its tokens with it.
             // Done here, under the lock, because the provider only does it after
@@ -407,11 +451,17 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
           handler: createAuthMiddleware(async (context) => {
             // A code needs a session. Without one the redirect is the sign-in
             // page, and a `code` on it is a parameter the caller sent.
-            if (!context.context.session) return;
+            if (!context.context.session) {
+              return;
+            }
             const target = authorizeRedirectTarget(context);
-            if (!target) return;
+            if (!target) {
+              return;
+            }
             const code = URL.canParse(target) ? new URL(target).searchParams.get('code') : null;
-            if (!code) return;
+            if (!code) {
+              return;
+            }
             const { transaction, state } = currentPartnerTransaction();
             const provider = getOAuthProviderApi(context, oauthOptions);
             const authorizationCodeId = await provider.hashToken(code, 'authorization_code');
@@ -420,9 +470,13 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
               .from(oauthVerification)
               .where(eq(oauthVerification.identifier, authorizationCodeId));
             // No matching row means `code` came from the client's own redirect URI, not from issuance.
-            if (!pending) return;
+            if (!pending) {
+              return;
+            }
             const codeOwner = parseCodeOwner(pending.value);
-            if (!codeOwner) throw new Error('Issued authorization code has no owner.');
+            if (!codeOwner) {
+              throw new Error('Issued authorization code has no owner.');
+            }
             // The code guard. Only a code bound below can be redeemed, so every
             // code that could reach a token passes here. One the climber did not
             // approve in this very request, for an app a remembered consent must
@@ -436,7 +490,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
             }
 
             const connection = await lockOrCreatePartnerConnection(transaction, codeOwner.userId, codeOwner.clientId);
-            if (!connection) throw new Error('Authorization code issued for a missing account.');
+            if (!connection) {
+              throw new Error('Authorization code issued for a missing account.');
+            }
             if (connection.revokedAt && !state.consentApproved) {
               throw new Error('Authorization code issued for a disconnected connection without consent.');
             }
@@ -461,7 +517,9 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
               // redeems a code. Checked now only so a full app turns the climber
               // away at once instead of after they approve.
               const capRefusal = await checkConnectionCaps(transaction, connection, issuedAt);
-              if (capRefusal) throw authorizeRefusal(context, codeOwner, CAP_DESCRIPTIONS[capRefusal]);
+              if (capRefusal) {
+                throw authorizeRefusal(context, codeOwner, CAP_DESCRIPTIONS[capRefusal]);
+              }
               if (connection.revokedAt) {
                 // An approved reconnect: no longer revoked, but not live again
                 // (and not counted) until the app redeems a code. Its last use
@@ -501,18 +559,26 @@ export function partnerFencePlugin(oauthOptions: OAuthOptions<string[]>): Better
           matcher: (context) => context.path === '/oauth2/token' && context.body?.grant_type === 'authorization_code',
           handler: createAuthMiddleware(async (context) => {
             const { transaction, state } = currentPartnerTransaction();
-            if (!state.redemption || !issuedTokens(context.context.returned)) return;
+            if (!state.redemption || !issuedTokens(context.context.returned)) {
+              return;
+            }
             const connection = await selectConnectionForUpdate(
               transaction,
               state.redemption.userId,
               state.redemption.clientId,
             );
-            if (!connection) throw new Error('Redeemed a code for a missing connection.');
+            if (!connection) {
+              throw new Error('Redeemed a code for a missing connection.');
+            }
             await ensurePartnerSubject(transaction, connection.userId, connection.clientId);
-            if (connection.connectedAt) return;
+            if (connection.connectedAt) {
+              return;
+            }
             const liveAt = new Date();
             const capRefusal = await checkConnectionCaps(transaction, connection, liveAt);
-            if (capRefusal) throw exchangeRefusal(capRefusal);
+            if (capRefusal) {
+              throw exchangeRefusal(capRefusal);
+            }
             await transaction
               .update(oauthConnections)
               .set({ connectedAt: liveAt, updatedAt: liveAt })

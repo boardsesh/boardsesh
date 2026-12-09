@@ -98,7 +98,9 @@ async function closeResources() {
       failures.push(new Error('Owned web OAuth integration resource cleanup failed'));
     }
   }
-  if (failures.length) throw new AggregateError(failures, 'Owned identity integration cleanup failed');
+  if (failures.length) {
+    throw new AggregateError(failures, 'Owned identity integration cleanup failed');
+  }
 }
 function identity(): ConfiguredIdentity {
   const subject = randomUUID();
@@ -106,7 +108,9 @@ function identity(): ConfiguredIdentity {
 }
 type Faults = NonNullable<Parameters<typeof startAppRouterHarness>[0]['faults']>;
 async function fixture(faults: Faults = {}) {
-  if (!pool) throw new Error('Missing owned restricted identity pool');
+  if (!pool) {
+    throw new Error('Missing owned restricted identity pool');
+  }
   const database = drizzle(pool);
   const secret = randomBytes(32).toString('base64url');
   const nextAuthSecret = randomBytes(32).toString('base64url');
@@ -141,7 +145,7 @@ async function seedOwner(profile: ConfiguredIdentity, provider: ConfiguredProvid
       createdAt: new Date('2019-01-02T03:04:05Z'),
     });
     await transaction.insert(userProfiles).values({ userId, displayName: 'Original Profile' });
-    if (linked)
+    if (linked) {
       await transaction.insert(accounts).values({
         userId,
         provider,
@@ -149,6 +153,7 @@ async function seedOwner(profile: ConfiguredIdentity, provider: ConfiguredProvid
         type: 'oauth',
         access_token: 'preserved-existing-provider-token',
       });
+    }
   });
   return userId;
 }
@@ -176,8 +181,9 @@ async function callback(
     provider === 'apple' &&
     response.status === 303 &&
     response.location?.startsWith(`${current.harness.origin}/api/auth/callback/apple?boardseshOAuthContinue=`)
-  )
+  ) {
     response = await current.browser.request(response.location);
+  }
   return response;
 }
 function expectNoAuthCookie(response: BridgeResponse) {
@@ -213,8 +219,9 @@ async function expectCreationReceipt(
         accountCreation: unknown;
       }
     | undefined;
-  if (provider === 'facebook') expect(proof).toBeUndefined();
-  else {
+  if (provider === 'facebook') {
+    expect(proof).toBeUndefined();
+  } else {
     expect(proof?.authSessionId === claims?.authSessionId).toBe(true);
     expect(proof?.provider).toBe(provider);
     expect(proof?.accountCreation).toEqual({
@@ -320,7 +327,9 @@ describe('shipping App Router identity delegation over actual provider and backe
       } catch {
         failures.push(new Error('Owned identity role lookup failed'));
       }
-      if (!roleMayExist) continue;
+      if (!roleMayExist) {
+        continue;
+      }
       for (const statement of [
         sql`REVOKE ALL PRIVILEGES ON TABLE ${sql.join(cleanupTables, sql`, `)} FROM ${sql.identifier(role)}`,
         sql`REVOKE ALL PRIVILEGES ON SCHEMA public FROM ${sql.identifier(role)}`,
@@ -333,9 +342,14 @@ describe('shipping App Router identity delegation over actual provider and backe
         }
       }
     }
-    if (!cleanupFailed && resources.length === 0) vi.unstubAllEnvs();
-    else failures.push(new Error('Owned identity environment guards retained after incomplete cleanup'));
-    if (failures.length) throw new AggregateError(failures, 'Owned web OAuth identity cleanup failed');
+    if (!cleanupFailed && resources.length === 0) {
+      vi.unstubAllEnvs();
+    } else {
+      failures.push(new Error('Owned identity environment guards retained after incomplete cleanup'));
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned web OAuth identity cleanup failed');
+    }
   }, 30000);
 
   it.each<ConfiguredProvider>(['google', 'apple'])(
@@ -348,7 +362,9 @@ describe('shipping App Router identity delegation over actual provider and backe
       const responseCompletedAt = Date.now();
       expect(result.response.status).toBe(302);
       expect(result.response.location).toBe(`${current.harness.origin}/signed-in`);
-      if (provider === 'apple') expect(result.handoff.status).toBe(303);
+      if (provider === 'apple') {
+        expect(result.handoff.status).toBe(303);
+      }
       const [owner] = await db.select().from(users);
       // The installed public getProfile lowercases upstream email before signIn;
       // the backend stores the normalized form (BA-02), so surrounding
@@ -379,7 +395,7 @@ describe('shipping App Router identity delegation over actual provider and backe
     },
     30000,
   );
-  for (const provider of ['google', 'apple'] as const)
+  for (const provider of ['google', 'apple'] as const) {
     it.each(['missing', 'changed'] as const)(
       `keeps linked ${provider} owner/profile/verification with %s upstream email`,
       async (change) => {
@@ -406,6 +422,7 @@ describe('shipping App Router identity delegation over actual provider and backe
       },
       30000,
     );
+  }
 
   it('accepts actual normal JWE renewal within the same actor SID without changing canonical ownership', async () => {
     const profile = identity();

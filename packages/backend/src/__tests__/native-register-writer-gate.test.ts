@@ -77,12 +77,16 @@ function openAuthoritySwitch(): AuthoritySwitch {
         preparedAt: new Date(),
       });
       gateHeld();
-      if (!(await decision)) throw rolledBack;
+      if (!(await decision)) {
+        throw rolledBack;
+      }
     })
     .then(
       () => 'committed' as const,
       (error: unknown) => {
-        if (error === rolledBack) return 'rolled-back' as const;
+        if (error === rolledBack) {
+          return 'rolled-back' as const;
+        }
         throw error;
       },
     );
@@ -157,7 +161,9 @@ async function waitForGateWaiter(): Promise<string[]> {
       );
       return [...held].map((row) => row.relation);
     }
-    if (Date.now() > deadline) throw new Error('The registration never queued for the authority gate');
+    if (Date.now() > deadline) {
+      throw new Error('The registration never queued for the authority gate');
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }

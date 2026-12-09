@@ -78,7 +78,9 @@ export function posthogConfigFromEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
 ): PosthogQueryConfig | undefined {
   const apiKey = environment.POSTHOG_PERSONAL_API_KEY;
-  if (!apiKey) return undefined;
+  if (!apiKey) {
+    return undefined;
+  }
   return {
     apiKey,
     projectId: environment.POSTHOG_PROJECT_ID || POSTHOG_DEFAULT_PROJECT_ID,
@@ -164,7 +166,9 @@ async function refreshSendStats(
   const byUuid = new Map<string, { s30: number; u30: number; s90: number; last: string | null }>();
   for (const row of results) {
     const uuid = String(row[0]);
-    if (!uuid) continue;
+    if (!uuid) {
+      continue;
+    }
     const [, sends30d, senders30d, sends90d, lastSentAt] = row;
     byUuid.set(uuid, {
       s30: Number(sends30d ?? 0),
@@ -201,7 +205,9 @@ async function refreshSendStats(
     .map(([uuid, counts]) => {
       const types = boardTypesByUuid.get(uuid);
       if (!types || types.size !== 1) {
-        if (types && types.size > 1) ambiguous += 1;
+        if (types && types.size > 1) {
+          ambiguous += 1;
+        }
         return null;
       }
       return {

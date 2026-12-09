@@ -33,9 +33,15 @@ function messageLeaksQuery(error: unknown): boolean {
  */
 export function isDatabaseLeakError(error: unknown): boolean {
   for (const candidate of [error, getOriginalError(error)]) {
-    if (candidate === undefined || candidate === null) continue;
-    if (messageLeaksQuery(candidate)) return true;
-    if (getPostgresErrorCode(candidate) !== undefined) return true;
+    if (candidate === undefined || candidate === null) {
+      continue;
+    }
+    if (messageLeaksQuery(candidate)) {
+      return true;
+    }
+    if (getPostgresErrorCode(candidate) !== undefined) {
+      return true;
+    }
   }
   return false;
 }
@@ -80,15 +86,25 @@ function getResponsePath(error: unknown): string | undefined {
  */
 function getSchemaFieldName(error: unknown): string | undefined {
   for (const candidate of [error, getOriginalError(error)]) {
-    if (!candidate || typeof candidate !== 'object' || !('nodes' in candidate)) continue;
+    if (!candidate || typeof candidate !== 'object' || !('nodes' in candidate)) {
+      continue;
+    }
     const { nodes } = candidate as { nodes?: unknown };
-    if (!Array.isArray(nodes)) continue;
+    if (!Array.isArray(nodes)) {
+      continue;
+    }
     for (const node of nodes) {
-      if (!node || typeof node !== 'object') continue;
+      if (!node || typeof node !== 'object') {
+        continue;
+      }
       const fieldNode = node as { kind?: unknown; name?: { value?: unknown } };
-      if (fieldNode.kind !== Kind.FIELD) continue;
+      if (fieldNode.kind !== Kind.FIELD) {
+        continue;
+      }
       const fieldName = fieldNode.name?.value;
-      if (typeof fieldName === 'string' && fieldName.length > 0) return fieldName;
+      if (typeof fieldName === 'string' && fieldName.length > 0) {
+        return fieldName;
+      }
     }
   }
   return undefined;
@@ -177,10 +193,16 @@ const UNAVAILABLE_DRIVER_CODES = new Set([
 ]);
 
 export function isDatabaseUnavailableCode(pgCode: string | undefined): boolean {
-  if (!pgCode) return false;
-  if (UNAVAILABLE_DRIVER_CODES.has(pgCode)) return true;
+  if (!pgCode) {
+    return false;
+  }
+  if (UNAVAILABLE_DRIVER_CODES.has(pgCode)) {
+    return true;
+  }
   const sqlStateClass = pgCode.slice(0, 2);
-  if (sqlStateClass === '08' || sqlStateClass === '53') return true;
+  if (sqlStateClass === '08' || sqlStateClass === '53') {
+    return true;
+  }
   // admin_shutdown, crash_shutdown, cannot_connect_now, database_dropped.
   return pgCode === '57P01' || pgCode === '57P02' || pgCode === '57P03' || pgCode === '57P04';
 }
@@ -256,7 +278,11 @@ export function maskDatabaseError(error: unknown): Error {
 
   // Not a DB leak — preserve the pre-existing pass-through behaviour so
   // intentional resolver messages still reach the client verbatim.
-  if (error instanceof Error) return error;
-  if (typeof error === 'string') return new GraphQLError(error);
+  if (error instanceof Error) {
+    return error;
+  }
+  if (typeof error === 'string') {
+    return new GraphQLError(error);
+  }
   return new GraphQLError(String(error));
 }

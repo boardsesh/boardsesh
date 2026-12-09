@@ -60,7 +60,9 @@ async function main(): Promise<void> {
   try {
     for await (const line of reader) {
       const trimmed = line.trim();
-      if (!trimmed) continue;
+      if (!trimmed) {
+        continue;
+      }
       const record = JSON.parse(trimmed) as ContentRecord;
       batch.push({
         boardType: board,

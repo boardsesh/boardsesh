@@ -101,7 +101,9 @@ function exportCalls(): ExportCall[] {
 }
 
 beforeEach(() => {
-  for (const mock of Object.values(exporter)) mock.mockReset();
+  for (const mock of Object.values(exporter)) {
+    mock.mockReset();
+  }
   exporter.isS3Configured.mockReturnValue(true);
   exporter.snapshotPublicBaseUrl.mockReturnValue('https://boardsesh-board-snapshots.t3.tigrisfiles.io');
   exporter.runExportWithOptions.mockResolvedValue(undefined);
@@ -363,7 +365,9 @@ describe('nightly', () => {
 
   it('still runs the fleet-facing gzip pass after an identity failure, then fails the run', async () => {
     exporter.runExportWithOptions.mockImplementation(async (options: SnapshotExportOptions) => {
-      if (!options.gzip) throw new Error('Export failed for 1 layout(s): kilter:8');
+      if (!options.gzip) {
+        throw new Error('Export failed for 1 layout(s): kilter:8');
+      }
     });
     await expect(family.execute(context().context, { mode: 'nightly' })).rejects.toMatchObject({
       code: 'SNAPSHOT_PASS_FAILED',
@@ -439,6 +443,8 @@ describe('the fence before each manifest', () => {
       (exporter.runCatalogExportWithOptions.mock.calls[0] as ExportCall)[1].beforeManifestPublish,
     ];
     expect(fences).toHaveLength(3);
-    for (const fence of fences) expect(fence).toBe(fences[0]);
+    for (const fence of fences) {
+      expect(fence).toBe(fences[0]);
+    }
   });
 });

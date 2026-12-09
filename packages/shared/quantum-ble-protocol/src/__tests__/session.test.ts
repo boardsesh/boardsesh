@@ -144,7 +144,9 @@ class ManualScheduler implements BleScheduler {
   advance(milliseconds: number): void {
     this.current += milliseconds;
     for (const timer of [...this.timers]) {
-      if (timer.dueAt > this.current) continue;
+      if (timer.dueAt > this.current) {
+        continue;
+      }
       this.timers.delete(timer);
       timer.callback();
     }
@@ -194,8 +196,11 @@ function fixture(options: FixtureOptions = {}) {
         remainingSeconds: (frame[37] << 8) | frame[38],
       };
       const ownedIndex = roster.findIndex((existing) => quantumUuidsEqual(existing.userId, layer.userId));
-      if (ownedIndex >= 0) roster[ownedIndex] = layer;
-      else roster.push(layer);
+      if (ownedIndex >= 0) {
+        roster[ownedIndex] = layer;
+      } else {
+        roster.push(layer);
+      }
     } else if (frame[1] === TURN_OFF_BY_USER) {
       const userId = decodeQuantumUuid(frame, 2);
       const survivors = roster.filter((existing) => !quantumUuidsEqual(existing.userId, userId));
@@ -229,7 +234,9 @@ function fixture(options: FixtureOptions = {}) {
     ...readOnly,
     async read() {
       metadataReads += 1;
-      if (options.metadataRead) return options.metadataRead();
+      if (options.metadataRead) {
+        return options.metadataRead();
+      }
       return options.metadata ?? metadataFor(options.model ?? QUANTUM_BOARD_MODELS.xl);
     },
   };
@@ -252,7 +259,9 @@ function fixture(options: FixtureOptions = {}) {
     maxWriteBytes: options.maxWriteBytes ?? 244,
     async getCharacteristic(target) {
       lookups.push(`${target.serviceUuid}/${target.characteristicUuid}`);
-      if (options.lookupError) throw options.lookupError;
+      if (options.lookupError) {
+        throw options.lookupError;
+      }
       const characteristic = characteristics.get(target.characteristicUuid);
       if (options.missingServices?.includes(target.serviceUuid) || !characteristic) {
         throw new BleError('service-missing');
@@ -309,7 +318,9 @@ function open(radio: Radio, options: Partial<QuantumBleProtocolOptions> = {}) {
 function abortAfter(radio: Radio, command: number, controller: AbortController) {
   radio.setWriteHandler((frame, apply) => {
     apply();
-    if (frame[1] === command) controller.abort();
+    if (frame[1] === command) {
+      controller.abort();
+    }
   });
 }
 
@@ -587,8 +598,11 @@ describe('Quantum BLE layer sessions', () => {
     const radio = fixture();
     const session = await open(radio);
     radio.setWriteHandler((frame, apply) => {
-      if (frame[1] === ACTIVATE_WALL) radio.notify(Uint8Array.of(1, 0xc1, 7));
-      else apply();
+      if (frame[1] === ACTIVATE_WALL) {
+        radio.notify(Uint8Array.of(1, 0xc1, 7));
+      } else {
+        apply();
+      }
     });
 
     await expect(
@@ -604,8 +618,11 @@ describe('Quantum BLE layer sessions', () => {
     const radio = fixture();
     const session = await open(radio);
     radio.setWriteHandler((frame, apply) => {
-      if (frame[1] === ACTIVATE_WALL) radio.notify(Uint8Array.of(1, 0xc1, 7));
-      else apply();
+      if (frame[1] === ACTIVATE_WALL) {
+        radio.notify(Uint8Array.of(1, 0xc1, 7));
+      } else {
+        apply();
+      }
     });
 
     const refused = session.activateLayer({ routeId: ROUTE_ONE, userId: USER_ONE, diodeIds: [1], color: 0x00ff00 });
@@ -631,7 +648,9 @@ describe('Quantum BLE layer sessions', () => {
     radio.setReadHandler(() => rosterFrame([FOREIGN_LAYER], ACTIVATE_WALL));
     radio.setWriteHandler((frame, apply) => {
       apply();
-      if (frame[1] === REQUEST_USER_ROUTE_LIST) radio.notify(rosterFrame(radio.roster));
+      if (frame[1] === REQUEST_USER_ROUTE_LIST) {
+        radio.notify(rosterFrame(radio.roster));
+      }
     });
 
     await expect(session.refreshRoster()).resolves.toMatchObject({ players: [FOREIGN_LAYER] });
@@ -646,7 +665,9 @@ describe('Quantum BLE layer sessions', () => {
     radio.setReadHandler(() => rosterFrame([], ACTIVATE_WALL));
     radio.setWriteHandler((frame, apply) => {
       apply();
-      if (frame[1] === REQUEST_USER_ROUTE_LIST) radio.notify(rosterFrame(radio.roster));
+      if (frame[1] === REQUEST_USER_ROUTE_LIST) {
+        radio.notify(rosterFrame(radio.roster));
+      }
     });
 
     await expect(session.refreshRoster()).resolves.toMatchObject({ players: [FOREIGN_LAYER] });
@@ -825,9 +846,13 @@ describe('Quantum BLE cancellation', () => {
       radio.setReadHandler(() => rosterFrame(radio.roster, ACTIVATE_WALL));
       radio.setWriteHandler((frame, apply) => {
         apply();
-        if (frame[1] !== REQUEST_USER_ROUTE_LIST) return;
+        if (frame[1] !== REQUEST_USER_ROUTE_LIST) {
+          return;
+        }
         rosterRequests += 1;
-        if (rosterRequests !== heldRosterRequest) radio.notify(rosterFrame(radio.roster));
+        if (rosterRequests !== heldRosterRequest) {
+          radio.notify(rosterFrame(radio.roster));
+        }
       });
 
       const activating = session.activateLayer(
@@ -858,8 +883,12 @@ describe('Quantum BLE mutations that fail before their read-back', () => {
     const session = await open(radio);
     const platformError = new Error('GATT error 133');
     radio.setWriteHandler((frame, apply) => {
-      if (frame[1] !== ACTIVATE_WALL) return apply();
-      if (applied) apply();
+      if (frame[1] !== ACTIVATE_WALL) {
+        return apply();
+      }
+      if (applied) {
+        apply();
+      }
       throw platformError;
     });
 
@@ -882,7 +911,9 @@ describe('Quantum BLE mutations that fail before their read-back', () => {
     const session = await open(radio);
     radio.setWriteHandler((frame, apply) => {
       apply();
-      if (frame[1] === ACTIVATE_WALL) throw new Error('GATT error 133');
+      if (frame[1] === ACTIVATE_WALL) {
+        throw new Error('GATT error 133');
+      }
     });
 
     const failing = session.activateLayer({ routeId: ROUTE_ONE, userId: USER_ONE, diodeIds: [1], color: 0x00ff00 });
@@ -906,7 +937,9 @@ describe('Quantum BLE mutations that fail before their read-back', () => {
     const radio = fixture();
     const session = await open(radio);
     radio.setWriteHandler((frame, apply) => {
-      if (frame[1] === ACTIVATE_WALL) return new Promise<void>(() => {});
+      if (frame[1] === ACTIVATE_WALL) {
+        return new Promise<void>(() => {});
+      }
       return apply();
     });
 
@@ -962,8 +995,11 @@ describe('Quantum BLE link failures and timers', () => {
     const session = await open(radio);
     const closed = vi.fn();
     session.onDisconnect(closed);
-    if (stalled === 'write') radio.setWriteHandler(() => new Promise<void>(() => {}));
-    else radio.setReadHandler(() => new Promise<Uint8Array>(() => {}));
+    if (stalled === 'write') {
+      radio.setWriteHandler(() => new Promise<void>(() => {}));
+    } else {
+      radio.setReadHandler(() => new Promise<Uint8Array>(() => {}));
+    }
 
     const activating = session.activateLayer({ routeId: ROUTE_ONE, userId: USER_ONE, diodeIds: [1] });
     const timedOut = expect(activating).rejects.toMatchObject({ code: 'timeout' });

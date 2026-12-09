@@ -18,7 +18,9 @@ describe('read-only audit against a disposable legacy identity database', () => 
     for (const migration of ['0016_exotic_valkyrie.sql', '0017_puzzling_mikhail_rasputin.sql']) {
       const migrationSql = readFileSync(new URL(`../../../../db/drizzle/${migration}`, import.meta.url), 'utf8');
       for (const statement of migrationSql.split('--> statement-breakpoint')) {
-        if (statement.trim()) await fixtureClient.unsafe(statement);
+        if (statement.trim()) {
+          await fixtureClient.unsafe(statement);
+        }
       }
     }
     // Explicit columns: Drizzle's insert would name every current schema column,

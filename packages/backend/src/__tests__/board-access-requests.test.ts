@@ -222,7 +222,9 @@ describe('requestResourceAccess', () => {
     // Mid-day UTC, so the hours below stay inside one daily bucket.
     vi.setSystemTime(new Date('2026-11-25T08:00:00Z'));
     const boards = await Promise.all(Array.from({ length: RESOURCE_ACCESS_REQUESTS_PER_DAY + 1 }, () => seedBoard()));
-    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY)) await request(busy, board);
+    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY)) {
+      await request(busy, board);
+    }
 
     const last = boards[RESOURCE_ACCESS_REQUESTS_PER_DAY];
     await expect(request(busy, last)).rejects.toMatchObject({
@@ -279,12 +281,14 @@ describe('the daily ask cap', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-27T08:00:00Z'));
     // More session asks than the board cap allows: none of them count.
-    for (let index = 0; index <= RESOURCE_ACCESS_REQUESTS_PER_DAY; index += 1)
+    for (let index = 0; index <= RESOURCE_ACCESS_REQUESTS_PER_DAY; index += 1) {
       await expect(requestSession(mixed, await seedSession())).resolves.toBe(true);
+    }
 
     const boards = await Promise.all(Array.from({ length: RESOURCE_ACCESS_REQUESTS_PER_DAY + 1 }, () => seedBoard()));
-    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY))
+    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY)) {
       await expect(request(mixed, board)).resolves.toBe(true);
+    }
     await expect(request(mixed, boards[RESOURCE_ACCESS_REQUESTS_PER_DAY])).rejects.toMatchObject({
       extensions: { code: 'RATE_LIMITED', operation: 'requestResourceAccessDaily' },
     });
@@ -311,7 +315,9 @@ describe('the daily ask cap', () => {
     vi.setSystemTime(new Date('2026-11-28T21:00:00Z'));
     const asker = offline;
     const boards = await Promise.all(Array.from({ length: RESOURCE_ACCESS_REQUESTS_PER_DAY + 1 }, () => seedBoard()));
-    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY)) await request(asker, board);
+    for (const board of boards.slice(0, RESOURCE_ACCESS_REQUESTS_PER_DAY)) {
+      await request(asker, board);
+    }
 
     const last = boards[RESOURCE_ACCESS_REQUESTS_PER_DAY];
     // Three hours to midnight UTC, the same answer the Redis tier would give.

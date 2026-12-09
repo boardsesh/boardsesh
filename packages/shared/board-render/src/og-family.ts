@@ -71,8 +71,12 @@ export async function encodeOgCard(
   image: sharp.Sharp,
   format: OutputFormat = 'jpeg',
 ): Promise<{ buffer: Buffer; contentType: string }> {
-  if (format === 'png') return { buffer: await image.png(OG_PNG_OPTIONS).toBuffer(), contentType: 'image/png' };
-  if (format === 'webp') return { buffer: await image.webp(OG_WEBP_OPTIONS).toBuffer(), contentType: 'image/webp' };
+  if (format === 'png') {
+    return { buffer: await image.png(OG_PNG_OPTIONS).toBuffer(), contentType: 'image/png' };
+  }
+  if (format === 'webp') {
+    return { buffer: await image.webp(OG_WEBP_OPTIONS).toBuffer(), contentType: 'image/webp' };
+  }
   return { buffer: await image.jpeg(OG_JPEG_OPTIONS).toBuffer(), contentType: 'image/jpeg' };
 }
 
@@ -154,7 +158,9 @@ async function measureInk(raster: Buffer): Promise<{ left: number; top: number; 
   let bottom = -1;
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
-      if (data[(row * width + column) * channels + (channels - 1)] <= 8) continue;
+      if (data[(row * width + column) * channels + (channels - 1)] <= 8) {
+        continue;
+      }
       left = Math.min(left, column);
       top = Math.min(top, row);
       bottom = row;
@@ -272,7 +278,9 @@ function rgbToHsl([red, green, blue]: Rgb): [number, number, number] {
   const max = Math.max(...scaled);
   const min = Math.min(...scaled);
   const lightness = (max + min) / 2;
-  if (max === min) return [0, 0, lightness];
+  if (max === min) {
+    return [0, 0, lightness];
+  }
   const delta = max - min;
   const saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
   const [r, g, b] = scaled;
@@ -285,9 +293,15 @@ function hslToRgb([hue, saturation, lightness]: [number, number, number]): Rgb {
     const tone = (hue + toneOffset + 1) % 1;
     const q = lightness < 0.5 ? lightness * (1 + saturation) : lightness + saturation - lightness * saturation;
     const p = 2 * lightness - q;
-    if (tone < 1 / 6) return p + (q - p) * 6 * tone;
-    if (tone < 1 / 2) return q;
-    if (tone < 2 / 3) return p + (q - p) * (2 / 3 - tone) * 6;
+    if (tone < 1 / 6) {
+      return p + (q - p) * 6 * tone;
+    }
+    if (tone < 1 / 2) {
+      return q;
+    }
+    if (tone < 2 / 3) {
+      return p + (q - p) * (2 / 3 - tone) * 6;
+    }
     return p;
   };
   return [channel(1 / 3), channel(0), channel(-1 / 3)].map((value) => Math.round(value * 255)) as Rgb;
@@ -309,7 +323,9 @@ const GRADE_MAX_LIGHTNESS = 0.92;
 export function liftGradeColorForCard(hex: string): string {
   const ground = hexToRgb(OG_FAMILY_GROUND);
   let rgb = hexToRgb(hex);
-  if (contrastRatio(rgb, ground) >= GRADE_MIN_CONTRAST) return hex;
+  if (contrastRatio(rgb, ground) >= GRADE_MIN_CONTRAST) {
+    return hex;
+  }
 
   const [hue, originalSaturation, originalLightness] = rgbToHsl(rgb);
   const saturation = Math.max(originalSaturation, GRADE_MIN_SATURATION);
@@ -498,14 +514,18 @@ async function trimHeroInk(
   const { width, height, channels } = info;
   const columnHasInk = (column: number, fromRow: number) => {
     for (let row = fromRow; row < height; row++) {
-      if (data[(row * width + column) * channels + (channels - 1)] > 8) return true;
+      if (data[(row * width + column) * channels + (channels - 1)] > 8) {
+        return true;
+      }
     }
     return false;
   };
   const columnAt = (inset: number) => (side === 'left' ? inset : width - 1 - inset);
   const firstInked = (fromRow: number) => {
     let inset = 0;
-    while (inset < width - 1 && !columnHasInk(columnAt(inset), fromRow)) inset++;
+    while (inset < width - 1 && !columnHasInk(columnAt(inset), fromRow)) {
+      inset++;
+    }
     return inset;
   };
   const inset = firstInked(0);
@@ -520,17 +540,25 @@ async function trimHeroInk(
   if (tight) {
     const rowHasInk = (row: number) => {
       for (let column = 0; column < width; column++) {
-        if (data[(row * width + column) * channels + (channels - 1)] > 8) return true;
+        if (data[(row * width + column) * channels + (channels - 1)] > 8) {
+          return true;
+        }
       }
       return false;
     };
-    while (topInset < height - 1 && !rowHasInk(topInset)) topInset++;
+    while (topInset < height - 1 && !rowHasInk(topInset)) {
+      topInset++;
+    }
     let lastInked = height - 1;
-    while (lastInked > topInset && !rowHasInk(lastInked)) lastInked--;
+    while (lastInked > topInset && !rowHasInk(lastInked)) {
+      lastInked--;
+    }
     inkHeight = lastInked - topInset + 1;
   }
 
-  if (inset === 0 && topInset === 0 && inkHeight === height) return { ...raster, hang };
+  if (inset === 0 && topInset === 0 && inkHeight === height) {
+    return { ...raster, hang };
+  }
   const buffer = await sharp(raster.buffer)
     .extract({ left: side === 'left' ? inset : 0, top: topInset, width: width - inset, height: inkHeight })
     .png()
@@ -573,7 +601,9 @@ async function ptCapForWidestToken(
   minPt: number,
 ): Promise<number> {
   const measurable = tokens.filter((token) => token.length > 0 && !CJK_WORD.test(token));
-  if (measurable.length === 0) return maxPt;
+  if (measurable.length === 0) {
+    return maxPt;
+  }
   const measured = await Promise.all(
     measurable.map((token) =>
       renderRaster(runsMarkup([{ text: token, color: OG_FAMILY_WHITE }], maxPt, 800), { fontFamily }).then(
@@ -620,7 +650,9 @@ async function fitOneLineHero(
   let pt = hero.maxPt;
   for (;;) {
     const raster = await renderRaster(runsMarkup(hero.runs, pt, 800), { fontFamily });
-    if ((raster.width <= box.width && raster.height <= HERO_MAX_HEIGHT) || pt <= MIN_HERO_PT) return { ...raster, pt };
+    if ((raster.width <= box.width && raster.height <= HERO_MAX_HEIGHT) || pt <= MIN_HERO_PT) {
+      return { ...raster, pt };
+    }
     pt = Math.max(MIN_HERO_PT, Math.min(pt - 2, Math.floor((pt * box.width) / raster.width)));
   }
 }
@@ -659,7 +691,9 @@ async function fitWrappingHero(
         }
         return { ...wrapped, pt };
       }
-      if (pt <= minPt) break;
+      if (pt <= minPt) {
+        break;
+      }
     }
     runs = truncateRuns(runs);
   }
@@ -682,7 +716,9 @@ async function renderRow(
   let runs = row.runs;
   for (let attempt = 0; attempt < TRUNCATION_ATTEMPTS; attempt++) {
     const raster = await renderRaster(runsMarkup(directed(runs), row.sizePt, row.weight), { fontFamily, width, align });
-    if (raster.height <= maxHeight) return raster;
+    if (raster.height <= maxHeight) {
+      return raster;
+    }
     runs = truncateRuns(runs);
   }
   return renderRaster(runsMarkup(directed(runs), row.sizePt, row.weight), { fontFamily, width, align });
@@ -737,8 +773,12 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
   const direction: TextAlign =
     slot === 'none' ? 'centre' : isRightToLeft(hero.runs.map((run) => run.text).join('')) ? 'right' : 'left';
   const anchor = (width: number) => {
-    if (direction === 'left') return bounds.left;
-    if (direction === 'right') return bounds.right - width;
+    if (direction === 'left') {
+      return bounds.left;
+    }
+    if (direction === 'right') {
+      return bounds.right - width;
+    }
     return Math.round((bounds.left + bounds.right - width) / 2);
   };
   // Only a left-aligned stack can use the rest of the column past the crop.
@@ -829,7 +869,9 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
 
   for (const row of rows) {
     const raster = await renderRow(row, rowWidth, fontFamily, direction);
-    if (cursor + raster.height > COLUMN_FLOOR - COLUMN_TOP) break;
+    if (cursor + raster.height > COLUMN_FLOOR - COLUMN_TOP) {
+      break;
+    }
     stacked.push({ input: raster.buffer, left: anchor(raster.width), offset: cursor });
     cursor += raster.height + (row.gapBelow ?? 10);
   }
@@ -848,7 +890,9 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
     // A `+N` chip takes room from the dots it stands for, so it has to count itself in.
     while (labelRaster && shown > 1 && shown * (size + gap) - gap + DOT_LABEL_GAP + labelRaster.width > heroWidth) {
       shown -= 1;
-      if (!dots.label) labelRaster = await measureLabel(overflowLabel(shown));
+      if (!dots.label) {
+        labelRaster = await measureLabel(overflowLabel(shown));
+      }
     }
     const { svg, width, height } = renderDotsSvg(dots.dots, shown, size, gap);
     const fullWidth = width + (labelRaster ? DOT_LABEL_GAP + labelRaster.width : 0);
@@ -929,10 +973,18 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
     left: row.left,
     top: blockTop + row.offset,
   }));
-  if (blocks.identity) blocks.identity.top = blockTop + (blockOffsets.identity ?? 0);
-  if (blocks.eyebrow) blocks.eyebrow.top = blockTop + (blockOffsets.eyebrow ?? 0);
-  if (blocks.dots) blocks.dots.top = blockTop + (blockOffsets.dots ?? 0);
-  if (blocks.aside) blocks.aside.top = blockTop + (blockOffsets.aside ?? 0);
+  if (blocks.identity) {
+    blocks.identity.top = blockTop + (blockOffsets.identity ?? 0);
+  }
+  if (blocks.eyebrow) {
+    blocks.eyebrow.top = blockTop + (blockOffsets.eyebrow ?? 0);
+  }
+  if (blocks.dots) {
+    blocks.dots.top = blockTop + (blockOffsets.dots ?? 0);
+  }
+  if (blocks.aside) {
+    blocks.aside.top = blockTop + (blockOffsets.aside ?? 0);
+  }
 
   if (drawBars && bars) {
     const { svg, width, height } = renderBarsSvg(bars, columnWidth);
@@ -959,7 +1011,9 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
   const iconLeft = wordmarkLeft + wordmarkInk.left - OG_FAMILY_ICON_GAP - OG_FAMILY_ICON_SIZE;
   const iconTop =
     OG_FAMILY_WORDMARK_TOP + Math.round((wordmarkInk.top + wordmarkInk.bottom + 1 - OG_FAMILY_ICON_SIZE) / 2);
-  if (icon) layers.push({ input: icon, left: iconLeft, top: iconTop });
+  if (icon) {
+    layers.push({ input: icon, left: iconLeft, top: iconTop });
+  }
   layers.push({ input: wordmark.buffer, left: wordmarkLeft, top: OG_FAMILY_WORDMARK_TOP });
   const brandTop = Math.min(iconTop, OG_FAMILY_WORDMARK_TOP);
   const brandBottom = Math.max(iconTop + OG_FAMILY_ICON_SIZE, OG_FAMILY_WORDMARK_TOP + wordmark.height);

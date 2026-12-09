@@ -368,8 +368,12 @@ export function createSessionConnectionController<
 
   /** Mirrors `scheduleSubscriptionRecovery` (`use-session-lifecycle.ts:613-643`). */
   function scheduleSubscriptionRecovery(): void {
-    if (stopped) return;
-    if (subscriptionRestartTimer) return; // already scheduled — matches the original's no-op-if-pending guard
+    if (stopped) {
+      return;
+    }
+    if (subscriptionRestartTimer) {
+      return;
+    } // already scheduled — matches the original's no-op-if-pending guard
 
     subscriptionRetryCount++;
     if (subscriptionRetryCount > deps.retryPolicy.maxTransientRetries) {
@@ -381,14 +385,18 @@ export function createSessionConnectionController<
     const delay = computeBackoffDelay(subscriptionRetryCount);
     subscriptionRestartTimer = scheduleTimer(() => {
       subscriptionRestartTimer = null;
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       void handleReconnect();
     }, delay);
   }
 
   /** Mirrors `startSubscriptions` (`use-session-lifecycle.ts:645-715`). */
   function startSubscriptions(client: TClient): void {
-    if (stopped) return;
+    if (stopped) {
+      return;
+    }
 
     if (!queueUnsubscribe) {
       queueUnsubscribe = deps.subscribeQueue(client, {
@@ -402,7 +410,9 @@ export function createSessionConnectionController<
           // socket closing during teardown) must not surface through the
           // ports — the original gated the setError on mountedRef
           // (`use-session-lifecycle.ts:663`).
-          if (stopped) return;
+          if (stopped) {
+            return;
+          }
           deps.onError(err);
           scheduleSubscriptionRecovery();
         },
@@ -424,7 +434,9 @@ export function createSessionConnectionController<
         error: (err) => {
           sessionUnsubscribe = null;
           // Same post-stop guard as the queue sink above.
-          if (stopped) return;
+          if (stopped) {
+            return;
+          }
           deps.onRecoveryEvent?.('session-subscription-error', err);
           scheduleSubscriptionRecovery();
         },
@@ -438,8 +450,12 @@ export function createSessionConnectionController<
 
   /** Mirrors `connect()` (`use-session-lifecycle.ts:717-833`). */
   async function connect(): Promise<void> {
-    if (stopped) return;
-    if (connecting) return;
+    if (stopped) {
+      return;
+    }
+    if (connecting) {
+      return;
+    }
     connecting = true;
     deps.onConnectStart();
 
@@ -561,8 +577,12 @@ export function createSessionConnectionController<
   /** Mirrors `handleReconnect()` (`use-session-lifecycle.ts:492-599`). */
   async function handleReconnect(): Promise<void> {
     const clientForReconnect = currentClient;
-    if (stopped || !clientForReconnect) return;
-    if (reconnecting) return;
+    if (stopped || !clientForReconnect) {
+      return;
+    }
+    if (reconnecting) {
+      return;
+    }
     reconnecting = true;
 
     try {
@@ -581,7 +601,9 @@ export function createSessionConnectionController<
         sessionData = null;
       }
 
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       // Superseded mid-rejoin: a newer connect() (transient retry) replaced
       // the client — and bumped the epoch — while this join was in flight.
       // That connect flow owns the session now; abandon silently. The
@@ -589,8 +611,12 @@ export function createSessionConnectionController<
       // change together on client replacement, but only the client check
       // guarantees we never hand a replaced (disposed) client to
       // `onSessionData`/`startSubscriptions` below.
-      if (joinEpoch !== epochAtCall || currentClient !== clientForReconnect) return;
-      if (sessionData === null) return;
+      if (joinEpoch !== epochAtCall || currentClient !== clientForReconnect) {
+        return;
+      }
+      if (sessionData === null) {
+        return;
+      }
 
       // joinSession (a WS member payload) always returns a full queue
       // snapshot — the schema field is nullable only for the `session`
@@ -635,7 +661,9 @@ export function createSessionConnectionController<
           // this session's events after teardown would leak them into a
           // successor session on an A->B switch. Bail before any port
           // callback fires.
-          if (stopped) return;
+          if (stopped) {
+            return;
+          }
           if (!replay) {
             throw new Error('eventsReplay payload missing');
           }
@@ -655,7 +683,9 @@ export function createSessionConnectionController<
         } catch (err) {
           // Same teardown guard as the success path — a replay that REJECTS
           // after stop() must not apply a post-teardown full sync either.
-          if (stopped) return;
+          if (stopped) {
+            return;
+          }
           deps.onRecoveryEvent?.('delta-sync-fallback', err);
           // Any failure above (network error, missing payload, sequence
           // regression, non-contiguous coverage) falls back to full sync —

@@ -37,7 +37,9 @@ function sdkModel(initial: Partial<SdkState>, mintedIds: string[] = []) {
   function readAnonymousId(): string {
     if (!state.anonymousId) {
       const minted = pendingMints.shift();
-      if (!minted) throw new Error('sdkModel ran out of minted anonymous ids');
+      if (!minted) {
+        throw new Error('sdkModel ran out of minted anonymous ids');
+      }
       state.anonymousId = minted;
     }
     return state.anonymousId;

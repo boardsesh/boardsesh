@@ -35,15 +35,24 @@ const createdSprayWallBoards: string[] = [];
 const createdAliases: string[] = [];
 
 afterEach(async () => {
-  if (createdSprayWallBoards.length)
+  if (createdSprayWallBoards.length) {
     await db.delete(sprayWalls).where(inArray(sprayWalls.boardUuid, createdSprayWallBoards.splice(0)));
-  if (createdAliases.length)
+  }
+  if (createdAliases.length) {
     await db.delete(boardClimbAliases).where(inArray(boardClimbAliases.aliasUuid, createdAliases.splice(0)));
-  if (createdSessions.length)
+  }
+  if (createdSessions.length) {
     await db.delete(boardSessions).where(inArray(boardSessions.id, createdSessions.splice(0)));
-  if (createdGyms.length) await db.delete(gyms).where(inArray(gyms.id, createdGyms.splice(0)));
-  if (createdUsers.length) await db.delete(users).where(inArray(users.id, createdUsers.splice(0)));
-  if (createdClimbs.length) await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, createdClimbs.splice(0)));
+  }
+  if (createdGyms.length) {
+    await db.delete(gyms).where(inArray(gyms.id, createdGyms.splice(0)));
+  }
+  if (createdUsers.length) {
+    await db.delete(users).where(inArray(users.id, createdUsers.splice(0)));
+  }
+  if (createdClimbs.length) {
+    await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, createdClimbs.splice(0)));
+  }
 });
 
 async function climber(isPrivate = false): Promise<string> {
@@ -96,7 +105,9 @@ async function tick(
   },
 ): Promise<string> {
   const climbUuid = options.climbUuid ?? randomUUID();
-  if (!options.climbUuid) await insertClimb(climbUuid, options);
+  if (!options.climbUuid) {
+    await insertClimb(climbUuid, options);
+  }
   await db.insert(boardseshTicks).values({
     uuid: randomUUID(),
     userId,

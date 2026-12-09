@@ -147,7 +147,9 @@ export class BackgroundJobError extends Error {
   readonly retryable: boolean;
 
   constructor(code: string, options: { retryable?: boolean } = {}) {
-    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(code)) throw new Error('INVALID_ERROR_CODE');
+    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(code)) {
+      throw new Error('INVALID_ERROR_CODE');
+    }
     super(code);
     this.name = 'BackgroundJobError';
     this.code = code;

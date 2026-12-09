@@ -66,6 +66,8 @@ export async function handleControllerPreview(req: IncomingMessage, res: ServerR
     if (error instanceof RateLimitError) {
       res.setHeader('Retry-After', String(error.retryAfterSeconds));
       fail(429, 'Rate limit exceeded');
-    } else fail(503, 'Controller preview temporarily unavailable');
+    } else {
+      fail(503, 'Controller preview temporarily unavailable');
+    }
   }
 }

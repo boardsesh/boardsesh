@@ -29,8 +29,9 @@ export const stravaRevocationFamily: BackgroundJobFamilyModule<z.infer<typeof pa
       eq(integrationCredentials.connectionGeneration, request.connectionGeneration),
     );
     const [credential] = await context.database.select().from(integrationCredentials).where(condition).limit(1);
-    if (!credential?.encryptedAccessToken || credential.status === 'revoked' || credential.status === 'disconnecting')
+    if (!credential?.encryptedAccessToken || credential.status === 'revoked' || credential.status === 'disconnecting') {
       return;
+    }
     let revoked = false;
     try {
       // Expired access tokens do not prove revocation. Check the grant through
@@ -38,10 +39,15 @@ export const stravaRevocationFamily: BackgroundJobFamilyModule<z.infer<typeof pa
       const accessToken = await getFreshAccessToken(credential, context, { verifyAuthorization: true });
       revoked = await isStravaAccessRevoked(accessToken, context.signal);
     } catch (error) {
-      if (error instanceof IntegrationHttpError && error.credentialRejected) revoked = true;
-      else throw error;
+      if (error instanceof IntegrationHttpError && error.credentialRejected) {
+        revoked = true;
+      } else {
+        throw error;
+      }
     }
-    if (!revoked) return;
+    if (!revoked) {
+      return;
+    }
     await context.transaction(async (transaction) => {
       const changed = await transaction
         .update(integrationCredentials)
@@ -62,7 +68,9 @@ export const stravaRevocationFamily: BackgroundJobFamilyModule<z.infer<typeof pa
         })
         .where(condition)
         .returning({ id: integrationCredentials.id });
-      if (changed.length) await redactIntegrationExports(transaction, credential.userId, 'strava');
+      if (changed.length) {
+        await redactIntegrationExports(transaction, credential.userId, 'strava');
+      }
     });
   },
 };

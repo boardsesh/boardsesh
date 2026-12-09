@@ -106,7 +106,9 @@ async function main(): Promise<void> {
           RETURNING 1 AS inserted
         `,
       );
-      if (result.length > 0) inserted += 1;
+      if (result.length > 0) {
+        inserted += 1;
+      }
     }
 
     const userIdLabel = testUserId ?? `(none — login as ${TEST_USER_EMAIL} first)`;

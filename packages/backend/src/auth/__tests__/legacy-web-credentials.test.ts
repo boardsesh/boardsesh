@@ -431,8 +431,9 @@ describe('legacy web cookie ownership and bounded parsing', () => {
       for (const cookies of [
         `${SECURE_COOKIE}=${first}; ${PLAIN_COOKIE}=${second}`,
         `${PLAIN_COOKIE}=${second}; ${SECURE_COOKIE}=${first}`,
-      ])
+      ]) {
         expect(await verifyLegacyWebCookie(cookies, LEGACY_SECRET, NOW)).toBeNull();
+      }
     },
   );
 

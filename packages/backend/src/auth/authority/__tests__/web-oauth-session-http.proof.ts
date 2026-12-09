@@ -51,8 +51,9 @@ if (
   configuredContract !== 'private-first-password-v1' &&
   configuredContract !== 'private-native-handoff-v1' &&
   configuredContract !== 'private-browser-renewal-v1'
-)
+) {
   throw new Error('OWNED_WEB_OAUTH_SESSION_CONTRACT_REQUIRED');
+}
 const contract = configuredContract;
 const rpcSecret = 'owned-web-oauth-session-http-rpc-secret-7596';
 const sourceSecret = 'owned-web-oauth-session-http-codec-secret-7596';
@@ -100,7 +101,9 @@ async function signIn(input: {
 }
 function resolved(body: unknown): Extract<WebOAuthResolveReply, { outcome: 'resolved' }> {
   const reply = webOAuthReplySchema.parse(body);
-  if (reply.operation !== 'resolve' || reply.outcome !== 'resolved') throw new Error('Owned sign-in not resolved');
+  if (reply.operation !== 'resolve' || reply.outcome !== 'resolved') {
+    throw new Error('Owned sign-in not resolved');
+  }
   return reply;
 }
 async function admit(credential: FirstPartyCredential) {
@@ -116,13 +119,14 @@ async function selectAuthority(selected: 'current-store' | 'better-auth') {
       .select()
       .from(authEmailProjection)
       .where(eq(authEmailProjection.isCurrent, true));
-    if (manifest.writerAuthority !== selected)
+    if (manifest.writerAuthority !== selected) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to: selected,
       });
+    }
   });
 }
 async function driver() {
@@ -168,7 +172,9 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (manifest) {
-        if (manifest.phase !== 'enforced') throw new Error('Owned web OAuth proof requires enforced projection');
+        if (manifest.phase !== 'enforced') {
+          throw new Error('Owned web OAuth proof requires enforced projection');
+        }
         projectionId = manifest.projectionId;
       } else {
         await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
@@ -185,7 +191,9 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned HTTP address missing');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned HTTP address missing');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -204,8 +212,9 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
       AUTH_CUTOFF_ENFORCEMENT: 'enforce',
       AUTH_IDENTITY_MIRROR: 'on',
       DEBUG_SQL: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
   });
   afterEach(async () => {
     await closeCredentialDatabase();
@@ -214,8 +223,9 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
   });
   afterAll(async () => {
     await closeCredentialDatabase();
-    if (server)
+    if (server) {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
     await environment?.close();
   });
 
@@ -232,7 +242,7 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
     expect(resolved(plain.body)).not.toHaveProperty('webSession');
   });
 
-  for (const selected of ['current-store', 'better-auth'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected}: an Apple sign-in issues a carried session under the proof's id and revokes the presented one`, async () => {
       await selectAuthority(selected);
       const principal = await executeFirstRow<{ role: string; sessionRole: string }>(
@@ -257,11 +267,14 @@ describe('web OAuth sign-in issues a web session through the qualified LOGIN and
         linkGuarded: false,
       });
       const issued = await admit({ kind: 'canonical-token', token: reply.webSession!.token });
-      if (issued.status !== 'admitted') throw new Error('Issued session not admitted');
+      if (issued.status !== 'admitted') {
+        throw new Error('Issued session not admitted');
+      }
       expect(issued.session).toMatchObject({ userId: owner.userId, source: 'bridge' });
       expect(requireFreshAuthentication(issued.session)).toBe(false);
       expect(await admit(previous.credential)).toEqual({ status: 'denied' });
     });
+  }
 
   it('a new Google account signs in with a carried session through the restricted LOGIN', async () => {
     await selectAuthority('better-auth');

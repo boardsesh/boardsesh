@@ -134,10 +134,18 @@ export function sprayWallArtState(
   liveFail: boolean,
   nowMs: number = Date.now(),
 ): SprayWallArtState {
-  if (artIsCurrent(art) && art.status === 'ready') return { status: 'READY', requeue: false };
-  if (liveFail) return { status: 'REFUSED', requeue: false };
-  if (!artIsCurrent(art) || art.status === 'refused') return { status: 'NONE', requeue: true };
+  if (artIsCurrent(art) && art.status === 'ready') {
+    return { status: 'READY', requeue: false };
+  }
+  if (liveFail) {
+    return { status: 'REFUSED', requeue: false };
+  }
+  if (!artIsCurrent(art) || art.status === 'refused') {
+    return { status: 'NONE', requeue: true };
+  }
   const stale = olderThanDeadline(art.requestedAt, nowMs);
-  if (art.status === 'failed') return { status: 'FAILED', requeue: stale };
+  if (art.status === 'failed') {
+    return { status: 'FAILED', requeue: stale };
+  }
   return stale ? { status: 'FAILED', requeue: true } : { status: 'PENDING', requeue: false };
 }

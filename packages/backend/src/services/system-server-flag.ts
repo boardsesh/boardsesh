@@ -92,7 +92,9 @@ type PosthogFlagsResponse = {
 function readApiKey(environment: FlagEnvironment): string | null {
   for (const name of API_KEY_ENV_NAMES) {
     const apiKey = environment[name]?.trim();
-    if (apiKey) return apiKey;
+    if (apiKey) {
+      return apiKey;
+    }
   }
   return null;
 }
@@ -105,7 +107,9 @@ function flagsUrl(environment: FlagEnvironment): URL | null {
   } catch {
     return null;
   }
-  if (url.protocol === 'https:') return url;
+  if (url.protocol === 'https:') {
+    return url;
+  }
   return url.protocol === 'http:' && LOOPBACK_HOSTNAMES.has(url.hostname) ? url : null;
 }
 
@@ -138,11 +142,15 @@ export function createSystemServerFlag(options: {
 
   function readOverride(environment: FlagEnvironment): boolean | undefined {
     const raw = environment[FEATURE_FLAG_OVERRIDES_ENV];
-    if (!options.booleanOnly) return parseFeatureFlagOverrides(raw)[flagKey];
+    if (!options.booleanOnly) {
+      return parseFeatureFlagOverrides(raw)[flagKey];
+    }
     let enabled: boolean | undefined;
     for (const entry of raw?.split(',') ?? []) {
       const [key, ...parts] = entry.trim().split('=');
-      if (key.trim() === flagKey) enabled = parts.length === 0 || parts.join('=').trim() === 'true';
+      if (key.trim() === flagKey) {
+        enabled = parts.length === 0 || parts.join('=').trim() === 'true';
+      }
     }
     return enabled;
   }
@@ -153,22 +161,34 @@ export function createSystemServerFlag(options: {
 
   /** `readAnswer`, and whether the answer left the flag out (which reads as off). */
   function readDetailedAnswer(payload: unknown): { enabled: boolean; missing: boolean } | null {
-    if (!isRecord(payload)) return null;
+    if (!isRecord(payload)) {
+      return null;
+    }
     const { flags, featureFlags, errorsWhileComputingFlags } = payload as PosthogFlagsResponse;
     const detail = flags?.[flagKey];
     if (options.booleanOnly) {
-      if (errorsWhileComputingFlags === true) return { enabled: false, missing: false };
+      if (errorsWhileComputingFlags === true) {
+        return { enabled: false, missing: false };
+      }
       if (isRecord(flags) && Object.hasOwn(flags, flagKey)) {
         return { enabled: isRecord(detail) && detail.enabled === true, missing: false };
       }
       const known = isRecord(featureFlags) && Object.hasOwn(featureFlags, flagKey);
       return { enabled: isRecord(featureFlags) && featureFlags[flagKey] === true, missing: !known };
     }
-    if (detail && typeof detail.enabled === 'boolean') return { enabled: detail.enabled, missing: false };
+    if (detail && typeof detail.enabled === 'boolean') {
+      return { enabled: detail.enabled, missing: false };
+    }
     const legacy = featureFlags?.[flagKey];
-    if (typeof legacy === 'boolean') return { enabled: legacy, missing: false };
-    if (typeof legacy === 'string') return { enabled: legacy.length > 0, missing: false };
-    if (errorsWhileComputingFlags === true) return null;
+    if (typeof legacy === 'boolean') {
+      return { enabled: legacy, missing: false };
+    }
+    if (typeof legacy === 'string') {
+      return { enabled: legacy.length > 0, missing: false };
+    }
+    if (errorsWhileComputingFlags === true) {
+      return null;
+    }
     // A well-formed answer without the flag: it does not exist, so it is off.
     return isRecord(flags) || isRecord(featureFlags) ? { enabled: false, missing: true } : null;
   }
@@ -189,7 +209,9 @@ export function createSystemServerFlag(options: {
         redirect: 'error',
         signal: controller.signal,
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        return null;
+      }
       return readDetailedAnswer(await response.json());
     } catch {
       return null;
@@ -250,15 +272,23 @@ export function createSystemServerFlag(options: {
 
   async function isEnabled(environment: FlagEnvironment = process.env): Promise<boolean> {
     const override = readOverride(environment);
-    if (override !== undefined) return override;
-    if (cachedAnswer && cachedAnswer.expiresAt > Date.now()) return cachedAnswer.enabled;
+    if (override !== undefined) {
+      return override;
+    }
+    if (cachedAnswer && cachedAnswer.expiresAt > Date.now()) {
+      return cachedAnswer.enabled;
+    }
     return refreshOnce(environment);
   }
 
   async function resolve(environment: FlagEnvironment = process.env): Promise<SystemServerFlagResolution> {
     const override = readOverride(environment);
-    if (override !== undefined) return { enabled: override, source: 'override' };
-    if (!cachedAnswer || cachedAnswer.expiresAt <= Date.now()) await refreshOnce(environment);
+    if (override !== undefined) {
+      return { enabled: override, source: 'override' };
+    }
+    if (!cachedAnswer || cachedAnswer.expiresAt <= Date.now()) {
+      await refreshOnce(environment);
+    }
     // refresh() always leaves an answer behind; the fallback only satisfies the type.
     return cachedAnswer
       ? { enabled: cachedAnswer.enabled, source: cachedAnswer.source }
@@ -267,7 +297,9 @@ export function createSystemServerFlag(options: {
 
   function enabledNow(environment: FlagEnvironment = process.env): boolean {
     const override = readOverride(environment);
-    if (override !== undefined) return override;
+    if (override !== undefined) {
+      return override;
+    }
     if (!cachedAnswer || cachedAnswer.expiresAt <= Date.now()) {
       void refreshOnce(environment);
     }

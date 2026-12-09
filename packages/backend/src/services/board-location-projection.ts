@@ -89,7 +89,9 @@ export async function loadProjectionGyms(
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<Map<number, ProjectionGym>> {
   const ids = [...new Set(gymIds.filter((id): id is number => id != null))];
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0) {
+    return new Map();
+  }
   const rows = await executor
     .select({
       id: dbSchema.gyms.id,
@@ -108,7 +110,9 @@ export async function loadProjectionGyms(
 
 /** One board's gym, for single-board surfaces. */
 export async function loadProjectionGym(gymId: number | null | undefined): Promise<ProjectionGym | null> {
-  if (gymId == null) return null;
+  if (gymId == null) {
+    return null;
+  }
   const [gym] = await db
     .select({
       id: dbSchema.gyms.id,

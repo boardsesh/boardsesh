@@ -74,12 +74,16 @@ export type CreatePreviewOrderInput = {
 const UNIQUE_VIOLATION = '23505';
 
 function isLicenceIdCollision(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   // postgres-js names it `constraint_name`; node-postgres names it `constraint`.
   // Both are read as strings only — anything else means this is not the error
   // we are looking for and the caller must rethrow.
   const pgError = error as { code?: unknown; constraint_name?: unknown; constraint?: unknown };
-  if (pgError.code !== UNIQUE_VIOLATION) return false;
+  if (pgError.code !== UNIQUE_VIOLATION) {
+    return false;
+  }
   const constraintName = typeof pgError.constraint_name === 'string' ? pgError.constraint_name : pgError.constraint;
   return typeof constraintName === 'string' && constraintName.includes('licence_id');
 }
@@ -130,7 +134,9 @@ export async function createPreviewOrder(input: CreatePreviewOrderInput): Promis
         return enqueueCncGenerationOn(transaction, order);
       });
     } catch (error) {
-      if (!isLicenceIdCollision(error) || attempt === maxLicenceIdAttempts) throw error;
+      if (!isLicenceIdCollision(error) || attempt === maxLicenceIdAttempts) {
+        throw error;
+      }
     }
   }
   // Unreachable: the loop either returns or rethrows on its last attempt.
@@ -473,7 +479,9 @@ export async function transitionOrder(
       ),
     )
     .returning();
-  if (!order) return null;
+  if (!order) {
+    return null;
+  }
   return queuesGeneration ? enqueueCncGenerationOn(executor, order) : order;
 }
 
@@ -619,7 +627,9 @@ export async function claimNextJob(workerId: string, now: Date): Promise<CncOrde
       .for('update', { skipLocked: true });
 
     const candidate = candidates[0];
-    if (!candidate) return null;
+    if (!candidate) {
+      return null;
+    }
 
     const [claimed] = await tx
       .update(cncOrders)

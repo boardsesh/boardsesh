@@ -148,8 +148,12 @@ function resolveImagePath(relativePath: string): string | null {
  * thrown so the rest of the GraphQL/WebSocket service can still start.
  */
 export function initBoardRenderer(): Promise<void> {
-  if (rendererAvailable) return Promise.resolve();
-  if (initPromise) return initPromise;
+  if (rendererAvailable) {
+    return Promise.resolve();
+  }
+  if (initPromise) {
+    return initPromise;
+  }
 
   initPromise = initializeBoardRenderer().finally(() => {
     initPromise = null;
@@ -195,7 +199,9 @@ async function initializeBoardRenderer(): Promise<void> {
 }
 
 export async function ensureBoardRendererAvailable(): Promise<boolean> {
-  if (rendererAvailable) return true;
+  if (rendererAvailable) {
+    return true;
+  }
   if (initPromise) {
     await initPromise;
     return rendererAvailable;
@@ -300,7 +306,9 @@ function renderOptionsCacheKeySuffix(options: {
   // Classic ignores every other option, so a classic render keys as plain
   // `classic` whatever a caller happened to pass — an explicit `glow_falloff`
   // on a classic request must hit the same entry as the request without it.
-  if (options.renderMode !== 'aura') return 'classic';
+  if (options.renderMode !== 'aura') {
+    return 'classic';
+  }
   // `fieldColor` is normalised, not passed through: an unset field means the
   // light field, so a caller that names `#FFFFFF` and one that names nothing
   // draw the same pixels and must not mint two entries for them.
@@ -323,7 +331,9 @@ function renderOptionsCacheKeySuffix(options: {
  */
 function cardTextCacheKeySuffix(params: BoardImageRenderParams): string {
   const card = params.card;
-  if (!params.isOgVariant || !card) return 'none';
+  if (!params.isOgVariant || !card) {
+    return 'none';
+  }
   // `boardLine` is deliberately absent: it is derived from board_name/layout_id/
   // size_id, which the outer key already carries, so hashing it adds no
   // collision resistance and would mint a new entry for a pure label edit.
@@ -331,7 +341,9 @@ function cardTextCacheKeySuffix(params: BoardImageRenderParams): string {
   // deploy that moves `OG_CARD_FONT_FAMILY` the two versions would otherwise
   // serve each other's entries.
   const fields = [card.name ?? '', card.grade ?? '', card.setter ?? '', card.angle ?? '', card.fontFamily ?? ''];
-  if (fields.every((field) => field === '')) return 'none';
+  if (fields.every((field) => field === '')) {
+    return 'none';
+  }
   return createHash('sha1').update(JSON.stringify(fields)).digest('base64url').slice(0, 16);
 }
 
@@ -379,7 +391,9 @@ export function prepareRender(
     .map(Number)
     .filter((setId) => !Number.isNaN(setId));
   const boardStates = HOLD_STATE_MAP[params.boardName as BoardName];
-  if (!boardStates) throw new Error(`No hold states defined for board ${params.boardName}`);
+  if (!boardStates) {
+    throw new Error(`No hold states defined for board ${params.boardName}`);
+  }
 
   let boardDetails: RenderableBoardDetails;
   try {
@@ -447,7 +461,9 @@ export function prepareRender(
  * a semaphore slot and remain available even while the render queue is full.
  */
 export async function renderBoardImage(params: BoardImageRenderParams): Promise<BoardImageRenderResult> {
-  if (!overlayRenderer) throw new Error('Board renderer is not initialised');
+  if (!overlayRenderer) {
+    throw new Error('Board renderer is not initialised');
+  }
 
   const cacheKey = buildBoardRenderByteCacheKey(params);
   const cached = byteCache.get(cacheKey);
@@ -462,7 +478,9 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
   }
 
   const alreadyRendering = inFlightRenders.get(cacheKey);
-  if (alreadyRendering) return alreadyRendering;
+  if (alreadyRendering) {
+    return alreadyRendering;
+  }
 
   // Reject before parsing board geometry or allocating a WASM config. This
   // check and the semaphore enqueue below are synchronous, so no other request
@@ -477,7 +495,9 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
     .run(async () => {
       const queueMs = performance.now() - queuedAt;
       const renderer = overlayRenderer;
-      if (!renderer) throw new Error('Board renderer is not initialised');
+      if (!renderer) {
+        throw new Error('Board renderer is not initialised');
+      }
 
       const wasmT0 = performance.now();
       const overlay = await renderer.render(JSON.stringify(prepared.config));
@@ -515,7 +535,9 @@ export async function renderBoardImage(params: BoardImageRenderParams): Promise<
       };
       // A card drawn without its icon answers this request only; the next one
       // retries the read and caches the real drawing.
-      if (!result.iconMissing) byteCache.set(cacheKey, { buffer: result.buffer, contentType: result.contentType });
+      if (!result.iconMissing) {
+        byteCache.set(cacheKey, { buffer: result.buffer, contentType: result.contentType });
+      }
       return result;
     })
     .finally(() => {
@@ -685,7 +707,9 @@ async function loadOgFamilyPlane(
 ): Promise<{ plane: Buffer | null; hit: boolean }> {
   const key = buildOgFamilyPlaneKey(getBackgroundRelPaths(boardDetails, false), width, height);
   const cached = ogFamilyPlaneCache.get(key);
-  if (cached) return { plane: cached, hit: true };
+  if (cached) {
+    return { plane: cached, hit: true };
+  }
   const composed = await composeBoardBaseBuffer({
     boardDetails,
     width,
@@ -694,7 +718,9 @@ async function loadOgFamilyPlane(
     dimBackground: 0,
     resolveImagePath,
   });
-  if (composed) ogFamilyPlaneCache.set(key, composed);
+  if (composed) {
+    ogFamilyPlaneCache.set(key, composed);
+  }
   return { plane: composed, hit: false };
 }
 
@@ -710,7 +736,9 @@ export async function renderOgFamilyArtLayers(art: OgFamilyArtSpec): Promise<{
   planeHit: boolean;
 }> {
   const renderer = overlayRenderer;
-  if (!renderer) throw new Error('Board renderer is not initialised');
+  if (!renderer) {
+    throw new Error('Board renderer is not initialised');
+  }
   const prepared = prepareRender(
     {
       boardName: art.boardName,
@@ -790,7 +818,9 @@ async function loadBoardBase(
 ): Promise<Buffer | null> {
   const key = boardBaseCacheKey(getBackgroundRelPaths(boardDetails, thumbnail, colorScheme), width, height);
   const cached = boardBaseCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const alreadyComposing = boardBaseInFlight.get(key);
   const composePromise =
     alreadyComposing ??
@@ -805,9 +835,13 @@ async function loadBoardBase(
     }).finally(() => {
       boardBaseInFlight.delete(key);
     });
-  if (!alreadyComposing) boardBaseInFlight.set(key, composePromise);
+  if (!alreadyComposing) {
+    boardBaseInFlight.set(key, composePromise);
+  }
   const composed = await composePromise;
-  if (composed) boardBaseCache.set(key, composed);
+  if (composed) {
+    boardBaseCache.set(key, composed);
+  }
   return composed;
 }
 
@@ -825,7 +859,9 @@ export async function renderBoardPlane(params: BoardPlaneParams): Promise<{
   height: number;
 }> {
   const renderer = overlayRenderer;
-  if (!renderer) throw new Error('Board renderer is not initialised');
+  if (!renderer) {
+    throw new Error('Board renderer is not initialised');
+  }
   const prepared = prepareRender(
     {
       boardName: params.boardName,
@@ -848,7 +884,9 @@ export async function renderBoardPlane(params: BoardPlaneParams): Promise<{
   const { width, height } = overlay;
   const overlayBuffer = Buffer.from(overlay.rgba.buffer, overlay.rgba.byteOffset, overlay.rgba.byteLength);
   const base = await loadBoardBase(prepared.boardDetails, width, height, params.thumbnail, params.colorScheme);
-  if (!base) return { rgba: overlayBuffer, width, height };
+  if (!base) {
+    return { rgba: overlayBuffer, width, height };
+  }
   const rawPlane = { width, height, channels: 4 as const };
   const rgba = await sharp(base, { raw: rawPlane })
     .composite([{ input: overlayBuffer, raw: rawPlane, blend: 'over' }])
@@ -873,7 +911,9 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     return { ...cached, cache: 'hit', timings: { wasmMs: 0, planeMs: 0, composeMs: 0 }, iconMissing: false };
   }
   const alreadyRendering = ogFamilyInFlight.get(params.cacheKey);
-  if (alreadyRendering) return alreadyRendering;
+  if (alreadyRendering) {
+    return alreadyRendering;
+  }
 
   const renderPromise = runOnRenderSemaphore(async () => {
     const { art, photo, content } = params;
@@ -906,7 +946,9 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
 
     // Without its icon the card answers this request only and is never cached.
     const iconMissing = iconError !== null;
-    if (!iconMissing) byteCache.set(params.cacheKey, encoded);
+    if (!iconMissing) {
+      byteCache.set(params.cacheKey, encoded);
+    }
     return { ...encoded, cache, timings: { wasmMs, planeMs, composeMs }, iconMissing };
   }).finally(() => {
     ogFamilyInFlight.delete(params.cacheKey);
@@ -953,7 +995,9 @@ export function renderSessionCardArt(
   return runOnRenderSemaphore(async () => {
     signal?.throwIfAborted();
     const renderer = overlayRenderer;
-    if (!renderer) throw new Error('Board renderer is not initialised');
+    if (!renderer) {
+      throw new Error('Board renderer is not initialised');
+    }
     const renderParams: BoardImageRenderParams = {
       boardName: art.boardName,
       layoutId: art.layoutId,
@@ -1003,7 +1047,9 @@ export function noteOgIconState(iconError: string | null, surface: string): void
     iconWarningLogged = false;
     return;
   }
-  if (iconWarningLogged) return;
+  if (iconWarningLogged) {
+    return;
+  }
   iconWarningLogged = true;
   logger.warn('[BoardRender] App icon unreadable; drawing cards without it and caching none of them', {
     surface,
@@ -1068,9 +1114,13 @@ async function warmBoardBase(
   fallback: { layout_id: number; size_id: number; set_ids: number[] },
 ): Promise<void> {
   const renderer = overlayRenderer;
-  if (!renderer) return;
+  if (!renderer) {
+    return;
+  }
   const boardStates = HOLD_STATE_MAP[boardName as BoardName];
-  if (!boardStates) return;
+  if (!boardStates) {
+    return;
+  }
 
   const boardDetails = getBoardDetailsForBoard({
     board_name: boardName,
@@ -1088,7 +1138,9 @@ async function warmBoardBase(
   });
   const overlay = await renderer.render(JSON.stringify(config));
   const ogKey = `${getBackgroundRelPaths(boardDetails, false).join('|')}:${overlay.width}x${overlay.height}:og`;
-  if (ogBaseCache.has(ogKey)) return;
+  if (ogBaseCache.has(ogKey)) {
+    return;
+  }
 
   const alreadyComposing = ogBaseInFlight.get(ogKey);
   const composePromise =
@@ -1101,7 +1153,9 @@ async function warmBoardBase(
     }).finally(() => {
       ogBaseInFlight.delete(ogKey);
     });
-  if (!alreadyComposing) ogBaseInFlight.set(ogKey, composePromise);
+  if (!alreadyComposing) {
+    ogBaseInFlight.set(ogKey, composePromise);
+  }
   ogBaseCache.set(ogKey, await composePromise);
 }
 
@@ -1110,7 +1164,9 @@ async function warmOgFamilyPlane(
   boardName: string,
   fallback: { layout_id: number; size_id: number; set_ids: number[] },
 ): Promise<void> {
-  if (!overlayRenderer) return;
+  if (!overlayRenderer) {
+    return;
+  }
   await renderOgFamilyArtLayers({
     boardName,
     layoutId: fallback.layout_id,

@@ -164,7 +164,9 @@ export async function assertLinkGenerationCurrent(
     .from(providerSyncControls)
     .where(keyMatches(input))
     .for('share');
-  if (!row || !row.linked || row.linkGeneration !== input.linkGeneration) throw new StaleLinkGenerationError();
+  if (!row || !row.linked || row.linkGeneration !== input.linkGeneration) {
+    throw new StaleLinkGenerationError();
+  }
 }
 
 /**
@@ -176,7 +178,9 @@ export async function acquireCredentialSyncLease(
   transaction: ProviderSyncDb,
   input: ProviderSyncKey & { runId: string; ttlMs: number },
 ): Promise<boolean> {
-  if (!Number.isInteger(input.ttlMs) || input.ttlMs <= 0) throw new Error('Invalid lease TTL');
+  if (!Number.isInteger(input.ttlMs) || input.ttlMs <= 0) {
+    throw new Error('Invalid lease TTL');
+  }
   const acquired = await transaction
     .update(providerSyncControls)
     .set({
@@ -330,7 +334,9 @@ export async function clearFinishedProviderSyncRuns(database: ProviderSyncDb, li
           ),
         )
         .for('update');
-      if (!current) return false;
+      if (!current) {
+        return false;
+      }
 
       const runIds = [current.pendingRunId, current.activeRunId].filter((runId): runId is string => runId !== null);
       // Do not lock the ledger after the control row: workers lock those in
@@ -377,7 +383,9 @@ export async function clearFinishedProviderSyncRuns(database: ProviderSyncDb, li
 
       const pendingFinished = current.pendingRunId !== null && !liveRunIds.has(current.pendingRunId);
       const activeFinished = current.activeRunId !== null && !liveRunIds.has(current.activeRunId);
-      if (!pendingFinished && !activeFinished) return false;
+      if (!pendingFinished && !activeFinished) {
+        return false;
+      }
       await transaction
         .update(providerSyncControls)
         .set({
@@ -389,7 +397,9 @@ export async function clearFinishedProviderSyncRuns(database: ProviderSyncDb, li
         .where(keyMatches(candidate));
       return true;
     });
-    if (updated) cleared++;
+    if (updated) {
+      cleared++;
+    }
   }
   return cleared;
 }

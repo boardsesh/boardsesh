@@ -26,9 +26,13 @@ let warnedFairnessMode: string | undefined;
 
 export function readWebhookFairnessMode(): WebhookFairnessMode {
   const raw = (process.env.PARTNER_WEBHOOK_FAIRNESS_MODE ?? '').trim().toLowerCase();
-  if (!raw) return 'observe';
+  if (!raw) {
+    return 'observe';
+  }
   const mode = FAIRNESS_MODES.find((candidate) => candidate === raw);
-  if (mode) return mode;
+  if (mode) {
+    return mode;
+  }
   if (warnedFairnessMode !== raw) {
     warnedFairnessMode = raw;
     logger.warn('[PartnerWebhooks] Unknown PARTNER_WEBHOOK_FAIRNESS_MODE; using observe');
@@ -106,9 +110,15 @@ export function deferralWaitMs(deferrals: number): number {
 export type WebhookResponseAction = 'delivered' | 'disable' | 'retry' | 'failed';
 
 export function webhookResponseAction(status: number): WebhookResponseAction {
-  if (status >= 200 && status < 300) return 'delivered';
-  if (status === 410) return 'disable';
-  if (status === 408 || status === 429 || status >= 500) return 'retry';
+  if (status >= 200 && status < 300) {
+    return 'delivered';
+  }
+  if (status === 410) {
+    return 'disable';
+  }
+  if (status === 408 || status === 429 || status >= 500) {
+    return 'retry';
+  }
   return 'failed';
 }
 
@@ -135,7 +145,7 @@ export type AttemptVerdict = {
 
 export function judgeAttempt(outcome: AttemptOutcome): AttemptVerdict {
   const slow = outcome.elapsedMs > WEBHOOK_SLOW_MS;
-  if (outcome.kind === 'unsafe_destination')
+  if (outcome.kind === 'unsafe_destination') {
     return {
       action: 'failed',
       delivered: false,
@@ -145,7 +155,8 @@ export function judgeAttempt(outcome: AttemptOutcome): AttemptVerdict {
       escalates: slow,
       pauseSeconds: null,
     };
-  if (outcome.kind === 'transport_error')
+  }
+  if (outcome.kind === 'transport_error') {
     return {
       action: 'retry',
       delivered: false,
@@ -155,6 +166,7 @@ export function judgeAttempt(outcome: AttemptOutcome): AttemptVerdict {
       escalates: true,
       pauseSeconds: null,
     };
+  }
   const action = webhookResponseAction(outcome.status);
   const delivered = action === 'delivered';
   const requestedPauseSeconds =
@@ -196,7 +208,9 @@ function forgiveQuietTime(
   state: Pick<PauseState, 'strikes' | 'strikesCountedAt'>,
   nowMs: number,
 ): Pick<PauseState, 'strikes' | 'strikesCountedAt'> {
-  if (!state.strikesCountedAt || state.strikes === 0) return state;
+  if (!state.strikesCountedAt || state.strikes === 0) {
+    return state;
+  }
   const anchorMs = state.strikesCountedAt.getTime();
   const quietSpells = Math.floor(Math.max(0, nowMs - anchorMs) / STRIKE_FORGIVEN_AFTER_MS);
   const forgiven = Math.min(state.strikes, quietSpells);
@@ -228,15 +242,23 @@ export function nextPauseState(state: PauseState, verdict: AttemptVerdict, nowMs
   if (verdict.strike) {
     strikes = Math.min(PAUSE_STRIKES, strikes + 1);
     strikesCountedAt = new Date(nowMs);
-  } else if (verdict.success) strikes = Math.max(0, strikes - 1);
-  if (strikes === 0) pauseLevel = 0;
+  } else if (verdict.success) {
+    strikes = Math.max(0, strikes - 1);
+  }
+  if (strikes === 0) {
+    pauseLevel = 0;
+  }
   let pausedUntilMs = state.pausedUntil && state.pausedUntil.getTime() > nowMs ? state.pausedUntil.getTime() : 0;
   if (verdict.strike && strikes >= PAUSE_STRIKES) {
     const seconds = Math.min(PAUSE_MAX_SECONDS, PAUSE_BASE_SECONDS * 2 ** pauseLevel);
     pausedUntilMs = Math.max(pausedUntilMs, nowMs + seconds * 1000);
-    if (verdict.escalates) pauseLevel = Math.min(16, pauseLevel + 1);
+    if (verdict.escalates) {
+      pauseLevel = Math.min(16, pauseLevel + 1);
+    }
   }
-  if (verdict.pauseSeconds !== null) pausedUntilMs = Math.max(pausedUntilMs, nowMs + verdict.pauseSeconds * 1000);
+  if (verdict.pauseSeconds !== null) {
+    pausedUntilMs = Math.max(pausedUntilMs, nowMs + verdict.pauseSeconds * 1000);
+  }
   return { strikes, pauseLevel, pausedUntil: pausedUntilMs > 0 ? new Date(pausedUntilMs) : null, strikesCountedAt };
 }
 

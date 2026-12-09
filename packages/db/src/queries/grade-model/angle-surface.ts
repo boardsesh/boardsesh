@@ -74,7 +74,9 @@ function supportedClimbs(climbs: AngleObservation[][]): AngleObservation[][] {
       pruned.length === retained.length &&
       pruned.every((climb, climbIndex) => climb.length === retained[climbIndex].length);
     retained = pruned;
-    if (unchanged) return retained;
+    if (unchanged) {
+      return retained;
+    }
   }
 }
 
@@ -85,10 +87,14 @@ function referenceComponent(climbs: AngleObservation[][]): AngleObservation[][] 
     const previousSize = connected.size;
     for (const climb of climbs) {
       if (climb.some((observation) => connected.has(observation.angle))) {
-        for (const observation of climb) connected.add(observation.angle);
+        for (const observation of climb) {
+          connected.add(observation.angle);
+        }
       }
     }
-    if (connected.size === previousSize) break;
+    if (connected.size === previousSize) {
+      break;
+    }
   }
   return climbs.filter((climb) => climb.some((observation) => connected.has(observation.angle)));
 }
@@ -96,7 +102,9 @@ function referenceComponent(climbs: AngleObservation[][]): AngleObservation[][] 
 function fitCurve(inputClimbs: AngleObservation[][]): FittedCurve | null {
   const climbs = referenceComponent(supportedClimbs(inputClimbs));
   const support = angleSupport(climbs);
-  if (support.size < 2 || (support.get(REFERENCE_ANGLE) ?? 0) < ANGLE_CELL_MIN_CLIMBS) return null;
+  if (support.size < 2 || (support.get(REFERENCE_ANGLE) ?? 0) < ANGLE_CELL_MIN_CLIMBS) {
+    return null;
+  }
 
   let offsets = new Map<number, number>();
   for (let iteration = 0; iteration < MAX_FIT_ITERATIONS; iteration++) {
@@ -114,12 +122,16 @@ function fitCurve(inputClimbs: AngleObservation[][]): FittedCurve | null {
     let maxChange = 0;
     for (const [angle, sum] of sums) {
       const offset = sum / (support.get(angle) ?? 1) - reference;
-      if (!Number.isFinite(offset)) return null;
+      if (!Number.isFinite(offset)) {
+        return null;
+      }
       maxChange = Math.max(maxChange, Math.abs(offset - (offsets.get(angle) ?? 0)));
       nextOffsets.set(angle, offset);
     }
     offsets = nextOffsets;
-    if (maxChange <= FIT_TOLERANCE) return { offsets: Object.fromEntries(offsets), support };
+    if (maxChange <= FIT_TOLERANCE) {
+      return { offsets: Object.fromEntries(offsets), support };
+    }
   }
   // A bounded but unfinished fit is not a usable coefficient set.
   return null;
@@ -152,7 +164,9 @@ export function estimateAdjustedAngleSurface(
     }
     const climbs = grouped.get(groupKey) ?? new Map<string, Map<number, number>>();
     const observations = climbs.get(row.climb_uuid) ?? new Map<number, number>();
-    if (observations.has(angle) && observations.get(angle) !== offset) invalidClimbs.add(climbKey);
+    if (observations.has(angle) && observations.get(angle) !== offset) {
+      invalidClimbs.add(climbKey);
+    }
     observations.set(angle, offset);
     climbs.set(row.climb_uuid, observations);
     grouped.set(groupKey, climbs);
@@ -166,7 +180,9 @@ export function estimateAdjustedAngleSurface(
       .filter(([climbUuid]) => !invalidClimbs.has(`${groupKey}\u0000${climbUuid}`))
       .map(([, observations]) => [...observations].map(([angle, offset]) => ({ angle, offset })));
     const fitted = fitCurve(climbs);
-    if (!fitted) continue;
+    if (!fitted) {
+      continue;
+    }
     (result[boardType] ??= {})[gradeBand] = fitted.offsets;
     const boardPooled = pooled.get(boardType) ?? new Map<number, { sum: number; support: number }>();
     for (const [angle, support] of fitted.support) {

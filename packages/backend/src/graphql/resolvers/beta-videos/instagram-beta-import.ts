@@ -89,7 +89,9 @@ export const instagramBetaImportQueries = {
 
     const climbsByName = new Map<string, ScanClimbRow[]>();
     for (const row of climbRows) {
-      if (row.name === null) continue;
+      if (row.name === null) {
+        continue;
+      }
       const climb: ScanClimbRow = { ...row, name: row.name };
       const key = climbNameKey(climb.boardType, climb.name);
       const list = climbsByName.get(key) ?? [];

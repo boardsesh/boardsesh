@@ -43,7 +43,9 @@ export async function checkConnectionCaps(
         .where(eq(oauthMcpClientPolicy.clientId, connection.clientId))
         .for('no key update');
   const policy = appPolicy ?? (mcpPolicy?.suspendedAt ? undefined : mcpPolicy);
-  if (!policy) return 'no_policy';
+  if (!policy) {
+    return 'no_policy';
+  }
 
   const otherApprovedConnections = and(
     eq(oauthConnections.clientId, connection.clientId),

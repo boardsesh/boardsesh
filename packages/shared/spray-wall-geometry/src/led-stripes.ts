@@ -44,8 +44,9 @@ export function readLedStripes(candidate: unknown, leds: readonly LedPosition[])
     !counter(candidate.nextLedId) ||
     !Array.isArray(candidate.stripes) ||
     candidate.stripes.length > MAX_LED_STRIPES
-  )
+  ) {
     return null;
+  }
   const known = new Set(leds.map((led) => led.id));
   const stripeIds = new Set<string>();
   const members = new Set<string>();
@@ -61,23 +62,31 @@ export function readLedStripes(candidate: unknown, leds: readonly LedPosition[])
       !stripe.ledIds.length ||
       stripe.ledIds.length > MAX_LED_POSITIONS ||
       stripeIds.has(stripe.id)
-    )
+    ) {
       return null;
+    }
     const stripeMatch = /^stripe-(0|[1-9]\d*)$/.exec(stripe.id);
-    if (!stripeMatch || !counter(Number(stripeMatch[1])) || Number(stripeMatch[1]) >= candidate.nextStripeId)
+    if (!stripeMatch || !counter(Number(stripeMatch[1])) || Number(stripeMatch[1]) >= candidate.nextStripeId) {
       return null;
+    }
     const ledIds: string[] = [];
     for (const id of stripe.ledIds) {
-      if (typeof id !== 'string' || !known.has(id) || members.has(id)) return null;
+      if (typeof id !== 'string' || !known.has(id) || members.has(id)) {
+        return null;
+      }
       const ledMatch = /^stripe-led-(0|[1-9]\d*)$/.exec(id);
-      if (!ledMatch || !counter(Number(ledMatch[1])) || Number(ledMatch[1]) >= candidate.nextLedId) return null;
+      if (!ledMatch || !counter(Number(ledMatch[1])) || Number(ledMatch[1]) >= candidate.nextLedId) {
+        return null;
+      }
       members.add(id);
       ledIds.push(id);
     }
     stripeIds.add(stripe.id);
     stripes.push({ id: stripe.id, start: { ...stripe.start }, end: { ...stripe.end }, ledIds });
   }
-  if (members.size !== known.size || members.size > MAX_LED_POSITIONS) return null;
+  if (members.size !== known.size || members.size > MAX_LED_POSITIONS) {
+    return null;
+  }
   return {
     orientation: candidate.orientation,
     nextStripeId: candidate.nextStripeId,
@@ -94,20 +103,32 @@ export function stripeCableUnits(
 
 /** An entire stripe is either unwired, or consecutive in one complete direction. */
 export function isValidStripeWiring(stripes: SprayLedStripes, wiring: TnutWiring | undefined): boolean {
-  if (!wiring) return true;
+  if (!wiring) {
+    return true;
+  }
   const locations = new Map<string, { path: number; index: number }>();
   wiring.paths.forEach((path, pathIndex) => path.forEach((id, index) => locations.set(id, { path: pathIndex, index })));
   const gaps = new Set(wiring.skips.map((skip) => JSON.stringify([skip.from, skip.to].sort())));
   for (const stripe of stripes.stripes) {
     const wired = stripe.ledIds.map((id) => locations.get(id));
-    if (wired.every((entry) => entry === undefined)) continue;
-    if (wired.some((entry) => entry === undefined)) return false;
+    if (wired.every((entry) => entry === undefined)) {
+      continue;
+    }
+    if (wired.some((entry) => entry === undefined)) {
+      return false;
+    }
     const first = wired[0]!;
     const direction = wired.length > 1 ? wired[1]!.index - first.index : 1;
-    if (Math.abs(direction) !== 1) return false;
+    if (Math.abs(direction) !== 1) {
+      return false;
+    }
     for (const [index, entry] of wired.entries()) {
-      if (entry!.path !== first.path || entry!.index !== first.index + index * direction) return false;
-      if (index && gaps.has(JSON.stringify([stripe.ledIds[index - 1], stripe.ledIds[index]].sort()))) return false;
+      if (entry!.path !== first.path || entry!.index !== first.index + index * direction) {
+        return false;
+      }
+      if (index && gaps.has(JSON.stringify([stripe.ledIds[index - 1], stripe.ledIds[index]].sort()))) {
+        return false;
+      }
     }
   }
   return true;
@@ -132,7 +153,9 @@ function stripePoints(stripe: SprayLedStripe): LedPosition[] {
 }
 
 function allocateIds(model: SprayLedStripes, count: number): { ids: string[]; nextLedId: number } | null {
-  if (!countValid(count) || model.nextLedId + count > Number.MAX_SAFE_INTEGER) return null;
+  if (!countValid(count) || model.nextLedId + count > Number.MAX_SAFE_INTEGER) {
+    return null;
+  }
   return {
     ids: Array.from({ length: count }, (_, index) => `stripe-led-${model.nextLedId + index}`),
     nextLedId: model.nextLedId + count,
@@ -148,12 +171,16 @@ function wallSegment(first: TnutPoint, second: TnutPoint): { start: TnutPoint; e
     if (Math.abs(deltaX) > 1e-10) {
       const fraction = (boundary - first.x) / deltaX;
       const y = first.y + deltaY * fraction;
-      if (y >= -1e-8 && y <= 1 + 1e-8) hits.push({ fraction, point: { x: boundary, y: Math.max(0, Math.min(1, y)) } });
+      if (y >= -1e-8 && y <= 1 + 1e-8) {
+        hits.push({ fraction, point: { x: boundary, y: Math.max(0, Math.min(1, y)) } });
+      }
     }
     if (Math.abs(deltaY) > 1e-10) {
       const fraction = (boundary - first.y) / deltaY;
       const x = first.x + deltaX * fraction;
-      if (x >= -1e-8 && x <= 1 + 1e-8) hits.push({ fraction, point: { x: Math.max(0, Math.min(1, x)), y: boundary } });
+      if (x >= -1e-8 && x <= 1 + 1e-8) {
+        hits.push({ fraction, point: { x: Math.max(0, Math.min(1, x)), y: boundary } });
+      }
     }
   }
   hits.sort((firstHit, secondHit) => firstHit.fraction - secondHit.fraction);
@@ -173,7 +200,9 @@ export function createLedStripes(
         ? 2 * layout.columns - 1
         : layout.columns
       : layout.rows;
-  if (!countValid(ledsPerStripe) || total * ledsPerStripe > MAX_LED_POSITIONS) return 'capacity';
+  if (!countValid(ledsPerStripe) || total * ledsPerStripe > MAX_LED_POSITIONS) {
+    return 'capacity';
+  }
   const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
   const toWall = isValidTnutCorners(layout.corners)
     ? invert(
@@ -184,7 +213,9 @@ export function createLedStripes(
       )
     : null;
   const project = (column: number, row: number): TnutPoint => {
-    if (!toWall) return { x: column, y: row };
+    if (!toWall) {
+      return { x: column, y: row };
+    }
     const [x, y] = mapPoint(toWall, column, row);
     return { x, y };
   };
@@ -215,21 +246,29 @@ export function createLedStripes(
         orientation === 'horizontal'
           ? { x: topLeft.x + (deltaX || (deltaY ? 0 : 1)), y: topLeft.y + deltaY }
           : { x: first.x - deltaY, y: first.y + (deltaX || (deltaY ? 0 : 1)) };
-      if (orientation === 'horizontal') first = topLeft;
+      if (orientation === 'horizontal') {
+        first = topLeft;
+      }
     } else if (layout.columns === 1) {
       const deltaX = bottomLeft.x - topLeft.x,
         deltaY = bottomLeft.y - topLeft.y;
       first = { x: topLeft.x + deltaX * fraction, y: topLeft.y + deltaY * fraction };
       second = orientation === 'vertical' ? bottomLeft : { x: first.x + deltaY, y: first.y - deltaX };
-      if (orientation === 'vertical') first = topLeft;
+      if (orientation === 'vertical') {
+        first = topLeft;
+      }
     } else {
       first = orientation === 'vertical' ? project(fraction, 0) : project(0, fraction);
       second = orientation === 'vertical' ? project(fraction, 1) : project(1, fraction);
     }
     const segment = wallSegment(first, second);
-    if (!segment) return 'capacity';
+    if (!segment) {
+      return 'capacity';
+    }
     const next = addLedStripe(result, segment.start, segment.end, ledsPerStripe);
-    if (next === 'capacity') return next;
+    if (next === 'capacity') {
+      return next;
+    }
     result = next;
   }
   return result;
@@ -242,16 +281,21 @@ export function addLedStripe(
   count = DEFAULT_STRIPE_LED_COUNT,
 ): TnutLayout | 'capacity' {
   const model = layout.ledStripes;
-  if (!model || !segmentValid(start, end)) return layout;
+  if (!model || !segmentValid(start, end)) {
+    return layout;
+  }
   if (
     !countValid(count) ||
     model.stripes.length >= MAX_LED_STRIPES ||
     (layout.ledPositions?.length ?? 0) + count > MAX_LED_POSITIONS ||
     model.nextStripeId >= Number.MAX_SAFE_INTEGER
-  )
+  ) {
     return 'capacity';
+  }
   const allocated = allocateIds(model, count);
-  if (!allocated) return 'capacity';
+  if (!allocated) {
+    return 'capacity';
+  }
   const stripe: SprayLedStripe = {
     id: `stripe-${model.nextStripeId}`,
     start: { ...start },
@@ -274,12 +318,19 @@ export function addLedStripe(
 export function setLedStripeCount(layout: TnutLayout, stripeId: string, count: number): TnutLayout | 'capacity' {
   const model = layout.ledStripes;
   const stripe = model?.stripes.find((entry) => entry.id === stripeId);
-  if (!model || !stripe) return layout;
-  if (!countValid(count) || (layout.ledPositions?.length ?? 0) - stripe.ledIds.length + count > MAX_LED_POSITIONS)
+  if (!model || !stripe) {
+    return layout;
+  }
+  if (!countValid(count) || (layout.ledPositions?.length ?? 0) - stripe.ledIds.length + count > MAX_LED_POSITIONS) {
     return 'capacity';
-  if (count === stripe.ledIds.length) return layout;
+  }
+  if (count === stripe.ledIds.length) {
+    return layout;
+  }
   const extra = count > stripe.ledIds.length ? allocateIds(model, count - stripe.ledIds.length) : null;
-  if (count > stripe.ledIds.length && !extra) return 'capacity';
+  if (count > stripe.ledIds.length && !extra) {
+    return 'capacity';
+  }
   const updated = { ...stripe, ledIds: [...stripe.ledIds.slice(0, count), ...(extra?.ids ?? [])] };
   const removed = new Set(stripe.ledIds);
   return finish(
@@ -302,9 +353,13 @@ export function moveLedStripeEndpoint(
 ): TnutLayout {
   const model = layout.ledStripes;
   const stripe = model?.stripes.find((entry) => entry.id === stripeId);
-  if (!model || !stripe || !point(destination)) return layout;
+  if (!model || !stripe || !point(destination)) {
+    return layout;
+  }
   const updated = { ...stripe, [endpoint]: { ...destination } };
-  if (!segmentValid(updated.start, updated.end)) return layout;
+  if (!segmentValid(updated.start, updated.end)) {
+    return layout;
+  }
   const moved = new Map(stripePoints(updated).map((led) => [led.id, led]));
   return finish(
     layout,
@@ -317,7 +372,9 @@ export function moveLedStripeEndpoint(
 export function removeLedStripe(layout: TnutLayout, stripeId: string): TnutLayout {
   const model = layout.ledStripes;
   const stripe = model?.stripes.find((entry) => entry.id === stripeId);
-  if (!model || !stripe) return layout;
+  if (!model || !stripe) {
+    return layout;
+  }
   const removed = new Set(stripe.ledIds);
   return finish(
     layout,
@@ -343,10 +400,16 @@ export function stripeProgress(
 export function addLedStripeLed(layout: TnutLayout, stripeId: string, position?: TnutPoint): TnutLayout | 'capacity' {
   const model = layout.ledStripes;
   const stripe = model?.stripes.find((entry) => entry.id === stripeId);
-  if (!model || !stripe || (position !== undefined && !point(position))) return layout;
-  if ((layout.ledPositions?.length ?? 0) >= MAX_LED_POSITIONS) return 'capacity';
+  if (!model || !stripe || (position !== undefined && !point(position))) {
+    return layout;
+  }
+  if ((layout.ledPositions?.length ?? 0) >= MAX_LED_POSITIONS) {
+    return 'capacity';
+  }
   const allocated = allocateIds(model, 1);
-  if (!allocated) return 'capacity';
+  if (!allocated) {
+    return 'capacity';
+  }
   const byId = new Map((layout.ledPositions ?? []).map((led) => [led.id, led]));
   const fractions = stripe.ledIds.map((id, index) =>
     stripeProgress(stripe, byId.get(id) ?? interpolate(stripe, index / Math.max(1, stripe.ledIds.length - 1))),
@@ -355,11 +418,12 @@ export function addLedStripeLed(layout: TnutLayout, stripeId: string, position?:
   if (!position) {
     const stops = [0, ...fractions, 1].sort((first, second) => first - second);
     let longest = -1;
-    for (let index = 1; index < stops.length; index++)
+    for (let index = 1; index < stops.length; index++) {
       if (stops[index] - stops[index - 1] > longest) {
         longest = stops[index] - stops[index - 1];
         fraction = (stops[index] + stops[index - 1]) / 2;
       }
+    }
   }
   const insertion = fractions.findIndex((existing) => existing > fraction);
   const ledIds = [...stripe.ledIds];
@@ -380,8 +444,12 @@ export function addLedStripeLed(layout: TnutLayout, stripeId: string, position?:
 export function removeLedStripeLed(layout: TnutLayout, stripeId: string, ledId: string): TnutLayout {
   const model = layout.ledStripes;
   const stripe = model?.stripes.find((entry) => entry.id === stripeId);
-  if (!model || !stripe?.ledIds.includes(ledId)) return layout;
-  if (stripe.ledIds.length === 1) return removeLedStripe(layout, stripeId);
+  if (!model || !stripe?.ledIds.includes(ledId)) {
+    return layout;
+  }
+  if (stripe.ledIds.length === 1) {
+    return removeLedStripe(layout, stripeId);
+  }
   return finish(
     layout,
     {

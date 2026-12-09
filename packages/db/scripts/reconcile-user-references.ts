@@ -19,7 +19,9 @@ const REPORTED_DIFFERENCE_LIMIT = 100;
  */
 async function main(): Promise<void> {
   const databaseUrl = process.env.USER_REFERENCE_CATALOG_DATABASE_URL;
-  if (!databaseUrl) throw new Error('USER_REFERENCE_CATALOG_DATABASE_URL is not set');
+  if (!databaseUrl) {
+    throw new Error('USER_REFERENCE_CATALOG_DATABASE_URL is not set');
+  }
   const client = postgres(databaseUrl, {
     ...scriptDatabaseConnectionOptions(databaseUrl),
     connect_timeout: 10,
@@ -42,7 +44,9 @@ async function main(): Promise<void> {
         omittedDifferences: Math.max(0, differences.length - REPORTED_DIFFERENCE_LIMIT),
       }),
     );
-    if (differences.length > 0) process.exitCode = 1;
+    if (differences.length > 0) {
+      process.exitCode = 1;
+    }
   } finally {
     await client.end({ timeout: 5 });
   }

@@ -48,8 +48,12 @@ export const authProtocolRejectionSchema = z
 
 export type WebAuthMode = 'legacy' | 'backend-staging';
 export function parseWebAuthMode(mode: string | undefined): WebAuthMode {
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode === 'backend-staging') return mode;
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'backend-staging') {
+    return mode;
+  }
   throw new Error('Invalid current-store web auth mode');
 }
 
@@ -502,16 +506,36 @@ export type PasswordRecoveryMailPlan = z.infer<typeof passwordRecoveryMailPlanSc
 export type AuthCommandReply = z.infer<typeof authCommandReplySchema>;
 
 export function authCommandReplyStatus(reply: AuthCommandReply): number {
-  if (reply.outcome === 'unauthenticated') return 401;
-  if (reply.outcome === 'reauthentication_required') return 403;
-  if (reply.outcome === 'identity_changed') return 409;
-  if (reply.outcome === 'already_set') return 409;
-  if (reply.outcome === 'legacy_unbound') return 503;
-  if (reply.outcome === 'created') return 201;
-  if (reply.outcome !== 'error') return 200;
-  if (reply.code === 'validation_error') return 400;
-  if (reply.code === 'exists' || reply.code === 'replayed') return 409;
-  if (reply.code === 'rate_limited') return 429;
+  if (reply.outcome === 'unauthenticated') {
+    return 401;
+  }
+  if (reply.outcome === 'reauthentication_required') {
+    return 403;
+  }
+  if (reply.outcome === 'identity_changed') {
+    return 409;
+  }
+  if (reply.outcome === 'already_set') {
+    return 409;
+  }
+  if (reply.outcome === 'legacy_unbound') {
+    return 503;
+  }
+  if (reply.outcome === 'created') {
+    return 201;
+  }
+  if (reply.outcome !== 'error') {
+    return 200;
+  }
+  if (reply.code === 'validation_error') {
+    return 400;
+  }
+  if (reply.code === 'exists' || reply.code === 'replayed') {
+    return 409;
+  }
+  if (reply.code === 'rate_limited') {
+    return 429;
+  }
   return 503;
 }
 

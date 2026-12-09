@@ -28,8 +28,9 @@ export async function runAuthAuthority(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ) {
   const options = parseOperatorArguments(arguments_, ['status', 'prepare', 'activate'], [], ['prepare', 'activate']);
-  if (options.planSha256 || (options.command !== 'prepare' && options.projectionId))
+  if (options.planSha256 || (options.command !== 'prepare' && options.projectionId)) {
     throw new Error('INVALID_ARGUMENTS');
+  }
   const client = operatorClient(environment, options.confirmHost, options.command !== 'status');
   try {
     if (options.command === 'status') {
@@ -85,19 +86,28 @@ export async function runAuthAuthority(
         .select()
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
-      if (!manifest || manifest.phase !== 'prepared' || manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION)
+      if (
+        !manifest ||
+        manifest.phase !== 'prepared' ||
+        manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION
+      ) {
         throw new Error('PREPARED_PROJECTION_REQUIRED');
+      }
       await transaction.delete(authEmailReservationMembers);
       await transaction.delete(authEmailReservations).where(ne(authEmailReservations.state, 'blocked_deleted'));
       const counts = await rebuildLiveProjection(transaction, manifest.projectionId);
-      if (counts.ambiguousKeyCount !== 0) throw new Error('EMAIL_COLLISIONS_REMAIN');
+      if (counts.ambiguousKeyCount !== 0) {
+        throw new Error('EMAIL_COLLISIONS_REMAIN');
+      }
       const [invalid] = await transaction
         .select({
           exists: sql<boolean>`exists (select 1 from users where email <> lower(email) or email <> btrim(email) or email = '')`,
         })
         .from(users)
         .limit(1);
-      if (invalid?.exists) throw new Error('NORMALIZED_EMAILS_REQUIRED');
+      if (invalid?.exists) {
+        throw new Error('NORMALIZED_EMAILS_REQUIRED');
+      }
       assertAuthorityActivationGates();
       await transaction
         .update(authEmailProjection)
@@ -117,4 +127,6 @@ async function main() {
     process.exitCode = 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

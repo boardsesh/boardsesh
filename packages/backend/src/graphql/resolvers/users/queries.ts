@@ -89,7 +89,9 @@ export const userQueries = {
     validateInput(BoardNameSchema, boardType, 'boardType');
 
     const credential = (await getAuroraCredentialStatuses(ctx.userId)).find((status) => status.boardType === boardType);
-    if (!credential) return null;
+    if (!credential) {
+      return null;
+    }
 
     return {
       boardType: credential.boardType,

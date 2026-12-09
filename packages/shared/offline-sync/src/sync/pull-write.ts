@@ -49,7 +49,9 @@ export function buildMultiRowInsertSql(
   const columnList = columns.join(', ');
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const valuesClause = Array.from({ length: rowCount }, () => rowPlaceholder).join(', ');
-  if (!preserveNewerRows) return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
+  if (!preserveNewerRows) {
+    return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
+  }
   const { primaryKeyColumns, cursorColumn } = TABLE_CONFIGS[tableName];
   const assignments = columns
     .filter((column) => !primaryKeyColumns.includes(column))
@@ -147,7 +149,9 @@ export async function runPullWrite<T = void>(
             result = await task(transaction);
           });
         } catch (error) {
-          if (attempt === 1) firstAttemptLostLock = isDatabaseLockedError(error);
+          if (attempt === 1) {
+            firstAttemptLostLock = isDatabaseLockedError(error);
+          }
           throw error;
         }
       },
@@ -158,7 +162,9 @@ export async function runPullWrite<T = void>(
         onSettled: ({ attempts, error, recovered, elapsedMs }) => {
           // A non-lock throw on attempt 1 is a task's own control flow (an abort
           // sentinel, a guard), not contention, and is not worth an event.
-          if (!firstAttemptLostLock) return;
+          if (!firstAttemptLostLock) {
+            return;
+          }
           const outcome: PullWriteOutcome = recovered
             ? options.refusedWhen?.(result as T)
               ? 'refused'
@@ -171,7 +177,9 @@ export async function runPullWrite<T = void>(
       },
     );
   } catch (error) {
-    if (isDatabaseLockedError(error)) tagSqliteWriteSite(error, options.site);
+    if (isDatabaseLockedError(error)) {
+      tagSqliteWriteSite(error, options.site);
+    }
     throw error;
   }
   return result as T;
@@ -202,7 +210,9 @@ export async function runGuardedPullWrite(
   return runPullWrite(
     db,
     async (transaction) => {
-      if (!options.canWrite()) return false;
+      if (!options.canWrite()) {
+        return false;
+      }
       await task(transaction);
       return true;
     },
@@ -281,16 +291,22 @@ let pullWriteSettledReporter: ((report: PullWriteSettledReport) => void) | null 
 export function setPullWriteSettledReporter(reporter: (report: PullWriteSettledReport) => void): () => void {
   pullWriteSettledReporter = reporter;
   return () => {
-    if (pullWriteSettledReporter === reporter) pullWriteSettledReporter = null;
+    if (pullWriteSettledReporter === reporter) {
+      pullWriteSettledReporter = null;
+    }
   };
 }
 
 const SQLITE_WRITE_SITE = 'sqliteWriteSite';
 
 function tagSqliteWriteSite(error: unknown, site: string): void {
-  if (typeof error !== 'object' || error === null) return;
+  if (typeof error !== 'object' || error === null) {
+    return;
+  }
   try {
-    if (!Object.isExtensible(error) || SQLITE_WRITE_SITE in error) return;
+    if (!Object.isExtensible(error) || SQLITE_WRITE_SITE in error) {
+      return;
+    }
     // Non-enumerable: the error keeps its identity and its serialised shape, and
     // reporters read the site through `getSqliteWriteSite`.
     Object.defineProperty(error, SQLITE_WRITE_SITE, { value: site, enumerable: false, configurable: true });
@@ -301,7 +317,9 @@ function tagSqliteWriteSite(error: unknown, site: string): void {
 
 /** The `site` of the background write a lock error escaped from, if any. */
 export function getSqliteWriteSite(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null) return null;
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
   const site = (error as { [SQLITE_WRITE_SITE]?: unknown })[SQLITE_WRITE_SITE];
   return typeof site === 'string' ? site : null;
 }

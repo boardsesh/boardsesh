@@ -19,7 +19,9 @@ export const BOARD_HISTORY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** First millisecond after an entry falls outside the inclusive seven-day window. */
 export function boardHistoryExpiresAt(sentAt: string): number | null {
-  if (typeof sentAt !== 'string') return null;
+  if (typeof sentAt !== 'string') {
+    return null;
+  }
   const normalized = sortableTimestamp(sentAt);
   const timestamp = Date.parse(normalized);
   return Number.isFinite(timestamp) ? timestamp + BOARD_HISTORY_WINDOW_MS + 1 : null;
@@ -38,7 +40,9 @@ export function filterRecentBoardHistory(climbs: BoardPresenceClimb[], nowMs: nu
 function sortableTimestamp(timestamp: string): string {
   const isoTimestamp = timestamp.replace(' ', 'T');
   const utc = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z?$/.exec(isoTimestamp);
-  if (utc) return `${utc[1]}.${(utc[2] ?? '').padEnd(6, '0')}Z`;
+  if (utc) {
+    return `${utc[1]}.${(utc[2] ?? '').padEnd(6, '0')}Z`;
+  }
   const milliseconds = Date.parse(timestamp);
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString().replace('Z', '000Z') : '';
 }
@@ -66,7 +70,9 @@ export function mergeBoardHistory(
   const byKey = new Map(existing.filter(isSupportedBoardClimb).map((climb) => [boardHistoryEntryKey(climb), climb]));
   for (const climb of incoming.filter(isSupportedBoardClimb)) {
     const key = boardHistoryEntryKey(climb);
-    if (!byKey.has(key)) byKey.set(key, climb);
+    if (!byKey.has(key)) {
+      byKey.set(key, climb);
+    }
   }
   const merged = [...byKey.values()].sort(compareBoardHistoryEntries).slice(0, limit);
   return merged.length === existing.length && merged.every((climb, index) => climb === existing[index])

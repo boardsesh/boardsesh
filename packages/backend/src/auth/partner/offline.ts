@@ -14,8 +14,12 @@ export async function detachPartnerOfflineGrant(
   refreshToken: RefreshTokenRecord,
   accessTokenHash: string,
 ): Promise<void> {
-  if (!refreshToken.scopes.includes('offline_access')) return;
-  if (!refreshToken.authorizationCodeId) throw new Error('Offline grant is missing its authorization code.');
+  if (!refreshToken.scopes.includes('offline_access')) {
+    return;
+  }
+  if (!refreshToken.authorizationCodeId) {
+    throw new Error('Offline grant is missing its authorization code.');
+  }
   const detached = await database
     .update(oauthAccessToken)
     .set({ sessionId: null })
@@ -29,6 +33,8 @@ export async function detachPartnerOfflineGrant(
       ),
     )
     .returning({ id: oauthAccessToken.id });
-  if (detached.length !== 1) throw new Error('Offline grant has no matching issued access token.');
+  if (detached.length !== 1) {
+    throw new Error('Offline grant has no matching issued access token.');
+  }
   await database.update(oauthRefreshToken).set({ sessionId: null }).where(eq(oauthRefreshToken.id, refreshToken.id));
 }

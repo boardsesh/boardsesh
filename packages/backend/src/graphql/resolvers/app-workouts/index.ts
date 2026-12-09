@@ -21,12 +21,17 @@ import { requireAuthenticated, applyRateLimit } from '../shared/helpers';
 
 function requireAvailable(): void {
   const mode = readPartnerOAuthMode();
-  if (mode === 'off') throw new GraphQLError('Not found', { extensions: { code: 'NOT_FOUND' } });
-  if (mode === 'hold')
+  if (mode === 'off') {
+    throw new GraphQLError('Not found', { extensions: { code: 'NOT_FOUND' } });
+  }
+  if (mode === 'hold') {
     throw new GraphQLError('Partner workouts are paused', { extensions: { code: 'SERVICE_UNAVAILABLE' } });
+  }
 }
 function graphError(error: unknown): never {
-  if (error instanceof AppWorkoutError) throw appWorkoutGraphError(error);
+  if (error instanceof AppWorkoutError) {
+    throw appWorkoutGraphError(error);
+  }
   throw error;
 }
 
@@ -37,7 +42,9 @@ export const appWorkoutQueries = {
     await applyRateLimit(ctx, 30, 'appWorkout');
     const userId = ctx.userId!;
     const [hint] = await db.select({ userId: appWorkouts.userId }).from(appWorkouts).where(eq(appWorkouts.id, id));
-    if (!hint) throw new GraphQLError('Workout unavailable', { extensions: { code: 'NOT_FOUND' } });
+    if (!hint) {
+      throw new GraphQLError('Workout unavailable', { extensions: { code: 'NOT_FOUND' } });
+    }
     if (hint.userId !== userId) {
       await db.update(appWorkouts).set({ openedByMismatch: true }).where(eq(appWorkouts.id, id));
       throw new GraphQLError('This workout was sent to a different Boardsesh account', {
@@ -115,7 +122,7 @@ export const appWorkoutMutations = {
         if (
           workout.status !== 'started' &&
           CreateWorkoutSchema.parse(workout.spec).blocks.some((block) => block.type === 'fourByFour')
-        )
+        ) {
           throw new AppWorkoutError(
             409,
             'conflict',
@@ -124,6 +131,7 @@ export const appWorkoutMutations = {
             undefined,
             'APP_WORKOUT_NEW_SESSION_REQUIRED',
           );
+        }
         await attachLockedAppWorkout(transaction, workout, sessionId);
       });
       return true;

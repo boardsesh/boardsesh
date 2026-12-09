@@ -114,11 +114,15 @@ describe('job queue stall watchdog (#6683)', () => {
       await vi.advanceTimersByTimeAsync(WORKER_STALL_CHECK_MS);
     };
 
-    for (let i = 0; i < 10; i++) await check(WORKER_STALL_CHECK_MS);
+    for (let i = 0; i < 10; i++) {
+      await check(WORKER_STALL_CHECK_MS);
+    }
     await check(15 * 60_000);
     expect(onStalled).not.toHaveBeenCalled();
 
-    for (let i = 0; i < WORKER_STALL_EXIT_MS / WORKER_STALL_CHECK_MS - 1; i++) await check(WORKER_STALL_CHECK_MS);
+    for (let i = 0; i < WORKER_STALL_EXIT_MS / WORKER_STALL_CHECK_MS - 1; i++) {
+      await check(WORKER_STALL_CHECK_MS);
+    }
     expect(onStalled).not.toHaveBeenCalled();
     await check(WORKER_STALL_CHECK_MS);
     expect(onStalled).toHaveBeenCalledWith({ reason: 'job-queue-silent', silentMs: WORKER_STALL_EXIT_MS });

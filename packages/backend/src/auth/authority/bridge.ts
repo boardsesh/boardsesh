@@ -15,8 +15,12 @@ import { bridgedSessionToken, type BridgeTokenKey } from './session-token';
 export type LegacyBridgeMode = 'off' | 'shadow' | 'on';
 export function legacyBridgeMode(environment: Readonly<Record<string, string | undefined>>): LegacyBridgeMode {
   const selector = environment.AUTH_LEGACY_BRIDGE_MODE;
-  if (!selector || selector === 'off') return 'off';
-  if (selector === 'shadow' || selector === 'on') return selector;
+  if (!selector || selector === 'off') {
+    return 'off';
+  }
+  if (selector === 'shadow' || selector === 'on') {
+    return selector;
+  }
   throw new Error('Invalid AUTH_LEGACY_BRIDGE_MODE');
 }
 /** The bridged row without its `token` column, which holds only a digest that never authenticates. */
@@ -61,15 +65,21 @@ export async function bridgeLegacyCredential(
   now = new Date(),
   authority?: ExpectedCurrentStoreAuthority,
 ): Promise<LegacyBridgeResult> {
-  if (mode === 'off') return { status: 'off' };
+  if (mode === 'off') {
+    return { status: 'off' };
+  }
   const proof = await verifyLegacyNextAuthJwe(credential, secret, now);
-  if (!proof || proof.expiresAt.getTime() <= now.getTime()) return { status: 'denied' };
+  if (!proof || proof.expiresAt.getTime() <= now.getTime()) {
+    return { status: 'denied' };
+  }
   try {
     return await database.transaction(async (transaction): Promise<LegacyBridgeResult> => {
       await transactionSettings(transaction);
       await requireReadCommitted(transaction);
       await transaction.execute(sql`SELECT pg_advisory_xact_lock_shared(6975, 2)`);
-      if (authority) await lockEnforcedProjection(transaction, authority);
+      if (authority) {
+        await lockEnforcedProjection(transaction, authority);
+      }
       const subject = await requireHumanSubjectForIssuance(transaction, proof.userId);
       const sessionId = proof.authSessionId ?? proof.lineageId;
       // Serialize rotations of one login without serializing unrelated users.
@@ -85,8 +95,9 @@ export async function bridgeLegacyCredential(
           subject,
           now.getTime(),
         ).denial !== null
-      )
+      ) {
         return { status: 'denied' };
+      }
       const [existing] = await transaction.select().from(authSession).where(eq(authSession.id, sessionId));
       const [lineage] = await transaction
         .select()
@@ -95,18 +106,24 @@ export async function bridgeLegacyCredential(
       if (
         lineage &&
         (lineage.revokedAt || lineage.userId !== proof.userId || lineage.sessionId !== sessionId || !existing)
-      )
+      ) {
         return { status: 'denied' };
+      }
       if (
         existing &&
         (existing.userId !== proof.userId ||
           (existing.revocationGeneration ?? 0) !== proof.generation ||
           existing.legacyLineageId !== proof.lineageId)
-      )
+      ) {
         return { status: 'denied' };
+      }
       const issued = bridgedSessionToken(tokenKey, sessionId);
-      if (existing && existing.token !== issued.stored) return { status: 'denied' };
-      if (mode === 'shadow') return { status: 'shadow' };
+      if (existing && existing.token !== issued.stored) {
+        return { status: 'denied' };
+      }
+      if (mode === 'shadow') {
+        return { status: 'shadow' };
+      }
       // A missing lineage is not a denial. Preserve signed expiry and unknown
       // age; never substitute now or the current generation into the proof.
       const [session] = existing
@@ -140,7 +157,7 @@ export async function bridgeLegacyCredential(
           .where(eq(authSession.id, sessionId));
         session.expiresAt = current.expiresAt;
       }
-      if (!lineage)
+      if (!lineage) {
         await transaction.insert(authCredentialLineage).values({
           id: proof.lineageId,
           userId: proof.userId,
@@ -148,6 +165,7 @@ export async function bridgeLegacyCredential(
           originalAuthenticatedAt: proof.originalAuthenticatedAt,
           originalExpiresAt: proof.expiresAt,
         });
+      }
       const { token: _storedDigest, ...bridged } = session;
       return { status: 'bridged', session: bridged, token: issued.token };
     });

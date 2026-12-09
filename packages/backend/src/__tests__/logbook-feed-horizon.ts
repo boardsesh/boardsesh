@@ -18,8 +18,12 @@ export async function waitForLogbookFeedHorizon(): Promise<string> {
     const [snapshot] = (await db.execute(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     )) as unknown as Array<{ horizon: string }>;
-    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) return fence.txid;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+      return fence.txid;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    }
     await new Promise((settle) => setTimeout(settle, 25));
   }
 }

@@ -23,7 +23,9 @@ const ownerContext = { userId: owner, isAuthenticated: true, connectionId: 'back
 
 async function runBackfill(): Promise<void> {
   for (const statement of BACKFILL.split('--> statement-breakpoint')) {
-    if (statement.trim()) await db.execute(sql.raw(statement));
+    if (statement.trim()) {
+      await db.execute(sql.raw(statement));
+    }
   }
 }
 

@@ -70,7 +70,9 @@ export function playlistSaveCountSql(playlist: { id: SQLWrapper; uuid: SQLWrappe
 
 /** Save counts for many playlists in one query. Keyed by the playlist's numeric id as a string. */
 export async function getPlaylistSaveCounts(playlistIds: string[]): Promise<ReadonlyMap<string, number>> {
-  if (playlistIds.length === 0) return new Map();
+  if (playlistIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({
       id: dbSchema.playlists.id,
@@ -92,7 +94,9 @@ export async function getPlaylistSaveCounts(playlistIds: string[]): Promise<Read
 export async function getPlaylistOwnerSummaries(
   playlistIds: string[],
 ): Promise<ReadonlyMap<string, PlaylistCreatorSummary>> {
-  if (playlistIds.length === 0) return new Map();
+  if (playlistIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({ playlistId: dbSchema.playlistOwnership.playlistId, userId: dbSchema.users.id, ...CREATOR_COLUMNS })
     .from(dbSchema.playlistOwnership)
@@ -109,7 +113,9 @@ export async function getPlaylistOwnerSummaries(
 
 /** Creator summaries for many users, in one query. Keyed by user id. */
 export async function getCreatorSummaries(userIds: string[]): Promise<ReadonlyMap<string, PlaylistCreatorSummary>> {
-  if (userIds.length === 0) return new Map();
+  if (userIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({ userId: dbSchema.users.id, ...CREATOR_COLUMNS })
     .from(dbSchema.users)

@@ -256,7 +256,9 @@ async function sweepExpiredSessions(
     .orderBy(asc(oauthSession.expiresAt))
     .limit(batchSize)
     .for('update', { skipLocked: true });
-  if (claimed.length === 0) return { more: false, deleted: {} };
+  if (claimed.length === 0) {
+    return { more: false, deleted: {} };
+  }
   const sessionIds = claimed.map(({ id }) => id);
 
   const boundTokens = await deleteAccessTokens(transaction, inArray(oauthAccessToken.sessionId, sessionIds), batchSize);
@@ -406,7 +408,9 @@ async function sweepEndedFamilies(
     .limit(batchSize)
     // Only the grant rows. The connection is read, never locked.
     .for('update', { of: oauthGrants, skipLocked: true });
-  if (claimed.length === 0) return { more: false, deleted: {} };
+  if (claimed.length === 0) {
+    return { more: false, deleted: {} };
+  }
   const codeIds = claimed.map(({ authorizationCodeId }) => authorizationCodeId);
 
   const accessTokens = await deleteAccessTokens(
@@ -594,7 +598,9 @@ export async function sweepPartnerOAuth(
           return step.run(transaction, cutoff, limits.batchSize);
         });
       } catch (error) {
-        if (!isPartnerSweepBusy(error)) throw error;
+        if (!isPartnerSweepBusy(error)) {
+          throw error;
+        }
         busySteps.push(step.name);
         drained = true;
         break;
@@ -612,7 +618,9 @@ export async function sweepPartnerOAuth(
         break;
       }
     }
-    if (!drained) complete = false;
+    if (!drained) {
+      complete = false;
+    }
   }
 
   return { counts, busySteps, complete };

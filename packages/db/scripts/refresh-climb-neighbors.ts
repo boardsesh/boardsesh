@@ -21,7 +21,9 @@ import { createScriptDb } from './db-connection.js';
 import { cliAbortSignal, cliJobLogger } from './job-cli.js';
 
 function parseBoards(requested: string | undefined): BoardName[] {
-  if (!requested) return [...CLIMB_NEIGHBOR_BOARDS];
+  if (!requested) {
+    return [...CLIMB_NEIGHBOR_BOARDS];
+  }
   const boards = requested.split(',').map((board) => board.trim());
   for (const board of boards) {
     if (!(CLIMB_NEIGHBOR_BOARDS as readonly string[]).includes(board)) {

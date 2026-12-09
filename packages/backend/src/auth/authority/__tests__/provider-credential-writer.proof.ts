@@ -42,8 +42,9 @@ async function drift(apply: string, restore: string | readonly string[], code: s
   try {
     await expect(qualify()).rejects.toMatchObject({ code });
   } finally {
-    for (const statement of typeof restore === 'string' ? [restore] : restore)
+    for (const statement of typeof restore === 'string' ? [restore] : restore) {
       await environment.owner.unsafe(statement);
+    }
   }
   expect((await qualify()).contract).toBe('private-provider-v1');
 }
@@ -52,17 +53,22 @@ async function extensionGrants(enabled: boolean) {
   const direction = enabled ? 'TO' : 'FROM';
   await environment.owner.begin(async (transaction) => {
     for (const [table, privileges] of Object.entries(PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES)) {
-      if (table in PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES) continue;
+      if (table in PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES) {
+        continue;
+      }
       await transaction.unsafe(
         `${action} ${privileges.join(',')} ON public."${table}" ${direction} boardsesh_identity_writer`,
       );
     }
     for (const [table, columns] of Object.entries(PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES)) {
-      if (table in PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES) continue;
-      for (const [column, privileges] of Object.entries(columns))
+      if (table in PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES) {
+        continue;
+      }
+      for (const [column, privileges] of Object.entries(columns)) {
         await transaction.unsafe(
           `${action} ${privileges.map((privilege) => `${privilege} ("${column}")`).join(',')} ON public."${table}" ${direction} boardsesh_identity_writer`,
         );
+      }
     }
     await transaction.unsafe(
       `${action} EXECUTE ON FUNCTION public.partner_revoke_user(text) ${direction} boardsesh_identity_writer`,
@@ -227,7 +233,9 @@ async function revokeAndStoreReceipts(userId: string, rejectAfterWrites: boolean
       writerEpoch: 1,
       projectionId: 'owned-provider-catalog-proof',
     });
-    if (rejectAfterWrites) throw new Error('OWNED_PROVIDER_LATE_ROLLBACK');
+    if (rejectAfterWrites) {
+      throw new Error('OWNED_PROVIDER_LATE_ROLLBACK');
+    }
     return { intentHash, receiptHash, operationId };
   });
   return { pending, intentHash, receiptHash, operationId };
@@ -262,8 +270,9 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
   });
 
   it('does not silently expand old profiles for provider grants or the nine-kind 0313 shape', async () => {
-    for (const contract of ['private-web-v1', 'private-browser-v1'] as const)
+    for (const contract of ['private-web-v1', 'private-browser-v1'] as const) {
       await expect(qualify(contract)).rejects.toMatchObject({ code: 'CREDENTIAL_WRITER_EXCESS_RELATION_GRANT' });
+    }
     await extensionGrants(false);
     try {
       await expect(qualify('private-browser-v1')).rejects.toMatchObject({
@@ -351,20 +360,22 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
   });
 
   for (const relation of ['auth_provider_security_intents', 'auth_provider_reauthentication_receipts']) {
-    for (const privilege of ['SELECT', 'INSERT', 'UPDATE'])
+    for (const privilege of ['SELECT', 'INSERT', 'UPDATE']) {
       it(`requires ${relation} ${privilege}`, async () =>
         drift(
           `REVOKE ${privilege} ON public.${relation} FROM boardsesh_identity_writer`,
           `GRANT ${privilege} ON public.${relation} TO boardsesh_identity_writer`,
           'CREDENTIAL_WRITER_REQUIRED_GRANT_MISSING',
         ));
-    for (const privilege of ['DELETE', 'MAINTAIN'])
+    }
+    for (const privilege of ['DELETE', 'MAINTAIN']) {
       it(`refuses ${relation} ${privilege}`, async () =>
         drift(
           `GRANT ${privilege} ON public.${relation} TO boardsesh_identity_writer`,
           `REVOKE ${privilege} ON public.${relation} FROM boardsesh_identity_writer`,
           'CREDENTIAL_WRITER_EXCESS_RELATION_GRANT',
         ));
+    }
   }
   it('refuses token reads, issuance, extension and whole-table partner grants', async () => {
     for (const [grant, revoke] of [
@@ -374,7 +385,7 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
       ['SELECT (token) ON public.oauth_access_token', 'SELECT (token) ON public.oauth_access_token'],
       ['SELECT (updated_at) ON public.oauth_connections', 'SELECT (updated_at) ON public.oauth_connections'],
       ['DELETE ON public.oauth_connections', 'DELETE ON public.oauth_connections'],
-    ])
+    ]) {
       await drift(
         `GRANT ${grant} TO boardsesh_identity_writer`,
         [
@@ -387,6 +398,7 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
         ],
         'CREDENTIAL_WRITER_EXCESS_RELATION_GRANT',
       );
+    }
     await expect(environment.writer`SELECT token FROM public.oauth_access_token WHERE false`).rejects.toMatchObject({
       code: '42501',
     });
@@ -451,7 +463,9 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
         .from(partnerWebhookOutbox)
         .where(eq(partnerWebhookOutbox.connectionId, affected.connectionId)),
     ).toEqual([{ type: 'connection.revoked', endpointVersion: 4 }]);
-    for (const rows of after.slice(1)) expect(rows).toEqual([]);
+    for (const rows of after.slice(1)) {
+      expect(rows).toEqual([]);
+    }
     expect(await partnerSnapshot(unrelated)).toEqual(unrelatedBefore);
     expect(
       await environment.ownerDatabase

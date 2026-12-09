@@ -73,7 +73,9 @@ describe('MoonBoard credentials', () => {
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
     // Stub first so vi.unstubAllEnvs() restores a value from the developer's shell.
     vi.stubEnv(MOONBOARD_ENV_VAR_NAME, value ?? '');
-    if (value === undefined) delete process.env[MOONBOARD_ENV_VAR_NAME];
+    if (value === undefined) {
+      delete process.env[MOONBOARD_ENV_VAR_NAME];
+    }
     expect(() => getMoonBoardCredentialsSecret()).toThrow(
       'MOONBOARD_CREDENTIALS_SECRET environment variable is not set',
     );
@@ -123,7 +125,9 @@ describe('MoonBoard credentials', () => {
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
     vi.stubEnv(MOONBOARD_ENV_VAR_NAME, MOONBOARD_DEV_KEY);
     vi.stubEnv('NODE_ENV', nodeEnv ?? '');
-    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    if (nodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    }
     expect(() => encryptMoonBoardCredential('moon-user')).toThrow('public development value');
   });
 

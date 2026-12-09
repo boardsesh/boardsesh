@@ -172,7 +172,9 @@ async function resolveDifficultyId(
   grade?: string | null,
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<number | null> {
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   const normalizedGrade = grade.trim().toLowerCase();
   const rawFontPart = normalizedGrade.split('/')[0].trim();
   const fontPart = rawFontPart === '5+' ? '5a' : rawFontPart;
@@ -404,15 +406,21 @@ export const climbMutations = {
           .select({ operationKey: dbSchema.climbMutationReceipts.operationKey })
           .from(dbSchema.climbMutationReceipts)
           .where(eq(dbSchema.climbMutationReceipts.operationKey, `create:${uuid}`));
-        if (usedIdentity) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        if (usedIdentity) {
+          throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        }
         const [deleted] = await tx
           .select({ id: dbSchema.syncDeletions.id })
           .from(dbSchema.syncDeletions)
           .where(and(eq(dbSchema.syncDeletions.tableName, 'board_climbs'), eq(dbSchema.syncDeletions.recordId, uuid)))
           .limit(1);
-        if (deleted) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        if (deleted) {
+          throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        }
       }
-      if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
+      if (sprayTarget) {
+        assertSprayTargetNotArchived(sprayTarget);
+      }
       if (quantumPlacementIds !== null) {
         await assertQuantumHoldsFitBoard(tx, validated.layoutId, validated.sizeId, quantumPlacementIds);
       }
@@ -612,7 +620,9 @@ export const climbMutations = {
     // follower, so firing one for a PRIVATE wall would announce the existence of
     // somebody's home wall to people who cannot open it. Public walls only
     // (epic decision 2026-09-14: private-wall ticks are the owner's logbook).
-    if (replayedCreate) return replayedCreate;
+    if (replayedCreate) {
+      return replayedCreate;
+    }
     const mayAnnounce = !sprayTarget || sprayMayAnnounce;
     if (!validated.isDraft && mayAnnounce) {
       await publishSocialEvent({
@@ -903,7 +913,9 @@ export const climbMutations = {
       const sprayTarget: SprayClimbTarget | null = isSprayBoard(boardType)
         ? await requireVisibleSprayWall(existing.layoutId, ctx.userId!, validated.sprayWallUuid, database)
         : null;
-      if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
+      if (sprayTarget) {
+        assertSprayTargetNotArchived(sprayTarget);
+      }
 
       if (!currentlyDraft) {
         // Published: only editable within 24h of the first publish.
@@ -1218,7 +1230,9 @@ export const climbMutations = {
         if (!beforeEdit) {
           throw new Error('Climb not found');
         }
-        if (beforeEdit.userId !== ctx.userId) throw new Error('Climb not found or access denied');
+        if (beforeEdit.userId !== ctx.userId) {
+          throw new Error('Climb not found or access denied');
+        }
         // Everything decided above (who may edit, whether this publishes, whether
         // the holds or the rules changed, what the duplicate gate checked) was
         // decided for the row `existing` held. If another edit committed in
@@ -1268,18 +1282,32 @@ export const climbMutations = {
           isListed: !nextIsDraft,
           publishedAt: nextPublishedAt,
         };
-        if (validated.name !== undefined) updateSet.name = validated.name;
+        if (validated.name !== undefined) {
+          updateSet.name = validated.name;
+        }
         // The description and the rule array were both resolved above, before the
         // transaction, so the gate could key on them. Write them only when this
         // call actually touched them — a metadata-only edit must not rewrite the
         // characteristics column (and, on MoonBoard, must not disturb the method
         // token it never asked about).
-        if (validated.description !== undefined) updateSet.description = nextDescription;
-        if (characteristicsChanged) updateSet.characteristics = storedCharacteristics;
-        if (validated.frames !== undefined) updateSet.frames = validated.frames;
-        if (validated.angle !== undefined) updateSet.angle = validated.angle;
-        if (validated.framesCount !== undefined) updateSet.framesCount = validated.framesCount;
-        if (validated.framesPace !== undefined) updateSet.framesPace = validated.framesPace;
+        if (validated.description !== undefined) {
+          updateSet.description = nextDescription;
+        }
+        if (characteristicsChanged) {
+          updateSet.characteristics = storedCharacteristics;
+        }
+        if (validated.frames !== undefined) {
+          updateSet.frames = validated.frames;
+        }
+        if (validated.angle !== undefined) {
+          updateSet.angle = validated.angle;
+        }
+        if (validated.framesCount !== undefined) {
+          updateSet.framesCount = validated.framesCount;
+        }
+        if (validated.framesPace !== undefined) {
+          updateSet.framesPace = validated.framesPace;
+        }
         // Keep authored Quantum/Woods fingerprints with their frames, so both
         // change together when the setter edits the holds.
         if ((woodsSizeId !== undefined || boardType === 'quantum') && framesChanged) {
@@ -1525,7 +1553,9 @@ export const climbMutations = {
           runUpdate,
         )
       : await runUpdate(db);
-    for (const effect of afterCommit) await effect();
+    for (const effect of afterCommit) {
+      await effect();
+    }
     return result;
   },
 

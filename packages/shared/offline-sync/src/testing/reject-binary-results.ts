@@ -1,7 +1,9 @@
 import type { OfflineDatabase, SqlExecutor, SqlValue } from '../database';
 
 function assertNoBinaryColumns(row: unknown): void {
-  if (row === null || typeof row !== 'object') return;
+  if (row === null || typeof row !== 'object') {
+    return;
+  }
   for (const [column, columnValue] of Object.entries(row)) {
     if (ArrayBuffer.isView(columnValue) || columnValue instanceof ArrayBuffer) {
       throw new Error(`Native binary result in column ${column}; select hex(BLOB) instead`);
@@ -27,7 +29,9 @@ export function rejectBinarySqlResults(executor: SqlExecutor): SqlExecutor {
     },
     async getAllAsync<T>(source: string, ...params: (SqlValue | SqlValue[])[]): Promise<T[]> {
       const rows = await executor.getAllAsync<T>(source, flattenParams(params));
-      for (const row of rows) assertNoBinaryColumns(row);
+      for (const row of rows) {
+        assertNoBinaryColumns(row);
+      }
       return rows;
     },
   };

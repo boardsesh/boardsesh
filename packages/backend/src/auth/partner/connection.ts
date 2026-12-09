@@ -92,7 +92,9 @@ export async function disconnectPartnerConnection(
 ): Promise<boolean> {
   return runInPartnerTransaction(database, async (transaction) => {
     const connection = await lockPartnerConnection(transaction, userId, clientId);
-    if (!connection || connection.revokedAt) return false;
+    if (!connection || connection.revokedAt) {
+      return false;
+    }
     await endPartnerConnection(transaction, connection, reason);
     return true;
   });

@@ -81,7 +81,9 @@ const capKeysByConnectionId = new Map<string, string[]>();
  */
 function readCap(envName: string, fallback: number): number {
   const raw = process.env[envName];
-  if (raw === undefined || raw.trim() === '') return fallback;
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
   const parsed = Number(raw);
   if (!Number.isInteger(parsed) || parsed < 1) {
     logger.warn(`[WebSocket] Ignoring invalid ${envName}; falling back to ${fallback}`, { value: raw });
@@ -149,16 +151,22 @@ export function tryAcquireAnonConnectionSlot({
   const candidates = buildCandidates({ clientIp, socketPeerIp });
   // Nothing keyable (both identities unparseable). Admitting is the safe choice:
   // the alternative buckets every such caller under one sentinel key.
-  if (candidates.length === 0) return { allowed: true };
+  if (candidates.length === 0) {
+    return { allowed: true };
+  }
 
   let warning: AnonConnectionCapOverflow | undefined;
 
   for (const candidate of candidates) {
     const holders = holdersByCapKey.get(candidate.key);
     // A re-acquire for the same connectionId occupies the slot it already holds.
-    if (holders?.has(connectionId)) continue;
+    if (holders?.has(connectionId)) {
+      continue;
+    }
     const active = holders?.size ?? 0;
-    if (active < candidate.limit) continue;
+    if (active < candidate.limit) {
+      continue;
+    }
 
     const overflow: AnonConnectionCapOverflow = {
       tier: candidate.tier,
@@ -166,7 +174,9 @@ export function tryAcquireAnonConnectionSlot({
       active,
       limit: candidate.limit,
     };
-    if (candidate.enforced) return { allowed: false, rejection: overflow };
+    if (candidate.enforced) {
+      return { allowed: false, rejection: overflow };
+    }
     warning = overflow;
   }
 
@@ -178,7 +188,9 @@ export function tryAcquireAnonConnectionSlot({
       holdersByCapKey.set(candidate.key, holders);
     }
     holders.add(connectionId);
-    if (!acquiredKeys.includes(candidate.key)) acquiredKeys.push(candidate.key);
+    if (!acquiredKeys.includes(candidate.key)) {
+      acquiredKeys.push(candidate.key);
+    }
   }
   capKeysByConnectionId.set(connectionId, acquiredKeys);
 
@@ -193,14 +205,20 @@ export function tryAcquireAnonConnectionSlot({
  */
 export function releaseAnonConnectionSlot(connectionId: string): void {
   const capKeys = capKeysByConnectionId.get(connectionId);
-  if (!capKeys) return;
+  if (!capKeys) {
+    return;
+  }
   capKeysByConnectionId.delete(connectionId);
 
   for (const capKey of capKeys) {
     const holders = holdersByCapKey.get(capKey);
-    if (!holders) continue;
+    if (!holders) {
+      continue;
+    }
     holders.delete(connectionId);
-    if (holders.size === 0) holdersByCapKey.delete(capKey);
+    if (holders.size === 0) {
+      holdersByCapKey.delete(capKey);
+    }
   }
 }
 

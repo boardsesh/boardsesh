@@ -43,7 +43,9 @@ export async function readLiveCoordination<Result>(operation: Promise<Result>): 
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -80,17 +82,25 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
   private stopped = false;
   private controlSubscribed = false;
   private readonly onControl = (channel: string, message: string) => {
-    if (channel !== this.controlChannel) return;
+    if (channel !== this.controlChannel) {
+      return;
+    }
     if (message === '*') {
-      for (const boardId of this.boards.keys()) void this.reconcile(boardId);
+      for (const boardId of this.boards.keys()) {
+        void this.reconcile(boardId);
+      }
       return;
     }
     const boardId = Number(message);
-    if (this.boards.has(boardId)) void this.reconcile(boardId);
+    if (this.boards.has(boardId)) {
+      void this.reconcile(boardId);
+    }
   };
 
   watch(boardId: number, userId: string, connectionId: string): () => void {
-    if (!this.enabled() || this.stopped) return () => {};
+    if (!this.enabled() || this.stopped) {
+      return () => {};
+    }
     let board = this.boards.get(boardId);
     if (!board) {
       board = {
@@ -111,7 +121,9 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
     board.viewers.set(token, { userId, connectionId, member: JSON.stringify([userId, this.owner, token]) });
     if (!this.timer) {
       this.timer = setInterval(() => {
-        for (const activeBoardId of this.boards.keys()) void this.reconcile(activeBoardId);
+        for (const activeBoardId of this.boards.keys()) {
+          void this.reconcile(activeBoardId);
+        }
       }, HEARTBEAT_MS);
       this.timer.unref();
     }
@@ -125,16 +137,23 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
     for (const [boardId, board] of this.boards) {
       const viewersToRemove = [...board.viewers];
       for (const [token, viewer] of viewersToRemove) {
-        if (viewer.connectionId === connectionId) void this.removeViewer(boardId, token);
+        if (viewer.connectionId === connectionId) {
+          void this.removeViewer(boardId, token);
+        }
       }
     }
   }
 
   async credentialsChanged(): Promise<void> {
-    if (!this.enabled()) return;
-    for (const boardId of this.boards.keys()) void this.reconcile(boardId);
-    if (redisClientManager.isRedisConnected())
+    if (!this.enabled()) {
+      return;
+    }
+    for (const boardId of this.boards.keys()) {
+      void this.reconcile(boardId);
+    }
+    if (redisClientManager.isRedisConnected()) {
       await redisClientManager.getClients().publisher.publish(this.controlChannel, '*');
+    }
   }
 
   protected async readCheckpoint(boardId: number): Promise<string | null> {
@@ -156,8 +175,12 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
   }
 
   private schedule(boardId: number, board: BoardWatch, delay: number): void {
-    if (board.nextTimer) clearTimeout(board.nextTimer);
-    if (this.stopped || this.boards.get(boardId) !== board) return;
+    if (board.nextTimer) {
+      clearTimeout(board.nextTimer);
+    }
+    if (this.stopped || this.boards.get(boardId) !== board) {
+      return;
+    }
     board.nextTimer = setTimeout(
       () => {
         board.nextTimer = null;
@@ -171,7 +194,9 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
   private async removeViewer(boardId: number, token: string): Promise<void> {
     const board = this.boards.get(boardId);
     const viewer = board?.viewers.get(token);
-    if (!viewer) return;
+    if (!viewer) {
+      return;
+    }
     board!.viewers.delete(token);
     try {
       if (redisClientManager.isRedisConnected()) {
@@ -192,7 +217,9 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
   private async availableViewers(boardId: number, reader: Pick<typeof db, 'select'> = db): Promise<Account[]> {
     const credentials = await this.eligibleViewers(boardId, reader);
     for (const [key, rejection] of this.rejectedAccounts) {
-      if (rejection.until <= Date.now()) this.rejectedAccounts.delete(key);
+      if (rejection.until <= Date.now()) {
+        this.rejectedAccounts.delete(key);
+      }
     }
     return credentials
       .filter((credential) => {
@@ -206,7 +233,9 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
 
   private async reconcile(boardId: number): Promise<void> {
     const board = this.boards.get(boardId);
-    if (!board || this.stopped) return;
+    if (!board || this.stopped) {
+      return;
+    }
     if (board.reconciling) {
       board.rerun = true;
       return;
@@ -231,25 +260,31 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
       }
       const viewersKey = this.key(boardId, 'viewers');
       const pipeline = publisher.pipeline().zremrangebyscore(viewersKey, '-inf', Date.now());
-      for (const viewer of board.viewers.values()) pipeline.zadd(viewersKey, Date.now() + LEASE_MS, viewer.member);
+      for (const viewer of board.viewers.values()) {
+        pipeline.zadd(viewersKey, Date.now() + LEASE_MS, viewer.member);
+      }
       pipeline.pexpire(viewersKey, LEASE_MS);
       const results = await pipeline.exec();
-      if (!results || results.some(([error]) => error))
+      if (!results || results.some(([error]) => error)) {
         throw new Error(`${this.logPrefix.slice(1, -1).replace('Live', '')} viewer lease update failed`);
+      }
       const eligible = await this.availableViewers(boardId);
       if (
         board.accountUserId &&
         !eligible.some(
           (account) => account.userId === board.accountUserId && account.linkIdentity === board.accountLinkIdentity,
         )
-      )
+      ) {
         board.controller?.abort();
+      }
       if (!eligible.length) {
         board.controller?.abort();
         await publisher.eval(RELEASE_OWNER, 1, this.key(boardId, 'owner'), this.owner);
         board.owned = false;
         if (!board.viewers.size) {
-          if (board.nextTimer) clearTimeout(board.nextTimer);
+          if (board.nextTimer) {
+            clearTimeout(board.nextTimer);
+          }
           this.boards.delete(boardId);
         }
         return;
@@ -260,7 +295,9 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
         board.controller?.abort();
         return;
       }
-      if (board.controller) return;
+      if (board.controller) {
+        return;
+      }
       if (board.nextPollAt > Date.now()) {
         this.schedule(boardId, board, board.nextPollAt - Date.now());
         return;
@@ -300,20 +337,27 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
     let delay = 30_000 + Math.floor(Math.random() * 5_001);
     try {
       const isCurrent = async (reader: Pick<typeof db, 'select'> = db) => {
-        if (controller.signal.aborted || this.stopped || !this.enabled() || !redisClientManager.isRedisConnected())
+        if (controller.signal.aborted || this.stopped || !this.enabled() || !redisClientManager.isRedisConnected()) {
           return false;
+        }
         const owner = await readLiveCoordination(
           redisClientManager.getClients().publisher.get(this.key(boardId, 'owner')),
         );
-        if (owner !== this.owner) return false;
+        if (owner !== this.owner) {
+          return false;
+        }
         const eligible = await this.availableViewers(boardId, reader);
         return eligible.some(
           (viewer) => viewer.userId === account.userId && viewer.linkIdentity === account.linkIdentity,
         );
       };
-      if (!(await isCurrent())) return;
+      if (!(await isCurrent())) {
+        return;
+      }
       const requestedDelay = await this.readHistory(boardId, account, controller.signal, isCurrent);
-      if (requestedDelay !== undefined) delay = requestedDelay;
+      if (requestedDelay !== undefined) {
+        delay = requestedDelay;
+      }
       board.failures = 0;
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -369,14 +413,20 @@ export abstract class LiveHistoryPoller<Account extends LiveHistoryAccount> {
 
   async shutdown(): Promise<void> {
     this.stopped = true;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) {
+      clearInterval(this.timer);
+    }
     for (const [boardId, board] of this.boards) {
       board.controller?.abort();
-      if (board.nextTimer) clearTimeout(board.nextTimer);
+      if (board.nextTimer) {
+        clearTimeout(board.nextTimer);
+      }
       if (redisClientManager.isRedisConnected()) {
         const publisher = redisClientManager.getClients().publisher;
         const members = [...board.viewers.values()].map((viewer) => viewer.member);
-        if (members.length) await publisher.zrem(this.key(boardId, 'viewers'), ...members);
+        if (members.length) {
+          await publisher.zrem(this.key(boardId, 'viewers'), ...members);
+        }
         await publisher.eval(RELEASE_OWNER, 1, this.key(boardId, 'owner'), this.owner);
       }
     }

@@ -14,13 +14,17 @@ import {
 import { BOARD_ANGLE_VALIDATION_MESSAGE, isBoardAngleSupported } from './board-angles';
 
 const OptionalBoardSerialInputSchema = z.preprocess((value) => {
-  if (typeof value !== 'string') return value;
+  if (typeof value !== 'string') {
+    return value;
+  }
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
 }, BoardSerialSchema.optional());
 
 const NullableBoardSerialInputSchema = z.preprocess((value) => {
-  if (typeof value !== 'string') return value;
+  if (typeof value !== 'string') {
+    return value;
+  }
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
 }, BoardSerialSchema.optional().nullable());

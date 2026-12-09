@@ -51,7 +51,9 @@ function readBackfillMigrationStatements(): string[] {
     return [];
   }
   const backfill = fileNames.find((name) => name.endsWith('_backfill_tick_graded_climb_stats.sql'));
-  if (!backfill) return [];
+  if (!backfill) {
+    return [];
+  }
   return readFileSync(join(drizzleDir, backfill), 'utf8')
     .split('--> statement-breakpoint')
     .map((statement) => statement.trim())
@@ -363,7 +365,9 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

@@ -25,10 +25,14 @@ export async function getSchemaRefreshState(
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key = ?', [
     schemaRefreshKey(tableName, scopeKey),
   ]);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   try {
     const state: unknown = JSON.parse(row.value);
-    if (typeof state !== 'object' || state === null) return null;
+    if (typeof state !== 'object' || state === null) {
+      return null;
+    }
     if (
       !('revision' in state) ||
       !Number.isSafeInteger(state.revision) ||
@@ -42,8 +46,9 @@ export async function getSchemaRefreshState(
       !('syncSeq' in state) ||
       typeof state.syncSeq !== 'string' ||
       !/^\d+$/.test(state.syncSeq)
-    )
+    ) {
       return null;
+    }
     return state as SchemaRefreshState;
   } catch {
     return null;
@@ -71,13 +76,17 @@ export async function markSchemaRefreshComplete(
   mode: SchemaRefreshState['mode'] = 'download',
 ): Promise<void> {
   const revision = refreshRevisionFor(tableName, parseOfflineBoardKey(scopeKey)?.boardType);
-  if (!revision) return;
+  if (!revision) {
+    return;
+  }
   // Refreshes use a separate cursor so ordinary deltas continue on cellular.
   // Completing a refresh must never regress a checkpoint advanced by those deltas.
   if (mode === 'refresh') {
     const key = getCheckpointKey(tableName, scopeKey);
     const current = await getCheckpoint(db, key);
-    if (!current || compareCheckpoints(cursor, current) > 0) await setCheckpoint(db, key, cursor);
+    if (!current || compareCheckpoints(cursor, current) > 0) {
+      await setCheckpoint(db, key, cursor);
+    }
   }
   await writeSchemaRefreshState(db, tableName, scopeKey, { ...cursor, revision, complete: true, mode });
 }

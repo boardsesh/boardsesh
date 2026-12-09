@@ -107,7 +107,9 @@ const atGym = (gymUuid: string): LocationRead => ({
 
 /** No anonymous read ever carries the board's own non-gym place. */
 function expectNoOwnPlace(read: LocationRead, ownLatitudes: number[]) {
-  for (const latitude of ownLatitudes) expect(read.latitude).not.toBe(latitude);
+  for (const latitude of ownLatitudes) {
+    expect(read.latitude).not.toBe(latitude);
+  }
   expect(read.locationName).not.toBe(HOME);
 }
 

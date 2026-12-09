@@ -22,8 +22,12 @@ export function parseMoonBoard8cRepairArgs(args: readonly string[]): { apply: bo
       apply = true;
       continue;
     }
-    if (argument.startsWith('--')) throw new Error(`Unknown argument: ${argument}`);
-    if (catalogPath !== null) throw new Error(`Unexpected second catalog path: ${argument}`);
+    if (argument.startsWith('--')) {
+      throw new Error(`Unknown argument: ${argument}`);
+    }
+    if (catalogPath !== null) {
+      throw new Error(`Unexpected second catalog path: ${argument}`);
+    }
     catalogPath = argument;
   }
 
@@ -169,9 +173,13 @@ export function extractMoonBoard8cCandidates(sources: readonly MoonBoardCatalogS
 
     for (const problem of dump.problems) {
       const mapped = catalogProblemToClimbs(problem, layoutId);
-      if (mapped === null) continue;
+      if (mapped === null) {
+        continue;
+      }
       for (const stat of mapped.stats) {
-        if (stat.difficultyId === undefined || !MOONBOARD_8C_DIFFICULTY_ID_SET.has(stat.difficultyId)) continue;
+        if (stat.difficultyId === undefined || !MOONBOARD_8C_DIFFICULTY_ID_SET.has(stat.difficultyId)) {
+          continue;
+        }
         candidates.push({
           // The rows this repairs were written by the OLD per-angle importer and
           // are keyed on `moonboard:{id}:{angle}`, so that is where the alias walk
@@ -209,7 +217,9 @@ export function resolveTerminalMoonBoardAlias(
     visited.add(currentUuid);
     path.push(currentUuid);
     const nextUuid = canonicalByAlias.get(currentUuid);
-    if (nextUuid === undefined || nextUuid === currentUuid) return { canonicalUuid: currentUuid, path };
+    if (nextUuid === undefined || nextUuid === currentUuid) {
+      return { canonicalUuid: currentUuid, path };
+    }
     currentUuid = nextUuid;
   }
 
@@ -335,7 +345,9 @@ export async function executeMoonBoardGradeRepair(
   apply: boolean,
 ): Promise<MoonBoardGradeRepairExecution> {
   const plan = planMoonBoardGradeRepairs(targets, await store.loadRows(targets));
-  if (!apply) return { plan, appliedRows: 0, verifiedPlan: null };
+  if (!apply) {
+    return { plan, appliedRows: 0, verifiedPlan: null };
+  }
 
   for (const update of plan.updates) {
     const applied = await store.applyUpdate(update);

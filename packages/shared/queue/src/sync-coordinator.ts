@@ -275,7 +275,9 @@ export function createQueueSyncCoordinator<TSearchParams extends QueueSearchPara
     generateCorrelationId: () => generate(),
     trackPendingMutation(correlationId, ttlMs) {
       const previousCancel = cancelByCorrelationId.get(correlationId);
-      if (previousCancel) previousCancel();
+      if (previousCancel) {
+        previousCancel();
+      }
       const cancel = schedule(() => {
         cancelByCorrelationId.delete(correlationId);
         options.dispatch({
@@ -289,7 +291,9 @@ export function createQueueSyncCoordinator<TSearchParams extends QueueSearchPara
       return mapQueueEventToAction<TSearchParams>(event, { myClientId: clientId });
     },
     dispose() {
-      for (const cancel of cancelByCorrelationId.values()) cancel();
+      for (const cancel of cancelByCorrelationId.values()) {
+        cancel();
+      }
       cancelByCorrelationId.clear();
     },
   };

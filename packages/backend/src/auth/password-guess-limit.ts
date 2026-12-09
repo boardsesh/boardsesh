@@ -74,8 +74,12 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /** Unset or empty is `off`. Any other unknown value is a startup error. */
 export function parseAccountGuessLimitMode(environment: Environment = process.env): AccountGuessLimitMode {
   const mode = environment[ACCOUNT_GUESS_LIMIT_MODE_ENV];
-  if (mode === undefined || mode === '' || mode === 'off') return 'off';
-  if (mode === 'observe' || mode === 'enforce') return mode;
+  if (mode === undefined || mode === '' || mode === 'off') {
+    return 'off';
+  }
+  if (mode === 'observe' || mode === 'enforce') {
+    return mode;
+  }
   throw new Error(`Invalid ${ACCOUNT_GUESS_LIMIT_MODE_ENV}`);
 }
 
@@ -85,7 +89,9 @@ export function accountGuessLimitMode(
   enforceBlockers: readonly string[] = ACCOUNT_GUESS_LIMIT_ENFORCE_BLOCKERS,
 ): AccountGuessLimitMode {
   const mode = parseAccountGuessLimitMode(environment);
-  if (mode === 'enforce' && enforceBlockers.length > 0) throw new Error('ACCOUNT_GUESS_LIMIT_ENFORCE_BLOCKED');
+  if (mode === 'enforce' && enforceBlockers.length > 0) {
+    throw new Error('ACCOUNT_GUESS_LIMIT_ENFORCE_BLOCKED');
+  }
   return mode;
 }
 
@@ -178,7 +184,9 @@ function count(name: keyof MutableMetrics, mode: AccountGuessLimitMode): void {
   metrics[name] += 1;
   sinceLastLog[name] += 1;
   const now = Date.now();
-  if (now - lastLogAt < LOG_INTERVAL_MS) return;
+  if (now - lastLogAt < LOG_INTERVAL_MS) {
+    return;
+  }
   lastLogAt = now;
   logger.info('[PasswordGuess] Account guess limit activity', {
     type: 'password_guess_limit',
@@ -208,7 +216,9 @@ async function reserveCapped(
   mode: AccountGuessLimitMode,
   timing: { readonly now?: Date; readonly deadlineMs?: number },
 ): Promise<PasswordGuessReservation | { readonly outcome: 'capped' }> {
-  if (subject === null) return reservePasswordGuess(store, null);
+  if (subject === null) {
+    return reservePasswordGuess(store, null);
+  }
   const key = `${subject.kind}:${subject.key}`;
   const running = inFlight.get(key) ?? 0;
   if (running >= PASSWORD_GUESS_IN_FLIGHT_CAP) {
@@ -220,8 +230,11 @@ async function reserveCapped(
     return await reservePasswordGuess(store, subject, timing);
   } finally {
     const left = (inFlight.get(key) ?? 1) - 1;
-    if (left <= 0) inFlight.delete(key);
-    else inFlight.set(key, left);
+    if (left <= 0) {
+      inFlight.delete(key);
+    } else {
+      inFlight.set(key, left);
+    }
   }
 }
 
@@ -237,7 +250,9 @@ function proceedWith(
     outcome: 'proceed',
     counted,
     async settle(verdict) {
-      if (verdict !== 'rejected') await giveBackPasswordGuess(store, reservation, writeOptions);
+      if (verdict !== 'rejected') {
+        await giveBackPasswordGuess(store, reservation, writeOptions);
+      }
     },
   };
 }
@@ -277,12 +292,17 @@ export function createPasswordGuessLimiter(options: {
     candidateUserId: string | undefined,
     deadlineMs: number,
   ): Promise<Recognition> {
-    if (typeof deviceToken !== 'string' || deviceToken.length === 0) return { kind: 'none' };
-    // Without both keys no token can be recognised: skip the read.
-    if (!('secret' in readDeviceTokenSecret(environment)) || passwordGuessEmailKey(environment) === null)
+    if (typeof deviceToken !== 'string' || deviceToken.length === 0) {
       return { kind: 'none' };
+    }
+    // Without both keys no token can be recognised: skip the read.
+    if (!('secret' in readDeviceTokenSecret(environment)) || passwordGuessEmailKey(environment) === null) {
+      return { kind: 'none' };
+    }
     const subject = passwordGuessEmailSubject(email, environment);
-    if (subject === null) return { kind: 'none' };
+    if (subject === null) {
+      return { kind: 'none' };
+    }
     // Recognition itself reads the store. Bound that work before a forged or
     // genuine token can queue unlimited lookups ahead of the reserve cap.
     const lookupKey = `recognition:${subject.key}`;
@@ -297,21 +317,31 @@ export function createPasswordGuessLimiter(options: {
       accounts = await readPasswordGuessAccounts(options.store(), email, { deadlineMs });
     } finally {
       const left = (inFlight.get(lookupKey) ?? 1) - 1;
-      if (left <= 0) inFlight.delete(lookupKey);
-      else inFlight.set(lookupKey, left);
+      if (left <= 0) {
+        inFlight.delete(lookupKey);
+      } else {
+        inFlight.set(lookupKey, left);
+      }
     }
-    if (accounts === 'unavailable') return { kind: 'unavailable' };
+    if (accounts === 'unavailable') {
+      return { kind: 'unavailable' };
+    }
     for (const account of accounts) {
-      if (candidateUserId !== undefined && account.userId !== candidateUserId) continue;
+      if (candidateUserId !== undefined && account.userId !== candidateUserId) {
+        continue;
+      }
       const claims = await verifyPresentedDeviceToken(deviceToken, account.userId, environment);
-      if (!claims) continue;
+      if (!claims) {
+        continue;
+      }
       // A password change voids every token issued before it. With no timestamp
       // to check against, the token cannot be shown to be newer: it counts as absent.
       if (
         !account.passwordChangedAt ||
         claims.issuedAt.getTime() < account.passwordChangedAt.getTime() - DEVICE_TOKEN_PASSWORD_CHANGE_TOLERANCE_MS
-      )
+      ) {
         continue;
+      }
       return { kind: 'recognised', userId: account.userId };
     }
     return { kind: 'none' };
@@ -329,7 +359,9 @@ export function createPasswordGuessLimiter(options: {
       outcome: 'proceed',
       wouldRefuse: true,
       async settle(verdict) {
-        if (verdict === 'accepted') countWouldRefuseAccepted(mode);
+        if (verdict === 'accepted') {
+          countWouldRefuseAccepted(mode);
+        }
       },
     };
   }
@@ -337,7 +369,9 @@ export function createPasswordGuessLimiter(options: {
   return {
     mode,
     async admit({ email, deviceToken, candidateUserId }) {
-      if (mode === 'off') return NOTHING_TO_SETTLE;
+      if (mode === 'off') {
+        return NOTHING_TO_SETTLE;
+      }
       const store = options.store();
       // One deadline for the whole admission: however many store calls it makes,
       // a sign-in waits at most this long before its compare.
@@ -349,7 +383,9 @@ export function createPasswordGuessLimiter(options: {
       });
 
       const recognised = await recognisedAccount(email, deviceToken, candidateUserId, Math.max(1, remaining()));
-      if (recognised.kind === 'capped') return atCap(1);
+      if (recognised.kind === 'capped') {
+        return atCap(1);
+      }
       if (recognised.kind === 'unavailable') {
         // The device may be the owner's; never count or refuse it on a guess.
         count('failOpen', mode);
@@ -394,13 +430,14 @@ export function createPasswordGuessLimiter(options: {
         return NOTHING_TO_SETTLE;
       }
       const byEmail = await reserveCapped(store, passwordGuessEmailSubject(email, environment), mode, timing());
-      if (byEmail.outcome === 'reserved')
+      if (byEmail.outcome === 'reserved') {
         return proceedWith(
           store,
           byEmail.reservation,
           { id: randomUUID(), bucket: 'email', windows: byEmail.reservation.windows },
           writeOptions,
         );
+      }
       if (byEmail.outcome === 'unavailable') {
         count('failOpen', mode);
         return NOTHING_TO_SETTLE;
@@ -409,18 +446,28 @@ export function createPasswordGuessLimiter(options: {
       return atCap(retryAfterSeconds);
     },
     async settleCounted(email, counted, verdict, wouldRefuse) {
-      if (mode === 'off') return;
-      if (wouldRefuse && verdict === 'accepted') countWouldRefuseAccepted(mode);
-      if (!counted) return;
+      if (mode === 'off') {
+        return;
+      }
+      if (wouldRefuse && verdict === 'accepted') {
+        countWouldRefuseAccepted(mode);
+      }
+      if (!counted) {
+        return;
+      }
       const subject =
         counted.bucket === 'account'
           ? passwordGuessAccountSubject(counted.userId ?? '', environment)
           : passwordGuessEmailSubject(email, environment);
-      if (subject === null) return;
+      if (subject === null) {
+        return;
+      }
       await giveBackPasswordGuessOnce(options.store(), { subject, windows: counted.windows }, counted.id, writeOptions);
     },
     async clearEmail(email) {
-      if (mode === 'off') return;
+      if (mode === 'off') {
+        return;
+      }
       await clearPasswordGuesses(options.store(), passwordGuessEmailSubject(email, environment), writeOptions);
     },
   };
@@ -431,7 +478,9 @@ let testLimiter: PasswordGuessLimiter | undefined;
 
 /** The process limiter, from the environment checked at startup, on the counter's own pool. */
 export function passwordGuessLimiter(): PasswordGuessLimiter {
-  if (testLimiter) return testLimiter;
+  if (testLimiter) {
+    return testLimiter;
+  }
   processLimiter ??= createPasswordGuessLimiter({ mode: accountGuessLimitMode(), store: passwordGuessDatabase });
   return processLimiter;
 }

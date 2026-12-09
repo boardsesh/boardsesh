@@ -260,7 +260,9 @@ function createFakeSearchDb(scriptedRows: Record<string, unknown>[][] = []) {
     // row, #5405) is distinguishable from the unaliased one it aliases.
     for (const method of ['innerJoin', 'leftJoin']) {
       builder[method] = (source: unknown) => {
-        if (is(source, Table)) recorded.joins.push(getTableName(source));
+        if (is(source, Table)) {
+          recorded.joins.push(getTableName(source));
+        }
         return builder;
       };
     }
@@ -295,8 +297,12 @@ function createFakeSearchDb(scriptedRows: Record<string, unknown>[][] = []) {
         {},
         {
           get: (_target, key) => {
-            if (key === FAKE_SUBQUERY) return recorded;
-            if (typeof key !== 'string' || key === 'then' || key === 'constructor') return undefined;
+            if (key === FAKE_SUBQUERY) {
+              return recorded;
+            }
+            if (typeof key !== 'string' || key === 'then' || key === 'constructor') {
+              return undefined;
+            }
             return sql.raw(`"${alias}"."${key}"`);
           },
         },
@@ -683,7 +689,9 @@ void describe('cross-angle stats (issue #5405)', () => {
       'an Aurora search without the opt-in must emit no set-angle join',
     );
     // Aurora climbs are not angle-bound, so there is no angle for one to belong to.
-    for (const where of whereClauses) assert.doesNotMatch(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.doesNotMatch(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
   });
 
   void it('takes the opt-in on an Aurora board', async () => {
@@ -745,7 +753,9 @@ void describe('browsed-angle restriction on an angle-bound board (issue #5642)',
       'the restriction reads the browsed angle only; there is no set-angle row to join',
     );
     assert.equal(whereClauses.length, 2);
-    for (const where of whereClauses) assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
     // The fallback is still the prefix-compatible continuation of the stats-driven
     // pages: every stats-having climb passes the restriction's stats arm, so the
     // stats-having prefix is the same set in the same order.
@@ -807,7 +817,9 @@ void describe('browsed-angle restriction on an angle-bound board (issue #5642)',
 
     await searchClimbs(fakeDb as unknown as DbInstance, WOODS_PARAMS, { ...ascentsPage, onlyDrafts: true });
 
-    for (const where of whereClauses) assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
   });
 });
 
@@ -936,7 +948,9 @@ void describe('popular sort: board_climb_popularity walk', () => {
     // The readiness probe is a plain select on the top-level db, outside any
     // transaction: answer it with one row when the board is built.
     const readinessBuilder: Record<string, unknown> = {};
-    for (const method of ['from', 'where', 'limit']) readinessBuilder[method] = () => readinessBuilder;
+    for (const method of ['from', 'where', 'limit']) {
+      readinessBuilder[method] = () => readinessBuilder;
+    }
     readinessBuilder.then = (onFulfilled?: (value: unknown) => unknown) =>
       Promise.resolve(ready ? [{ boardType: 'kilter' }] : []).then(onFulfilled);
     return { ...fake, db: { ...fake.fakeDb, select: () => readinessBuilder } as unknown as DbInstance };

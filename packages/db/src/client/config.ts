@@ -22,11 +22,15 @@ export function isTestEnvironment(): boolean {
  */
 function getDatabaseHostname(): string | undefined {
   const connectionString = primaryConnectionString();
-  if (!connectionString) return undefined;
+  if (!connectionString) {
+    return undefined;
+  }
 
   try {
     const { hostname } = new URL(connectionString);
-    if (!hostname) return undefined;
+    if (!hostname) {
+      return undefined;
+    }
     return hostname.replace(/^\[/, '').replace(/\]$/, '').toLowerCase();
   } catch {
     return undefined;
@@ -50,8 +54,12 @@ function getDatabaseHostname(): string | undefined {
  * address stays unrecognised instead, which fails the safe way: it reports.
  */
 export function isPrivateHostname(hostname: string): boolean {
-  if (hostname === 'localhost' || hostname.endsWith('.localhost')) return true;
-  if (hostname.endsWith('.local') || hostname.endsWith('.ts.net')) return true;
+  if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
+    return true;
+  }
+  if (hostname.endsWith('.local') || hostname.endsWith('.ts.net')) {
+    return true;
+  }
   // A single-label hostname — `db` (packages/backend/docker-compose.yml),
   // `postgres` / `postgres-test` (the e2e and test stacks), any other Compose
   // service name — resolves only through container DNS or /etc/hosts, so it can
@@ -59,22 +67,36 @@ export function isPrivateHostname(hostname: string): boolean {
   // is the general form of the `postgres` / `postgres-test` entries in
   // LOCAL_HOST_PATTERN over in ./postgres.ts; the two lists can't be shared
   // because this module has to stay import-free for instrument.ts.
-  if (!hostname.includes('.') && !hostname.includes(':')) return true;
+  if (!hostname.includes('.') && !hostname.includes(':')) {
+    return true;
+  }
   // The IPv6 loopback/unspecified forms, plus IPv4's unspecified address, which
   // the octet ranges below deliberately don't cover (0.0.0.0 is its own case, not
   // part of any private block). Keep this check — nothing else catches them.
-  if (hostname === '::1' || hostname === '::' || hostname === '0.0.0.0') return true;
+  if (hostname === '::1' || hostname === '::' || hostname === '0.0.0.0') {
+    return true;
+  }
 
   const ipv4Octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/.exec(hostname);
-  if (!ipv4Octets) return false;
+  if (!ipv4Octets) {
+    return false;
+  }
 
   const firstOctet = Number(ipv4Octets[1]);
   const secondOctet = Number(ipv4Octets[2]);
-  if (firstOctet === 127 || firstOctet === 10) return true;
-  if (firstOctet === 192 && secondOctet === 168) return true;
-  if (firstOctet === 172 && secondOctet >= 16 && secondOctet <= 31) return true;
+  if (firstOctet === 127 || firstOctet === 10) {
+    return true;
+  }
+  if (firstOctet === 192 && secondOctet === 168) {
+    return true;
+  }
+  if (firstOctet === 172 && secondOctet >= 16 && secondOctet <= 31) {
+    return true;
+  }
   // Tailscale CGNAT range — a tailnet dev DB, never production.
-  if (firstOctet === 100 && secondOctet >= 64 && secondOctet <= 127) return true;
+  if (firstOctet === 100 && secondOctet >= 64 && secondOctet <= 127) {
+    return true;
+  }
   return false;
 }
 
@@ -133,7 +155,9 @@ function isNonProductionRuntime(): boolean {
  */
 export function resolveSentryEnvironment(): string {
   const explicit = process.env.SENTRY_ENVIRONMENT;
-  if (explicit && explicit !== 'production') return explicit;
+  if (explicit && explicit !== 'production') {
+    return explicit;
+  }
   if (isNonProductionRuntime()) {
     // NODE_ENV names the runtime here, except when it *also* says 'production' —
     // a prod-shaped NODE_ENV on a laptop or a CI runner is exactly the claim the
@@ -185,7 +209,9 @@ export const WEB_DATABASE_LOGIN_BLOCKERS: readonly string[] = Object.freeze([LEG
 
 /** Throws `WEB_DATABASE_LOGIN_BLOCKED` when WEB_DATABASE_URL is set while a blocker remains. */
 export function assertWebDatabaseLoginAllowed(blockers: readonly string[] = WEB_DATABASE_LOGIN_BLOCKERS): void {
-  if (readWebDatabaseUrl() && blockers.length > 0) throw new Error('WEB_DATABASE_LOGIN_BLOCKED');
+  if (readWebDatabaseUrl() && blockers.length > 0) {
+    throw new Error('WEB_DATABASE_LOGIN_BLOCKED');
+  }
 }
 
 // On globalThis, like the pool cache, so a Next.js module re-evaluation keeps it.

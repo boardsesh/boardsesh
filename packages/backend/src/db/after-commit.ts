@@ -36,7 +36,9 @@ export async function transactionWithAfterCommit<T>(
     return work(tx);
   }, config);
   for (const effect of effects) {
-    if (queueDatabaseEffect(effect)) continue;
+    if (queueDatabaseEffect(effect)) {
+      continue;
+    }
     try {
       effect();
     } catch (error) {
@@ -65,7 +67,9 @@ export function afterCommit(executor: object, effect: AfterCommitEffect): void {
     effects.push(effect);
     return;
   }
-  if (queueDatabaseEffect(effect)) return;
+  if (queueDatabaseEffect(effect)) {
+    return;
+  }
   if (executor !== db && !warnedAboutUnscopedTransaction) {
     warnedAboutUnscopedTransaction = true;
     logger.warn(

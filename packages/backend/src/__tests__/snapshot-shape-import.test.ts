@@ -578,10 +578,16 @@ describe('the shipped client import on a shape-2 artifact', () => {
       const statsInsert = executedSql.find((source) =>
         source.includes('INSERT OR REPLACE INTO main.board_climb_stats'),
       );
-      if (!climbsInsert || !statsInsert) throw new Error('the import ran no batch insert');
+      if (!climbsInsert || !statsInsert) {
+        throw new Error('the import ran no batch insert');
+      }
       const planDb = new DatabaseSync(':memory:');
       try {
-        for (const migration of MIGRATIONS) for (const statement of migration.statements) planDb.exec(statement);
+        for (const migration of MIGRATIONS) {
+          for (const statement of migration.statements) {
+            planDb.exec(statement);
+          }
+        }
         planDb.prepare('ATTACH DATABASE ? AS bs_snapshot').run(artifacts.filePath);
         planDb.exec('CREATE TEMP TABLE bs_import_climbs (uuid TEXT PRIMARY KEY)');
         const planOf = (statement: string): string => {

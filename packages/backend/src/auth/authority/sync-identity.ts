@@ -48,12 +48,16 @@ export async function syncIdentity(
   direction: IdentitySyncDirection,
   qualified?: IdentityCopyAuthority,
 ): Promise<void> {
-  if (process.env.DEBUG_SQL === 'true') throw new Error('Unsafe identity mirror SQL logging');
+  if (process.env.DEBUG_SQL === 'true') {
+    throw new Error('Unsafe identity mirror SQL logging');
+  }
   if (direction === 'authority-to-current-store') {
     await mirrorAuthorityToCurrentStore(transaction, userId);
     return;
   }
-  if (direction !== 'current-store-to-authority') throw new Error('AUTH_IDENTITY_DIRECTION_UNSUPPORTED');
+  if (direction !== 'current-store-to-authority') {
+    throw new Error('AUTH_IDENTITY_DIRECTION_UNSUPPORTED');
+  }
   const expected = qualified ? { ...qualified } : undefined;
   await lockIdentityMirrorGate(transaction);
   const [manifest] = await transaction
@@ -74,17 +78,24 @@ export async function syncIdentity(
       manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION ||
       manifest.projectionId !== expected.projectionId ||
       manifest.epoch !== expected.epoch)
-  )
+  ) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
-  if (manifest?.authority === 'better-auth') throw new Error('AUTH_IDENTITY_SOURCE_AUTHORITY_REQUIRED');
+  }
+  if (manifest?.authority === 'better-auth') {
+    throw new Error('AUTH_IDENTITY_SOURCE_AUTHORITY_REQUIRED');
+  }
   const [user] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
-  if (!user) return;
+  if (!user) {
+    return;
+  }
   const [cutoff] = await transaction
     .select()
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, userId))
     .for('update');
-  if (cutoff?.deletedAt) return;
+  if (cutoff?.deletedAt) {
+    return;
+  }
   const generation = cutoff?.generation ?? 0;
   const [credential] = await transaction.select().from(userCredentials).where(eq(userCredentials.userId, userId));
   const providers = await transaction.select().from(accounts).where(eq(accounts.userId, userId));
@@ -92,8 +103,9 @@ export async function syncIdentity(
   if (targets.some((target) => target.sourceGeneration !== null && target.sourceGeneration > generation)) {
     throw new Error('AUTH_IDENTITY_SOURCE_GENERATION_STALE');
   }
-  if (providers.some((provider) => provider.provider === 'credential'))
+  if (providers.some((provider) => provider.provider === 'credential')) {
     throw new Error('AUTH_IDENTITY_PROVIDER_NAMESPACE_CONFLICT');
+  }
   const sourceRows = [
     ...(credential ? [{ providerId: 'credential', accountId: userId, password: credential.passwordHash }] : []),
     ...providers.map((provider) => ({
@@ -114,7 +126,9 @@ export async function syncIdentity(
     const existing = targets.find(
       (target) => target.providerId === source.providerId && target.accountId === source.accountId,
     );
-    if (existing && existing.password === source.password && existing.sourceGeneration === generation) continue;
+    if (existing && existing.password === source.password && existing.sourceGeneration === generation) {
+      continue;
+    }
     // A subject owned by another user must fail uniqueness, never be reassigned.
     await transaction
       .insert(authAccount)
@@ -128,7 +142,9 @@ export async function syncIdentity(
       .select({ userId: authAccount.userId })
       .from(authAccount)
       .where(and(eq(authAccount.providerId, source.providerId), eq(authAccount.accountId, source.accountId)));
-    if (stored?.userId !== userId) throw new Error('AUTH_IDENTITY_PROVIDER_OWNER_CONFLICT');
+    if (stored?.userId !== userId) {
+      throw new Error('AUTH_IDENTITY_PROVIDER_OWNER_CONFLICT');
+    }
   }
 }
 
@@ -138,10 +154,16 @@ export async function syncIdentity(
  * refuses (STALE_AUTHORITY), and a qualified one copies only under the manifest it qualified.
  */
 export async function mirrorIdentityIfEnabled(transaction: AuthorityTransaction, userId: string): Promise<void> {
-  if (identityMirrorMode() === 'off') return;
+  if (identityMirrorMode() === 'off') {
+    return;
+  }
   const record = identityMirrorRecord();
-  if (!record) throw new IdentityCopyPreconditionError('MIRROR_NOT_QUALIFIED');
-  if (record.state === 'inert') throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  if (!record) {
+    throw new IdentityCopyPreconditionError('MIRROR_NOT_QUALIFIED');
+  }
+  if (record.state === 'inert') {
+    throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   await syncIdentity(
     transaction,
     userId,

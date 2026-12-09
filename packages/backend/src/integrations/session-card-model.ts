@@ -60,9 +60,15 @@ export const notableClimbKey = (tick: Pick<NotableTickCandidate, 'boardType' | '
 const isSend = (status: string) => status === 'send' || status === 'flash';
 
 function attemptUnits(status: string, attemptCount: number): number {
-  if (status === 'flash') return 1;
-  if (status === 'send') return Math.max(attemptCount, 1);
-  if (status === 'attempt') return Math.max(attemptCount, 0);
+  if (status === 'flash') {
+    return 1;
+  }
+  if (status === 'send') {
+    return Math.max(attemptCount, 1);
+  }
+  if (status === 'attempt') {
+    return Math.max(attemptCount, 0);
+  }
   return 0;
 }
 
@@ -92,9 +98,13 @@ export function selectNotableAscent(
   const triesUpTo = (target: NotableTickCandidate) => {
     let tries = 0;
     for (const tick of ordered) {
-      if (notableClimbKey(tick) !== notableClimbKey(target)) continue;
+      if (notableClimbKey(tick) !== notableClimbKey(target)) {
+        continue;
+      }
       tries += attemptUnits(tick.status, tick.attemptCount);
-      if (tick.tickUuid === target.tickUuid) break;
+      if (tick.tickUuid === target.tickUuid) {
+        break;
+      }
     }
     return Math.max(tries, 1);
   };
@@ -120,19 +130,25 @@ export function selectNotableAscent(
             : tries !== best.tries
               ? tries > best.tries
               : byTime(tick, best.tick) > 0;
-      if (better) best = { tick, tries };
+      if (better) {
+        best = { tick, tries };
+      }
     }
     return best?.tick ?? null;
   };
 
   if (sends.length > 0) {
-    if (featurableSends.length === 0) return null;
+    if (featurableSends.length === 0) {
+      return null;
+    }
     const personalBests = featurableSends.filter((tick) => {
       const prior = history.priorBestDifficultyByBoardType.get(tick.boardType);
       return prior !== undefined && tick.difficulty !== null && tick.difficulty > prior;
     });
     const personalBest = hardestOf(personalBests);
-    if (personalBest) return { reason: 'personalBest', tick: personalBest, tries: triesUpTo(personalBest) };
+    if (personalBest) {
+      return { reason: 'personalBest', tick: personalBest, tries: triesUpTo(personalBest) };
+    }
 
     const projects = featurableSends.filter((tick) => {
       const key = notableClimbKey(tick);
@@ -151,7 +167,9 @@ export function selectNotableAscent(
   // No sends: the climb tried most, then the hardest, then the latest.
   const triesByClimb = new Map<string, { tick: NotableTickCandidate; tries: number }>();
   for (const tick of ordered) {
-    if (!tick.featurable) continue;
+    if (!tick.featurable) {
+      continue;
+    }
     const key = notableClimbKey(tick);
     const existing = triesByClimb.get(key);
     triesByClimb.set(key, {
@@ -202,10 +220,14 @@ export function publicBoardIdentity(
   board: CardBoardRow | null,
   climberId: string,
 ): { boardName: string | null; gymName: string | null } {
-  if (!board || board.sprayWallHidden) return { boardName: null, gymName: null };
+  if (!board || board.sprayWallHidden) {
+    return { boardName: null, gymName: null };
+  }
   const discoverable = board.isPublic && !board.isUnlisted && board.deletedAt === null;
   const owned = board.ownerId === climberId && board.deletedAt === null;
-  if (!discoverable && !owned) return { boardName: null, gymName: null };
+  if (!discoverable && !owned) {
+    return { boardName: null, gymName: null };
+  }
   const gym = board.gym;
   const gymShown = !board.hideLocation && gym !== null && gym.isPublic && gym.isListed && gym.deletedAt === null;
   const boardName = board.name.trim() || null;
@@ -250,8 +272,11 @@ export function describeCardBoardConfig(
           ? layoutName
           : remainder;
       const modelWithSize = [model, size].filter(Boolean).join(' ');
-      if (model && model.toLowerCase().startsWith(brand.toLowerCase())) lead = modelWithSize;
-      else if (modelWithSize) lead = `${brand} · ${modelWithSize}`;
+      if (model && model.toLowerCase().startsWith(brand.toLowerCase())) {
+        lead = modelWithSize;
+      } else if (modelWithSize) {
+        lead = `${brand} · ${modelWithSize}`;
+      }
     } catch {
       // Not a catalogue board: the brand alone.
     }
@@ -355,9 +380,13 @@ export function workoutPlaceOfTick(
 ): string | null {
   for (const [stageIndex, stage] of derived.stages.entries()) {
     const block = blocks[stageIndex];
-    if (!block) return null;
+    if (!block) {
+      return null;
+    }
     for (const [climbIndex, climb] of stage.climbs.entries()) {
-      if (!climb.tickUuids.includes(tickUuid)) continue;
+      if (!climb.tickUuids.includes(tickUuid)) {
+        continue;
+      }
       if (block.repsPerSet !== null) {
         const sent = climb.reps.filter((rep) => rep !== 'attempt').length;
         // The plan's own count in words; the drawn row stops at 24.

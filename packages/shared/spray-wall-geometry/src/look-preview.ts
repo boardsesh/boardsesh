@@ -28,7 +28,9 @@ function multiply(left: Homography, right: Homography): Homography {
   for (let row = 0; row < 3; row++) {
     for (let column = 0; column < 3; column++) {
       let sum = 0;
-      for (let index = 0; index < 3; index++) sum += left[row * 3 + index] * right[index * 3 + column];
+      for (let index = 0; index < 3; index++) {
+        sum += left[row * 3 + index] * right[index * 3 + column];
+      }
       product.push(sum);
     }
   }
@@ -71,8 +73,12 @@ export function perspectiveViewMatrix(photoToTile: Homography, photo: ReferenceS
   // The view applies centre o M o -centre to layout points; we want photoToTile o toPhoto.
   let matrix = multiply(toCentre, multiply(multiply(photoToTile, toPhoto), fromCentre));
   // w at the view's centre (layout origin of the centred frame) is matrix[8].
-  if (matrix[8] < 0) matrix = matrix.map((value) => -value);
-  if (matrix[8] !== 0) matrix = matrix.map((value) => value / matrix[8]);
+  if (matrix[8] < 0) {
+    matrix = matrix.map((value) => -value);
+  }
+  if (matrix[8] !== 0) {
+    matrix = matrix.map((value) => value / matrix[8]);
+  }
   const [m00, m01, m02, m10, m11, m12, m20, m21, m22] = matrix;
   return [m00, m10, 0, m20, m01, m11, 0, m21, 0, 0, 1, 0, m02, m12, 0, m22];
 }
@@ -125,7 +131,9 @@ function affineFromTriangles(photoPoints: [number, number][], tilePoints: [numbe
   const p10 = py1 - py0;
   const p11 = py2 - py0;
   const determinant = p00 * p11 - p01 * p10;
-  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return null;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) {
+    return null;
+  }
   const i00 = p11 / determinant;
   const i01 = -p01 / determinant;
   const i10 = -p10 / determinant;
@@ -148,9 +156,13 @@ function applyAffine(matrix: AffineMatrix, x: number, y: number): [number, numbe
 
 function triangleAt(tileToPhoto: Homography, tilePoints: [number, number][]) {
   const photoPoints = tilePoints.map(([x, y]) => mapPoint(tileToPhoto, x, y));
-  if (photoPoints.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
+  if (photoPoints.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) {
+    return null;
+  }
   const matrix = affineFromTriangles(photoPoints, tilePoints);
-  if (!matrix) return null;
+  if (!matrix) {
+    return null;
+  }
   // Exact at the corners; furthest out at the edge midpoints and the centroid.
   const [[ax, ay], [bx, by], [cx, cy]] = tilePoints;
   let error = 0;
@@ -192,7 +204,9 @@ function meshAt(tileToPhoto: Homography, tile: ReferenceSize, divisions: number)
         ],
       ] as [number, number][][]) {
         const made = triangleAt(tileToPhoto, corners);
-        if (!made) return null;
+        if (!made) {
+          return null;
+        }
         triangles.push(made.triangle);
         maxError = Math.max(maxError, made.error);
       }
@@ -213,7 +227,9 @@ export function affinePreviewMesh(
   tile: ReferenceSize,
   { maxDivisions = PREVIEW_MESH_MAX_DIVISIONS, tolerance = PREVIEW_MESH_TOLERANCE_PX } = {},
 ): PreviewMesh | null {
-  if (!(tile.width > 0) || !(tile.height > 0)) return null;
+  if (!(tile.width > 0) || !(tile.height > 0)) {
+    return null;
+  }
   let tileToPhoto: Homography;
   try {
     tileToPhoto = invert(photoToTile);
@@ -223,8 +239,12 @@ export function affinePreviewMesh(
   let mesh: PreviewMesh | null = null;
   for (let divisions = 1; divisions <= maxDivisions; divisions++) {
     mesh = meshAt(tileToPhoto, tile, divisions);
-    if (!mesh) return null;
-    if (mesh.maxError <= tolerance) return mesh;
+    if (!mesh) {
+      return null;
+    }
+    if (mesh.maxError <= tolerance) {
+      return mesh;
+    }
   }
   return mesh;
 }

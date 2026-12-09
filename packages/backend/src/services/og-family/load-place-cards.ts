@@ -112,7 +112,9 @@ export function loadGymPlaceCard(slug: string, fontFamily: string): Promise<Load
   return coalesceCardLoad(`place-gym:${slug}`, async () => {
     const context = createAnonymousOgContext();
     const { gymBySlug: gym } = await runOgDocument<{ gymBySlug: GymForCard | null }>(OG_PLACE_GYM, { slug }, context);
-    if (!gym) return null;
+    if (!gym) {
+      return null;
+    }
 
     const boardRows = await gymBoardsCache.read(gym.uuid, () => runCardRead(() => readGymBoardsForStranger(gym.uuid)));
     const boardTypes = [...new Set(boardRows.map((row) => row.boardType))];
@@ -121,7 +123,9 @@ export function loadGymPlaceCard(slug: string, fontFamily: string): Promise<Load
     let art: OgFamilyArtSpec | null = null;
     if (!photo) {
       const choice = pickGymBoardConfig(boardTypes, boardRows);
-      if (choice) art = await buildBoardArt(choice.config, choice.angle);
+      if (choice) {
+        art = await buildBoardArt(choice.config, choice.angle);
+      }
     }
 
     const content = buildGymCardContent({
@@ -147,15 +151,29 @@ export async function passSprayCardGates(
   deps: Pick<SprayOgCardDeps, 'loadWall' | 'loadPublishedVersion' | 'publicPhotoUrl'>,
 ): Promise<SprayCardGateResult | null> {
   const wall = await deps.loadWall(layoutId);
-  if (!wall) return null;
-  if (wall.isPublic !== true) return null;
-  if (wall.hiddenAt !== null) return null;
-  if (wall.currentVersionId === null) return null;
-  if (wall.publicPhotoKey === null) return null;
+  if (!wall) {
+    return null;
+  }
+  if (wall.isPublic !== true) {
+    return null;
+  }
+  if (wall.hiddenAt !== null) {
+    return null;
+  }
+  if (wall.currentVersionId === null) {
+    return null;
+  }
+  if (wall.publicPhotoKey === null) {
+    return null;
+  }
   const photoUrl = deps.publicPhotoUrl(wall.publicPhotoKey);
-  if (photoUrl === null) return null;
+  if (photoUrl === null) {
+    return null;
+  }
   const version = await deps.loadPublishedVersion(wall.wallId);
-  if (!version) return null;
+  if (!version) {
+    return null;
+  }
   return { wall, version, photoUrl };
 }
 
@@ -163,7 +181,9 @@ const sprayDeps = createSprayOgCardDeps();
 
 async function loadSprayPlaceCard(board: BoardForCard, fontFamily: string): Promise<LoadedOgFamilyCard | null> {
   const gate = await passSprayCardGates(board.layoutId, sprayDeps);
-  if (!gate) return null;
+  if (!gate) {
+    return null;
+  }
   const { wall, version, photoUrl } = gate;
 
   const config: BoardConfig = {
@@ -184,7 +204,9 @@ async function loadSprayPlaceCard(board: BoardForCard, fontFamily: string): Prom
       return photo ? { photo, holdCount: holds.length } : null;
     },
   );
-  if (!sprayArt) return null;
+  if (!sprayArt) {
+    return null;
+  }
 
   const { photo, holdCount } = sprayArt;
   const content = buildSprayCardContent({ board, holdCount, fontFamily });
@@ -208,8 +230,12 @@ export function loadBoardPlaceCard(slug: string, fontFamily: string): Promise<Lo
       { slug },
       context,
     );
-    if (!board) return null;
-    if (board.boardType === 'spray') return loadSprayPlaceCard(board, fontFamily);
+    if (!board) {
+      return null;
+    }
+    if (board.boardType === 'spray') {
+      return loadSprayPlaceCard(board, fontFamily);
+    }
 
     const config: BoardConfig = {
       boardName: board.boardType as BoardName,

@@ -132,8 +132,12 @@ export function woodsProblemCharacteristics(
     throw new Error(`Woods problem ${problem.id} requires boolean matching and anyFeet flags`);
   }
   const characteristics: string[] = [];
-  if (!problem.matching) characteristics.push(CLIMB_CHARACTERISTICS.NO_MATCH);
-  if (problem.anyFeet) characteristics.push(CLIMB_CHARACTERISTICS.ANY_FEET);
+  if (!problem.matching) {
+    characteristics.push(CLIMB_CHARACTERISTICS.NO_MATCH);
+  }
+  if (problem.anyFeet) {
+    characteristics.push(CLIMB_CHARACTERISTICS.ANY_FEET);
+  }
   return characteristics;
 }
 
@@ -172,7 +176,9 @@ export function parseWoodsCatalogFile(raw: string, fileName: string): WoodsCatal
     throw new Error(`Catalog file ${fileName} has no "problems" array — is this a Woods catalog dump?`);
   }
   for (const problem of candidate.problems) {
-    if (!problem || typeof problem !== 'object') throw new Error(`Catalog file ${fileName} has an invalid problem`);
+    if (!problem || typeof problem !== 'object') {
+      throw new Error(`Catalog file ${fileName} has an invalid problem`);
+    }
     try {
       woodsProblemCharacteristics(problem);
     } catch (error) {
@@ -249,7 +255,9 @@ export function parseHoldList(holdList: WoodsHoldListItem[]): ParsedWoodsHold[] 
   const byHoldId = new Map<number, ParsedWoodsHold>();
   for (const item of holdList) {
     const holdState = woodsHoldState(item.type);
-    if (holdState === null) continue;
+    if (holdState === null) {
+      continue;
+    }
     byHoldId.set(item.baseHoldLocation, {
       holdId: item.baseHoldLocation,
       holdState,
@@ -307,7 +315,9 @@ export function dimensionToSizeIds(boardDimension: string): number[] {
  */
 export function normalizeWoodsPublishedDate(raw: string | null | undefined): string | null {
   const match = WOODS_PUBLISHED_DATE_PATTERN.exec((raw ?? '').trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, month, day, year, hours, minutes, seconds] = match;
   // The pattern proves the shape, not the values. Range-check the fields as
   // well, or "13/45/2020 99:99:99" is stored verbatim as "2020-13-45 99:99:99" —
@@ -317,9 +327,15 @@ export function normalizeWoodsPublishedDate(raw: string | null | undefined): str
   // A leading field above 12 is not a DD/MM row worth rescuing either: the
   // catalog is MM/DD throughout, so re-reading "31/12/2025" as 31 December would
   // invent an ordering from a row that is simply corrupt.
-  if (Number(month) < 1 || Number(month) > 12) return null;
-  if (Number(day) < 1 || Number(day) > 31) return null;
-  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) return null;
+  if (Number(month) < 1 || Number(month) > 12) {
+    return null;
+  }
+  if (Number(day) < 1 || Number(day) > 31) {
+    return null;
+  }
+  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) {
+    return null;
+  }
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')} ${hours}:${minutes}:${seconds}`;
 }
 
@@ -330,7 +346,9 @@ export function normalizeWoodsPublishedDate(raw: string | null | undefined): str
 export function mapWoodsProblemToClimb(problem: WoodsCatalogProblem): MappedWoodsClimb | null {
   const characteristics = woodsProblemCharacteristics(problem);
   const parsedHolds = parseHoldList(problem.holdList ?? []);
-  if (parsedHolds.length === 0) return null;
+  if (parsedHolds.length === 0) {
+    return null;
+  }
   const frames = holdsToFrames(parsedHolds);
   const holds: WoodsClimbHold[] = parsedHolds.map((hold) => ({ holdId: hold.holdId, holdState: hold.holdState }));
   const author = (problem.author ?? '').trim();

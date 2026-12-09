@@ -166,7 +166,9 @@ describe('pullSync', () => {
   async function flushPullEntry() {
     // Coverage/checkpoint reads precede the first request. Flush their finite
     // await chain so an incorrectly concurrent cycle reaches its network call.
-    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+    for (let turn = 0; turn < 50; turn += 1) {
+      await Promise.resolve();
+    }
   }
 
   it('correlates request and attempt IDs through paged completion', async () => {
@@ -808,7 +810,9 @@ describe('pullSync', () => {
     let userDataComplete = false;
     const completionAtRefresh: boolean[] = [];
     const readCompletion = async (_sql: string, params: unknown[]) => {
-      if (params[0] === USER_DATA_COMPLETE_KEY) return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
+      }
       return null;
     };
     // The pre-check reads the main connection; the decision and the write happen
@@ -817,11 +821,15 @@ describe('pullSync', () => {
     mockTxn.getFirstAsync.mockImplementation(readCompletion);
     mockTxn.runAsync.mockImplementation(async (sql: string, params: unknown[]) => {
       sqlCalls.push({ sql, params });
-      if (params[0] === USER_DATA_COMPLETE_KEY) userDataComplete = true;
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        userDataComplete = true;
+      }
     });
     (queryClient.invalidateQueries as ReturnType<typeof vi.fn>).mockImplementation(
       (filters: { queryKey?: string[] }) => {
-        if (filters.queryKey?.[0] === 'localTicks') completionAtRefresh.push(userDataComplete);
+        if (filters.queryKey?.[0] === 'localTicks') {
+          completionAtRefresh.push(userDataComplete);
+        }
       },
     );
 
@@ -834,7 +842,9 @@ describe('pullSync', () => {
   it('does not mark completion or refresh local ticks when a purge lands during the completion read', async () => {
     setupGraphqlFetchForAllTables();
     (db.getFirstAsync as ReturnType<typeof vi.fn>).mockImplementation(async (_sql: string, params: unknown[]) => {
-      if (params[0] === USER_DATA_COMPLETE_KEY) beginGlobalPurge();
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        beginGlobalPurge();
+      }
       return null;
     });
 
@@ -849,7 +859,9 @@ describe('pullSync', () => {
     setupGraphqlFetchForAllTables();
     mockTxn.runAsync.mockImplementation(async (sql: string, params: unknown[]) => {
       sqlCalls.push({ sql, params });
-      if (params[0] === USER_DATA_COMPLETE_KEY) beginGlobalPurge();
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        beginGlobalPurge();
+      }
     });
 
     await pullSync(db, queryClient, graphqlFetch);
@@ -1026,7 +1038,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -1065,7 +1079,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -1103,7 +1119,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -1559,7 +1577,9 @@ describe('pullSync', () => {
   describe('the onDocumentsPulled sink', () => {
     function fetchWithSprayWall() {
       graphqlFetch.mockImplementation(async (query: string) => {
-        if (query.includes('syncDeletions')) return makeDeletionsResult([], false);
+        if (query.includes('syncDeletions')) {
+          return makeDeletionsResult([], false);
+        }
         if (query.includes('syncSprayWalls')) {
           return makeSyncResult(
             'syncSprayWalls',
@@ -1574,7 +1594,9 @@ describe('pullSync', () => {
           );
         }
         for (const config of Object.values(TABLE_CONFIGS)) {
-          if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+          if (query.includes(config.queryName)) {
+            return makeSyncResult(config.queryName, [], false);
+          }
         }
         throw new Error(`Unexpected query: ${query}`);
       });
@@ -1615,7 +1637,9 @@ describe('pullSync', () => {
       await pullSync(db, queryClient, graphqlFetch, {
         enabledBoards: ['spray:4:4'],
         onDocumentsPulled: ({ tableName }) => {
-          if (tableName === 'spray_walls') order.push('sink');
+          if (tableName === 'spray_walls') {
+            order.push('sink');
+          }
         },
       });
 
@@ -1660,14 +1684,18 @@ describe('pullSync', () => {
           const already = graphqlFetch.mock.calls.filter((args: unknown[]) =>
             String(args[0]).includes('syncDeletions'),
           ).length;
-          if (already > 1) return makeDeletionsResult([], false);
+          if (already > 1) {
+            return makeDeletionsResult([], false);
+          }
           return makeDeletionsResult(
             [{ tableName: 'spray_walls', recordId: '4', deletedAt: '2026-06-02T00:00:00Z' }],
             false,
           );
         }
         for (const config of Object.values(TABLE_CONFIGS)) {
-          if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+          if (query.includes(config.queryName)) {
+            return makeSyncResult(config.queryName, [], false);
+          }
         }
         throw new Error(`Unexpected query: ${query}`);
       });

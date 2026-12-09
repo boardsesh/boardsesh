@@ -3,7 +3,9 @@ import type { SprayDetectionResult } from '@boardsesh/shared-schema';
 import type { DetectResult } from './detect';
 
 function usableOutline(outline: unknown): outline is number[] {
-  if (!isValidOutlineRing(outline)) return false;
+  if (!isValidOutlineRing(outline)) {
+    return false;
+  }
   let twiceArea = 0;
   for (let index = 0; index < outline.length; index += 2) {
     const next = (index + 2) % outline.length;
@@ -17,9 +19,12 @@ export function detectionProposal(
   result: DetectResult,
   expected: { width: number; height: number },
 ): SprayDetectionResult {
-  if (result.photo.width !== expected.width || result.photo.height !== expected.height)
+  if (result.photo.width !== expected.width || result.photo.height !== expected.height) {
     throw new Error('PHOTO_DIMENSION_MISMATCH');
-  if (result.holds.length > 1500) throw new Error('HOLD_LIMIT_EXCEEDED');
+  }
+  if (result.holds.length > 1500) {
+    throw new Error('HOLD_LIMIT_EXCEEDED');
+  }
   const candidates = result.holds.map(({ cx, cy, r, score, outline }) => {
     if (
       ![cx, cy, r, score].every(Number.isFinite) ||
@@ -31,8 +36,9 @@ export function detectionProposal(
       r > Math.max(expected.width, expected.height) ||
       score < 0 ||
       score > 1
-    )
+    ) {
       throw new Error('INVALID_CANDIDATE');
+    }
     return { cx, cy, r, confidence: score, outline: usableOutline(outline) ? outline : null };
   });
   return { ...expected, candidates };

@@ -134,7 +134,9 @@ export const ANY_FEET_CONFLICTS: readonly ClimbCharacteristic[] = [
 export function findCharacteristicConflict(
   characteristics: readonly string[] | null | undefined,
 ): { token: ClimbCharacteristic; conflictsWith: ClimbCharacteristic } | null {
-  if (!characteristics || !characteristics.includes(CLIMB_CHARACTERISTICS.ANY_FEET)) return null;
+  if (!characteristics || !characteristics.includes(CLIMB_CHARACTERISTICS.ANY_FEET)) {
+    return null;
+  }
   const conflict = ANY_FEET_CONFLICTS.find((token) => characteristics.includes(token));
   return conflict ? { token: CLIMB_CHARACTERISTICS.ANY_FEET, conflictsWith: conflict } : null;
 }
@@ -174,13 +176,17 @@ export function usesAuroraNoMatchDescription(boardType: string): boolean {
  * Unknown tokens remain part of the identity for compatibility with newer clients.
  */
 export function buildRuleSignature(characteristics: readonly string[] | null | undefined): string {
-  if (!characteristics || characteristics.length === 0) return '';
+  if (!characteristics || characteristics.length === 0) {
+    return '';
+  }
   return Array.from(new Set(characteristics)).sort().join(',');
 }
 
 /** The MoonBoard method token on a climb, or null for the "feet follow hands" default. */
 export function getMoonBoardMethod(characteristics: readonly string[] | null | undefined): ClimbCharacteristic | null {
-  if (!characteristics) return null;
+  if (!characteristics) {
+    return null;
+  }
   return (
     (characteristics.find((token) => METHOD_CHARACTERISTICS.has(token)) as ClimbCharacteristic | undefined) ?? null
   );
@@ -217,7 +223,9 @@ export function withCharacteristic(
  * against them when extending this mapper.
  */
 export function moonBoardMethodToCharacteristic(method: string | null | undefined): ClimbCharacteristic | null {
-  if (!method) return null;
+  if (!method) {
+    return null;
+  }
   const normalized = method.toLowerCase();
   const noKickboard = normalized.includes('no kickboard') || normalized.includes('no-kickboard');
   const footless = normalized.includes('footless');
@@ -225,9 +233,15 @@ export function moonBoardMethodToCharacteristic(method: string | null | undefine
   // footless problem into the kickboard-allowed token ("Footless, no kickboard"
   // is footless *without* the kickboard).
   const kickboard = normalized.includes('kickboard') && !noKickboard;
-  if (footless && kickboard) return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD;
-  if (footless) return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS;
-  if (noKickboard) return CLIMB_CHARACTERISTICS.METHOD_NO_KICKBOARD;
+  if (footless && kickboard) {
+    return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD;
+  }
+  if (footless) {
+    return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS;
+  }
+  if (noKickboard) {
+    return CLIMB_CHARACTERISTICS.METHOD_NO_KICKBOARD;
+  }
   // "Feet follow hands" (default) and anything else → no method token.
   return null;
 }

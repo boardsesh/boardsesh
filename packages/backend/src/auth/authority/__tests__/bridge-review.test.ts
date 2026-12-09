@@ -68,7 +68,9 @@ it('does not promote unguarded legacy auth_time into fresh authentication', asyn
     now,
   );
   expect(legacy.status).toBe('admitted');
-  if (legacy.status === 'admitted') expect(requireFreshAuthentication(legacy.session, now)).toBe(false);
+  if (legacy.status === 'admitted') {
+    expect(requireFreshAuthentication(legacy.session, now)).toBe(false);
+  }
   const bridged = await bridgeLegacyCredential(environment.database, proof, secret, testBridgeTokenKey, 'on', now);
   expect(bridged.status).toBe('bridged');
   if (bridged.status === 'bridged') {
@@ -79,7 +81,9 @@ it('does not promote unguarded legacy auth_time into fresh authentication', asyn
       now,
     );
     expect(canonical.status).toBe('admitted');
-    if (canonical.status === 'admitted') expect(requireFreshAuthentication(canonical.session, now)).toBe(false);
+    if (canonical.status === 'admitted') {
+      expect(requireFreshAuthentication(canonical.session, now)).toBe(false);
+    }
   }
 });
 it('accepts a renewed signed cookie on the same SID after the original canonical expiry without freshening', async () => {

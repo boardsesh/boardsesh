@@ -165,8 +165,14 @@ export function webOAuthReplyStatus(reply: WebOAuthReply): 200 | 409 {
   return reply.outcome === 'denied' ? 409 : 200;
 }
 export function webOAuthProtocolRejectionStatus(reply: WebOAuthProtocolRejection): 400 | 401 | 404 | 503 {
-  if (reply.error === 'unauthorized') return 401;
-  if (reply.error === 'disabled') return 404;
-  if (reply.error === 'unavailable') return 503;
+  if (reply.error === 'unauthorized') {
+    return 401;
+  }
+  if (reply.error === 'disabled') {
+    return 404;
+  }
+  if (reply.error === 'unavailable') {
+    return 503;
+  }
   return 400;
 }

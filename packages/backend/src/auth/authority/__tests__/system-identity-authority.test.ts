@@ -37,7 +37,7 @@ const expected = { ...qualification, expectedWriterEpoch: 1 };
 const kinds = ['board-owner', 'recommendations', 'hold-classifier'] as const satisfies readonly SystemIdentityKind[];
 
 async function select(authority: IdentityAuthorityName) {
-  if (authority === 'better-auth')
+  if (authority === 'better-auth') {
     await environment.database.transaction((transaction) =>
       switchIdentityAuthority(transaction, {
         projectionId,
@@ -46,6 +46,7 @@ async function select(authority: IdentityAuthorityName) {
         to: 'better-auth',
       }),
     );
+  }
 }
 async function snapshot() {
   return {
@@ -111,8 +112,9 @@ describe.each(['current-store', 'better-auth'] as const)('selected %s system ide
       'refresh',
       'profiles',
       'cutoffs',
-    ] as const)
+    ] as const) {
       expect(result[field]).toHaveLength(0);
+    }
   });
   it('reuses an existing identity without rewriting any stored field', async () => {
     await select(authority);
@@ -124,7 +126,7 @@ describe.each(['current-store', 'better-auth'] as const)('selected %s system ide
   it.each(['account', 'session'] as const)('rejects canonical %s history on the fixed principal', async (artifact) => {
     await select(authority);
     await ensure('board-owner');
-    if (artifact === 'account')
+    if (artifact === 'account') {
       await environment.database.insert(authAccount).values({
         id: randomUUID(),
         userId: SYSTEM_BOARD_OWNER_ID,
@@ -133,13 +135,14 @@ describe.each(['current-store', 'better-auth'] as const)('selected %s system ide
         password: 'synthetic-unusable-password',
         sourceGeneration: 0,
       });
-    else
+    } else {
       await environment.database.insert(authSession).values({
         id: randomUUID(),
         userId: SYSTEM_BOARD_OWNER_ID,
         token: randomUUID(),
         expiresAt: new Date(Date.now() + 60000),
       });
+    }
     const before = await snapshot();
     await expect(ensure('board-owner')).rejects.toMatchObject({ code: 'RESERVATION_INCONSISTENT' });
     expect(await snapshot()).toEqual(before);
@@ -176,10 +179,11 @@ it('rolls back reservation and identity when the actual selected adapter refuses
       const adapter = originalAdapter(options);
       return new Proxy(adapter, {
         get(target, property) {
-          if (property === 'create')
+          if (property === 'create') {
             return async () => {
               throw new Error('Synthetic primary create refusal');
             };
+          }
           return Reflect.get(target, property);
         },
       });
@@ -287,25 +291,29 @@ it.each(['password', 'provider', 'session', 'refresh'] as const)(
   async (artifact) => {
     await select('better-auth');
     await ensure('board-owner');
-    if (artifact === 'password')
+    if (artifact === 'password') {
       await environment.database
         .insert(userCredentials)
         .values({ userId: SYSTEM_BOARD_OWNER_ID, passwordHash: 'synthetic-not-used' });
-    if (artifact === 'provider')
+    }
+    if (artifact === 'provider') {
       await environment.database
         .insert(accounts)
         .values({ userId: SYSTEM_BOARD_OWNER_ID, type: 'oauth', provider: 'google', providerAccountId: randomUUID() });
-    if (artifact === 'session')
+    }
+    if (artifact === 'session') {
       await environment.database
         .insert(sessions)
         .values({ userId: SYSTEM_BOARD_OWNER_ID, sessionToken: randomUUID(), expires: new Date(Date.now() - 1000) });
-    if (artifact === 'refresh')
+    }
+    if (artifact === 'refresh') {
       await environment.database.insert(mobileRefreshTokens).values({
         userId: SYSTEM_BOARD_OWNER_ID,
         tokenHash: randomUUID(),
         expiresAt: new Date(Date.now() - 1000),
         revokedAt: new Date(),
       });
+    }
     const before = await snapshot();
     await expect(ensure('board-owner')).rejects.toMatchObject({ code: 'RESERVATION_INCONSISTENT' });
     expect(await snapshot()).toEqual(before);
@@ -321,12 +329,13 @@ it('revalidates the exact receipt before committing a primary create and reverse
       const adapter = originalAdapter(options);
       return new Proxy(adapter, {
         get(target, property) {
-          if (property === 'create')
+          if (property === 'create') {
             return async (...parameters: Parameters<typeof adapter.create>) => {
               const result = await adapter.create(...parameters);
               await transaction.update(authEmailProjection).set({ writerEpoch: 3 });
               return result;
             };
+          }
           return Reflect.get(target, property);
         },
       });
@@ -343,11 +352,15 @@ it.each(['missing-member', 'wrong-owner', 'ambiguous-key', 'other-key'] as const
   async (fault) => {
     await select('better-auth');
     await ensure('board-owner');
-    if (fault === 'missing-member') await environment.database.delete(authEmailReservationMembers);
-    if (fault === 'wrong-owner')
+    if (fault === 'missing-member') {
+      await environment.database.delete(authEmailReservationMembers);
+    }
+    if (fault === 'wrong-owner') {
       await environment.database.update(authEmailReservations).set({ ownerUserId: randomUUID() });
-    if (fault === 'ambiguous-key')
+    }
+    if (fault === 'ambiguous-key') {
       await environment.database.update(authEmailReservations).set({ state: 'blocked_ambiguous', ownerUserId: null });
+    }
     if (fault === 'other-key') {
       const normalizedEmail = 'other-owned-key@example.test';
       await environment.database.insert(authEmailReservations).values({

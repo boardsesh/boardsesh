@@ -86,7 +86,9 @@ function climbTime(pacing: WorkoutStagePacing | undefined): { seconds: number; r
     };
   }
   // One climb per interval: the beat moves the wall whatever happened on it.
-  if (pacing.mode === 'onTheMinute') return { seconds: stageRestSeconds(pacing, false), restAfter: 0 };
+  if (pacing.mode === 'onTheMinute') {
+    return { seconds: stageRestSeconds(pacing, false), restAfter: 0 };
+  }
   if (pacing.sets !== undefined) {
     const { repsPerSet } = pacing.sets;
     const setRestSeconds = stageRestSeconds(pacing, true);
@@ -116,7 +118,9 @@ function climbTime(pacing: WorkoutStagePacing | undefined): { seconds: number; r
  * climber's own rests, so a figure would only be a guess.
  */
 export function estimateWorkoutMinutes(run: WorkoutRun): number | null {
-  if (!workoutRunHasPacing(run)) return null;
+  if (!workoutRunHasPacing(run)) {
+    return null;
+  }
   let totalSeconds = 0;
   let lastRestSeconds = 0;
   for (const stage of run.stages) {
@@ -124,7 +128,9 @@ export function estimateWorkoutMinutes(run: WorkoutRun): number | null {
       const { rounds, restSeconds } = stage.pacing;
       for (const uuid of stage.itemUuids) {
         const ordinal = rounds.positionByItemUuid[uuid];
-        if (ordinal === undefined) continue;
+        if (ordinal === undefined) {
+          continue;
+        }
         const finalVisit = ordinal === rounds.climbCount * rounds.roundCount - 1;
         const closesRound = (ordinal + 1) % rounds.climbCount === 0;
         const restAfter = finalVisit ? 0 : closesRound ? rounds.restBetweenRoundsSeconds : restSeconds;
@@ -135,10 +141,14 @@ export function estimateWorkoutMinutes(run: WorkoutRun): number | null {
     }
     const { seconds, restAfter } = climbTime(stage.pacing);
     totalSeconds += seconds * stage.itemUuids.length;
-    if (stage.itemUuids.length > 0) lastRestSeconds = restAfter;
+    if (stage.itemUuids.length > 0) {
+      lastRestSeconds = restAfter;
+    }
   }
   totalSeconds -= lastRestSeconds;
-  if (totalSeconds <= 0) return null;
+  if (totalSeconds <= 0) {
+    return null;
+  }
   const minutes = totalSeconds / 60;
   return minutes < 10 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
 }

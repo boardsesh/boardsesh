@@ -228,7 +228,9 @@ export async function verifyKeycloakToken(
     const preferredUsername = typeof payload.preferred_username === 'string' ? payload.preferred_username : undefined;
     return { sub: payload.sub, preferredUsername, payload };
   } catch (err) {
-    if (err instanceof KilterApiError) throw err;
+    if (err instanceof KilterApiError) {
+      throw err;
+    }
     throw new KilterApiError('unauthorized', `Keycloak JWT verification failed: ${(err as Error).message ?? err}`);
   }
 }

@@ -181,7 +181,9 @@ export async function heartbeatBackgroundJobRun(
       return true;
     });
   } catch (error) {
-    if (error instanceof BackgroundJobAttemptLostError) return false;
+    if (error instanceof BackgroundJobAttemptLostError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -207,7 +209,9 @@ export async function finishBackgroundJobRun(
       return true;
     });
   } catch (error) {
-    if (error instanceof BackgroundJobAttemptLostError) return false;
+    if (error instanceof BackgroundJobAttemptLostError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -238,7 +242,9 @@ export async function settleBackgroundJobRun(
         throw new BackgroundJobAttemptLostError();
       }
       const job = await lockActiveQueueAttempt(transaction, runId, run.queue, run.attemptNumber);
-      if (!job) throw new BackgroundJobAttemptLostError();
+      if (!job) {
+        throw new BackgroundJobAttemptLostError();
+      }
       const outcome = await callback(transaction);
       // The callback intentionally changed queue state. Check the lease captured
       // under its lock instead of requiring the settled row to remain active.
@@ -252,7 +258,9 @@ export async function settleBackgroundJobRun(
             sql`${job.leaseDeadlineAt.toISOString()}::timestamptz > clock_timestamp()`,
           ),
         );
-      if (!unexpired) throw new BackgroundJobAttemptLostError();
+      if (!unexpired) {
+        throw new BackgroundJobAttemptLostError();
+      }
       await transaction
         .update(backgroundJobRuns)
         .set({
@@ -265,7 +273,9 @@ export async function settleBackgroundJobRun(
       return true;
     });
   } catch (error) {
-    if (error instanceof BackgroundJobAttemptLostError) return false;
+    if (error instanceof BackgroundJobAttemptLostError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -274,7 +284,9 @@ export async function settleBackgroundJobRun(
 export async function reconcileBackgroundJobRun(database: DbInstance, runId: string): Promise<boolean> {
   return database.transaction(async (transaction) => {
     const run = await lockRun(transaction, runId);
-    if (!run || !['queued', 'running', 'retrying'].includes(run.status)) return false;
+    if (!run || !['queued', 'running', 'retrying'].includes(run.status)) {
+      return false;
+    }
     const job = await readBackgroundJobQueueAttempt(transaction, runId, run.queue);
     let status: BackgroundJobStatus;
     let errorCode: string;

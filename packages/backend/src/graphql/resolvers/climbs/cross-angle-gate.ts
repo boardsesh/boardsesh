@@ -27,7 +27,9 @@ export const CROSS_ANGLE_STATS_BOARDS_ENV = 'CROSS_ANGLE_STATS_BOARDS';
 
 /** Whether `rawSetting` (the env var's value) switches cross-angle stats on for this board. */
 export function isCrossAngleStatsEnabledForBoard(boardName: string, rawSetting: string | undefined): boolean {
-  if (!rawSetting) return false;
+  if (!rawSetting) {
+    return false;
+  }
   const enabledBoards = rawSetting
     .split(',')
     .map((entry) => entry.trim().toLowerCase())
@@ -58,8 +60,14 @@ export function gateCrossAngleStats(
   searchParams: ClimbSearchParams,
   rawSetting: string | undefined = process.env[CROSS_ANGLE_STATS_BOARDS_ENV],
 ): ClimbSearchParams {
-  if (searchParams.crossAngleStats !== true) return searchParams;
-  if (getBoardCapabilities(boardName).angleBoundClimbs) return searchParams;
-  if (isCrossAngleStatsEnabledForBoard(boardName, rawSetting)) return searchParams;
+  if (searchParams.crossAngleStats !== true) {
+    return searchParams;
+  }
+  if (getBoardCapabilities(boardName).angleBoundClimbs) {
+    return searchParams;
+  }
+  if (isCrossAngleStatsEnabledForBoard(boardName, rawSetting)) {
+    return searchParams;
+  }
   return { ...searchParams, crossAngleStats: false };
 }

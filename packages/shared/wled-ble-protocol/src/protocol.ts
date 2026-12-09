@@ -65,8 +65,9 @@ export function parseCapabilities(payload: unknown): WledBleCapabilities {
     !integer(payload.maxMessageBytes, 1, WLED_BLE_MAX_MESSAGE_BYTES) ||
     (payload.usermodVersion !== undefined && !nonempty(payload.usermodVersion)) ||
     (payload.buildId !== undefined && !nonempty(payload.buildId))
-  )
+  ) {
     throw new WledBleProtocolError('invalid-capabilities');
+  }
   return payload as unknown as WledBleCapabilities;
 }
 
@@ -75,18 +76,23 @@ export function encodeUtf8(message: string): Uint8Array {
   const bytes: number[] = [];
   for (const character of message) {
     const codepoint = character.codePointAt(0)!;
-    if (codepoint >= 0xd800 && codepoint <= 0xdfff) throw new WledBleProtocolError('invalid-utf8');
-    if (codepoint < 0x80) bytes.push(codepoint);
-    else if (codepoint < 0x800) bytes.push(0xc0 | (codepoint >> 6), 0x80 | (codepoint & 63));
-    else if (codepoint < 0x10000)
+    if (codepoint >= 0xd800 && codepoint <= 0xdfff) {
+      throw new WledBleProtocolError('invalid-utf8');
+    }
+    if (codepoint < 0x80) {
+      bytes.push(codepoint);
+    } else if (codepoint < 0x800) {
+      bytes.push(0xc0 | (codepoint >> 6), 0x80 | (codepoint & 63));
+    } else if (codepoint < 0x10000) {
       bytes.push(0xe0 | (codepoint >> 12), 0x80 | ((codepoint >> 6) & 63), 0x80 | (codepoint & 63));
-    else
+    } else {
       bytes.push(
         0xf0 | (codepoint >> 18),
         0x80 | ((codepoint >> 12) & 63),
         0x80 | ((codepoint >> 6) & 63),
         0x80 | (codepoint & 63),
       );
+    }
   }
   return Uint8Array.from(bytes);
 }
@@ -104,41 +110,54 @@ export function decodeUtf8(bytes: Uint8Array): string {
             : first >= 0xf0 && first <= 0xf4
               ? 4
               : 0;
-    if (!width || offset + width - 1 > bytes.length) throw new WledBleProtocolError('invalid-utf8');
+    if (!width || offset + width - 1 > bytes.length) {
+      throw new WledBleProtocolError('invalid-utf8');
+    }
     let codepoint = first & (width === 1 ? 0x7f : (1 << (7 - width)) - 1);
     for (let continuation = 1; continuation < width; continuation++) {
       const next = bytes[offset++];
-      if ((next & 0xc0) !== 0x80) throw new WledBleProtocolError('invalid-utf8');
+      if ((next & 0xc0) !== 0x80) {
+        throw new WledBleProtocolError('invalid-utf8');
+      }
       codepoint = (codepoint << 6) | (next & 63);
     }
     if (
       (width > 1 && codepoint < [0, 0, 0x80, 0x800, 0x10000][width]) ||
       codepoint > 0x10ffff ||
       (codepoint >= 0xd800 && codepoint <= 0xdfff)
-    )
+    ) {
       throw new WledBleProtocolError('invalid-utf8');
+    }
     decoded += String.fromCodePoint(codepoint);
   }
   return decoded;
 }
 
 export function encodeFrame(payload: unknown, limit = WLED_BLE_MAX_MESSAGE_BYTES): Uint8Array {
-  if (!integer(limit, 1, WLED_BLE_MAX_MESSAGE_BYTES)) throw new WledBleProtocolError('invalid-message-limit');
+  if (!integer(limit, 1, WLED_BLE_MAX_MESSAGE_BYTES)) {
+    throw new WledBleProtocolError('invalid-message-limit');
+  }
   const json = JSON.stringify(payload);
-  if (json === undefined) throw new WledBleProtocolError('invalid-json');
+  if (json === undefined) {
+    throw new WledBleProtocolError('invalid-json');
+  }
   const bytes = encodeUtf8(json);
-  if (bytes.length < 1 || bytes.length > Math.min(limit, WLED_BLE_MAX_MESSAGE_BYTES))
+  if (bytes.length < 1 || bytes.length > Math.min(limit, WLED_BLE_MAX_MESSAGE_BYTES)) {
     throw new WledBleProtocolError('message-too-large');
+  }
   const frame = new Uint8Array(bytes.length + 4);
   new DataView(frame.buffer).setUint32(0, bytes.length, true);
   frame.set(bytes, 4);
   return frame;
 }
 export function fragmentFrame(frame: Uint8Array, payloadBytes = 20): Uint8Array[] {
-  if (!integer(payloadBytes, 1, 512)) throw new WledBleProtocolError('invalid-mtu');
+  if (!integer(payloadBytes, 1, 512)) {
+    throw new WledBleProtocolError('invalid-mtu');
+  }
   const fragments: Uint8Array[] = [];
-  for (let offset = 0; offset < frame.length; offset += payloadBytes)
+  for (let offset = 0; offset < frame.length; offset += payloadBytes) {
     fragments.push(frame.slice(offset, offset + payloadBytes));
+  }
   return fragments;
 }
 
@@ -161,20 +180,32 @@ export class WledBleFrameAssembler {
     return false;
   }
   push(fragment: Uint8Array, now = Date.now()): Record<string, unknown> | null {
-    if (this.expire(now)) throw new WledBleProtocolError('fragment-timeout');
-    if (!fragment.length) throw new WledBleProtocolError('empty-fragment');
+    if (this.expire(now)) {
+      throw new WledBleProtocolError('fragment-timeout');
+    }
+    if (!fragment.length) {
+      throw new WledBleProtocolError('empty-fragment');
+    }
     try {
-      if (this.received + fragment.length > this.bytes.length) throw new WledBleProtocolError('message-too-large');
+      if (this.received + fragment.length > this.bytes.length) {
+        throw new WledBleProtocolError('message-too-large');
+      }
       this.bytes.set(fragment, this.received);
       this.received += fragment.length;
       this.lastFragmentAt = now;
       if (!this.expected && this.received >= 4) {
         const length = new DataView(this.bytes.buffer).getUint32(0, true);
-        if (!length || length > WLED_BLE_MAX_MESSAGE_BYTES) throw new WledBleProtocolError('invalid-length');
+        if (!length || length > WLED_BLE_MAX_MESSAGE_BYTES) {
+          throw new WledBleProtocolError('invalid-length');
+        }
         this.expected = length + 4;
       }
-      if (!this.expected || this.received < this.expected) return null;
-      if (this.received !== this.expected) throw new WledBleProtocolError('trailing-bytes');
+      if (!this.expected || this.received < this.expected) {
+        return null;
+      }
+      if (this.received !== this.expected) {
+        throw new WledBleProtocolError('trailing-bytes');
+      }
       const json = decodeUtf8(this.bytes.subarray(4, this.expected));
       this.reset();
       let payload: unknown;
@@ -183,7 +214,9 @@ export class WledBleFrameAssembler {
       } catch {
         throw new WledBleProtocolError('invalid-json');
       }
-      if (!isRecord(payload)) throw new WledBleProtocolError('invalid-message');
+      if (!isRecord(payload)) {
+        throw new WledBleProtocolError('invalid-message');
+      }
       return payload;
     } catch (error) {
       this.reset();
@@ -198,14 +231,16 @@ export function parseRequest(payload: unknown, ledCount: number): WledBleRequest
     typeof payload.id !== 'string' ||
     !/^[A-Za-z0-9._:-]{1,64}$/.test(payload.id) ||
     Object.keys(payload).some((key) => !['id', 'op', 'state'].includes(key))
-  )
+  ) {
     throw new WledBleProtocolError('invalid-request');
+  }
   if (payload.op === 'setState') {
     validateLightingState(payload.state, ledCount);
     return payload as WledBleRequest;
   }
-  if ((payload.op !== 'getInfo' && payload.op !== 'getState') || Object.hasOwn(payload, 'state'))
+  if ((payload.op !== 'getInfo' && payload.op !== 'getState') || Object.hasOwn(payload, 'state')) {
     throw new WledBleProtocolError('invalid-request');
+  }
   return payload as WledBleRequest;
 }
 
@@ -216,10 +251,13 @@ export function parseResponse(payload: unknown, expectedId: string): unknown {
     payload.id !== expectedId ||
     Object.keys(payload).some((key) => !['id', 'result', 'error'].includes(key)) ||
     Object.hasOwn(payload, 'result') === Object.hasOwn(payload, 'error')
-  )
+  ) {
     throw new WledBleProtocolError('invalid-response');
+  }
   if (Object.hasOwn(payload, 'error')) {
-    if (!isRecord(payload.error) || !nonempty(payload.error.code)) throw new WledBleProtocolError('invalid-response');
+    if (!isRecord(payload.error) || !nonempty(payload.error.code)) {
+      throw new WledBleProtocolError('invalid-response');
+    }
     throw new WledBleProtocolError(payload.error.code);
   }
   return payload.result;

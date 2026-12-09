@@ -55,7 +55,9 @@ async function holdLock(acquire: (transaction: typeof db) => Promise<unknown>): 
     });
   await held;
   return async () => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     release();
     await finished;
   };
@@ -68,7 +70,9 @@ async function waitForBlockedRequests(count: number, deadlineMs = 5_000): Promis
     const blocked = await db.execute(
       sql`select pid from pg_stat_activity where wait_event_type = 'Lock' and application_name = ${READ_ONLY_PROOF_APPLICATION_NAME}`,
     );
-    if (blocked.length >= count) return;
+    if (blocked.length >= count) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error(`Expected ${count} blocked partner requests within ${deadlineMs} ms.`);
@@ -530,7 +534,9 @@ describe('partner fence', () => {
                   matcher: (context) => context.path === '/oauth2/token',
                   handler: createAuthMiddleware(async () => {
                     issuersInFlight += 1;
-                    if (issuersInFlight === 2) bothInFlight();
+                    if (issuersInFlight === 2) {
+                      bothInFlight();
+                    }
                     await issuersReleased;
                   }),
                 },
@@ -638,7 +644,9 @@ describe('partner fence', () => {
       expect(inside).toEqual({ lockTimeout: '2s', statementTimeout: '5s', idleTimeout: '10s' });
       // Three concurrent reads land on all three pooled connections.
       const outside = await Promise.all([1, 2, 3].map(() => environment.database.execute(readLimits())));
-      for (const [limits] of outside) expect(limits.lockTimeout).not.toBe('2s');
+      for (const [limits] of outside) {
+        expect(limits.lockTimeout).not.toBe('2s');
+      }
     });
 
     it('takes no lock at all when the account has been deleted', async () => {

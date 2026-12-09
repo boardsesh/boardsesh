@@ -174,7 +174,9 @@ describe('ogClimbQuerySchema', () => {
     const oversizedSetIds = '1'.repeat(MAX_SET_IDS_LENGTH + 1);
     const result = ogClimbQuerySchema.safeParse({ ...valid, set_ids: oversizedSetIds });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0]?.message).toBe('set_ids is too large');
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe('set_ids is too large');
+    }
   });
 
   it('rejects malformed frames', () => {

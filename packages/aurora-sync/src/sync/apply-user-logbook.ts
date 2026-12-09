@@ -111,7 +111,9 @@ function toBool(value: unknown): boolean {
 }
 
 function toNumberOrNull(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -209,7 +211,9 @@ function requireAngle(value: unknown): number {
  * than losing the send, so out-of-range becomes NULL rather than a drop.
  */
 function qualityWithinCheck(value: number | null): number | null {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   return isInt4(value) && value >= 1 && value <= 5 ? value : null;
 }
 
@@ -261,7 +265,9 @@ function normalizeBid(item: AuroraApiRow): NormalizedLogbookRow {
 
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
   return out;
 }
 
@@ -297,11 +303,21 @@ function storableJson(value: unknown): unknown {
   // indistinguishable from "the quarantine never captured the angle". The
   // absent field is usually the whole reason the row was refused, so it has to
   // survive into the record.
-  if (value === undefined) return null;
-  if (typeof value === 'string') return stripUnstorableText(value);
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'bigint') return value.toString();
-  if (Array.isArray(value)) return value.map(storableJson);
+  if (value === undefined) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    return stripUnstorableText(value);
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
+  if (Array.isArray(value)) {
+    return value.map(storableJson);
+  }
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
@@ -325,13 +341,17 @@ async function recordLogbookSyncSkips(
   userId: string,
   skips: LogbookSkipRecord[],
 ): Promise<void> {
-  if (skips.length === 0) return;
+  if (skips.length === 0) {
+    return;
+  }
 
   // ON CONFLICT DO UPDATE cannot touch the same row twice in one statement
   // ("cannot affect row a second time"), and a duplicated upstream uuid whose
   // copies BOTH fail is exactly the shape that produces that. Last wins.
   const byAuroraId = new Map<string, LogbookSkipRecord>();
-  for (const skip of skips) byAuroraId.set(`${skip.auroraType} ${skip.auroraId}`, skip);
+  for (const skip of skips) {
+    byAuroraId.set(`${skip.auroraType} ${skip.auroraId}`, skip);
+  }
 
   const now = new Date().toISOString();
   try {
@@ -399,7 +419,9 @@ async function reconcileLogbookSyncSkips(
 ): Promise<void> {
   const stillSkipped = new Set(skips.filter((skip) => skip.auroraType === auroraType).map((skip) => skip.auroraId));
   const resolved = [...new Set(handledIds.filter((id) => !stillSkipped.has(id)))];
-  if (resolved.length === 0) return;
+  if (resolved.length === 0) {
+    return;
+  }
 
   try {
     // One savepoint around every chunk: same "reporting must not wedge the
@@ -467,7 +489,9 @@ function skipFromNormalizeError(
  */
 function dedupeByAuroraId(rows: NormalizedLogbookRow[]): NormalizedLogbookRow[] {
   const byId = new Map<string, NormalizedLogbookRow>();
-  for (const row of rows) byId.set(row.auroraId, row);
+  for (const row of rows) {
+    byId.set(row.auroraId, row);
+  }
   if (byId.size !== rows.length) {
     console.warn(`[aurora-sync] collapsed ${rows.length - byId.size} duplicate aurora_id row(s) in one payload`);
   }
@@ -486,7 +510,9 @@ async function applyAuroraTombstones(
   auroraIds: string[],
 ): Promise<ClimbStatsKey[]> {
   const touched: ClimbStatsKey[] = [];
-  if (auroraIds.length === 0) return touched;
+  if (auroraIds.length === 0) {
+    return touched;
+  }
 
   for (const ids of chunk(auroraIds, WRITE_CHUNK_SIZE)) {
     const rows = await db
@@ -512,8 +538,11 @@ async function applyAuroraTombstones(
       // A claimed native/json_import row is owned by Boardsesh (or the JSON
       // export) — keep the tick, just unlink it from the now-deleted Aurora
       // ascent. A pull-owned row is upstream's; the tombstone means delete.
-      if (row.origin === 'native' || row.origin === 'json_import') toClear.push(row.uuid);
-      else toDelete.push(row.uuid);
+      if (row.origin === 'native' || row.origin === 'json_import') {
+        toClear.push(row.uuid);
+      } else {
+        toDelete.push(row.uuid);
+      }
     }
 
     if (toDelete.length > 0) {
@@ -552,7 +581,9 @@ function payloadDiffersFromStored(incoming: NormalizedLogbookRow, stored: Compar
 
 /** True when the row carries a local edit newer than the last successful sync. */
 function isLocallyEdited(stored: ComparedRow): boolean {
-  if (stored.auroraSyncedAt === null) return false; // never synced from Aurora → pull is authoritative
+  if (stored.auroraSyncedAt === null) {
+    return false;
+  } // never synced from Aurora → pull is authoritative
   return Date.parse(stored.updatedAt) > Date.parse(stored.auroraSyncedAt);
 }
 
@@ -605,7 +636,9 @@ async function applyLogbookChunk(
   const storedByAuroraId = new Map<string, ComparedRow>();
   const foreignAuroraIds = new Set<string>();
   for (const row of byAuroraIdRows) {
-    if (!row.auroraId) continue;
+    if (!row.auroraId) {
+      continue;
+    }
     if (row.ownerUserId === userId) {
       storedByAuroraId.set(row.auroraId, row);
     } else {
@@ -684,18 +717,28 @@ async function applyLogbookChunk(
 
       for (const miss of misses) {
         const missMs = Date.parse(miss.climbedAt);
-        if (!Number.isFinite(missMs)) continue;
+        if (!Number.isFinite(missMs)) {
+          continue;
+        }
         // Closest eligible candidate — fast-path same-instant preferred over an
         // offset-distant one — so a shifted-history user's distinct same-key
         // ascent is never claimed in place of the true same-instant match.
         let matchUuid: string | null = null;
         let bestScore = Infinity;
         for (const r of candidateRows) {
-          if (claimedUuids.has(r.uuid)) continue;
-          if (r.climbUuid !== miss.climbUuid) continue;
-          if (r.angle !== miss.angle) continue;
+          if (claimedUuids.has(r.uuid)) {
+            continue;
+          }
+          if (r.climbUuid !== miss.climbUuid) {
+            continue;
+          }
+          if (r.angle !== miss.angle) {
+            continue;
+          }
           const score = adoptionMatchScoreSeconds(Date.parse(r.climbedAt), missMs, offset);
-          if (score === null || score >= bestScore) continue;
+          if (score === null || score >= bestScore) {
+            continue;
+          }
           bestScore = score;
           matchUuid = r.uuid;
         }
@@ -728,12 +771,16 @@ async function applyLogbookChunk(
     addKey(stored.climbUuid, stored.angle);
     addKey(row.climbUuid, row.angle);
   }
-  for (const row of inserts) addKey(row.climbUuid, row.angle);
+  for (const row of inserts) {
+    addKey(row.climbUuid, row.angle);
+  }
 
   const claimEntries = [...claims.entries()];
 
   const writeClaims = async (target: DrizzleDb, entries: Array<[string, string]>): Promise<void> => {
-    if (entries.length === 0) return;
+    if (entries.length === 0) {
+      return;
+    }
     const claimPayload = JSON.stringify(entries.map(([auroraId, uuid]) => ({ uuid, aurora_id: auroraId })));
     await target.execute(sql`
       UPDATE boardsesh_ticks AS t SET
@@ -759,7 +806,9 @@ async function applyLogbookChunk(
     target: DrizzleDb,
     rows: Array<{ row: NormalizedLogbookRow; stored: ComparedRow }>,
   ): Promise<void> => {
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      return;
+    }
     const updatePayload = JSON.stringify(
       rows.map(({ row }) => ({
         aurora_id: row.auroraId,
@@ -821,7 +870,9 @@ async function applyLogbookChunk(
   };
 
   const writeInserts = async (target: DrizzleDb, rows: NormalizedLogbookRow[]): Promise<void> => {
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      return;
+    }
     await target.insert(boardseshTicks).values(
       rows.map((row) => ({
         uuid: randomUUID(),
@@ -944,7 +995,9 @@ export async function applyAuroraAscents(
   // commits, in its own bounded batches (DeferredClimbStatsRecompute).
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
 ): Promise<void> {
-  if (data.length === 0) return;
+  if (data.length === 0) {
+    return;
+  }
   const now = new Date().toISOString();
   const touchedKeys: ClimbStatsKey[] = [];
 
@@ -1009,7 +1062,9 @@ export async function applyAuroraBids(
   data: AuroraApiRow[],
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
 ): Promise<void> {
-  if (data.length === 0) return;
+  if (data.length === 0) {
+    return;
+  }
   const now = new Date().toISOString();
   const touchedKeys: ClimbStatsKey[] = [];
 

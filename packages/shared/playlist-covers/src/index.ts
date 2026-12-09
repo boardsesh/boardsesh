@@ -85,7 +85,9 @@ function isOliveHue(hue: number): boolean {
 /** The spine colour in OKLCH: the source tamed into the window, or the id's palette colour. */
 function spineOklch(hex: string | null | undefined, playlistId: string): Oklch {
   const source = hex ? hexToOklch(hex) : null;
-  if (!source || source.chroma < COVER_GREY_CHROMA) return fallbackOklch(playlistId);
+  if (!source || source.chroma < COVER_GREY_CHROMA) {
+    return fallbackOklch(playlistId);
+  }
   if (isOliveHue(source.hue)) {
     return {
       lightness: COVER_OLIVE_HUES.lightness,
@@ -206,8 +208,12 @@ export type PlaylistMixKindSource = {
  * whatever icon it carries.
  */
 export function playlistMixKind(playlist: PlaylistMixKindSource): PlaylistMixKind | null {
-  if (isPlaylistMixKind(playlist.generatedKind)) return playlist.generatedKind;
-  if (!playlist.isGeneratedRecommendation || !playlist.icon) return null;
+  if (isPlaylistMixKind(playlist.generatedKind)) {
+    return playlist.generatedKind;
+  }
+  if (!playlist.isGeneratedRecommendation || !playlist.icon) {
+    return null;
+  }
   return MIX_KIND_BY_ICON[playlist.icon] ?? null;
 }
 

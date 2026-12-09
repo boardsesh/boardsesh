@@ -62,7 +62,9 @@ describe('planPlayNext', () => {
     // current = b (index 1), target = d (index 3)
     const plan = planPlayNext(queue, queue[1], { climbUuid: 'c-d' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-d', oldIndex: 3, newIndex: 2 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-a', 'q-b', 'q-d', 'q-c']);
   });
 
@@ -73,7 +75,9 @@ describe('planPlayNext', () => {
     // current = c (index 2), target = a (index 0)
     const plan = planPlayNext(queue, queue[2], { climbUuid: 'c-a' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-a', oldIndex: 0, newIndex: 2 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     // a must land immediately AFTER c, not after d.
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-b', 'q-c', 'q-a', 'q-d']);
   });
@@ -87,7 +91,9 @@ describe('planPlayNext', () => {
     const orphanCurrent = makeItem('gone');
     const plan = planPlayNext(queue, orphanCurrent, { climbUuid: 'c-c' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-c', oldIndex: 2, newIndex: 0 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-c', 'q-a', 'q-b']);
   });
 
@@ -97,7 +103,9 @@ describe('planPlayNext', () => {
     const queue = buildQueue('a', 'b', 'c');
     const plan = planPlayNext(queue, queue[2], { climbUuid: 'c-b' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-b', oldIndex: 1, newIndex: 2 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-a', 'q-c', 'q-b']);
   });
 
@@ -136,7 +144,9 @@ describe('planPlayNext', () => {
     const queue: ClimbQueue = [makeItem('dupe-early', 'x'), makeItem('dupe-mid', 'x'), makeItem('c')];
     const plan = planPlayNext(queue, queue[2], { climbUuid: 'c-x' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-dupe-early', oldIndex: 0, newIndex: 2 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     // Current sits at the tail, so "after current" is the last slot.
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-dupe-mid', 'q-c', 'q-dupe-early']);
   });
@@ -145,7 +155,9 @@ describe('planPlayNext', () => {
     const queue: ClimbQueue = [makeItem('dupe-early', 'x'), makeItem('b'), makeItem('c'), makeItem('dupe-late', 'x')];
     const plan = planPlayNext(queue, queue[1], { queueItemUuid: 'q-dupe-early', climbUuid: 'c-x' });
     expect(plan).toEqual({ kind: 'move', uuid: 'q-dupe-early', oldIndex: 0, newIndex: 1 });
-    if (plan.kind !== 'move') throw new Error('expected a move');
+    if (plan.kind !== 'move') {
+      throw new Error('expected a move');
+    }
     expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-b', 'q-dupe-early', 'q-c', 'q-dupe-late']);
   });
 
@@ -200,8 +212,9 @@ describe('Play next with nothing current (F3 now-slot mode)', () => {
     const queue = [makeItem('h1', 'dup'), makeItem('h2'), makeItem('u1'), makeItem('u2', 'dup')];
     const plan = planPlayNext(queue, null, { climbUuid: 'c-dup' }, 2);
     expect(plan).toEqual({ kind: 'move', uuid: 'q-u2', oldIndex: 3, newIndex: 2 });
-    if (plan.kind === 'move')
+    if (plan.kind === 'move') {
       expect(applyMove(queue, plan.oldIndex, plan.newIndex)).toEqual(['q-h1', 'q-h2', 'q-u2', 'q-u1']);
+    }
   });
 
   it('an Up next head is already next', () => {

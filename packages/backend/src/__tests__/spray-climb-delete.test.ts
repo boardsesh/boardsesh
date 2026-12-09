@@ -224,7 +224,9 @@ async function waitForLockWaiters(minimum: number, timeoutMs = 3000): Promise<bo
       SELECT count(*)::int AS n FROM pg_stat_activity
       WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
     `);
-    if (waiting >= minimum) return true;
+    if (waiting >= minimum) {
+      return true;
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   return false;

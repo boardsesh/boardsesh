@@ -149,7 +149,9 @@ async function escalateOverdueReports(now: Date): Promise<number> {
     .set({ status: 'escalated', escalatedAt: now })
     .where(and(eq(dbSchema.directoryReports.status, 'open'), lte(dbSchema.directoryReports.createdAt, cutoff)))
     .returning({ id: dbSchema.directoryReports.id });
-  if (escalated.length > 0) logger.info('[DirectoryReports] Escalated to the admin queue', { count: escalated.length });
+  if (escalated.length > 0) {
+    logger.info('[DirectoryReports] Escalated to the admin queue', { count: escalated.length });
+  }
   return escalated.length;
 }
 
@@ -184,11 +186,15 @@ async function remindOpenReports(now: Date, failures: { count: number }): Promis
             ),
           )
           .returning();
-        if (!report) return false;
+        if (!report) {
+          return false;
+        }
         await sendDirectoryNotices(tx, await reminderNotices(tx, report));
         return true;
       });
-      if (sent) reminded += 1;
+      if (sent) {
+        reminded += 1;
+      }
     } catch (error) {
       // Rolled back, `reminded_at` with it: the next run reminds it again.
       failures.count += 1;
@@ -281,7 +287,9 @@ export async function escalatedReportsSection(window: AdminDigestWindow): Promis
     .select({ total: sql<number>`count(*)::int` })
     .from(dbSchema.directoryReports)
     .where(inWindow);
-  if (total === 0) return null;
+  if (total === 0) {
+    return null;
+  }
   const reports = await db
     .select()
     .from(dbSchema.directoryReports)
@@ -338,7 +346,9 @@ export async function autoApprovedClaimsSection(window: AdminDigestWindow): Prom
       eq(dbSchema.gymClaimOwnershipDecisions.claimId, dbSchema.gymClaims.id),
     )
     .where(inWindow);
-  if (total === 0) return null;
+  if (total === 0) {
+    return null;
+  }
   const claims = await db
     .select({
       id: dbSchema.gymClaims.id,
@@ -404,7 +414,9 @@ export async function climberSetupChangesSection(window: AdminDigestWindow): Pro
     .select({ total: sql<number>`count(*)::int` })
     .from(events)
     .where(inWindow);
-  if (total === 0) return null;
+  if (total === 0) {
+    return null;
+  }
   const rows = await db
     .select({
       id: events.id,
@@ -481,7 +493,9 @@ export async function maybeSendAdminDigest(
     .where(or(eq(dbSchema.adminDailyDigests.status, 'sent'), eq(dbSchema.adminDailyDigests.status, 'empty')))
     .orderBy(desc(dbSchema.adminDailyDigests.digestDate))
     .limit(1);
-  if (!isAdminDigestDue(now, lastFinished?.digestDate ?? null)) return 'not_due';
+  if (!isAdminDigestDue(now, lastFinished?.digestDate ?? null)) {
+    return 'not_due';
+  }
 
   const window: AdminDigestWindow = { start: lastFinished?.windowEnd ?? new Date(now.getTime() - DAY_MS), end: now };
   const [claimed] = await db
@@ -489,7 +503,9 @@ export async function maybeSendAdminDigest(
     .values({ digestDate: today, windowStart: window.start, windowEnd: window.end, status: 'sending', createdAt: now })
     .onConflictDoNothing()
     .returning({ digestDate: dbSchema.adminDailyDigests.digestDate });
-  if (!claimed) return 'claimed_elsewhere';
+  if (!claimed) {
+    return 'claimed_elsewhere';
+  }
 
   const giveBackClaim = async (error: unknown): Promise<AdminDigestOutcome> => {
     logger.error('[DirectoryReports] Daily digest failed; the next run retries', { error: errorMessage(error) });

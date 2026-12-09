@@ -43,9 +43,15 @@ export const socialProposalQueries = {
       eq(dbSchema.climbProposals.climbUuid, climbUuid),
       eq(dbSchema.climbProposals.boardType, boardType),
     ];
-    if (angle != null) conditions.push(eq(dbSchema.climbProposals.angle, angle));
-    if (type) conditions.push(eq(dbSchema.climbProposals.type, type));
-    if (status) conditions.push(eq(dbSchema.climbProposals.status, status));
+    if (angle != null) {
+      conditions.push(eq(dbSchema.climbProposals.angle, angle));
+    }
+    if (type) {
+      conditions.push(eq(dbSchema.climbProposals.type, type));
+    }
+    if (status) {
+      conditions.push(eq(dbSchema.climbProposals.status, status));
+    }
 
     const proposals = await db
       .select()
@@ -113,12 +119,20 @@ export const socialProposalQueries = {
         climbUuid: dbSchema.climbProposals.climbUuid,
       }),
     ];
-    if (boardTypeFilter) conditions.push(eq(dbSchema.climbProposals.boardType, boardTypeFilter));
-    if (type) conditions.push(eq(dbSchema.climbProposals.type, type));
+    if (boardTypeFilter) {
+      conditions.push(eq(dbSchema.climbProposals.boardType, boardTypeFilter));
+    }
+    if (type) {
+      conditions.push(eq(dbSchema.climbProposals.type, type));
+    }
     // `types` is the multi-select form of `type`; both narrow, so a caller that
     // sends the pair gets the intersection.
-    if (types?.length) conditions.push(inArray(dbSchema.climbProposals.type, types));
-    if (status) conditions.push(eq(dbSchema.climbProposals.status, status));
+    if (types?.length) {
+      conditions.push(inArray(dbSchema.climbProposals.type, types));
+    }
+    if (status) {
+      conditions.push(eq(dbSchema.climbProposals.status, status));
+    }
 
     const whereClause = and(...conditions);
 
@@ -196,7 +210,9 @@ export const socialProposalQueries = {
     let freezeReason: string | undefined;
     if (isFrozen) {
       freezeReason = await resolveCommunitySetting('climb_freeze_reason', climbUuid, angle, boardType);
-      if (freezeReason === '0') freezeReason = undefined;
+      if (freezeReason === '0') {
+        freezeReason = undefined;
+      }
     }
 
     // Count open proposals
@@ -234,7 +250,9 @@ export const socialProposalQueries = {
     { climbUuids, boardType, angle }: { climbUuids: string[]; boardType: string; angle: number },
     ctx: ConnectionContext,
   ) => {
-    if (climbUuids.length === 0) return [];
+    if (climbUuids.length === 0) {
+      return [];
+    }
     const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
     const readableClimbs = isSprayBoardType(boardType)
       ? await readableSprayClimbUuids(climbUuids, viewerUserId)

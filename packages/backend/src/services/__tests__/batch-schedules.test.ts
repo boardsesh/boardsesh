@@ -66,7 +66,9 @@ function fakeBoss(existingKeys: string[] = []) {
     asPgBoss: boss as unknown as PgBoss,
     unscheduledKeys: () => new Set(boss.unschedule.mock.calls.map(([, key]) => key)),
     tick: (data: unknown) => {
-      if (!workHandler) throw new Error('no schedule worker registered');
+      if (!workHandler) {
+        throw new Error('no schedule worker registered');
+      }
       return workHandler([{ data }]);
     },
   };

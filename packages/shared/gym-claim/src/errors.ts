@@ -9,7 +9,9 @@ type CodedError = { extensions?: { code?: unknown } | null };
 
 /** Every `extensions.code` a graphql-request error, or an error carrying its own extensions, holds. */
 function graphqlErrorCodes(error: unknown): unknown[] {
-  if (!error || typeof error !== 'object') return [];
+  if (!error || typeof error !== 'object') {
+    return [];
+  }
   const lifted = (error as CodedError).extensions?.code;
   const responseErrors = (error as { response?: { errors?: unknown } }).response?.errors;
   const nested = Array.isArray(responseErrors)

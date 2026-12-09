@@ -832,7 +832,9 @@ async function upsertDocuments(
     preserveNewerRows: boolean;
   },
 ): Promise<boolean> {
-  if (documents.length === 0) return true;
+  if (documents.length === 0) {
+    return true;
+  }
 
   // One exclusive transaction per page (≤ PAGE_LIMIT rows): a big board pull is
   // thousands of pages, and a per-50-row transaction multiplied every page's
@@ -846,7 +848,9 @@ async function upsertDocuments(
       // means none of its rows are there — so reset rather than carry the last
       // attempt's verdict into this one.
       committed = false;
-      if (page && !page.canWrite()) return;
+      if (page && !page.canWrite()) {
+        return;
+      }
       await writePullDocuments(
         transaction,
         tableName,
@@ -866,7 +870,9 @@ async function upsertDocuments(
 
 function assertSyncPageProgress(result: SyncResult, cursor: SyncCursorInput | undefined): void {
   if (result.documents.length === 0) {
-    if (result.hasMore) throw new Error('Sync returned an empty page with hasMore=true');
+    if (result.hasMore) {
+      throw new Error('Sync returned an empty page with hasMore=true');
+    }
     return;
   }
   const timestamp = Date.parse(result.cursor.updatedAt);
@@ -914,19 +920,25 @@ class RefreshColumnsMissingError extends Error {
 // arguments. This compatibility heuristic falls back to ordinary paging while
 // retaining the legacy cursor; it never claims missing artifact coverage.
 function rejectsSnapshotSupplement(error: unknown, depth = 0): boolean {
-  if (typeof error !== 'object' || error === null || depth > 3) return false;
+  if (typeof error !== 'object' || error === null || depth > 3) {
+    return false;
+  }
   const record = error as Record<string, unknown>;
   if (
     typeof record.message === 'string' &&
     /Unknown (?:argument "(?:audience|snapshotClimbWatermark)"|type "SyncAudience")/.test(record.message)
-  )
+  ) {
     return true;
+  }
   if (
     Array.isArray(record.errors) &&
     record.errors.some((entry: unknown) => rejectsSnapshotSupplement(entry, depth + 1))
-  )
+  ) {
     return true;
-  if (record.response && rejectsSnapshotSupplement(record.response, depth + 1)) return true;
+  }
+  if (record.response && rejectsSnapshotSupplement(record.response, depth + 1)) {
+    return true;
+  }
   return record.cause !== error && rejectsSnapshotSupplement(record.cause, depth + 1);
 }
 
@@ -949,7 +961,9 @@ async function syncTable(
   shouldContinueScope?: () => Promise<boolean>,
 ): Promise<{ reachedTail: boolean; rowsProcessed: number; resumedFromCheckpoint: boolean }> {
   const config = TABLE_CONFIGS[tableName];
-  if (!config) throw new Error(`No sync config for table: ${tableName}`);
+  if (!config) {
+    throw new Error(`No sync config for table: ${tableName}`);
+  }
 
   // Derived ONCE here rather than at each guard, and from `boardScope` rather
   // than from a caller argument, so there is exactly one place a board-scoped
@@ -983,7 +997,9 @@ async function syncTable(
   let cursor: SyncCursorInput | undefined = checkpoint
     ? { updatedAt: checkpoint.updatedAt, syncSeq: checkpoint.syncSeq }
     : undefined;
-  if (supplement) cursor = supplement.cursor;
+  if (supplement) {
+    cursor = supplement.cursor;
+  }
   let totalProcessed = 0;
   let completedAtTail = false;
   const finish = (reachedTail: boolean) => {
@@ -1012,7 +1028,9 @@ async function syncTable(
         db,
         async (transaction) => {
           cleared = false;
-          if (!canWrite()) return;
+          if (!canWrite()) {
+            return;
+          }
           await setCheckpoint(transaction, checkpointKey, {
             updatedAt: checkpoint.updatedAt,
             syncSeq: checkpoint.syncSeq,
@@ -1021,7 +1039,9 @@ async function syncTable(
         },
         { site: 'supplement-clear' },
       );
-      if (!cleared) return finish(false);
+      if (!cleared) {
+        return finish(false);
+      }
     }
     while (hasMore) {
       // Sign-out is wiping local data: stop before this page writes the old
@@ -1031,14 +1051,17 @@ async function syncTable(
         (refresh && !(await refresh.shouldContinue())) ||
         (shouldContinueScope && !(await shouldContinueScope())) ||
         !canWrite()
-      )
+      ) {
         return finish(false);
+      }
       const variables: Record<string, unknown> = { cursor, limit: PAGE_LIMIT };
       if (config.isPerBoard && boardScope) {
         variables.boardType = boardScope.boardType;
         variables.layoutId = boardScope.layoutId;
         variables.sizeId = boardScope.sizeId;
-        if (boardScope.sprayWallUuid) variables.sprayWallUuid = boardScope.sprayWallUuid;
+        if (boardScope.sprayWallUuid) {
+          variables.sprayWallUuid = boardScope.sprayWallUuid;
+        }
       }
       if (supplement) {
         variables.audience = 'SNAPSHOT_SUPPLEMENTAL';
@@ -1049,13 +1072,17 @@ async function syncTable(
       try {
         response = await graphqlFetch<Record<string, SyncResult>>(supplement ? supplementalQuery : query, variables);
       } catch (cause) {
-        if (!supplement || !rejectsSnapshotSupplement(cause)) throw cause;
+        if (!supplement || !rejectsSnapshotSupplement(cause)) {
+          throw cause;
+        }
         let cleared = false;
         await runPullWrite(
           db,
           async (transaction) => {
             cleared = false;
-            if (!canWrite()) return;
+            if (!canWrite()) {
+              return;
+            }
             await setCheckpoint(transaction, checkpointKey, {
               updatedAt: checkpoint!.updatedAt,
               syncSeq: checkpoint!.syncSeq,
@@ -1064,7 +1091,9 @@ async function syncTable(
           },
           { site: 'supplement-clear' },
         );
-        if (!cleared) return finish(false);
+        if (!cleared) {
+          return finish(false);
+        }
         supplement = null;
         cursor = { updatedAt: checkpoint!.updatedAt, syncSeq: checkpoint!.syncSeq };
         continue;
@@ -1074,7 +1103,9 @@ async function syncTable(
       // Re-check after the await: the wipe (or this scope's purge) may have
       // started AND fully completed while this page was on the wire. This is the
       // check that discards an in-flight page.
-      if (isSigningOut() || hasPurgeLanded(purgeToken, purgeKey) || isBackgrounded()) return finish(false);
+      if (isSigningOut() || hasPurgeLanded(purgeToken, purgeKey) || isBackgrounded()) {
+        return finish(false);
+      }
 
       assertSyncPageProgress(result, cursor);
       if (result.documents.length === 0) {
@@ -1085,19 +1116,25 @@ async function syncTable(
             db,
             async (transaction) => {
               promoted = false;
-              if (!canWrite()) return;
+              if (!canWrite()) {
+                return;
+              }
               await setCheckpoint(transaction, checkpointKey, artifactWatermark);
               promoted = true;
             },
             { site: 'supplement-promote' },
           );
-          if (!promoted) return finish(false);
+          if (!promoted) {
+            return finish(false);
+          }
           supplement = null;
           cursor = artifactWatermark;
           lastCursor = artifactWatermark;
           continue;
         }
-        if (onEmptyPage && (await onEmptyPage())) return finish(true);
+        if (onEmptyPage && (await onEmptyPage())) {
+          return finish(true);
+        }
         break;
       }
       const missingRefreshColumns = refreshColumnsFor(tableName, boardScope?.boardType).filter((column) =>
@@ -1109,7 +1146,9 @@ async function syncTable(
       // A later ordinary delta can also erase a previously repaired field.
       // Invalidate coverage even when this catalog already completed a refresh.
       const clearDownloadCoverage = !refresh && missingRefreshColumns.length > 0;
-      if (clearDownloadCoverage) fullDownload = false;
+      if (clearDownloadCoverage) {
+        fullDownload = false;
+      }
       const pageSupplement = supplement;
 
       const committed = await upsertDocuments(
@@ -1172,7 +1211,9 @@ async function syncTable(
           },
         },
       );
-      if (!committed) return finish(false);
+      if (!committed) {
+        return finish(false);
+      }
       lastCursor = pageSupplement && !result.hasMore ? pageSupplement.artifactWatermark : result.cursor;
 
       // Side effects that belong to the page but not to the row — today only the
@@ -1212,7 +1253,9 @@ async function syncTable(
 
     // A retry can arrive during the terminal page too. Its rows remain committed,
     // but the queued snapshot retry must run before this scope declares completion.
-    if (shouldContinueScope && !(await shouldContinueScope())) return finish(false);
+    if (shouldContinueScope && !(await shouldContinueScope())) {
+      return finish(false);
+    }
     if (revision && boardScope && (refresh || fullDownload) && !completedAtTail) {
       let completed = false;
       // The read-then-upgrade case runPullWrite's docblock names: in `'refresh'`
@@ -1224,7 +1267,9 @@ async function syncTable(
         db,
         async (transaction) => {
           completed = false;
-          if (!canWrite()) return;
+          if (!canWrite()) {
+            return;
+          }
           await markSchemaRefreshComplete(
             transaction,
             tableName,
@@ -1236,7 +1281,9 @@ async function syncTable(
         },
         { site: 'refresh-tail' },
       );
-      if (!completed) return finish(false);
+      if (!completed) {
+        return finish(false);
+      }
     }
 
     // Completion requires a terminal page; malformed empty/nonadvancing pages throw.
@@ -1283,18 +1330,24 @@ async function processDeletions(
   while (hasMore) {
     // Sign-out is wiping local data: stop before this page writes the old
     // user's rows back (mirrors the drainer's guard).
-    if (isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded()) return { reachedTail: false };
+    if (isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded()) {
+      return { reachedTail: false };
+    }
     const response = await graphqlFetch<{ syncDeletions: SyncDeletionsResult }>(SYNC_DELETIONS_QUERY, {
       cursor,
       limit: PAGE_LIMIT,
     });
     const result = response.syncDeletions;
 
-    if (isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded()) return { reachedTail: false };
+    if (isSigningOut() || hasPurgeLanded(purgeToken) || isBackgrounded()) {
+      return { reachedTail: false };
+    }
 
     // Empty page can't advance the cursor; break to avoid an infinite loop if
     // the backend returns deletions:[] with hasMore:true (I2).
-    if (result.deletions.length === 0) break;
+    if (result.deletions.length === 0) {
+      break;
+    }
 
     // Apply one fetched page and its cursor atomically. The old one-autocommit-
     // per-tombstone path made a large replay expensive and exposed a crash gap:
@@ -1330,7 +1383,9 @@ async function processDeletions(
 
           for (const deletion of result.deletions) {
             const config = TABLE_CONFIGS[deletion.tableName];
-            if (!config) continue;
+            if (!config) {
+              continue;
+            }
 
             const pkColumns = config.primaryKeyColumns;
 
@@ -1451,7 +1506,9 @@ async function processDeletions(
             // on the server. A user-table tombstone always counts. Those are the
             // climber's own rows, few, and can be on screen from the network without
             // ever having been pulled into SQLite.
-            if (config.isPerBoard && rowsDeleted === 0) continue;
+            if (config.isPerBoard && rowsDeleted === 0) {
+              continue;
+            }
             pageInvalidations.push({ keys: config.invalidateKeys, board: changedBoard });
           }
 
@@ -1467,7 +1524,9 @@ async function processDeletions(
         { site: 'deletions-page' },
       );
     } catch (error) {
-      if (error instanceof DeletionPageAbortedError) return { reachedTail: false };
+      if (error instanceof DeletionPageAbortedError) {
+        return { reachedTail: false };
+      }
       throw error;
     }
 
@@ -1485,14 +1544,18 @@ async function processDeletions(
     }
 
     const deletedWalls = pageDeletedRows.get('spray_walls');
-    if (deletedWalls) invalidateDeletedSprayWalls(invalidations, deletedWalls);
+    if (deletedWalls) {
+      invalidateDeletedSprayWalls(invalidations, deletedWalls);
+    }
 
     // Queue as soon as this page commits, not at the stream tail: page N can
     // commit and advance its checkpoint, then a later request can fail. The
     // retry resumes after page N, so keys only gathered at the tail would leave
     // those deleted rows in React Query for the rest of the app process. The
     // cycle flushes the batch on every exit, a throw included.
-    for (const { keys, board } of pageInvalidations) invalidations.add(keys, board);
+    for (const { keys, board } of pageInvalidations) {
+      invalidations.add(keys, board);
+    }
 
     totalProcessed += result.deletions.length;
     onProgress?.(totalProcessed);
@@ -1547,7 +1610,9 @@ function settleManifestPublicationStateOnce(
   cache: ManifestResolutionCache,
   options: { countError?: boolean } = {},
 ): { failOpen: boolean } {
-  if (cache.failurePolicy) return cache.failurePolicy;
+  if (cache.failurePolicy) {
+    return cache.failurePolicy;
+  }
 
   if (resolution.status !== 'error') {
     manifestFailureCounts.delete(db);
@@ -1558,7 +1623,9 @@ function settleManifestPublicationStateOnce(
   // A complete-scope grades retrofit may share this fetch with a later fresh
   // scope. Its error neither waits nor consumes the fresh board's two chances;
   // leave the cache unsettled so the eligible path can count it if reached.
-  if (options.countError === false) return { failOpen: false };
+  if (options.countError === false) {
+    return { failOpen: false };
+  }
 
   // Deliberately process-local rather than SQLite-backed. Persisting this
   // optional publication counter introduced a forbidden post-sign-out write:
@@ -1632,7 +1699,9 @@ async function settleBootstrapFailure(
   const written = await runPullWrite(
     db,
     async (transaction) => {
-      if (!input.canWrite()) return null;
+      if (!input.canWrite()) {
+        return null;
+      }
       const rows = await writeBootstrapRetryRows(transaction, scopeKey, scheduled);
       if (input.forcePagedFallback || isTerminal(rows)) {
         await markBootstrapPagedFallback(transaction, scopeKey);
@@ -1646,7 +1715,9 @@ async function settleBootstrapFailure(
     },
     { site: 'bootstrap-settle', refusedWhen: (rows) => rows === null },
   );
-  if (!written) return { state, failureKind, expected, cause, persisted: false, refused: true };
+  if (!written) {
+    return { state, failureKind, expected, cause, persisted: false, refused: true };
+  }
   return { state: written, failureKind, expected, cause, persisted: true, refused: false };
 }
 
@@ -1654,7 +1725,9 @@ async function resolveManifestOnce(
   source: SnapshotSource,
   cache: ManifestResolutionCache,
 ): Promise<ManifestResolution> {
-  if (cache.value) return cache.value;
+  if (cache.value) {
+    return cache.value;
+  }
   let raw: unknown;
   try {
     raw = await source.fetchManifest();
@@ -1855,8 +1928,12 @@ async function runBootstrapPhase(params: {
    * laundered as a scope purge, because we cannot prove which namespace it is in.
    */
   const teardownVerdict = (scopeKey: string): TeardownVerdict | null => {
-    if (isSigningOut() || hasPurgeLanded(purgeToken)) return { reason: 'aborted-wipe', kind: 'cycle' };
-    if (isBackgrounded()) return { reason: 'aborted-background', kind: 'cycle' };
+    if (isSigningOut() || hasPurgeLanded(purgeToken)) {
+      return { reason: 'aborted-wipe', kind: 'cycle' };
+    }
+    if (isBackgrounded()) {
+      return { reason: 'aborted-background', kind: 'cycle' };
+    }
     const namespace = purgeNamespaceForScopeKey(scopeKey);
     if (namespace !== undefined && hasPurgeLanded(purgeToken, namespace)) {
       return { reason: 'aborted-wipe', kind: 'scope' };
@@ -1871,7 +1948,9 @@ async function runBootstrapPhase(params: {
    * already reached, and the writes below have always landed in the background.
    */
   const wipeVerdict = (scopeKey: string): TeardownVerdict | null => {
-    if (isSigningOut() || hasPurgeLanded(purgeToken)) return { reason: 'aborted-wipe', kind: 'cycle' };
+    if (isSigningOut() || hasPurgeLanded(purgeToken)) {
+      return { reason: 'aborted-wipe', kind: 'cycle' };
+    }
     const namespace = purgeNamespaceForScopeKey(scopeKey);
     if (namespace !== undefined && hasPurgeLanded(purgeToken, namespace)) {
       return { reason: 'aborted-wipe', kind: 'scope' };
@@ -1910,7 +1989,9 @@ async function runBootstrapPhase(params: {
     runPullWrite(
       db,
       async (transaction) => {
-        if (wipeVerdict(scopeKey) !== null) return null;
+        if (wipeVerdict(scopeKey) !== null) {
+          return null;
+        }
         const written = await writeBootstrapRetryRows(transaction, scopeKey, state);
         await alsoInTransaction?.(transaction, written);
         return written;
@@ -1939,7 +2020,9 @@ async function runBootstrapPhase(params: {
     // Only the teardown-shaped reason: an ordinary failure ends this ATTEMPT but
     // leaves the download itself owed a terminal, which is exactly the case the
     // teardown must still report.
-    if (report.reason === 'aborted-wipe') noteScopeDownloadTerminal(report.scopeKey);
+    if (report.reason === 'aborted-wipe') {
+      noteScopeDownloadTerminal(report.scopeKey);
+    }
     rawSnapshotBootstrapError?.(report);
   };
   const funnelGuard = createDownloadFunnelGuard({
@@ -2061,12 +2144,20 @@ async function runBootstrapPhase(params: {
     entry: SnapshotManifestEntry,
   ): Promise<GradesDownloadRecord | null> => {
     const artifact = entry.grades;
-    if (!artifact || !source.downloadGradesArtifact || !isSnapshotEntryUsable(artifact)) return null;
-    if ((await getGradesBootstrapAttempts(db, scope.scopeKey)) >= MAX_GRADES_BOOTSTRAP_ATTEMPTS) return null;
+    if (!artifact || !source.downloadGradesArtifact || !isSnapshotEntryUsable(artifact)) {
+      return null;
+    }
+    if ((await getGradesBootstrapAttempts(db, scope.scopeKey)) >= MAX_GRADES_BOOTSTRAP_ATTEMPTS) {
+      return null;
+    }
     const layoutKey = purgeNamespaceKey(scope);
     const existing = gradesDownloadByLayout.get(layoutKey);
-    if (existing) return existing.aborted ? null : existing;
-    if (teardownVerdict(scope.scopeKey)) return null;
+    if (existing) {
+      return existing.aborted ? null : existing;
+    }
+    if (teardownVerdict(scope.scopeKey)) {
+      return null;
+    }
     const record: GradesDownloadRecord = {
       controller: new AbortController(),
       promise: Promise.resolve({ file: null, cause: null }),
@@ -2084,7 +2175,9 @@ async function runBootstrapPhase(params: {
         record.aborted = true;
         record.abortedReason = 'aborted-wipe';
         record.controller.abort();
-      } else if (isBackgrounded()) record.suspensionWindowOpen = true;
+      } else if (isBackgrounded()) {
+        record.suspensionWindowOpen = true;
+      }
     });
     record.promise = Promise.resolve()
       .then(() =>
@@ -2092,8 +2185,12 @@ async function runBootstrapPhase(params: {
           signal: record.controller.signal,
           downloadRequest: options?.getDownloadRequestContext?.(scope.scopeKey),
           onProgress: ({ bytesWritten, totalBytes }) => {
-            if (record.aborted) return;
-            if (!isBackgrounded()) record.suspensionWindowOpen = false;
+            if (record.aborted) {
+              return;
+            }
+            if (!isBackgrounded()) {
+              record.suspensionWindowOpen = false;
+            }
             const resolved = resolveDownloadFraction({
               entry: artifact,
               bytesWritten,
@@ -2102,26 +2199,30 @@ async function runBootstrapPhase(params: {
             });
             anchor = resolved.anchor;
             record.fraction = resolved.fraction;
-            if (record.progressScopeKey)
+            if (record.progressScopeKey) {
               reportDownload(
                 record.progressScopeKey,
                 'grades',
                 resolved.fraction === null ? null : resolved.fraction * 0.5,
               );
+            }
           },
         }),
       )
       .then(
         (file) => {
-          if (file) gradesArtifactPaths.add(file.filePath);
+          if (file) {
+            gradesArtifactPaths.add(file.filePath);
+          }
           record.fraction = file ? 1 : record.fraction;
           return { file: file ?? null, cause: null };
         },
         (cause: unknown) => {
           // A foreground byte closes the suspension window. Even with the
           // window open, HTTP, disk and programming errors spend real retries.
-          if (!record.abortedReason && record.suspensionWindowOpen && isSnapshotTransferInterruption(cause))
+          if (!record.abortedReason && record.suspensionWindowOpen && isSnapshotTransferInterruption(cause)) {
             record.abortedReason = 'aborted-background';
+          }
           return { file: null, cause };
         },
       )
@@ -2137,8 +2238,9 @@ async function runBootstrapPhase(params: {
 
   const gradesVerdict = (scope: BoardScope, record: GradesDownloadRecord): TeardownVerdict | null => {
     // Background never cancels work which this foreground cycle already started.
-    if (record.aborted || isSigningOut() || hasPurgeLanded(purgeToken, purgeNamespaceKey(scope)))
+    if (record.aborted || isSigningOut() || hasPurgeLanded(purgeToken, purgeNamespaceKey(scope))) {
       return { reason: 'aborted-wipe', kind: hasPurgeLanded(purgeToken) || isSigningOut() ? 'cycle' : 'scope' };
+    }
     const verdict = teardownVerdict(scope.scopeKey);
     return verdict?.reason === 'aborted-background' && record.startedInForeground ? null : verdict;
   };
@@ -2149,14 +2251,18 @@ async function runBootstrapPhase(params: {
     importedLayout?: { climbWatermark: SyncCheckpoint; artifactBuiltAt?: string },
   ): Promise<TeardownVerdict['kind'] | null> => {
     const record = await prefetchGrades(scope, entry);
-    if (!record) return teardownVerdict(scope.scopeKey)?.kind ?? null;
+    if (!record) {
+      return teardownVerdict(scope.scopeKey)?.kind ?? null;
+    }
     record.progressScopeKey = scope.scopeKey;
     const emitGradeProgress = (): void =>
       reportDownload(scope.scopeKey, 'grades', record.fraction === null ? null : record.fraction * 0.5);
     emitGradeProgress();
     // Heartbeats keep the screen hold alive on a long, stalled native transfer.
     const heartbeat = setInterval(() => {
-      if (record.aborted || record.progressScopeKey === null) return;
+      if (record.aborted || record.progressScopeKey === null) {
+        return;
+      }
       onProgress?.({ phase: 'bootstrap', currentTable: scope.scopeKey, documentsProcessed: 0 });
       emitGradeProgress();
     }, 20_000);
@@ -2245,7 +2351,9 @@ async function runBootstrapPhase(params: {
       const recorded = await writeScopeMetadata(scope.scopeKey, 'grades-bootstrap-attempt', async (transaction) => {
         counted.attempt = await recordGradesBootstrapAttempt(transaction, scope.scopeKey);
       });
-      if (!recorded) return abortRefusedWrite(scope.scopeKey, 'grades-import', cause);
+      if (!recorded) {
+        return abortRefusedWrite(scope.scopeKey, 'grades-import', cause);
+      }
       onSnapshotBootstrapError?.({
         scopeKey: scope.scopeKey,
         stage: 'grades-import',
@@ -2312,7 +2420,9 @@ async function runBootstrapPhase(params: {
       // boundary and cannot move a purge check.
       const progressThrottle = createSnapshotProgressThrottle({ now });
       const emitSnapshotFrame = (frame: SnapshotBootstrapProgress | null): void => {
-        if (!frame) return;
+        if (!frame) {
+          return;
+        }
         reportDownload(
           frame.scopeKey,
           frame.stage === 'manifest' ? 'preparing' : frame.stage === 'download' ? 'downloading' : 'unpacking',
@@ -2472,7 +2582,9 @@ async function runBootstrapPhase(params: {
                   cycleInterrupted = true;
                   break;
                 }
-                if (gradesVerdict === 'scope') continue;
+                if (gradesVerdict === 'scope') {
+                  continue;
+                }
               }
             }
           }
@@ -2621,7 +2733,9 @@ async function runBootstrapPhase(params: {
         if (bootstrapKind === 'heal-over-partial' && !isUserRequested && !(await isOnUnmeteredNetwork())) {
           const deferred = await writeRetryState(scope.scopeKey, deferHeal(retryState, evaluatedAt));
           // Refused: a wipe owns this scope now, and it schedules nothing.
-          if (!deferred) continue;
+          if (!deferred) {
+            continue;
+          }
           retryState = deferred;
           metadataSettled = true;
           if (retryState.retryAfter !== null) {
@@ -2752,7 +2866,9 @@ async function runBootstrapPhase(params: {
           // transfer this board is in the middle of is not cancelled.
           const onTeardownNotice = (): void => {
             const verdict = teardownVerdict(scope.scopeKey);
-            if (!verdict) return;
+            if (!verdict) {
+              return;
+            }
             if (verdict.reason === 'aborted-background') {
               transfer.backgroundedDuringTransfer = true;
               suspensionWindowOpen = true;
@@ -2788,7 +2904,9 @@ async function runBootstrapPhase(params: {
                   // A byte arrived while nothing is tearing us down: this
                   // transfer demonstrably survived the pocket, so a later
                   // failure is not the suspension's doing (issue #4390).
-                  if (suspensionWindowOpen && !teardownVerdict(scope.scopeKey)) suspensionWindowOpen = false;
+                  if (suspensionWindowOpen && !teardownVerdict(scope.scopeKey)) {
+                    suspensionWindowOpen = false;
+                  }
                   const resolved = resolveDownloadFraction({
                     entry,
                     bytesWritten,
@@ -2834,7 +2952,9 @@ async function runBootstrapPhase(params: {
           downloadByLayout.set(layoutKey, cachedDownload);
           // Registered even on the reuse path: the phase still owns the file for
           // the rest of the cycle and must hand it back through releaseArtifact.
-          if (cachedDownload.file) artifactImported.set(cachedDownload.file.filePath, false);
+          if (cachedDownload.file) {
+            artifactImported.set(cachedDownload.file.filePath, false);
+          }
           if (cachedDownload.file) {
             bootstrapTimings.set(scope.scopeKey, {
               bytes: entry.bytes,
@@ -2888,7 +3008,9 @@ async function runBootstrapPhase(params: {
             });
             // The terminal caption rides the same commit as the budget it describes.
             const paused = await writeRetryState(scope.scopeKey, pause.state, async (transaction, written) => {
-              if (pause.charged && isTerminal(written)) await markBootstrapPagedFallback(transaction, scope.scopeKey);
+              if (pause.charged && isTerminal(written)) {
+                await markBootstrapPagedFallback(transaction, scope.scopeKey);
+              }
             });
             if (!paused) {
               // A wipe landed while the phone was in the pocket. That is the
@@ -3103,7 +3225,9 @@ async function runBootstrapPhase(params: {
           // than the rows it must cover.
           await prefetchGrades(scope, entry);
           const beforeImport = teardownVerdict(scope.scopeKey);
-          if (beforeImport && beforeImport.reason !== 'aborted-background') throw new SnapshotWipedError();
+          if (beforeImport && beforeImport.reason !== 'aborted-background') {
+            throw new SnapshotWipedError();
+          }
           const imported = await bootstrapScopeFromSnapshot({
             db,
             scope,
@@ -3155,7 +3279,9 @@ async function runBootstrapPhase(params: {
             await clearReusedImportFailure(transaction, scope.scopeKey);
             await markBootstrapDone(transaction, scope.scopeKey, { healed: hasBoardCheckpoint });
           });
-          if (!markedDone) throw new SnapshotWipedError();
+          if (!markedDone) {
+            throw new SnapshotWipedError();
+          }
           metadataSettled = true;
           // The one settlement the guard cannot infer from a report: the scope's
           // terminal event is the Completed the board-data loop fires once the
@@ -3186,7 +3312,9 @@ async function runBootstrapPhase(params: {
             cycleInterrupted = true;
             break;
           }
-          if (gradesVerdict === 'scope') continue;
+          if (gradesVerdict === 'scope') {
+            continue;
+          }
           // Not skipped: the board-data phase delta-pulls from the watermark
           // checkpoints and fires markScopeDownloadComplete through the tail logic.
         } catch (error) {
@@ -3274,7 +3402,9 @@ async function runBootstrapPhase(params: {
           if (!importLostTheLock && download.reused) {
             const decided = await writeScopeMetadata(scope.scopeKey, 'reused-import-failure', async (transaction) => {
               freeRound.granted = (await getReusedImportFailure(transaction, scope.scopeKey)) !== entry.builtAt;
-              if (freeRound.granted) await recordReusedImportFailure(transaction, scope.scopeKey, entry.builtAt);
+              if (freeRound.granted) {
+                await recordReusedImportFailure(transaction, scope.scopeKey, entry.builtAt);
+              }
             });
             if (!decided) {
               if (abortRefusedWrite(scope.scopeKey, 'import', error) === 'cycle') {
@@ -3352,7 +3482,9 @@ async function runBootstrapPhase(params: {
         // Un-bypassable: a `break` or `continue` a future change adds below the
         // Started emission closes the funnel here whether or not it remembers to.
         funnelGuard.close();
-        if (metadataSettled) onBootstrapMetadataChanged?.({ scopeKey: scope.scopeKey });
+        if (metadataSettled) {
+          onBootstrapMetadataChanged?.({ scopeKey: scope.scopeKey });
+        }
       }
     }
   } finally {
@@ -3434,7 +3566,9 @@ async function enforceDeletionsCoverage(
   // account that is going away. Its deleteUserCheckpoints drops the coverage
   // marker and rewinds the deletions cursor to the epoch anyway, so the next
   // signed-in pull re-reads the whole retained tombstone window and re-stamps.
-  if (isSigningOut()) return;
+  if (isSigningOut()) {
+    return;
+  }
 
   // One clock reading for the whole decision. The probe below is a network
   // round-trip, so re-reading Date.now() after it would report a marker age
@@ -3471,7 +3605,9 @@ async function enforceDeletionsCoverage(
   // cannot happen.
   // (markerAgeDays is null for every verdict except `fresh` and `stale`;
   // naming it in the guard narrows it to a number for the reset report below.)
-  if (coverageAt === null || markerAgeDays === null || verdict !== 'stale') return;
+  if (coverageAt === null || markerAgeDays === null || verdict !== 'stale') {
+    return;
+  }
 
   // Reachability + auth probe. Its payload is irrelevant; only "did it resolve"
   // matters, so it asks for a single row. A rejection is reported and then
@@ -3496,7 +3632,9 @@ async function enforceDeletionsCoverage(
   // with no rebuild behind it". A board purge no longer aborts the cycle, so the
   // rebuild does happen — and a stale-coverage device stops skipping its reset
   // because somebody removed a board.
-  if (isSigningOut() || isBackgrounded() || hasPurgeLanded(purgeToken)) return;
+  if (isSigningOut() || isBackgrounded() || hasPurgeLanded(purgeToken)) {
+    return;
+  }
 
   const pendingMutations = await getPendingCount(db);
   // The STAMP is read fresh — it claims coverage as of the wipe itself, which is
@@ -3537,7 +3675,9 @@ function captureDownloadRequestOptions(options: SyncOptions): SyncOptions {
   for (const scopeKey of new Set(enabledBoards ?? [])) {
     try {
       const context = options.getDownloadRequestContext?.(scopeKey);
-      if (context) contexts.set(scopeKey, { requestId: context.requestId, batchId: context.batchId });
+      if (context) {
+        contexts.set(scopeKey, { requestId: context.requestId, batchId: context.batchId });
+      }
     } catch {
       // This request remains uncorrelated; do not borrow a later request's IDs.
     }
@@ -3582,7 +3722,9 @@ export function pullSync(
   for (const scopeKey of options?.enabledBoards ?? []) {
     try {
       const context = options?.getScopeDownloadContext?.(scopeKey);
-      if (context) contexts.set(scopeKey, { ...context });
+      if (context) {
+        contexts.set(scopeKey, { ...context });
+      }
     } catch {
       // Correlation is optional; an unavailable ledger cannot stop a pull.
     }
@@ -3633,7 +3775,9 @@ export function pullSync(
   );
   pullTails.set(db, tail);
   void tail.then(() => {
-    if (pullTails.get(db) === tail) pullTails.delete(db);
+    if (pullTails.get(db) === tail) {
+      pullTails.delete(db);
+    }
   });
   return result;
 }
@@ -3718,21 +3862,28 @@ async function performPullSync(
           getPurgeEpoch(namespace) !== (retirementEpochs.get(namespace) ?? purgeToken.namespaces.get(namespace) ?? 0)
         );
       })
-    )
+    ) {
       retirementInterrupted = true;
+    }
   });
   try {
     const confirmWallRemoval = async (scope: BoardScope): Promise<boolean> => {
-      if (scope.boardType !== 'spray') return false;
+      if (scope.boardType !== 'spray') {
+        return false;
+      }
       const row = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM spray_walls WHERE layout_id = ?', [
         scope.layoutId,
       ]);
-      if (!row || cycleAborted() || scopePurged(scope)) return false;
+      if (!row || cycleAborted() || scopePurged(scope)) {
+        return false;
+      }
       const response = await graphqlFetch<{ sprayWallByLayout?: unknown }>(CONFIRM_SPRAY_WALL_VISIBILITY_QUERY, {
         layoutId: scope.layoutId,
         ...(scope.sprayWallUuid ? { sprayWallUuid: scope.sprayWallUuid } : {}),
       });
-      if (cycleAborted() || scopePurged(scope)) return false;
+      if (cycleAborted() || scopePurged(scope)) {
+        return false;
+      }
       if (response?.sprayWallByLayout === null) {
         retiredWalls.set(scope.scopeKey, { scope, row });
         return true;
@@ -3753,7 +3904,9 @@ async function performPullSync(
     // The phase can spend a probe and a multi-table wipe; the bootstrap phase below
     // starts downloading before the deletions phase's own cycleAborted(), so check
     // here rather than let a teardown that landed during it kick off a download.
-    if (cycleAborted()) return reportInterruptedCycle();
+    if (cycleAborted()) {
+      return reportInterruptedCycle();
+    }
 
     const enabledBoards = options?.enabledBoards ?? [];
     const onProgress = options?.onProgress;
@@ -3781,16 +3934,22 @@ async function performPullSync(
       }
       if (!complete) {
         pendingDownloads.add(scope.scopeKey);
-        if (await isBootstrapDone(db, scope.scopeKey)) snapshotDownloads.add(scope.scopeKey);
+        if (await isBootstrapDone(db, scope.scopeKey)) {
+          snapshotDownloads.add(scope.scopeKey);
+        }
       } else {
         lifecycle?.complete(scope.scopeKey, 'cached');
       }
     }
-    if (cycleAborted()) return reportInterruptedCycle();
+    if (cycleAborted()) {
+      return reportInterruptedCycle();
+    }
     const downloadTrackers = new Map<string, ReturnType<typeof createScopeDownloadProgress>>();
     const reportDownload: ReportScopeDownload = (scopeKey, phase, phaseFraction, detail) => {
       const namespace = purgeNamespaceForScopeKey(scopeKey);
-      if (isSigningOut() || hasPurgeLanded(purgeToken, namespace) || !pendingDownloads.has(scopeKey)) return;
+      if (isSigningOut() || hasPurgeLanded(purgeToken, namespace) || !pendingDownloads.has(scopeKey)) {
+        return;
+      }
       let tracker = downloadTrackers.get(scopeKey);
       if (!tracker) {
         tracker = createScopeDownloadProgress({
@@ -3811,8 +3970,9 @@ async function performPullSync(
         if (
           parseOfflineBoardKey(requestedScope) &&
           !hasPurgeLanded(purgeToken, purgeNamespaceForScopeKey(requestedScope))
-        )
+        ) {
           queuedScopeKeys.add(requestedScope);
+        }
       }
       const download = tracker.offer({
         phase,
@@ -3821,7 +3981,9 @@ async function performPullSync(
         queuedScopes: Math.max(0, queuedScopeKeys.size - 1),
         pendingScopeKeys: [...queuedScopeKeys],
       });
-      if (!download) return;
+      if (!download) {
+        return;
+      }
       onProgress?.({
         phase: phase === 'finishing' ? 'board_data' : 'bootstrap',
         currentTable: phase === 'finishing' ? `board_climbs:${scopeKey}` : scopeKey,
@@ -3831,7 +3993,9 @@ async function performPullSync(
     };
     const finishGlobalStep = (): void => {
       const scopeKey = pendingDownloads.values().next().value;
-      if (scopeKey) reportDownload(scopeKey, snapshotDownloads.has(scopeKey) ? 'finishing' : 'preparing', null);
+      if (scopeKey) {
+        reportDownload(scopeKey, snapshotDownloads.has(scopeKey) ? 'finishing' : 'preparing', null);
+      }
     };
 
     // Per-scope start timestamp for ScopeDownloadCompleteInfo.durationMs, stamped
@@ -3852,11 +4016,15 @@ async function performPullSync(
     const scopeWritable = (scopeKey: string): boolean =>
       !isSigningOut() && !hasPurgeLanded(purgeToken, purgeNamespaceForScopeKey(scopeKey));
     const stampScopeStart = async (scopeKey: string): Promise<void> => {
-      if (scopeStartedAt.has(scopeKey)) return;
+      if (scopeStartedAt.has(scopeKey)) {
+        return;
+      }
       // A board already complete when the cycle began has no download to time.
       // Stamping it anyway was a write per board per cycle that the
       // completion marker then deleted again.
-      if (!pendingDownloads.has(scopeKey)) return;
+      if (!pendingDownloads.has(scopeKey)) {
+        return;
+      }
       lifecycle?.start(scopeKey);
       // Read and written under one lock: the stamp is read-modify-write, and a
       // read on the main connection can be older than the last commit.
@@ -3879,7 +4047,9 @@ async function performPullSync(
         // A re-enable after interrupted cancellation can retain the legacy
         // once-ever Started marker. Observe this request when work actually
         // touches its scope, independently of that older funnel marker.
-        if (scopeWritable(scopeKey)) options?.onScopeDownloadObserved?.({ scopeKey, complete: false });
+        if (scopeWritable(scopeKey)) {
+          options?.onScopeDownloadObserved?.({ scopeKey, complete: false });
+        }
       }
     };
 
@@ -3903,14 +4073,18 @@ async function performPullSync(
       // Cheap pre-check on the main connection: almost every call finds the
       // marker. The decision itself is re-made under the writer lock below, so a
       // stale read here can only cost a transaction, never a second Started.
-      if (await isScopeDownloadStarted(db, info.scopeKey)) return;
+      if (await isScopeDownloadStarted(db, info.scopeKey)) {
+        return;
+      }
       const decision = { emit: false };
       await runGuardedPullWrite(
         db,
         { site: 'scope-download-started', canWrite: () => scopeWritable(info.scopeKey) },
         async (transaction) => {
           decision.emit = false;
-          if (await isScopeDownloadStarted(transaction, info.scopeKey)) return;
+          if (await isScopeDownloadStarted(transaction, info.scopeKey)) {
+            return;
+          }
           await markScopeDownloadStarted(transaction, info.scopeKey);
           // BACKFILL, NOT A START. A scope whose download already completed —
           // every board on a device that upgrades into this build — is not
@@ -3925,7 +4099,9 @@ async function performPullSync(
       );
       // Emitted after the commit, never from inside the attempt: a retried
       // attempt must not announce the same Started twice.
-      if (decision.emit) options?.onScopeDownloadStart?.(info);
+      if (decision.emit) {
+        options?.onScopeDownloadStart?.(info);
+      }
     };
     // Per-scope payload size and stage timings, recorded by the bootstrap phase and
     // read back by Completed below. Run-local on purpose: a cycle that did not do
@@ -3959,13 +4135,17 @@ async function performPullSync(
       });
       skipBootstrapPagedPull = bootstrapPhase.skipPagedPull;
       for (const scopeKey of pendingDownloads) {
-        if (await isBootstrapDone(db, scopeKey)) snapshotDownloads.add(scopeKey);
+        if (await isBootstrapDone(db, scopeKey)) {
+          snapshotDownloads.add(scopeKey);
+        }
       }
       // The bootstrap phase latches lifecycle teardown across its long native
       // awaits. If the app foregrounds again before the rejected download is
       // handled, the live outer guard is already clear; do not let that stale
       // cycle continue into deletions or paged pulls.
-      if (bootstrapPhase.cycleInterrupted) return reportInterruptedCycle();
+      if (bootstrapPhase.cycleInterrupted) {
+        return reportInterruptedCycle();
+      }
     }
 
     // Deletions FIRST, table pulls second. This ordering is what makes a
@@ -3974,7 +4154,9 @@ async function performPullSync(
     // Applied after the pulls, a tombstone sharing the recreated row's timestamp
     // would delete data this cycle just wrote, and the strict > cursor would
     // never fetch it again.
-    if (cycleAborted()) return reportInterruptedCycle();
+    if (cycleAborted()) {
+      return reportInterruptedCycle();
+    }
     onProgress?.({ phase: 'deletions', currentTable: null, documentsProcessed: 0 });
     const deletionsResult = await processDeletions(
       db,
@@ -4006,13 +4188,17 @@ async function performPullSync(
         { site: 'deletions-coverage', canWrite: () => !isSigningOut() && !hasPurgeLanded(purgeToken) },
         (transaction) => setDeletionsCoverageAt(transaction, Date.now()),
       );
-      if (!stamped) return reportInterruptedCycle();
+      if (!stamped) {
+        return reportInterruptedCycle();
+      }
     }
     finishGlobalStep();
 
     let allUserTablesReachedTail = true;
     for (const tableName of USER_DATA_TABLES) {
-      if (cycleAborted()) return reportInterruptedCycle();
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
       onProgress?.({ phase: 'user_data', currentTable: tableName, documentsProcessed: totalDocuments });
       const baseCount = totalDocuments;
       const userTableResult = await syncTable(
@@ -4028,7 +4214,9 @@ async function performPullSync(
         },
         options?.onSchemaDrift,
       );
-      if (!userTableResult.reachedTail) allUserTablesReachedTail = false;
+      if (!userTableResult.reachedTail) {
+        allUserTablesReachedTail = false;
+      }
       finishGlobalStep();
     }
 
@@ -4041,14 +4229,18 @@ async function performPullSync(
     // Guarded, symmetric to the scope-complete block below: the last user table's
     // in-page check is one await back, so a global wipe landing in that window
     // would otherwise stamp `user_data_complete` over data that is being deleted.
-    if (cycleAborted()) return reportInterruptedCycle();
+    if (cycleAborted()) {
+      return reportInterruptedCycle();
+    }
     if (allUserTablesReachedTail) {
       // A cheap pre-check on the main connection: once the marker is down, every
       // later cycle has nothing to write. A stale "already complete" can only
       // skip a write, which is the safe direction; the decision to write is
       // re-made under the lock.
       const userDataWasComplete = await isUserDataComplete(db);
-      if (cycleAborted()) return reportInterruptedCycle();
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
       if (!userDataWasComplete) {
         const marker = { newlyComplete: false };
         // Guarded inside the lock (issue #5851): a sign-out wipe that lands while
@@ -4059,17 +4251,27 @@ async function performPullSync(
           { site: 'user-data-complete', canWrite: () => !cycleAborted() },
           async (transaction) => {
             marker.newlyComplete = !(await isUserDataComplete(transaction));
-            if (marker.newlyComplete) await markUserDataComplete(transaction);
+            if (marker.newlyComplete) {
+              await markUserDataComplete(transaction);
+            }
           },
         );
-        if (!marked || cycleAborted()) return reportInterruptedCycle();
+        if (!marked || cycleAborted()) {
+          return reportInterruptedCycle();
+        }
         // A local reader may have declined earlier in this cycle while the
         // completion gate was closed. Wake it even when no tick rows changed,
         // once per completed initial sync rather than on every empty pull.
-        if (marker.newlyComplete) invalidations.addFilters({ queryKey: ['localTicks'] });
+        if (marker.newlyComplete) {
+          invalidations.addFilters({ queryKey: ['localTicks'] });
+        }
       }
-    } else allPullsReachedTail = false;
-    if (!deletionsResult.reachedTail) allPullsReachedTail = false;
+    } else {
+      allPullsReachedTail = false;
+    }
+    if (!deletionsResult.reachedTail) {
+      allPullsReachedTail = false;
+    }
     // The tombstones and all seven user tables, as one refresh. After the marker
     // on purpose: a local reader gated on `user_data_complete` (the logbook) has
     // to find it when the refetch this starts runs.
@@ -4100,8 +4302,12 @@ async function performPullSync(
       // body, which leaves through a dozen `continue`s; the last scope is flushed
       // after the loop, and an early return by the cycle's `finally`.
       invalidations.flush();
-      if (cycleAborted()) return reportInterruptedCycle();
-      if (scopePurged(boardScope)) continue;
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
+      if (scopePurged(boardScope)) {
+        continue;
+      }
       const scopeKey = boardScope.scopeKey;
       // No-op when the bootstrap phase already stamped this scope; the paged-only
       // path (no snapshotSource) starts its duration clock here.
@@ -4109,7 +4315,9 @@ async function performPullSync(
       // `scope-download-started:` is a sync_meta write the teardown deletes and no
       // other path can clear, so a purge landing across that await must not leave
       // one behind for rows that are gone.
-      if (scopePurged(boardScope)) continue;
+      if (scopePurged(boardScope)) {
+        continue;
+      }
       const phases = phaseTimings(scopeKey);
       // Started (issue #4316), the paged half — and the catch-all. Every scope
       // reaches this line on every path: a build with no snapshot source, a scope
@@ -4118,26 +4326,38 @@ async function performPullSync(
       // phase already announced is a no-op here thanks to the durable marker, so
       // it keeps its 'snapshot' intent and its artifact size.
       await emitScopeDownloadStartOnce({ scopeKey, pathIntent: 'paged', artifactBytes: null });
-      if (cycleAborted()) return reportInterruptedCycle();
-      if (scopePurged(boardScope)) continue;
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
+      if (scopePurged(boardScope)) {
+        continue;
+      }
       // A fresh scope waiting on a snapshot retry skips its paged pull: its
       // bootstrap failed this cycle with budget left, or a cooldown an earlier
       // cycle scheduled is still running. The crawl would be round trips the
       // retry throws away, and its first-page checkpoint would turn that retry
       // into a heal. Never a scope the bootstrap has finished with (#6306).
-      if (skipBootstrapPagedPull.has(scopeKey)) continue;
+      if (skipBootstrapPagedPull.has(scopeKey)) {
+        continue;
+      }
       let allTablesReachedTail = true;
       let yieldedForRetry = false;
       let observedNoRetryRequest = retryRequestsAtBootstrap.get(scopeKey) !== true;
       const continuePagedScope =
         options?.snapshotSource && pendingDownloads.has(scopeKey)
           ? async (executor: SqlExecutor = db): Promise<boolean> => {
-              if (yieldedForRetry) return false;
+              if (yieldedForRetry) {
+                return false;
+              }
               const requested = await hasUserRequestedBootstrapRetry(executor, scopeKey);
-              if (!requested) observedNoRetryRequest = true;
+              if (!requested) {
+                observedNoRetryRequest = true;
+              }
               // A request this cycle already tried may have fallen back because
               // the artifact is absent. It must keep paging rather than yield forever.
-              if (requested && observedNoRetryRequest) yieldedForRetry = true;
+              if (requested && observedNoRetryRequest) {
+                yieldedForRetry = true;
+              }
               return !yieldedForRetry;
             }
           : undefined;
@@ -4147,7 +4367,9 @@ async function performPullSync(
           rowsProcessed: scopeRowsProcessed + rowsProcessed,
         });
       for (const tableName of BOARD_DATA_TABLES) {
-        if (cycleAborted()) return reportInterruptedCycle();
+        if (cycleAborted()) {
+          return reportInterruptedCycle();
+        }
         if (scopePurged(boardScope)) {
           // Not `continue` on the OUTER loop's terms: clearing the flag is what
           // stops the completion block below from being reached through this
@@ -4197,9 +4419,11 @@ async function performPullSync(
         emitBoardProgress(rowsProcessed);
         scopeRowsProcessed += rowsProcessed;
         const tableMs = Date.now() - tableStartedAt;
-        if (tableName === 'board_climbs') phases.climbsPullMs += tableMs;
-        else if (tableName === 'board_climb_stats') phases.statsPullMs += tableMs;
-        else if (tableName === 'board_climb_grades') {
+        if (tableName === 'board_climbs') {
+          phases.climbsPullMs += tableMs;
+        } else if (tableName === 'board_climb_stats') {
+          phases.statsPullMs += tableMs;
+        } else if (tableName === 'board_climb_grades') {
           // gradesPullMs accumulates unconditionally — it is a real measurement of
           // this cycle either way. The row count is absent-when-unknown (#4393): a
           // crawl that resumed from an EARLIER cycle's checkpoint consumed only a
@@ -4219,8 +4443,12 @@ async function performPullSync(
         }
         // Release the single-flight owner now; another queued board must not
         // turn the explicit snapshot retry back into a wait behind a long crawl.
-        if (yieldedForRetry) return reportInterruptedCycle();
-        if (retiredWalls.has(scopeKey)) break;
+        if (yieldedForRetry) {
+          return reportInterruptedCycle();
+        }
+        if (retiredWalls.has(scopeKey)) {
+          break;
+        }
       }
       // Gate for local-first reads: only a scope whose climbs, stats AND grades
       // (every BOARD_DATA_TABLES entry) have all pulled to the tail may serve
@@ -4235,16 +4463,26 @@ async function performPullSync(
       // landing in that window would queue this write BEHIND the delete. The
       // table-loop's `allTablesReachedTail = false` never runs after the FINAL
       // table, so it cannot cover this.
-      if (cycleAborted()) return reportInterruptedCycle();
-      if (scopePurged(boardScope) || retiredWalls.has(scopeKey)) continue;
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
+      if (scopePurged(boardScope) || retiredWalls.has(scopeKey)) {
+        continue;
+      }
       if (allTablesReachedTail) {
         // A cheap pre-check on the main connection. A board complete before this
         // cycle has nothing to write, and a stale "complete" can only skip a
         // write, which is the safe direction.
         const completeBeforeLock = await isScopeDownloadComplete(db, scopeKey);
-        if (cycleAborted()) return reportInterruptedCycle();
-        if (scopePurged(boardScope)) continue;
-        if (completeBeforeLock && !continuePagedScope) continue;
+        if (cycleAborted()) {
+          return reportInterruptedCycle();
+        }
+        if (scopePurged(boardScope)) {
+          continue;
+        }
+        if (completeBeforeLock && !continuePagedScope) {
+          continue;
+        }
         // One transaction for the decision and the marker, with the teardown
         // guards read INSIDE the writer lock (issue #5851). removeBoardScopeData
         // holds that lock for seconds, so a completion that waited behind it (or
@@ -4264,9 +4502,15 @@ async function performPullSync(
           db,
           async (transaction) => {
             completion.committed = false;
-            if (cycleAborted() || scopePurged(boardScope)) return;
-            if (continuePagedScope && !(await continuePagedScope(transaction))) return;
-            if (cycleAborted() || scopePurged(boardScope)) return;
+            if (cycleAborted() || scopePurged(boardScope)) {
+              return;
+            }
+            if (continuePagedScope && !(await continuePagedScope(transaction))) {
+              return;
+            }
+            if (cycleAborted() || scopePurged(boardScope)) {
+              return;
+            }
             completion.wasScopeComplete = await isScopeDownloadComplete(transaction, scopeKey);
             if (!completion.wasScopeComplete) {
               // Clears the persisted start stamp as well as writing the complete marker.
@@ -4283,14 +4527,26 @@ async function performPullSync(
           { site: 'scope-complete' },
         );
         if (!completion.committed) {
-          if (yieldedForRetry) return reportInterruptedCycle();
-          if (continuePagedScope) allPullsReachedTail = false;
-          if (cycleAborted()) return reportInterruptedCycle();
+          if (yieldedForRetry) {
+            return reportInterruptedCycle();
+          }
+          if (continuePagedScope) {
+            allPullsReachedTail = false;
+          }
+          if (cycleAborted()) {
+            return reportInterruptedCycle();
+          }
           continue;
         }
-        if (cycleAborted()) return reportInterruptedCycle();
-        if (scopePurged(boardScope)) continue;
-        if (completion.wasScopeComplete) continue;
+        if (cycleAborted()) {
+          return reportInterruptedCycle();
+        }
+        if (scopePurged(boardScope)) {
+          continue;
+        }
+        if (completion.wasScopeComplete) {
+          continue;
+        }
         reportDownload(scopeKey, 'finishing', 1);
         downloadTrackers.get(scopeKey)?.cancel();
         pendingDownloads.delete(scopeKey);
@@ -4306,7 +4562,9 @@ async function performPullSync(
         // Should be unreachable because stampScopeStart runs at the top of this
         // loop for every scope. If that invariant breaks, skip telemetry rather
         // than emit a misleading 0ms duration.
-        if (startedAt === undefined) continue;
+        if (startedAt === undefined) {
+          continue;
+        }
         // A stamp older than the plausibility window is a stamp nobody cleared,
         // not a download that ran for days (a crash between stamp and completion,
         // or an app the user simply did not open). Report the event with a null
@@ -4340,24 +4598,35 @@ async function performPullSync(
     // Ordinary deltas retain priority and their own checkpoint, including on cellular.
     // Only already-complete catalogs need this conservative replay after an upgrade.
     for (const boardScope of prioritizeDownloadScopes(boardScopes, options?.getPriorityBoards)) {
-      if (cycleAborted()) return reportInterruptedCycle();
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
       if (
         retiredWalls.has(boardScope.scopeKey) ||
         scopePurged(boardScope) ||
         !(await isScopeDownloadComplete(db, boardScope.scopeKey))
-      )
+      ) {
         continue;
+      }
       for (const tableName of BOARD_DATA_TABLES) {
         const revision = refreshRevisionFor(tableName, boardScope.boardType);
-        if (!revision) continue;
+        if (!revision) {
+          continue;
+        }
         const state = await getSchemaRefreshState(db, tableName, boardScope.scopeKey);
-        if (state && state.revision >= revision && state.complete) continue;
-        if (cycleAborted() || scopePurged(boardScope)) break;
+        if (state && state.revision >= revision && state.complete) {
+          continue;
+        }
+        if (cycleAborted() || scopePurged(boardScope)) {
+          break;
+        }
         const shouldContinue = async (): Promise<boolean> =>
           !cycleAborted() &&
           !scopePurged(boardScope) &&
           (boardScope.boardType === 'spray' || (await (options?.isOnUnmeteredNetwork?.() ?? false)));
-        if (!(await shouldContinue())) continue;
+        if (!(await shouldContinue())) {
+          continue;
+        }
         try {
           await syncTable(
             db,
@@ -4381,7 +4650,9 @@ async function performPullSync(
           // was refused before it wrote, so the revision stays where it was and a
           // later cycle retries once the backend has the column. Every other
           // error (network, malformed page) still fails the cycle as before.
-          if (!(error instanceof RefreshColumnsMissingError)) throw error;
+          if (!(error instanceof RefreshColumnsMissingError)) {
+            throw error;
+          }
           console.warn(`[Sync] refresh deferred for ${tableName} in ${boardScope.scopeKey}: ${error.message}`);
         }
       }
@@ -4402,8 +4673,12 @@ async function performPullSync(
     const holdIndex = options?.holdIndex;
     if (holdIndex) {
       for (const boardScope of prioritizeDownloadScopes(boardScopes, options?.getPriorityBoards)) {
-        if (cycleAborted()) return reportInterruptedCycle();
-        if (scopePurged(boardScope) || retiredWalls.has(boardScope.scopeKey)) continue;
+        if (cycleAborted()) {
+          return reportInterruptedCycle();
+        }
+        if (scopePurged(boardScope) || retiredWalls.has(boardScope.scopeKey)) {
+          continue;
+        }
         try {
           await ensureHoldIndex(db, boardScope, {
             parseHoldRows: holdIndex.parseHoldRows,
@@ -4415,8 +4690,11 @@ async function performPullSync(
           });
         } catch (error) {
           try {
-            if (holdIndex.onError) holdIndex.onError(error, boardScope.scopeKey);
-            else console.warn(`[Sync] holds index build failed for ${boardScope.scopeKey}:`, error);
+            if (holdIndex.onError) {
+              holdIndex.onError(error, boardScope.scopeKey);
+            } else {
+              console.warn(`[Sync] holds index build failed for ${boardScope.scopeKey}:`, error);
+            }
           } catch {
             // A broken reporter must not turn a derived-data miss into a failed cycle.
           }
@@ -4427,7 +4705,9 @@ async function performPullSync(
     // Retirement belongs to a successfully completed cycle: even an unrelated
     // scope failure defers these removals until a later cycle reaches every tail.
     if (allPullsReachedTail && retiredWalls.size > 0) {
-      if (cycleAborted()) return reportInterruptedCycle();
+      if (cycleAborted()) {
+        return reportInterruptedCycle();
+      }
       const candidates = [...retiredWalls.values()].filter(({ scope }) => !scopePurged(scope));
       const releases: (() => void)[] = [];
       const expectedEpochs = new Map<string, number>();
@@ -4466,7 +4746,9 @@ async function performPullSync(
               // Both snapshots use SELECT * through the same SQLite driver. Compare
               // the whole row: sync_seq is a stable ID, not an update generation.
               // Any mismatch conservatively keeps a newer or differently shaped row.
-              if (!current || JSON.stringify(current) !== JSON.stringify(row)) continue;
+              if (!current || JSON.stringify(current) !== JSON.stringify(row)) {
+                continue;
+              }
               await removeBoardScopeRows(transaction, scope, scope.scopeKey, []);
               deletedRows.push(row);
               deletedScopes.push(scope);
@@ -4493,10 +4775,14 @@ async function performPullSync(
           invalidations.flush();
         }
       } catch (error) {
-        if (error instanceof SprayWallRetirementInterruptedError) return reportInterruptedCycle();
+        if (error instanceof SprayWallRetirementInterruptedError) {
+          return reportInterruptedCycle();
+        }
         throw error;
       } finally {
-        for (const release of releases) release();
+        for (const release of releases) {
+          release();
+        }
       }
     }
     invalidations.flush();

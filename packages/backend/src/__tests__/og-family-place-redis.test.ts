@@ -37,10 +37,14 @@ async function requestGym() {
     headers: {} as Record<string, unknown>,
     writeHead(status: number, headers?: Record<string, unknown>) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body?: string | Buffer) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name: string, value: unknown) {
       this.headers[name] = value;
@@ -80,7 +84,9 @@ let redis: Redis;
 
 async function clearSearchCache() {
   const keys = await redis.keys(SEARCH_CACHE_KEYS);
-  if (keys.length > 0) await redis.del(...keys);
+  if (keys.length > 0) {
+    await redis.del(...keys);
+  }
 }
 
 beforeAll(async () => {

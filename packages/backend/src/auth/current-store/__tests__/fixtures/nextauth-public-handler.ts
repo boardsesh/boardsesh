@@ -77,14 +77,18 @@ function cookiesFromHeader(header: string | undefined): Record<string, string> {
   return Object.fromEntries(
     (header ?? '').split(';').flatMap((part) => {
       const separator = part.indexOf('=');
-      if (separator < 1) return [];
+      if (separator < 1) {
+        return [];
+      }
       return [[part.slice(0, separator).trim(), decodeURIComponent(part.slice(separator + 1).trim())]];
     }),
   );
 }
 
 function sessionCookie(cookies: Record<string, string>): string | undefined {
-  if (cookies[cookieName]) return cookies[cookieName];
+  if (cookies[cookieName]) {
+    return cookies[cookieName];
+  }
   const chunks = Object.entries(cookies)
     .filter(([name]) => new RegExp(`^${cookieName.replaceAll('.', '\\.')}\\.\\d+$`).test(name))
     .sort(([first], [second]) => Number(first.split('.').at(-1)) - Number(second.split('.').at(-1)));
@@ -103,9 +107,13 @@ async function body(request: IncomingMessage): Promise<Record<string, unknown>> 
   const timer = setTimeout(() => request.destroy(new Error('Fixture body deadline')), 2000);
   try {
     for await (const chunk of request as AsyncIterable<unknown>) {
-      if (!Buffer.isBuffer(chunk)) throw new Error('Invalid fixture request');
+      if (!Buffer.isBuffer(chunk)) {
+        throw new Error('Invalid fixture request');
+      }
       byteCount += chunk.length;
-      if (byteCount > 32_768) throw new Error('Fixture body limit');
+      if (byteCount > 32_768) {
+        throw new Error('Fixture body limit');
+      }
       chunks.push(chunk);
     }
   } finally {
@@ -115,7 +123,9 @@ async function body(request: IncomingMessage): Promise<Record<string, unknown>> 
   const parsed: unknown = request.headers['content-type']?.includes('application/json')
     ? JSON.parse(text || '{}')
     : Object.fromEntries(new URLSearchParams(text));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid fixture body');
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid fixture body');
+  }
   return parsed as Record<string, unknown>;
 }
 
@@ -169,10 +179,14 @@ function bufferedResponse() {
               (cookie) => !cookie.startsWith(`${cookieName}=`) && !cookie.startsWith(`${cookieName}.`),
             ),
           );
-        } else target.setHeader(name, header);
+        } else {
+          target.setHeader(name, header);
+        }
       }
       target.statusCode = stripSession ? 503 : status;
-      if (stripSession) target.removeHeader('location');
+      if (stripSession) {
+        target.removeHeader('location');
+      }
       target.end(stripSession ? 'Fixture issuance denied' : payload);
     },
   };
@@ -182,8 +196,11 @@ function boundedServer(handler: (request: IncomingMessage, response: ServerRespo
   const sockets = new Set<Socket>();
   const server = createServer((request, response) => {
     void handler(request, response).catch(() => {
-      if (!response.headersSent && !response.destroyed) json(response, 500, { error: 'fixture_failure' });
-      else response.destroy();
+      if (!response.headersSent && !response.destroyed) {
+        json(response, 500, { error: 'fixture_failure' });
+      } else {
+        response.destroy();
+      }
     });
   });
   server.requestTimeout = 8000;
@@ -199,19 +216,26 @@ function boundedServer(handler: (request: IncomingMessage, response: ServerRespo
         server.listen(0, '127.0.0.1', resolve);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Missing owned fixture port');
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing owned fixture port');
+      }
       return `http://127.0.0.1:${address.port}`;
     },
     async close() {
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
-          for (const socket of sockets) socket.destroy();
+          for (const socket of sockets) {
+            socket.destroy();
+          }
           reject(new Error('Fixture close deadline'));
         }, 3000);
         server.close((error) => {
           clearTimeout(timer);
-          if (error) reject(error);
-          else resolve();
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
         });
         server.closeIdleConnections();
       });
@@ -229,8 +253,9 @@ export async function startNextAuthPublicHandlerProof(options: {
   const { oidc, authority, writerRole } = options;
   const controls = { ...options.controls };
   const sourceLifetime = controls.sourceLifetimeSeconds ?? sourceLifetimeSeconds;
-  if (!Number.isSafeInteger(sourceLifetime) || sourceLifetime < 1 || sourceLifetime > sourceLifetimeSeconds)
+  if (!Number.isSafeInteger(sourceLifetime) || sourceLifetime < 1 || sourceLifetime > sourceLifetimeSeconds) {
     throw new Error('Invalid proof session lifetime');
+  }
   const signingKey = randomBytes(32);
   const nextAuthSecret = randomBytes(32).toString('base64url');
   const rpcSecret = randomBytes(32).toString('base64url');
@@ -279,8 +304,9 @@ export async function startNextAuthPublicHandlerProof(options: {
           (payload.originalAuthenticatedAt as number) >= 0 &&
           (payload.originalAuthenticatedAt as number) <= Date.now())
       )
-    )
+    ) {
       throw new Error('Invalid source proof');
+    }
     return {
       userId: payload.sub,
       sid: payload.sid,
@@ -292,10 +318,13 @@ export async function startNextAuthPublicHandlerProof(options: {
   }
   async function validSource(transaction: CurrentStoreTransaction, cookie: string) {
     const decoded = await decodeCookie(cookie);
-    if (!decoded || typeof decoded.sourceProof !== 'string') throw new Error('Missing source proof');
+    if (!decoded || typeof decoded.sourceProof !== 'string') {
+      throw new Error('Missing source proof');
+    }
     const claims = await claimsFor(decoded.sourceProof);
-    if (decoded.sub !== claims.userId || decoded.authSessionId !== claims.sid)
+    if (decoded.sub !== claims.userId || decoded.authSessionId !== claims.sid) {
       throw new Error('Cookie source mismatch');
+    }
     const [receipt] = await transaction
       .select()
       .from(sessions)
@@ -325,8 +354,9 @@ export async function startNextAuthPublicHandlerProof(options: {
       claims.expires <= Date.now() ||
       cutoff?.deletedAt ||
       (cutoff?.generation ?? 0) !== claims.generation
-    )
+    ) {
       throw new Error('Revoked source');
+    }
     return { claims, user };
   }
   async function abort(sourceProof: string) {
@@ -340,14 +370,17 @@ export async function startNextAuthPublicHandlerProof(options: {
   }
 
   const backend = boundedServer(async (request, response) => {
-    if (!constantEqual(request.headers.authorization ?? '', `Bearer ${rpcSecret}`))
+    if (!constantEqual(request.headers.authorization ?? '', `Bearer ${rpcSecret}`)) {
       return json(response, 401, { error: 'unauthorized' });
-    if (request.method !== 'POST' || !['/compound', '/abort'].includes(request.url ?? ''))
+    }
+    if (request.method !== 'POST' || !['/compound', '/abort'].includes(request.url ?? '')) {
       return json(response, 404, {});
+    }
     const command = await body(request);
     if (request.url === '/abort') {
-      if (Object.keys(command).length !== 1 || typeof command.sourceProof !== 'string')
+      if (Object.keys(command).length !== 1 || typeof command.sourceProof !== 'string') {
         return json(response, 400, { error: 'invalid_command' });
+      }
       await abort(command.sourceProof);
       return json(response, 200, {});
     }
@@ -357,8 +390,9 @@ export async function startNextAuthPublicHandlerProof(options: {
       typeof command.flow !== 'string' ||
       !/^[a-f0-9]{64}$/.test(command.flow) ||
       !(command.actorCookie === null || typeof command.actorCookie === 'string')
-    )
+    ) {
       return json(response, 400, { error: 'invalid_command' });
+    }
     // The web hook runs only after NextAuth validates nonce/state/PKCE. The
     // authenticated trusted web transport is not a general ID-token exchange.
     const verified = await jwtVerify(command.idToken, providerJwks, {
@@ -373,8 +407,9 @@ export async function startNextAuthPublicHandlerProof(options: {
         (!Number.isSafeInteger(profile.auth_time) ||
           (profile.auth_time as number) < 0 ||
           (profile.auth_time as number) * 1000 > Date.now()))
-    )
+    ) {
       return json(response, 400, { error: 'invalid_identity' });
+    }
     const subject = profile.sub;
     const flow = command.flow;
     const actorCookie = command.actorCookie;
@@ -385,21 +420,29 @@ export async function startNextAuthPublicHandlerProof(options: {
         .from(verificationTokens)
         .where(eq(verificationTokens.identifier, flowKey(flow)))
         .limit(1);
-      if (consumed) throw new Error('Flow consumed');
+      if (consumed) {
+        throw new Error('Flow consumed');
+      }
       const [linked] = await transaction
         .select()
         .from(accounts)
         .where(and(eq(accounts.provider, providerId), eq(accounts.providerAccountId, subject)));
       const actor = typeof actorCookie === 'string' ? await validSource(transaction, actorCookie) : undefined;
-      if (actor && (!linked || actor.user.id !== linked.userId)) throw new Error('Explicit link policy required');
+      if (actor && (!linked || actor.user.id !== linked.userId)) {
+        throw new Error('Explicit link policy required');
+      }
       let user: typeof users.$inferSelect;
       let createdUser = false;
       if (linked) {
         const [owner] = await transaction.select().from(users).where(eq(users.id, linked.userId));
-        if (!owner) throw new Error('Missing provider owner');
+        if (!owner) {
+          throw new Error('Missing provider owner');
+        }
         user = owner;
       } else {
-        if (typeof profile.email !== 'string' || !profile.email.trim()) throw new Error('Missing new identity email');
+        if (typeof profile.email !== 'string' || !profile.email.trim()) {
+          throw new Error('Missing new identity email');
+        }
         const userId = randomUUID();
         const reservation = await reserveEnforcedEmail(transaction, {
           ...authority,
@@ -415,7 +458,9 @@ export async function startNextAuthPublicHandlerProof(options: {
             emailVerified: null,
           })
           .returning();
-        if (!created) throw new Error('Missing created user');
+        if (!created) {
+          throw new Error('Missing created user');
+        }
         user = created;
         await transaction.insert(userProfiles).values({ userId, displayName: user.name });
         await transaction
@@ -427,7 +472,9 @@ export async function startNextAuthPublicHandlerProof(options: {
         .select()
         .from(authSubjectCutoffs)
         .where(eq(authSubjectCutoffs.userId, user.id));
-      if (cutoff?.deletedAt) throw new Error('Deleted owner');
+      if (cutoff?.deletedAt) {
+        throw new Error('Deleted owner');
+      }
       const generation = cutoff?.generation ?? 0;
       const sourceSid = randomUUID();
       const originalAuthenticatedAt = profile.auth_time === undefined ? null : (profile.auth_time as number) * 1000;
@@ -449,7 +496,9 @@ export async function startNextAuthPublicHandlerProof(options: {
       await transaction
         .insert(verificationTokens)
         .values({ identifier: flowKey(flow), token: digest(sourceProof), expires: new Date(flowExpires * 1000) });
-      if (controls.failBeforeCommit) throw new Error('Injected compound rollback');
+      if (controls.failBeforeCommit) {
+        throw new Error('Injected compound rollback');
+      }
       return {
         user,
         sourceProof,
@@ -526,7 +575,9 @@ export async function startNextAuthPublicHandlerProof(options: {
     if (requestUrl.pathname === '/protected') {
       try {
         const cookie = sessionCookie(requestCookies);
-        if (!cookie) throw new Error('No cookie');
+        if (!cookie) {
+          throw new Error('No cookie');
+        }
         const current = await write((transaction) => validSource(transaction, cookie));
         return json(response, 200, {
           userId: current.user.id,
@@ -541,8 +592,9 @@ export async function startNextAuthPublicHandlerProof(options: {
       !['/api/auth/csrf', `/api/auth/signin/${providerId}`, `/api/auth/callback/${providerId}`].includes(
         requestUrl.pathname,
       )
-    )
+    ) {
       return json(response, 404, {});
+    }
     // Every field here belongs to ONE actual HTTP request, including concurrent
     // callbacks with different cookies and different backend outcomes.
     let outcome: CompoundOutcome | undefined;
@@ -589,10 +641,13 @@ export async function startNextAuthPublicHandlerProof(options: {
             account.provider !== providerId ||
             !('id_token' in account) ||
             typeof account.id_token !== 'string'
-          )
+          ) {
             return false;
+          }
           const states = requestUrl.searchParams.getAll('state');
-          if (states.length !== 1 || !states[0]) return false;
+          if (states.length !== 1 || !states[0]) {
+            return false;
+          }
           const result = await fetch(`${backendOrigin}/compound`, {
             method: 'POST',
             headers: { authorization: `Bearer ${rpcSecret}`, 'content-type': 'application/json' },
@@ -603,7 +658,9 @@ export async function startNextAuthPublicHandlerProof(options: {
             }),
             signal: AbortSignal.timeout(6000),
           });
-          if (!result.ok) return false;
+          if (!result.ok) {
+            return false;
+          }
           const received = (await result.json()) as CompoundOutcome;
           // JSON dates in the returned user must regain the adapter Date type.
           outcome = {
@@ -617,7 +674,9 @@ export async function startNextAuthPublicHandlerProof(options: {
         },
         async jwt({ token, user, isNewUser }) {
           if (user) {
-            if (!outcome || user.id !== outcome.user.id) throw new Error('Missing exact backend outcome');
+            if (!outcome || user.id !== outcome.user.id) {
+              throw new Error('Missing exact backend outcome');
+            }
             observations.stockIsNewUser.push(Boolean(isNewUser));
             return {
               ...token,
@@ -634,9 +693,13 @@ export async function startNextAuthPublicHandlerProof(options: {
       },
       jwt: {
         async encode(parameters) {
-          if (typeof parameters.token?.sourceProof !== 'string') return publicJwt.encode(parameters);
+          if (typeof parameters.token?.sourceProof !== 'string') {
+            return publicJwt.encode(parameters);
+          }
           try {
-            if (!outcome) throw new Error('Missing local outcome');
+            if (!outcome) {
+              throw new Error('Missing local outcome');
+            }
             await controls.beforeEncode?.(outcome);
             if (controls.failEncode) {
               // A cyclic synthetic claim makes the REAL public encoder's JSON
@@ -711,7 +774,9 @@ export async function startNextAuthPublicHandlerProof(options: {
         body: JSON.stringify({ sourceProof: outcome.sourceProof }),
         signal: AbortSignal.timeout(6000),
       });
-      if (!revoked.ok) throw new Error('Fixture issuance abort failed');
+      if (!revoked.ok) {
+        throw new Error('Fixture issuance abort failed');
+      }
     }
     buffered.publish(response, denied);
   });
@@ -755,18 +820,22 @@ export async function startNextAuthPublicHandlerProof(options: {
           kind: deletion ? 'account-deletion' : 'password-reset',
           domains: ['first-party', 'partner'],
         });
-        if (deletion) await transaction.delete(users).where(eq(users.id, userId));
-        else
+        if (deletion) {
+          await transaction.delete(users).where(eq(users.id, userId));
+        } else {
           await transaction
             .insert(userCredentials)
             .values({ userId, passwordHash: replacementHash! })
             .onConflictDoUpdate({ target: userCredentials.userId, set: { passwordHash: replacementHash! } });
+        }
         return mutation;
       });
     },
     async close() {
       const results = await Promise.allSettled([web.close(), backend.close()]);
-      if (results.some((result) => result.status === 'rejected')) throw new Error('Owned HTTP fixture cleanup failed');
+      if (results.some((result) => result.status === 'rejected')) {
+        throw new Error('Owned HTTP fixture cleanup failed');
+      }
     },
   };
 }
@@ -798,8 +867,11 @@ export class ProofBrowser {
       const separator = pair.indexOf('=');
       const name = pair.slice(0, separator);
       const content = pair.slice(separator + 1);
-      if (content === '') this.cookies.delete(name);
-      else this.cookies.set(name, content);
+      if (content === '') {
+        this.cookies.delete(name);
+      } else {
+        this.cookies.set(name, content);
+      }
     }
     return response;
   }
@@ -812,7 +884,9 @@ export class ProofBrowser {
       body: new URLSearchParams({ csrfToken: csrf.csrfToken, callbackUrl: `${this.origin}/signed-in` }),
     });
     const destination = response.headers.get('location');
-    if (!destination || !destination.includes('/authorize')) throw new Error('Public handler did not start OIDC');
+    if (!destination || !destination.includes('/authorize')) {
+      throw new Error('Public handler did not start OIDC');
+    }
     return destination;
   }
 }

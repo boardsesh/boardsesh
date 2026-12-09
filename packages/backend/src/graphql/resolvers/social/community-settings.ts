@@ -71,7 +71,9 @@ export async function resolveCommunitySetting(
         ),
       )
       .limit(1);
-    if (climbSetting) return climbSetting.value;
+    if (climbSetting) {
+      return climbSetting.value;
+    }
   }
 
   // 2. Try board-level
@@ -87,7 +89,9 @@ export async function resolveCommunitySetting(
         ),
       )
       .limit(1);
-    if (boardSetting) return boardSetting.value;
+    if (boardSetting) {
+      return boardSetting.value;
+    }
   }
 
   // 3. Try global
@@ -102,7 +106,9 @@ export async function resolveCommunitySetting(
       ),
     )
     .limit(1);
-  if (globalSetting) return globalSetting.value;
+  if (globalSetting) {
+    return globalSetting.value;
+  }
 
   // 4. Default
   return DEFAULTS[key] || '0';
@@ -125,7 +131,9 @@ export async function gymClaimAutoApproveEnabled(): Promise<boolean> {
  */
 export async function gymClaimAutoApproveDailyCap(): Promise<number> {
   const value = (await resolveCommunitySetting(GYM_CLAIM_AUTO_APPROVE_DAILY_CAP_KEY)).trim();
-  if (!/^-?\d+$/.test(value)) return DEFAULT_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP;
+  if (!/^-?\d+$/.test(value)) {
+    return DEFAULT_GYM_CLAIM_AUTO_APPROVE_DAILY_CAP;
+  }
   return Math.max(0, Number.parseInt(value, 10));
 }
 

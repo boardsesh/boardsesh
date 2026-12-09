@@ -92,7 +92,9 @@ class NodeSqliteAdapter {
       } finally {
         transactionDb.close();
       }
-      if (taskError) throw taskError;
+      if (taskError) {
+        throw taskError;
+      }
       return;
     }
 

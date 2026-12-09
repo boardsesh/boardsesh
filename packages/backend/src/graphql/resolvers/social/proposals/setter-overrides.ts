@@ -82,8 +82,12 @@ export async function setterOverrideCommunityStatus(_: unknown, { input }: { inp
     .limit(1);
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (communityGrade !== undefined) updates.communityGrade = communityGrade;
-  if (isBenchmark !== undefined && isBenchmark !== null) updates.isBenchmark = isBenchmark;
+  if (communityGrade !== undefined) {
+    updates.communityGrade = communityGrade;
+  }
+  if (isBenchmark !== undefined && isBenchmark !== null) {
+    updates.isBenchmark = isBenchmark;
+  }
 
   let result;
   if (existing) {

@@ -120,7 +120,9 @@ export async function readInventoryBoards(
   tx: GymReportingTransaction,
   scope: GymReportingScope,
 ): Promise<InventoryBoard[]> {
-  if (scope.boardIds.length === 0) return [];
+  if (scope.boardIds.length === 0) {
+    return [];
+  }
   const rows = rowsFromResult<InventoryBoardRow>(
     await tx.execute(sql`
     SELECT user_boards.id::double precision AS id, user_boards.uuid, user_boards.board_type AS "boardType",
@@ -147,7 +149,9 @@ export async function readInventoryBoards(
   const byId = new Map(rows.map((row) => [row.id, row]));
   return scope.activityBoards.flatMap(({ id, name, physicalBoardUuid }) => {
     const board = byId.get(id);
-    if (!board) return [];
+    if (!board) {
+      return [];
+    }
     const readySprayBinding =
       board.boardType === 'spray' && board.wallId !== null && board.versionId !== null && !board.onlyMe
         ? {
@@ -258,7 +262,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
   for (const board of boards) {
     const binding = board.readySprayBinding;
     const collection = board.compatibleCollection;
-    if (!binding && !collection) continue;
+    if (!binding && !collection) {
+      continue;
+    }
     const key = binding ? `spray:${binding.layoutId}` : `playlist:${collection?.id}`;
     const prior = probes.get(key);
     if (prior) {
@@ -270,7 +276,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
       : sql`SELECT 1 FROM playlist_climbs WHERE playlist_id = ${collection?.id}::bigint`;
     probes.set(key, { source, configurations: 1 });
   }
-  if (probes.size === 0) return;
+  if (probes.size === 0) {
+    return;
+  }
   const checks = [...probes.values()].map(
     ({ source, configurations }) => sql`
     SELECT count(*)::int AS count, ${configurations}::int AS configurations
@@ -283,7 +291,9 @@ export async function assertInventoryWorkBounded(tx: GymReportingTransaction, bo
     FROM (${sql.join(checks, sql` UNION ALL `)}) counts
   `),
   );
-  if (result.max > GYM_INVENTORY_MAX_REFS || result.total > MAX_OFFERING_ROWS) throw inventoryScopeTooLarge();
+  if (result.max > GYM_INVENTORY_MAX_REFS || result.total > MAX_OFFERING_ROWS) {
+    throw inventoryScopeTooLarge();
+  }
 }
 
 export async function countRawInventoryRows(tx: GymReportingTransaction, source: SQL): Promise<number> {
@@ -297,9 +307,12 @@ export async function countRawInventoryRows(tx: GymReportingTransaction, source:
 
 export function currentInventoryVariantsSql(boards: InventoryBoard[]): SQL {
   const sourceQueries = boards.flatMap((board) => {
-    if (board.readySprayBinding) return [sprayInventoryVariantsSql(board, board.readySprayBinding)];
-    if (board.compatibleCollection)
+    if (board.readySprayBinding) {
+      return [sprayInventoryVariantsSql(board, board.readySprayBinding)];
+    }
+    if (board.compatibleCollection) {
       return [ledInventoryVariantsSql(board, board.compatibleCollection, board.physicalBoardUuid)];
+    }
     return [];
   });
   if (sourceQueries.length === 0) {

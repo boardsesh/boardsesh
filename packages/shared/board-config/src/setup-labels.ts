@@ -64,7 +64,9 @@ export type BoardSetupLabelParts = {
 export function boardSetupLabelParts(boardType: string, setup: BoardSetupLabelInput): BoardSetupLabelParts {
   const angle = setup.angle == null ? null : setupAngleLabel(setup.angle);
   const boardName = toBoardName(boardType);
-  if (boardName === null) return { layout: null, size: null, sets: [], angle };
+  if (boardName === null) {
+    return { layout: null, size: null, sets: [], angle };
+  }
   const layout = getBoardLayouts(boardName).find((candidate) => candidate.id === setup.layoutId) ?? null;
   const size = getBoardSizesForLayoutId(boardName, setup.layoutId).find((candidate) => candidate.id === setup.sizeId);
   const selectedSetIds = new Set(parseSetIds(setup.setIds));

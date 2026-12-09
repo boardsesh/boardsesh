@@ -28,7 +28,9 @@ const MAX_BACKOFF_DOUBLINGS = 20;
 
 /** Backoff window in ms for a credential with `consecutiveFailures` failures. */
 export function credentialBackoffMs(consecutiveFailures: number): number {
-  if (consecutiveFailures <= 0) return 0;
+  if (consecutiveFailures <= 0) {
+    return 0;
+  }
   const doublings = Math.min(consecutiveFailures - 1, MAX_BACKOFF_DOUBLINGS);
   return Math.min(CREDENTIAL_BACKOFF_BASE_MS * 2 ** doublings, CREDENTIAL_BACKOFF_CAP_MS);
 }
@@ -45,8 +47,12 @@ export function isCredentialInBackoff(
 ): boolean {
   // The provider's Retry-After and the failure backoff each hold the
   // credential on their own; it is ready once the later of the two has passed.
-  if (providerRetryAfterUntil !== null && now.getTime() < providerRetryAfterUntil.getTime()) return true;
-  if (consecutiveFailures <= 0 || lastSyncAttemptAt === null) return false;
+  if (providerRetryAfterUntil !== null && now.getTime() < providerRetryAfterUntil.getTime()) {
+    return true;
+  }
+  if (consecutiveFailures <= 0 || lastSyncAttemptAt === null) {
+    return false;
+  }
   return now.getTime() < lastSyncAttemptAt.getTime() + credentialBackoffMs(consecutiveFailures);
 }
 

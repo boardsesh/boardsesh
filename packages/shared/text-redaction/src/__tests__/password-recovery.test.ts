@@ -56,7 +56,9 @@ describe('password recovery telemetry capabilities', () => {
   );
   it.each([0, 1, 2, 3, 6, 12])('scrubs recovery URLs nested through %i encoding layers', (depth) => {
     let nested = url.replace('token=', '%74oken=').replace('email=', '%65mail=');
-    for (let index = 0; index < depth; index += 1) nested = encodeURIComponent(nested);
+    for (let index = 0; index < depth; index += 1) {
+      nested = encodeURIComponent(nested);
+    }
     const result = redactPasswordRecoveryUrls(`/auth/login?callbackUrl=${nested}`);
     expect(result).not.toContain(token);
     expect(result).not.toContain('Climber');
@@ -101,8 +103,9 @@ describe('password recovery telemetry capabilities', () => {
       '/search?email=public%40example.test&token=lexical-token&angle=40',
       '/auth/reset-password-other?token=ordinary&email=ordinary',
       '/gym?callbackUrl=%2Fsearch%3Femail%3Dpublic%2540example.test',
-    ])
+    ]) {
       expect(redactPasswordRecoveryUrls(original)).toBe(original);
+    }
   });
   it('scrubs request query/body, navigation/referrer and span fields while preserving normal identity fields', () => {
     const event = {
@@ -227,7 +230,9 @@ describe('password recovery telemetry capabilities', () => {
     expect(ordinaryRecovery).toBe('/auth/reset-password?[redacted]');
     expect(ordinaryRecovery).not.toContain('Climber');
     let nested = `/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}&src=mail`;
-    for (let depth = 0; depth < 1000; depth += 1) nested = encodeURIComponent(nested);
+    for (let depth = 0; depth < 1000; depth += 1) {
+      nested = encodeURIComponent(nested);
+    }
     const redacted = redactPasswordRecoveryUrls(nested);
     expect(redacted).not.toContain(token);
     expect(redacted).not.toContain('Climber');
@@ -238,11 +243,12 @@ describe('password recovery telemetry capabilities', () => {
     (encoding) => {
       let tokenName = encoding === 'raw' ? 'token' : '%74oken';
       let emailName = encoding === 'raw' ? 'email' : '%65mail';
-      if (encoding === 'deep')
+      if (encoding === 'deep') {
         for (let depth = 0; depth < 12; depth += 1) {
           tokenName = encodeURIComponent(tokenName);
           emailName = encodeURIComponent(emailName);
         }
+      }
       if (encoding === 'overlapping') {
         tokenName = `%${'%3'.repeat(128)}7%34oken`;
         emailName = `%${'%3'.repeat(128)}6%35mail`;
@@ -273,8 +279,11 @@ describe('password recovery telemetry capabilities', () => {
         const serialized = JSON.stringify(scrubPasswordRecoveryEvent(event));
         expect(serialized, `${encoding}/${shape}`).not.toContain(token);
         expect(serialized, `${encoding}/${shape}`).not.toContain('Climber');
-        if (shape === 'body' || shape === 'serialized') expect(serialized).toContain('spring+sale%20kept');
-        else expect(serialized).not.toContain('spring+sale%20kept');
+        if (shape === 'body' || shape === 'serialized') {
+          expect(serialized).toContain('spring+sale%20kept');
+        } else {
+          expect(serialized).not.toContain('spring+sale%20kept');
+        }
         expect(serialized).toContain('ordinary-profile@example.test');
       }
     },
@@ -283,7 +292,9 @@ describe('password recovery telemetry capabilities', () => {
     'redacts recovery-inside-recovery and unassigned nested values at depth%i without interpretation',
     (depth) => {
       let inner = `/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}&src=inner`;
-      for (let index = 0; index < depth; index += 1) inner = encodeURIComponent(inner);
+      for (let index = 0; index < depth; index += 1) {
+        inner = encodeURIComponent(inner);
+      }
       for (const marker of ['?', '#']) {
         const outer = `/auth/reset-password${marker}token=outer-fixture&email=OuterMailbox&callbackUrl=${inner}&src=outer`;
         const result = redactPasswordRecoveryUrls(outer);
@@ -314,7 +325,9 @@ describe('password recovery telemetry capabilities', () => {
     ),
   )('redacts fragment-only outbound URL credentials at encoding depth$depth', ({ depth, capability }) => {
     let fragment = `/auth/reset-password#%74oken=${capability}&%65mail=${encodeURIComponent(email)}&src=mail`;
-    for (let index = 0; index < depth; index += 1) fragment = encodeURIComponent(fragment);
+    for (let index = 0; index < depth; index += 1) {
+      fragment = encodeURIComponent(fragment);
+    }
     const result = redactPasswordRecoveryUrls(fragment);
     expect(result).not.toContain(capability);
     expect(result).not.toContain('Climber');

@@ -58,7 +58,9 @@ describe('private climb fields never reach the party queue', () => {
     >);
     const stripped = stripPrivateClimbFields(climb);
 
-    for (const field of PRIVATE_CLIMB_FIELDS) expect(field in stripped).toBe(false);
+    for (const field of PRIVATE_CLIMB_FIELDS) {
+      expect(field in stripped).toBe(false);
+    }
     expect(stripped).toEqual({ uuid: 'climb-4' });
   });
 

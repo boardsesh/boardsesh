@@ -24,7 +24,9 @@ async function fixture() {
   const subscribe = withSubscriptionCleanup(async function* (lifetime) {
     const owned = await lifetime.own(Promise.resolve(source));
     ready.resolve();
-    for await (const event of owned) yield { audit: event };
+    for await (const event of owned) {
+      yield { audit: event };
+    }
   });
   return { source, subscribe, unsubscribe, push, ready };
 }
@@ -81,7 +83,9 @@ describe('managed subscription lifetime', () => {
     const subscribe = withSubscriptionCleanup(async function* (lifetime) {
       started.resolve();
       const owned = await lifetime.own(setup.promise);
-      for await (const event of owned) yield event;
+      for await (const event of owned) {
+        yield event;
+      }
     });
     const iterator = subscribe();
     const pending = iterator.next();
@@ -168,7 +172,9 @@ describe('managed subscription lifetime', () => {
     const subscribe = withSubscriptionCleanup(async function* (lifetime) {
       const source = await lifetime.own(createAsyncIterator<string>((push) => channel.subscribe('quiet', push)));
       yield 'ready';
-      for await (const event of source) yield event;
+      for await (const event of source) {
+        yield event;
+      }
     });
     for (let cycle = 0; cycle < 1000; cycle++) {
       const iterator = subscribe();

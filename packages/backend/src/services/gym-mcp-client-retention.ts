@@ -125,11 +125,15 @@ export async function sweepUnconnectedGymMcpClients(
         return removed.length;
       });
     } catch (error) {
-      if (isPartnerSweepBusy(error)) return { deleted, busy: true };
+      if (isPartnerSweepBusy(error)) {
+        return { deleted, busy: true };
+      }
       throw error;
     }
     deleted += batchDeleted;
-    if (batchDeleted < BATCH_SIZE) break;
+    if (batchDeleted < BATCH_SIZE) {
+      break;
+    }
   }
   return { deleted, busy: false };
 }

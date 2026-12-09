@@ -24,7 +24,9 @@ for (const assetPath of Object.keys(STATIC_SHELL_ASSET_OBJECT_KEYS)) {
 const manifest = JSON.parse(await readFile(join(output, 'manifest.webmanifest'), 'utf8')) as {
   icons: { src: string }[];
 };
-for (const icon of manifest.icons) await access(join(output, icon.src));
+for (const icon of manifest.icons) {
+  await access(join(output, icon.src));
+}
 async function htmlFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(
@@ -40,7 +42,9 @@ async function htmlFiles(directory: string): Promise<string[]> {
 }
 let pageCount = 0;
 for (const filePath of await htmlFiles(output)) {
-  if (filePath.endsWith('/404.html') || filePath.includes('_not-found')) continue;
+  if (filePath.endsWith('/404.html') || filePath.includes('_not-found')) {
+    continue;
+  }
   const html = await readFile(filePath, 'utf8');
   assert.match(html, /<h1\b/, `Missing h1: ${filePath}`);
   assert.match(html, /rel="canonical" href="https:\/\/docs\.boardsesh\.com\//, `Missing canonical: ${filePath}`);
@@ -72,9 +76,12 @@ for (const filePath of await htmlFiles(output)) {
     await access(join(output, `${alternate.pathname.slice(1)}.html`));
   }
   // Content releases still require translation parity independently of hreflang correctness.
-  for (const language of DOCS_LANGUAGES) await access(exportedPage(language));
-  for (const relation of ['icon', 'apple-touch-icon', 'manifest'])
+  for (const language of DOCS_LANGUAGES) {
+    await access(exportedPage(language));
+  }
+  for (const relation of ['icon', 'apple-touch-icon', 'manifest']) {
     assert.match(html, new RegExp(`rel="${relation}"`), `Missing ${relation} link: ${filePath}`);
+  }
   const pagePath = relative(output, filePath);
   if (
     DEVELOPER_DOCS_PUBLICATION === 'invitation' &&
@@ -84,7 +91,9 @@ for (const filePath of await htmlFiles(output)) {
   }
   pageCount++;
 }
-for (const lang of DOCS_LANGUAGES) await access(join(output, `${lang}.html`));
+for (const lang of DOCS_LANGUAGES) {
+  await access(join(output, `${lang}.html`));
+}
 await checkDeveloperExport(output, DEVELOPER_DOCS_PUBLICATION);
 const originalFetch = globalThis.fetch;
 const searchSizes: Record<string, number> = {};
@@ -113,11 +122,12 @@ try {
       results.every((result) => result.url.startsWith(`/${lang}`)),
       `${lang} search leaked another language`,
     );
-    if (lang === 'en' || lang === 'de')
+    if (lang === 'en' || lang === 'de') {
       assert.ok(
         results.some((result) => result.url.includes('#driving')),
         `${lang} driving search missed its anchor`,
       );
+    }
   }
 } finally {
   globalThis.fetch = originalFetch;
@@ -130,11 +140,15 @@ for (const lang of DOCS_LANGUAGES) {
     'help/logbook': ['beta-videos'],
   })) {
     const html = await readFile(join(output, lang, `${page}.html`), 'utf8');
-    for (const anchor of anchors) assert.ok(html.includes(`id="${anchor}"`), `${lang}/${page} is missing #${anchor}`);
+    for (const anchor of anchors) {
+      assert.ok(html.includes(`id="${anchor}"`), `${lang}/${page} is missing #${anchor}`);
+    }
   }
 }
 const sitemap = await readFile(join(output, 'sitemap.xml'), 'utf8');
-if (DEVELOPER_DOCS_PUBLICATION !== 'open') assert.doesNotMatch(sitemap, /\/(developers|api\/partner)(?:[</])/);
+if (DEVELOPER_DOCS_PUBLICATION !== 'open') {
+  assert.doesNotMatch(sitemap, /\/(developers|api\/partner)(?:[</])/);
+}
 await checkAgentExport(output);
 console.log(
   `Docs export verified: ${pageCount} pages, search bytes by language ${JSON.stringify(searchSizes)}, seven matching brand assets.`,

@@ -7,8 +7,12 @@ export function webCredentialProofMode(
   environment: Readonly<Record<string, string | undefined>> = {},
 ): 'off' | 'compatible' | 'required' {
   const mode = environment[WEB_CREDENTIAL_PROOF_ENV];
-  if (mode === undefined || mode === '' || mode === 'off') return 'off';
-  if (mode === 'required' || mode === 'compatible') return mode;
+  if (mode === undefined || mode === '' || mode === 'off') {
+    return 'off';
+  }
+  if (mode === 'required' || mode === 'compatible') {
+    return mode;
+  }
   throw new Error('Invalid web credential proof mode');
 }
 
@@ -32,11 +36,14 @@ export function setPasswordMode(
 ): 'legacy' | 'backend-staging' {
   const mode = environment[SET_PASSWORD_MODE_ENV];
   if (mode === undefined || mode === '' || mode === 'legacy') {
-    if (environment.AUTH_IDENTITY_MIRROR === 'on') throw new Error('Mirroring requires delegated set-password');
+    if (environment.AUTH_IDENTITY_MIRROR === 'on') {
+      throw new Error('Mirroring requires delegated set-password');
+    }
     return 'legacy';
   }
-  if (mode !== 'backend-staging' || webCredentialProofMode(environment) !== 'required')
+  if (mode !== 'backend-staging' || webCredentialProofMode(environment) !== 'required') {
     throw new Error('Invalid staged set-password configuration');
+  }
   return mode;
 }
 
@@ -46,14 +53,19 @@ export function webSignOutMode(
   environment: Readonly<Record<string, string | undefined>> = {},
 ): 'legacy' | 'backend-staging' {
   const mode = environment[WEB_SIGNOUT_MODE_ENV];
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode === 'backend-staging') return mode;
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'backend-staging') {
+    return mode;
+  }
   throw new Error('Invalid web sign-out mode');
 }
 
 export function requiresWebSignOutForwarding(environment: Readonly<Record<string, string | undefined>> = {}): boolean {
   const staged = webSignOutMode(environment) === 'backend-staging';
-  if (!staged && environment.AUTH_LEGACY_BRIDGE_MODE === 'on')
+  if (!staged && environment.AUTH_LEGACY_BRIDGE_MODE === 'on') {
     throw new Error('The legacy bridge requires the web SID denial writer');
+  }
   return staged;
 }

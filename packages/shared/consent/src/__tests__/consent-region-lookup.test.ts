@@ -61,7 +61,9 @@ describe('createConsentRegionLookup', () => {
       lookup.expire();
     });
     void pending.then((answer) => {
-      if (lookup.isCurrent(pending)) published(answer);
+      if (lookup.isCurrent(pending)) {
+        published(answer);
+      }
     });
     oldLocation.resolve(false);
     await pending;

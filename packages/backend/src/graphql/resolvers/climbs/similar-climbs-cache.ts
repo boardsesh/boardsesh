@@ -111,7 +111,9 @@ export async function findSimilarClimbsCached(args: CachedSimilarClimbsArgs): Pr
   if (redisClientManager.isRedisConnected()) {
     try {
       const cached = await redisClientManager.getClients().publisher.get(cacheKey);
-      if (cached) return JSON.parse(cached) as SimilarClimbResult[];
+      if (cached) {
+        return JSON.parse(cached) as SimilarClimbResult[];
+      }
     } catch (error) {
       logger.error('[SimilarClimbs] Redis read failed:', error);
     }

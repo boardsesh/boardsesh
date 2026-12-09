@@ -77,7 +77,9 @@ async function main() {
     }
 
     for (const bt of boardTypes) {
-      if (boardFilter && bt.board_type !== boardFilter) continue;
+      if (boardFilter && bt.board_type !== boardFilter) {
+        continue;
+      }
 
       const totalEligible = Number(bt.eligible_count);
       let processed = 0;
@@ -105,7 +107,9 @@ async function main() {
           );
 
           const uuids = batchRows.map((r) => r.uuid);
-          if (uuids.length === 0) break;
+          if (uuids.length === 0) {
+            break;
+          }
 
           await populateDenormalizedColumns(db, bt.board_type, uuids);
           processed += uuids.length;
@@ -114,7 +118,9 @@ async function main() {
           const pct = totalEligible > 0 ? ((processed / totalEligible) * 100).toFixed(1) : '100';
           console.info(`  ${processed.toLocaleString()} / ${totalEligible.toLocaleString()} (${pct}%)`);
 
-          if (uuids.length < batchSize) break;
+          if (uuids.length < batchSize) {
+            break;
+          }
         }
       } else {
         while (true) {
@@ -136,7 +142,9 @@ async function main() {
           );
 
           const uuids = batchRows.map((r) => r.uuid);
-          if (uuids.length === 0) break;
+          if (uuids.length === 0) {
+            break;
+          }
 
           await populateDenormalizedColumns(db, bt.board_type, uuids);
           processed += uuids.length;

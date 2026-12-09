@@ -168,7 +168,9 @@ export interface SigmaWithinRow {
 export function estimateSigmaWithin(rows: SigmaWithinRow[]): Record<string, Record<GradeBandKey, number>> {
   const result: Record<string, Record<GradeBandKey, number>> = {};
   for (const row of rows) {
-    if (row.n_users < 10) continue;
+    if (row.n_users < 10) {
+      continue;
+    }
     const sigma = Math.sqrt(Math.max(0.01, Number(row.mean_sq_deviation)));
     (result[row.board_type] ??= {} as Record<GradeBandKey, number>)[row.grade_band] = sigma;
   }
@@ -237,7 +239,9 @@ export function estimateAngleSurface(
     allAccumulator.set(key, acc);
   }
   for (const [key, acc] of allAccumulator) {
-    if (acc.n < ANGLE_CELL_MIN_CLIMBS) continue;
+    if (acc.n < ANGLE_CELL_MIN_CLIMBS) {
+      continue;
+    }
     const [boardType, angleText] = key.split('\u0000');
     const perBoard = (result[boardType] ??= {});
     ((perBoard.all ??= {}) as Record<number, number>)[Number(angleText)] = acc.weighted / acc.n;
@@ -302,7 +306,9 @@ export function estimateTauSquared(
       let weightedSum = 0;
       let weightTotal = 0;
       for (const sibling of group) {
-        if (sibling.angle === target.angle) continue;
+        if (sibling.angle === target.angle) {
+          continue;
+        }
         const band = gradeBandFor(sibling);
         // PostgreSQL bigint counts arrive as strings with postgres-js. Adding
         // them directly concatenates the denominator and inflates τ².
@@ -311,7 +317,9 @@ export function estimateTauSquared(
           (sibling.difficulty_average - lookupOffset(sibling.board_type, band, sibling.angle)) * ascentCount;
         weightTotal += ascentCount;
       }
-      if (weightTotal <= 0) continue;
+      if (weightTotal <= 0) {
+        continue;
+      }
       const targetBand = gradeBandFor(target);
       const predicted = weightedSum / weightTotal + lookupOffset(target.board_type, targetBand, target.angle);
       const key = `${target.board_type}\u0000${targetBand}`;
@@ -324,14 +332,18 @@ export function estimateTauSquared(
   };
   for (const row of rows) {
     const last = group[group.length - 1];
-    if (last && (last.board_type !== row.board_type || last.climb_uuid !== row.climb_uuid)) flush();
+    if (last && (last.board_type !== row.board_type || last.climb_uuid !== row.climb_uuid)) {
+      flush();
+    }
     group.push(row);
   }
   flush();
 
   const result: Record<string, Record<GradeBandKey, number>> = {};
   for (const [key, values] of residuals) {
-    if (values.length < 30) continue;
+    if (values.length < 30) {
+      continue;
+    }
     const [boardType, band] = key.split('\u0000') as [string, GradeBandKey];
     const mean = values.reduce((a, b) => a + b, 0) / values.length;
     const variance = values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (values.length - 1);
@@ -403,7 +415,9 @@ function median(values: number[]): number {
 export function estimateBoardOffsets(rows: BoardOffsetSampleRow[]): {
   kilter: { offset: number; sd: number; users: number; looMaxDelta: number } | null;
 } {
-  if (rows.length < 20) return { kilter: null };
+  if (rows.length < 20) {
+    return { kilter: null };
+  }
   const gaps = rows.map((row) => Number(row.tension_median) - Number(row.kilter_median));
   const offset = median(gaps);
   const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;

@@ -27,7 +27,9 @@ export function createOverlayRenderer(loadWasmBytes: () => Promise<Uint8Array | 
   let initPromise: Promise<void> | null = null;
 
   async function ensureInitialized(): Promise<void> {
-    if (renderOverlay) return;
+    if (renderOverlay) {
+      return;
+    }
     if (!initPromise) {
       initPromise = (async () => {
         const wasmModule = await import('@boardsesh/board-renderer-wasm');

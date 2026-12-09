@@ -17,14 +17,20 @@ async function recomputeVoteGradedClimb(
   executor: ProposalExecutor,
 ): Promise<void> {
   const angle = voteGradedAngle(proposal);
-  if (angle == null) return;
+  if (angle == null) {
+    return;
+  }
   await recomputeClimbStats(executor, proposal.boardType, proposal.climbUuid, angle);
 }
 
 /** The angle of a grade proposal on a climbers'-vote board, or null for any other proposal. */
 function voteGradedAngle(proposal: typeof dbSchema.climbProposals.$inferSelect): number | null {
-  if (proposal.type !== 'grade' || proposal.angle == null) return null;
-  if (!(CLIMBER_VOTE_GRADE_BOARDS as readonly string[]).includes(proposal.boardType)) return null;
+  if (proposal.type !== 'grade' || proposal.angle == null) {
+    return null;
+  }
+  if (!(CLIMBER_VOTE_GRADE_BOARDS as readonly string[]).includes(proposal.boardType)) {
+    return null;
+  }
   return proposal.angle;
 }
 
@@ -37,7 +43,9 @@ function voteGradedAngle(proposal: typeof dbSchema.climbProposals.$inferSelect):
  */
 export function publishVoteGradedClimbStats(proposal: typeof dbSchema.climbProposals.$inferSelect): void {
   const angle = voteGradedAngle(proposal);
-  if (angle == null) return;
+  if (angle == null) {
+    return;
+  }
   queueClimbStatsRecompute(proposal.boardType, proposal.climbUuid, angle);
 }
 

@@ -35,8 +35,9 @@ function contextDeadline(context: Context): number {
   return Math.min(context.challenge.expiresAt.getTime(), context.session.expiresAt.getTime());
 }
 async function requireLastClock(transaction: AuthorityTransaction, expiresAt: number): Promise<void> {
-  if (!Number.isSafeInteger(expiresAt) || (await providerDatabaseNow(transaction)).getTime() >= expiresAt)
+  if (!Number.isSafeInteger(expiresAt) || (await providerDatabaseNow(transaction)).getTime() >= expiresAt) {
     throw new FirstPasswordRefusal('denied', 'expired');
+  }
 }
 
 /** Email ownership permits only preparing a first password. It creates no
@@ -55,13 +56,16 @@ export async function prepareFirstPasswordChallenge(
   const command = captureFirstPasswordCommand(input, runtime);
   const { password, confirmPassword, confirmationToken } = input;
   const validPassword = setPasswordPasswordSchema.safeParse(password);
-  if (!validPassword.success || password !== confirmPassword) throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  if (!validPassword.success || password !== confirmPassword) {
+    throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  }
   const confirmationHash = firstPasswordTokenHash('confirmation', confirmationToken);
   // No expensive hash or token issuance before actual actor/mail ownership.
   const originalAuthority = await withFirstPasswordAuthority(database, runtime, async (transaction, authority) => {
     const context = await loadFirstPasswordChallenge(transaction, authority, runtime, command);
-    if (!equalFirstPasswordDigest(context.challenge.confirmationTokenHash, confirmationHash))
+    if (!equalFirstPasswordDigest(context.challenge.confirmationTokenHash, confirmationHash)) {
       throw new FirstPasswordRefusal('denied', 'invalid_proof');
+    }
     return authority;
   });
   const passwordHash = await hash(password, PASSWORD_HASH_COST);
@@ -69,8 +73,9 @@ export async function prepareFirstPasswordChallenge(
   return withFirstPasswordAuthority(database, runtime, async (transaction, authority) => {
     await revalidateIdentityAuthority(transaction, originalAuthority);
     const context = await loadFirstPasswordChallenge(transaction, authority, runtime, command);
-    if (!equalFirstPasswordDigest(context.challenge.confirmationTokenHash, confirmationHash))
+    if (!equalFirstPasswordDigest(context.challenge.confirmationTokenHash, confirmationHash)) {
       throw new FirstPasswordRefusal('denied', 'invalid_proof');
+    }
     const expiresAt = new Date(contextDeadline(context));
     const [prepared] = await transaction
       .update(authFirstPasswordChallenges)
@@ -92,7 +97,9 @@ export async function prepareFirstPasswordChallenge(
         ),
       )
       .returning({ hash: authFirstPasswordChallenges.challengeHash });
-    if (!prepared) throw new FirstPasswordRefusal('denied', 'replayed');
+    if (!prepared) {
+      throw new FirstPasswordRefusal('denied', 'replayed');
+    }
     await revalidateIdentityAuthority(transaction, authority);
     await requireLastClock(transaction, expiresAt.getTime());
     return {
@@ -139,8 +146,9 @@ export async function finalizeFirstPasswordChallenge(
         firstPasswordTokenHash('preparation', preparationToken),
       ) ||
       !equalFirstPasswordDigest(context.challenge.proposedCredentialHash ?? '', context.challenge.actorCredentialHash)
-    )
+    ) {
       throw new FirstPasswordRefusal('denied', 'invalid_proof');
+    }
     await context.identity.verifyEmail(
       context.session.userId,
       context.user.email,
@@ -182,7 +190,9 @@ export async function finalizeFirstPasswordChallenge(
     const recoveryExpiresAt = new Date(
       Math.min(finished.getTime() + FIRST_PASSWORD_RECOVERY_LIFETIME_MS, contextDeadline(context)),
     );
-    if (recoveryExpiresAt.getTime() <= finished.getTime()) throw new FirstPasswordRefusal('denied', 'expired');
+    if (recoveryExpiresAt.getTime() <= finished.getTime()) {
+      throw new FirstPasswordRefusal('denied', 'expired');
+    }
     const [consumed] = await transaction
       .update(authFirstPasswordChallenges)
       .set({
@@ -201,7 +211,9 @@ export async function finalizeFirstPasswordChallenge(
         ),
       )
       .returning({ hash: authFirstPasswordChallenges.challengeHash });
-    if (!consumed) throw new FirstPasswordRefusal('denied', 'replayed');
+    if (!consumed) {
+      throw new FirstPasswordRefusal('denied', 'replayed');
+    }
     await revalidateIdentityAuthority(transaction, authority);
     await requireLastClock(transaction, Math.min(contextDeadline(context), recoveryExpiresAt.getTime()));
     return { outcome: 'committed' as const, generation: continued.generation };
@@ -246,14 +258,17 @@ export async function acknowledgeFirstPasswordResult(
       .select()
       .from(authFirstPasswordChallenges)
       .where(eq(authFirstPasswordChallenges.challengeHash, challengeHash));
-    if (!matches(observed)) throw new FirstPasswordRefusal('denied', 'invalid_proof');
+    if (!matches(observed)) {
+      throw new FirstPasswordRefusal('denied', 'invalid_proof');
+    }
     if (
       observed.projectionId !== authority.projectionId ||
       observed.normalizerVersion !== authority.normalizerVersion ||
       observed.writerAuthority !== authority.authority ||
       observed.writerEpoch !== authority.epoch
-    )
+    ) {
       throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
+    }
     const { session } = await admitProviderActorInTransaction(transaction, authority, command.actor);
     if (
       session.userId !== observed.userId ||
@@ -262,15 +277,17 @@ export async function acknowledgeFirstPasswordResult(
       session.authenticatedAt?.getTime() !== observed.actorAuthenticatedAt?.getTime() ||
       session.linkGuarded !== observed.actorLinkGuarded ||
       session.requiresAccountCutoff !== observed.actorRequiresAccountCutoff
-    )
+    ) {
       throw new FirstPasswordRefusal('identity_changed', 'invalid_proof');
+    }
     const [challenge] = await transaction
       .select()
       .from(authFirstPasswordChallenges)
       .where(eq(authFirstPasswordChallenges.challengeHash, challengeHash))
       .for('update');
-    if (!matches(challenge) || !challenge.recoveryExpiresAt || !challenge.consumedAt)
+    if (!matches(challenge) || !challenge.recoveryExpiresAt || !challenge.consumedAt) {
       throw new FirstPasswordRefusal('denied', 'replayed');
+    }
     await revalidateIdentityAuthority(transaction, authority);
     await requireLastClock(transaction, Math.min(challenge.expiresAt.getTime(), challenge.recoveryExpiresAt.getTime()));
     return { outcome: 'recovered' as const, generation: session.generation };

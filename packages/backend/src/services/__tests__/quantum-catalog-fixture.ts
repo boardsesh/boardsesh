@@ -15,7 +15,9 @@ import { importPreparedEwallsCatalog } from '../quantum-catalog-import';
  * every frame.
  */
 function requireBinding(binding: QuantumSourceDiodeBinding | undefined, label: string): QuantumSourceDiodeBinding {
-  if (!binding) throw new Error(`Quantum fixture geometry has no ${label} diode`);
+  if (!binding) {
+    throw new Error(`Quantum fixture geometry has no ${label} diode`);
+  }
   return binding;
 }
 

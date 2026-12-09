@@ -105,7 +105,9 @@ function sendRejection(res: ServerResponse, statusCode: number, reason: ArtUploa
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
 }
@@ -238,7 +240,9 @@ async function storeArt(userId: string, art: StoredArt) {
 }
 
 export async function handleCncArtUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });

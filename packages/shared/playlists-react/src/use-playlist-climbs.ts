@@ -75,12 +75,16 @@ export function playlistClimbsQueryKey({
  * configuration's cache.
  */
 export function playlistClimbsGeometryKey(boardInput: PlaylistClimbsBoardInput | undefined): string | null {
-  if (!boardInput) return null;
+  if (!boardInput) {
+    return null;
+  }
   const boardName = boardInput.boardName ?? boardInput.activeBoardName;
   const layoutId = boardInput.layoutId ?? boardInput.activeLayoutId;
   const sizeId = boardInput.sizeId ?? boardInput.activeSizeId;
   const setIds = boardInput.setIds ?? boardInput.activeSetIds;
-  if (layoutId == null && sizeId == null && setIds == null) return null;
+  if (layoutId == null && sizeId == null && setIds == null) {
+    return null;
+  }
   return [boardName ?? '', layoutId ?? '', sizeId ?? '', setIds ?? ''].join('|');
 }
 
@@ -134,12 +138,20 @@ export function keepPreviousViewResults<TData>(
   previousQueryKey: QueryKey | undefined,
   layout: ViewQueryKeyLayout = PLAYLIST_CLIMBS_KEY_LAYOUT,
 ): TData | undefined {
-  if (previousData === undefined || !previousQueryKey) return undefined;
-  if (previousQueryKey.length !== queryKey.length) return undefined;
+  if (previousData === undefined || !previousQueryKey) {
+    return undefined;
+  }
+  if (previousQueryKey.length !== queryKey.length) {
+    return undefined;
+  }
   const sameListOnSameBoard = queryKey.every((segment, index) => {
-    if (index === layout.viewIndex) return true;
+    if (index === layout.viewIndex) {
+      return true;
+    }
     const previousSegment = previousQueryKey[index];
-    if (index === layout.geometryIndex && (segment === null || previousSegment === null)) return true;
+    if (index === layout.geometryIndex && (segment === null || previousSegment === null)) {
+      return true;
+    }
     return segment === previousSegment;
   });
   return sameListOnSameBoard ? previousData : undefined;
@@ -256,7 +268,9 @@ export function usePlaylistClimbs({
     enabled: !tokenLoading,
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return allPages.length;
     },
     staleTime: 5 * 60 * 1000,

@@ -32,9 +32,11 @@ function parsePage(payload: unknown) {
   const page = FeedPageSchema.parse(payload);
   const changes: ParsedChange[] = [];
   for (const change of page.changes) {
-    if (change.type === 'tick') changes.push({ type: 'tick', tick: ClientTickSchema.parse(change.tick) });
-    else if (change.type === 'tick.deleted')
+    if (change.type === 'tick') {
+      changes.push({ type: 'tick', tick: ClientTickSchema.parse(change.tick) });
+    } else if (change.type === 'tick.deleted') {
       changes.push({ type: 'tick.deleted', id: z.string().min(1).parse(change.id) });
+    }
   }
   return { ...page, changes };
 }
@@ -46,11 +48,13 @@ export async function syncLogbook(
   profile: Profile,
   { maxPages = 10 }: { maxPages?: number } = {},
 ) {
-  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10)
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10) {
     throw new McpError('invalid_input', 'maxPages must be between 1 and 10.');
+  }
   const current = store.assertAccount(profile);
-  if (!current.scopes.includes('logbook:read'))
+  if (!current.scopes.includes('logbook:read')) {
     throw new McpError('insufficient_scope', 'Reconnect with logbook:read to sync history.');
+  }
   let pages = 0;
   let restarted = false;
   let hasMore = true;
@@ -60,7 +64,9 @@ export async function syncLogbook(
       const state = store.beginSync(profile);
       started = true;
       const query = new URLSearchParams({ limit: '200' });
-      if (state.cursor) query.set('cursor', state.cursor);
+      if (state.cursor) {
+        query.set('cursor', state.cursor);
+      }
       let payload: unknown;
       try {
         payload = await client.request(profile, `/v1/logbook/changes?${query}`);
@@ -75,10 +81,13 @@ export async function syncLogbook(
         throw error;
       }
       const page = parsePage(payload);
-      if (!store.assertAccount(profile).scopes.includes('logbook:read'))
+      if (!store.assertAccount(profile).scopes.includes('logbook:read')) {
         throw new McpError('insufficient_scope', 'Reconnect with logbook:read to sync history.');
+      }
       const version = state.stagingVersion ?? state.activeVersion;
-      if (!version) throw new McpError('sync_state_invalid', 'Logbook snapshot has no storage generation.');
+      if (!version) {
+        throw new McpError('sync_state_invalid', 'Logbook snapshot has no storage generation.');
+      }
       store.db.transaction((transaction) => {
         for (const change of page.changes) {
           if (change.type === 'tick.deleted') {
@@ -161,8 +170,9 @@ export async function syncLogbook(
       active.subject === profile.subject &&
       active.issuer === profile.issuer &&
       active.clientId === profile.clientId
-    )
+    ) {
       store.finishSync(profile);
+    }
   }
   return { ...store.getSyncStatus(profile), pages, hasMore };
 }

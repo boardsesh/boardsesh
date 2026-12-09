@@ -25,7 +25,9 @@ export async function claimStripeEvent(
     .values({ id: eventId, type: eventType })
     .onConflictDoNothing()
     .returning({ id: cncStripeEvents.id });
-  if (inserted.length > 0) return true;
+  if (inserted.length > 0) {
+    return true;
+  }
   // UPDATE locks the row. A concurrent delivery rechecks processedAt after
   // the first transaction commits, and cannot claim already-completed work.
   const recovered = await executor

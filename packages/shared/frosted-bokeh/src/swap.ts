@@ -67,7 +67,9 @@ function idHash(id: number): number {
  * whenever the lights before it changed; a seed follows the hold.
  */
 export function bokehSeed(light: { x: number; y: number; id?: number }): number {
-  if (light.id !== undefined && Number.isFinite(light.id)) return idHash(Math.trunc(light.id)) * TAU;
+  if (light.id !== undefined && Number.isFinite(light.id)) {
+    return idHash(Math.trunc(light.id)) * TAU;
+  }
   const wave = Math.sin(light.x * 12.9898 + light.y * 78.233) * 43758.5453;
   return (wave - Math.floor(wave)) * TAU;
 }
@@ -75,7 +77,9 @@ export function bokehSeed(light: { x: number; y: number; id?: number }): number 
 /** A hex colour's channels, 0 to 1 (`#RGB` or `#RRGGBB`), as the native views parse it. */
 function channels(hex: string): [number, number, number] {
   let clean = hex.trim().replace(/^#/, '');
-  if (clean.length === 3) clean = clean.replace(/./g, (digit) => digit + digit);
+  if (clean.length === 3) {
+    clean = clean.replace(/./g, (digit) => digit + digit);
+  }
   const value = Number.parseInt(clean.slice(0, 6), 16);
   const packed = Number.isFinite(value) ? value : 0;
   return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255];
@@ -91,8 +95,12 @@ export function sameBokehHold(
 ): boolean {
   const firstChannels = channels(first.color);
   const secondChannels = channels(second.color);
-  if (firstChannels.some((channel, index) => Math.abs(channel - (secondChannels[index] ?? 0)) >= 0.02)) return false;
-  if (first.id !== undefined && second.id !== undefined) return first.id === second.id;
+  if (firstChannels.some((channel, index) => Math.abs(channel - (secondChannels[index] ?? 0)) >= 0.02)) {
+    return false;
+  }
+  if (first.id !== undefined && second.id !== undefined) {
+    return first.id === second.id;
+  }
   return Math.hypot(first.x - second.x, first.y - second.y) < BOKEH_SAME_HOLD_POINTS;
 }
 
@@ -121,8 +129,12 @@ const LOOK_FIELDS = 15;
 
 /** The board's `ClimbOverlaySwapLook.Look(values)`, or null for a look it would reject. */
 export function parseFrostSwapLook(values: readonly number[] | null | undefined): FrostSwapLook | null {
-  if (!values || values.length !== LOOK_FIELDS || values[0] !== LOOK_FORMAT) return null;
-  if (!values.every((value) => Number.isFinite(value))) return null;
+  if (!values || values.length !== LOOK_FIELDS || values[0] !== LOOK_FORMAT) {
+    return null;
+  }
+  if (!values.every((value) => Number.isFinite(value))) {
+    return null;
+  }
   const number = (index: number, low: number, high: number) => Math.min(high, Math.max(low, values[index] ?? 0));
   const swell = number(9, 0, 0.35);
   const swellTail = Math.max(number(10, 0, 0.6), swell > 0 ? 0.05 : 0);
@@ -178,7 +190,9 @@ export function frostLightWeight(weight: number, key: number, arriving: boolean,
 
 function swellAt(weight: number, key: number, look: FrostSwapLook): number {
   const floor = look.arrivalFloor;
-  if (!(look.swell > 0) || weight <= floor || weight >= 1) return 0;
+  if (!(look.swell > 0) || weight <= floor || weight >= 1) {
+    return 0;
+  }
   const progress = (weight - floor) / (1 - floor);
   const span = look.holdWindow + look.swellTail;
   const local = clampUnit((progress - key * Math.max(0, 1 - span)) / span);
@@ -204,7 +218,9 @@ export function frostLightShape(
   calm: boolean,
   look: FrostSwapLook,
 ): { glow: number; reach: number } {
-  if (!(weight > 0)) return { glow: 0, reach: 1 };
+  if (!(weight > 0)) {
+    return { glow: 0, reach: 1 };
+  }
   let glow = weight;
   if (arriving && look.ghost > 0 && look.arrivalFloor > 0) {
     glow =
@@ -239,7 +255,9 @@ export function capBokehLights<Light extends { peak: number }>(
   lights: readonly Light[],
   max = MAX_GPU_BOKEH_LIGHTS,
 ): Light[] {
-  if (lights.length <= max) return [...lights];
+  if (lights.length <= max) {
+    return [...lights];
+  }
   const keep = new Set(
     lights
       .map((light, index) => ({ peak: light.peak, index }))

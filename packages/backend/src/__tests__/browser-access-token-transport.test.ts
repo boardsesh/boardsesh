@@ -108,13 +108,17 @@ async function sessionWithToken(
     revocationGeneration: 0,
   });
   const session = (await selectLiveSessions(db, [sessionId], new Date())).get(sessionId);
-  if (!session) throw new Error('Synthetic session not live');
+  if (!session) {
+    throw new Error('Synthetic session not live');
+  }
   const issued = await issueBrowserAccessToken(
     browserAccessTokenKey(ACCESS_SECRET),
     session,
     new Date(Date.now() - (shape.issuedAgoMs ?? 0)),
   );
-  if (!issued) throw new Error('No token issued');
+  if (!issued) {
+    throw new Error('No token issued');
+  }
   return { session, token: issued.token };
 }
 
@@ -130,12 +134,15 @@ beforeAll(async () => {
     AUTH_BROWSER_ACCESS_TOKEN_SECRET: ACCESS_SECRET,
     AUTH_CUTOFF_ENFORCEMENT: 'enforce',
     PORT: '0',
-  }))
+  })) {
     vi.stubEnv(name, value);
+  }
   __resetPartnerRegistrationDeploymentForTests();
   const { startServer } = await import('../server');
   const server = await startServer();
-  if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+  if (!server.httpServer.listening) {
+    await once(server.httpServer, 'listening');
+  }
   port = (server.httpServer.address() as AddressInfo).port;
   stopServer = async () => {
     server.cleanupIntervals();
@@ -246,7 +253,9 @@ async function openSocket(token: string) {
 
 async function acknowledged(client: Awaited<ReturnType<typeof openSocket>>) {
   for (let waited = 0; waited < 5000; waited += 25) {
-    if (client.frames.some((frame) => frame.type === 'connection_ack')) return;
+    if (client.frames.some((frame) => frame.type === 'connection_ack')) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('No connection_ack');
@@ -262,7 +271,9 @@ describe('a browser access token on a WebSocket', () => {
       const closed = new Promise<number>((resolve) => socket.once('close', (code) => resolve(code)));
       const acknowledged = new Promise<void>((resolve) =>
         socket.on('message', (message) => {
-          if ((JSON.parse(String(message)) as { type: string }).type === 'connection_ack') resolve();
+          if ((JSON.parse(String(message)) as { type: string }).type === 'connection_ack') {
+            resolve();
+          }
         }),
       );
       await once(socket, 'open');
@@ -285,17 +296,22 @@ describe('a browser access token on a WebSocket', () => {
       const { token } = await sessionWithToken(userId);
       const client = await openSocket(token);
       await acknowledged(client);
-      for (let index = 0; index < 9; index += 1)
+      for (let index = 0; index < 9; index += 1) {
         client.socket.send(
           JSON.stringify({ id: `op-${index}`, type: 'subscribe', payload: { query: '{ authenticatedUserId }' } }),
         );
+      }
       for (let waited = 0; waited < 5000; waited += 25) {
-        if (client.frames.filter((frame) => frame.type === 'complete').length === 9) break;
+        if (client.frames.filter((frame) => frame.type === 'complete').length === 9) {
+          break;
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       const answers = client.frames.filter((frame) => frame.type === 'next');
       expect(answers).toHaveLength(9);
-      for (const answer of answers) expect(answer.payload).toEqual({ data: { authenticatedUserId: userId } });
+      for (const answer of answers) {
+        expect(answer.payload).toEqual({ data: { authenticatedUserId: userId } });
+      }
       expect(await client.closedOrOpen(500)).toBe('open');
       client.socket.close();
     },

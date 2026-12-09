@@ -146,7 +146,7 @@ function auditShapedGroups(): GroupSpec[] {
   const groups: GroupSpec[] = [];
   // 15 kind A pairs. Each first member's only data sits in a different table,
   // so an uncounted table (partitioned, non-public) would demote a group.
-  for (let index = 0; index < 15; index += 1)
+  for (let index = 0; index < 15; index += 1) {
     groups.push({
       kind: 'A',
       members: [
@@ -154,6 +154,7 @@ function auditShapedGroups(): GroupSpec[] {
         index < 11 ? { own: ['tick'], providers: ['google'] } : { own: ['tick'], password: true },
       ],
     });
+  }
   groups.push({
     kind: 'A',
     members: [
@@ -174,7 +175,7 @@ function auditShapedGroups(): GroupSpec[] {
       { password: true },
     ],
   });
-  for (let index = 0; index < 3; index += 1)
+  for (let index = 0; index < 3; index += 1) {
     groups.push({
       kind: 'B',
       members: [
@@ -186,7 +187,8 @@ function auditShapedGroups(): GroupSpec[] {
         },
       ],
     });
-  for (let index = 0; index < 5; index += 1)
+  }
+  for (let index = 0; index < 5; index += 1) {
     groups.push({
       kind: 'C',
       members: [
@@ -200,7 +202,8 @@ function auditShapedGroups(): GroupSpec[] {
         },
       ],
     });
-  for (let index = 0; index < 5; index += 1)
+  }
+  for (let index = 0; index < 5; index += 1) {
     groups.push({
       kind: 'D',
       members: [
@@ -210,6 +213,7 @@ function auditShapedGroups(): GroupSpec[] {
           : { password: true, liveToken: true, excluded: ['notification-recipient'] },
       ],
     });
+  }
   return groups;
 }
 
@@ -249,8 +253,9 @@ async function insertUser(user: {
     fixture.names.push(displayName);
     await writer`INSERT INTO user_profiles (user_id, display_name) VALUES (${user.id}, ${displayName})`;
   }
-  if (user.password)
+  if (user.password) {
     await writer`INSERT INTO user_credentials (user_id, password_hash) VALUES (${user.id}, ${secretCanary})`;
+  }
   for (const provider of user.providers ?? []) {
     rowSequence += 1;
     await writer`INSERT INTO accounts ("userId", type, provider, "providerAccountId", access_token, refresh_token, id_token)
@@ -259,19 +264,33 @@ async function insertUser(user: {
 }
 
 async function insertOwn(kind: OwnKind, userId: string, otherUserId: string) {
-  if (kind === 'tick') await writer`INSERT INTO boardsesh_ticks (user_id, climbed_at) VALUES (${userId}, ${at(200)})`;
-  if (kind === 'playlist') await writer`INSERT INTO playlists (owner_id) VALUES (${userId})`;
-  if (kind === 'follow-given')
+  if (kind === 'tick') {
+    await writer`INSERT INTO boardsesh_ticks (user_id, climbed_at) VALUES (${userId}, ${at(200)})`;
+  }
+  if (kind === 'playlist') {
+    await writer`INSERT INTO playlists (owner_id) VALUES (${userId})`;
+  }
+  if (kind === 'follow-given') {
     await writer`INSERT INTO user_follows (follower_id, following_id) VALUES (${userId}, ${otherUserId})`;
-  if (kind === 'gym-owner') await writer`INSERT INTO gyms (owner_id) VALUES (${userId})`;
-  if (kind === 'activity') await writer`INSERT INTO user_activity_days (user_id, day) VALUES (${userId}, '2026-10-01')`;
-  if (kind === 'climb-event')
+  }
+  if (kind === 'gym-owner') {
+    await writer`INSERT INTO gyms (owner_id) VALUES (${userId})`;
+  }
+  if (kind === 'activity') {
+    await writer`INSERT INTO user_activity_days (user_id, day) VALUES (${userId}, '2026-10-01')`;
+  }
+  if (kind === 'climb-event') {
     await writer`INSERT INTO board_climb_events (user_id, created_at) VALUES (${userId}, '2025-06-01'), (${userId}, '2026-06-01')`;
-  if (kind === 'archive-note') await writer`INSERT INTO archive.legacy_notes (author_id) VALUES (${userId})`;
-  if (kind === 'feed-actor')
+  }
+  if (kind === 'archive-note') {
+    await writer`INSERT INTO archive.legacy_notes (author_id) VALUES (${userId})`;
+  }
+  if (kind === 'feed-actor') {
     await writer`INSERT INTO feed_items (recipient_id, actor_id) VALUES (${otherUserId}, ${userId})`;
-  if (kind === 'role-granter')
+  }
+  if (kind === 'role-granter') {
     await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${otherUserId}, 'tester', ${userId})`;
+  }
   if (kind === 'grant-accepted') {
     rowSequence += 1;
     await writer`INSERT INTO resource_grants (kind, resource_id, user_id, status, invited_by)
@@ -281,24 +300,32 @@ async function insertOwn(kind: OwnKind, userId: string, otherUserId: string) {
 
 async function insertExcluded(kind: ExcludedKind, userId: string, otherUserId: string) {
   rowSequence += 1;
-  if (kind === 'feed-recipient')
+  if (kind === 'feed-recipient') {
     await writer`INSERT INTO feed_items (recipient_id, actor_id) VALUES (${userId}, ${otherUserId})`;
-  if (kind === 'notification-recipient')
+  }
+  if (kind === 'notification-recipient') {
     await writer`INSERT INTO notifications (recipient_id, actor_id) VALUES (${userId}, ${otherUserId})`;
-  if (kind === 'followed')
+  }
+  if (kind === 'followed') {
     await writer`INSERT INTO user_follows (follower_id, following_id) VALUES (${otherUserId}, ${userId})`;
-  if (kind === 'web-session')
+  }
+  if (kind === 'web-session') {
     await writer`INSERT INTO sessions ("sessionToken", "userId", expires) VALUES (${`${secretCanary}-s${rowSequence}`}, ${userId}, '2099-01-01')`;
-  if (kind === 'follow-request-received')
+  }
+  if (kind === 'follow-request-received') {
     await writer`INSERT INTO user_follow_requests (requester_id, recipient_id) VALUES (${otherUserId}, ${userId})`;
-  if (kind === 'role-granted')
+  }
+  if (kind === 'role-granted') {
     await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${userId}, 'admin', ${otherUserId})`;
-  if (kind === 'pending-invite')
+  }
+  if (kind === 'pending-invite') {
     await writer`INSERT INTO resource_grants (kind, resource_id, user_id, status, invited_by)
       VALUES ('board', ${`r${rowSequence}`}, ${userId}, 'pending', ${otherUserId})`;
-  if (kind === 'staged-token')
+  }
+  if (kind === 'staged-token') {
     await writer`INSERT INTO auth_password_recovery_tokens (token_hash, user_id, expires_at)
       VALUES (${`${secretCanary}-r${rowSequence}`}, ${userId}, '2099-01-01T00:00:00Z')`;
+  }
 }
 
 async function insertGroup(spec: GroupSpec, groupIndex: number, otherUserId: string) {
@@ -322,18 +349,25 @@ async function insertGroup(spec: GroupSpec, groupIndex: number, otherUserId: str
       providers: member.providers,
       profile: true,
     });
-    for (const own of member.own ?? []) await insertOwn(own, id, otherUserId);
-    for (const excluded of member.excluded ?? []) await insertExcluded(excluded, id, otherUserId);
+    for (const own of member.own ?? []) {
+      await insertOwn(own, id, otherUserId);
+    }
+    for (const excluded of member.excluded ?? []) {
+      await insertExcluded(excluded, id, otherUserId);
+    }
     rowSequence += 1;
-    if (member.liveToken)
+    if (member.liveToken) {
       await writer`INSERT INTO mobile_refresh_tokens (id, user_id, token_hash, expires_at)
         VALUES (${`t${rowSequence}`}, ${id}, ${secretCanary}, '2099-01-01')`;
-    if (member.deadToken)
+    }
+    if (member.deadToken) {
       await writer`INSERT INTO mobile_refresh_tokens (id, user_id, token_hash, expires_at, revoked_at)
         VALUES (${`t${rowSequence}`}, ${id}, ${secretCanary}, '2099-01-01', '2026-02-01')`;
-    if (member.legacyResetLink)
+    }
+    if (member.legacyResetLink) {
       await writer`INSERT INTO "verificationTokens" (identifier, token, expires)
         VALUES (${`password-reset:${email}`}, ${secretCanary}, '2099-01-01')`;
+    }
   }
   return ids;
 }
@@ -364,11 +398,16 @@ function expectNoPrivateData(text: string, { reportStdout = true, sqlText = fals
   expect(text).not.toContain(marker);
   expect(text).not.toContain('example.test');
   expect(text).not.toContain(secretCanary);
-  if (reportStdout) expect(text).not.toContain('@');
+  if (reportStdout) {
+    expect(text).not.toContain('@');
+  }
   // The three fixed system IDs are public code constants; SQL text may name them, output never does.
   const fixedIds = new Set(FIXED_SYSTEM_ACCOUNT_IDS);
-  for (const value of [...fixture.userIds, ...fixture.emails, ...fixture.names, ...FIXED_SYSTEM_ACCOUNT_IDS])
-    if (!(sqlText && fixedIds.has(value))) expect(text).not.toContain(value);
+  for (const value of [...fixture.userIds, ...fixture.emails, ...fixture.names, ...FIXED_SYSTEM_ACCOUNT_IDS]) {
+    if (!(sqlText && fixedIds.has(value))) {
+      expect(text).not.toContain(value);
+    }
+  }
 }
 
 let firstGroupMemberIds: string[][] = [];
@@ -388,19 +427,22 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       others.push(id);
       await insertUser({ id, email: `other${index}.${marker}@example.test`, joined: at(index), password: true });
     }
-    for (const [index, id] of FIXED_SYSTEM_ACCOUNT_IDS.entries())
+    for (const [index, id] of FIXED_SYSTEM_ACCOUNT_IDS.entries()) {
       await insertUser({ id, email: `system${index}.${marker}@example.test`, joined: at(0) });
-    for (let index = 0; index < 50; index += 1)
+    }
+    for (let index = 0; index < 50; index += 1) {
       await insertUser({
         id: `${marker}-solo-${index}`,
         email: `Solo${index}.${marker}@example.test`,
         joined: at(index),
         password: true,
       });
+    }
     const groups = auditShapedGroups();
     firstGroupMemberIds = [];
-    for (const [index, spec] of groups.entries())
+    for (const [index, spec] of groups.entries()) {
       firstGroupMemberIds.push(await insertGroup(spec, index, others[index % others.length] ?? ''));
+    }
   }, 120000);
 
   afterAll(async () => {
@@ -571,7 +613,9 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     // Twenty-odd named reads plus one count per referencing column.
     expect(queries.length).toBeGreaterThan(collected.referencingColumns.length + 15);
     expect(parameters.length).toBeGreaterThan(0);
-    for (const parameter of parameters) expect(String(parameter)).toMatch(/^[0-9]+$/);
+    for (const parameter of parameters) {
+      expect(String(parameter)).toMatch(/^[0-9]+$/);
+    }
     expectNoPrivateData(queries.join('\n'), { sqlText: true });
   });
 
@@ -694,15 +738,17 @@ describe('evidence arguments and worksheet path', () => {
       ['--out', 'a.json', 'postgresql://secret@db/x'],
       ['--database-url', 'postgresql://secret@db/x', '--out', 'a.json'],
       ['--out', 'a.json', '--apply'],
-    ])
+    ]) {
       expect(() => parseAccountEmailEvidenceArguments(arguments_)).toThrow(
         expect.objectContaining({ code: 'CONFIGURATION' }),
       );
+    }
   });
 
   it('refuses a folder inside any git repository or worktree, including a sibling worktree', () => {
-    for (const inside of [join(checkoutRoot, 'evidence.json'), join(checkoutRoot, 'packages', 'x.json')])
+    for (const inside of [join(checkoutRoot, 'evidence.json'), join(checkoutRoot, 'packages', 'x.json')]) {
       expect(() => resolveWorksheetPath(inside)).toThrow(expect.objectContaining({ code: 'OUTPUT_INSIDE_REPOSITORY' }));
+    }
     // A sibling worktree marks itself with a `.git` file; a clone with a `.git` folder, further up.
     const worktree = join(outputDirectory, 'sibling-worktree');
     mkdirSync(join(worktree, 'private'), { recursive: true, mode: 0o700 });

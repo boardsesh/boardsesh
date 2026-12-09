@@ -75,12 +75,16 @@ export interface CredentialDecision {
  * was the only one, so it stands for 0. Undefined means malformed.
  */
 function stampedGeneration(stamp: unknown): number | undefined {
-  if (stamp === undefined || stamp === null) return 0;
+  if (stamp === undefined || stamp === null) {
+    return 0;
+  }
   return typeof stamp === 'number' && Number.isSafeInteger(stamp) && stamp >= 0 ? stamp : undefined;
 }
 
 function signInTime(credential: PresentedCredential, nowMs: number): number | null {
-  if (credential.kind !== 'native-refresh') return readAuthTimeClaim(credential.authTimeClaim, nowMs);
+  if (credential.kind !== 'native-refresh') {
+    return readAuthTimeClaim(credential.authTimeClaim, nowMs);
+  }
   return credential.authenticatedAt ? Math.floor(credential.authenticatedAt.getTime() / 1000) : null;
 }
 
@@ -88,11 +92,17 @@ function denialFor(
   credential: PresentedCredential,
   subject: SubjectCutoffState | undefined,
 ): CredentialDenialReason | null {
-  if (!subject) return 'subject-inactive';
+  if (!subject) {
+    return 'subject-inactive';
+  }
   const isRefreshRow = credential.kind === 'native-refresh';
   const generation = stampedGeneration(isRefreshRow ? credential.subjectGeneration : credential.generationClaim);
-  if (generation === undefined) return 'malformed-stamp';
-  if (generation !== subject.generation) return 'generation';
+  if (generation === undefined) {
+    return 'malformed-stamp';
+  }
+  if (generation !== subject.generation) {
+    return 'generation';
+  }
   if (credential.kind === 'web-session') {
     // A phone sign-out ends native credentials only (decision 10), so the web
     // carries no native stamp and is never compared with the native generation.
@@ -102,7 +112,9 @@ function denialFor(
   const nativeGeneration = stampedGeneration(
     isRefreshRow ? credential.nativeGeneration : credential.nativeGenerationClaim,
   );
-  if (nativeGeneration === undefined) return 'malformed-stamp';
+  if (nativeGeneration === undefined) {
+    return 'malformed-stamp';
+  }
   return nativeGeneration === subject.nativeGeneration ? null : 'native-generation';
 }
 
@@ -132,8 +144,12 @@ export type CutoffEnforcement = 'enforce' | 'observe';
 
 /** Strict, for startup and for staged writers: an unknown value is a configuration error. */
 export function parseCutoffEnforcement(value: string | undefined): CutoffEnforcement {
-  if (value === undefined || value === '' || value === 'enforce') return 'enforce';
-  if (value === 'observe') return 'observe';
+  if (value === undefined || value === '' || value === 'enforce') {
+    return 'enforce';
+  }
+  if (value === 'observe') {
+    return 'observe';
+  }
   throw new Error(`Invalid ${AUTH_CUTOFF_ENFORCEMENT_ENV}`);
 }
 
@@ -143,6 +159,8 @@ export function cutoffEnforcement(environment: Readonly<Record<string, string | 
 }
 
 export function isCredentialAdmitted(decision: CredentialDecision, enforcement: CutoffEnforcement): boolean {
-  if (decision.denial === null) return true;
+  if (decision.denial === null) {
+    return true;
+  }
   return enforcement === 'observe' && decision.denial !== 'subject-inactive';
 }

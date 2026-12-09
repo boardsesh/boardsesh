@@ -78,7 +78,9 @@ return named
  */
 export async function claimSerialReveals(userId: string, boardUuids: readonly string[]): Promise<Set<string>> {
   const unique = [...new Set(boardUuids)];
-  if (unique.length === 0) return new Set();
+  if (unique.length === 0) {
+    return new Set();
+  }
   if (!redisClientManager.isRedisConnected()) {
     logger.warn('[serial-reveal] Redis not connected, naming no boards');
     return new Set();
@@ -104,7 +106,9 @@ export async function claimSerialReveals(userId: string, boardUuids: readonly st
         ...unique,
       ),
     )) as unknown;
-    if (Array.isArray(named)) return new Set(named.filter((board): board is string => typeof board === 'string'));
+    if (Array.isArray(named)) {
+      return new Set(named.filter((board): board is string => typeof board === 'string'));
+    }
     logger.warn('[serial-reveal] Unexpected Redis reply, naming no boards');
   } catch (error) {
     logger.warn('[serial-reveal] Redis unavailable, naming no boards:', (error as Error).message);

@@ -32,7 +32,9 @@ function listSourceFiles(directory: string): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       // Tests do not change what the model computes.
-      if (entry.name === '__tests__') continue;
+      if (entry.name === '__tests__') {
+        continue;
+      }
       files.push(...listSourceFiles(join(directory, entry.name)));
     } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
       files.push(join(directory, entry.name));
@@ -85,7 +87,9 @@ export interface ReusableBacktest {
 }
 
 function isGateResult(candidate: unknown): candidate is GateResult {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const gate = candidate as Record<string, unknown>;
   return (
     typeof gate.gate === 'string' &&
@@ -109,17 +113,27 @@ export function findReusableBacktest(
   expected: { modelVersion: string; codeHash: string },
 ): ReusableBacktest | null {
   for (const run of runs) {
-    if (typeof run.payload !== 'object' || run.payload === null) continue;
+    if (typeof run.payload !== 'object' || run.payload === null) {
+      continue;
+    }
     const payload = run.payload as Record<string, unknown>;
-    if (payload.modelVersion !== expected.modelVersion) continue;
-    if (payload.gradeModelHash !== expected.codeHash) continue;
-    if (!Array.isArray(payload.gates)) continue;
+    if (payload.modelVersion !== expected.modelVersion) {
+      continue;
+    }
+    if (payload.gradeModelHash !== expected.codeHash) {
+      continue;
+    }
+    if (!Array.isArray(payload.gates)) {
+      continue;
+    }
     const storedGates = payload.gates.filter(isGateResult);
     const backtestGates = BACKTEST_GATE_NAMES.map((name) => storedGates.find((gate) => gate.gate === name));
     const evaluated = backtestGates.every(
       (gate): gate is GateResult => gate !== undefined && gate.passed && gate.skipped !== true,
     );
-    if (!evaluated) continue;
+    if (!evaluated) {
+      continue;
+    }
     return { runKey: run.runKey, gates: backtestGates as GateResult[] };
   }
   return null;

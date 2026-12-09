@@ -47,14 +47,16 @@ async function initialize(message: Initialization) {
     assertRuntimeIsolation: (receipt: { runNonce: string; networkNamespace: string }) => void;
   };
   const { RehearsalSafetyError } = (await import(guardUrl)) as { RehearsalSafetyError: new (code: string) => Error };
-  if (!process.send || !/^[a-f0-9]{64}$/.test(message.marker))
+  if (!process.send || !/^[a-f0-9]{64}$/.test(message.marker)) {
     throw new RehearsalSafetyError('OWNED_WORKER_IPC_REQUIRED');
+  }
   assertRuntimeIsolation(message);
   if (
     message.runNonce !== process.env.AUTH_REHEARSAL_RUN_NONCE ||
     message.networkNamespace !== process.env.AUTH_REHEARSAL_NETWORK_NAMESPACE
-  )
+  ) {
     throw new RehearsalSafetyError('OWNED_WORKER_NONCE_REQUIRED');
+  }
   const databaseUrl = new URL(process.env.DATABASE_URL ?? '');
   const redisUrl = new URL(process.env.REDIS_URL ?? '');
   if (
@@ -76,8 +78,9 @@ async function initialize(message: Initialization) {
     !/^[a-f0-9]{64}$/.test(redisUrl.password) ||
     process.env.READ_REPLICA_URL ||
     process.env.AUTH_ADMISSION_DATABASE_URL
-  )
+  ) {
     throw new RehearsalSafetyError('OWNED_WORKER_RUNTIME_TARGET_REQUIRED');
+  }
   const client = postgres({
     host: '127.0.0.1',
     port: 5432,
@@ -95,8 +98,9 @@ async function initialize(message: Initialization) {
       rows.length !== 1 ||
       !/^[a-f0-9]{64}$/.test(rows[0].proof) ||
       !timingSafeEqual(Buffer.from(rows[0].proof), Buffer.from(message.marker))
-    )
+    ) {
       throw new RehearsalSafetyError('OWNED_DATABASE_MARKER_REQUIRED');
+    }
   }
   await marker();
   // Application singletons are imported only AFTER namespace, fixed-target and marker checks.
@@ -120,10 +124,14 @@ async function initialize(message: Initialization) {
   const websocket = setupWebSocketServer(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new RehearsalSafetyError('OWNED_WORKER_BINDING_REQUIRED');
+  if (!address || typeof address === 'string') {
+    throw new RehearsalSafetyError('OWNED_WORKER_BINDING_REQUIRED');
+  }
   process.send({ type: 'ready', port: address.port });
   process.on('message', (candidate: unknown) => {
-    if (!request(candidate)) return;
+    if (!request(candidate)) {
+      return;
+    }
     void (async () => {
       await marker();
       const startedAt = performance.now();
@@ -184,7 +192,9 @@ async function initialize(message: Initialization) {
       } else if (candidate.command === 'native-revoke') {
         result = { revoked: await revokeNativeCredentials(database, candidate.tokenHash ?? '', 'generation') };
       } else if (candidate.command === 'reset') {
-        if (!candidate.userId) throw new RehearsalSafetyError('OWNED_COMMAND_SUBJECT_REQUIRED');
+        if (!candidate.userId) {
+          throw new RehearsalSafetyError('OWNED_COMMAND_SUBJECT_REQUIRED');
+        }
         const userId = candidate.userId;
         await database.transaction(async (transaction) => {
           await transaction.execute(sql`SELECT pg_advisory_xact_lock_shared(6975, 2)`);
@@ -246,7 +256,9 @@ async function initialize(message: Initialization) {
     );
   });
 }
-if (!process.send) throw new Error('OWNED_WORKER_IPC_REQUIRED');
+if (!process.send) {
+  throw new Error('OWNED_WORKER_IPC_REQUIRED');
+}
 process.once('message', (message: unknown) => {
   if (!initialization(message)) {
     process.exitCode = 1;

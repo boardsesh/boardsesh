@@ -84,7 +84,9 @@ async function listBenchmarkBoardTypes(db: JobDatabase): Promise<string[]> {
       .where(and(eq(boardBenchmarkMarks.kind, OFFICIAL), isNull(boardBenchmarkMarks.clearedAt))),
   ]);
   const boards = new Set([...statsBoards, ...ledgerBoards].map((row) => row.boardType));
-  for (const excluded of EXCLUDED_BOARD_TYPES) boards.delete(excluded);
+  for (const excluded of EXCLUDED_BOARD_TYPES) {
+    boards.delete(excluded);
+  }
   return [...boards].sort();
 }
 
@@ -124,7 +126,9 @@ async function readHistorySummaries(
 ): Promise<BenchmarkHistorySummary[]> {
   const pairsByKey = new Map<string, { climbUuid: string; angle: number }>();
   for (const { climbUuid, angle } of current) {
-    if (angle !== null) pairsByKey.set(benchmarkMarkKey({ climbUuid, angle }), { climbUuid, angle });
+    if (angle !== null) {
+      pairsByKey.set(benchmarkMarkKey({ climbUuid, angle }), { climbUuid, angle });
+    }
   }
   const pairs = [...pairsByKey.values()];
   const summaries: BenchmarkHistorySummary[] = [];

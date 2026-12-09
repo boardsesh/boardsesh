@@ -32,7 +32,9 @@ export async function handleCurrentStoreBatchSystemUsers(
 ): Promise<void> {
   const deadlineAt = performance.now() + BATCH_SYSTEM_USER_COMMAND_TIMEOUT_MS;
   const rejectBeforeCommand = (status: number, error: string) => {
-    if (!response.destroyed) sendJson(response, status, { error }, privateHeaders);
+    if (!response.destroyed) {
+      sendJson(response, status, { error }, privateHeaders);
+    }
   };
   let configuration: ReturnType<typeof currentStoreBatchSystemUsersConfiguration>;
   try {
@@ -90,5 +92,7 @@ export async function handleCurrentStoreBatchSystemUsers(
       reply = { ...metadata, outcome: 'rejected', code: 'unavailable' };
     }
   }
-  if (!response.destroyed) sendJson(response, batchSystemUserReplyStatus(reply), reply, privateHeaders);
+  if (!response.destroyed) {
+    sendJson(response, batchSystemUserReplyStatus(reply), reply, privateHeaders);
+  }
 }

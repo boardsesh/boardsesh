@@ -36,7 +36,9 @@ async function admin(statement: SQL) {
   });
 }
 function ownedHarness() {
-  if (!harness) throw new Error('Missing session publication fixture');
+  if (!harness) {
+    throw new Error('Missing session publication fixture');
+  }
   return harness;
 }
 async function snapshot(): Promise<Observations> {
@@ -94,7 +96,9 @@ describe('actual server reads versus public cookie publication', () => {
         failures.push(new Error('Session reader role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Session publication cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Session publication cleanup failed');
+    }
   });
 
   it('one-argument getServerSession decodes the raw JWE and encodes a different JWE without publishing it', async () => {

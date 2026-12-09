@@ -13,7 +13,9 @@ export function databaseErrorCode(error: unknown): string | undefined {
   let current: unknown = error;
   for (let depth = 0; depth <= MAX_CAUSE_DEPTH && current && typeof current === 'object'; depth += 1) {
     const { code, cause } = current as { code?: unknown; cause?: unknown };
-    if (typeof code === 'string' && SQLSTATE.test(code)) return code;
+    if (typeof code === 'string' && SQLSTATE.test(code)) {
+      return code;
+    }
     current = cause;
   }
   return undefined;

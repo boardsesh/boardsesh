@@ -36,10 +36,11 @@ describe('UID-bound first-password private v1 protocol', () => {
       { purpose: 'password-reset' },
       { emailBindingKey: 'caller-owned' },
       { userId: 'another-uid' },
-    ])
+    ]) {
       expect(
         firstPasswordCommandSchema.safeParse({ ...metadata, operation, payload: { ...payload, ...extra } }).success,
       ).toBe(false);
+    }
   });
   it('takes the web session, never a browser binding, a browser intent or a candidate credential', () => {
     const bindingActor = {
@@ -61,7 +62,7 @@ describe('UID-bound first-password private v1 protocol', () => {
         payload: { ...bound, browserIntentToken: 'd'.repeat(43) },
       }).success,
     ).toBe(false);
-    for (const operation of ['finalize', 'recover'] as const)
+    for (const operation of ['finalize', 'recover'] as const) {
       expect(
         firstPasswordCommandSchema.safeParse({
           ...metadata,
@@ -69,6 +70,7 @@ describe('UID-bound first-password private v1 protocol', () => {
           payload: { ...bound, preparationToken: 'f'.repeat(43), recoveryToken: 'g'.repeat(43), candidate },
         }).success,
       ).toBe(false);
+    }
     expect(
       firstPasswordCommandSchema.safeParse({
         ...metadata,
@@ -104,8 +106,9 @@ describe('UID-bound first-password private v1 protocol', () => {
       { confirmationToken: 'e'.repeat(43) },
       { mailPlan: { recipient: 'example@example.test' } },
       { browserCursor: { bindingId: 'b'.repeat(64), version: 2, bindingExpiresAt: metadata.issuedAt } },
-    ])
+    ]) {
       expect(firstPasswordReplySchema.safeParse({ ...reply, ...extra }).success).toBe(false);
+    }
     expect(firstPasswordReplySchema.safeParse({ ...reply, operation: 'finalize' }).success).toBe(false);
   });
   it.each([

@@ -53,9 +53,12 @@ export async function executeFirstPasswordCommand(
   };
   let result: unknown;
   try {
-    if (!isWebPasswordCommandFresh(Date.parse(command.issuedAt))) throw new FirstPasswordRefusal('denied', 'expired');
-    if (command.operation === 'request' || command.operation === 'prepare')
+    if (!isWebPasswordCommandFresh(Date.parse(command.issuedAt))) {
+      throw new FirstPasswordRefusal('denied', 'expired');
+    }
+    if (command.operation === 'request' || command.operation === 'prepare') {
       await boundFirstPasswordWork(database, runtime, command);
+    }
     switch (command.operation) {
       case 'request':
         result = await requestFirstPasswordChallenge(database, runtime, command.payload);
@@ -74,9 +77,11 @@ export async function executeFirstPasswordCommand(
         break;
     }
   } catch (error) {
-    if (error instanceof FirstPasswordRefusal || error instanceof ProviderSecurityRefusal)
+    if (error instanceof FirstPasswordRefusal || error instanceof ProviderSecurityRefusal) {
       result = { outcome: error.outcome, code: error.code };
-    else throw error;
+    } else {
+      throw error;
+    }
   }
   const serialized: unknown = JSON.parse(JSON.stringify({ ...base, ...(result as Record<string, unknown>) }));
   return firstPasswordReplySchema.parse(serialized);

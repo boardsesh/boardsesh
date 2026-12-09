@@ -40,7 +40,9 @@ export type GymFilterSearchParams = Record<string, string | string[] | undefined
 const MAX_IDS_PER_PARAM = 20;
 
 function allValues(raw: string | string[] | undefined): string[] {
-  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw)) {
+    return raw;
+  }
   return raw === undefined ? [] : [raw];
 }
 
@@ -57,7 +59,9 @@ function parseStrictInts(raw: string | string[] | undefined): number[] {
   const parsed: number[] = [];
   for (const value of allValues(raw).slice(0, MAX_IDS_PER_PARAM)) {
     const candidate = Number(value);
-    if (!Number.isInteger(candidate) || String(candidate) !== value) continue;
+    if (!Number.isInteger(candidate) || String(candidate) !== value) {
+      continue;
+    }
     parsed.push(candidate);
   }
   return parsed;
@@ -77,7 +81,9 @@ function parseStrictIntGroups(raw: string | string[] | undefined): number[] {
   for (const value of allValues(raw).slice(0, MAX_IDS_PER_PARAM)) {
     for (const part of value.split(',').slice(0, MAX_IDS_PER_PARAM)) {
       const candidate = Number(part);
-      if (!Number.isInteger(candidate) || String(candidate) !== part) continue;
+      if (!Number.isInteger(candidate) || String(candidate) !== part) {
+        continue;
+      }
       parsed.push(candidate);
     }
   }
@@ -86,7 +92,9 @@ function parseStrictIntGroups(raw: string | string[] | undefined): number[] {
 
 /** Dedupe + ascending sort: one selection must always spell one URL, and so one cache key. */
 function normaliseIds(ids: number[]): number[] | undefined {
-  if (ids.length === 0) return undefined;
+  if (ids.length === 0) {
+    return undefined;
+  }
   return [...new Set(ids)].sort((left, right) => left - right);
 }
 
@@ -186,9 +194,13 @@ export function appendGymBoardFilterParams(
   const selectedSizeIds = new Set(filter.sizeIds ?? []);
   if (selectedSizeIds.size > 0) {
     for (const option of buildSizeOptions(filter)) {
-      if (!option.sizeIds.every((sizeId) => selectedSizeIds.has(sizeId))) continue;
+      if (!option.sizeIds.every((sizeId) => selectedSizeIds.has(sizeId))) {
+        continue;
+      }
       target.append(GYM_FILTER_PARAMS.size, option.sizeIds.join(','));
-      for (const sizeId of option.sizeIds) selectedSizeIds.delete(sizeId);
+      for (const sizeId of option.sizeIds) {
+        selectedSizeIds.delete(sizeId);
+      }
     }
     for (const sizeId of [...selectedSizeIds].sort((left, right) => left - right)) {
       target.append(GYM_FILTER_PARAMS.size, String(sizeId));

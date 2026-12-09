@@ -142,11 +142,17 @@ function hashToken(token: string): string {
 export function proofRecipientKey(email: string): string {
   const address = normalizeAccountEmail(email);
   const at = address.lastIndexOf('@');
-  if (at <= 0) return address;
+  if (at <= 0) {
+    return address;
+  }
   let local = address.slice(0, at).split('+')[0];
   let domain = address.slice(at + 1);
-  if (domain === 'googlemail.com') domain = 'gmail.com';
-  if (domain === 'gmail.com') local = local.replaceAll('.', '');
+  if (domain === 'googlemail.com') {
+    domain = 'gmail.com';
+  }
+  if (domain === 'gmail.com') {
+    local = local.replaceAll('.', '');
+  }
   return `${local}@${domain}`;
 }
 
@@ -212,7 +218,9 @@ export async function readVerifiedPartnerDeveloperEmails(
   database: Pick<PartnerDatabase, 'select'>,
   userIds: readonly string[],
 ): Promise<Set<string>> {
-  if (userIds.length === 0) return new Set();
+  if (userIds.length === 0) {
+    return new Set();
+  }
   const proofs = await database
     .select({ userId: partnerDeveloperEmails.userId })
     .from(partnerDeveloperEmails)
@@ -262,7 +270,9 @@ export async function vouchPartnerDeveloperEmail(
     .from(partnerDeveloperEmails)
     .where(eq(partnerDeveloperEmails.userId, userId));
   const [previous] = apply ? await query.for('update') : await query;
-  if (previous?.email === email && previous.verifiedAt) return { alreadyVerified: true };
+  if (previous?.email === email && previous.verifiedAt) {
+    return { alreadyVerified: true };
+  }
   const previousProof: PartnerDeveloperEmailPreviousProof = !previous
     ? 'none'
     : previous.email === email
@@ -286,7 +296,9 @@ export async function readPartnerDeveloperEmailStatus(
   userId: string,
 ): Promise<PartnerDeveloperEmailStatus> {
   const [account] = await database.select({ email: users.email }).from(users).where(eq(users.id, userId));
-  if (!account) throw new PartnerRegistrationError('not_found', 'Account is unavailable.');
+  if (!account) {
+    throw new PartnerRegistrationError('not_found', 'Account is unavailable.');
+  }
   return { email: account.email, verified: await hasVerifiedPartnerDeveloperEmail(database, userId) };
 }
 
@@ -314,9 +326,12 @@ export async function requestPartnerDeveloperEmail(
       .from(users)
       .where(eq(users.id, userId))
       .for('share');
-    if (!account) throw new PartnerRegistrationError('not_found', 'Account is unavailable.');
-    if (!deliverableEmailSchema.safeParse(account.email).success)
+    if (!account) {
+      throw new PartnerRegistrationError('not_found', 'Account is unavailable.');
+    }
+    if (!deliverableEmailSchema.safeParse(account.email).success) {
       throw new PartnerRegistrationError('invalid_input', 'This account needs a deliverable email address.');
+    }
     // This lock serializes requests for one account even before a proof row exists.
     await transaction.execute(sql`select pg_advisory_xact_lock(${ACCOUNT_LOCK_NAMESPACE}, hashtext(${userId}))`);
     const [previous] = await transaction
@@ -329,13 +344,18 @@ export async function requestPartnerDeveloperEmail(
       .where(eq(partnerDeveloperEmails.userId, userId))
       .for('update');
     // A stale tab cannot undo an ownership proof for the unchanged address.
-    if (previous?.email === account.email && previous.verifiedAt) return { outcome: 'already_verified' } as const;
+    if (previous?.email === account.email && previous.verifiedAt) {
+      return { outcome: 'already_verified' } as const;
+    }
     const now = new Date();
     // No `requested_at` means no email was ever asked for (an admin's vouch): nothing to wait for.
-    if (previous?.requestedAt && now.getTime() - previous.requestedAt.getTime() < PARTNER_EMAIL_RESEND_INTERVAL_MS)
+    if (previous?.requestedAt && now.getTime() - previous.requestedAt.getTime() < PARTNER_EMAIL_RESEND_INTERVAL_MS) {
       throw new PartnerRegistrationError('busy', 'Wait one minute before requesting another email.');
+    }
     // Every mode that serves the console needs the keyring; without it the counters cannot be kept.
-    if (!keyring || keyring.length === 0) return { outcome: 'unkeyed' } as const;
+    if (!keyring || keyring.length === 0) {
+      return { outcome: 'unkeyed' } as const;
+    }
 
     // Every account's sends, one request at a time: a few a minute at most, and
     // nothing slow happens under the lock (the email goes after commit).
@@ -354,28 +374,33 @@ export async function requestPartnerDeveloperEmail(
     if (
       (await count(and(eq(partnerDeveloperEmailSends.addressHash, digests.addressHash), lastDay))) >=
       PARTNER_EMAIL_PROOF_LIMITS.perAddress
-    )
+    ) {
       return { outcome: 'withheld' } as const;
+    }
     if (
       !digests.plainSpelling &&
       (await count(and(eq(partnerDeveloperEmailSends.recipientHash, digests.recipientHash), lastDay))) >=
         PARTNER_EMAIL_PROOF_LIMITS.perMailbox
-    )
+    ) {
       return { outcome: 'inbox_limit' } as const;
+    }
     if (
       digests.networkHash !== null &&
       (await count(and(eq(partnerDeveloperEmailSends.networkHash, digests.networkHash), lastHour))) >=
         PARTNER_EMAIL_PROOF_LIMITS.perNetworkPerHour
-    )
+    ) {
       return { outcome: 'paused', cap: 'network' } as const;
+    }
     if (
       !digests.majorDomain &&
       (await count(and(eq(partnerDeveloperEmailSends.domainHash, digests.domainHash), lastHour))) >=
         PARTNER_EMAIL_PROOF_LIMITS.perDomainPerHour
-    )
+    ) {
       return { outcome: 'paused', cap: 'domain' } as const;
-    if ((await count(lastHour)) >= PARTNER_EMAIL_PROOF_LIMITS.perHour)
+    }
+    if ((await count(lastHour)) >= PARTNER_EMAIL_PROOF_LIMITS.perHour) {
       return { outcome: 'paused', cap: 'everyone' } as const;
+    }
 
     await transaction.insert(partnerDeveloperEmailSends).values({
       recipientHash: digests.recipientHash,
@@ -420,7 +445,9 @@ export async function requestPartnerDeveloperEmail(
     logger.warn('[PartnerApps] Developer proof email withheld: the address had its emails for the day');
     return 'withheld';
   }
-  if (decision.outcome === 'sent') await notify(decision.email, token);
+  if (decision.outcome === 'sent') {
+    await notify(decision.email, token);
+  }
   return decision.outcome;
 }
 
@@ -430,14 +457,18 @@ export async function confirmPartnerDeveloperEmail(
   userId: string,
   token: unknown,
 ): Promise<boolean> {
-  if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return false;
+  if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) {
+    return false;
+  }
   return database.transaction(async (transaction) => {
     const [account] = await transaction
       .select({ email: users.email })
       .from(users)
       .where(eq(users.id, userId))
       .for('share');
-    if (!account) return false;
+    if (!account) {
+      return false;
+    }
     const now = new Date();
     const consumed = await transaction
       .update(partnerDeveloperEmails)

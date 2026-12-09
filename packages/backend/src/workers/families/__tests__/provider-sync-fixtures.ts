@@ -184,7 +184,9 @@ export function stubAuroraApi(options: {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     // Like the real fetch, an aborted signal rejects before any response.
     const rejectIfAborted = () => {
-      if (init?.signal?.aborted) throw init.signal.reason;
+      if (init?.signal?.aborted) {
+        throw init.signal.reason;
+      }
     };
     if (url.endsWith('/sessions')) {
       requests.push('login');

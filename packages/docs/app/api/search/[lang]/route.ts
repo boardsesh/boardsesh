@@ -9,6 +9,8 @@ export function generateStaticParams() {
 export async function GET(_request: Request, { params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   const language = DOCS_LANGUAGES.find((candidate) => candidate === lang);
-  if (!language) return new Response(null, { status: 404 });
+  if (!language) {
+    return new Response(null, { status: 404 });
+  }
   return createLocaleSearch(language).staticGET();
 }

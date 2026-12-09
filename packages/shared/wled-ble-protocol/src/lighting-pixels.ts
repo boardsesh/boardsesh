@@ -5,7 +5,9 @@ export function snapshotLedPixels(indices: readonly number[], pixels?: readonly 
   if (indices.some((index) => !Number.isSafeInteger(index) || index < 0)) {
     throw new LedControllerError('invalid-indices');
   }
-  if (!pixels) return undefined;
+  if (!pixels) {
+    return undefined;
+  }
   const selected = new Set(indices);
   const seen = new Set<number>();
   return pixels.map((pixel) => {

@@ -27,7 +27,9 @@ export function parseBoardLayerPlacementIds(
   frames: string | null | undefined,
   maximumPlacements = MAX_DIODES_PER_LAYER,
 ): number[] | null {
-  if (!frames) return null;
+  if (!frames) {
+    return null;
+  }
   const placementIds: number[] = [];
   const seenPlacementIds = new Set<number>();
   const framePattern = /p(\d+)r-?\d+/g;
@@ -35,13 +37,19 @@ export function parseBoardLayerPlacementIds(
   let match: RegExpExecArray | null;
 
   while ((match = framePattern.exec(frames)) !== null) {
-    if (match.index !== consumedLength) return null;
+    if (match.index !== consumedLength) {
+      return null;
+    }
     consumedLength += match[0].length;
     const placementId = Number(match[1]);
-    if (!Number.isSafeInteger(placementId) || placementId < 0 || seenPlacementIds.has(placementId)) return null;
+    if (!Number.isSafeInteger(placementId) || placementId < 0 || seenPlacementIds.has(placementId)) {
+      return null;
+    }
     seenPlacementIds.add(placementId);
     placementIds.push(placementId);
-    if (placementIds.length > maximumPlacements) return null;
+    if (placementIds.length > maximumPlacements) {
+      return null;
+    }
   }
 
   if (consumedLength !== frames.length || placementIds.length === 0) {
@@ -53,7 +61,9 @@ export function parseBoardLayerPlacementIds(
 /** Build the filter input from the sanitized party roster, never controller ids. */
 function buildOccupiedPlacementIndexFromPresence(layers: readonly LayerPlacementPresence[]): OccupiedPlacementIndex {
   const placementIds = new Set<number>();
-  if (layers.length > MAX_ACTIVE_BOARD_LAYERS) return { geometryKnown: false, placementIds };
+  if (layers.length > MAX_ACTIVE_BOARD_LAYERS) {
+    return { geometryKnown: false, placementIds };
+  }
 
   for (const layer of layers) {
     if (!layer.geometryKnown || layer.placementIds.length === 0 || layer.placementIds.length > MAX_DIODES_PER_LAYER) {

@@ -141,7 +141,9 @@ describe('admission read coalescer', () => {
     expect(readActiveUserIds).toHaveBeenCalledTimes(MAX_CONCURRENT_COALESCED_ADMISSION_READS + 1);
     expect(readActiveUserIds.mock.calls.at(-1)?.[0]).toEqual(['held']);
 
-    for (const finish of finishReads.slice(1)) finish();
+    for (const finish of finishReads.slice(1)) {
+      finish();
+    }
     await expect(heldCaller).resolves.toBe('state-of-held');
     await Promise.all(runningCallers);
   });
@@ -161,7 +163,9 @@ describe('admission read coalescer', () => {
 
       await expect(heldOutcome).resolves.toBeInstanceOf(AuthAdmissionUnavailableError);
       expect(readActiveUserIds).toHaveBeenCalledTimes(MAX_CONCURRENT_COALESCED_ADMISSION_READS);
-      for (const finish of finishReads.slice(1)) finish();
+      for (const finish of finishReads.slice(1)) {
+        finish();
+      }
       await Promise.all(runningCallers);
     } finally {
       nowSpy.mockRestore();
@@ -174,15 +178,21 @@ describe('admission read coalescer', () => {
     const heldCallers = Array.from({ length: MAX_WAITING_ADMISSION_USERS }, (_unused, index) => admit(`held-${index}`));
     await expect(admit('one-too-many')).rejects.toBeInstanceOf(AuthAdmissionUnavailableError);
 
-    for (const finish of finishReads) finish();
+    for (const finish of finishReads) {
+      finish();
+    }
     await Promise.all(runningCallers);
     for (;;) {
       const pending = finishReads.splice(0);
       if (pending.length === 0 && finishReads.length === 0) {
         await nextEventLoopTurn();
-        if (finishReads.length === 0) break;
+        if (finishReads.length === 0) {
+          break;
+        }
       }
-      for (const finish of pending) finish();
+      for (const finish of pending) {
+        finish();
+      }
       await nextEventLoopTurn();
     }
     await Promise.all(heldCallers);
@@ -218,7 +228,9 @@ describe('admission read coalescer', () => {
     await nextEventLoopTurn();
     await nextEventLoopTurn();
     expect(readSessions).toHaveBeenCalledTimes(3);
-    for (const finish of finishReads.slice(2)) finish();
+    for (const finish of finishReads.slice(2)) {
+      finish();
+    }
     await expect(subject).resolves.toBe('state-of-native-climber');
     await expect(Promise.all(sessions)).resolves.toEqual([
       'state-of-session-0',
@@ -241,7 +253,9 @@ describe('admission read coalescer', () => {
     await nextEventLoopTurn();
     expect(second).toHaveBeenCalledTimes(1);
     for (let index = 0; index < 4; index += 1) {
-      for (const finish of finishReads.splice(0)) finish();
+      for (const finish of finishReads.splice(0)) {
+        finish();
+      }
       await nextEventLoopTurn();
     }
     await Promise.all(callers);

@@ -95,7 +95,9 @@ async function clearFixtures(): Promise<void> {
 describe('credential selection + backoff (real DB)', () => {
   beforeEach(async () => {
     await clearFixtures();
-    for (const id of ALL_USERS) await insertUser(id);
+    for (const id of ALL_USERS) {
+      await insertUser(id);
+    }
   });
 
   it('skips a credential still inside its backoff window and picks the oldest eligible one', async () => {

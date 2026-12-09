@@ -31,18 +31,22 @@ function complete(result: object, status: number) {
 process.once('message', (message: unknown) => {
   let phase: 'input' | 'load' | 'register' | 'password' | 'mail' | 'public-verify' = 'input';
   void (async () => {
-    if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('Invalid owned probe');
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      throw new Error('Invalid owned probe');
+    }
     const request = message as Record<string, unknown>;
     if (
       typeof request.origin !== 'string' ||
       typeof request.secret !== 'string' ||
       typeof request.email !== 'string' ||
       typeof request.password !== 'string'
-    )
+    ) {
       throw new Error('Invalid owned probe');
+    }
     const origin = new URL(request.origin);
-    if (origin.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname))
+    if (origin.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)) {
       throw new Error('Probe requires owned loopback');
+    }
     Object.assign(process.env, {
       NODE_ENV: 'test',
       CURRENT_STORE_WEB_AUTH_MODE: 'backend-staging',
@@ -102,7 +106,9 @@ process.once('message', (message: unknown) => {
         await sendVerificationEmail(registered.mailPlan.recipient, registered.mailPlan.token, origin.origin);
         const textLink = renderedText.match(/https?:\/\/[^\s]+/)?.[0];
         const htmlLink = renderedHtml.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
-        if (!textLink || !htmlLink) throw new Error('Owned mail has no verification link');
+        if (!textLink || !htmlLink) {
+          throw new Error('Owned mail has no verification link');
+        }
         const link = new URL(textLink);
         templateRoundTrip =
           htmlLink === textLink &&

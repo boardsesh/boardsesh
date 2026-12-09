@@ -62,13 +62,14 @@ let differentHash: string;
 async function switchTo(selected: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== selected)
+    if (manifest.writerAuthority !== selected) {
       await switchIdentityAuthority(transaction, {
         projectionId: qualification.expectedProjectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to: selected,
       });
+    }
   });
 }
 async function sessionFixture(selected: IdentityAuthorityName, kind: ProviderSecurityActor['presented']['kind']) {
@@ -96,7 +97,7 @@ async function sessionFixture(selected: IdentityAuthorityName, kind: ProviderSec
           },
         })
       : randomBytes(32).toString('base64url');
-  if (kind === 'canonical-token')
+  if (kind === 'canonical-token') {
     await environment.database.insert(authSession).values({
       id: sid,
       userId,
@@ -106,6 +107,7 @@ async function sessionFixture(selected: IdentityAuthorityName, kind: ProviderSec
       originalAuthenticatedAt: authenticatedAt,
       revocationGeneration: 0,
     });
+  }
   const actor: ProviderSecurityActor = {
     presented: kind === 'legacy-jwe' ? { kind, credential: raw } : { kind, token: raw },
     expectedUserId: userId,
@@ -140,10 +142,11 @@ async function receipts(owner: Awaited<ReturnType<typeof actorFixture>>) {
 describe('operation-bound selected-authority actual password reauthentication', () => {
   beforeAll(async () => {
     environment = await createEnvironment();
-    for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql'])
+    for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql']) {
       await environment.client.unsafe(
         readFileSync(new URL(`../../../../../db/drizzle/${filename}`, import.meta.url), 'utf8'),
       );
+    }
     await environment.database.transaction(async (transaction) => {
       await prepareProjectionUnderUsersTableLock(transaction, { projectionId: qualification.expectedProjectionId });
       await transaction.update(authEmailProjection).set({ phase: 'enforced' });
@@ -241,16 +244,17 @@ describe('operation-bound selected-authority actual password reauthentication', 
       const before = await intentRow(owner);
       phase.afterCompare = async () => {
         phase.afterCompare = undefined;
-        if (selected === 'current-store')
+        if (selected === 'current-store') {
           await environment.database
             .update(userCredentials)
             .set({ passwordHash: differentHash })
             .where(eq(userCredentials.userId, owner.userId));
-        else
+        } else {
           await environment.database
             .update(authAccount)
             .set({ password: differentHash })
             .where(and(eq(authAccount.userId, owner.userId), eq(authAccount.providerId, 'credential')));
+        }
       };
       await expect(
         reauthenticateProviderWithPassword(environment.database, runtime, { ...owner, password: ' exact password ' }),

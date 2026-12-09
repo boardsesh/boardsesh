@@ -20,7 +20,9 @@ const eventSchema = z.object({
 
 function tokenMatches(candidate: string | null): boolean {
   const expected = process.env.STRAVA_WEBHOOK_VERIFY_TOKEN;
-  if (!expected || !candidate) return false;
+  if (!expected || !candidate) {
+    return false;
+  }
   const first = Buffer.from(expected);
   const second = Buffer.from(candidate);
   return first.length === second.length && timingSafeEqual(first, second);

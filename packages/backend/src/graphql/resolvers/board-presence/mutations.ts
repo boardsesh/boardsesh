@@ -81,7 +81,9 @@ const SERIAL_RESOLUTION_MAX_ATTEMPTS = 3;
  * as it was.
  */
 function validateAdvertisedBoardType(advertisedBoardType: string | null | undefined): string | undefined {
-  if (advertisedBoardType == null) return undefined;
+  if (advertisedBoardType == null) {
+    return undefined;
+  }
   return validateInput(AdvertisedBoardTypeSchema, advertisedBoardType, 'advertisedBoardType') ?? undefined;
 }
 
@@ -114,12 +116,16 @@ export async function commitBoardLayersForConnection({
 }: CommitBoardLayersForConnectionInput): Promise<BoardLayersSnapshot> {
   const boardKey = String(boardId);
   const commit = await pubsub.commitBoardLayers(boardKey, proposedSnapshot, emitterId, layerClaimToken);
-  if (!commit.accepted) return commit.snapshot;
+  if (!commit.accepted) {
+    return commit.snapshot;
+  }
 
   const noteAccepted = roomManager.noteBoardWriter(connectionId, boardId, emitterId, layerClaimToken);
   if (!noteAccepted) {
     const disconnectSeq = await pubsub.clearBoardWriterIf(boardKey, emitterId, layerClaimToken);
-    if (disconnectSeq === null) return commit.snapshot;
+    if (disconnectSeq === null) {
+      return commit.snapshot;
+    }
 
     pubsub.publishBoardPresenceEvent(boardKey, {
       __typename: 'BoardConnectionChanged',
@@ -221,7 +227,9 @@ export async function reserveAndPersistBoardClimbEvent(
   } catch (error) {
     // Preserve the authoritative tombstone signal so reportBoardClimb fails a
     // stale request instead of falling back and publishing on the loser.
-    if (error instanceof GraphQLError && error.extensions.code === 'NOT_FOUND') throw error;
+    if (error instanceof GraphQLError && error.extensions.code === 'NOT_FOUND') {
+      throw error;
+    }
     throw new DurableBoardClimbPersistenceError(error);
   }
 }
@@ -408,8 +416,12 @@ function selectResolvedSerialCandidate(
   userId: string,
   autoPickMultiple: boolean,
 ): SerialCandidateBoard | undefined {
-  if (candidates.length === 1) return candidates[0];
-  if (!autoPickMultiple) return undefined;
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+  if (!autoPickMultiple) {
+    return undefined;
+  }
   return candidates.find((candidate) => candidate.ownerId === userId) ?? candidates[0];
 }
 
@@ -521,9 +533,13 @@ async function resolveSelectedBoardForSerial(
   config: { boardType: string; layoutId: number; sizeId: number; setIds: string },
   advertisedBoardType?: string | null,
 ): Promise<ActivePresenceBoard | undefined> {
-  if (advertisedBoardType && advertisedBoardType !== config.boardType) return undefined;
+  if (advertisedBoardType && advertisedBoardType !== config.boardType) {
+    return undefined;
+  }
   // Invalid selections must not hold up other connects on the board-row lock.
-  if (!(await findSelectedBoardForConnect(userId, selectedBoardUuid, config))) return undefined;
+  if (!(await findSelectedBoardForConnect(userId, selectedBoardUuid, config))) {
+    return undefined;
+  }
   return db.transaction(async (tx) => {
     await tx.execute(sql`
       SELECT id FROM user_boards
@@ -533,10 +549,13 @@ async function resolveSelectedBoardForSerial(
     await lockBoardSerialWrite(tx, serial);
     // Recheck after waiting for the locks: the board or its access may have changed.
     const selected = await findSelectedBoardForConnect(userId, selectedBoardUuid, config, tx);
-    if (!selected) return undefined;
-    const gymListingCarriesSerial = await hasSyncedGymBoardForSerial(serial, config, tx, advertisedBoardType);
-    if (gymListingCarriesSerial && !(selected.serialNumber === serial && isSyncedGymListing(selected)))
+    if (!selected) {
       return undefined;
+    }
+    const gymListingCarriesSerial = await hasSyncedGymBoardForSerial(serial, config, tx, advertisedBoardType);
+    if (gymListingCarriesSerial && !(selected.serialNumber === serial && isSyncedGymListing(selected))) {
+      return undefined;
+    }
     let board = selected;
     if (selected.serialNumber === null && canClaimSerialForBoard(selected, userId)) {
       try {
@@ -556,9 +575,13 @@ async function resolveSelectedBoardForSerial(
             .returning({ serialNumber: dbSchema.userBoards.serialNumber });
           return claimed;
         });
-        if (updated) board = { ...selected, serialNumber: updated.serialNumber };
+        if (updated) {
+          board = { ...selected, serialNumber: updated.serialNumber };
+        }
       } catch (error) {
-        if (!isDuplicateBoardSerialError(error)) throw error;
+        if (!isDuplicateBoardSerialError(error)) {
+          throw error;
+        }
         logger.warn('[board-presence] serial claim skipped, already bound elsewhere');
       }
     }
@@ -611,7 +634,9 @@ async function resolveSerialForUser(
       config,
       advertisedBoardType,
     );
-    if (selected) return { kind: 'board', board: selected };
+    if (selected) {
+      return { kind: 'board', board: selected };
+    }
   }
   const chosen = await findChosenBoardForSerial(userId, serial, advertisedBoardType, config);
   if (chosen) {
@@ -636,7 +661,9 @@ async function resolveSerialForUser(
           advertisedBoardType,
         )
       : await resolveEmptySerialPlan(userId, serial, config, autoPickMultiple, advertisedBoardType);
-    if (resolution.kind !== 'retry') return resolution;
+    if (resolution.kind !== 'retry') {
+      return resolution;
+    }
   }
 
   throw new GraphQLError('Board choices changed while connecting. Try again.', {
@@ -666,7 +693,9 @@ async function chooseAndRememberActiveBoardForSerial(
     await lockBoardSerialWrite(tx, serial);
     const candidates = await findActiveBoardsBySerial(serial, tx);
     const candidate = candidates.find((board) => board.id === boardId);
-    if (!candidate) return undefined;
+    if (!candidate) {
+      return undefined;
+    }
 
     await rememberBoardForSerial(userId, serial, candidate, tx);
     return candidate;
@@ -1158,7 +1187,9 @@ export const boardPresenceMutations = {
     // board is judged on the wall its live binding names, so connected peers
     // re-project who they may name (roster and queue). Fire-and-forget, after
     // the binding committed; it never fails the accepted report.
-    if (sessionBoardChanged && reportingSessionId) void publishSessionWallChanged(reportingSessionId);
+    if (sessionBoardChanged && reportingSessionId) {
+      void publishSessionWallChanged(reportingSessionId);
+    }
 
     if (sessionBindingChanged && reportingSessionId) {
       publishBoardQueuePreviewForSession(reportingSessionId).catch((error: unknown) => {
@@ -1209,7 +1240,9 @@ export const boardPresenceMutations = {
         try {
           const queueState = await roomManager.getQueueState(reportingSessionId);
           const contentState = buildContentStateFromQueueState(queueState);
-          if (contentState) sendLiveActivityUpdate(reportingSessionId, contentState);
+          if (contentState) {
+            sendLiveActivityUpdate(reportingSessionId, contentState);
+          }
         } catch (error) {
           logger.warn(`[board-presence] Live Activity dispatch on writer change failed: ${String(error)}`);
         }

@@ -73,7 +73,9 @@ async function spray(
     VALUES (${wall.id}, 1, ${published ? 'published' : 'draft'}::spray_wall_version_status) RETURNING id
   `),
   );
-  if (published) await db.execute(sql`UPDATE spray_walls SET current_version_id = ${version.id} WHERE id = ${wall.id}`);
+  if (published) {
+    await db.execute(sql`UPDATE spray_walls SET current_version_id = ${version.id} WHERE id = ${wall.id}`);
+  }
   return { ...configured, layout, wall: Number(wall.id), version: Number(version.id) };
 }
 

@@ -29,7 +29,9 @@ export async function revokeNativeCredentials(
     .select({ userId: mobileRefreshTokens.userId })
     .from(mobileRefreshTokens)
     .where(eq(mobileRefreshTokens.tokenHash, tokenHash));
-  if (!candidate) return false;
+  if (!candidate) {
+    return false;
+  }
   const matchedToken = await database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     await requireReadCommitted(transaction);
@@ -39,7 +41,9 @@ export async function revokeNativeCredentials(
       .from(users)
       .where(eq(users.id, candidate.userId))
       .for('update');
-    if (!subject) return null;
+    if (!subject) {
+      return null;
+    }
     const [matchingToken] = await transaction
       .select()
       .from(mobileRefreshTokens)
@@ -50,7 +54,9 @@ export async function revokeNativeCredentials(
           isNull(mobileRefreshTokens.revokedAt),
         ),
       );
-    if (!matchingToken || matchingToken.expiresAt.getTime() <= Date.now()) return null;
+    if (!matchingToken || matchingToken.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
     const [previousCutoff] = await transaction
       .select()
       .from(authSubjectCutoffs)
@@ -71,8 +77,9 @@ export async function revokeNativeCredentials(
         },
         Date.now(),
       ).denial !== null
-    )
+    ) {
       return null;
+    }
     if (mode === 'generation') {
       // App sign-out ends native credentials only, including issued JWTs.
       // Web generations stay unchanged (owner decision 10).
@@ -129,7 +136,9 @@ export async function revokeNativeCredentials(
       .where(and(eq(mobileRefreshTokens.tokenHash, tokenHash), isNull(mobileRefreshTokens.revokedAt)))
       .returning({ userId: mobileRefreshTokens.userId });
 
-    if (!matchingRows[0]) throw new AuthSubjectDeniedError();
+    if (!matchingRows[0]) {
+      throw new AuthSubjectDeniedError();
+    }
 
     // This endpoint signs out the whole account. The refresh secret remains
     // usable when the JWT has expired, so retire push devices in the same

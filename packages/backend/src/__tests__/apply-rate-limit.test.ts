@@ -31,7 +31,9 @@ function listResolverFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const path = join(dir, entry);
     const stat = statSync(path);
-    if (stat.isDirectory()) return listResolverFiles(path);
+    if (stat.isDirectory()) {
+      return listResolverFiles(path);
+    }
     return path.endsWith('.ts') ? [path] : [];
   });
 }

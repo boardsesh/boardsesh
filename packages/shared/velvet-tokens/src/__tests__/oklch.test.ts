@@ -50,7 +50,9 @@ describe('oklchToHex', () => {
     for (const hex of ['#000000', '#FFFFFF', '#5B22F2', '#9784FF', '#0F9F86', '#B45309', '#2C2C2E', '#E5E5EA']) {
       const color = hexToOklch(hex);
       expect(color, hex).not.toBeNull();
-      if (color) expect(oklchToHex(color), hex).toBe(hex);
+      if (color) {
+        expect(oklchToHex(color), hex).toBe(hex);
+      }
     }
   });
 
@@ -87,7 +89,9 @@ describe('clampOklch', () => {
   // The playlist cover spine rule: lightness 0.44–0.56, chroma at most 0.12, hue kept.
   const spine = (hex: string) => {
     const color = hexToOklch(hex);
-    if (!color) throw new Error(`not hex: ${hex}`);
+    if (!color) {
+      throw new Error(`not hex: ${hex}`);
+    }
     return oklchToHex(clampOklch(color, { minLightness: 0.44, maxLightness: 0.56, maxChroma: 0.12 }));
   };
 

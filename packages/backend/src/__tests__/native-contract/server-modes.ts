@@ -255,7 +255,9 @@ export async function startupRefusals(selectors: Environment): Promise<string[]>
 export async function reachManifest(fixture: Fixture, target: ManifestState): Promise<number | undefined> {
   if (target === 'none') {
     const [manifest] = await fixture.db.select().from(authEmailProjection);
-    if (manifest) throw new Error('Server-mode cells only move forward');
+    if (manifest) {
+      throw new Error('Server-mode cells only move forward');
+    }
     return undefined;
   }
   const { prepareProjectionUnderUsersTableLock } = await import('../../auth/current-store/email-reservations');
@@ -289,9 +291,11 @@ export async function reachManifest(fixture: Fixture, target: ManifestState): Pr
     );
     [manifest] = await fixture.db.select().from(authEmailProjection);
   }
-  if (target === 'current-store' && manifest.writerAuthority !== 'current-store')
+  if (target === 'current-store' && manifest.writerAuthority !== 'current-store') {
     throw new Error('Server-mode cells only move forward');
-  if (manifest.phase !== 'enforced' || manifest.writerAuthority !== target)
+  }
+  if (manifest.phase !== 'enforced' || manifest.writerAuthority !== target) {
     throw new Error('Owned manifest did not reach the cell state');
+  }
   return manifest.writerEpoch;
 }

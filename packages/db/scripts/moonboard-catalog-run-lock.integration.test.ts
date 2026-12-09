@@ -75,7 +75,9 @@ void test(
       const db = drizzle(client);
       const acquireResult = await acquireCatalogImportLock(db);
       assert.equal(acquireResult.acquired, true);
-      if (!acquireResult.acquired) return; // narrows the type for TS below; unreachable given the assertion above
+      if (!acquireResult.acquired) {
+        return;
+      } // narrows the type for TS below; unreachable given the assertion above
       const originalBackendPid = acquireResult.backendPid;
 
       // The pre-staging check passes immediately: nothing has gone wrong yet.
@@ -116,7 +118,9 @@ void test(
       const db = drizzle(client);
       const acquireResult = await acquireCatalogImportLock(db);
       assert.equal(acquireResult.acquired, true);
-      if (!acquireResult.acquired) return; // narrows the type for TS below; unreachable given the assertion above
+      if (!acquireResult.acquired) {
+        return;
+      } // narrows the type for TS below; unreachable given the assertion above
 
       const originalBackendPid = acquireResult.backendPid;
 

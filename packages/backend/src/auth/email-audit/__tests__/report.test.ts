@@ -20,7 +20,9 @@ function auditError(operation: () => void, code: EmailAuditErrorCode): EmailAudi
     operation();
   } catch (error) {
     expect(error).toBeInstanceOf(EmailAuditError);
-    if (!(error instanceof EmailAuditError)) throw new Error('Expected a fixed audit error.');
+    if (!(error instanceof EmailAuditError)) {
+      throw new Error('Expected a fixed audit error.');
+    }
     expect(error.code).toBe(code);
     expect(error.message).toBe('Account email audit could not complete.');
     expect(error.message).not.toContain(privateMarker);
@@ -54,8 +56,9 @@ describe('email audit observations', () => {
       identity('u5', '   '),
       identity('u6', '', { emailVerified: verified }),
       identity('u7', 'literal%_@example.test', { linkedProviderCount: 1 }),
-    ])
+    ]) {
       accumulator.add(row);
+    }
 
     const report = accumulator.finish();
     expect(accumulator.userCount).toBe(7);
@@ -92,7 +95,9 @@ describe('email audit observations', () => {
 
   it('counts duplicate keys once rather than counting duplicate pairs or repeated members', () => {
     const accumulator = new EmailAuditAccumulator();
-    for (const userId of ['third', 'first', 'second']) accumulator.add(identity(userId, 'same@example.test'));
+    for (const userId of ['third', 'first', 'second']) {
+      accumulator.add(identity(userId, 'same@example.test'));
+    }
     expect(accumulator.finish().counts).toMatchObject({
       totalUsers: 3,
       exactDuplicateKeyCount: 1,
@@ -137,8 +142,9 @@ describe('email audit observations', () => {
       'i\u0307@example.test',
       'é@example.test',
       'e\u0301@example.test',
-    ].entries())
+    ].entries()) {
       accumulator.add(identity(`user-${index}`, email));
+    }
     expect(accumulator.finish().counts).toMatchObject({
       normalizedKeyCount: 3,
       normalizedCollisionKeyCount: 1,
@@ -157,8 +163,9 @@ describe('email audit observations', () => {
       'a.b+tag@example.test',
       'ab+tag@example.test',
       'a.b@example.test',
-    ].entries())
+    ].entries()) {
       accumulator.add(identity(`user-${index}`, email));
+    }
     expect(accumulator.finish().counts).toMatchObject({
       normalizedKeyCount: 6,
       normalizedCollisionKeyCount: 1,

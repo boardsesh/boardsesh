@@ -32,7 +32,9 @@ export type FeedbackGithubInboundJob = { commentId: number; issueNumber: number;
 export function customerReplyBody(comment: string): string | null {
   const [firstLine, ...bodyLines] = comment.split('\n');
   const command = firstLine.trim();
-  if (command !== '/reply' && command !== '#replytocustomer') return null;
+  if (command !== '/reply' && command !== '#replytocustomer') {
+    return null;
+  }
   return bodyLines.join('\n').trim() || null;
 }
 
@@ -56,7 +58,9 @@ function cacheChangeEvent(recipientId: string, message: typeof appFeedbackMessag
 
 async function requiredToken() {
   const token = await resolveGithubToken();
-  if (!token) throw new Error('GitHub feedback authentication is unavailable');
+  if (!token) {
+    throw new Error('GitHub feedback authentication is unavailable');
+  }
   return token;
 }
 
@@ -73,7 +77,9 @@ async function hasWritePermission(repository: string, login: string, token: stri
       );
     return ['write', 'maintain', 'admin'].includes(permission.permission);
   } catch (error) {
-    if (error instanceof GithubRequestError && error.status === 404) return false;
+    if (error instanceof GithubRequestError && error.status === 404) {
+      return false;
+    }
     throw error;
   }
 }
@@ -109,7 +115,9 @@ async function refreshReportSummary(transaction: Transaction, reportId: bigint) 
 /** Canonical GitHub reads make duplicate and reordered webhook deliveries harmless. */
 export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob): Promise<void> {
   const repository = resolveGithubRepo();
-  if (job.repository !== repository) return;
+  if (job.repository !== repository) {
+    return;
+  }
   const token = await requiredToken();
   const event = await db.transaction(async (transaction) => {
     await transaction.execute(
@@ -120,7 +128,9 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
       .from(appFeedback)
       .where(and(eq(appFeedback.githubIssueNumber, job.issueNumber), inArray(appFeedback.source, BUG_SOURCES)))
       .limit(1);
-    if (!candidate?.userId || !feedbackIssueMatches(candidate.githubIssueUrl, job.issueNumber, repository)) return null;
+    if (!candidate?.userId || !feedbackIssueMatches(candidate.githubIssueUrl, job.issueNumber, repository)) {
+      return null;
+    }
     let canonical: z.infer<typeof commentSchema> | null;
     try {
       canonical = commentSchema.parse(
@@ -131,8 +141,11 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
         ),
       );
     } catch (error) {
-      if (error instanceof GithubRequestError && error.status === 404) canonical = null;
-      else throw error;
+      if (error instanceof GithubRequestError && error.status === 404) {
+        canonical = null;
+      } else {
+        throw error;
+      }
     }
     const staffBody =
       canonical?.user.type === 'User' &&
@@ -149,15 +162,18 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
       .where(eq(users.id, candidate.userId))
       .for('key share')
       .limit(1);
-    if (!account) return null;
+    if (!account) {
+      return null;
+    }
     const [report] = await transaction
       .select()
       .from(appFeedback)
       .where(and(eq(appFeedback.id, candidate.id), eq(appFeedback.userId, candidate.userId)))
       .for('update')
       .limit(1);
-    if (!report || !report.userId || !feedbackIssueMatches(report.githubIssueUrl, job.issueNumber, repository))
+    if (!report || !report.userId || !feedbackIssueMatches(report.githubIssueUrl, job.issueNumber, repository)) {
       return null;
+    }
     const [existing] = await transaction
       .select()
       .from(appFeedbackMessages)
@@ -166,7 +182,9 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
     // A known bot comment remains a reporter message. Mirror canonical edits/deletion,
     // including staff edits to that bot comment, without classifying it as staff.
     if (existing?.authorRole === 'reporter') {
-      if (existing.reportId !== report.id || (canonical === null && existing.withdrawnAt !== null)) return null;
+      if (existing.reportId !== report.id || (canonical === null && existing.withdrawnAt !== null)) {
+        return null;
+      }
       const body =
         canonical?.id === job.commentId &&
         canonical.issue_url === `https://api.github.com/repos/${repository}/issues/${job.issueNumber}`
@@ -177,8 +195,9 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
         existing.withdrawnAt === null &&
         existing.body === body &&
         Date.parse(existing.createdAt) === Date.parse(canonical!.created_at)
-      )
+      ) {
         return null;
+      }
       await transaction
         .update(appFeedbackMessages)
         .set(
@@ -203,13 +222,16 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
       return null;
     }
     if (existing) {
-      if (existing.reportId !== report.id) return null;
+      if (existing.reportId !== report.id) {
+        return null;
+      }
       if (
         existing.withdrawnAt === null &&
         existing.body === body &&
         Date.parse(existing.createdAt) === Date.parse(canonical!.created_at)
-      )
+      ) {
         return null;
+      }
       await transaction
         .update(appFeedbackMessages)
         .set({ body, createdAt: canonical!.created_at, withdrawnAt: null })
@@ -235,8 +257,9 @@ export async function importFeedbackGithubComment(job: FeedbackGithubInboundJob)
     return { recipientId: report.userId, reportId: String(report.id), notification };
   });
   if (event) {
-    if ('notification' in event)
+    if ('notification' in event) {
       pubsub.publishNotificationEvent(event.recipientId, { notification: event.notification });
+    }
     pubsub.publishAppBugReportChanged(event.recipientId, { reportId: event.reportId });
   }
 }
@@ -250,7 +273,9 @@ export async function publishFeedbackGithubComment(messageId: string): Promise<v
     .from(appFeedbackMessages)
     .where(eq(appFeedbackMessages.id, BigInt(messageId)))
     .limit(1);
-  if (!pending) return;
+  if (!pending) {
+    return;
+  }
   const event = await db.transaction(async (transaction) => {
     // All conversation writers lock the report before a message, avoiding an inversion with imports.
     const [report] = await transaction
@@ -265,13 +290,16 @@ export async function publishFeedbackGithubComment(messageId: string): Promise<v
       .where(eq(appFeedbackMessages.id, BigInt(messageId)))
       .for('update')
       .limit(1);
-    if (!message || message.authorRole !== 'reporter' || message.githubCommentId || message.withdrawnAt) return;
+    if (!message || message.authorRole !== 'reporter' || message.githubCommentId || message.withdrawnAt) {
+      return;
+    }
     if (
       !report?.userId ||
       !report.githubIssueNumber ||
       !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber, repository)
-    )
+    ) {
       return;
+    }
     const marker = `<!-- boardsesh-feedback-message:${message.notificationUuid} -->`;
     const appId = process.env.FEEDBACK_GITHUB_APP_ID?.trim();
     let githubCommentId: number | null = null;
@@ -299,7 +327,9 @@ export async function publishFeedbackGithubComment(messageId: string): Promise<v
         canonicalCreatedAt = previous.created_at;
         break;
       }
-      if (comments.length < 100) break;
+      if (comments.length < 100) {
+        break;
+      }
     }
     if (githubCommentId === null) {
       const posted = commentSchema.parse(
@@ -331,7 +361,9 @@ export async function publishFeedbackGithubComment(messageId: string): Promise<v
     await refreshReportSummary(transaction, report.id);
     return cacheChangeEvent(report.userId, message);
   });
-  if (event) pubsub.publishAppBugReportChanged(event.recipientId, { reportId: event.reportId });
+  if (event) {
+    pubsub.publishAppBugReportChanged(event.recipientId, { reportId: event.reportId });
+  }
 }
 
 export type FeedbackGithubIssueJob = { reportId: string } | { issueNumber: number; repository: string };
@@ -384,11 +416,17 @@ async function reconcileFeedbackCommentSnapshot(
         ),
       );
     for (const comment of comments) {
-      if (comment.user.type === 'User' && customerReplyBody(comment.body ?? '') !== null) commentIds.add(comment.id);
+      if (comment.user.type === 'User' && customerReplyBody(comment.body ?? '') !== null) {
+        commentIds.add(comment.id);
+      }
     }
-    if (comments.length < 100) break;
+    if (comments.length < 100) {
+      break;
+    }
   }
-  if (commentIds.size === 0) return;
+  if (commentIds.size === 0) {
+    return;
+  }
   const boss = requireJobQueue();
   for (const commentId of commentIds) {
     const queued = await boss.send(
@@ -399,13 +437,17 @@ async function reconcileFeedbackCommentSnapshot(
         db: enqueueOn(transaction),
       },
     );
-    if (!queued) throw new Error('GITHUB_COMMENT_RECONCILIATION_ENQUEUE_FAILED');
+    if (!queued) {
+      throw new Error('GITHUB_COMMENT_RECONCILIATION_ENQUEUE_FAILED');
+    }
   }
 }
 
 export async function refreshFeedbackGithubIssue(job: FeedbackGithubIssueJob): Promise<void> {
   const repository = resolveGithubRepo();
-  if ('repository' in job && job.repository !== repository) return;
+  if ('repository' in job && job.repository !== repository) {
+    return;
+  }
   const [candidate] = await db
     .select()
     .from(appFeedback)
@@ -421,8 +463,9 @@ export async function refreshFeedbackGithubIssue(job: FeedbackGithubIssueJob): P
   if (
     !candidate?.githubIssueNumber ||
     !feedbackIssueMatches(candidate.githubIssueUrl, candidate.githubIssueNumber, repository)
-  )
+  ) {
     return;
+  }
   const event = await db.transaction(async (transaction) => {
     // Serialize all replicas and event kinds before reading GitHub's current state.
     await transaction.execute(
@@ -432,8 +475,9 @@ export async function refreshFeedbackGithubIssue(job: FeedbackGithubIssueJob): P
     if (
       !report?.githubIssueNumber ||
       !feedbackIssueMatches(report.githubIssueUrl, report.githubIssueNumber, repository)
-    )
+    ) {
       return null;
+    }
     const token = await requiredToken();
     const canonical = z
       .object({
@@ -454,16 +498,19 @@ export async function refreshFeedbackGithubIssue(job: FeedbackGithubIssueJob): P
       canonical.pull_request !== undefined ||
       canonical.number !== report.githubIssueNumber ||
       !feedbackIssueMatches(canonical.html_url, report.githubIssueNumber, repository)
-    )
+    ) {
       return null;
+    }
     // This must also run when the cached issue status already matches GitHub.
-    if (report.userId)
+    if (report.userId) {
       await reconcileFeedbackCommentSnapshot(transaction, report.id, report.githubIssueNumber, repository, token);
+    }
     if (
       report.githubIssueState === canonical.state &&
       report.githubIssueStateReason === (canonical.state_reason ?? null)
-    )
+    ) {
       return null;
+    }
     const [updated] = await transaction
       .update(appFeedback)
       .set({ githubIssueState: canonical.state, githubIssueStateReason: canonical.state_reason ?? null })
@@ -477,7 +524,9 @@ export async function refreshFeedbackGithubIssue(job: FeedbackGithubIssueJob): P
       .returning({ userId: appFeedback.userId });
     return updated?.userId ? { recipientId: updated.userId, reportId: String(report.id) } : null;
   });
-  if (event) pubsub.publishAppBugReportChanged(event.recipientId, { reportId: event.reportId });
+  if (event) {
+    pubsub.publishAppBugReportChanged(event.recipientId, { reportId: event.reportId });
+  }
 }
 
 export async function startFeedbackGithubConversations(boss: PgBoss): Promise<void> {
@@ -485,7 +534,9 @@ export async function startFeedbackGithubConversations(boss: PgBoss): Promise<vo
     FEEDBACK_GITHUB_ISSUE_QUEUE,
     { localConcurrency: 1, batchSize: 1 },
     async (jobs) => {
-      for (const job of jobs) await refreshFeedbackGithubIssue(job.data);
+      for (const job of jobs) {
+        await refreshFeedbackGithubIssue(job.data);
+      }
     },
   );
   await boss.work(
@@ -513,7 +564,9 @@ export async function startFeedbackGithubConversations(boss: PgBoss): Promise<vo
                 .from(appFeedback)
                 .where(eq(appFeedback.id, failed.reportId))
                 .limit(1);
-              if (owner?.userId) pubsub.publishAppBugReportChanged(owner.userId, { reportId: String(failed.reportId) });
+              if (owner?.userId) {
+                pubsub.publishAppBugReportChanged(owner.userId, { reportId: String(failed.reportId) });
+              }
             }
           }
           throw error;
@@ -525,7 +578,9 @@ export async function startFeedbackGithubConversations(boss: PgBoss): Promise<vo
     FEEDBACK_GITHUB_INBOUND_QUEUE,
     { localConcurrency: 1, batchSize: 1 },
     async (jobs) => {
-      for (const job of jobs) await importFeedbackGithubComment(job.data);
+      for (const job of jobs) {
+        await importFeedbackGithubComment(job.data);
+      }
     },
   );
 }

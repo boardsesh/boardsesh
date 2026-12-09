@@ -120,7 +120,9 @@ export function climberVoteGradeArms(
   key: StatsKeySql,
   statsAlias: 's',
 ): { grade: SQL; gradedAt: SQL } {
-  if (!boardTypes.some(climberVoteGradeApplies)) return { grade: sql``, gradedAt: sql`` };
+  if (!boardTypes.some(climberVoteGradeApplies)) {
+    return { grade: sql``, gradedAt: sql`` };
+  }
   const applies = climberVoteGradeAppliesSql(key.boardType);
   return {
     grade: sql`WHEN ${applies} THEN ${climberVoteGradeSql(key, statsAlias)}`,

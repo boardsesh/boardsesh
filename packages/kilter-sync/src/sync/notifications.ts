@@ -43,12 +43,16 @@ export async function createSetterSyncNotifications(
 ): Promise<void> {
   const climbsBySetter = new Map<string, NewClimbInfo[]>();
   for (const climb of newClimbs) {
-    if (!climb.setterUsername) continue;
+    if (!climb.setterUsername) {
+      continue;
+    }
     const list = climbsBySetter.get(climb.setterUsername) ?? [];
     list.push(climb);
     climbsBySetter.set(climb.setterUsername, list);
   }
-  if (climbsBySetter.size === 0) return;
+  if (climbsBySetter.size === 0) {
+    return;
+  }
 
   const setterUsernames = [...climbsBySetter.keys()];
 
@@ -64,7 +68,9 @@ export async function createSetterSyncNotifications(
 
   const linkedUsernameToUserId = new Map<string, string>();
   for (const mapping of linkedMappings) {
-    if (mapping.boardUsername) linkedUsernameToUserId.set(mapping.boardUsername, mapping.userId);
+    if (mapping.boardUsername) {
+      linkedUsernameToUserId.set(mapping.boardUsername, mapping.userId);
+    }
   }
 
   const linkedUserIds = [...linkedUsernameToUserId.values()];
@@ -79,15 +85,21 @@ export async function createSetterSyncNotifications(
   for (const [setterUsername, climbs] of climbsBySetter) {
     const recipientIds = new Set<string>();
     for (const follow of followers) {
-      if (follow.setterUsername === setterUsername) recipientIds.add(follow.followerId);
+      if (follow.setterUsername === setterUsername) {
+        recipientIds.add(follow.followerId);
+      }
     }
     const linkedUserId = linkedUsernameToUserId.get(setterUsername);
     if (linkedUserId) {
       for (const follow of userFollowsList) {
-        if (follow.followingId === linkedUserId) recipientIds.add(follow.followerId);
+        if (follow.followingId === linkedUserId) {
+          recipientIds.add(follow.followerId);
+        }
       }
     }
-    if (recipientIds.size === 0) continue;
+    if (recipientIds.size === 0) {
+      continue;
+    }
 
     // The batch's HEAD climb identifies the notification, so the dedup below
     // only holds while two concurrent syncs derive the same head. They do

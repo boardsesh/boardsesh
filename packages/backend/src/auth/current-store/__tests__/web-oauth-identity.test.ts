@@ -123,7 +123,9 @@ async function post(
   } = {},
 ) {
   const origin = origins[options.origin ?? 0];
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('Unowned web OAuth test origin');
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) {
+    throw new Error('Unowned web OAuth test origin');
+  }
   const response = await fetch(`${origin}${options.path ?? WEB_OAUTH_COMMAND_PATHS[operation]}`, {
     method: options.method ?? 'POST',
     redirect: 'error',
@@ -162,8 +164,9 @@ function resolveCommand(
   });
 }
 function resolved(reply: Awaited<ReturnType<typeof post>>) {
-  if (!('outcome' in reply.body) || reply.body.outcome !== 'resolved')
+  if (!('outcome' in reply.body) || reply.body.outcome !== 'resolved') {
     throw new Error('Expected resolved private identity reply');
+  }
   expect(reply.status).toBe(200);
   return reply.body;
 }
@@ -226,7 +229,9 @@ async function waitForWriterLock() {
       db,
       sql`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename=${role} AND state='active' AND wait_event_type='Lock') AS waiting`,
     );
-    if (row?.waiting) return;
+    if (row?.waiting) {
+      return;
+    }
     await new Promise((accept) => setTimeout(accept, 10));
   }
   throw new Error('Owned web OAuth writer lock not observed');
@@ -234,7 +239,9 @@ async function waitForWriterLock() {
 async function waitForDatabaseDeadline(deadline: number) {
   const stopAt = Date.now() + 2500;
   while (Date.now() < stopAt) {
-    if ((await databaseNow()) >= deadline) return;
+    if ((await databaseNow()) >= deadline) {
+      return;
+    }
     await new Promise((accept) => setTimeout(accept, 10));
   }
   throw new Error('Owned web OAuth database deadline not reached');
@@ -269,15 +276,20 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       });
       pools.push(pool);
       const database = drizzle(pool) as DbInstance;
-      if (index === 0) writer = database;
-      else secondWriter = database;
+      if (index === 0) {
+        writer = database;
+      } else {
+        secondWriter = database;
+      }
       const server = createServer((request, response) => {
         if (!accepting) {
           response.destroy();
           return;
         }
         const pending = handleCurrentStoreWebOAuth(request, response, database).catch(() => {
-          if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+          if (!response.headersSent) {
+            response.writeHead(503, { 'Content-Type': 'application/json' });
+          }
           response.end(JSON.stringify({ error: 'unavailable' }));
         });
         handlers.add(pending);
@@ -295,7 +307,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
         server.listen(0, '127.0.0.1', accept);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Owned identity server bind failed');
+      if (!address || typeof address === 'string') {
+        throw new Error('Owned identity server bind failed');
+      }
       origins.push(`http://127.0.0.1:${address.port}`);
     }
     vi.stubEnv('CURRENT_STORE_WEB_OAUTH_MODE', 'backend-staging');
@@ -338,8 +352,12 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
   afterAll(async () => {
     const failures: Error[] = [];
     accepting = false;
-    for (const server of servers) server.closeAllConnections();
-    for (const socket of sockets) socket.destroy();
+    for (const server of servers) {
+      server.closeAllConnections();
+    }
+    for (const socket of sockets) {
+      socket.destroy();
+    }
     for (const server of servers) {
       try {
         await new Promise<void>((accept) => server.close(() => accept()));
@@ -364,7 +382,7 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       } catch {
         failures.push(new Error('Owned web OAuth role lookup failed'));
       }
-      if (roleMayExist)
+      if (roleMayExist) {
         for (const statement of [
           sql`REVOKE ALL PRIVILEGES ON TABLE ${sql.join(allTables, sql`, `)} FROM ${sql.identifier(role)}`,
           sql`REVOKE ALL PRIVILEGES ON SCHEMA public FROM ${sql.identifier(role)}`,
@@ -376,11 +394,17 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
             failures.push(new Error('Owned web OAuth role cleanup failed'));
           }
         }
+      }
     }
-    if (!handlers.size && servers.every((server) => !server.listening)) vi.unstubAllEnvs();
-    else failures.push(new Error('Owned web OAuth handlers did not quiesce'));
+    if (!handlers.size && servers.every((server) => !server.listening)) {
+      vi.unstubAllEnvs();
+    } else {
+      failures.push(new Error('Owned web OAuth handlers did not quiesce'));
+    }
     vi.restoreAllMocks();
-    if (failures.length) throw new AggregateError(failures, 'Owned web OAuth cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned web OAuth cleanup failed');
+    }
   }, 30000);
 
   it.each(['intent', 'resolve'] as const)(
@@ -481,7 +505,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
     'never links an unknown subject through occupied key %s',
     async (state) => {
       const owner = await seedLinked('google');
-      if (state !== 'owned') await db.update(authEmailReservations).set({ state, ownerUserId: null });
+      if (state !== 'owned') {
+        await db.update(authEmailReservations).set({ state, ownerUserId: null });
+      }
       const result = await post('resolve', resolveCommand(await intent(), { email: owner.email.toUpperCase() }));
       expect(result.status).toBe(409);
       expect(result.body).toMatchObject({ outcome: 'denied', code: 'email_conflict' });
@@ -619,7 +645,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
             ? sql`SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=${parkKey}::oid AND objsubid=1 AND NOT granted LIMIT 1`
             : sql`SELECT pid FROM pg_stat_activity WHERE ${blocker}=ANY(pg_blocking_pids(pid)) AND wait_event_type='Lock' LIMIT 1`,
         );
-        if (row?.pid) return Number(row.pid);
+        if (row?.pid) {
+          return Number(row.pid);
+        }
         await new Promise((accept) => setTimeout(accept, 10));
       }
       throw new Error('Owned web/native race never queued');
@@ -643,8 +671,11 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       await pidWaitingOn(webPid);
       await park`COMMIT`;
       const [webReply, nativeResult] = await Promise.allSettled([web, native]);
-      for (const outcome of [webReply, nativeResult])
-        if (outcome.status === 'rejected') expect(String(outcome.reason)).not.toContain('deadlock');
+      for (const outcome of [webReply, nativeResult]) {
+        if (outcome.status === 'rejected') {
+          expect(String(outcome.reason)).not.toContain('deadlock');
+        }
+      }
       expect(webReply.status === 'fulfilled' && resolved(webReply.value).user.id).toBe(linked.userId);
       expect(nativeResult).toMatchObject({ status: 'fulfilled', value: { outcome: 'linked' } });
     } finally {
@@ -680,7 +711,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       email: email.toLowerCase(),
       password: 'Owned password 123!',
     });
-    if (!prepared) throw new Error('Owned password fixture unexpectedly occupied');
+    if (!prepared) {
+      throw new Error('Owned password fixture unexpectedly occupied');
+    }
     const native = db.transaction((transaction) =>
       insertReservedPasswordIdentity(transaction, authority, {
         email: prepared.email,
@@ -812,7 +845,7 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       const blocker = db.transaction(async (transaction) => {
         // An actor's user-row wait stops at 250 ms, too short to outlast a deadline, so
         // an anonymous intent queues on this uncommitted hash instead, after its claim.
-        if (operation === 'intent')
+        if (operation === 'intent') {
           await transaction.insert(authWebOAuthIntents).values({
             intentHash: createHash('sha256')
               .update(JSON.stringify(['web-oauth-intent-v1', 'google', flow]))
@@ -822,7 +855,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
             issuedAt: new Date(),
             expiresAt: new Date(Date.now() + 60000),
           });
-        else await transaction.select().from(authWebOAuthIntents).for('update');
+        } else {
+          await transaction.select().from(authWebOAuthIntents).for('update');
+        }
         held.resolve();
         await release.promise;
       });
@@ -837,7 +872,9 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
         await waitForWriterLock();
         expect(Date.now()).toBeLessThan(expiresAt);
         const stopAt = Date.now() + 2500;
-        while (Date.now() <= expiresAt && Date.now() < stopAt) await new Promise((accept) => setTimeout(accept, 10));
+        while (Date.now() <= expiresAt && Date.now() < stopAt) {
+          await new Promise((accept) => setTimeout(accept, 10));
+        }
         expect(Date.now()).toBeGreaterThan(expiresAt);
       } finally {
         release.resolve();

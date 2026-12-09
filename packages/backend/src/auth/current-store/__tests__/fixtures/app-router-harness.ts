@@ -71,17 +71,28 @@ export async function startAppRouterHarness(options: {
     processHandle.once('error', () => {
       exited = true;
       reject(new Error('Owned App Router child failed'));
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     });
     processHandle.on('message', (input: unknown) => {
-      if (input && typeof input === 'object' && !Array.isArray(input)) messages.push(input as Record<string, unknown>);
-      for (const listener of listeners) listener();
+      if (input && typeof input === 'object' && !Array.isArray(input)) {
+        messages.push(input as Record<string, unknown>);
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     });
     processHandle.once('exit', (code) => {
       exited = true;
-      if (code === 0) resolve();
-      else reject(new Error('Owned App Router child failed'));
-      for (const listener of listeners) listener();
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error('Owned App Router child failed'));
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     });
   });
   void completion.catch(() => {});
@@ -97,8 +108,11 @@ export async function startAppRouterHarness(options: {
               return;
             }
             const found = messages.find(predicate);
-            if (found) resolve(found);
-            else if (exited) reject(new Error('Owned App Router ended before receipt'));
+            if (found) {
+              resolve(found);
+            } else if (exited) {
+              reject(new Error('Owned App Router ended before receipt'));
+            }
           };
           listeners.add(wake);
           wake();
@@ -154,8 +168,9 @@ export async function startAppRouterHarness(options: {
     options: { method?: string; cookie?: string; form?: string; headers?: Record<string, string> } = {},
   ): Promise<BridgeResponse> {
     const destination = new URL(path, origin);
-    if (destination.origin !== origin || destination.username || destination.password)
+    if (destination.origin !== origin || destination.username || destination.password) {
       throw new Error('Unowned App Router destination');
+    }
     return bounded(
       new Promise<BridgeResponse>((resolve, reject) => {
         const pending = request(
@@ -178,8 +193,11 @@ export async function startAppRouterHarness(options: {
             let length = 0;
             response.on('data', (chunk: Buffer) => {
               length += chunk.length;
-              if (length > 65536) response.destroy(new Error('Owned response cap'));
-              else chunks.push(chunk);
+              if (length > 65536) {
+                response.destroy(new Error('Owned response cap'));
+              } else {
+                chunks.push(chunk);
+              }
             });
             response.once('error', () => reject(new Error('Owned App Router response failed')));
             response.once('end', () =>
@@ -222,7 +240,9 @@ export async function startAppRouterHarness(options: {
       };
     },
     async close() {
-      if (!exited) processHandle.send({ action: 'stop' });
+      if (!exited) {
+        processHandle.send({ action: 'stop' });
+      }
       try {
         await bounded(completion, 12000);
       } catch (error) {
@@ -245,8 +265,11 @@ export class RouteExportBrowser {
       const [pair] = header.split(';');
       const separator = pair.indexOf('=');
       const name = pair.slice(0, separator);
-      if (/max-age=0/i.test(header)) this.cookies.delete(name);
-      else this.cookies.set(name, pair.slice(separator + 1));
+      if (/max-age=0/i.test(header)) {
+        this.cookies.delete(name);
+      } else {
+        this.cookies.set(name, pair.slice(separator + 1));
+      }
     }
   }
   session() {
@@ -272,7 +295,9 @@ export class RouteExportBrowser {
       method: 'POST',
       form: new URLSearchParams({ csrfToken, callbackUrl }).toString(),
     });
-    if (result.status !== 302 || !result.location) throw new Error('Owned provider start failed');
+    if (result.status !== 302 || !result.location) {
+      throw new Error('Owned provider start failed');
+    }
     return result.location;
   }
   async complete(
@@ -288,13 +313,15 @@ export class RouteExportBrowser {
       ...(callback.method === 'POST' ? { form: callback.form } : {}),
     });
     const handoff = response;
-    if (response.status === 303 && response.location?.startsWith(`${this.harness.origin}/__proof/continue/`))
+    if (response.status === 303 && response.location?.startsWith(`${this.harness.origin}/__proof/continue/`)) {
       response = await this.request(response.location);
+    }
     if (
       response.status === 303 &&
       response.location?.startsWith(`${this.harness.origin}/api/auth/callback/apple?boardseshOAuthContinue=`)
-    )
+    ) {
       response = await this.request(response.location);
+    }
     return { response, authorization, callback, handoff };
   }
   async claims() {

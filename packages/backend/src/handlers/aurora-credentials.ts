@@ -29,7 +29,9 @@ const deleteCredentialsSchema = z.object({
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -43,7 +45,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return null;
+  if (!admission.available) {
+    return null;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     sendJson(res, 401, { error: 'Invalid or expired token' });
@@ -75,7 +79,9 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
     body += chunkText;
   }
 
-  if (!body.trim()) return {};
+  if (!body.trim()) {
+    return {};
+  }
 
   try {
     return JSON.parse(body) as unknown;
@@ -85,18 +91,34 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 }
 
 function auroraErrorStatus(error: unknown): number {
-  if (error instanceof DuplicateBoardLinkError) return 409;
-  if (!isAuroraRequestError(error)) return 500;
-  if (error.code === 'invalid_credentials') return 401;
-  if (error.code === 'rate_limited') return 429;
+  if (error instanceof DuplicateBoardLinkError) {
+    return 409;
+  }
+  if (!isAuroraRequestError(error)) {
+    return 500;
+  }
+  if (error.code === 'invalid_credentials') {
+    return 401;
+  }
+  if (error.code === 'rate_limited') {
+    return 429;
+  }
   return 502;
 }
 
 function auroraErrorMessage(error: unknown): string {
-  if (error instanceof DuplicateBoardLinkError) return error.message;
-  if (!isAuroraRequestError(error)) return 'Failed to save credentials';
-  if (error.code === 'invalid_credentials') return 'Invalid Aurora credentials';
-  if (error.code === 'rate_limited') return 'Too many login attempts. Please try again later.';
+  if (error instanceof DuplicateBoardLinkError) {
+    return error.message;
+  }
+  if (!isAuroraRequestError(error)) {
+    return 'Failed to save credentials';
+  }
+  if (error.code === 'invalid_credentials') {
+    return 'Invalid Aurora credentials';
+  }
+  if (error.code === 'rate_limited') {
+    return 'Too many login attempts. Please try again later.';
+  }
   return 'Aurora is unavailable. Please try again later.';
 }
 
@@ -107,7 +129,9 @@ function auroraErrorCode(error: unknown): string | undefined {
 }
 
 export async function handleAuroraCredentials(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET' && req.method !== 'POST' && req.method !== 'DELETE') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -115,7 +139,9 @@ export async function handleAuroraCredentials(req: IncomingMessage, res: ServerR
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   if (req.method === 'GET') {
     const credentials = await getAuroraCredentialStatuses(userId);
@@ -181,7 +207,9 @@ export async function handleAuroraCredentials(req: IncomingMessage, res: ServerR
 }
 
 export async function handleAuroraCredentialsUnsynced(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -189,7 +217,9 @@ export async function handleAuroraCredentialsUnsynced(req: IncomingMessage, res:
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   const counts = await getAuroraUnsyncedCounts(userId);
   sendJson(res, 200, { counts });

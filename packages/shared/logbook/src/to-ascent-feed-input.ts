@@ -39,7 +39,9 @@ function boardScopeInput(
       ...(layoutIds && layoutIds.length > 0 ? { layoutIds } : {}),
     };
   }
-  if (!filters.boardType) return {};
+  if (!filters.boardType) {
+    return {};
+  }
   return {
     boardType: filters.boardType,
     ...(filters.layoutIds.length > 0 ? { layoutIds: filters.layoutIds } : {}),
@@ -69,8 +71,12 @@ function dateInput(filters: LogbookFilterState, now: Date): DateInput {
 }
 
 function statusModeFor(status: Pick<LogbookFilterState, 'includeSends' | 'includeAttempts'>): LogbookStatusMode {
-  if (status.includeSends && status.includeAttempts) return 'both';
-  if (status.includeSends) return 'send';
+  if (status.includeSends && status.includeAttempts) {
+    return 'both';
+  }
+  if (status.includeSends) {
+    return 'send';
+  }
   return 'attempt';
 }
 
@@ -79,8 +85,12 @@ function sortInput(sort: LogbookSortState): AscentFeedSortInput {
     // The resolver expands the presets: 'hardest' = effective grade (logged,
     // else consensus) desc, 'easiest' the same asc, both then newest first;
     // 'recent' = most-recent ascent first.
-    if (sort.preset === 'hardest') return { sortBy: 'hardest', sortOrder: 'desc' };
-    if (sort.preset === 'easiest') return { sortBy: 'easiest', sortOrder: 'asc' };
+    if (sort.preset === 'hardest') {
+      return { sortBy: 'hardest', sortOrder: 'desc' };
+    }
+    if (sort.preset === 'easiest') {
+      return { sortBy: 'easiest', sortOrder: 'asc' };
+    }
     return { sortBy: 'recent', sortOrder: 'desc' };
   }
   return {

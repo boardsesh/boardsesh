@@ -17,14 +17,18 @@ const IPV6_TOTAL_HEXTETS = 8;
  */
 function expandIpv6Hextets(address: string): string[] | undefined {
   const runSplit = address.split('::');
-  if (runSplit.length > 2) return undefined;
+  if (runSplit.length > 2) {
+    return undefined;
+  }
 
   const splitGroups = (part: string): string[] => (part ? part.split(':') : []);
 
   // A trailing dotted-quad occupies two hextets.
   const expandTrailingIpv4 = (groups: string[]): string[] => {
     const lastGroup = groups.at(-1);
-    if (!lastGroup?.includes('.')) return groups;
+    if (!lastGroup?.includes('.')) {
+      return groups;
+    }
     const octets = lastGroup.split('.').map(Number);
     if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
       return groups;
@@ -43,7 +47,9 @@ function expandIpv6Hextets(address: string): string[] | undefined {
 
   const trailingHextets = expandTrailingIpv4(splitGroups(runSplit[1] ?? ''));
   const zeroRunLength = IPV6_TOTAL_HEXTETS - leadingHextets.length - trailingHextets.length;
-  if (zeroRunLength < 0) return undefined;
+  if (zeroRunLength < 0) {
+    return undefined;
+  }
   return [...leadingHextets, ...Array<string>(zeroRunLength).fill('0'), ...trailingHextets];
 }
 
@@ -59,7 +65,9 @@ function expandIpv6Hextets(address: string): string[] | undefined {
  */
 export function normalizeClientIp(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) {
+    return undefined;
+  }
 
   const withoutBrackets = trimmed.replace(/^\[/, '').replace(/\]$/, '');
   const withoutZone = withoutBrackets.split('%')[0] ?? '';
@@ -71,11 +79,17 @@ export function normalizeClientIp(raw: string | undefined): string | undefined {
   const unwrapped = mappedIpv4Tail !== undefined && isIP(mappedIpv4Tail) === 4 ? mappedIpv4Tail : lowercased;
 
   const family = isIP(unwrapped);
-  if (family === 0) return undefined;
-  if (family === 4) return unwrapped;
+  if (family === 0) {
+    return undefined;
+  }
+  if (family === 4) {
+    return unwrapped;
+  }
 
   const hextets = expandIpv6Hextets(unwrapped);
-  if (!hextets) return undefined;
+  if (!hextets) {
+    return undefined;
+  }
   const prefix = hextets
     .slice(0, IPV6_PREFIX_HEXTETS)
     .map((hextet) => hextet.replace(/^0+(?=.)/, ''))
@@ -119,11 +133,15 @@ function headerValue(value: string | string[] | undefined): string | undefined {
  */
 export function resolveWebSocketClientIp(req?: IncomingMessage): string | undefined {
   const cloudflareIp = normalizeClientIp(headerValue(req?.headers['cf-connecting-ip']));
-  if (cloudflareIp) return cloudflareIp;
+  if (cloudflareIp) {
+    return cloudflareIp;
+  }
 
   const forwardedChain = headerValue(req?.headers['x-forwarded-for']);
   const lastForwardedHop = normalizeClientIp(forwardedChain?.split(',').at(-1));
-  if (lastForwardedHop) return lastForwardedHop;
+  if (lastForwardedHop) {
+    return lastForwardedHop;
+  }
 
   return normalizeClientIp(req?.socket?.remoteAddress);
 }

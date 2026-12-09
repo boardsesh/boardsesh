@@ -38,24 +38,35 @@ export function parseArgs(argv: string[]): Options {
   const parameters = new Set(['--user', '--limit', '--resume-from', '--delay-ms', '--progress-every']);
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
-    if (flags.has(flag)) throw new Error(`Duplicate option: ${flag}`);
+    if (flags.has(flag)) {
+      throw new Error(`Duplicate option: ${flag}`);
+    }
     if (switches.has(flag)) {
       flags.set(flag, 'true');
     } else if (parameters.has(flag)) {
       const argument = argv[++index];
-      if (!argument || argument.startsWith('--')) throw new Error(`${flag} requires a value`);
+      if (!argument || argument.startsWith('--')) {
+        throw new Error(`${flag} requires a value`);
+      }
       flags.set(flag, argument);
     } else {
       throw new Error(`Unknown option: ${flag}`);
     }
   }
-  if (flags.has('--apply') && flags.has('--simulate')) throw new Error('--apply and --simulate are mutually exclusive');
-  if (flags.has('--user') && flags.has('--resume-from'))
+  if (flags.has('--apply') && flags.has('--simulate')) {
+    throw new Error('--apply and --simulate are mutually exclusive');
+  }
+  if (flags.has('--user') && flags.has('--resume-from')) {
     throw new Error('--user and --resume-from are mutually exclusive');
-  if (flags.has('--user') && flags.has('--limit')) throw new Error('--user and --limit are mutually exclusive');
+  }
+  if (flags.has('--user') && flags.has('--limit')) {
+    throw new Error('--user and --limit are mutually exclusive');
+  }
   const integer = (flag: string, fallback: number | null, minimum: number): number | null => {
     const argument = flags.get(flag);
-    if (argument === undefined) return fallback;
+    if (argument === undefined) {
+      return fallback;
+    }
     const parsed = Number(argument);
     if (!/^\d+$/.test(argument) || !Number.isSafeInteger(parsed) || parsed < minimum || parsed > 2147483647) {
       throw new Error(`${flag} must be an integer between ${minimum} and 2147483647`);
@@ -83,7 +94,9 @@ const sleep = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(reso
  * of re-walking climbers it already finished.
  */
 async function usersNeedingBackfill(options: Options): Promise<string[]> {
-  if (options.userId) return [options.userId];
+  if (options.userId) {
+    return [options.userId];
+  }
 
   const query = db
     .selectDistinct({ userId: dbSchema.boardseshTicks.userId })
@@ -114,7 +127,9 @@ export function reconciliationStartTimestamps(ascendingClimbedAt: readonly numbe
     if (!Number.isFinite(climbedAt) || (previous !== null && climbedAt < previous)) {
       throw new Error('Climb timestamps must be finite and sorted in ascending order');
     }
-    if (previous === null || isReconciliationBoundary(previous, climbedAt)) starts.push(climbedAt);
+    if (previous === null || isReconciliationBoundary(previous, climbedAt)) {
+      starts.push(climbedAt);
+    }
     previous = climbedAt;
   }
   return starts;
@@ -136,7 +151,9 @@ export async function runBackfill(options: Options): Promise<number> {
   // The live gate is an env var read at call time, and the backfill must not depend on
   // whether writes happen to be switched on for normal traffic. `--apply` is this
   // script's own gate; without it nothing below ever reaches a write.
-  if (options.apply) process.env.INFERRED_SESSIONS_ENABLED = 'true';
+  if (options.apply) {
+    process.env.INFERRED_SESSIONS_ENABLED = 'true';
+  }
 
   const userIds = await usersNeedingBackfill(options);
   logger.info(
@@ -179,7 +196,9 @@ export async function runBackfill(options: Options): Promise<number> {
               }),
             { isolationLevel: 'serializable' },
           );
-          if (applied) sessionsCreated += applied.runs.filter((run) => run.sessionId === null).length;
+          if (applied) {
+            sessionsCreated += applied.runs.filter((run) => run.sessionId === null).length;
+          }
           await sleep(options.delayMs);
         }
       } else if (options.simulate) {
@@ -192,7 +211,9 @@ export async function runBackfill(options: Options): Promise<number> {
             (tx) => planReconciliation(tx, userId, start, { ignoreFeatureFlag: true, rejectTruncatedWindow: true }),
             { accessMode: 'read only', isolationLevel: 'repeatable read' },
           );
-          if (!planned) continue;
+          if (!planned) {
+            continue;
+          }
           for (const run of planned.result.runs) {
             if (run.sessionId !== null && planned.explicitSessionIds.has(run.sessionId)) {
               plan.absorbedRuns++;
@@ -225,7 +246,9 @@ export async function runBackfill(options: Options): Promise<number> {
           `${sessionsCreated} sessions created · ${failed} failed · last=${userId}`,
       );
     }
-    if (!options.apply && !options.simulate) await sleep(options.delayMs);
+    if (!options.apply && !options.simulate) {
+      await sleep(options.delayMs);
+    }
   }
 
   logger.info(
@@ -234,7 +257,9 @@ export async function runBackfill(options: Options): Promise<number> {
   );
   if (!options.apply && options.simulate) {
     const percentile = (values: number[], p: number): number => {
-      if (values.length === 0) return 0;
+      if (values.length === 0) {
+        return 0;
+      }
       const sorted = [...values].sort((a, b) => a - b);
       return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
     };

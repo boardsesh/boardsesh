@@ -69,7 +69,9 @@ const { fakeDb, fakeTx, state } = vi.hoisted(() => {
     const rendered = state.render(statement);
     state.executed.push(rendered);
     state.executeHandles.push(handle);
-    if (GUARD_PATTERN.test(rendered)) return Promise.resolve([]);
+    if (GUARD_PATTERN.test(rendered)) {
+      return Promise.resolve([]);
+    }
     return Promise.resolve(state.rowsFor(rendered));
   };
 
@@ -202,9 +204,15 @@ describe('resolveRecommendationBoardTarget', () => {
     // No registered board, so it infers from ticks — the boardsesh_ticks x
     // board_climbs join for the dominant layout is the expensive one here.
     state.rowsFor = (renderedSql) => {
-      if (/SELECT board_type FROM boardsesh_ticks/i.test(renderedSql)) return [{ board_type: 'kilter' }];
-      if (/SELECT angle FROM boardsesh_ticks/i.test(renderedSql)) return [{ angle: 45 }];
-      if (/layout_id/i.test(renderedSql)) return [{ layout_id: 8 }];
+      if (/SELECT board_type FROM boardsesh_ticks/i.test(renderedSql)) {
+        return [{ board_type: 'kilter' }];
+      }
+      if (/SELECT angle FROM boardsesh_ticks/i.test(renderedSql)) {
+        return [{ angle: 45 }];
+      }
+      if (/layout_id/i.test(renderedSql)) {
+        return [{ layout_id: 8 }];
+      }
       return [];
     };
 
@@ -237,8 +245,12 @@ describe('mySmartPlaylistCounts', () => {
     state.selectQueue.push([{ boardType: 'kilter', boardUsername: 'linked-setter' }]);
     state.selectQueue.push([REGISTERED_BOARD_ROW]);
     state.rowsFor = (renderedSql) => {
-      if (/WITH base/i.test(renderedSql)) return [{ type: 'FIVE_STARS', count: 7 }];
-      if (/max_difficulty/.test(renderedSql)) return [{ board_type: 'kilter', max_difficulty: 20 }];
+      if (/WITH base/i.test(renderedSql)) {
+        return [{ type: 'FIVE_STARS', count: 7 }];
+      }
+      if (/max_difficulty/.test(renderedSql)) {
+        return [{ board_type: 'kilter', max_difficulty: 20 }];
+      }
       return [{ count: 3 }];
     };
 

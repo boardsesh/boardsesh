@@ -41,10 +41,18 @@ export function detectBoardRegion(pixelData: RawPixelData): ImageRegion | null {
       // Check if pixel is yellow (MoonBoard background color)
       if (isYellowPixel(r, g, b)) {
         yellowCount++;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+        if (x < minX) {
+          minX = x;
+        }
+        if (x > maxX) {
+          maxX = x;
+        }
+        if (y < minY) {
+          minY = y;
+        }
+        if (y > maxY) {
+          maxY = y;
+        }
       }
     }
   }
@@ -127,10 +135,14 @@ function floodFill(
   while (stack.length > 0) {
     const { x, y } = stack.pop()!;
 
-    if (x < 0 || x >= width || y < 0 || y >= height) continue;
+    if (x < 0 || x >= width || y < 0 || y >= height) {
+      continue;
+    }
 
     const idx = y * width + x;
-    if (visited.has(idx)) continue;
+    if (visited.has(idx)) {
+      continue;
+    }
 
     const pixelIdx = idx * channels;
     const r = data[pixelIdx];
@@ -138,7 +150,9 @@ function floodFill(
     const b = data[pixelIdx + 2];
 
     const pixelType = classifyPixelColor(r, g, b);
-    if (pixelType !== targetType) continue;
+    if (pixelType !== targetType) {
+      continue;
+    }
 
     visited.add(idx);
     pixels.push({ x, y });
@@ -170,7 +184,9 @@ export function findCircleCenters(pixelData: RawPixelData): CircleCenter[] {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = y * width + x;
-      if (visited.has(idx)) continue;
+      if (visited.has(idx)) {
+        continue;
+      }
 
       const pixelIdx = idx * channels;
       const r = data[pixelIdx];
@@ -178,7 +194,9 @@ export function findCircleCenters(pixelData: RawPixelData): CircleCenter[] {
       const b = data[pixelIdx + 2];
 
       const holdType = classifyPixelColor(r, g, b);
-      if (!holdType) continue;
+      if (!holdType) {
+        continue;
+      }
 
       // Flood fill to find all connected pixels of same type
       const component = floodFill(data, width, height, channels, x, y, holdType, visited);
@@ -281,10 +299,14 @@ export function detectBenchmarkCircle(pixelData: RawPixelData): boolean {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = y * width + x;
-      if (visited.has(idx)) continue;
+      if (visited.has(idx)) {
+        continue;
+      }
 
       const pixelIdx = idx * channels;
-      if (!isOrangePixel(data[pixelIdx], data[pixelIdx + 1], data[pixelIdx + 2])) continue;
+      if (!isOrangePixel(data[pixelIdx], data[pixelIdx + 1], data[pixelIdx + 2])) {
+        continue;
+      }
 
       // Flood-fill this orange component
       let count = 0;
@@ -296,24 +318,40 @@ export function detectBenchmarkCircle(pixelData: RawPixelData): boolean {
 
       while (stack.length > 0) {
         const p = stack.pop()!;
-        if (p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) continue;
+        if (p.x < 0 || p.x >= width || p.y < 0 || p.y >= height) {
+          continue;
+        }
         const vi = p.y * width + p.x;
-        if (visited.has(vi)) continue;
+        if (visited.has(vi)) {
+          continue;
+        }
         const pi = vi * channels;
-        if (!isOrangePixel(data[pi], data[pi + 1], data[pi + 2])) continue;
+        if (!isOrangePixel(data[pi], data[pi + 1], data[pi + 2])) {
+          continue;
+        }
         visited.add(vi);
         count++;
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
+        if (p.x < minX) {
+          minX = p.x;
+        }
+        if (p.x > maxX) {
+          maxX = p.x;
+        }
+        if (p.y < minY) {
+          minY = p.y;
+        }
+        if (p.y > maxY) {
+          maxY = p.y;
+        }
         stack.push({ x: p.x + 1, y: p.y }, { x: p.x - 1, y: p.y }, { x: p.x, y: p.y + 1 }, { x: p.x, y: p.y - 1 });
       }
 
       // Check if this component is the benchmark circle:
       // ~1500+ pixels, roughly square bbox 40-100px, high density.
       // Star rating icons are ~400px/32x32 — the min count of 800 excludes them.
-      if (count < 800) continue;
+      if (count < 800) {
+        continue;
+      }
       const bboxWidth = maxX - minX + 1;
       const bboxHeight = maxY - minY + 1;
       const density = count / (bboxWidth * bboxHeight);

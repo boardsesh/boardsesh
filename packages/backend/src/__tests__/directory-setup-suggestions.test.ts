@@ -222,8 +222,12 @@ async function expectRefusal(attempt: Promise<unknown>, code: string, message?: 
   expect(error, 'expected the call to be refused').toBeInstanceOf(Error);
   const extensions = (error as { extensions?: { code?: string; reason?: string } }).extensions;
   expect(extensions?.code).toBe(code);
-  if (message) expect((error as Error).message).toMatch(message);
-  if (reason !== undefined) expect(extensions?.reason).toBe(reason ?? undefined);
+  if (message) {
+    expect((error as Error).message).toMatch(message);
+  }
+  if (reason !== undefined) {
+    expect(extensions?.reason).toBe(reason ?? undefined);
+  }
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -254,8 +258,12 @@ async function waitForLockWaiters(count: number) {
     const [row] = await db.execute<{ waiting: number }>(
       sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
     );
-    if ((row?.waiting ?? 0) >= count) return;
-    if (Date.now() > deadline) throw new Error(`Expected ${count} requests waiting on a lock`);
+    if ((row?.waiting ?? 0) >= count) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Expected ${count} requests waiting on a lock`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -353,8 +361,11 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  if (savedOverrides === undefined) delete process.env.FEATURE_FLAG_OVERRIDES;
-  else process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  if (savedOverrides === undefined) {
+    delete process.env.FEATURE_FLAG_OVERRIDES;
+  } else {
+    process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  }
   __resetDirectoryReportsFlagForTests();
   __resetDirectorySetupSuggestionsFlagForTests();
 });
@@ -645,7 +656,9 @@ describe('the limits send a suggestion to review', () => {
       Promise.allSettled([suggest(CLIMBER_A, board, ALL_2016_SETS), suggest(CLIMBER_B, board, MOON_2024_AT_25)]),
     );
     const results = settled.map((outcome) => {
-      if (outcome.status === 'rejected') throw outcome.reason;
+      if (outcome.status === 'rejected') {
+        throw outcome.reason;
+      }
       return outcome.value;
     });
     const outcomes = results.map((result) => [result.setupOutcome, result.setupReviewReason]);
@@ -687,7 +700,9 @@ describe('the limits lift once their windows pass', () => {
       await insertBoard(CREATOR, openGym.id),
       await insertBoard(CREATOR, listedGym.id),
     ];
-    for (const board of boards.slice(0, 3)) await suggest(CLIMBER_A, board, ALL_2016_SETS);
+    for (const board of boards.slice(0, 3)) {
+      await suggest(CLIMBER_A, board, ALL_2016_SETS);
+    }
     await backdateEvents('setup_changed_by_climber', 25 * HOUR_MS, { actorUserId: CLIMBER_A });
     expect((await suggest(CLIMBER_A, boards[3], ALL_2016_SETS)).setupOutcome).toBe('APPLIED');
   });

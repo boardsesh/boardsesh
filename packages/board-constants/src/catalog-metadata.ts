@@ -102,7 +102,9 @@ export const hasProductSizeEdges = (size: ProductSizeData): size is ProductSizeW
 
 export const getSizeEdges = (boardName: BoardName, sizeId: number): SizeEdges | null => {
   const size = PRODUCT_SIZES[boardName]?.[sizeId];
-  if (!size || !hasProductSizeEdges(size)) return null;
+  if (!size || !hasProductSizeEdges(size)) {
+    return null;
+  }
 
   return {
     edgeLeft: size.edgeLeft,
@@ -141,21 +143,29 @@ export const getAllLayouts = (boardName: BoardName): LayoutData[] => {
 
 export const getSizesForLayoutId = (boardName: BoardName, layoutId: number): ProductSizeData[] => {
   const layout = LAYOUTS[boardName]?.[layoutId];
-  if (!layout) return [];
+  if (!layout) {
+    return [];
+  }
 
   const sizes = PRODUCT_SIZES[boardName];
   const associatedSizeIds = new Set<number>();
   for (const associationKey of Object.keys(SETS[boardName] ?? {})) {
     const [associatedLayoutId, associatedSizeId] = associationKey.split('-').map(Number);
-    if (associatedLayoutId === layoutId && Number.isInteger(associatedSizeId)) associatedSizeIds.add(associatedSizeId);
+    if (associatedLayoutId === layoutId && Number.isInteger(associatedSizeId)) {
+      associatedSizeIds.add(associatedSizeId);
+    }
   }
   return Object.values(sizes).filter((size) => {
     // Basic product ID check
-    if (size.productId !== layout.productId) return false;
+    if (size.productId !== layout.productId) {
+      return false;
+    }
 
     // Special filtering for Grasshopper:
     // Hide 'GrandMaster' (id: 1) in favor of 'GrandMaster with Tweeners' (id: 4)
-    if (boardName === 'grasshopper' && size.id === 1) return false;
+    if (boardName === 'grasshopper' && size.id === 1) {
+      return false;
+    }
 
     return associatedSizeIds.size === 0 || associatedSizeIds.has(size.id);
   });
@@ -164,11 +174,15 @@ export const getSizesForLayoutId = (boardName: BoardName, layoutId: number): Pro
 export const getSizesForProduct = (boardName: BoardName, productId: number): ProductSizeData[] => {
   const sizes = PRODUCT_SIZES[boardName];
   return Object.values(sizes).filter((size) => {
-    if (size.productId !== productId) return false;
+    if (size.productId !== productId) {
+      return false;
+    }
 
     // Special filtering for Grasshopper:
     // Hide 'GrandMaster' (id: 1) in favor of 'GrandMaster with Tweeners' (id: 4)
-    if (boardName === 'grasshopper' && size.id === 1) return false;
+    if (boardName === 'grasshopper' && size.id === 1) {
+      return false;
+    }
 
     return true;
   });
@@ -218,8 +232,9 @@ export const getTallWideScope = (boardName: BoardName, layoutId: number, sizeId:
   const layout = getLayout(boardName, layoutId);
   // A mismatched (layout, size) — a stale/crafted combo whose size belongs to a
   // different product than the layout — has no coherent family; fail closed.
-  if (!activeSize || !hasProductSizeEdges(activeSize) || !layout || activeSize.productId !== layout.productId)
+  if (!activeSize || !hasProductSizeEdges(activeSize) || !layout || activeSize.productId !== layout.productId) {
     return EMPTY_TALL_WIDE_SCOPE;
+  }
 
   const activeWidth = activeSize.edgeRight - activeSize.edgeLeft;
   const activeHeight = activeSize.edgeTop - activeSize.edgeBottom;

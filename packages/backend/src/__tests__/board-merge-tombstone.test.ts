@@ -175,7 +175,9 @@ async function waitForAdvisoryWaitBlockedBy(blockingPid: number): Promise<number
          LIMIT 1
       `),
     );
-    if (blockedSession) return Number(blockedSession.pid);
+    if (blockedSession) {
+      return Number(blockedSession.pid);
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`timed out waiting for an advisory lock blocked by PostgreSQL pid ${blockingPid}`);
@@ -200,7 +202,9 @@ async function waitForRowWaitBlockedBy(blockingPid: number): Promise<number> {
          LIMIT 1
       `),
     );
-    if (blockedSession) return Number(blockedSession.pid);
+    if (blockedSession) {
+      return Number(blockedSession.pid);
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`timed out waiting for a row lock blocked by PostgreSQL pid ${blockingPid}`);
@@ -388,7 +392,9 @@ beforeAll(async () => {
     dbReady = true;
   } catch (error) {
     dbUnavailableReason = `PostgreSQL test database unavailable: ${error instanceof Error ? error.message : String(error)}`;
-    if (process.env.SKIP_TEST_INFRA === '1') return;
+    if (process.env.SKIP_TEST_INFRA === '1') {
+      return;
+    }
     throw error;
   }
 });

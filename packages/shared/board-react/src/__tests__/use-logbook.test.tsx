@@ -38,7 +38,9 @@ function mockTicksTransport() {
   let hasTicks = true;
   let held: Promise<void> | null = null;
   const executeHttp = vi.fn(async (_document: unknown, variables: TicksVariables) => {
-    if (held) await held;
+    if (held) {
+      await held;
+    }
     const requested = variables.input.climbUuids;
     return {
       ticks: hasTicks
@@ -97,7 +99,9 @@ describe('useLogbook (shared)', () => {
         // Reconnect can remove the Infinity caches during this commit, before
         // useLogbook's passive effect publishes the batch it rendered with.
         useLayoutEffect(() => {
-          if (removed || !batch) return;
+          if (removed || !batch) {
+            return;
+          }
           removed = true;
           queryClient.removeQueries({ queryKey: ['logbook', 'kilter'] });
         }, [batch]);
@@ -293,7 +297,9 @@ describe('useLogbook (shared)', () => {
       const singleClimbKey = fetchLogbookQueryKey('kilter', DRAWER_CLIMB);
       const filedAt = queryClient.getQueryState(singleClimbKey)?.dataUpdatedAt ?? 0;
 
-      if (tickLoggedElsewhere) addTick('tick-elsewhere', 'climb-1');
+      if (tickLoggedElsewhere) {
+        addTick('tick-elsewhere', 'climb-1');
+      }
       await pause(5);
       // The batch is on screen, so the invalidation refetches it. The drawer's
       // single-climb entry is stale until that answer lands, then re-dated by it.

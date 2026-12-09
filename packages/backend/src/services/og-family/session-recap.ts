@@ -46,7 +46,9 @@ export function canViewSessionRecap(sessionId: string): Promise<boolean> {
 }
 
 function effectiveDifficulty(logged: number | null, consensus: number | null): number | null {
-  if (logged !== null) return logged;
+  if (logged !== null) {
+    return logged;
+  }
   return consensus !== null ? Math.round(consensus) : null;
 }
 
@@ -115,7 +117,9 @@ export async function readSessionRecap(sessionId: string): Promise<SessionRecapR
     .orderBy(desc(ticks.climbedAt))
     .limit(RECAP_TICKS_CONSIDERED + 1);
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return null;
+  }
 
   const capped = rows.length > RECAP_TICKS_CONSIDERED;
   const considered = capped ? rows.slice(0, RECAP_TICKS_CONSIDERED) : rows;
@@ -130,14 +134,19 @@ export async function readSessionRecap(sessionId: string): Promise<SessionRecapR
 
   const gradeRowsByDifficulty = new Map<number, RecapGradeRow>();
   for (const row of sendRows) {
-    if (row.effectiveDifficulty === null) continue;
+    if (row.effectiveDifficulty === null) {
+      continue;
+    }
     const gradeRow = gradeRowsByDifficulty.get(row.effectiveDifficulty) ?? {
       difficulty: row.effectiveDifficulty,
       flashes: 0,
       sends: 0,
     };
-    if (row.status === 'flash') gradeRow.flashes += 1;
-    else gradeRow.sends += 1;
+    if (row.status === 'flash') {
+      gradeRow.flashes += 1;
+    } else {
+      gradeRow.sends += 1;
+    }
     gradeRowsByDifficulty.set(row.effectiveDifficulty, gradeRow);
   }
   const gradeRows = [...gradeRowsByDifficulty.values()].sort((first, second) => second.difficulty - first.difficulty);

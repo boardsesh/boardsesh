@@ -22,7 +22,9 @@ function refusalMessage(work: () => unknown): string {
   try {
     work();
   } catch (error) {
-    if (error instanceof PartnerRegistrationError && error.reason === 'invalid_input') return error.message;
+    if (error instanceof PartnerRegistrationError && error.reason === 'invalid_input') {
+      return error.message;
+    }
     throw error;
   }
   throw new Error('Expected an invalid_input refusal');

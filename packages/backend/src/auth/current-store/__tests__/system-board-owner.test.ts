@@ -94,8 +94,9 @@ describe('fixed shared-board identity authority', () => {
       !['127.0.0.1', 'localhost', '[::1]'].includes(address.hostname) ||
       !['15475', '15478', '5433'].includes(address.port) ||
       !address.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('System owner proof requires its owned local worker database');
+    }
     await db.execute(
       sql`CREATE ROLE ${sql.identifier(deniedRole)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD ${sql.raw(`'${rolePassword}'`)}`,
     );
@@ -140,7 +141,7 @@ describe('fixed shared-board identity authority', () => {
   });
 
   it('defaults independently to legacy without requiring authority or RPC secrets', () => {
-    for (const mode of [undefined, '', 'legacy'])
+    for (const mode of [undefined, '', 'legacy']) {
       expect(
         currentStoreSystemBoardOwnerConfiguration({
           CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE: mode,
@@ -148,6 +149,7 @@ describe('fixed shared-board identity authority', () => {
           CURRENT_STORE_NATIVE_OAUTH_MODE: 'reserved-staging',
         }),
       ).toEqual({ mode: 'legacy' });
+    }
     expect(() =>
       currentStoreSystemBoardOwnerConfiguration({ CURRENT_STORE_SYSTEM_BOARD_OWNER_MODE: 'typo' }),
     ).toThrow();
@@ -203,8 +205,9 @@ describe('fixed shared-board identity authority', () => {
       normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL,
       userId: SYSTEM_BOARD_OWNER_ID,
     });
-    for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'events', 'cutoffs'] as const)
+    for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'events', 'cutoffs'] as const) {
       expect(created[field]).toEqual([]);
+    }
   });
   it('retries after a lost caller acknowledgement without changing committed rows', async () => {
     await prepare();
@@ -334,11 +337,14 @@ describe('fixed shared-board identity authority', () => {
   it.each(['missing', 'foreign', 'extra'] as const)('rejects %s reservation membership', async (kind) => {
     await existingOwner();
     await prepare();
-    if (kind !== 'extra') await db.delete(authEmailReservationMembers);
-    if (kind !== 'missing')
+    if (kind !== 'extra') {
+      await db.delete(authEmailReservationMembers);
+    }
+    if (kind !== 'missing') {
       await db
         .insert(authEmailReservationMembers)
         .values({ normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL, userId: 'foreign-member' });
+    }
     await expectUnchangedRejection();
   });
   it('rejects a reservation from an older projection', async () => {
@@ -363,10 +369,11 @@ describe('fixed shared-board identity authority', () => {
       state: kind === 'owner' ? 'owned' : 'blocked_deleted',
       ownerUserId: kind === 'owner' ? SYSTEM_BOARD_OWNER_ID : null,
     });
-    if (kind === 'member')
+    if (kind === 'member') {
       await db
         .insert(authEmailReservationMembers)
         .values({ normalizedEmail: 'historical@example.invalid', userId: SYSTEM_BOARD_OWNER_ID });
+    }
     await expectUnchangedRejection();
   });
   it.each(['password', 'provider', 'session', 'expired-refresh', 'revoked-refresh'] as const)(
@@ -374,30 +381,31 @@ describe('fixed shared-board identity authority', () => {
     async (kind) => {
       await existingOwner();
       await prepare();
-      if (kind === 'password')
+      if (kind === 'password') {
         await db
           .insert(userCredentials)
           .values({ userId: SYSTEM_BOARD_OWNER_ID, passwordHash: 'fixture-only-not-a-password' });
-      else if (kind === 'provider')
+      } else if (kind === 'provider') {
         await db.insert(accounts).values({
           userId: SYSTEM_BOARD_OWNER_ID,
           type: 'oauth',
           provider: 'google',
           providerAccountId: 'fixture-subject',
         });
-      else if (kind === 'session')
+      } else if (kind === 'session') {
         await db.insert(sessions).values({
           userId: SYSTEM_BOARD_OWNER_ID,
           sessionToken: randomUUID(),
           expires: new Date('2020-01-01T00:00:00Z'),
         });
-      else
+      } else {
         await db.insert(mobileRefreshTokens).values({
           userId: SYSTEM_BOARD_OWNER_ID,
           tokenHash: randomBytes(32).toString('hex'),
           expiresAt: new Date('2020-01-01T00:00:00Z'),
           revokedAt: kind === 'revoked-refresh' ? new Date() : null,
         });
+      }
       await expectUnchangedRejection();
     },
   );

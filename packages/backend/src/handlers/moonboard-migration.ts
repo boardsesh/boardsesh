@@ -31,7 +31,9 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new BodyTooLarge();
+    if (size > MAX_BODY_BYTES) {
+      throw new BodyTooLarge();
+    }
     chunks.push(buffer);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
@@ -45,7 +47,9 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 export async function handleMoonBoardMigration(req: IncomingMessage, res: ServerResponse): Promise<void> {
   // Include preflight failures in the no-store contract too.
   res.setHeader('Cache-Control', 'no-store');
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const parsedUrl = new URL(req.url ?? '/', 'http://localhost');
   const operation = parsedUrl.pathname.slice('/api/moonboard-migration/'.length);
   if (!methods[operation]?.includes(req.method ?? '')) {
@@ -59,7 +63,9 @@ export async function handleMoonBoardMigration(req: IncomingMessage, res: Server
       return;
     }
     const admission = await validateHttpAuthToken(token, res);
-    if (!admission.available) return;
+    if (!admission.available) {
+      return;
+    }
     if (!admission.auth) {
       sendJson(res, 401, { error: 'Invalid or expired token' });
       return;

@@ -49,7 +49,9 @@ const BROAD_PARAMS: BoardRouteParams = { ...PARAMS, set_ids: [] };
 type PlanNode = { type: string; index?: string; rel?: string };
 
 function collectNodes(plan: Record<string, unknown>, acc: PlanNode[] = []): PlanNode[] {
-  if (!plan || typeof plan !== 'object') return acc;
+  if (!plan || typeof plan !== 'object') {
+    return acc;
+  }
   if (typeof plan['Node Type'] === 'string') {
     acc.push({
       type: plan['Node Type'] as string,
@@ -57,7 +59,9 @@ function collectNodes(plan: Record<string, unknown>, acc: PlanNode[] = []): Plan
       rel: plan['Relation Name'] as string | undefined,
     });
   }
-  for (const child of (plan['Plans'] as Record<string, unknown>[] | undefined) ?? []) collectNodes(child, acc);
+  for (const child of (plan['Plans'] as Record<string, unknown>[] | undefined) ?? []) {
+    collectNodes(child, acc);
+  }
   return acc;
 }
 
@@ -95,7 +99,9 @@ if (!EXPLAIN_DB_URL) {
     let rows: postgres.RowList<Record<string, unknown>[]>;
     if (sessionSetup.length > 0) {
       rows = await client.begin(async (tx) => {
-        for (const statement of sessionSetup) await tx.unsafe(statement);
+        for (const statement of sessionSetup) {
+          await tx.unsafe(statement);
+        }
         return tx.unsafe(`EXPLAIN (FORMAT JSON) ${query}`, params as never[]);
       });
     } else {
@@ -191,7 +197,9 @@ if (!EXPLAIN_DB_URL) {
       // rows in ORDER BY order — no Incremental Sort, no parallel Gather/DSM.
       assert.equal(hasSortNode(nodes), false, 'hot path must not need a sort (v2 index orders climb_uuid)');
       assert.equal(hasGatherNode(nodes), false, 'hot path must not go parallel (no Incremental Sort to parallelize)');
-      if (RUN_ANALYZE) await logTiming('hot path', selects[0]);
+      if (RUN_ANALYZE) {
+        await logTiming('hot path', selects[0]);
+      }
     });
 
     void it('quality DESC page 0 is a pure index-ordered scan: no sort, no Gather', async () => {
@@ -205,7 +213,9 @@ if (!EXPLAIN_DB_URL) {
       assert.equal(hasSeqScanOnBoardTable(nodes), false);
       assert.equal(hasSortNode(nodes), false, 'quality path must not need a sort (v2 index orders climb_uuid)');
       assert.equal(hasGatherNode(nodes), false, 'quality path must not go parallel');
-      if (RUN_ANALYZE) await logTiming('quality path', selects[0]);
+      if (RUN_ANALYZE) {
+        await logTiming('quality path', selects[0]);
+      }
     });
 
     void it('stats-driven deep page (page 3) still uses the ascents covering index', async () => {
@@ -239,7 +249,9 @@ if (!EXPLAIN_DB_URL) {
       for (const node of gradeNodes) {
         assert.match(node.index ?? '', /board_climb_grades_board_type_climb_uuid_angle_pk/, `saw: ${node.type}`);
       }
-      if (RUN_ANALYZE) await logTiming('narrow band, big layout', selects[0]);
+      if (RUN_ANALYZE) {
+        await logTiming('narrow band, big layout', selects[0]);
+      }
     });
 
     void it('standard path (name sort) runs SET LOCAL before the SELECT and avoids a parallel Gather', async () => {
@@ -311,7 +323,9 @@ if (!EXPLAIN_DB_URL) {
           'the statsDrivenSearch SET LOCAL guard must eliminate the parallel Gather that exhausted /dev/shm in #3856',
         );
 
-        if (RUN_ANALYZE) await logTiming('stats-driven #3856 repro (guarded)', selects[0]);
+        if (RUN_ANALYZE) {
+          await logTiming('stats-driven #3856 repro (guarded)', selects[0]);
+        }
       },
     );
 
@@ -348,7 +362,9 @@ if (!EXPLAIN_DB_URL) {
         false,
         'the fallback must not produce a parallel Gather under the SET LOCAL guard',
       );
-      if (RUN_ANALYZE) await logTiming('#1971 page-1 fallback', selects[1]);
+      if (RUN_ANALYZE) {
+        await logTiming('#1971 page-1 fallback', selects[1]);
+      }
     });
 
     void it('random sort is deterministic per seed, reshuffles across seeds, and paginates without overlap', async () => {
@@ -368,7 +384,9 @@ if (!EXPLAIN_DB_URL) {
       // of seeds could collide by chance; a whole set collapsing to <3 orders would not.
       const seeds = ['1', '7', '99', '2026', '31337'];
       const orders = new Set<string>();
-      for (const seed of seeds) orders.add((await uuidsFor(seed)).join(','));
+      for (const seed of seeds) {
+        orders.add((await uuidsFor(seed)).join(','));
+      }
       assert.ok(orders.size >= 3, `expected ≥3 distinct orders across ${seeds.length} seeds, got ${orders.size}`);
 
       // md5(uuid || seed) ASC, uuid DESC keeps pages disjoint under OFFSET pagination.
@@ -485,7 +503,9 @@ if (!EXPLAIN_DB_URL) {
         `the grade book must come from the covering index; saw: ${indexNames(nodes).join(', ')}`,
       );
       assert.equal(hasSeqScanOnBoardTable(nodes), false, 'a personal-grade search must not seq-scan a board table');
-      if (RUN_ANALYZE) await logTiming('personal-grade list (difficulty sort, V9-V11)', selects[0]);
+      if (RUN_ANALYZE) {
+        await logTiming('personal-grade list (difficulty sort, V9-V11)', selects[0]);
+      }
     });
 
     void it('the personal-grade subquery needs no Sort — the index pathkeys match (#4828)', async () => {
@@ -515,7 +535,9 @@ if (!EXPLAIN_DB_URL) {
         'the count must read the climber grade book once, like the list does',
       );
       assert.equal(hasGatherNode(nodes), false, 'the countClimbs SET LOCAL guard must still eliminate the Gather');
-      if (RUN_ANALYZE) await logTiming('personal-grade count', { query: text, params });
+      if (RUN_ANALYZE) {
+        await logTiming('personal-grade count', { query: text, params });
+      }
     });
 
     // Issue #5405. Cross-angle routes to the LEFT-JOIN standard path, which gives up

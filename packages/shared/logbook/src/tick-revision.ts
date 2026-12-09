@@ -41,6 +41,8 @@ export function knownClimbRevision(revision: RevisionNumber): number | null {
  * with the number yet, and every tick counts on it as it did before the field.
  */
 export function isTickOnCurrentHolds(tickRevision: RevisionNumber, holdsRevisionNumber: RevisionNumber): boolean {
-  if (tickRevision === undefined) return true;
+  if (tickRevision === undefined) {
+    return true;
+  }
   return (knownClimbRevision(tickRevision) ?? 1) >= (knownClimbRevision(holdsRevisionNumber) ?? 1);
 }

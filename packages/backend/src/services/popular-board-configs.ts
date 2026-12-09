@@ -204,7 +204,9 @@ export async function getPopularConfigs(): Promise<CachedPopularConfig[]> {
     return lastKnownConfigs ?? [];
   }
 
-  if (lastKnownConfigs) return lastKnownConfigs;
+  if (lastKnownConfigs) {
+    return lastKnownConfigs;
+  }
   requestPopularConfigsRefresh();
   return [];
 }
@@ -215,9 +217,13 @@ export async function getPopularConfigs(): Promise<CachedPopularConfig[]> {
  */
 function requestPopularConfigsRefresh(): void {
   const now = Date.now();
-  if (now - lastRefreshRequestAt < REFRESH_REQUEST_INTERVAL_MS) return;
+  if (now - lastRefreshRequestAt < REFRESH_REQUEST_INTERVAL_MS) {
+    return;
+  }
   const boss = getJobQueue();
-  if (!boss) return;
+  if (!boss) {
+    return;
+  }
   lastRefreshRequestAt = now;
   boss.send(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, {}).catch((err: unknown) => {
     logger.error('[PopularConfigs] Could not queue a refresh:', err);
@@ -227,7 +233,9 @@ function requestPopularConfigsRefresh(): void {
 type RefreshLock = { kind: 'held'; token: string } | { kind: 'no-redis' } | { kind: 'busy' };
 
 async function acquireRefreshLock(): Promise<RefreshLock> {
-  if (!redisClientManager.isRedisConnected()) return { kind: 'no-redis' };
+  if (!redisClientManager.isRedisConnected()) {
+    return { kind: 'no-redis' };
+  }
   const { publisher } = redisClientManager.getClients();
   const token = randomUUID();
   const acquired = await publisher.set(POPULAR_CONFIGS_LOCK_KEY, token, 'EX', POPULAR_CONFIGS_LOCK_TTL_SECONDS, 'NX');
@@ -235,7 +243,9 @@ async function acquireRefreshLock(): Promise<RefreshLock> {
 }
 
 async function releaseRefreshLock(lock: RefreshLock): Promise<void> {
-  if (lock.kind !== 'held' || !redisClientManager.isRedisConnected()) return;
+  if (lock.kind !== 'held' || !redisClientManager.isRedisConnected()) {
+    return;
+  }
   try {
     const { publisher } = redisClientManager.getClients();
     // Compare-and-delete: a run that outlived its lock must not free the next

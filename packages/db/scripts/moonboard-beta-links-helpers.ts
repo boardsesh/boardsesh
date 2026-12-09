@@ -118,7 +118,9 @@ export function stageBetaLinks(args: StageBetaLinksArgs): BetaLinkStaging {
     const climbUuid = canonicalUuidByProblemId.get(problemId);
     if (climbUuid === undefined) {
       counters.unresolvedProblem += links.length;
-      if (unresolvedProblemIds.length < SAMPLE_LIMIT) unresolvedProblemIds.push(problemId);
+      if (unresolvedProblemIds.length < SAMPLE_LIMIT) {
+        unresolvedProblemIds.push(problemId);
+      }
       continue;
     }
 

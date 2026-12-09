@@ -86,6 +86,8 @@ export type ForwardedCountryHeaders = {
  */
 export function trustedEdgeCountry({ forwardedFor, country }: ForwardedCountryHeaders): string | null {
   const lastHop = forwardedFor?.split(',').at(-1);
-  if (!isCloudflareEdgeAddress(lastHop)) return null;
+  if (!isCloudflareEdgeAddress(lastHop)) {
+    return null;
+  }
   return normalizeConsentCountry(country?.trim());
 }

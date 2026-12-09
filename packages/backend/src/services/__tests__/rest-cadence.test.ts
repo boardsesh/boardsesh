@@ -59,7 +59,9 @@ function clock(overrides: Partial<RestCadenceState> = {}): RestCadenceState {
 }
 
 function next(reduction: RestCadenceReduction): RestCadenceState | null {
-  if (!reduction.applicable) throw new Error('expected the action to apply');
+  if (!reduction.applicable) {
+    throw new Error('expected the action to apply');
+  }
   return reduction.next;
 }
 
@@ -1364,8 +1366,12 @@ function memoryStore(initial: StoredRestCadence, racingWriter?: () => StoredRest
     read: async () => ({ revision: stored.revision, cadence: parseRestCadence(stored.doc) }),
     compareAndSet: async (expectedRevision, nextDoc, minimumRevision) => {
       const raced = racingWriter?.();
-      if (raced) stored = { revision: raced.revision, doc: serializeRestCadence(raced.cadence) };
-      if (stored.revision !== expectedRevision) return { ok: false, ...stored };
+      if (raced) {
+        stored = { revision: raced.revision, doc: serializeRestCadence(raced.cadence) };
+      }
+      if (stored.revision !== expectedRevision) {
+        return { ok: false, ...stored };
+      }
       stored = { revision: Math.max(stored.revision + 1, minimumRevision), doc: nextDoc };
       writes.push(nextDoc);
       return { ok: true, ...stored };
@@ -1453,7 +1459,9 @@ describe('commitRestCadenceAction', () => {
     const winner = clock({ lastFiredBeatMs: NOW - 10, anchorMs: NOW - 10 });
     let raced = false;
     const { store, writes } = memoryStore({ revision: 5, cadence: clock({ anchorMs: NOW - 90_000 }) }, () => {
-      if (raced) return null;
+      if (raced) {
+        return null;
+      }
       raced = true;
       return { revision: 6, cadence: winner };
     });
@@ -1465,7 +1473,9 @@ describe('commitRestCadenceAction', () => {
   it('an un-fenced call re-reads and retries a lost race on the winning state', async () => {
     let races = 0;
     const { store } = memoryStore({ revision: FLOOR + 1, cadence: clock() }, () => {
-      if (races >= 2) return null;
+      if (races >= 2) {
+        return null;
+      }
       races += 1;
       return { revision: FLOOR + 1 + races, cadence: clock({ isRunning: races % 2 === 0 }) };
     });
@@ -1728,12 +1738,16 @@ describe('zero and short workout rests', () => {
       ME,
     );
     expect(ticked.applicable).toBe(true);
-    if (!ticked.applicable || !ticked.next) throw new Error('Missing accepted tick');
+    if (!ticked.applicable || !ticked.next) {
+      throw new Error('Missing accepted tick');
+    }
     const due = NOW + seconds * 1000;
     expect(claimableRestCadenceBeatMs(ticked.next, due)).toBe(due);
     const fired = applyRestCadenceAction(ticked.next, { action: 'FIRE', expectedRevision: 1 }, due, ME);
     expect(fired.applicable).toBe(true);
-    if (!fired.applicable || !fired.next) throw new Error('Missing fire');
+    if (!fired.applicable || !fired.next) {
+      throw new Error('Missing fire');
+    }
     expect(fired.next.qualifyingTickAcceptedAtMs).toBeNull();
     expect(applyRestCadenceAction(fired.next, { action: 'FIRE', expectedRevision: 2 }, due, ME).applicable).toBe(false);
   });
@@ -1751,7 +1765,9 @@ describe('zero and short workout rests', () => {
       NOW,
       ME,
     );
-    if (!ticked.applicable || !ticked.next) throw new Error('Missing accepted tick');
+    if (!ticked.applicable || !ticked.next) {
+      throw new Error('Missing accepted tick');
+    }
     expect(claimableRestCadenceBeatMs(ticked.next, NOW)).toBe(NOW);
     expect(claimableRestCadenceBeatMs(ticked.next, NOW + 5_001)).toBeNull();
   });
@@ -1768,11 +1784,15 @@ describe('zero and short workout rests', () => {
       NOW,
       ME,
     );
-    if (!ticked.applicable || !ticked.next) throw new Error('Missing tick clock');
+    if (!ticked.applicable || !ticked.next) {
+      throw new Error('Missing tick clock');
+    }
     expect(claimableRestCadenceBeatMs(ticked.next, NOW)).toBeNull();
     const fresh = { ...stageClock(0), qualifyingTickAcceptedAtMs: NOW, anchorMs: NOW };
     const reset = applyRestCadenceAction(fresh, { action: 'RESET' }, NOW, ME);
-    if (!reset.applicable || !reset.next) throw new Error('Missing reset');
+    if (!reset.applicable || !reset.next) {
+      throw new Error('Missing reset');
+    }
     expect(claimableRestCadenceBeatMs(reset.next, NOW)).toBeNull();
   });
 });
@@ -1801,7 +1821,9 @@ describe('tick acceptance correlation', () => {
         NOW,
         ME,
       );
-      if (!result.applicable || !result.next) throw new Error('Missing accepted tick');
+      if (!result.applicable || !result.next) {
+        throw new Error('Missing accepted tick');
+      }
       expect(result.next.tickAcceptanceId).toBe(tickAcceptanceId ?? null);
       expect(toWireRestCadence(result.next)?.tickAcceptanceId).toBe(tickAcceptanceId ?? null);
       expect(parseRestCadence(serializeRestCadence(result.next))).toEqual(result.next);

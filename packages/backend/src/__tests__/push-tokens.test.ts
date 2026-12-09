@@ -54,8 +54,12 @@ vi.mock('../db/client', () => {
     chain.where = vi.fn(() => {
       const result: Record<string, unknown> = {};
       result.limit = vi.fn(async (_n: number) => {
-        if (currentTable === activityPushTokens) return existingTokenRows();
-        if (currentTable === boardSessionParticipants) return participantRows();
+        if (currentTable === activityPushTokens) {
+          return existingTokenRows();
+        }
+        if (currentTable === boardSessionParticipants) {
+          return participantRows();
+        }
         return [];
       });
       result.orderBy = vi.fn(() => ({

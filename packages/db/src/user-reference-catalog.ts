@@ -179,13 +179,17 @@ export function readExpectedUserReferences(schemaExports: Record<string, unknown
   const references: UserReference[] = [];
   const visitedTables = new Set<PgTable>();
   for (const exported of Object.values(schemaExports)) {
-    if (!is(exported, PgTable) || visitedTables.has(exported)) continue;
+    if (!is(exported, PgTable) || visitedTables.has(exported)) {
+      continue;
+    }
     visitedTables.add(exported);
     const table = getTableConfig(exported);
     for (const foreignKey of table.foreignKeys) {
       const reference = foreignKey.reference();
       const referencedTable = getTableConfig(reference.foreignTable);
-      if (referencedTable.name !== 'users' || (referencedTable.schema ?? 'public') !== 'public') continue;
+      if (referencedTable.name !== 'users' || (referencedTable.schema ?? 'public') !== 'public') {
+        continue;
+      }
       references.push({
         schema: table.schema ?? 'public',
         table: table.name,
@@ -203,7 +207,9 @@ export function readExpectedUserReferences(schemaExports: Record<string, unknown
       });
     }
   }
-  if (references.length === 0) throw new Error('No canonical user references found');
+  if (references.length === 0) {
+    throw new Error('No canonical user references found');
+  }
   // A future canonical declaration replaces the exception, rather than duplicating it.
   for (const manual of MANUAL_USER_REFERENCES) {
     if (!references.some((reference) => referenceIdentity(reference) === referenceIdentity(manual))) {
@@ -335,7 +341,9 @@ type FieldRule = 'string' | 'number' | 'boolean' | 'strings' | 'nullableString' 
 
 /** Catalog results are untrusted runtime input, even when the query has a TypeScript annotation. */
 export function decodeCatalogRow<Row>(input: unknown, shape: Record<keyof Row, FieldRule>): Row {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('Malformed catalog row');
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new Error('Malformed catalog row');
+  }
   const record = input as Record<string, unknown>;
   const keys = Reflect.ownKeys(record);
   if (
@@ -345,7 +353,9 @@ export function decodeCatalogRow<Row>(input: unknown, shape: Record<keyof Row, F
     throw new Error('Malformed catalog row');
   }
   for (const [field, rule] of Object.entries(shape) as [string, FieldRule][]) {
-    if (!Object.hasOwn(record, field)) throw new Error('Malformed catalog row');
+    if (!Object.hasOwn(record, field)) {
+      throw new Error('Malformed catalog row');
+    }
     const fieldContents = record[field];
     const valid = Array.isArray(rule)
       ? rule.includes(fieldContents as string)
@@ -358,7 +368,9 @@ export function decodeCatalogRow<Row>(input: unknown, shape: Record<keyof Row, F
             : rule === 'number'
               ? typeof fieldContents === 'number' && Number.isSafeInteger(fieldContents) && fieldContents >= 0
               : typeof fieldContents === rule;
-    if (!valid) throw new Error('Malformed catalog row');
+    if (!valid) {
+      throw new Error('Malformed catalog row');
+    }
   }
   return record as Row;
 }
@@ -417,8 +429,9 @@ export function readCatalogPhysical(
     state.isolation !== 'repeatable read' ||
     state.readOnly !== 'on' ||
     state.rowSecurity !== 'off'
-  )
+  ) {
     throw new Error('Catalog requires a read-only snapshot with public.users');
+  }
   const server = {
     database: state.database,
     databaseOid: state.databaseOid,
@@ -426,12 +439,14 @@ export function readCatalogPhysical(
     serverVersion: state.serverVersion,
   };
   if (transport === 'unix-socket') {
-    if (state.recovery !== false || state.clientAddress !== null || state.systemIdentifier === null)
+    if (state.recovery !== false || state.clientAddress !== null || state.systemIdentifier === null) {
       throw new Error('Catalog requires a primary Unix-socket read-only snapshot with public.users');
+    }
     return { ...server, transport, recovery: false, clientAddress: null, systemIdentifier: state.systemIdentifier };
   }
-  if (typeof state.recovery !== 'boolean' || typeof state.clientAddress !== 'string' || !state.clientAddress)
+  if (typeof state.recovery !== 'boolean' || typeof state.clientAddress !== 'string' || !state.clientAddress) {
     throw new Error('Catalog requires a read-only TCP snapshot with public.users');
+  }
   return {
     ...server,
     transport,
@@ -458,7 +473,9 @@ export async function collectUserReferenceCatalog(
     [maximumBytes, 32 * 1024 * 1024],
     [statementTimeoutMs, 10_000],
   ]) {
-    if (!Number.isSafeInteger(limit) || limit <= 0 || limit > maximum) throw new Error('Invalid catalog limit');
+    if (!Number.isSafeInteger(limit) || limit <= 0 || limit > maximum) {
+      throw new Error('Invalid catalog limit');
+    }
   }
   return client.begin('isolation level repeatable read read only', async (transaction) => {
     await transaction`SELECT pg_catalog.set_config('search_path', 'pg_catalog', true),
@@ -503,10 +520,14 @@ export async function collectUserReferenceCatalog(
         FROM (${statement} LIMIT ${maximumRows + 1}) AS catalog_row`);
       for await (const batch of query.cursor(16)) {
         for (const row of batch) {
-          if (typeof row.payload !== 'string') throw new Error('Catalog row exceeds text budget');
+          if (typeof row.payload !== 'string') {
+            throw new Error('Catalog row exceeds text budget');
+          }
           bytes += Buffer.byteLength(row.payload);
           rowCount += 1;
-          if (rowCount > maximumRows || bytes > maximumBytes) throw new Error('Catalog budget exceeded');
+          if (rowCount > maximumRows || bytes > maximumBytes) {
+            throw new Error('Catalog budget exceeded');
+          }
           rows.push(decodeCatalogRow<Row>(JSON.parse(row.payload) as unknown, shape));
         }
       }

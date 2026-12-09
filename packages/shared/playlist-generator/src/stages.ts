@@ -165,9 +165,13 @@ const warmUpRampTarget = (stages: readonly WorkoutStage[], stage: WarmUpStage, s
  * before it.
  */
 const coolDownSourcePosition = (stages: readonly WorkoutStage[], stage: WarmUpStage, stagePosition: number): number => {
-  if (warmUpRampTarget(stages, stage, stagePosition) !== undefined) return -1;
+  if (warmUpRampTarget(stages, stage, stagePosition) !== undefined) {
+    return -1;
+  }
   for (let before = stagePosition - 1; before >= 0; before--) {
-    if (isRunnableMainStage(stages[before])) return before;
+    if (isRunnableMainStage(stages[before])) {
+      return before;
+    }
   }
   return -1;
 };
@@ -190,11 +194,15 @@ const warmUpStageSlots = (
   grades: GeneratorGradeScale,
 ): PlannedClimbSlot[] => {
   const rampTarget = warmUpRampTarget(stages, stage, stagePosition);
-  if (rampTarget !== undefined) return generateWarmUp(rampTarget, stage.warmUpType, grades);
+  if (rampTarget !== undefined) {
+    return generateWarmUp(rampTarget, stage.warmUpType, grades);
+  }
 
   const sourcePosition = coolDownSourcePosition(stages, stage, stagePosition);
   const source = stages[sourcePosition];
-  if (!isRunnableMainStage(source)) return [];
+  if (!isRunnableMainStage(source)) {
+    return [];
+  }
   const sourceSlots = slotsByStagePosition[sourcePosition] ?? [];
   const lastSourceSlot = sourceSlots[sourceSlots.length - 1];
   const easeOffFrom = lastSourceSlot
@@ -237,7 +245,9 @@ export const generateStagedPlan = (plan: WorkoutPlan, grades: GeneratorGradeScal
     for (const slot of stageSlots) {
       const stagedSlot: StagedSlot = { ...slot, index: indexOffset + slot.index, stageId: stage.id };
       // A repeat names its twin within the stage; across the plan it sits at the same offset.
-      if (slot.repeatOfIndex !== undefined) stagedSlot.repeatOfIndex = indexOffset + slot.repeatOfIndex;
+      if (slot.repeatOfIndex !== undefined) {
+        stagedSlot.repeatOfIndex = indexOffset + slot.repeatOfIndex;
+      }
       stagedSlots.push(stagedSlot);
     }
   });
@@ -305,7 +315,9 @@ export const buildWorkoutRun = (entries: ReadonlyArray<WorkoutRunEntry>, plan: W
   const uuidsByStageId = new Map<string, string[]>();
   const claimedUuids = new Set<string>();
   for (const { uuid, stageId } of entries) {
-    if (!planStageIds.has(stageId) || claimedUuids.has(uuid)) continue;
+    if (!planStageIds.has(stageId) || claimedUuids.has(uuid)) {
+      continue;
+    }
     claimedUuids.add(uuid);
     const stageUuids = uuidsByStageId.get(stageId);
     if (stageUuids) {
@@ -318,21 +330,29 @@ export const buildWorkoutRun = (entries: ReadonlyArray<WorkoutRunEntry>, plan: W
   const stages: WorkoutRunStage[] = [];
   const emittedStageIds = new Set<string>();
   for (const [stagePosition, stage] of plan.stages.entries()) {
-    if (emittedStageIds.has(stage.id)) continue;
+    if (emittedStageIds.has(stage.id)) {
+      continue;
+    }
     emittedStageIds.add(stage.id);
     const itemUuids = uuidsByStageId.get(stage.id);
-    if (!itemUuids || itemUuids.length === 0) continue;
+    if (!itemUuids || itemUuids.length === 0) {
+      continue;
+    }
     // Optional fields are left off rather than set to undefined, so a run
     // without them reads the same as one stored before they existed.
     const runStage: WorkoutRunStage = { id: stage.id, kind: stage.kind, itemUuids };
     if (!isWarmUpStage(stage)) {
       runStage.targetGrade = stage.options.targetGrade;
       const pacing = pacingForOptions(stage.options);
-      if (pacing) runStage.pacing = pacing;
+      if (pacing) {
+        runStage.pacing = pacing;
+      }
     } else if (coolDownSourcePosition(plan.stages, stage, stagePosition) >= 0) {
       runStage.coolDown = true;
     }
-    if (stage.filters) runStage.filters = stage.filters;
+    if (stage.filters) {
+      runStage.filters = stage.filters;
+    }
     stages.push(runStage);
   }
   return { stages };
@@ -361,18 +381,30 @@ export const appendStageToRun = (
 
   const seenUuids = new Set(run.stages.flatMap((runStage) => runStage.itemUuids));
   const newUuids = uuids.filter((uuid) => {
-    if (seenUuids.has(uuid)) return false;
+    if (seenUuids.has(uuid)) {
+      return false;
+    }
     seenUuids.add(uuid);
     return true;
   });
-  if (newUuids.length === 0) return run;
+  if (newUuids.length === 0) {
+    return run;
+  }
 
   if (existingPosition < 0) {
     const newStage: WorkoutRunStage = { id: stage.id, kind: stage.kind, itemUuids: newUuids };
-    if (stage.targetGrade !== undefined) newStage.targetGrade = stage.targetGrade;
-    if (stage.filters !== undefined) newStage.filters = stage.filters;
-    if (stage.pacing !== undefined) newStage.pacing = stage.pacing;
-    if (stage.coolDown === true) newStage.coolDown = true;
+    if (stage.targetGrade !== undefined) {
+      newStage.targetGrade = stage.targetGrade;
+    }
+    if (stage.filters !== undefined) {
+      newStage.filters = stage.filters;
+    }
+    if (stage.pacing !== undefined) {
+      newStage.pacing = stage.pacing;
+    }
+    if (stage.coolDown === true) {
+      newStage.coolDown = true;
+    }
     return { stages: [...run.stages, newStage] };
   }
   return {
@@ -391,7 +423,9 @@ export const appendStageToRun = (
  * Keeping stale uuids is harmless because `locateInRun` ignores unqueued ones.
  */
 export const pruneRun = (run: WorkoutRun, queueUuids: readonly string[]): WorkoutRun => {
-  if (queueUuids.length === 0) return run;
+  if (queueUuids.length === 0) {
+    return run;
+  }
   const queued = new Set(queueUuids);
   let changed = false;
   const stages: WorkoutRunStage[] = [];
@@ -403,7 +437,9 @@ export const pruneRun = (run: WorkoutRun, queueUuids: readonly string[]): Workou
       continue;
     }
     changed = true;
-    if (keptUuids.length === 0) continue;
+    if (keptUuids.length === 0) {
+      continue;
+    }
     stages.push({ ...runStage, itemUuids: keptUuids });
   }
 
@@ -448,14 +484,20 @@ export const locateInRun = (
 ): WorkoutRunPosition | null => {
   const queuePositionByUuid = new Map<string, number>();
   queueUuids.forEach((uuid, position) => {
-    if (!queuePositionByUuid.has(uuid)) queuePositionByUuid.set(uuid, position);
+    if (!queuePositionByUuid.has(uuid)) {
+      queuePositionByUuid.set(uuid, position);
+    }
   });
-  if (!queuePositionByUuid.has(currentUuid)) return null;
+  if (!queuePositionByUuid.has(currentUuid)) {
+    return null;
+  }
 
   const queuedStages: WorkoutRunStage[] = [];
   for (const runStage of run.stages) {
     const queuedUuids = runStage.itemUuids.filter((uuid) => queuePositionByUuid.has(uuid));
-    if (queuedUuids.length === 0) continue;
+    if (queuedUuids.length === 0) {
+      continue;
+    }
     queuedUuids.sort((left, right) => (queuePositionByUuid.get(left) ?? 0) - (queuePositionByUuid.get(right) ?? 0));
     queuedStages.push({ ...runStage, itemUuids: queuedUuids });
   }
@@ -465,7 +507,9 @@ export const locateInRun = (
   for (let stageIndex = 0; stageIndex < queuedStages.length; stageIndex++) {
     const queuedStage = queuedStages[stageIndex];
     const positionInStage = queuedStage.itemUuids.indexOf(currentUuid);
-    if (positionInStage < 0) continue;
+    if (positionInStage < 0) {
+      continue;
+    }
     const position: WorkoutRunPosition = {
       stageIndex,
       stageCount: queuedStages.length,
@@ -475,7 +519,9 @@ export const locateInRun = (
       stageSize: queuedStage.itemUuids.length,
       remainingInStage: queuedStage.itemUuids.length - positionInStage - 1,
     };
-    if (queuedStage.kind === 'warmUp' && queuedStage.coolDown === true) position.isCoolDown = true;
+    if (queuedStage.kind === 'warmUp' && queuedStage.coolDown === true) {
+      position.isCoolDown = true;
+    }
     return position;
   }
   return null;

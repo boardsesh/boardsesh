@@ -279,7 +279,9 @@ describe('workout blocks', () => {
     const longDerived = deriveWorkoutStages(longPlan, [], longTicks);
     const [longBlock] = buildCardWorkoutBlocks(longDerived, () => 'V4', new Map(), englishSessionT);
     expect(longBlock.repsPerSet).toBe(24);
-    for (const climb of longBlock.climbs) expect(climb.reps.length).toBeLessThanOrEqual(24);
+    for (const climb of longBlock.climbs) {
+      expect(climb.reps.length).toBeLessThanOrEqual(24);
+    }
     expect(workoutPlaceOfTick(longDerived, [longBlock], 'l-3')).toMatch(/of 30 reps$/);
   });
 

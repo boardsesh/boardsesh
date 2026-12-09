@@ -81,7 +81,9 @@ export function getQuantumModelForConfig(
   for (const [key, model] of Object.entries(QUANTUM_MODELS) as Array<
     [QuantumModelName, (typeof QUANTUM_MODELS)[QuantumModelName]]
   >) {
-    if (model.layoutId === layoutId && model.sizeId === sizeId) return { key, model };
+    if (model.layoutId === layoutId && model.sizeId === sizeId) {
+      return { key, model };
+    }
   }
   return null;
 }
@@ -92,7 +94,9 @@ export function getQuantumModelForConfig(
  */
 export function getQuantumNeutralGrid(layoutId: number, sizeId: number): QuantumNeutralGrid | null {
   const resolved = getQuantumModelForConfig(layoutId, sizeId);
-  if (!resolved) return null;
+  if (!resolved) {
+    return null;
+  }
   const { key, model } = resolved;
   return {
     model: key,
@@ -119,7 +123,9 @@ export function getQuantumNeutralGrid(layoutId: number, sizeId: number): Quantum
 export function getQuantumBoardDetails(geometry: QuantumCanonicalGeometry): QuantumBoardDetails | null {
   const neutralGrid = getQuantumNeutralGrid(geometry.layoutId, geometry.sizeId);
   const resolved = getQuantumModelForConfig(geometry.layoutId, geometry.sizeId);
-  if (!neutralGrid || !resolved) return null;
+  if (!neutralGrid || !resolved) {
+    return null;
+  }
 
   const { edgeLeft, edgeRight, edgeBottom, edgeTop } = geometry;
   if (
