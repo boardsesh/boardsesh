@@ -18,6 +18,7 @@ import { betterAuthEnvironments, type BetterAuthDatabase } from './better-auth-e
 import { createCertificate } from './certificate';
 import { harnessRetryBudgetError } from './harness-retries';
 import { ResponseHolds, SetCookieLog, startControlServer } from './control-server';
+import { OwnedControllerHolds } from './owned-response-holds';
 import { startMailSink, type MailSink } from './mail-sink';
 import { freePort, readEnvironmentFile } from './processes';
 import { startProbeServer } from './probe-server';
@@ -368,7 +369,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     const setCookieLog = new SetCookieLog();
     const responseHolds = new ResponseHolds();
-    releaseHolds = () => responseHolds.releaseAll();
+    const ownedControllerHolds = new OwnedControllerHolds();
+    releaseHolds = () => {
+      responseHolds.releaseAll();
+      ownedControllerHolds.cancelAll();
+    };
     edge = await startEdge({
       key: certificate.key,
       cert: certificate.cert,
@@ -385,8 +390,15 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       refusedPathPrefixes: { [WWW_HOST]: ['/monitoring'], [WS_HOST]: ['/api/posthog'] },
       onResponse: (observation) => setCookieLog.observe(observation),
       holdResponse: (request) => responseHolds.take(request),
+      reserveOwnedRequest: (request, tag) => ownedControllerHolds.reserve(request, tag),
     });
-    const control = await startControlServer(setCookieLog, serverSet, mailSink?.messages ?? [], responseHolds);
+    const control = await startControlServer(
+      setCookieLog,
+      serverSet,
+      mailSink?.messages ?? [],
+      responseHolds,
+      ownedControllerHolds,
+    );
     servers.push(control.server);
 
     await serverSet.start();

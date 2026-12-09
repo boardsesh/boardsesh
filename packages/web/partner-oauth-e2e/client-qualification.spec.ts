@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import * as oauth from 'oauth4webapi';
 import { CREATE_OAUTH_CLIENT, DELETE_OAUTH_CLIENT } from '@boardsesh/graphql/operations';
 import { edgeFetch } from './edge';
+import { captureNativeSilentHttp } from './native-silent-http';
 import {
   firstPartyToken,
   graphqlFromWww,
@@ -37,6 +38,7 @@ interface ClientFixture {
   stack: PartnerOAuthStack;
   developer: Page;
   climber: Page;
+  climberUserAgent: string;
   registered: RegisteredClient;
   server: oauth.AuthorizationServer;
   client: oauth.Client;
@@ -95,6 +97,7 @@ async function withClient(
   const climber = await newVisitor(browser, stack);
   let registered: RegisteredClient | undefined;
   try {
+    const climberUserAgent = await climber.page.evaluate(() => navigator.userAgent);
     await signInOnLoginPage(developer.page, stack.developer);
     const registration = await createClient(developer.page, applicationType, authentication, redirectUri);
     expect(registration.status).toBe(200);
@@ -113,6 +116,7 @@ async function withClient(
       stack,
       developer: developer.page,
       climber: climber.page,
+      climberUserAgent,
       registered,
       server,
       client: { client_id: registered.client.clientId },
@@ -516,10 +520,21 @@ test('a native private scheme gets the exact browser consent handoff and HTTP si
     // proxy, but stops at the HTTP redirect. Unsupported private schemes are
     // not consistently exposed as navigation responses by WebKit automation.
     const silent = await authorization(fixture, redirectUri, { prompt: 'none' });
-    const refused = await fixture.climber.context().request.get(silent.url.toString(), { maxRedirects: 0 });
-    expect(refused.url()).toBe(silent.url.toString());
-    expect(refused.status()).toBe(302);
-    const location = new URL(refused.headers().location ?? '');
+    const refused = await captureNativeSilentHttp({
+      context: fixture.climber.context(),
+      userAgent: fixture.climberUserAgent,
+      targetURL: silent.url.toString(),
+      proxyServer: fixture.stack.proxyServer,
+      certificatePem: fixture.stack.certificatePem,
+    });
+    expect(refused.requestURL).toBe(silent.url.toString());
+    expect(refused.status).toBe(302);
+    const locationHeader = refused.headers.location;
+    expect(typeof locationHeader).toBe('string');
+    if (typeof locationHeader !== 'string') {
+      throw new Error('The native silent response returned no single Location.');
+    }
+    const location = new URL(locationHeader);
     expect(callbackTarget(location)).toBe(redirectUri);
     expect(location.searchParams.get('iss')).toBe(ISSUER);
     expect(location.searchParams.get('error')).toBe('consent_required');
