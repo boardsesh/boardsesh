@@ -39,6 +39,11 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbStatsHistory',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
+  // reads wait for its first focus. No capture flow focuses Discover: store shots are view
+  // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.
+  'DiscoverMixesWithCovers',
+  'DiscoverPlaylistsWithCover',
   // The add-a-board wizard's gym steps (#8151): behind add-board-wizard, which capture flows don't open.
   'ExistingWallCandidates',
   // The add-a-board wizard's Add your gym step (/boards/add/new-gym): no capture flow adds a gym.
@@ -68,10 +73,13 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymMembers',
   'GetGymPendingClaim',
   'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
-  // The library list with chips and Discover's Saved shelf (#8387): only the My playlists
-  // "See all" and Discover, whose reads wait for its first focus, send it; no capture flow
-  // focuses either (store shots are view stories, the smoke flow never opens Discover).
+  // The library list with chips (#8387): only /discover/all sends it, reached from Discover or the
+  // My playlists "See all"; no capture flow opens either (store shots are view stories, the
+  // smoke flow never opens Discover).
   'GetLibraryPlaylists',
+  // Discover's quick grid, saved and own lists with their cover climbs (#8476): only the Discover
+  // hub sends them, after its first focus, and no capture flow focuses Discover (see above).
+  'GetLibraryPlaylistsWithCover',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',
@@ -87,6 +95,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetObservedBoardSerialMatches',
   // The picker's In range slot; a capture's scan goes through the screenshot transport and hears nothing.
   'GetObservedBoardSerialMatchesWithRequestCards',
+  'GetOwnPlaylistsWithCover', // Discover's quick grid; see GetLibraryPlaylistsWithCover.
   'GetPlaylist',
   'GetPlaylistClimbs',
   // A playlist's or smart list's setter picker (#6651): only a tap inside its filter sheet asks.
@@ -104,6 +113,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
+  // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow
+  // focuses Discover (see DiscoverPlaylistsWithCover).
+  'GetSetterAvatars',
   // Spray-only detail; the recorded capture flows use catalogue boards.
   'GetSprayClimb',
   'GetSprayWallDraftRenderData',
