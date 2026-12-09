@@ -8,6 +8,7 @@ import {
   AUTH_PROTOCOL_VERSION,
   PRE_ENFORCEMENT_PASSWORD_PATH,
   preEnforcementPasswordReplySchema,
+  preEnforcementPasswordCommandSchema,
   type PasswordReply,
 } from '@boardsesh/auth-protocol';
 import {
@@ -21,6 +22,13 @@ import {
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
 import { createCredentialWriterEnvironment, ownedCredentialProofUrl } from './fixtures/credential-writer-environment';
+import {
+  addUsersEmailKey,
+  dropUsersEmailKey,
+  addUsersEmailCheck,
+  dropUsersEmailCheck,
+} from './fixtures/users-email-0370-ddl';
+import { authenticatePasswordBeforeEnforcement } from '../../current-store/password-login-family';
 import { getCredentialDatabase, closeCredentialDatabase } from '../../credential-database';
 import { prepareProjectionUnderUsersTableLock } from '../../current-store/email-reservations';
 import { handleCurrentStorePasswordLogin } from '../../../handlers/current-store-password-login';
@@ -176,11 +184,11 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     },
   );
   it.each([
-    ['MiXeD@example.test', 'mixed@example.test', 'x', 'x', true],
-    ['MiXeD@example.test', 'MiXeD@example.test', 'x', 'x', true],
+    ['mixed@example.test', 'mixed@example.test', 'x', 'x', true],
+    ['mixed@example.test', 'MiXeD@example.test', 'x', 'x', true],
     ['percent_%@example.test', 'percent_%@example.test', 'x', 'x', true],
-    ['  whitespace@example.test  ', '  whitespace@example.test  ', 'x', 'x', true],
-    ['Ünicode@example.test', 'Ünicode@example.test', 'é\u0301 ', 'é\u0301 ', true],
+    ['whitespace@example.test', '  whitespace@example.test  ', 'x', 'x', true],
+    ['ünicode@example.test', 'Ünicode@example.test', 'é\u0301 ', 'é\u0301 ', true],
     ['short@example.test', 'short@example.test', 'x', 'x', true],
     ['spaces@example.test', 'spaces@example.test', ' raw ', 'raw', false],
     ['unicode-password@example.test', 'unicode-password@example.test', 'é', 'e\u0301', false],
@@ -191,19 +199,48 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     expect(reply.outcome).toBe(accepted ? 'authenticated' : 'invalid_credentials');
     if (reply.outcome === 'authenticated') expect(reply.user.id).toBe(userId);
   });
-  it('uses exact-first and bounded duplicate-password ownership, including OAuth-only siblings', async () => {
-    const exact = await seed('Mixed@example.test', 'one');
-    await seed('mixed@example.test', 'two');
-    expect((await post(command('Mixed@example.test', 'two'))).body.outcome).toBe('invalid_credentials');
-    const accepted = (await post(command('Mixed@example.test', 'one'))).body;
-    expect(accepted.outcome === 'authenticated' && accepted.user.id).toBe(exact);
-    expect((await post(command('MIXED@example.test', 'one'))).body.outcome).toBe('invalid_credentials');
-    await seed('duplicate@example.test', null);
-    const ownerId = await seed('duplicate@example.test', 'one');
-    const unique = (await post(command('duplicate@example.test', 'one'))).body;
-    expect(unique.outcome === 'authenticated' && unique.user.id).toBe(ownerId);
-    await seed('duplicate@example.test', 'one');
-    expect((await post(command('duplicate@example.test', 'one'))).body.outcome).toBe('invalid_credentials');
+  it('refuses the legacy catalog at the HTTP boundary and preserves pre-cleanup password matching', async () => {
+    // Only this suite's disposable copy can contain these pre-BA-02 identities.
+    await environment.owner.begin(async (tx) => {
+      await tx.unsafe(dropUsersEmailKey);
+      await tx.unsafe(dropUsersEmailCheck);
+    });
+    try {
+      expect((await post()).status).toBe(503);
+      const legacyMatch = (email: string, password: string) =>
+        authenticatePasswordBeforeEnforcement(
+          environment.database,
+          { emailVerificationEnabled: false },
+          preEnforcementPasswordCommandSchema.parse(command(email, password)),
+        );
+      for (const [stored, typed] of [
+        ['MiXeD@example.test', 'mixed@example.test'],
+        ['  whitespace@example.test  ', '  whitespace@example.test  '],
+        ['Ünicode@example.test', 'Ünicode@example.test'],
+      ]) {
+        const owner = await seed(stored, 'x');
+        const reply = await legacyMatch(typed, 'x');
+        expect(reply.outcome === 'authenticated' && reply.user.id).toBe(owner);
+      }
+      const exact = await seed('Exact@example.test', 'one');
+      await seed('exact@example.test', 'two');
+      expect((await legacyMatch('Exact@example.test', 'two')).outcome).toBe('invalid_credentials');
+      const accepted = await legacyMatch('Exact@example.test', 'one');
+      expect(accepted.outcome === 'authenticated' && accepted.user.id).toBe(exact);
+      expect((await legacyMatch('EXACT@example.test', 'one')).outcome).toBe('invalid_credentials');
+      await seed('duplicate@example.test', null);
+      const owner = await seed('duplicate@example.test', 'one');
+      const unique = await legacyMatch('duplicate@example.test', 'one');
+      expect(unique.outcome === 'authenticated' && unique.user.id).toBe(owner);
+      await seed('duplicate@example.test', 'one');
+      expect((await legacyMatch('duplicate@example.test', 'one')).outcome).toBe('invalid_credentials');
+    } finally {
+      await environment.owner.begin(async (tx) => {
+        await tx`DELETE FROM public.users`;
+        await tx.unsafe(addUsersEmailKey);
+        await tx.unsafe(addUsersEmailCheck);
+      });
+    }
   });
   it('does not let percent or underscore match other addresses', async () => {
     await seed('literalab@example.test', 'x');
@@ -224,7 +261,13 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
           await environment.ownerDatabase
             .insert(authSubjectCutoffs)
             .values({ userId, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
-        if (change === 'cohort') await seed('owner@example.test', null);
+        if (change === 'cohort') {
+          await environment.ownerDatabase
+            .update(users)
+            .set({ email: 'moved@example.test' })
+            .where(eq(users.id, userId));
+          await seed('owner@example.test', null);
+        }
         if (change === 'enforcement') {
           await environment.ownerDatabase.transaction((transaction) =>
             prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),

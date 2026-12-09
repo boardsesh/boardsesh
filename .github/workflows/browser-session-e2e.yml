@@ -29,6 +29,7 @@ on:
   pull_request:
     paths:
       - 'packages/web/e2e/browser-session/**'
+      - 'packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql'
       - 'scripts/browser-session-e2e.ts'
       - 'packages/web/partner-oauth-e2e/edge.ts'
       - 'packages/web/partner-oauth-e2e/server-environment.ts'
@@ -82,6 +83,14 @@ jobs:
 
       - name: Install dependencies
         run: vp install --frozen-lockfile
+
+      # The pinned dev image predates lowercase addresses in seed-social.ts.
+      # Bring only its synthetic, loginless social users up to the current seed
+      # format before db:up applies the branch migrations on this hosted runner.
+      - name: Normalize the disposable image's historical social fixtures
+        run: |
+          docker compose up --wait postgres redis
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d main < packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql
 
       # The system libraries come from the runner's apt mirror, which has crawled at
       # about 60 KB/s (run 46973616781). A shell `timeout` around `install --with-deps`

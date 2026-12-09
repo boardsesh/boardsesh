@@ -47,7 +47,7 @@ failure does not skip the other owners, and admission closes last.
 The new `/api/internal/auth/current-store/registration/v1/` family requires the
 explicit `private-registration-v1` profile. It retains the private-web grants,
 adds no direct partner revoker capability and qualifies the current trigger
-closure and a separately pinned current users shape. Historical profiles remain
+closure and a pinned current users shape. Historical profiles remain
 unchanged. It is not an alias that permits any later schema shape, and it does
 not grant native refresh insertion. The native facade keeps its existing backend
 transaction and shares the credential insertion seam.
@@ -155,6 +155,23 @@ use the full current canonical journal, including 0313, and rerun the actual
 private web HTTP commands through `private-provider-v1` alongside the
 provider command proofs. Both JUnit artifacts are required. There is no generic
 migration cutoff, schema CHECK rewrite or permissive old-profile fallback.
+
+### users after 0370
+
+`0370_account_email_uniqueness` changes `users`, a relation every profile pins: it
+adds the unique index `users_email_lower_key` on `lower(email)` and the validated
+CHECK `users_email_normalized` (the stored email equals its trimmed, lowercased
+form). The current profiles (`private-registration-v1`, `private-provider-v1` and its supersets)
+run against the full current journal, so they now take the `users` shape from its
+own reviewed receipt, `packages/db/src/credential-writer-users-0370.ts`. That is
+the same move 0313 made for the security-event CHECK. The historical web and
+browser profiles keep the original `users` shape, because their database stops at
+0312. No profile accepts both shapes. The proofs refuse the 0312 shape on the
+canonical database, the 0370 shape on the historical one, and three near misses:
+a non-unique index under the same name, another CHECK expression under the same
+name, and the exact CHECK left `NOT VALID`. A database that kept the check
+`NOT VALID` because of legacy rows (an old dev volume) cannot qualify a canonical
+profile until `VALIDATE CONSTRAINT` succeeds.
 
 The ordinary staged first-password path remains closed pending its separate
 account-bound existing-email confirmation and publication proof. Email
