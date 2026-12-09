@@ -1638,7 +1638,7 @@ vp run storage:verify-snapshots -- --expected-manifest /tmp/snapshot-expected-ma
   --built-after 2026-10-04T00:00:00.000Z
 ```
 
-Use the named `SNAPSHOTS_*` R2 configuration from [Required Production secrets](#required-production-secrets) when running locally. The coverage file must come from
+Use the named `SNAPSHOTS_*` R2 configuration from [Required producer configuration](#required-producer-configuration) when running locally. The coverage file must come from
 an active producer before the export, not the destination manifest under test. New layouts may be added,
 but expected layouts and grades cannot disappear; identity/gzip coverage must agree. No public manifest
 checksum/schema field is added. Download limits are 2 GiB per artifact and 5 minutes per body; metadata
