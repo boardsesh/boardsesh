@@ -13915,6 +13915,43 @@ extend type Mutation {
   purgeExpiredUserActivity: UserActivityPurgeResult!
 }
 
+enum MobileStorePlatform {
+  ios
+  android
+}
+
+type MobileStoreRelease {
+  latestVersion: String!
+  critical: Boolean!
+  firstNewerMinorAvailableAt: String!
+  checkedAt: String!
+  storeUrl: String!
+}
+
+extend type Query {
+  """
+  Latest publicly available native release; null when no reliable newer eligible release is known.
+  """
+  mobileStoreRelease(platform: MobileStorePlatform!, nativeVersion: String!): MobileStoreRelease
+}
+
+type CriticalOtaNotification {
+  updateId: String!
+  runtimeVersion: String!
+  publishedAt: String!
+}
+
+extend type Query {
+  """
+  A critical fix still served to this native runtime; null after applying or superseding it.
+  """
+  criticalOtaNotification(
+    platform: MobileStorePlatform!
+    runtimeVersion: String!
+    runningUpdateId: String
+  ): CriticalOtaNotification
+}
+
 """
 Where an app's OAuth redirect lands. WEB apps use https:// redirect URIs only;
 NATIVE apps may also use http://127.0.0.1 or http://[::1] and private-use

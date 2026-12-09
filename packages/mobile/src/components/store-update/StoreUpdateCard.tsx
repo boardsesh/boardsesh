@@ -14,15 +14,19 @@ function StoreUpdateCardComponent({ enabled, style }: { enabled: boolean; style?
   const { brandColors, systemColors } = useTheme();
   if (!nudge.stage || !nudge.release) return null;
   const title =
-    nudge.stage === 'daily'
-      ? t('mobile.storeUpdate.dailyTitle')
-      : nudge.stage === 'frequent'
-        ? t('mobile.storeUpdate.frequentTitle')
-        : t('mobile.storeUpdate.weeklyTitle');
+    nudge.stage === 'critical'
+      ? t('mobile.storeUpdate.criticalTitle')
+      : nudge.stage === 'daily'
+        ? t('mobile.storeUpdate.dailyTitle')
+        : nudge.stage === 'frequent'
+          ? t('mobile.storeUpdate.frequentTitle')
+          : t('mobile.storeUpdate.weeklyTitle');
   const body =
-    nudge.platform === 'ios'
-      ? t('mobile.storeUpdate.iosBody', { version: nudge.release.latestVersion })
-      : t('mobile.storeUpdate.androidBody', { version: nudge.release.latestVersion });
+    nudge.stage === 'critical'
+      ? t('mobile.storeUpdate.criticalBody', { version: nudge.release.latestVersion })
+      : nudge.platform === 'ios'
+        ? t('mobile.storeUpdate.iosBody', { version: nudge.release.latestVersion })
+        : t('mobile.storeUpdate.androidBody', { version: nudge.release.latestVersion });
   return (
     <View
       testID="store-update-card"

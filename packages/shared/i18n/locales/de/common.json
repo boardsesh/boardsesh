@@ -1011,7 +1011,15 @@
       "update": "Boardsesh aktualisieren",
       "later": "Später",
       "stopReminders": "Nicht mehr daran erinnern",
-      "openFailed": "Der Store konnte nicht geöffnet werden. Versuch es noch einmal."
+      "openFailed": "Der Store konnte nicht geöffnet werden. Versuch es noch einmal.",
+      "criticalTitle": "Ein kritisches Boardsesh-Update ist verfügbar",
+      "criticalBody": "Aktualisiere im Store auf {{version}}, um einen kritischen Fehler zu beheben."
+    },
+    "criticalOta": {
+      "title": "Eine kritische Fehlerbehebung ist verfügbar",
+      "body": "Aktualisiere Boardsesh vor deinem nächsten Boulder.",
+      "update": "Fehlerbehebung laden",
+      "later": "Später"
     }
   },
   "lightControl": {

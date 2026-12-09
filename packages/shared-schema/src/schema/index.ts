@@ -43,6 +43,7 @@ import { partnerSessionHistoryTypeDefs } from './partner-session-history';
 import { userDataExportTypeDefs } from './user-data-export';
 import { analyticsConsentTypeDefs } from './analytics-consent';
 import { mobileStoreReleaseTypeDefs } from './mobile-store-release';
+import { criticalOtaNotificationTypeDefs } from './critical-ota-notification';
 import { oauthClientsTypeDefs } from './oauth-clients';
 import { partnerDeveloperEmailTypeDefs } from './partner-developer-email';
 import { adminPartnerAppsTypeDefs } from './admin-partner-apps';
@@ -108,6 +109,7 @@ export const typeDefs = [
   userDataExportTypeDefs,
   analyticsConsentTypeDefs,
   mobileStoreReleaseTypeDefs,
+  criticalOtaNotificationTypeDefs,
   oauthClientsTypeDefs,
   partnerDeveloperEmailTypeDefs,
   adminPartnerAppsTypeDefs,

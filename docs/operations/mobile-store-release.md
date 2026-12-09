@@ -1238,7 +1238,7 @@ Publishing overview and the open-testing track before promising availability.
 
 ## Public store releases and update reminders
 
-The 2.6.0 app can show a dismissible update reminder in Climbs when its native
+The app can show a dismissible update reminder in Climbs when its native
 major/minor version falls behind a public store release. Patch releases stay quiet.
 After 14 days reminders recur weekly; after 30 days every three days; after 60 days
 daily. Dismissal or successfully opening the store starts the cooldown. Updating
@@ -1276,21 +1276,32 @@ and malformed versions fail closed. The mobile app compares the installed native
 application version, not the OTA marketing version. Development, preview, browser,
 and screenshot sessions do not show reminders.
 
+The backend reads the deployments with the Boardsesh Feedback Bot App's
+installation token (`resolveGithubToken`). Without the App configured, the
+reads are anonymous, which GitHub caps at 60 requests an hour per IP, shared
+with every other anonymous GitHub read from the same egress. Steady state is
+about 24 an hour (two platforms, two calls, every 10 minutes). When GitHub
+refuses, the field returns null for 10 minutes and logs a `warn`; the app shows
+no reminder and reports nothing.
+
 ### Monitor credential and activation
 
 1. Create a dedicated Play monitor account and set Production's
    `GOOGLE_PLAY_MONITOR_SERVICE_ACCOUNT_JSON`; verify its `client_email` differs
-   from the publishing account. The collector rejects equal identities before
-   creating an edit.
+   from the publishing account. Supply `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` for
+   that identity comparison. The collector rejects missing or equal publishing
+   identities before creating an edit; it never authenticates with that account.
+   Until the monitor credential is set, each run skips Android with a
+   `::warning::` annotation and stays green; iOS keeps publishing, and the
+   Android snapshot is left as it was (no snapshot means no Android reminders).
 2. Grant app-level read access to release lifecycle metadata and the permissions
    required to insert, read, and discard a production edit. Validate permissions
    with a dry run before activating; view-only accounts may not allow edit creation.
 3. Run the workflow manually with `dry_run=true` and confirm both snapshot logs
    reflect publicly downloadable builds. Dry runs read existing history and never
    publish snapshots. Google always deletes its temporary edit without committing.
-4. Merge the 2.6.0 release train back into `main` to activate scheduled tooling and
-   deploy the backend query. The workflow checks out `main`; merging only to
-   `release/next` does not activate collection. No live snapshots or credentials
+4. Collection and the backend query both run from `main`: the workflow checks
+   out `main`, and the backend deploys from it. No live snapshots or credentials
    are provisioned by this feature's implementation.
 5. Confirm both deployment environments receive successful snapshots every six
    hours. If collection stops for 24 hours, reminders suppress automatically;
@@ -1312,3 +1323,19 @@ foreground, focus, and active-session gates. Dismissals use separate QA
 preferences. Production JavaScript ignores this flag.
 
 The PR's iOS screenshot uses the `daily` fixture in a real iPhone simulator.
+
+
+### Critical native fixes
+
+Add each platform's first fixed native version to
+`packages/backend/src/services/critical-native-releases.ts` in the fix PR.
+The backend only marks an update critical when that version is newer than the
+installed binary and no newer than the verified public store target. This includes
+patch releases and skips the normal 14-day delay. An unpublished version, withdrawn
+release or stale store snapshot never triggers the notice. Later reminds daily for
+that target; a new critical target gets its own reminder. Existing permanent opt-outs
+remain respected. This notice never blocks climbing or submits a store release.
+
+To activate collection, merge this workflow onto main, provision the dedicated Play
+monitor identity above, then dry-run and verify successful platform snapshots.
+No store metadata is inferred from a successful build or App Review approval alone.

@@ -5,6 +5,7 @@ export const MOBILE_STORE_RELEASE = gql`
   query MobileStoreRelease($platform: MobileStorePlatform!, $nativeVersion: String!) {
     mobileStoreRelease(platform: $platform, nativeVersion: $nativeVersion) {
       latestVersion
+      critical
       firstNewerMinorAvailableAt
       checkedAt
       storeUrl

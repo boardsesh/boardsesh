@@ -45,6 +45,7 @@ describe('public mobile store release reader', () => {
     ]);
     expect(first).toEqual({
       latestVersion: '2.6.0',
+      critical: false,
       checkedAt: snapshot.checkedAt,
       firstNewerMinorAvailableAt: snapshot.firstPublicAtByMinor['2.6'],
       storeUrl: 'https://apps.apple.com/app/boardsesh/id6761350784',

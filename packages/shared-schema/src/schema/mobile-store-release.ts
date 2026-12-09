@@ -6,6 +6,7 @@ export const mobileStoreReleaseTypeDefs = /* GraphQL */ `
 
   type MobileStoreRelease {
     latestVersion: String!
+    critical: Boolean!
     firstNewerMinorAvailableAt: String!
     checkedAt: String!
     storeUrl: String!
@@ -13,7 +14,7 @@ export const mobileStoreReleaseTypeDefs = /* GraphQL */ `
 
   extend type Query {
     """
-    Latest publicly available native release; null when no reliable newer minor release is known.
+    Latest publicly available native release; null when no reliable newer eligible release is known.
     """
     mobileStoreRelease(platform: MobileStorePlatform!, nativeVersion: String!): MobileStoreRelease
   }

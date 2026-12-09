@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { promoteArchivedOta, readProductionManifest } from './mobile-ota-promote.ts';
+import { announceCriticalStagedOta } from './mobile-ota-critical-announce.ts';
 import type { StageReceipt } from './mobile-ota-promote.ts';
 import { preflightStagedPromotion } from './mobile-ota-promote-staged.ts';
 import { object, string, UPDATE_ID } from './lib/ota-publish-protocol.ts';
@@ -310,6 +311,10 @@ export function parseCriticalArgs(argv: string[]): {
 
 async function main(): Promise<void> {
   const args = parseCriticalArgs(process.argv.slice(2));
+  const githubToken = process.env.GITHUB_TOKEN;
+  const repository = process.env.GITHUB_REPOSITORY;
+  if (!githubToken || !repository)
+    throw new Error('GitHub announcement credentials are required before critical publication.');
   const preflight = preflightStagedPromotion(args.stage, args.sourceSha);
   const manifestUrl = process.env.EXPO_UPDATES_URL ?? 'https://updates.boardsesh.com/manifest';
   const client = await adminClientFromEnvironment({
@@ -325,6 +330,13 @@ async function main(): Promise<void> {
     manifestUrl,
     token: process.env.EOO_TOKEN ?? '',
     client,
+  });
+  await announceCriticalStagedOta({
+    stage: args.stage,
+    sourceSha: args.sourceSha,
+    manifestUrl,
+    repository,
+    token: githubToken,
   });
 }
 

@@ -913,6 +913,7 @@ jobs:
     environment: ${{ needs.detect-changes.outputs.critical_ota == 'true' && 'ota-stable-release' || 'Production' }}
     permissions:
       contents: read
+      deployments: write
       # scripts/mobile-ota-server-ready.mjs lists this commit's OTA deployment runs.
       actions: read
     concurrency:
@@ -929,9 +930,10 @@ jobs:
           OTA_ADMIN_EMAIL: ${{ secrets.OTA_ADMIN_EMAIL }}
           OTA_ADMIN_PASSWORD: ${{ secrets.OTA_ADMIN_PASSWORD }}
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for credential in OTA_ADMIN_EMAIL OTA_ADMIN_PASSWORD EOO_TOKEN; do
+          for credential in OTA_ADMIN_EMAIL OTA_ADMIN_PASSWORD EOO_TOKEN GITHUB_TOKEN; do
             if [ -z "${!credential:-}" ]; then
               echo "::error::Missing $credential in ota-stable-release or repository secrets."
               exit 1
@@ -985,6 +987,7 @@ jobs:
           OTA_ADMIN_EMAIL: ${{ secrets.OTA_ADMIN_EMAIL }}
           OTA_ADMIN_PASSWORD: ${{ secrets.OTA_ADMIN_PASSWORD }}
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL || 'https://updates.boardsesh.com/manifest' }}
           LOADED_STATE_RUN_ID: ${{ steps.critical-state.outputs.loaded_run }}
         run: |

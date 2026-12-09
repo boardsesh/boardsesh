@@ -4,6 +4,11 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { ONBOARDING_TIP_QUICKACTIONS_KEY } from '@boardsesh/key-value-storage';
 import { drivesWithoutBluetooth } from '../../lib/boards/board-lighting';
 import { shouldShowQuickActionsTip } from '../../lib/onboarding/quick-actions-tip';
+import { useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
+import { useFirstConnectSelector } from '../../lib/onboarding/first-connect-store';
+import { CONNECT_STEP_MIN_NATIVE_VERSION } from '../../lib/onboarding/first-connect-decision';
+import { isNativeVersionAtLeast } from '../../lib/native-version';
+import { readConnectStepBuild } from '../../lib/onboarding/connect-step-build';
 import { useFirstConnectCardExpected } from '../../components/onboarding/FirstConnectCard';
 import {
   clearBoardRevealTipPending,
@@ -17,6 +22,8 @@ import { useFirstConnectConfirmationShowing } from '../../lib/onboarding/first-c
 /** Own the list's one-at-a-time onboarding cues and their player visibility. */
 export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, climbCount: number) {
   const isFocused = useIsFocused();
+  const [revealTipResolved, setRevealTipResolved] = useState(false);
+  const [quickActionsTipResolved, setQuickActionsTipResolved] = useState(false);
   const [revealTipVisible, setRevealTipVisible] = useState(false);
   // One-time board-history reveal banner: armed when the user binds a board from
   // the onboarding hand-off (app/boards/index.tsx) and consumed on focus so it
@@ -25,7 +32,9 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     useCallback(() => {
       let cancelled = false;
       void hasBoardRevealTipPending().then((pending) => {
-        if (cancelled || !pending) return;
+        if (cancelled) return;
+        setRevealTipResolved(true);
+        if (!pending) return;
         setRevealTipVisible(true);
         void clearBoardRevealTipPending();
       });
@@ -56,7 +65,9 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     useCallback(() => {
       let cancelled = false;
       void hasSeenTip(ONBOARDING_TIP_QUICKACTIONS_KEY).then((seen) => {
-        if (!cancelled && !seen) setQuickActionsTipArmed(true);
+        if (cancelled) return;
+        setQuickActionsTipResolved(true);
+        if (!seen) setQuickActionsTipArmed(true);
       });
       return () => {
         cancelled = true;
@@ -93,7 +104,26 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     [],
   );
 
+  const featureFlagsResolved = useFeatureFlagsResolved();
+  const firstConnectDeviceResolved = useFirstConnectSelector(({ device }) => device !== null);
+  const firstConnectEligibleBuild = isNativeVersionAtLeast(
+    readConnectStepBuild().nativeVersion,
+    CONNECT_STEP_MIN_NATIVE_VERSION,
+  );
+  const updateCardEnabled =
+    activeBoard != null &&
+    climbCount > 0 &&
+    revealTipResolved &&
+    quickActionsTipResolved &&
+    featureFlagsResolved &&
+    (!firstConnectEligibleBuild || firstConnectDeviceResolved) &&
+    !connectCardVisible &&
+    !connectConfirmationShowing &&
+    !showRevealTip &&
+    !showQuickActionsTip;
+
   return {
+    updateCardEnabled,
     showRevealTip,
     showQuickActionsTip,
     connectCardBoardHasLights,

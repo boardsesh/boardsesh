@@ -40,6 +40,15 @@ describe('mobile store release contract', () => {
       resolveMobileStoreRelease({ ...snapshot, latestVersion: '2.7.0' }, '2.6.0', '', now)?.firstNewerMinorAvailableAt,
     ).toBe(snapshot.firstPublicAtByMinor['2.7']);
   });
+  it('advises critical patch fixes immediately, only after public availability', () => {
+    expect(resolveMobileStoreRelease(snapshot, '2.9.0', '', now, ['2.9.1'])?.critical).toBe(true);
+    expect(resolveMobileStoreRelease(snapshot, '2.9.0', '', now, ['2.9.2'])).toBeNull();
+    expect(resolveMobileStoreRelease(snapshot, '2.9.1', '', now, ['2.9.1'])).toBeNull();
+    expect(resolveMobileStoreRelease(snapshot, '2.9.0', '', now, ['bad'])).toBeNull();
+    expect(resolveMobileStoreRelease({ ...snapshot, latestVersion: null }, '2.9.0', '', now, ['2.9.1'])).toBeNull();
+    expect(resolveMobileStoreRelease(snapshot, '2.9.0', '', now + 86400001, ['2.9.1'])).toBeNull();
+    expect(resolveMobileStoreRelease(snapshot, '2.8.0', '', now, ['2.8.1'])?.critical).toBe(true);
+  });
   it('checks exact freshness boundaries and future dates', () => {
     expect(resolveMobileStoreRelease(snapshot, '2.6.0', '', now + 86400000)).not.toBeNull();
     expect(resolveMobileStoreRelease(snapshot, '2.6.0', '', now + 86400001)).toBeNull();

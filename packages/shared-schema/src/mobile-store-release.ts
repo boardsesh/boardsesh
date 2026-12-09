@@ -2,6 +2,7 @@
 export type MobileStorePlatform = 'ios' | 'android';
 export type MobileStoreRelease = {
   latestVersion: string;
+  critical?: boolean;
   firstNewerMinorAvailableAt: string;
   checkedAt: string;
   storeUrl: string;
@@ -68,6 +69,7 @@ export function resolveMobileStoreRelease(
   nativeVersion: string,
   storeUrl: string,
   nowMs: number,
+  criticalVersions: readonly string[] = [],
 ): MobileStoreRelease | null {
   const validSnapshot = parseStoreReleaseSnapshot(snapshot);
   const installed = parseNumericVersion(nativeVersion);
@@ -75,7 +77,14 @@ export function resolveMobileStoreRelease(
   const checkedMs = Date.parse(validSnapshot.checkedAt);
   if (checkedMs > nowMs || nowMs - checkedMs > 24 * 60 * 60 * 1000) return null;
   const latest = parseNumericVersion(validSnapshot.latestVersion)!;
-  if (latest[0] < installed[0] || (latest[0] === installed[0] && latest[1] <= installed[1])) return null;
+  if (compareNumericVersions(validSnapshot.latestVersion, nativeVersion) !== 1) return null;
+  const critical = criticalVersions.some(
+    (version) =>
+      compareNumericVersions(version, nativeVersion) === 1 &&
+      compareNumericVersions(version, validSnapshot.latestVersion!) !== null &&
+      compareNumericVersions(version, validSnapshot.latestVersion!)! <= 0,
+  );
+  if (!critical && latest[0] === installed[0] && latest[1] === installed[1]) return null;
   const qualifyingDates = Object.entries(validSnapshot.firstPublicAtByMinor)
     .filter(
       ([minor]) =>
@@ -84,10 +93,11 @@ export function resolveMobileStoreRelease(
     )
     .map(([, firstAt]) => firstAt)
     .sort();
-  if (!qualifyingDates[0]) return null;
+  if (!critical && !qualifyingDates[0]) return null;
   return {
     latestVersion: validSnapshot.latestVersion,
-    firstNewerMinorAvailableAt: qualifyingDates[0],
+    firstNewerMinorAvailableAt: qualifyingDates[0] ?? validSnapshot.checkedAt,
+    critical,
     checkedAt: validSnapshot.checkedAt,
     storeUrl,
   };

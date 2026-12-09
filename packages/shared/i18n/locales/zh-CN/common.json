@@ -977,6 +977,25 @@
       "hideCard": "隐藏此卡片",
       "settingTitle": "显示支持邀请",
       "settingFooter": "在账户页显示支持 Boardsesh，每月第一周在首页显示卡片。"
+    },
+    "storeUpdate": {
+      "weeklyTitle": "Boardsesh 更新已就绪",
+      "frequentTitle": "获取 Boardsesh 最新修复",
+      "dailyTitle": "你的 Boardsesh 版本已过时",
+      "iosBody": "请在 App Store 更新至 {{version}} 版本，获取最新改进。",
+      "androidBody": "请在 Google Play 更新至 {{version}} 版本，获取最新改进。",
+      "update": "更新 Boardsesh",
+      "later": "稍后",
+      "stopReminders": "不再提醒",
+      "openFailed": "无法打开应用商店，请重试。",
+      "criticalTitle": "Boardsesh 重要更新已就绪",
+      "criticalBody": "请前往应用商店更新至 {{version}} 版本，获取重要修复。"
+    },
+    "criticalOta": {
+      "title": "重要修复已就绪",
+      "body": "下次攀爬前，请更新 Boardsesh。",
+      "update": "获取修复",
+      "later": "稍后"
     }
   },
   "lightControl": {

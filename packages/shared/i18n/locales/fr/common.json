@@ -1011,7 +1011,15 @@
       "update": "Mettre Boardsesh à jour",
       "later": "Plus tard",
       "stopReminders": "Ne plus me le rappeler",
-      "openFailed": "Impossible d’ouvrir la boutique. Réessaie."
+      "openFailed": "Impossible d’ouvrir la boutique. Réessaie.",
+      "criticalTitle": "Une mise à jour critique de Boardsesh est disponible",
+      "criticalBody": "Passe à la version {{version}} depuis la boutique pour obtenir un correctif critique."
+    },
+    "criticalOta": {
+      "title": "Un correctif critique est disponible",
+      "body": "Mets Boardsesh à jour avant ton prochain bloc.",
+      "update": "Obtenir le correctif",
+      "later": "Plus tard"
     }
   },
   "lightControl": {

@@ -123,14 +123,18 @@ export function useStoreUpdateNudge(enabled: boolean) {
   const acknowledge = useCallback(() => {
     const installed = parseNumericVersion(nativeVersion);
     if (!installed) return;
-    const next = { nativeVersion: installed.join('.'), lastAcknowledgedAtMs: Date.now() };
+    const next = {
+      nativeVersion: installed.join('.'),
+      lastAcknowledgedAtMs: Date.now(),
+      ...(release?.critical ? { releaseVersion: release.latestVersion } : {}),
+    };
     setAcknowledgment(next);
     setOpenFailed(false);
     void setPreference(preferenceKey, next).catch(() => {
       storedStateLoaded.current = false;
       setStorageFailed(true);
     });
-  }, [nativeVersion, preferenceKey]);
+  }, [nativeVersion, preferenceKey, release]);
 
   const turnOffReminders = useCallback(() => {
     setRemindersOff(true);

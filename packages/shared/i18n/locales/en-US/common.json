@@ -1011,7 +1011,15 @@
       "update": "Update Boardsesh",
       "later": "Later",
       "stopReminders": "Don't remind me again",
-      "openFailed": "The store could not open. Try again."
+      "openFailed": "The store could not open. Try again.",
+      "criticalTitle": "A critical Boardsesh update is ready",
+      "criticalBody": "Update to {{version}} from the store for a critical fix."
+    },
+    "criticalOta": {
+      "title": "A critical fix is ready",
+      "body": "Update Boardsesh before your next climb.",
+      "update": "Get the fix",
+      "later": "Later"
     }
   },
   "lightControl": {

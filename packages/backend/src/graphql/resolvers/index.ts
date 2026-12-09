@@ -111,6 +111,7 @@ import { mobileReleaseStatusQueries } from './mobile-release-status';
 import { qaMutations } from './qa/mutations';
 import { qaQueries } from './qa/queries';
 import { mobileStoreReleaseQueries } from './mobile-store-release';
+import { criticalOtaNotificationQueries } from './critical-ota-notification';
 import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
 import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
@@ -215,6 +216,7 @@ export const resolvers = {
     ...cncPackQueries,
     ...cncComputationQueries,
     ...mobileStoreReleaseQueries,
+    ...criticalOtaNotificationQueries,
   },
 
   Mutation: {

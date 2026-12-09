@@ -89,6 +89,22 @@ describe('store update reminder policy', () => {
     expect(stage(60 * DAY_MS, { release: null })).toBeNull();
   });
 
+  it('shows critical patch fixes immediately and keys daily dismissal to the target', () => {
+    const criticalRelease = release(0, { latestVersion: '2.6.1', critical: true });
+    expect(stage(0, { release: criticalRelease })).toBe('critical');
+    const acknowledgment = { nativeVersion: '2.6.0', lastAcknowledgedAtMs: NOW, releaseVersion: '2.6.1' };
+    expect(stage(0, { release: criticalRelease, acknowledgment })).toBeNull();
+    expect(
+      stage(0, { release: criticalRelease, acknowledgment: { ...acknowledgment, lastAcknowledgedAtMs: NOW - DAY_MS } }),
+    ).toBe('critical');
+    expect(stage(0, { release: { ...criticalRelease, latestVersion: '2.6.2' }, acknowledgment })).toBe('critical');
+    expect(
+      stage(0, { release: criticalRelease, acknowledgment: { ...acknowledgment, releaseVersion: undefined } }),
+    ).toBe('critical');
+    expect(
+      stage(0, { release: { ...criticalRelease, checkedAt: new Date(NOW - DAY_MS - 1).toISOString() } }),
+    ).toBeNull();
+  });
   it('resets acknowledgment when the installed native version changes', () => {
     const acknowledgment = { nativeVersion: '2.6.0', lastAcknowledgedAtMs: NOW };
     expect(stage(60 * DAY_MS, { acknowledgment })).toBeNull();

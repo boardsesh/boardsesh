@@ -6,6 +6,7 @@ import {
   type StoreReleaseSnapshot,
 } from '@boardsesh/shared-schema/mobile-store-release';
 import { githubRequest, resolveGithubRepo, resolveGithubToken } from '../lib/github-client';
+import { criticalNativeVersions } from './critical-native-releases';
 import { logger } from '../utils/logger';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -98,7 +99,13 @@ export async function readMobileStoreRelease(
   if ((platform !== 'ios' && platform !== 'android') || nativeVersion.length > 50) return null;
   const snapshot = await readSnapshot(platform);
   if (!snapshot) return null;
-  return resolveMobileStoreRelease(snapshot, nativeVersion, STORE_URLS[platform], Date.now());
+  return resolveMobileStoreRelease(
+    snapshot,
+    nativeVersion,
+    STORE_URLS[platform],
+    Date.now(),
+    criticalNativeVersions[platform],
+  );
 }
 
 /** Test-only: forget independent platform caches. */

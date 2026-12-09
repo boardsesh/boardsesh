@@ -1011,7 +1011,15 @@
       "update": "Aggiorna Boardsesh",
       "later": "Più tardi",
       "stopReminders": "Non ricordarmelo più",
-      "openFailed": "Non è stato possibile aprire lo store. Riprova."
+      "openFailed": "Non è stato possibile aprire lo store. Riprova.",
+      "criticalTitle": "È disponibile un aggiornamento critico di Boardsesh",
+      "criticalBody": "Aggiorna alla versione {{version}} dallo store per ottenere una correzione critica."
+    },
+    "criticalOta": {
+      "title": "È disponibile una correzione critica",
+      "body": "Aggiorna Boardsesh prima del tuo prossimo blocco.",
+      "update": "Ottieni la correzione",
+      "later": "Più tardi"
     }
   },
   "lightControl": {

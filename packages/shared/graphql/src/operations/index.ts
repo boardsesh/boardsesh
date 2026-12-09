@@ -23,6 +23,7 @@ export * from './boardsesh-grade';
 export * from './feedback';
 export * from './qa';
 export * from './mobile-store-release';
+export * from './critical-ota-notification';
 export * from './beta-links';
 export * from './integrations';
 export * from './location-sync-admin';

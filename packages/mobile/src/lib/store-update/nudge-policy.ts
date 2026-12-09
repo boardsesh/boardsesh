@@ -6,8 +6,12 @@ import {
 import { hasNudgeCooldownElapsed } from '../nudge-cooldown';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export type StoreUpdateStage = 'weekly' | 'frequent' | 'daily';
-export type StoreUpdateAcknowledgment = { nativeVersion: string; lastAcknowledgedAtMs: number };
+export type StoreUpdateStage = 'weekly' | 'frequent' | 'daily' | 'critical';
+export type StoreUpdateAcknowledgment = {
+  nativeVersion: string;
+  lastAcknowledgedAtMs: number;
+  releaseVersion?: string;
+};
 
 export function parseStoreUpdateAcknowledgment(stored: unknown): StoreUpdateAcknowledgment | null {
   if (typeof stored !== 'object' || stored === null) return null;
@@ -20,7 +24,13 @@ export function parseStoreUpdateAcknowledgment(stored: unknown): StoreUpdateAckn
     record.lastAcknowledgedAtMs < 0
   )
     return null;
-  return { nativeVersion: nativeVersion.join('.'), lastAcknowledgedAtMs: record.lastAcknowledgedAtMs };
+  return {
+    nativeVersion: nativeVersion.join('.'),
+    lastAcknowledgedAtMs: record.lastAcknowledgedAtMs,
+    ...(typeof record.releaseVersion === 'string' && parseNumericVersion(record.releaseVersion)
+      ? { releaseVersion: record.releaseVersion }
+      : {}),
+  };
 }
 
 export function getStoreUpdateStage(input: {
@@ -35,7 +45,7 @@ export function getStoreUpdateStage(input: {
   if (!release || !installed || !latest || !Number.isFinite(nowMs)) return null;
   const comparison = compareNumericVersions(release.latestVersion, installed.join('.'));
   if (comparison === null || comparison <= 0) return null;
-  if (latest[0] === installed[0] && latest[1] === installed[1]) return null;
+  if (!release.critical && latest[0] === installed[0] && latest[1] === installed[1]) return null;
   const checkedAtMs = Date.parse(release.checkedAt);
   const firstAvailableAtMs = Date.parse(release.firstNewerMinorAvailableAt);
   if (
@@ -47,11 +57,20 @@ export function getStoreUpdateStage(input: {
   )
     return null;
   const ageMs = nowMs - firstAvailableAtMs;
-  if (ageMs < 14 * DAY_MS) return null;
-  const stage: StoreUpdateStage = ageMs >= 60 * DAY_MS ? 'daily' : ageMs >= 30 * DAY_MS ? 'frequent' : 'weekly';
-  const cooldownMs = (stage === 'daily' ? 1 : stage === 'frequent' ? 3 : 7) * DAY_MS;
+  if (!release.critical && ageMs < 14 * DAY_MS) return null;
+  const stage: StoreUpdateStage = release.critical
+    ? 'critical'
+    : ageMs >= 60 * DAY_MS
+      ? 'daily'
+      : ageMs >= 30 * DAY_MS
+        ? 'frequent'
+        : 'weekly';
+  const cooldownMs = (stage === 'daily' || stage === 'critical' ? 1 : stage === 'frequent' ? 3 : 7) * DAY_MS;
   const acknowledgedAtMs =
-    acknowledgment?.nativeVersion === installed.join('.') ? acknowledgment.lastAcknowledgedAtMs : null;
+    acknowledgment?.nativeVersion === installed.join('.') &&
+    (!release.critical || acknowledgment.releaseVersion === release.latestVersion)
+      ? acknowledgment.lastAcknowledgedAtMs
+      : null;
   return hasNudgeCooldownElapsed(nowMs, acknowledgedAtMs, cooldownMs) ? stage : null;
 }
 
@@ -59,7 +78,9 @@ export function getStoreUpdateStage(input: {
 export function readStoreUpdateQaStage(): StoreUpdateStage | 'current' | null {
   if (!__DEV__) return null;
   const stage = process.env.EXPO_PUBLIC_STORE_UPDATE_QA_STAGE;
-  return stage === 'weekly' || stage === 'frequent' || stage === 'daily' || stage === 'current' ? stage : null;
+  return stage === 'weekly' || stage === 'frequent' || stage === 'daily' || stage === 'critical' || stage === 'current'
+    ? stage
+    : null;
 }
 
 export function makeStoreUpdateQaRelease(
@@ -69,6 +90,7 @@ export function makeStoreUpdateQaRelease(
   if (stage === 'current') return null;
   return {
     latestVersion: '2.7.0',
+    critical: stage === 'critical',
     firstNewerMinorAvailableAt: new Date(
       nowMs - (stage === 'daily' ? 60 : stage === 'frequent' ? 30 : 14) * DAY_MS,
     ).toISOString(),

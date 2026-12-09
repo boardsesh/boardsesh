@@ -3198,6 +3198,13 @@ export type CrewSessionItem = {
   session: SessionFeedItem;
 };
 
+export type CriticalOtaNotification = {
+  __typename?: 'CriticalOtaNotification';
+  publishedAt: Scalars['String']['output'];
+  runtimeVersion: Scalars['String']['output'];
+  updateId: Scalars['String']['output'];
+};
+
 /** Event when the current climb changes. */
 export type CurrentClimbChanged = {
   __typename?: 'CurrentClimbChanged';
@@ -5802,6 +5809,17 @@ export type MobileReleaseStatusInput = {
   platform: Scalars['String']['input'];
   runtimeVersion?: InputMaybe<Scalars['String']['input']>;
   updateId?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type MobileStorePlatform = 'android' | 'ios';
+
+export type MobileStoreRelease = {
+  __typename?: 'MobileStoreRelease';
+  checkedAt: Scalars['String']['output'];
+  critical: Scalars['Boolean']['output'];
+  firstNewerMinorAvailableAt: Scalars['String']['output'];
+  latestVersion: Scalars['String']['output'];
+  storeUrl: Scalars['String']['output'];
 };
 
 export type MoonBoardClimbDuplicateCandidateInput = {
@@ -9551,6 +9569,8 @@ export type Query = {
   controllerGymManifest: ControllerGymManifest;
   /** Sessions and the last 30 days of published climbs from followed authors. */
   crewFeed: CrewFeedResult;
+  /** A critical fix still served to this native runtime; null after applying or superseding it. */
+  criticalOtaNotification?: Maybe<CriticalOtaNotification>;
   /**
    * Get the user's default board (first owned, then most used).
    * Requires authentication.
@@ -9759,6 +9779,8 @@ export type Query = {
   lookupGymAddressCoordinates?: Maybe<GymAddressCoordinates>;
   /** Current release context. Available without signing in. */
   mobileReleaseStatus: ReleaseContext;
+  /** Latest publicly available native release; null when no reliable newer eligible release is known. */
+  mobileStoreRelease?: Maybe<MobileStoreRelease>;
   /** The signed-in climber's current analytics consent, or null when they have never answered. */
   myAnalyticsConsent?: Maybe<AnalyticsConsent>;
   /**
@@ -10683,6 +10705,13 @@ export type QueryCrewFeedArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryCriticalOtaNotificationArgs = {
+  platform: MobileStorePlatform;
+  runningUpdateId?: InputMaybe<Scalars['String']['input']>;
+  runtimeVersion: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryDiscoverPlaylistsArgs = {
   input: DiscoverPlaylistsInput;
 };
@@ -10862,6 +10891,12 @@ export type QueryLookupGymAddressCoordinatesArgs = {
 /** Root query type for all read operations. */
 export type QueryMobileReleaseStatusArgs = {
   input: MobileReleaseStatusInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMobileStoreReleaseArgs = {
+  nativeVersion: Scalars['String']['input'];
+  platform: MobileStorePlatform;
 };
 
 /** Root query type for all read operations. */
@@ -16022,6 +16057,7 @@ export type ResolversTypes = ResolversObject<{
   CrewFeedItem: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['CrewFeedItem']>;
   CrewFeedResult: ResolverTypeWrapper<Omit<CrewFeedResult, 'items'> & { items: Array<ResolversTypes['CrewFeedItem']> }>;
   CrewSessionItem: ResolverTypeWrapper<CrewSessionItem>;
+  CriticalOtaNotification: ResolverTypeWrapper<CriticalOtaNotification>;
   CurrentClimbChanged: ResolverTypeWrapper<CurrentClimbChanged>;
   CurrentClimbPlacement: CurrentClimbPlacement;
   DeleteAccountInfo: ResolverTypeWrapper<DeleteAccountInfo>;
@@ -16217,6 +16253,8 @@ export type ResolversTypes = ResolversObject<{
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: ResolverTypeWrapper<MergeGymsResult>;
   MobileReleaseStatusInput: MobileReleaseStatusInput;
+  MobileStorePlatform: MobileStorePlatform;
+  MobileStoreRelease: ResolverTypeWrapper<MobileStoreRelease>;
   MoonBoardClimbDuplicateCandidateInput: MoonBoardClimbDuplicateCandidateInput;
   MoonBoardClimbDuplicateMatch: ResolverTypeWrapper<MoonBoardClimbDuplicateMatch>;
   MoonBoardHoldsInput: MoonBoardHoldsInput;
@@ -16755,6 +16793,7 @@ export type ResolversParentTypes = ResolversObject<{
   CrewFeedItem: ResolversUnionTypes<ResolversParentTypes>['CrewFeedItem'];
   CrewFeedResult: Omit<CrewFeedResult, 'items'> & { items: Array<ResolversParentTypes['CrewFeedItem']> };
   CrewSessionItem: CrewSessionItem;
+  CriticalOtaNotification: CriticalOtaNotification;
   CurrentClimbChanged: CurrentClimbChanged;
   DeleteAccountInfo: DeleteAccountInfo;
   DeleteAccountInput: DeleteAccountInput;
@@ -16912,6 +16951,7 @@ export type ResolversParentTypes = ResolversObject<{
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: MergeGymsResult;
   MobileReleaseStatusInput: MobileReleaseStatusInput;
+  MobileStoreRelease: MobileStoreRelease;
   MoonBoardClimbDuplicateCandidateInput: MoonBoardClimbDuplicateCandidateInput;
   MoonBoardClimbDuplicateMatch: MoonBoardClimbDuplicateMatch;
   MoonBoardHoldsInput: MoonBoardHoldsInput;
@@ -18971,6 +19011,16 @@ export type CrewSessionItemResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type CriticalOtaNotificationResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CriticalOtaNotification'] = ResolversParentTypes['CriticalOtaNotification'],
+> = ResolversObject<{
+  publishedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  runtimeVersion?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updateId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CurrentClimbChangedResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['CurrentClimbChanged'] = ResolversParentTypes['CurrentClimbChanged'],
@@ -20378,6 +20428,18 @@ export type MergeGymsResultResolvers<
 > = ResolversObject<{
   canonicalGymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   results?: Resolver<Array<ResolversTypes['GymMergeDuplicateResult']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type MobileStoreReleaseResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['MobileStoreRelease'] = ResolversParentTypes['MobileStoreRelease'],
+> = ResolversObject<{
+  checkedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  critical?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  firstNewerMinorAvailableAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  latestVersion?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  storeUrl?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22738,6 +22800,12 @@ export type QueryResolvers<
     RequireFields<QueryControllerGymManifestArgs, 'gymRef'>
   >;
   crewFeed?: Resolver<ResolversTypes['CrewFeedResult'], ParentType, ContextType, Partial<QueryCrewFeedArgs>>;
+  criticalOtaNotification?: Resolver<
+    Maybe<ResolversTypes['CriticalOtaNotification']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCriticalOtaNotificationArgs, 'platform' | 'runtimeVersion'>
+  >;
   defaultBoard?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
   deleteAccountInfo?: Resolver<ResolversTypes['DeleteAccountInfo'], ParentType, ContextType>;
   discoverPlaylists?: Resolver<
@@ -22942,6 +23010,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryMobileReleaseStatusArgs, 'input'>
+  >;
+  mobileStoreRelease?: Resolver<
+    Maybe<ResolversTypes['MobileStoreRelease']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMobileStoreReleaseArgs, 'nativeVersion' | 'platform'>
   >;
   myAnalyticsConsent?: Resolver<Maybe<ResolversTypes['AnalyticsConsent']>, ParentType, ContextType>;
   myAppBugReports?: Resolver<
@@ -25589,6 +25663,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CrewFeedItem?: CrewFeedItemResolvers<ContextType>;
   CrewFeedResult?: CrewFeedResultResolvers<ContextType>;
   CrewSessionItem?: CrewSessionItemResolvers<ContextType>;
+  CriticalOtaNotification?: CriticalOtaNotificationResolvers<ContextType>;
   CurrentClimbChanged?: CurrentClimbChangedResolvers<ContextType>;
   DeleteAccountInfo?: DeleteAccountInfoResolvers<ContextType>;
   DirectoryNotice?: DirectoryNoticeResolvers<ContextType>;
@@ -25693,6 +25768,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LiveSessionUser?: LiveSessionUserResolvers<ContextType>;
   LoggedSetter?: LoggedSetterResolvers<ContextType>;
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
+  MobileStoreRelease?: MobileStoreReleaseResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
   MyGymClaim?: MyGymClaimResolvers<ContextType>;
